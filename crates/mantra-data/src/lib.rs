@@ -171,4 +171,56 @@ mod tests {
             EventKind::Observation { .. }
         ));
     }
+
+    #[test]
+    fn preserves_explicit_predose_and_postdose_order() {
+        let records = vec![
+            event(0.0, Some(1), 1, EventKind::BolusDose { amount: 10.0 }),
+            event(0.0, Some(2), 2, EventKind::Observation { value: 0.5 }),
+            event(0.0, Some(0), 0, EventKind::Observation { value: 0.0 }),
+        ];
+        let compiled = compile_events(&records).unwrap();
+        let rows: Vec<_> = compiled.subjects[0]
+            .events
+            .iter()
+            .map(|record| record.source_row)
+            .collect();
+        assert_eq!(rows, vec![0, 1, 2]);
+    }
+
+    #[test]
+    fn retains_repeated_simultaneous_doses() {
+        let records = vec![
+            event(0.0, None, 4, EventKind::BolusDose { amount: 10.0 }),
+            event(0.0, None, 3, EventKind::BolusDose { amount: 20.0 }),
+        ];
+        let compiled = compile_events(&records).unwrap();
+        assert_eq!(compiled.total_records, 2);
+        assert_eq!(compiled.subjects[0].events.len(), 2);
+        assert_eq!(compiled.subjects[0].events[0].source_row, 3);
+        assert_eq!(compiled.subjects[0].events[1].source_row, 4);
+    }
+
+    #[test]
+    fn rejects_duplicate_explicit_order() {
+        let records = vec![
+            event(0.0, Some(0), 0, EventKind::BolusDose { amount: 10.0 }),
+            event(0.0, Some(0), 1, EventKind::Observation { value: 0.5 }),
+        ];
+        let error = compile_events(&records).unwrap_err().to_string();
+        assert!(error.contains("duplicate explicit event order"));
+    }
+
+    #[test]
+    fn rejects_nonpositive_infusion_rates() {
+        for kind in [
+            EventKind::InfusionStart { rate: 0.0 },
+            EventKind::InfusionStop { rate: -1.0 },
+        ] {
+            let error = compile_events(&[event(0.0, None, 0, kind)])
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains("infusion rate must be positive and finite"));
+        }
+    }
 }

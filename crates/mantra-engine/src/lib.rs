@@ -416,7 +416,9 @@ pub fn evaluate_population(
     let mut subjects = Vec::with_capacity(population.subjects.len());
     let mut objective = 0.0;
     let mut failed = 0;
-    for subject in &population.subjects {
+    let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
+    ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
+    for subject in ordered_subjects {
         match evaluate_subject(model, subject, policy) {
             Ok(value) => {
                 objective += value.laplace_nll;
@@ -475,8 +477,18 @@ mod tests {
     }
 
     fn record(row: usize, time: f64, order: Option<i32>, event: EventKind) -> EventRecord {
+        record_for_subject("s1", row, time, order, event)
+    }
+
+    fn record_for_subject(
+        subject: &str,
+        row: usize,
+        time: f64,
+        order: Option<i32>,
+        event: EventKind,
+    ) -> EventRecord {
         EventRecord {
-            subject: SubjectId("s1".into()),
+            subject: SubjectId(subject.into()),
             time,
             order,
             source_row: row,
@@ -517,5 +529,188 @@ mod tests {
         )
         .unwrap();
         assert!(pred[0].prediction > pred[1].prediction && pred[1].prediction >= 0.0);
+    }
+
+    #[test]
+    fn predose_and_postdose_ties_have_distinct_predictions() {
+        let records = vec![
+            record(0, 0.0, Some(0), EventKind::Observation { value: 0.0 }),
+            record(1, 0.0, Some(1), EventKind::BolusDose { amount: 100.0 }),
+            record(2, 0.0, Some(2), EventKind::Observation { value: 5.0 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let predictions = simulate_subject(
+            &model(AdministrationRoute::IvBolus),
+            &population.subjects[0],
+            &[0.0, 0.0],
+        )
+        .unwrap();
+        assert_eq!(predictions[0].source_row, 0);
+        assert_eq!(predictions[0].prediction, 0.0);
+        assert_eq!(predictions[1].source_row, 2);
+        assert_eq!(predictions[1].prediction, 5.0);
+    }
+
+    #[test]
+    fn repeated_simultaneous_doses_are_additive() {
+        let records = vec![
+            record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
+            record(1, 0.0, None, EventKind::BolusDose { amount: 50.0 }),
+            record(2, 1.0, None, EventKind::Observation { value: 0.0 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let prediction = simulate_subject(
+            &model(AdministrationRoute::IvBolus),
+            &population.subjects[0],
+            &[0.0, 0.0],
+        )
+        .unwrap()[0]
+            .prediction;
+        let expected = 7.5 * (-0.2_f64).exp();
+        assert!((prediction - expected).abs() < 1e-12);
+    }
+
+    #[test]
+    fn infusion_ties_follow_the_declared_piecewise_trajectory() {
+        let records = vec![
+            record(0, 0.0, Some(0), EventKind::Observation { value: 0.0 }),
+            record(1, 0.0, Some(1), EventKind::InfusionStart { rate: 10.0 }),
+            record(2, 1.0, Some(0), EventKind::Observation { value: 0.0 }),
+            record(3, 1.0, Some(1), EventKind::InfusionStop { rate: 10.0 }),
+            record(4, 2.0, None, EventKind::Observation { value: 0.0 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let predictions = simulate_subject(
+            &model(AdministrationRoute::Infusion),
+            &population.subjects[0],
+            &[0.0, 0.0],
+        )
+        .unwrap();
+        let at_stop = 10.0 / 4.0 * (1.0 - (-0.2_f64).exp());
+        let after_stop = at_stop * (-0.2_f64).exp();
+        assert_eq!(predictions[0].prediction, 0.0);
+        assert!((predictions[1].prediction - at_stop).abs() < 1e-12);
+        assert!((predictions[2].prediction - after_stop).abs() < 1e-12);
+    }
+
+    #[test]
+    fn infusion_stop_cannot_exceed_the_active_rate() {
+        let records = vec![
+            record(0, 0.0, None, EventKind::InfusionStart { rate: 10.0 }),
+            record(1, 1.0, None, EventKind::InfusionStop { rate: 10.1 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let error = simulate_subject(
+            &model(AdministrationRoute::Infusion),
+            &population.subjects[0],
+            &[0.0, 0.0],
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("infusion stop exceeds active rate"));
+    }
+
+    #[test]
+    fn missing_observations_contribute_exactly_zero_likelihood() {
+        let records = vec![
+            record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
+            record(1, 1.0, None, EventKind::Observation { value: 4.0 }),
+            record(2, 2.0, None, EventKind::MissingObservation),
+        ];
+        let population = compile_events(&records).unwrap();
+        let predictions = simulate_subject(
+            &model(AdministrationRoute::IvBolus),
+            &population.subjects[0],
+            &[0.0, 0.0],
+        )
+        .unwrap();
+        assert_eq!(predictions[1].source_row, 2);
+        assert_eq!(predictions[1].observation, None);
+        assert_eq!(predictions[1].lloq, None);
+        let residual = ResidualError::Additive { sigma_add: 0.5 };
+        let without_missing = observation_nll(&predictions[..1], &residual).unwrap();
+        let with_missing = observation_nll(&predictions, &residual).unwrap();
+        assert_eq!(with_missing.to_bits(), without_missing.to_bits());
+    }
+
+    #[test]
+    fn blq_likelihood_uses_the_lower_tail_for_additive_and_lognormal_errors() {
+        const LOWER_AT_ONE: f64 = 0.158_655_253_931_457_07;
+        const UPPER_AT_ONE: f64 = 0.841_344_746_068_542_9;
+
+        for (residual, low_prediction, high_prediction) in [
+            (ResidualError::Additive { sigma_add: 1.0 }, 0.0, 2.0),
+            (
+                ResidualError::LogNormal { sigma_log: 1.0 },
+                (-1.0_f64).exp(),
+                1.0_f64.exp(),
+            ),
+        ] {
+            let prediction = |value| Prediction {
+                subject: SubjectId("s1".into()),
+                time: 1.0,
+                source_row: 0,
+                prediction: value,
+                observation: None,
+                lloq: Some(1.0),
+            };
+            let below_lloq = observation_nll(&[prediction(low_prediction)], &residual).unwrap();
+            let above_lloq = observation_nll(&[prediction(high_prediction)], &residual).unwrap();
+            assert!((below_lloq + UPPER_AT_ONE.ln()).abs() < 1e-6);
+            assert!((above_lloq + LOWER_AT_ONE.ln()).abs() < 1e-6);
+            assert!(above_lloq > below_lloq);
+        }
+    }
+
+    #[test]
+    fn population_reduction_is_invariant_to_subject_order() {
+        let mut records = Vec::new();
+        for (index, subject) in ["s3", "s1", "s2"].iter().enumerate() {
+            records.push(record_for_subject(
+                subject,
+                index * 3,
+                0.0,
+                None,
+                EventKind::BolusDose {
+                    amount: 80.0 + index as f64 * 10.0,
+                },
+            ));
+            records.push(record_for_subject(
+                subject,
+                index * 3 + 1,
+                1.0,
+                None,
+                EventKind::Observation {
+                    value: 3.0 + index as f64 * 0.25,
+                },
+            ));
+            records.push(record_for_subject(
+                subject,
+                index * 3 + 2,
+                4.0,
+                None,
+                EventKind::Observation {
+                    value: 2.0 + index as f64 * 0.25,
+                },
+            ));
+        }
+        let population = compile_events(&records).unwrap();
+        let mut reversed = population.clone();
+        reversed.subjects.reverse();
+        let policy = RuntimePolicy::default();
+        let forward =
+            evaluate_population(&model(AdministrationRoute::IvBolus), &population, &policy)
+                .unwrap();
+        let backward =
+            evaluate_population(&model(AdministrationRoute::IvBolus), &reversed, &policy).unwrap();
+        assert_eq!(forward.objective.to_bits(), backward.objective.to_bits());
+        assert_eq!(forward.failed_subjects, backward.failed_subjects);
+        assert_eq!(forward.subjects, backward.subjects);
+        let ids: Vec<_> = backward
+            .subjects
+            .iter()
+            .map(|subject| subject.subject.0.as_str())
+            .collect();
+        assert_eq!(ids, vec!["s1", "s2", "s3"]);
     }
 }
