@@ -16,6 +16,7 @@ schemas-check:
 
 validation:
     python3 validation/scripts/generate_simple_population.py .
+    cargo run -q --release -p mantra-cli -- bind-data fixtures/one_compartment_oral.csv --binding fixtures/one_compartment_oral.binding.json --output fixtures/one_compartment_oral.events.json --report-output validation/events/oral.binding-report.json
     cargo run -q --release -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output validation/basic/reports/oral_predictions.json
     cargo run -q --release -p mantra-cli -- evaluate-population fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output validation/basic/reports/oral_laplace_objective.json
     cargo run -q --release -p mantra-cli -- information fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output validation/basic/reports/oral_expected_information.json

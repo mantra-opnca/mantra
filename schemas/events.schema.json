@@ -1,5 +1,25 @@
 {
   "$defs": {
+    "CanonicalEventUnits": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "type": "string"
+        },
+        "concentration": {
+          "type": "string"
+        },
+        "time": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "time",
+        "amount",
+        "concentration"
+      ],
+      "type": "object"
+    },
     "EventRecord": {
       "oneOf": [
         {
@@ -115,6 +135,29 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "excluded_observation",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
         }
       ],
       "properties": {
@@ -148,7 +191,7 @@
       "unevaluatedProperties": false
     }
   },
-  "$id": "mantra.events/v1alpha2",
+  "$id": "mantra.events/v1alpha3",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -159,7 +202,17 @@
       "type": "array"
     },
     "schema_version": {
-      "const": "mantra.events/v1alpha2"
+      "const": "mantra.events/v1alpha3"
+    },
+    "units": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CanonicalEventUnits"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [

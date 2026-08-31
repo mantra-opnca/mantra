@@ -1,12 +1,16 @@
 //! Canonical long-form event representation and deterministic compilation.
 
-use mantra_types::{MantraError, Result, SubjectId};
+use mantra_types::{Diagnostic, MantraError, Result, Status, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet};
 
-pub const EVENTS_SCHEMA: &str = "mantra.events/v1alpha2";
+pub const EVENTS_SCHEMA: &str = "mantra.events/v1alpha3";
+pub const PREVIOUS_EVENTS_SCHEMA: &str = "mantra.events/v1alpha2";
 pub const LEGACY_EVENTS_SCHEMA: &str = "mantra.events/v1alpha1";
+pub const DATA_BINDING_SCHEMA: &str = "mantra.data-binding/v1alpha1";
+pub const DATA_BINDING_REPORT_SCHEMA: &str = "mantra.data-binding-report/v1alpha1";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -18,6 +22,7 @@ pub enum EventKind {
     Observation { value: f64 },
     CensoredObservation { lloq: f64 },
     MissingObservation,
+    ExcludedObservation { value: Option<f64>, reason: String },
 }
 
 impl EventKind {
@@ -43,6 +48,14 @@ impl EventKind {
             Self::CensoredObservation { lloq } if !lloq.is_finite() || *lloq <= 0.0 => Err(
                 MantraError::Validation("LLOQ must be positive and finite".into()),
             ),
+            Self::ExcludedObservation { value, reason }
+                if value.is_some_and(|value| !value.is_finite()) || reason.trim().is_empty() =>
+            {
+                Err(MantraError::Validation(
+                    "excluded observation requires a nonempty reason and an optional finite value"
+                        .into(),
+                ))
+            }
             _ => Ok(()),
         }
     }
@@ -50,7 +63,10 @@ impl EventKind {
     fn is_observation(&self) -> bool {
         matches!(
             self,
-            Self::Observation { .. } | Self::CensoredObservation { .. } | Self::MissingObservation
+            Self::Observation { .. }
+                | Self::CensoredObservation { .. }
+                | Self::MissingObservation
+                | Self::ExcludedObservation { .. }
         )
     }
 
@@ -99,6 +115,7 @@ impl<'de> Deserialize<'de> for EventRecord {
             "observation" => Some("value"),
             "censored_observation" => Some("lloq"),
             "missing_observation" => None,
+            "excluded_observation" => None,
             _ => {
                 return Err(serde::de::Error::custom(format!(
                     "unknown event kind {kind}"
@@ -109,7 +126,8 @@ impl<'de> Deserialize<'de> for EventRecord {
             let permitted = matches!(
                 key.as_str(),
                 "subject" | "time" | "order" | "source_row" | "kind"
-            ) || payload == Some(key.as_str());
+            ) || payload == Some(key.as_str())
+                || (kind == "excluded_observation" && matches!(key.as_str(), "value" | "reason"));
             if !permitted {
                 return Err(serde::de::Error::custom(format!(
                     "unknown field {key} in {kind} event record"
@@ -132,7 +150,17 @@ impl<'de> Deserialize<'de> for EventRecord {
 #[serde(deny_unknown_fields)]
 pub struct CanonicalEventDocument {
     pub schema_version: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub units: Option<CanonicalEventUnits>,
     pub records: Vec<EventRecord>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CanonicalEventUnits {
+    pub time: String,
+    pub amount: String,
+    pub concentration: String,
 }
 
 impl CanonicalEventDocument {
@@ -142,6 +170,15 @@ impl CanonicalEventDocument {
                 "unsupported events schema version {}",
                 self.schema_version
             )));
+        }
+        if self.units.as_ref().is_some_and(|units| {
+            units.time.trim().is_empty()
+                || units.amount.trim().is_empty()
+                || units.concentration.trim().is_empty()
+        }) {
+            return Err(MantraError::Validation(
+                "canonical event units cannot be empty".into(),
+            ));
         }
         Ok(())
     }
@@ -160,8 +197,7 @@ pub struct EventLoadResult {
     pub migration: EventMigrationProvenance,
 }
 
-/// Loads the current self-versioned event document or deterministically wraps the
-/// legacy v1alpha1 bare-array representation without changing record order.
+/// Loads v1alpha3 or deterministically migrates the read-only v1alpha1/v1alpha2 inputs.
 pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
     let value: serde_json::Value = serde_json::from_slice(bytes)
         .map_err(|error| MantraError::Serialization(error.to_string()))?;
@@ -172,6 +208,7 @@ pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
             Ok(EventLoadResult {
                 document: CanonicalEventDocument {
                     schema_version: EVENTS_SCHEMA.into(),
+                    units: None,
                     records,
                 },
                 migration: EventMigrationProvenance {
@@ -181,21 +218,42 @@ pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
                 },
             })
         }
-        serde_json::Value::Object(_) => {
-            let document: CanonicalEventDocument = serde_json::from_value(value)
+        serde_json::Value::Object(ref object) => {
+            let version = object
+                .get("schema_version")
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| {
+                    MantraError::Validation("event document lacks schema_version".into())
+                })?;
+            if !matches!(version, EVENTS_SCHEMA | PREVIOUS_EVENTS_SCHEMA) {
+                return Err(MantraError::Validation(format!(
+                    "unsupported events schema version {version}"
+                )));
+            }
+            let source_version = version.to_owned();
+            let is_previous = version == PREVIOUS_EVENTS_SCHEMA;
+            let mut migrated = value;
+            if is_previous {
+                migrated["schema_version"] = serde_json::Value::String(EVENTS_SCHEMA.into());
+            }
+            let document: CanonicalEventDocument = serde_json::from_value(migrated)
                 .map_err(|error| MantraError::Serialization(error.to_string()))?;
             document.validate_version()?;
             Ok(EventLoadResult {
                 migration: EventMigrationProvenance {
-                    source_version: EVENTS_SCHEMA.into(),
+                    source_version,
                     target_version: EVENTS_SCHEMA.into(),
-                    applied_steps: Vec::new(),
+                    applied_steps: if is_previous {
+                        vec!["upgrade_document_version".into()]
+                    } else {
+                        Vec::new()
+                    },
                 },
                 document,
             })
         }
         _ => Err(MantraError::Serialization(
-            "event document must be a v1alpha2 object or v1alpha1 array".into(),
+            "event document must be a v1alpha3/v1alpha2 object or v1alpha1 array".into(),
         )),
     }
 }
@@ -270,6 +328,975 @@ pub fn compile_events(records: &[EventRecord]) -> Result<SegmentedPopulation> {
         subjects,
         total_records: records.len(),
     })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BindingColumns {
+    pub id: String,
+    pub time: String,
+    pub evid: String,
+    #[serde(default)]
+    pub amt: Option<String>,
+    #[serde(default)]
+    pub rate: Option<String>,
+    #[serde(default)]
+    pub dur: Option<String>,
+    #[serde(default)]
+    pub dv: Option<String>,
+    #[serde(default)]
+    pub mdv: Option<String>,
+    #[serde(default)]
+    pub cens: Option<String>,
+    #[serde(default)]
+    pub lloq: Option<String>,
+    #[serde(default)]
+    pub exclusion_reason: Option<String>,
+    #[serde(default)]
+    pub route: Option<String>,
+    #[serde(default)]
+    pub compartment: Option<String>,
+    #[serde(default)]
+    pub order: Option<String>,
+}
+
+impl BindingColumns {
+    fn names(&self) -> Vec<&str> {
+        let mut names = vec![self.id.as_str(), self.time.as_str(), self.evid.as_str()];
+        names.extend(
+            [
+                &self.amt,
+                &self.rate,
+                &self.dur,
+                &self.dv,
+                &self.mdv,
+                &self.cens,
+                &self.lloq,
+                &self.exclusion_reason,
+                &self.route,
+                &self.compartment,
+                &self.order,
+            ]
+            .into_iter()
+            .filter_map(|name| name.as_deref()),
+        );
+        names
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BindingRowClass {
+    Dose,
+    Observation,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BindingRoute {
+    Bolus,
+    Oral,
+    Infusion,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BooleanStateMapping {
+    pub true_values: Vec<String>,
+    pub false_values: Vec<String>,
+    #[serde(default)]
+    pub blank_is_false: bool,
+}
+
+impl BooleanStateMapping {
+    fn parse(&self, value: &str, label: &str) -> Result<bool> {
+        if value.is_empty() && self.blank_is_false {
+            return Ok(false);
+        }
+        if self.true_values.iter().any(|candidate| candidate == value) {
+            return Ok(true);
+        }
+        if self.false_values.iter().any(|candidate| candidate == value) {
+            return Ok(false);
+        }
+        Err(MantraError::Validation(format!(
+            "unknown {label} boolean code '{value}'"
+        )))
+    }
+
+    fn validate(&self, label: &str) -> Result<()> {
+        if self.true_values.is_empty() || self.false_values.is_empty() {
+            return Err(MantraError::Validation(format!(
+                "{label} boolean mapping requires true_values and false_values"
+            )));
+        }
+        let true_values: BTreeSet<_> = self.true_values.iter().collect();
+        if self
+            .false_values
+            .iter()
+            .any(|value| true_values.contains(value))
+        {
+            return Err(MantraError::Validation(format!(
+                "{label} boolean mapping has overlapping true and false codes"
+            )));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MultiplicativeUnitConversion {
+    pub source_unit: String,
+    pub canonical_unit: String,
+    pub factor: f64,
+}
+
+impl MultiplicativeUnitConversion {
+    fn validate(&self, quantity: &str) -> Result<()> {
+        if self.source_unit.trim().is_empty() || self.canonical_unit.trim().is_empty() {
+            return Err(MantraError::Validation(format!(
+                "{quantity} conversion units cannot be empty"
+            )));
+        }
+        if !self.factor.is_finite() || self.factor <= 0.0 {
+            return Err(MantraError::Validation(format!(
+                "{quantity} conversion factor must be positive and finite"
+            )));
+        }
+        Ok(())
+    }
+
+    fn apply(&self, value: f64, quantity: &str) -> Result<f64> {
+        let converted = value * self.factor;
+        if !converted.is_finite() {
+            return Err(MantraError::Validation(format!(
+                "{quantity} unit conversion produced a nonfinite value"
+            )));
+        }
+        Ok(converted)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BindingUnits {
+    pub time: MultiplicativeUnitConversion,
+    pub amount: MultiplicativeUnitConversion,
+    pub concentration: MultiplicativeUnitConversion,
+    pub rate: MultiplicativeUnitConversion,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
+#[serde(deny_unknown_fields)]
+pub struct EventPriorities {
+    #[serde(default)]
+    pub bolus_dose: Option<i32>,
+    #[serde(default)]
+    pub oral_dose: Option<i32>,
+    #[serde(default)]
+    pub infusion_start: Option<i32>,
+    #[serde(default)]
+    pub infusion_stop: Option<i32>,
+    #[serde(default)]
+    pub observation: Option<i32>,
+}
+
+impl EventPriorities {
+    fn for_event(&self, event: &EventKind) -> Option<i32> {
+        match event {
+            EventKind::BolusDose { .. } => self.bolus_dose,
+            EventKind::OralDose { .. } => self.oral_dose,
+            EventKind::InfusionStart { .. } => self.infusion_start,
+            EventKind::InfusionStop { .. } => self.infusion_stop,
+            EventKind::Observation { .. }
+            | EventKind::CensoredObservation { .. }
+            | EventKind::MissingObservation
+            | EventKind::ExcludedObservation { .. } => self.observation,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DataBindingProfile {
+    pub schema_version: String,
+    pub id: String,
+    pub columns: BindingColumns,
+    pub event_codes: BTreeMap<String, BindingRowClass>,
+    #[serde(default)]
+    pub mdv_mapping: Option<BooleanStateMapping>,
+    #[serde(default)]
+    pub cens_mapping: Option<BooleanStateMapping>,
+    #[serde(default)]
+    pub route_mappings: BTreeMap<String, BindingRoute>,
+    #[serde(default)]
+    pub compartment_mappings: BTreeMap<String, BindingRoute>,
+    #[serde(default)]
+    pub default_route: Option<BindingRoute>,
+    #[serde(default)]
+    pub event_priorities: EventPriorities,
+    pub units: BindingUnits,
+}
+
+impl DataBindingProfile {
+    pub fn validate(&self) -> Result<()> {
+        if self.schema_version != DATA_BINDING_SCHEMA {
+            return Err(MantraError::Validation(format!(
+                "unsupported data-binding schema {}",
+                self.schema_version
+            )));
+        }
+        if self.id.trim().is_empty() || self.event_codes.is_empty() {
+            return Err(MantraError::Validation(
+                "binding id and event_codes cannot be empty".into(),
+            ));
+        }
+        let names = self.columns.names();
+        if names.iter().any(|name| name.trim().is_empty()) {
+            return Err(MantraError::Validation(
+                "column names cannot be empty".into(),
+            ));
+        }
+        let unique: BTreeSet<_> = names.iter().copied().collect();
+        if unique.len() != names.len() {
+            return Err(MantraError::Validation(
+                "a source column cannot be assigned multiple binding roles".into(),
+            ));
+        }
+        match (&self.columns.mdv, &self.mdv_mapping) {
+            (Some(_), Some(mapping)) => mapping.validate("MDV")?,
+            (None, None) => {}
+            _ => {
+                return Err(MantraError::Validation(
+                    "MDV column and mapping must be declared together".into(),
+                ))
+            }
+        }
+        match (&self.columns.cens, &self.cens_mapping) {
+            (Some(_), Some(mapping)) => mapping.validate("CENS")?,
+            (None, None) => {}
+            _ => {
+                return Err(MantraError::Validation(
+                    "CENS column and mapping must be declared together".into(),
+                ))
+            }
+        }
+        self.units.time.validate("time")?;
+        self.units.amount.validate("amount")?;
+        self.units.concentration.validate("concentration")?;
+        self.units.rate.validate("rate")?;
+        if self.units.rate.canonical_unit
+            != format!(
+                "{}/{}",
+                self.units.amount.canonical_unit, self.units.time.canonical_unit
+            )
+        {
+            return Err(MantraError::Validation(
+                "canonical rate unit must be canonical amount/time".into(),
+            ));
+        }
+        if self.event_codes.keys().any(|code| code.is_empty()) {
+            return Err(MantraError::Validation(
+                "event code mappings cannot contain an empty code".into(),
+            ));
+        }
+        match (&self.columns.route, self.route_mappings.is_empty()) {
+            (Some(_), true) => {
+                return Err(MantraError::Validation(
+                    "route column requires nonempty route_mappings".into(),
+                ))
+            }
+            (None, false) => {
+                return Err(MantraError::Validation(
+                    "route_mappings require a route column".into(),
+                ))
+            }
+            _ => {}
+        }
+        match (
+            &self.columns.compartment,
+            self.compartment_mappings.is_empty(),
+        ) {
+            (Some(_), true) => {
+                return Err(MantraError::Validation(
+                    "compartment column requires nonempty compartment_mappings".into(),
+                ))
+            }
+            (None, false) => {
+                return Err(MantraError::Validation(
+                    "compartment_mappings require a compartment column".into(),
+                ))
+            }
+            _ => {}
+        }
+        if self
+            .event_codes
+            .values()
+            .any(|class| *class == BindingRowClass::Dose)
+            && self.columns.amt.is_none()
+            && (self.columns.rate.is_none() || self.columns.dur.is_none())
+        {
+            return Err(MantraError::Validation(
+                "dose bindings require AMT or both RATE and DUR columns".into(),
+            ));
+        }
+        if self
+            .event_codes
+            .values()
+            .any(|class| *class == BindingRowClass::Observation)
+            && self.columns.dv.is_none()
+        {
+            return Err(MantraError::Validation(
+                "observation bindings require a DV column".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BindingReportStatus {
+    Success,
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ConversionSummary {
+    pub quantity: String,
+    pub source_unit: String,
+    pub canonical_unit: String,
+    pub factor: f64,
+    pub values_converted: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BindingLineage {
+    pub source_row: usize,
+    pub canonical_indices: Vec<usize>,
+    pub derivations: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DataBindingReport {
+    pub schema_version: String,
+    pub status: BindingReportStatus,
+    pub profile_hash: String,
+    pub source_hash: String,
+    pub semantic_event_fingerprint: Option<String>,
+    pub source_record_count: usize,
+    pub canonical_record_count: usize,
+    pub state_counts: BTreeMap<String, usize>,
+    pub diagnostics: Vec<Diagnostic>,
+    pub conversions: Vec<ConversionSummary>,
+    pub lineage: Vec<BindingLineage>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DataBindingOutcome {
+    pub document: Option<CanonicalEventDocument>,
+    pub report: DataBindingReport,
+}
+
+type CompiledRowEvent = (EventKind, f64, Option<i32>, Option<String>);
+
+fn sha256(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+
+fn profile_hash(profile: &DataBindingProfile) -> Result<String> {
+    serde_json_canonicalizer::to_vec(profile)
+        .map(|bytes| sha256(&bytes))
+        .map_err(|error| MantraError::Serialization(error.to_string()))
+}
+
+fn failed_outcome(
+    profile_hash: String,
+    source_hash: String,
+    source_record_count: usize,
+    error: impl ToString,
+) -> DataBindingOutcome {
+    DataBindingOutcome {
+        document: None,
+        report: DataBindingReport {
+            schema_version: DATA_BINDING_REPORT_SCHEMA.into(),
+            status: BindingReportStatus::Failed,
+            profile_hash,
+            source_hash,
+            semantic_event_fingerprint: None,
+            source_record_count,
+            canonical_record_count: 0,
+            state_counts: BTreeMap::new(),
+            diagnostics: vec![Diagnostic {
+                code: "binding_failed".into(),
+                status: Status::Failed,
+                message: error.to_string(),
+                context: BTreeMap::new(),
+            }],
+            conversions: Vec::new(),
+            lineage: Vec::new(),
+        },
+    }
+}
+
+fn parse_number(value: &str, field: &str, required: bool) -> Result<Option<f64>> {
+    if value.trim().is_empty() {
+        return if required {
+            Err(MantraError::Validation(format!("{field} is required")))
+        } else {
+            Ok(None)
+        };
+    }
+    let parsed: f64 = value
+        .trim()
+        .parse()
+        .map_err(|_| MantraError::Validation(format!("malformed {field} value '{value}'")))?;
+    if !parsed.is_finite() {
+        return Err(MantraError::Validation(format!("{field} must be finite")));
+    }
+    Ok(Some(parsed))
+}
+
+fn value_at<'a>(
+    record: &'a csv::StringRecord,
+    indices: &BTreeMap<String, usize>,
+    column: &str,
+) -> Result<&'a str> {
+    record
+        .get(*indices.get(column).ok_or_else(|| {
+            MantraError::Validation(format!("source is missing configured column '{column}'"))
+        })?)
+        .ok_or_else(|| MantraError::Validation(format!("row lacks column '{column}'")))
+}
+
+fn optional_value<'a>(
+    record: &'a csv::StringRecord,
+    indices: &BTreeMap<String, usize>,
+    column: &Option<String>,
+) -> Result<&'a str> {
+    match column {
+        Some(column) => value_at(record, indices, column),
+        None => Ok(""),
+    }
+}
+
+fn resolve_route(
+    profile: &DataBindingProfile,
+    record: &csv::StringRecord,
+    indices: &BTreeMap<String, usize>,
+) -> Result<BindingRoute> {
+    let route = match &profile.columns.route {
+        Some(column) => {
+            let code = value_at(record, indices, column)?.trim();
+            if code.is_empty() {
+                None
+            } else {
+                Some(*profile.route_mappings.get(code).ok_or_else(|| {
+                    MantraError::Validation(format!("unsupported route code '{code}'"))
+                })?)
+            }
+        }
+        None => None,
+    };
+    let compartment = match &profile.columns.compartment {
+        Some(column) => {
+            let code = value_at(record, indices, column)?.trim();
+            if code.is_empty() {
+                None
+            } else {
+                Some(*profile.compartment_mappings.get(code).ok_or_else(|| {
+                    MantraError::Validation(format!("unsupported compartment code '{code}'"))
+                })?)
+            }
+        }
+        None => None,
+    };
+    if route.is_some() && compartment.is_some() && route != compartment {
+        return Err(MantraError::Validation(
+            "route and compartment mappings disagree".into(),
+        ));
+    }
+    route
+        .or(compartment)
+        .or(profile.default_route)
+        .ok_or_else(|| MantraError::Validation("dose row has no declared route".into()))
+}
+
+fn event_state(event: &EventKind) -> &'static str {
+    match event {
+        EventKind::BolusDose { .. } => "bolus_dose",
+        EventKind::OralDose { .. } => "oral_dose",
+        EventKind::InfusionStart { .. } => "infusion_start",
+        EventKind::InfusionStop { .. } => "infusion_stop",
+        EventKind::Observation { .. } => "observed",
+        EventKind::CensoredObservation { .. } => "censored",
+        EventKind::MissingObservation => "missing",
+        EventKind::ExcludedObservation { .. } => "excluded",
+    }
+}
+
+fn semantic_fingerprint(document: &CanonicalEventDocument) -> Result<String> {
+    let mut records: Vec<serde_json::Value> = document
+        .records
+        .iter()
+        .map(|record| {
+            let mut value = serde_json::to_value(record)
+                .map_err(|error| MantraError::Serialization(error.to_string()))?;
+            value
+                .as_object_mut()
+                .expect("event record serializes as object")
+                .remove("source_row");
+            Ok(value)
+        })
+        .collect::<Result<_>>()?;
+    records.sort_by(|left, right| {
+        let left = serde_json_canonicalizer::to_string(left).unwrap_or_default();
+        let right = serde_json_canonicalizer::to_string(right).unwrap_or_default();
+        left.cmp(&right)
+    });
+    let semantics = serde_json::json!({"units": document.units, "records": records});
+    serde_json_canonicalizer::to_vec(&semantics)
+        .map(|bytes| sha256(&bytes))
+        .map_err(|error| MantraError::Serialization(error.to_string()))
+}
+
+/// Compiles CSV bytes with a pre-validated, standalone binding artifact. All row-level
+/// failures are returned as a failed report with no partial event document.
+pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutcome {
+    let source_hash = sha256(source);
+    let profile_hash = match profile_hash(profile) {
+        Ok(hash) => hash,
+        Err(error) => return failed_outcome(String::new(), source_hash, 0, error),
+    };
+    if let Err(error) = profile.validate() {
+        return failed_outcome(profile_hash, source_hash, 0, error);
+    }
+    let mut reader = csv::ReaderBuilder::new()
+        .flexible(false)
+        .from_reader(source);
+    let headers = match reader.headers() {
+        Ok(headers) => headers.clone(),
+        Err(error) => {
+            return failed_outcome(
+                profile_hash,
+                source_hash,
+                0,
+                format!("malformed CSV header: {error}"),
+            )
+        }
+    };
+    let mut indices = BTreeMap::new();
+    for (index, header) in headers.iter().enumerate() {
+        if indices.insert(header.to_owned(), index).is_some() {
+            return failed_outcome(
+                profile_hash,
+                source_hash,
+                0,
+                format!("duplicate CSV header '{header}'"),
+            );
+        }
+    }
+    const UNSUPPORTED_SEMANTIC_COLUMNS: [&str; 7] =
+        ["ADDL", "SS", "II", "RESET", "OCC", "DVID", "NOMTIME"];
+    if let Some(header) = headers.iter().find(|header| {
+        UNSUPPORTED_SEMANTIC_COLUMNS
+            .iter()
+            .any(|unsupported| header.eq_ignore_ascii_case(unsupported))
+    }) {
+        return failed_outcome(
+            profile_hash,
+            source_hash,
+            0,
+            format!("unsupported G0 source semantic column '{header}'"),
+        );
+    }
+    for name in profile.columns.names() {
+        if !indices.contains_key(name) {
+            return failed_outcome(
+                profile_hash,
+                source_hash,
+                0,
+                format!("source is missing configured column '{name}'"),
+            );
+        }
+    }
+
+    let mut records = Vec::new();
+    let mut derivations: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+    let mut source_count = 0usize;
+    let mut conversion_counts = [0usize; 4];
+    for (source_row, result) in reader.records().enumerate() {
+        source_count = source_row + 1;
+        let record = match result {
+            Ok(record) => record,
+            Err(error) => {
+                return failed_outcome(
+                    profile_hash,
+                    source_hash,
+                    source_count,
+                    format!("malformed CSV at data row {source_row}: {error}"),
+                )
+            }
+        };
+        let compiled = (|| -> Result<Vec<CompiledRowEvent>> {
+            let subject = value_at(&record, &indices, &profile.columns.id)?.trim();
+            if subject.is_empty() {
+                return Err(MantraError::Validation("ID cannot be empty".into()));
+            }
+            let time = parse_number(
+                value_at(&record, &indices, &profile.columns.time)?,
+                "TIME",
+                true,
+            )?
+            .expect("required value");
+            if time < 0.0 {
+                return Err(MantraError::Validation("TIME cannot be negative".into()));
+            }
+            let time = profile.units.time.apply(time, "TIME")?;
+            conversion_counts[0] += 1;
+            let order = parse_number(
+                optional_value(&record, &indices, &profile.columns.order)?,
+                "event order",
+                false,
+            )?
+            .map(|value| {
+                if value.fract() != 0.0 || value < i32::MIN as f64 || value > i32::MAX as f64 {
+                    Err(MantraError::Validation(
+                        "event order must be a 32-bit integer".into(),
+                    ))
+                } else {
+                    Ok(value as i32)
+                }
+            })
+            .transpose()?;
+            let evid = value_at(&record, &indices, &profile.columns.evid)?.trim();
+            let class = profile.event_codes.get(evid).ok_or_else(|| {
+                MantraError::Validation(format!("unsupported EVID code '{evid}'"))
+            })?;
+            let mdv = match &profile.mdv_mapping {
+                Some(mapping) => mapping.parse(
+                    optional_value(&record, &indices, &profile.columns.mdv)?.trim(),
+                    "MDV",
+                )?,
+                None => false,
+            };
+            let cens = match &profile.cens_mapping {
+                Some(mapping) => mapping.parse(
+                    optional_value(&record, &indices, &profile.columns.cens)?.trim(),
+                    "CENS",
+                )?,
+                None => false,
+            };
+            let reason =
+                optional_value(&record, &indices, &profile.columns.exclusion_reason)?.trim();
+            let mut output = Vec::new();
+            match class {
+                BindingRowClass::Observation => {
+                    let dv = parse_number(
+                        optional_value(&record, &indices, &profile.columns.dv)?,
+                        "DV",
+                        false,
+                    )?;
+                    if usize::from(mdv) + usize::from(cens) + usize::from(!reason.is_empty()) > 1 {
+                        return Err(MantraError::Validation(
+                            "contradictory MDV/CENS/exclusion states".into(),
+                        ));
+                    }
+                    if mdv && dv.is_some() {
+                        return Err(MantraError::Validation(
+                            "MDV marks a missing observation but DV is present".into(),
+                        ));
+                    }
+                    let event = if !reason.is_empty() {
+                        let value = dv
+                            .map(|value| profile.units.concentration.apply(value, "DV"))
+                            .transpose()?;
+                        conversion_counts[2] += usize::from(value.is_some());
+                        EventKind::ExcludedObservation {
+                            value,
+                            reason: reason.into(),
+                        }
+                    } else if cens {
+                        let lloq = parse_number(
+                            optional_value(&record, &indices, &profile.columns.lloq)?,
+                            "LLOQ",
+                            true,
+                        )?
+                        .expect("required value");
+                        let lloq = profile.units.concentration.apply(lloq, "LLOQ")?;
+                        conversion_counts[2] += 1;
+                        EventKind::CensoredObservation { lloq }
+                    } else if mdv {
+                        EventKind::MissingObservation
+                    } else {
+                        let value = dv.ok_or_else(|| MantraError::Validation("observation row has no DV and is not marked missing, censored, or excluded".into()))?;
+                        let value = profile.units.concentration.apply(value, "DV")?;
+                        conversion_counts[2] += 1;
+                        EventKind::Observation { value }
+                    };
+                    let order = order.or_else(|| profile.event_priorities.for_event(&event));
+                    output.push((event, time, order, None));
+                }
+                BindingRowClass::Dose => {
+                    if cens || !reason.is_empty() {
+                        return Err(MantraError::Validation(
+                            "dose row cannot be censored or carry an observation exclusion reason"
+                                .into(),
+                        ));
+                    }
+                    let amount = parse_number(
+                        optional_value(&record, &indices, &profile.columns.amt)?,
+                        "AMT",
+                        false,
+                    )?;
+                    if amount.is_some_and(|value| value <= 0.0) {
+                        return Err(MantraError::Validation("AMT must be positive".into()));
+                    }
+                    let amount = amount
+                        .map(|value| profile.units.amount.apply(value, "AMT"))
+                        .transpose()?;
+                    conversion_counts[1] += usize::from(amount.is_some());
+                    let rate = parse_number(
+                        optional_value(&record, &indices, &profile.columns.rate)?,
+                        "RATE",
+                        false,
+                    )?;
+                    let duration = parse_number(
+                        optional_value(&record, &indices, &profile.columns.dur)?,
+                        "DUR",
+                        false,
+                    )?;
+                    let rate = rate.filter(|value| *value != 0.0);
+                    let duration = duration.filter(|value| *value != 0.0);
+                    if rate.is_some_and(|value| value < 0.0)
+                        || duration.is_some_and(|value| value < 0.0)
+                    {
+                        return Err(MantraError::Validation(
+                            "RATE and DUR cannot be negative".into(),
+                        ));
+                    }
+                    let route = resolve_route(profile, &record, &indices)?;
+                    if route == BindingRoute::Infusion || rate.is_some() || duration.is_some() {
+                        if route != BindingRoute::Infusion {
+                            return Err(MantraError::Validation(
+                                "RATE/DUR require an infusion route".into(),
+                            ));
+                        }
+                        let converted_rate = rate
+                            .map(|value| profile.units.rate.apply(value, "RATE"))
+                            .transpose()?;
+                        conversion_counts[3] += usize::from(converted_rate.is_some());
+                        let converted_duration = duration
+                            .map(|value| profile.units.time.apply(value, "DUR"))
+                            .transpose()?;
+                        conversion_counts[0] += usize::from(converted_duration.is_some());
+                        let (rate, duration, derivation): (f64, f64, String) =
+                            match (amount, converted_rate, converted_duration) {
+                                (Some(amount), Some(rate), Some(duration)) => {
+                                    let implied = rate * duration;
+                                    let tolerance = 1e-9 * amount.abs().max(implied.abs()).max(1.0);
+                                    if (amount - implied).abs() > tolerance {
+                                        return Err(MantraError::Validation(
+                                            "inconsistent AMT/RATE/DUR infusion triple".into(),
+                                        ));
+                                    }
+                                    (rate, duration, "validated AMT = RATE * DUR".into())
+                                }
+                                (Some(amount), Some(rate), None) => {
+                                    (rate, amount / rate, "derived DUR = AMT / RATE".into())
+                                }
+                                (Some(amount), None, Some(duration)) => (
+                                    amount / duration,
+                                    duration,
+                                    "derived RATE = AMT / DUR".into(),
+                                ),
+                                (None, Some(rate), Some(duration)) => {
+                                    (rate, duration, "derived AMT = RATE * DUR".into())
+                                }
+                                _ => {
+                                    return Err(MantraError::Validation(
+                                        "infusion requires at least two of AMT, RATE, and DUR"
+                                            .into(),
+                                    ))
+                                }
+                            };
+                        if !rate.is_finite()
+                            || !duration.is_finite()
+                            || rate <= 0.0
+                            || duration <= 0.0
+                        {
+                            return Err(MantraError::Validation(
+                                "derived infusion RATE and DUR must be positive and finite".into(),
+                            ));
+                        }
+                        let start = EventKind::InfusionStart { rate };
+                        let stop = EventKind::InfusionStop { rate };
+                        output.push((
+                            start,
+                            time,
+                            order.or(profile.event_priorities.infusion_start),
+                            Some(derivation),
+                        ));
+                        output.push((
+                            stop,
+                            time + duration,
+                            order.or(profile.event_priorities.infusion_stop),
+                            Some("derived infusion stop time = TIME + DUR".into()),
+                        ));
+                    } else {
+                        let amount = amount.ok_or_else(|| {
+                            MantraError::Validation("bolus/oral dose requires AMT".into())
+                        })?;
+                        let event = match route {
+                            BindingRoute::Bolus => EventKind::BolusDose { amount },
+                            BindingRoute::Oral => EventKind::OralDose { amount },
+                            BindingRoute::Infusion => unreachable!(),
+                        };
+                        output.push((
+                            event.clone(),
+                            time,
+                            order.or_else(|| profile.event_priorities.for_event(&event)),
+                            None,
+                        ));
+                    }
+                }
+            }
+            for (_, _, _, derivation) in &output {
+                if let Some(derivation) = derivation {
+                    derivations
+                        .entry(source_row)
+                        .or_default()
+                        .push(derivation.clone());
+                }
+            }
+            Ok(output)
+        })();
+        let compiled = match compiled {
+            Ok(compiled) => compiled,
+            Err(error) => {
+                return failed_outcome(
+                    profile_hash,
+                    source_hash,
+                    source_count,
+                    format!("data row {source_row}: {error}"),
+                )
+            }
+        };
+        let subject = match value_at(&record, &indices, &profile.columns.id) {
+            Ok(subject) => SubjectId(subject.trim().into()),
+            Err(error) => return failed_outcome(profile_hash, source_hash, source_count, error),
+        };
+        for (event, time, order, _) in compiled {
+            records.push(EventRecord {
+                subject: subject.clone(),
+                time,
+                order,
+                source_row,
+                event,
+            });
+        }
+    }
+
+    let population = match compile_events(&records) {
+        Ok(population) => population,
+        Err(error) => return failed_outcome(profile_hash, source_hash, source_count, error),
+    };
+    let records: Vec<_> = population
+        .subjects
+        .into_iter()
+        .flat_map(|subject| subject.events)
+        .collect();
+    let document = CanonicalEventDocument {
+        schema_version: EVENTS_SCHEMA.into(),
+        units: Some(CanonicalEventUnits {
+            time: profile.units.time.canonical_unit.clone(),
+            amount: profile.units.amount.canonical_unit.clone(),
+            concentration: profile.units.concentration.canonical_unit.clone(),
+        }),
+        records,
+    };
+    let mut state_counts = BTreeMap::new();
+    let mut lineage: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (index, record) in document.records.iter().enumerate() {
+        *state_counts
+            .entry(event_state(&record.event).into())
+            .or_insert(0) += 1;
+        lineage.entry(record.source_row).or_default().push(index);
+    }
+    let lineage = (0..source_count)
+        .map(|source_row| BindingLineage {
+            source_row,
+            canonical_indices: lineage.remove(&source_row).unwrap_or_default(),
+            derivations: derivations.remove(&source_row).unwrap_or_default(),
+        })
+        .collect();
+    let conversions = [
+        (
+            "time_and_duration",
+            &profile.units.time,
+            conversion_counts[0],
+        ),
+        ("amount", &profile.units.amount, conversion_counts[1]),
+        (
+            "observation_and_lloq",
+            &profile.units.concentration,
+            conversion_counts[2],
+        ),
+        ("rate", &profile.units.rate, conversion_counts[3]),
+    ]
+    .into_iter()
+    .map(
+        |(quantity, conversion, values_converted)| ConversionSummary {
+            quantity: quantity.into(),
+            source_unit: conversion.source_unit.clone(),
+            canonical_unit: conversion.canonical_unit.clone(),
+            factor: conversion.factor,
+            values_converted,
+        },
+    )
+    .collect();
+    let fingerprint = match semantic_fingerprint(&document) {
+        Ok(fingerprint) => fingerprint,
+        Err(error) => return failed_outcome(profile_hash, source_hash, source_count, error),
+    };
+    DataBindingOutcome {
+        document: Some(document),
+        report: DataBindingReport {
+            schema_version: DATA_BINDING_REPORT_SCHEMA.into(),
+            status: BindingReportStatus::Success,
+            profile_hash,
+            source_hash,
+            semantic_event_fingerprint: Some(fingerprint),
+            source_record_count: source_count,
+            canonical_record_count: state_counts.values().sum(),
+            state_counts,
+            diagnostics: Vec::new(),
+            conversions,
+            lineage,
+        },
+    }
+}
+
+/// Parses a strict JSON binding artifact and always returns a report, including when the
+/// profile itself is malformed.
+pub fn bind_csv_profile_bytes(profile: &[u8], source: &[u8]) -> DataBindingOutcome {
+    match serde_json::from_slice::<DataBindingProfile>(profile) {
+        Ok(parsed) => {
+            let mut outcome = bind_csv(&parsed, source);
+            outcome.report.profile_hash = sha256(profile);
+            outcome
+        }
+        Err(error) => failed_outcome(
+            sha256(profile),
+            sha256(source),
+            0,
+            format!("malformed data-binding profile: {error}"),
+        ),
+    }
 }
 
 #[cfg(test)]
@@ -383,6 +1410,16 @@ mod tests {
     }
 
     #[test]
+    fn migrates_v1alpha2_document_without_dropping_or_reordering() {
+        let bytes = br#"{"schema_version":"mantra.events/v1alpha2","records":[{"subject":"s1","time":1.0,"order":null,"source_row":7,"kind":"missing_observation"}]}"#;
+        let loaded = load_event_document(bytes).unwrap();
+        assert_eq!(loaded.document.records.len(), 1);
+        assert_eq!(loaded.document.records[0].source_row, 7);
+        assert_eq!(loaded.migration.source_version, PREVIOUS_EVENTS_SCHEMA);
+        assert_eq!(loaded.migration.applied_steps, ["upgrade_document_version"]);
+    }
+
+    #[test]
     fn rejects_unsupported_version_and_unknown_event_fields() {
         let unsupported = br#"{"schema_version":"mantra.events/v9","records":[]}"#;
         assert!(load_event_document(unsupported)
@@ -405,5 +1442,237 @@ mod tests {
             .unwrap_err()
             .to_string()
             .contains("ambiguous action/observation ordering"));
+    }
+
+    fn oral_profile() -> DataBindingProfile {
+        serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.binding.json"
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn binds_oral_csv_exactly_to_the_canonical_fixture() {
+        let outcome = bind_csv(
+            &oral_profile(),
+            include_bytes!("../../../fixtures/one_compartment_oral.csv"),
+        );
+        assert_eq!(outcome.report.status, BindingReportStatus::Success);
+        assert_eq!(outcome.report.source_record_count, 14);
+        assert_eq!(outcome.report.canonical_record_count, 14);
+        let expected = load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap()
+        .document;
+        assert_eq!(outcome.document.unwrap(), expected);
+    }
+
+    #[test]
+    fn fingerprint_ignores_source_layout_but_not_semantics() {
+        let profile = oral_profile();
+        let source = include_bytes!("../../../fixtures/one_compartment_oral.csv");
+        let original = bind_csv(&profile, source);
+        let text = std::str::from_utf8(source).unwrap();
+        let mut lines: Vec<_> = text.lines().collect();
+        let header = lines.remove(0);
+        lines.reverse();
+        let reordered = format!("{header}\n{}\n", lines.join("\n"));
+        let rebound = bind_csv(&profile, reordered.as_bytes());
+        assert_eq!(
+            original.report.semantic_event_fingerprint,
+            rebound.report.semantic_event_fingerprint
+        );
+
+        let changed = text.replacen("1.86", "1.87", 1);
+        let changed = bind_csv(&profile, changed.as_bytes());
+        assert_ne!(
+            original.report.semantic_event_fingerprint,
+            changed.report.semantic_event_fingerprint
+        );
+
+        let changed_order =
+            text.replacen("subject-1,0,1,100,,1,0,,0", "subject-1,0,1,100,,1,0,,1", 1);
+        let changed_order = bind_csv(&profile, changed_order.as_bytes());
+        assert_ne!(
+            original.report.semantic_event_fingerprint,
+            changed_order.report.semantic_event_fingerprint
+        );
+
+        let changed_state =
+            text.replacen("subject-1,0.5,0,,1.86,0,0,,", "subject-1,0.5,0,,,1,0,,", 1);
+        let changed_state = bind_csv(&profile, changed_state.as_bytes());
+        assert_ne!(
+            original.report.semantic_event_fingerprint,
+            changed_state.report.semantic_event_fingerprint
+        );
+
+        let mut changed_route_profile = profile.clone();
+        changed_route_profile.default_route = Some(BindingRoute::Bolus);
+        let changed_route = bind_csv(&changed_route_profile, source);
+        assert_ne!(
+            original.report.semantic_event_fingerprint,
+            changed_route.report.semantic_event_fingerprint
+        );
+
+        let mut changed_conversion_profile = profile.clone();
+        changed_conversion_profile.units.concentration.factor = 2.0;
+        let changed_conversion = bind_csv(&changed_conversion_profile, source);
+        assert_ne!(
+            original.report.semantic_event_fingerprint,
+            changed_conversion.report.semantic_event_fingerprint
+        );
+    }
+
+    #[test]
+    fn binds_all_observation_states_and_converted_infusion_lineage() {
+        let mut profile = oral_profile();
+        profile.columns.rate = Some("RATE".into());
+        profile.columns.dur = Some("DUR".into());
+        profile.columns.exclusion_reason = Some("EXCL".into());
+        profile.default_route = Some(BindingRoute::Infusion);
+        profile.units.time.factor = 0.5;
+        profile.units.time.source_unit = "half-hour".into();
+        profile.units.amount.factor = 1000.0;
+        profile.units.amount.source_unit = "g".into();
+        profile.units.rate.factor = 2000.0;
+        profile.units.rate.source_unit = "g/half-hour".into();
+        profile.event_priorities.observation = Some(2);
+        let source = b"ID,TIME,EVID,AMT,RATE,DUR,DV,MDV,CENS,LLOQ,ORDER,EXCL\n\
+s1,0,1,0.1,0.05,,,1,0,,0,\n\
+s1,1,0,,,,2,0,0,,,\n\
+s1,2,0,,,,,0,1,0.1,,\n\
+s1,3,0,,,,,1,0,,,\n\
+s1,4,0,,,,3,0,0,,,protocol deviation\n";
+        let outcome = bind_csv(&profile, source);
+        assert_eq!(outcome.report.status, BindingReportStatus::Success);
+        assert_eq!(outcome.report.canonical_record_count, 6);
+        assert_eq!(outcome.report.state_counts["infusion_start"], 1);
+        assert_eq!(outcome.report.state_counts["infusion_stop"], 1);
+        assert_eq!(outcome.report.state_counts["observed"], 1);
+        assert_eq!(outcome.report.state_counts["censored"], 1);
+        assert_eq!(outcome.report.state_counts["missing"], 1);
+        assert_eq!(outcome.report.state_counts["excluded"], 1);
+        assert_eq!(outcome.report.lineage[0].canonical_indices.len(), 2);
+        assert!(outcome.report.lineage[0].derivations[0].contains("DUR"));
+        let records = &outcome.document.unwrap().records;
+        assert!(records.iter().any(|record| matches!(
+            record.event,
+            EventKind::InfusionStart { rate } if rate == 100.0
+        )));
+        assert!(records.iter().any(|record| matches!(
+            record.event,
+            EventKind::InfusionStop { rate } if rate == 100.0
+        )));
+    }
+
+    #[test]
+    fn failed_bindings_never_return_partial_events() {
+        let profile = oral_profile();
+        for source in [
+            "ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ORDER\ns1,0,9,,1,0,0,,\n",
+            "ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ORDER\ns1,0,0,,1,1,1,,\n",
+            "ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ORDER\ns1,nope,0,,1,0,0,,\n",
+            "ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ORDER\ns1,0\n",
+        ] {
+            let outcome = bind_csv(&profile, source.as_bytes());
+            assert_eq!(outcome.report.status, BindingReportStatus::Failed);
+            assert!(outcome.document.is_none());
+            assert_eq!(outcome.report.canonical_record_count, 0);
+            assert!(outcome.report.semantic_event_fingerprint.is_none());
+        }
+    }
+
+    #[test]
+    fn infusion_derives_each_missing_quantity_and_rejects_inconsistent_triples() {
+        let mut profile = oral_profile();
+        profile.columns.rate = Some("RATE".into());
+        profile.columns.dur = Some("DUR".into());
+        profile.default_route = Some(BindingRoute::Infusion);
+        let source = b"ID,TIME,EVID,AMT,RATE,DUR,DV,MDV,CENS,LLOQ,ORDER\n\
+s1,0,1,100,50,2,,0,0,,0\n\
+s1,3,1,100,50,,,0,0,,0\n\
+s1,6,1,100,,2,,0,0,,0\n\
+s1,9,1,,50,2,,0,0,,0\n";
+        let outcome = bind_csv(&profile, source);
+        assert_eq!(outcome.report.status, BindingReportStatus::Success);
+        assert_eq!(outcome.report.canonical_record_count, 8);
+        let derivations: Vec<_> = outcome
+            .report
+            .lineage
+            .iter()
+            .flat_map(|lineage| lineage.derivations.iter().map(String::as_str))
+            .collect();
+        assert!(derivations
+            .iter()
+            .any(|value| value.contains("validated AMT")));
+        assert!(derivations
+            .iter()
+            .any(|value| value.contains("derived DUR")));
+        assert!(derivations
+            .iter()
+            .any(|value| value.contains("derived RATE")));
+        assert!(derivations
+            .iter()
+            .any(|value| value.contains("derived AMT")));
+
+        let inconsistent = b"ID,TIME,EVID,AMT,RATE,DUR,DV,MDV,CENS,LLOQ,ORDER\n\
+s1,0,1,100,40,2,,0,0,,0\n";
+        let failed = bind_csv(&profile, inconsistent);
+        assert_eq!(failed.report.status, BindingReportStatus::Failed);
+        assert!(failed.document.is_none());
+        assert!(failed.report.diagnostics[0]
+            .message
+            .contains("inconsistent AMT/RATE/DUR"));
+    }
+
+    #[test]
+    fn profile_validation_precedes_csv_ingestion() {
+        let mut profile = oral_profile();
+        profile.units.amount.factor = 0.0;
+        let outcome = bind_csv(&profile, b"not,csv\n\"unterminated");
+        assert_eq!(outcome.report.source_record_count, 0);
+        assert!(outcome.report.diagnostics[0]
+            .message
+            .contains("factor must be positive"));
+    }
+
+    #[test]
+    fn rejects_unknown_routes_incomplete_infusions_and_nonfinite_conversions() {
+        let mut route_profile = oral_profile();
+        route_profile.columns.route = Some("ROUTE".into());
+        route_profile.default_route = None;
+        route_profile
+            .route_mappings
+            .insert("PO".into(), BindingRoute::Oral);
+        let unknown_route = b"ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ORDER,ROUTE\n\
+s1,0,1,100,,0,0,,,MAGIC\n";
+        let outcome = bind_csv(&route_profile, unknown_route);
+        assert_eq!(outcome.report.status, BindingReportStatus::Failed);
+        assert!(outcome.report.diagnostics[0]
+            .message
+            .contains("unsupported route code"));
+
+        let mut infusion_profile = oral_profile();
+        infusion_profile.columns.rate = Some("RATE".into());
+        infusion_profile.columns.dur = Some("DUR".into());
+        infusion_profile.default_route = Some(BindingRoute::Infusion);
+        let incomplete = b"ID,TIME,EVID,AMT,RATE,DUR,DV,MDV,CENS,LLOQ,ORDER\n\
+s1,0,1,100,,,,0,0,,0\n";
+        let outcome = bind_csv(&infusion_profile, incomplete);
+        assert_eq!(outcome.report.status, BindingReportStatus::Failed);
+        assert!(outcome.report.diagnostics[0]
+            .message
+            .contains("at least two of AMT, RATE, and DUR"));
+
+        let mut overflowing_profile = oral_profile();
+        overflowing_profile.units.amount.factor = f64::MAX;
+        let overflowing = b"ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ORDER\n\
+s1,0,1,2,,0,0,,0\n";
+        let outcome = bind_csv(&overflowing_profile, overflowing);
+        assert_eq!(outcome.report.status, BindingReportStatus::Failed);
+        assert!(outcome.report.diagnostics[0]
+            .message
+            .contains("nonfinite value"));
     }
 }

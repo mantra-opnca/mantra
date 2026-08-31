@@ -10,13 +10,24 @@ use serde::{Deserialize, Serialize};
 use std::f64::consts::PI;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PredictionRecordState {
+    Observed,
+    Censored,
+    Missing,
+    Excluded,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Prediction {
     pub subject: SubjectId,
     pub time: f64,
     pub source_row: usize,
     pub prediction: f64,
+    pub record_state: PredictionRecordState,
     pub observation: Option<f64>,
     pub lloq: Option<f64>,
+    pub exclusion_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -140,24 +151,40 @@ pub fn simulate_subject(
                 time: record.time,
                 source_row: record.source_row,
                 prediction: state.central / v,
+                record_state: PredictionRecordState::Observed,
                 observation: Some(value),
                 lloq: None,
+                exclusion_reason: None,
             }),
             EventKind::CensoredObservation { lloq } => predictions.push(Prediction {
                 subject: subject.subject.clone(),
                 time: record.time,
                 source_row: record.source_row,
                 prediction: state.central / v,
+                record_state: PredictionRecordState::Censored,
                 observation: None,
                 lloq: Some(lloq),
+                exclusion_reason: None,
             }),
             EventKind::MissingObservation => predictions.push(Prediction {
                 subject: subject.subject.clone(),
                 time: record.time,
                 source_row: record.source_row,
                 prediction: state.central / v,
+                record_state: PredictionRecordState::Missing,
                 observation: None,
                 lloq: None,
+                exclusion_reason: None,
+            }),
+            EventKind::ExcludedObservation { value, ref reason } => predictions.push(Prediction {
+                subject: subject.subject.clone(),
+                time: record.time,
+                source_row: record.source_row,
+                prediction: state.central / v,
+                record_state: PredictionRecordState::Excluded,
+                observation: value,
+                lloq: None,
+                exclusion_reason: Some(reason.clone()),
             }),
         }
     }
@@ -183,6 +210,11 @@ fn normal_cdf(z: f64) -> f64 {
 pub fn observation_nll(predictions: &[Prediction], residual: &ResidualError) -> Result<f64> {
     let mut nll = 0.0;
     for row in predictions {
+        if row.record_state == PredictionRecordState::Excluded
+            || row.record_state == PredictionRecordState::Missing
+        {
+            continue;
+        }
         if let Some(value) = row.observation {
             match residual {
                 ResidualError::LogNormal { sigma_log } => {
@@ -355,7 +387,10 @@ fn eta_fisher_information(
     }
     let mut information = vec![vec![0.0; q]; q];
     for (row, prediction) in base.iter().enumerate() {
-        if prediction.observation.is_none() && prediction.lloq.is_none() {
+        if matches!(
+            prediction.record_state,
+            PredictionRecordState::Missing | PredictionRecordState::Excluded
+        ) {
             continue;
         }
         let weight = model.residual.fisher_weight(prediction.prediction);
@@ -706,6 +741,43 @@ mod tests {
     }
 
     #[test]
+    fn excluded_observations_remain_distinct_and_contribute_zero_likelihood() {
+        let records = vec![
+            record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
+            record(1, 1.0, None, EventKind::Observation { value: 4.0 }),
+            record(
+                2,
+                2.0,
+                None,
+                EventKind::ExcludedObservation {
+                    value: Some(99.0),
+                    reason: "protocol deviation".into(),
+                },
+            ),
+        ];
+        let population = compile_events(&records).unwrap();
+        let predictions = simulate_subject(
+            &model(AdministrationRoute::IvBolus),
+            &population.subjects[0],
+            &[0.0, 0.0],
+        )
+        .unwrap();
+        assert_eq!(predictions[1].record_state, PredictionRecordState::Excluded);
+        assert_eq!(predictions[1].observation, Some(99.0));
+        assert_eq!(
+            predictions[1].exclusion_reason.as_deref(),
+            Some("protocol deviation")
+        );
+        let residual = ResidualError::Additive { sigma_add: 0.5 };
+        assert_eq!(
+            observation_nll(&predictions, &residual).unwrap().to_bits(),
+            observation_nll(&predictions[..1], &residual)
+                .unwrap()
+                .to_bits()
+        );
+    }
+
+    #[test]
     fn blq_likelihood_uses_the_lower_tail_for_additive_and_lognormal_errors() {
         const LOWER_AT_ONE: f64 = 0.158_655_253_931_457_07;
         const UPPER_AT_ONE: f64 = 0.841_344_746_068_542_9;
@@ -723,8 +795,10 @@ mod tests {
                 time: 1.0,
                 source_row: 0,
                 prediction: value,
+                record_state: PredictionRecordState::Censored,
                 observation: None,
                 lloq: Some(1.0),
+                exclusion_reason: None,
             };
             let below_lloq = observation_nll(&[prediction(low_prediction)], &residual).unwrap();
             let above_lloq = observation_nll(&[prediction(high_prediction)], &residual).unwrap();

@@ -1,5 +1,10 @@
 {
-  "schema_version": "mantra.events/v1alpha2",
+  "schema_version": "mantra.events/v1alpha3",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "mg/L"
+  },
   "records": [
     {
       "subject": "simple-01",

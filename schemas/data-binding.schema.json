@@ -1,0 +1,322 @@
+{
+  "$defs": {
+    "BindingColumns": {
+      "additionalProperties": false,
+      "properties": {
+        "amt": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cens": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "compartment": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dur": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dv": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evid": {
+          "type": "string"
+        },
+        "exclusion_reason": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "lloq": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mdv": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "order": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rate": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "route": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "time": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "time",
+        "evid"
+      ],
+      "type": "object"
+    },
+    "BindingRoute": {
+      "enum": [
+        "bolus",
+        "oral",
+        "infusion"
+      ],
+      "type": "string"
+    },
+    "BindingRowClass": {
+      "enum": [
+        "dose",
+        "observation"
+      ],
+      "type": "string"
+    },
+    "BindingUnits": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "$ref": "#/$defs/MultiplicativeUnitConversion"
+        },
+        "concentration": {
+          "$ref": "#/$defs/MultiplicativeUnitConversion"
+        },
+        "rate": {
+          "$ref": "#/$defs/MultiplicativeUnitConversion"
+        },
+        "time": {
+          "$ref": "#/$defs/MultiplicativeUnitConversion"
+        }
+      },
+      "required": [
+        "time",
+        "amount",
+        "concentration",
+        "rate"
+      ],
+      "type": "object"
+    },
+    "BooleanStateMapping": {
+      "additionalProperties": false,
+      "properties": {
+        "blank_is_false": {
+          "default": false,
+          "type": "boolean"
+        },
+        "false_values": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "true_values": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "true_values",
+        "false_values"
+      ],
+      "type": "object"
+    },
+    "EventPriorities": {
+      "additionalProperties": false,
+      "properties": {
+        "bolus_dose": {
+          "default": null,
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "infusion_start": {
+          "default": null,
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "infusion_stop": {
+          "default": null,
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "observation": {
+          "default": null,
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "oral_dose": {
+          "default": null,
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "MultiplicativeUnitConversion": {
+      "additionalProperties": false,
+      "properties": {
+        "canonical_unit": {
+          "type": "string"
+        },
+        "factor": {
+          "format": "double",
+          "type": "number"
+        },
+        "source_unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_unit",
+        "canonical_unit",
+        "factor"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.data-binding/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "cens_mapping": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BooleanStateMapping"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "columns": {
+      "$ref": "#/$defs/BindingColumns"
+    },
+    "compartment_mappings": {
+      "additionalProperties": {
+        "$ref": "#/$defs/BindingRoute"
+      },
+      "default": {},
+      "type": "object"
+    },
+    "default_route": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BindingRoute"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "event_codes": {
+      "additionalProperties": {
+        "$ref": "#/$defs/BindingRowClass"
+      },
+      "type": "object"
+    },
+    "event_priorities": {
+      "$ref": "#/$defs/EventPriorities",
+      "default": {
+        "bolus_dose": null,
+        "infusion_start": null,
+        "infusion_stop": null,
+        "observation": null,
+        "oral_dose": null
+      }
+    },
+    "id": {
+      "type": "string"
+    },
+    "mdv_mapping": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BooleanStateMapping"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "route_mappings": {
+      "additionalProperties": {
+        "$ref": "#/$defs/BindingRoute"
+      },
+      "default": {},
+      "type": "object"
+    },
+    "schema_version": {
+      "const": "mantra.data-binding/v1alpha1"
+    },
+    "units": {
+      "$ref": "#/$defs/BindingUnits"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "columns",
+    "event_codes",
+    "units"
+  ],
+  "title": "MANTRA executable CSV data-binding profile",
+  "type": "object"
+}

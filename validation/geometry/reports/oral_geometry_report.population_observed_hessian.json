@@ -679,7 +679,7 @@
       "time": 24.0,
       "record_state": "missing",
       "included": false,
-      "treatment": "observed-Hessian decomposition stops at subject granularity; record-level attribution is not defined for a profiled second derivative",
+      "treatment": "missing observation; explicit zero direct contribution",
       "values": [
         [
           0.0,

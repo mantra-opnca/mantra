@@ -1089,6 +1089,10 @@ mod tests {
         assert!(hessian_report
             .record_contributions
             .iter()
-            .all(|record| record.treatment.contains("subject granularity")));
+            .all(|record| record.treatment.contains("subject granularity")
+                || (record.record_state == "missing"
+                    && record
+                        .treatment
+                        .contains("explicit zero direct contribution"))));
     }
 }

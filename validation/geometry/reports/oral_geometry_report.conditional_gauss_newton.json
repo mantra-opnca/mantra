@@ -686,7 +686,7 @@
       "time": 24.0,
       "record_state": "missing",
       "included": false,
-      "treatment": "excluded from Gauss-Newton information",
+      "treatment": "missing observation; explicit zero direct contribution",
       "values": [
         [
           0.0,

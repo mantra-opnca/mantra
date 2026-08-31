@@ -24,6 +24,12 @@ graph, reports zero dropped records and zero semantic changes, and produces the 
 scientific hash and executable results as the checked-in v1alpha2 fixture. New output
 is always v1alpha2.
 
+The retained `data_bindings` array is a deprecated, non-executable wire-compatibility
+placeholder. Current packages must leave it empty. A nonempty array is rejected with an
+actionable unsupported-feature error; executable CSV bindings use the standalone
+[`mantra.data-binding/v1alpha1`](data-binding.md) artifact and are intentionally excluded
+from the scientific-model semantic hash.
+
 This is not a textual DSL and it does not execute Lua, callbacks, arbitrary ODEs, or
 user-defined likelihood code. Those features require separate capability and
 derivative contracts; unsupported or lossy translation remains an explicit error.

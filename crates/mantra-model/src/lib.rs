@@ -929,6 +929,12 @@ impl ModelPackage {
                 self.schema_version
             )));
         }
+        if !self.data_bindings.is_empty() {
+            return Err(MantraError::Unsupported(
+                "inline model-package data_bindings are deprecated and non-executable; use a standalone mantra.data-binding/v1alpha1 artifact with `mantra bind-data`"
+                    .into(),
+            ));
+        }
         self.scientific_model.validate()
     }
     pub fn compile(&self) -> Result<ExecutableModelPlan> {
@@ -1346,6 +1352,27 @@ mod tests {
             .remove("unexpected");
         value["schema_version"] = serde_json::json!("mantra.model-package/v99");
         assert!(load_model_package(&serde_json::to_vec(&value).unwrap()).is_err());
+    }
+
+    #[test]
+    fn rejects_deprecated_inline_data_bindings_without_changing_empty_binding_hashes() {
+        let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.json");
+        let package = load_model_package(bytes).unwrap().package;
+        let empty_hash = package.semantic_hash().unwrap();
+        let mut value: serde_json::Value = serde_json::from_slice(bytes).unwrap();
+        value["data_bindings"] = serde_json::json!([{
+            "id": "legacy-inline",
+            "subject": "ID",
+            "time": "TIME",
+            "event": "EVID",
+            "amount": "AMT",
+            "observation": "DV"
+        }]);
+        let error = load_model_package(&serde_json::to_vec(&value).unwrap())
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("standalone mantra.data-binding/v1alpha1"));
+        assert_eq!(empty_hash, package.semantic_hash().unwrap());
     }
 
     #[test]

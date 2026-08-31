@@ -1,0 +1,146 @@
+{
+  "schema_version": "mantra.data-binding-report/v1alpha1",
+  "status": "success",
+  "profile_hash": "25a8ad0dc5000679eefa032de0f0e9ea552a70fdfd272f02b8caf1fb9935e4f2",
+  "source_hash": "e3c12829e290862872f9b952c6e9017609a99df1b2338827b39b8663845e61cc",
+  "semantic_event_fingerprint": "25461c09095b65d060f0ad336c37e4f839fe38879018413bf99261b2db159aa9",
+  "source_record_count": 14,
+  "canonical_record_count": 14,
+  "state_counts": {
+    "censored": 1,
+    "missing": 1,
+    "observed": 10,
+    "oral_dose": 2
+  },
+  "diagnostics": [],
+  "conversions": [
+    {
+      "quantity": "time_and_duration",
+      "source_unit": "h",
+      "canonical_unit": "h",
+      "factor": 1.0,
+      "values_converted": 14
+    },
+    {
+      "quantity": "amount",
+      "source_unit": "mg",
+      "canonical_unit": "mg",
+      "factor": 1.0,
+      "values_converted": 2
+    },
+    {
+      "quantity": "observation_and_lloq",
+      "source_unit": "mg/L",
+      "canonical_unit": "mg/L",
+      "factor": 1.0,
+      "values_converted": 11
+    },
+    {
+      "quantity": "rate",
+      "source_unit": "mg/h",
+      "canonical_unit": "mg/h",
+      "factor": 1.0,
+      "values_converted": 0
+    }
+  ],
+  "lineage": [
+    {
+      "source_row": 0,
+      "canonical_indices": [
+        0
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 1,
+      "canonical_indices": [
+        1
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 2,
+      "canonical_indices": [
+        2
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 3,
+      "canonical_indices": [
+        3
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 4,
+      "canonical_indices": [
+        4
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 5,
+      "canonical_indices": [
+        5
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 6,
+      "canonical_indices": [
+        6
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 7,
+      "canonical_indices": [
+        7
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 8,
+      "canonical_indices": [
+        8
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 9,
+      "canonical_indices": [
+        9
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 10,
+      "canonical_indices": [
+        10
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 11,
+      "canonical_indices": [
+        11
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 12,
+      "canonical_indices": [
+        12
+      ],
+      "derivations": []
+    },
+    {
+      "source_row": 13,
+      "canonical_indices": [
+        13
+      ],
+      "derivations": []
+    }
+  ]
+}

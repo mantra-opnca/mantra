@@ -550,64 +550,80 @@
             "time": 0.25,
             "source_row": 1,
             "prediction": 0.9227889573393193,
+            "record_state": "observed",
             "observation": 0.87918612,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-01",
             "time": 0.5,
             "source_row": 2,
             "prediction": 1.6034907549262174,
+            "record_state": "observed",
             "observation": 1.65906643,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-01",
             "time": 1.0,
             "source_row": 3,
             "prediction": 2.444103595873744,
+            "record_state": "observed",
             "observation": 2.47995942,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-01",
             "time": 2.0,
             "source_row": 4,
             "prediction": 2.946305087663275,
+            "record_state": "observed",
             "observation": 3.00818168,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-01",
             "time": 4.0,
             "source_row": 5,
             "prediction": 2.440709076254268,
+            "record_state": "observed",
             "observation": 2.28188875,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-01",
             "time": 8.0,
             "source_row": 6,
             "prediction": 1.1985600746575833,
+            "record_state": "observed",
             "observation": 1.18775728,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-01",
             "time": 12.0,
             "source_row": 7,
             "prediction": 0.5653348465628675,
+            "record_state": "observed",
             "observation": 0.5874012,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-01",
             "time": 24.0,
             "source_row": 8,
             "prediction": 0.059016724071795305,
+            "record_state": "observed",
             "observation": 0.06690114,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           }
         ]
       },
@@ -630,64 +646,80 @@
             "time": 0.25,
             "source_row": 10,
             "prediction": 0.7280113362891679,
+            "record_state": "observed",
             "observation": 0.75324947,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-02",
             "time": 0.5,
             "source_row": 11,
             "prediction": 1.3119067411953307,
+            "record_state": "observed",
             "observation": 1.23255508,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-02",
             "time": 1.0,
             "source_row": 12,
             "prediction": 2.137985178081593,
+            "record_state": "observed",
             "observation": 2.14276631,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-02",
             "time": 2.0,
             "source_row": 13,
             "prediction": 2.8807448700038814,
+            "record_state": "observed",
             "observation": 2.97288698,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-02",
             "time": 4.0,
             "source_row": 14,
             "prediction": 2.764106523034095,
+            "record_state": "observed",
             "observation": 2.79604094,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-02",
             "time": 8.0,
             "source_row": 15,
             "prediction": 1.5321130900438393,
+            "record_state": "observed",
             "observation": 1.50446875,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-02",
             "time": 12.0,
             "source_row": 16,
             "prediction": 0.7564772244101957,
+            "record_state": "observed",
             "observation": 0.77224265,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-02",
             "time": 24.0,
             "source_row": 17,
             "prediction": 0.08661380189206157,
+            "record_state": "observed",
             "observation": 0.09965643,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           }
         ]
       },
@@ -710,64 +742,80 @@
             "time": 0.25,
             "source_row": 19,
             "prediction": 2.0940417721335027,
+            "record_state": "observed",
             "observation": 2.14022115,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-03",
             "time": 0.5,
             "source_row": 20,
             "prediction": 3.356523340579008,
+            "record_state": "observed",
             "observation": 3.23227207,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-03",
             "time": 1.0,
             "source_row": 21,
             "prediction": 4.443937085133961,
+            "record_state": "observed",
             "observation": 4.68336429,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-03",
             "time": 2.0,
             "source_row": 22,
             "prediction": 4.344035259861276,
+            "record_state": "observed",
             "observation": 4.44109483,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-03",
             "time": 4.0,
             "source_row": 23,
             "prediction": 2.8450785672889163,
+            "record_state": "observed",
             "observation": 2.63301861,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-03",
             "time": 8.0,
             "source_row": 24,
             "prediction": 1.0918371806228522,
+            "record_state": "observed",
             "observation": 1.16255734,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-03",
             "time": 12.0,
             "source_row": 25,
             "prediction": 0.4175552278482588,
+            "record_state": "observed",
             "observation": 0.39359047,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-03",
             "time": 24.0,
             "source_row": 26,
             "prediction": 0.02335426870365842,
+            "record_state": "observed",
             "observation": 0.07709224,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           }
         ]
       },
@@ -790,64 +838,80 @@
             "time": 0.25,
             "source_row": 28,
             "prediction": 1.653352309288844,
+            "record_state": "observed",
             "observation": 1.56282879,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-04",
             "time": 0.5,
             "source_row": 29,
             "prediction": 2.7315107941549983,
+            "record_state": "observed",
             "observation": 2.94574949,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-04",
             "time": 1.0,
             "source_row": 30,
             "prediction": 3.8033464010642555,
+            "record_state": "observed",
             "observation": 3.70773602,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-04",
             "time": 2.0,
             "source_row": 31,
             "prediction": 3.9741677575230687,
+            "record_state": "observed",
             "observation": 4.15154342,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-04",
             "time": 4.0,
             "source_row": 32,
             "prediction": 2.7515380374238685,
+            "record_state": "observed",
             "observation": 2.57565596,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-04",
             "time": 8.0,
             "source_row": 33,
             "prediction": 1.0994075107314463,
+            "record_state": "observed",
             "observation": 1.13464019,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-04",
             "time": 12.0,
             "source_row": 34,
             "prediction": 0.434900475829039,
+            "record_state": "observed",
             "observation": 0.43081273,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-04",
             "time": 24.0,
             "source_row": 35,
             "prediction": 0.02691227266555983,
+            "record_state": "observed",
             "observation": 0.04446988,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           }
         ]
       },
@@ -870,64 +934,80 @@
             "time": 0.25,
             "source_row": 37,
             "prediction": 1.1297923755833765,
+            "record_state": "observed",
             "observation": 1.05318477,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-05",
             "time": 0.5,
             "source_row": 38,
             "prediction": 1.9645014916312873,
+            "record_state": "observed",
             "observation": 1.87695321,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-05",
             "time": 1.0,
             "source_row": 39,
             "prediction": 2.9883088648092997,
+            "record_state": "observed",
             "observation": 3.27411761,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-05",
             "time": 2.0,
             "source_row": 40,
             "prediction": 3.542380627106243,
+            "record_state": "observed",
             "observation": 3.59953181,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-05",
             "time": 4.0,
             "source_row": 41,
             "prediction": 2.722153397441203,
+            "record_state": "observed",
             "observation": 2.76053526,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-05",
             "time": 8.0,
             "source_row": 42,
             "prediction": 1.0556350579978906,
+            "record_state": "observed",
             "observation": 1.02500039,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-05",
             "time": 12.0,
             "source_row": 43,
             "prediction": 0.38140039113951185,
+            "record_state": "observed",
             "observation": 0.37419501,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-05",
             "time": 24.0,
             "source_row": 44,
             "prediction": 0.01768363107640054,
+            "record_state": "observed",
             "observation": 0.04800579,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           }
         ]
       },
@@ -950,64 +1030,80 @@
             "time": 0.25,
             "source_row": 46,
             "prediction": 1.3719470455878868,
+            "record_state": "observed",
             "observation": 1.27961795,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-06",
             "time": 0.5,
             "source_row": 47,
             "prediction": 2.3081177360555776,
+            "record_state": "observed",
             "observation": 2.44403739,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-06",
             "time": 1.0,
             "source_row": 48,
             "prediction": 3.3174497135023935,
+            "record_state": "observed",
             "observation": 3.41894091,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-06",
             "time": 2.0,
             "source_row": 49,
             "prediction": 3.634308470797042,
+            "record_state": "observed",
             "observation": 3.6125668,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-06",
             "time": 4.0,
             "source_row": 50,
             "prediction": 2.650859945205916,
+            "record_state": "observed",
             "observation": 2.60354417,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-06",
             "time": 8.0,
             "source_row": 51,
             "prediction": 1.116595116308643,
+            "record_state": "observed",
             "observation": 1.07956842,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-06",
             "time": 12.0,
             "source_row": 52,
             "prediction": 0.46219586324932554,
+            "record_state": "observed",
             "observation": 0.48834844,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-06",
             "time": 24.0,
             "source_row": 53,
             "prediction": 0.03274977874404456,
+            "record_state": "observed",
             "observation": 0.0287132,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           }
         ]
       },
@@ -1030,64 +1126,80 @@
             "time": 0.25,
             "source_row": 55,
             "prediction": 1.1938335080664966,
+            "record_state": "observed",
             "observation": 1.22040625,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-07",
             "time": 0.5,
             "source_row": 56,
             "prediction": 2.0387764288565102,
+            "record_state": "observed",
             "observation": 1.91332432,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-07",
             "time": 1.0,
             "source_row": 57,
             "prediction": 3.0001048351728716,
+            "record_state": "observed",
             "observation": 3.12437419,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-07",
             "time": 2.0,
             "source_row": 58,
             "prediction": 3.3646093299280264,
+            "record_state": "observed",
             "observation": 3.36270565,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-07",
             "time": 4.0,
             "source_row": 59,
             "prediction": 2.3986734746283367,
+            "record_state": "observed",
             "observation": 2.32413754,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-07",
             "time": 8.0,
             "source_row": 60,
             "prediction": 0.8630854133380347,
+            "record_state": "observed",
             "observation": 0.90566782,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-07",
             "time": 12.0,
             "source_row": 61,
             "prediction": 0.29734244985278846,
+            "record_state": "observed",
             "observation": 0.26199291,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-07",
             "time": 24.0,
             "source_row": 62,
             "prediction": 0.012083982024916866,
+            "record_state": "observed",
             "observation": 0.00126712,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           }
         ]
       },
@@ -1110,64 +1222,80 @@
             "time": 0.25,
             "source_row": 64,
             "prediction": 1.3277321053519446,
+            "record_state": "observed",
             "observation": 1.35368748,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-08",
             "time": 0.5,
             "source_row": 65,
             "prediction": 2.3170553890234604,
+            "record_state": "observed",
             "observation": 2.30510735,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-08",
             "time": 1.0,
             "source_row": 66,
             "prediction": 3.552635028878436,
+            "record_state": "observed",
             "observation": 3.62705744,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-08",
             "time": 2.0,
             "source_row": 67,
             "prediction": 4.2897922550226735,
+            "record_state": "observed",
             "observation": 4.03912141,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-08",
             "time": 4.0,
             "source_row": 68,
             "prediction": 3.450690884267287,
+            "record_state": "observed",
             "observation": 3.67461469,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-08",
             "time": 8.0,
             "source_row": 69,
             "prediction": 1.4956090673514915,
+            "record_state": "observed",
             "observation": 1.54345081,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-08",
             "time": 12.0,
             "source_row": 70,
             "prediction": 0.6088611954040443,
+            "record_state": "observed",
             "observation": 0.60149711,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           },
           {
             "subject": "simple-08",
             "time": 24.0,
             "source_row": 71,
             "prediction": 0.04054142068525658,
+            "record_state": "observed",
             "observation": 0.01782836,
-            "lloq": null
+            "lloq": null,
+            "exclusion_reason": null
           }
         ]
       }

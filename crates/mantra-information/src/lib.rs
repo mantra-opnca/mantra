@@ -1,7 +1,7 @@
 //! Explicitly typed information operators.
 
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
-use mantra_engine::{evaluate_subject, simulate_subject, solve_cholesky};
+use mantra_engine::{evaluate_subject, simulate_subject, solve_cholesky, PredictionRecordState};
 use mantra_manifolds::SpdPoint;
 use mantra_model::{cholesky, ExecutableModelPlan, ResidualError, RuntimePolicy};
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
@@ -120,6 +120,7 @@ fn classify_record_state(event: &EventKind) -> (&'static str, bool) {
         EventKind::Observation { .. } => ("observed", true),
         EventKind::CensoredObservation { .. } => ("censored", true),
         EventKind::MissingObservation => ("missing", false),
+        EventKind::ExcludedObservation { .. } => ("excluded", false),
         EventKind::BolusDose { .. } => ("bolus_dose", false),
         EventKind::OralDose { .. } => ("oral_dose", false),
         EventKind::InfusionStart { .. } => ("infusion_start", false),
@@ -197,6 +198,9 @@ where
                 EventKind::Observation { .. } => labels.included_observed_treatment,
                 EventKind::CensoredObservation { .. } => labels.included_censored_treatment,
                 EventKind::MissingObservation => labels.missing_treatment,
+                EventKind::ExcludedObservation { .. } => {
+                    "excluded by declared source reason; explicit zero direct contribution"
+                }
                 _ => "zero direct contribution; affects downstream predictions",
             };
             if included {
@@ -225,7 +229,16 @@ where
                 time: record.time,
                 record_state: record_state.into(),
                 included,
-                treatment: treatment.into(),
+                treatment: match &record.event {
+                    EventKind::MissingObservation => {
+                        "missing observation; explicit zero direct contribution".into()
+                    }
+                    EventKind::ExcludedObservation { .. } => {
+                        "excluded by declared source reason; explicit zero direct contribution"
+                            .into()
+                    }
+                    _ => treatment.into(),
+                },
                 values: record_values,
             });
         }
@@ -347,7 +360,16 @@ fn subject_only_record_contributions(
                 time: record.time,
                 record_state: record_state.into(),
                 included,
-                treatment: treatment.into(),
+                treatment: match &record.event {
+                    EventKind::MissingObservation => {
+                        "missing observation; explicit zero direct contribution".into()
+                    }
+                    EventKind::ExcludedObservation { .. } => {
+                        "excluded by declared source reason; explicit zero direct contribution"
+                            .into()
+                    }
+                    _ => treatment.into(),
+                },
                 values: zero_matrix(dimension),
             }
         })
@@ -607,7 +629,12 @@ fn subject_linearization(
     let included: Vec<usize> = base
         .iter()
         .enumerate()
-        .filter(|(_, prediction)| prediction.observation.is_some() || prediction.lloq.is_some())
+        .filter(|(_, prediction)| {
+            matches!(
+                prediction.record_state,
+                PredictionRecordState::Observed | PredictionRecordState::Censored
+            )
+        })
         .map(|(index, _)| index)
         .collect();
     let included_predictions: Vec<f64> = included.iter().map(|&row| base[row].prediction).collect();
@@ -1036,6 +1063,16 @@ mod tests {
                 source_row: 3,
                 event: EventKind::MissingObservation,
             },
+            EventRecord {
+                subject: SubjectId("s".into()),
+                time: 4.0,
+                order: None,
+                source_row: 4,
+                event: EventKind::ExcludedObservation {
+                    value: Some(9.0),
+                    reason: "protocol deviation".into(),
+                },
+            },
         ];
         let population = compile_events(&records).unwrap();
         let result = expected_fim_eta_zero_decomposition(&model, &population, 1e-5).unwrap();
@@ -1049,6 +1086,11 @@ mod tests {
         assert!(result.records[2].treatment.contains("LLOQ ignored"));
         assert_eq!(result.records[3].record_state, "missing");
         assert!(!result.records[3].included);
+        assert_eq!(result.records[4].record_state, "excluded");
+        assert!(!result.records[4].included);
+        assert!(result.records[4]
+            .treatment
+            .contains("declared source reason"));
         for i in 0..2 {
             for j in 0..2 {
                 let record_sum: f64 = result.records.iter().map(|row| row.values[i][j]).sum();

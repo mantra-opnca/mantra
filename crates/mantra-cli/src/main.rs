@@ -20,6 +20,15 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    BindData {
+        source: PathBuf,
+        #[arg(long)]
+        binding: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        report_output: Option<PathBuf>,
+    },
     ValidateData {
         events: PathBuf,
         #[arg(long)]
@@ -167,6 +176,20 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "data-binding.schema.json",
+            contract_schema::<data::DataBindingProfile>(
+                data::DATA_BINDING_SCHEMA,
+                "MANTRA executable CSV data-binding profile",
+            )?,
+        ),
+        (
+            "data-binding-report.schema.json",
+            contract_schema::<data::DataBindingReport>(
+                data::DATA_BINDING_REPORT_SCHEMA,
+                "MANTRA CSV data-binding report",
+            )?,
+        ),
+        (
             "geometry-request.schema.json",
             contract_schema::<geometry::GeometryRequest>(
                 geometry::GEOMETRY_REQUEST_SCHEMA,
@@ -225,7 +248,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 4] = [
+        let cases: [(&str, &[&str]); 6] = [
             (
                 "model-package.schema.json",
                 &[
@@ -240,6 +263,14 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "fixtures/one_compartment_oral.events.json",
                     "validation/basic/fixtures/simple_population.events.json",
                 ],
+            ),
+            (
+                "data-binding.schema.json",
+                &["fixtures/one_compartment_oral.binding.json"],
+            ),
+            (
+                "data-binding-report.schema.json",
+                &["validation/events/oral.binding-report.json"],
             ),
             (
                 "geometry-request.schema.json",
@@ -290,6 +321,33 @@ fn load(
 fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
+        Command::BindData {
+            source,
+            binding,
+            output,
+            report_output,
+        } => {
+            let source_bytes =
+                fs::read(&source).with_context(|| format!("read {}", source.display()))?;
+            let binding_bytes =
+                fs::read(&binding).with_context(|| format!("read {}", binding.display()))?;
+            let outcome = data::bind_csv_profile_bytes(&binding_bytes, &source_bytes);
+            if let Some(report_output) = report_output.as_deref() {
+                write_json(&outcome.report, Some(report_output))?;
+            }
+            match outcome.document {
+                Some(document) => write_json(&document, output.as_deref())?,
+                None => anyhow::bail!(
+                    "data binding failed: {}",
+                    outcome
+                        .report
+                        .diagnostics
+                        .first()
+                        .map(|diagnostic| diagnostic.message.as_str())
+                        .unwrap_or("unknown binding failure")
+                ),
+            }
+        }
         Command::ValidateData { events, output } => {
             let events = load_events(&events)?;
             let population =
@@ -468,6 +526,30 @@ mod tests {
             }]
         });
         assert!(!validator.is_valid(&unknown));
+    }
+
+    #[test]
+    fn binding_schemas_reject_unknown_fields_and_version_drift() {
+        let profile_schema = schema("data-binding.schema.json");
+        let profile_validator = jsonschema::draft202012::new(&profile_schema).unwrap();
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/one_compartment_oral.binding.json");
+        let mut profile: Value = read_json(&fixture).unwrap();
+        assert!(profile_validator.is_valid(&profile));
+        profile["unexpected"] = json!(true);
+        assert!(!profile_validator.is_valid(&profile));
+        profile.as_object_mut().unwrap().remove("unexpected");
+        profile["schema_version"] = json!("mantra.data-binding/v9");
+        assert!(!profile_validator.is_valid(&profile));
+
+        let report_schema = schema("data-binding-report.schema.json");
+        let report_validator = jsonschema::draft202012::new(&report_schema).unwrap();
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../validation/events/oral.binding-report.json");
+        let mut report: Value = read_json(&fixture).unwrap();
+        assert!(report_validator.is_valid(&report));
+        report["status"] = json!("partial");
+        assert!(!report_validator.is_valid(&report));
     }
 
     #[test]

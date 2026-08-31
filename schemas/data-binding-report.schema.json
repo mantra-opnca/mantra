@@ -1,0 +1,182 @@
+{
+  "$defs": {
+    "BindingLineage": {
+      "additionalProperties": false,
+      "properties": {
+        "canonical_indices": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "derivations": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_row",
+        "canonical_indices",
+        "derivations"
+      ],
+      "type": "object"
+    },
+    "BindingReportStatus": {
+      "enum": [
+        "success",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "ConversionSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "canonical_unit": {
+          "type": "string"
+        },
+        "factor": {
+          "format": "double",
+          "type": "number"
+        },
+        "quantity": {
+          "type": "string"
+        },
+        "source_unit": {
+          "type": "string"
+        },
+        "values_converted": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "quantity",
+        "source_unit",
+        "canonical_unit",
+        "factor",
+        "values_converted"
+      ],
+      "type": "object"
+    },
+    "Diagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "context": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "message": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "code",
+        "status",
+        "message"
+      ],
+      "type": "object"
+    },
+    "Status": {
+      "enum": [
+        "ok",
+        "warning",
+        "failed",
+        "unsupported",
+        "not_identifiable"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.data-binding-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "canonical_record_count": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "conversions": {
+      "items": {
+        "$ref": "#/$defs/ConversionSummary"
+      },
+      "type": "array"
+    },
+    "diagnostics": {
+      "items": {
+        "$ref": "#/$defs/Diagnostic"
+      },
+      "type": "array"
+    },
+    "lineage": {
+      "items": {
+        "$ref": "#/$defs/BindingLineage"
+      },
+      "type": "array"
+    },
+    "profile_hash": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.data-binding-report/v1alpha1"
+    },
+    "semantic_event_fingerprint": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source_hash": {
+      "type": "string"
+    },
+    "source_record_count": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "state_counts": {
+      "additionalProperties": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "status": {
+      "$ref": "#/$defs/BindingReportStatus"
+    }
+  },
+  "required": [
+    "schema_version",
+    "status",
+    "profile_hash",
+    "source_hash",
+    "source_record_count",
+    "canonical_record_count",
+    "state_counts",
+    "diagnostics",
+    "conversions",
+    "lineage"
+  ],
+  "title": "MANTRA CSV data-binding report",
+  "type": "object"
+}

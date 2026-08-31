@@ -19,7 +19,7 @@ the model for each task.
 ```mermaid
 flowchart LR
     M[Portable model package<br/>CL · V · Ka · Ω · residual error]
-    D[Canonical event data<br/>dose · observation · BLQ · missing]
+    D[Canonical event data<br/>dose · observed · BLQ · missing · excluded]
     C[Validated subject streams<br/>explicit tied-event order]
     S[Analytical PK kernel<br/>IV · infusion · oral]
     L[Conditional eta modes<br/>damped Newton]
@@ -39,7 +39,8 @@ flowchart LR
 |---|---|
 | Structural model | One-compartment linear PK; IV bolus, infusion, first-order oral |
 | Population model | Lognormal IIV on CL/V/Ka with dense SPD `Omega` |
-| Observations | Additive, proportional, combined-normal, lognormal, left-censored, missing |
+| Data ingestion | Versioned long-form CSV bindings, explicit code maps, unit conversions, lineage and semantic fingerprints |
+| Observations | Additive, proportional, combined-normal, lognormal, left-censored, missing, excluded |
 | Objective | Explicit normalized conditional density and `LaplaceContinuous` marginal approximation |
 | Geometry | Log-positive charts, log-Cholesky SPD chart, expected-information natural direction |
 | Diagnostics | Declared expected-information eigenspectrum, effective rank, additive contributions, weak-direction probes |
@@ -67,6 +68,7 @@ cargo run -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fix
 cargo run -p mantra-cli -- evaluate-population fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
 cargo run -p mantra-cli -- information fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
 cargo run -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
+cargo run -p mantra-cli -- bind-data fixtures/one_compartment_oral.csv --binding fixtures/one_compartment_oral.binding.json --output bound.events.json --report-output binding-report.json
 just check
 ```
 

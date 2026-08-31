@@ -145,7 +145,12 @@ for subject_index in range(1, SUBJECT_COUNT + 1):
 )
 (FIXTURES / "simple_population.events.json").write_text(
     json.dumps(
-        {"schema_version": "mantra.events/v1alpha2", "records": events}, indent=2
+        {
+            "schema_version": "mantra.events/v1alpha3",
+            "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+            "records": events,
+        },
+        indent=2,
     )
     + "\n"
 )
