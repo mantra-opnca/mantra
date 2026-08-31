@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import copy
 import hashlib
-import json
 from typing import Any
+
+import rfc8785
 
 SCHEMA = "mantra.pharmpy-envelope/v1alpha1"
 MODEL_SCHEMA = "mantra.model-package/v1alpha1"
@@ -19,8 +20,12 @@ SUPPORTED_ERRORS = {"additive", "proportional", "combined", "log_normal"}
 
 
 def canonical_hash(value: dict[str, Any]) -> str:
-    encoded = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
-    return hashlib.sha256(encoded).hexdigest()
+    return hashlib.sha256(canonical_bytes(value)).hexdigest()
+
+
+def canonical_bytes(value: dict[str, Any]) -> bytes:
+    """Serialize a JSON-compatible value according to RFC 8785 (JCS)."""
+    return rfc8785.dumps(value)
 
 
 def _entries(package: dict[str, Any]) -> list[dict[str, str]]:

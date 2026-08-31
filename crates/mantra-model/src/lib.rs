@@ -1,13 +1,14 @@
 //! Typed scientific model and portable package contracts.
 
 use mantra_types::{MantraError, Result, SemanticId, Unit};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
 pub const MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha1";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum AdministrationRoute {
     IvBolus,
@@ -15,8 +16,8 @@ pub enum AdministrationRoute {
     OralFirstOrder,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ResidualError {
     Additive { sigma_add: f64 },
     Proportional { sigma_prop: f64 },
@@ -63,7 +64,8 @@ impl ResidualError {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct PopulationParameters {
     pub cl: f64,
     pub v: f64,
@@ -153,7 +155,8 @@ pub fn cholesky(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
     Ok(lower)
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ScientificModel {
     pub id: SemanticId,
     pub route: AdministrationRoute,
@@ -169,7 +172,8 @@ impl ScientificModel {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct DataBindingProfile {
     pub id: SemanticId,
     pub subject: String,
@@ -181,14 +185,16 @@ pub struct DataBindingProfile {
     pub mappings: BTreeMap<String, String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct AnalysisRequest {
     pub task: String,
     pub objective: Option<String>,
     pub information_kind: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct RuntimePolicy {
     pub deterministic: bool,
     pub eta_tolerance: f64,
@@ -207,7 +213,8 @@ impl Default for RuntimePolicy {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ModelPackage {
     pub schema_version: String,
     pub scientific_model: ScientificModel,
@@ -232,14 +239,14 @@ impl ModelPackage {
 
     pub fn semantic_hash(&self) -> Result<String> {
         self.validate()?;
-        let bytes = serde_json::to_vec(&self.scientific_model)
+        let bytes = serde_json_canonicalizer::to_vec(&self.scientific_model)
             .map_err(|error| MantraError::Serialization(error.to_string()))?;
         Ok(format!("{:x}", Sha256::digest(bytes)))
     }
 
     pub fn package_hash(&self) -> Result<String> {
         self.validate()?;
-        let bytes = serde_json::to_vec(self)
+        let bytes = serde_json_canonicalizer::to_vec(self)
             .map_err(|error| MantraError::Serialization(error.to_string()))?;
         Ok(format!("{:x}", Sha256::digest(bytes)))
     }
@@ -248,6 +255,7 @@ impl ModelPackage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::Value;
 
     pub fn oral_package() -> ModelPackage {
         ModelPackage {
@@ -302,5 +310,76 @@ mod tests {
         let mut package = oral_package();
         package.scientific_model.parameters.omega[1][1] = -1.0;
         assert!(package.validate().is_err());
+    }
+
+    #[test]
+    fn semantic_hash_changes_only_with_scientific_model_content() {
+        let original = oral_package();
+        let mut transport_changes = original.clone();
+        transport_changes
+            .capability_requirements
+            .push("adapter.extra".into());
+        transport_changes.extensions.insert(
+            "vendor.example".into(),
+            serde_json::json!({"enabled": true}),
+        );
+        assert_eq!(
+            original.semantic_hash().unwrap(),
+            transport_changes.semantic_hash().unwrap()
+        );
+
+        let mut scientific_change = original.clone();
+        scientific_change.scientific_model.parameters.cl = 4.1;
+        assert_ne!(
+            original.semantic_hash().unwrap(),
+            scientific_change.semantic_hash().unwrap()
+        );
+    }
+
+    #[test]
+    fn analysis_request_and_runtime_policy_are_not_semantic_hash_inputs() {
+        let package = oral_package();
+        let hash = package.semantic_hash().unwrap();
+        let mut request = AnalysisRequest {
+            task: "geometry".into(),
+            objective: Some("LaplaceContinuous".into()),
+            information_kind: Some("individual_expected_fim_at_eta_zero".into()),
+        };
+        let mut policy = RuntimePolicy::default();
+        request.task = "fit".into();
+        policy.eta_tolerance = 1e-8;
+        assert_eq!(hash, package.semantic_hash().unwrap());
+        assert_eq!(request.task, "fit");
+        assert_eq!(policy.eta_tolerance, 1e-8);
+    }
+
+    #[test]
+    fn rfc8785_shared_golden_vector() {
+        let vector: Value =
+            serde_json::from_str(include_str!("../../../fixtures/canonical-json.golden.json"))
+                .unwrap();
+        let bytes = serde_json_canonicalizer::to_vec(&vector["input"]).unwrap();
+        assert_eq!(
+            String::from_utf8(bytes.clone()).unwrap(),
+            vector["canonical"]
+        );
+        assert_eq!(format!("{:x}", Sha256::digest(bytes)), vector["sha256"]);
+    }
+
+    #[test]
+    fn canonical_hash_is_invariant_to_json_key_order_and_formatting() {
+        let compact = serde_json::to_string(&oral_package()).unwrap();
+        let mut value: Value = serde_json::from_str(&compact).unwrap();
+        let object = value.as_object_mut().unwrap();
+        let schema_version = object.remove("schema_version").unwrap();
+        object.insert("schema_version".into(), schema_version);
+        let reordered = serde_json::to_string_pretty(&value).unwrap();
+        let left: ModelPackage = serde_json::from_str(&compact).unwrap();
+        let right: ModelPackage = serde_json::from_str(&reordered).unwrap();
+        assert_eq!(
+            left.semantic_hash().unwrap(),
+            right.semantic_hash().unwrap()
+        );
+        assert_eq!(left.package_hash().unwrap(), right.package_hash().unwrap());
     }
 }

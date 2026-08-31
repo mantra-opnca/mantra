@@ -1,40 +1,52 @@
 {
+  "$defs": {
+    "InformationKind": {
+      "enum": [
+        "individual_expected_fim_at_eta_zero",
+        "conditional_gauss_newton",
+        "population_observed_hessian",
+        "subject_score_outer_product"
+      ],
+      "type": "string"
+    }
+  },
   "$id": "mantra.geometry-request/v1alpha1",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
     "finite_difference_step": {
-      "exclusiveMinimum": 0,
+      "format": "double",
       "type": "number"
     },
     "fixed_chart_radius": {
-      "exclusiveMinimum": 0,
+      "format": "double",
       "type": "number"
     },
     "ill_condition_threshold": {
-      "exclusiveMinimum": 0,
+      "format": "double",
       "type": "number"
     },
     "information_distance": {
-      "exclusiveMinimum": 0,
+      "format": "double",
       "type": "number"
     },
     "information_kind": {
       "const": "individual_expected_fim_at_eta_zero"
     },
     "information_scaled_chart_radius_cap": {
-      "exclusiveMinimum": 0,
+      "format": "double",
       "type": "number"
     },
     "rank_relative_tolerance": {
-      "exclusiveMinimum": 0,
+      "format": "double",
       "type": "number"
     },
     "schema_version": {
       "const": "mantra.geometry-request/v1alpha1"
     },
     "weak_direction_count": {
-      "minimum": 1,
+      "format": "uint",
+      "minimum": 0,
       "type": "integer"
     }
   },

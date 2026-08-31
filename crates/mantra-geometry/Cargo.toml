@@ -13,6 +13,7 @@ mantra-engine = { path = "../mantra-engine" }
 mantra-information = { path = "../mantra-information" }
 mantra-model = { path = "../mantra-model" }
 mantra-types = { path = "../mantra-types" }
+schemars.workspace = true
 serde.workspace = true
 
 [dev-dependencies]

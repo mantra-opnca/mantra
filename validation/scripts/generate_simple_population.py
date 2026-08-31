@@ -101,5 +101,8 @@ for subject_index, eta in enumerate(ETAS, start=1):
     json.dumps(package("simple-population-initial", INITIAL), indent=2) + "\n"
 )
 (FIXTURES / "simple_population.events.json").write_text(
-    json.dumps(events, indent=2) + "\n"
+    json.dumps(
+        {"schema_version": "mantra.events/v1alpha2", "records": events}, indent=2
+    )
+    + "\n"
 )

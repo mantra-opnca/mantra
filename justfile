@@ -11,6 +11,9 @@ check:
 schemas:
     cargo run -p mantra-cli -- schema
 
+schemas-check:
+    cargo run -q -p mantra-cli -- schema --check
+
 validation:
     python3 validation/scripts/generate_simple_population.py .
     cargo run -q -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output validation/basic/reports/oral_predictions.json

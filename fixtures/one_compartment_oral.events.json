@@ -1,4 +1,6 @@
-[
+{
+  "schema_version": "mantra.events/v1alpha2",
+  "records": [
   {"subject":"subject-1","time":0.0,"order":0,"source_row":0,"kind":"oral_dose","amount":100.0},
   {"subject":"subject-1","time":0.5,"order":null,"source_row":1,"kind":"observation","value":1.86},
   {"subject":"subject-1","time":1.0,"order":null,"source_row":2,"kind":"observation","value":2.75},
@@ -13,5 +15,5 @@
   {"subject":"subject-2","time":4.0,"order":null,"source_row":11,"kind":"observation","value":2.61},
   {"subject":"subject-2","time":8.0,"order":null,"source_row":12,"kind":"observation","value":1.21},
   {"subject":"subject-2","time":24.0,"order":null,"source_row":13,"kind":"missing_observation"}
-]
-
+  ]
+}

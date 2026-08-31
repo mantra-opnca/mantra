@@ -9,7 +9,8 @@ publish.workspace = true
 
 [dependencies]
 mantra-types = { path = "../mantra-types" }
+schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+serde_json_canonicalizer.workspace = true
 sha2.workspace = true
-

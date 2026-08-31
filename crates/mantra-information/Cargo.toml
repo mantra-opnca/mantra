@@ -12,5 +12,5 @@ mantra-data = { path = "../mantra-data" }
 mantra-engine = { path = "../mantra-engine" }
 mantra-model = { path = "../mantra-model" }
 mantra-types = { path = "../mantra-types" }
+schemars.workspace = true
 serde.workspace = true
-

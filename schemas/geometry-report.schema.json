@@ -1,48 +1,705 @@
 {
-  "$id": "mantra.geometry-report/v1alpha1",
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "additionalProperties": false,
-  "properties": {
-    "diagnostics": {
-      "type": "array"
-    },
-    "evaluation_coordinates": {
-      "type": "array"
-    },
-    "information": {
+  "$defs": {
+    "Diagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "context": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "message": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "code",
+        "status",
+        "message"
+      ],
       "type": "object"
     },
-    "provenance": {
+    "DirectionProjection": {
+      "additionalProperties": false,
+      "properties": {
+        "direction_index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "eigenvalue": {
+          "format": "double",
+          "type": "number"
+        },
+        "fraction_of_direction_information": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "projected_information": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "direction_index",
+        "eigenvalue",
+        "projected_information"
+      ],
       "type": "object"
     },
-    "record_contributions": {
-      "type": "array"
-    },
-    "request": {
+    "EigenDirection": {
+      "additionalProperties": false,
+      "properties": {
+        "eigenvalue": {
+          "format": "double",
+          "type": "number"
+        },
+        "index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "loadings": {
+          "items": {
+            "$ref": "#/$defs/ParameterLoading"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "index",
+        "eigenvalue",
+        "loadings"
+      ],
       "type": "object"
     },
-    "runtime_policy": {
+    "GeometryRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "finite_difference_step": {
+          "format": "double",
+          "type": "number"
+        },
+        "fixed_chart_radius": {
+          "format": "double",
+          "type": "number"
+        },
+        "ill_condition_threshold": {
+          "format": "double",
+          "type": "number"
+        },
+        "information_distance": {
+          "format": "double",
+          "type": "number"
+        },
+        "information_kind": {
+          "const": "individual_expected_fim_at_eta_zero"
+        },
+        "information_scaled_chart_radius_cap": {
+          "format": "double",
+          "type": "number"
+        },
+        "rank_relative_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "schema_version": {
+          "const": "mantra.geometry-request/v1alpha1"
+        },
+        "weak_direction_count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "information_kind",
+        "finite_difference_step",
+        "rank_relative_tolerance",
+        "ill_condition_threshold",
+        "fixed_chart_radius",
+        "information_distance",
+        "information_scaled_chart_radius_cap",
+        "weak_direction_count"
+      ],
       "type": "object"
     },
-    "schema_version": {
-      "const": "mantra.geometry-report/v1alpha1"
+    "InformationKind": {
+      "enum": [
+        "individual_expected_fim_at_eta_zero",
+        "conditional_gauss_newton",
+        "population_observed_hessian",
+        "subject_score_outer_product"
+      ],
+      "type": "string"
     },
-    "spectrum": {
+    "InformationMatrix": {
+      "additionalProperties": false,
+      "properties": {
+        "censoring_treatment": {
+          "type": "string"
+        },
+        "chart": {
+          "type": "string"
+        },
+        "expectation": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/InformationKind"
+        },
+        "missing_treatment": {
+          "type": "string"
+        },
+        "observation_model": {
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "random_effect_treatment": {
+          "type": "string"
+        },
+        "regularization": {
+          "format": "double",
+          "type": "number"
+        },
+        "values": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "parameters",
+        "chart",
+        "expectation",
+        "random_effect_treatment",
+        "observation_model",
+        "censoring_treatment",
+        "missing_treatment",
+        "regularization",
+        "values"
+      ],
       "type": "object"
     },
-    "status": {
+    "NamedValue": {
+      "additionalProperties": false,
+      "properties": {
+        "parameter": {
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "value"
+      ],
+      "type": "object"
+    },
+    "ParameterLoading": {
+      "additionalProperties": false,
+      "properties": {
+        "loading": {
+          "format": "double",
+          "type": "number"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "squared_loading": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "loading",
+        "squared_loading"
+      ],
+      "type": "object"
+    },
+    "ProbeBranch": {
+      "additionalProperties": false,
+      "properties": {
+        "chart_delta": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "objective_change": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "parameter_values": {
+          "items": {
+            "$ref": "#/$defs/NamedValue"
+          },
+          "type": "array"
+        },
+        "population_objective": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "predictions": {
+          "items": {
+            "$ref": "#/$defs/ProbePrediction"
+          },
+          "type": "array"
+        },
+        "sign": {
+          "format": "int8",
+          "maximum": 127,
+          "minimum": -128,
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "sign",
+        "status",
+        "chart_delta",
+        "parameter_values",
+        "predictions"
+      ],
+      "type": "object"
+    },
+    "ProbePrediction": {
+      "additionalProperties": false,
+      "properties": {
+        "baseline_prediction": {
+          "format": "double",
+          "type": "number"
+        },
+        "perturbed_prediction": {
+          "format": "double",
+          "type": "number"
+        },
+        "prediction_change": {
+          "format": "double",
+          "type": "number"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "subject",
+        "source_row",
+        "time",
+        "baseline_prediction",
+        "perturbed_prediction",
+        "prediction_change"
+      ],
+      "type": "object"
+    },
+    "ProbeScaling": {
+      "enum": [
+        "fixed_chart_radius",
+        "unit_information_distance"
+      ],
+      "type": "string"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinate_chart": {
+          "type": "string"
+        },
+        "deterministic": {
+          "type": "boolean"
+        },
+        "engine": {
+          "type": "string"
+        },
+        "engine_version": {
+          "type": "string"
+        },
+        "information_kind": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_hash": {
+          "type": "string"
+        },
+        "objective": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "engine",
+        "engine_version",
+        "model_hash",
+        "coordinate_chart",
+        "deterministic"
+      ],
+      "type": "object"
+    },
+    "RecordGeometryContribution": {
+      "additionalProperties": false,
+      "properties": {
+        "included": {
+          "type": "boolean"
+        },
+        "record_state": {
+          "type": "string"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "trace": {
+          "format": "double",
+          "type": "number"
+        },
+        "trace_fraction": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "treatment": {
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "weak_direction_projections": {
+          "items": {
+            "$ref": "#/$defs/DirectionProjection"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "source_row",
+        "time",
+        "record_state",
+        "included",
+        "treatment",
+        "values",
+        "trace",
+        "weak_direction_projections"
+      ],
+      "type": "object"
+    },
+    "RuntimePolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "deterministic": {
+          "type": "boolean"
+        },
+        "eta_max_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "eta_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "finite_difference_step": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "deterministic",
+        "eta_tolerance",
+        "eta_max_iterations",
+        "finite_difference_step"
+      ],
+      "type": "object"
+    },
+    "SpectralSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "absolute_eigenvalue_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "directions": {
+          "items": {
+            "$ref": "#/$defs/EigenDirection"
+          },
+          "type": "array"
+        },
+        "eigenvalues": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "entropy_effective_rank": {
+          "format": "double",
+          "type": "number"
+        },
+        "full_condition_number": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "numerical_rank": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "relative_eigenvalue_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "resolved_condition_number": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "symmetry_error": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "symmetry_error",
+        "eigenvalues",
+        "directions",
+        "numerical_rank",
+        "entropy_effective_rank",
+        "relative_eigenvalue_tolerance",
+        "absolute_eigenvalue_tolerance"
+      ],
+      "type": "object"
+    },
+    "Status": {
       "enum": [
         "ok",
         "warning",
         "failed",
         "unsupported",
         "not_identifiable"
-      ]
+      ],
+      "type": "string"
+    },
+    "SubjectGeometryContribution": {
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "type": "string"
+        },
+        "trace": {
+          "format": "double",
+          "type": "number"
+        },
+        "trace_fraction": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "values": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "weak_direction_projections": {
+          "items": {
+            "$ref": "#/$defs/DirectionProjection"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "values",
+        "trace",
+        "weak_direction_projections"
+      ],
+      "type": "object"
+    },
+    "WeakDirectionProbe": {
+      "additionalProperties": false,
+      "properties": {
+        "achieved_information_distance": {
+          "format": "double",
+          "type": "number"
+        },
+        "branches": {
+          "items": {
+            "$ref": "#/$defs/ProbeBranch"
+          },
+          "type": "array"
+        },
+        "capped": {
+          "type": "boolean"
+        },
+        "chart_radius": {
+          "format": "double",
+          "type": "number"
+        },
+        "direction_index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "eigenvalue": {
+          "format": "double",
+          "type": "number"
+        },
+        "requested_distance": {
+          "format": "double",
+          "type": "number"
+        },
+        "scaling": {
+          "$ref": "#/$defs/ProbeScaling"
+        }
+      },
+      "required": [
+        "direction_index",
+        "eigenvalue",
+        "scaling",
+        "requested_distance",
+        "chart_radius",
+        "achieved_information_distance",
+        "capped",
+        "branches"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.geometry-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "diagnostics": {
+      "items": {
+        "$ref": "#/$defs/Diagnostic"
+      },
+      "type": "array"
+    },
+    "evaluation_coordinates": {
+      "items": {
+        "$ref": "#/$defs/NamedValue"
+      },
+      "type": "array"
+    },
+    "information": {
+      "$ref": "#/$defs/InformationMatrix"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    },
+    "record_contributions": {
+      "items": {
+        "$ref": "#/$defs/RecordGeometryContribution"
+      },
+      "type": "array"
+    },
+    "request": {
+      "$ref": "#/$defs/GeometryRequest"
+    },
+    "runtime_policy": {
+      "$ref": "#/$defs/RuntimePolicy"
+    },
+    "schema_version": {
+      "const": "mantra.geometry-report/v1alpha1"
+    },
+    "spectrum": {
+      "$ref": "#/$defs/SpectralSummary"
+    },
+    "status": {
+      "$ref": "#/$defs/Status"
     },
     "subject_contributions": {
+      "items": {
+        "$ref": "#/$defs/SubjectGeometryContribution"
+      },
       "type": "array"
     },
     "weak_direction_probes": {
+      "items": {
+        "$ref": "#/$defs/WeakDirectionProbe"
+      },
       "type": "array"
     }
   },

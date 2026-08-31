@@ -9,13 +9,14 @@ use mantra_information::{
 };
 use mantra_model::{ModelPackage, RuntimePolicy, ScientificModel};
 use mantra_types::{Diagnostic, MantraError, Provenance, Result, Status, SubjectId};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 pub const GEOMETRY_REQUEST_SCHEMA: &str = "mantra.geometry-request/v1alpha1";
 pub const GEOMETRY_REPORT_SCHEMA: &str = "mantra.geometry-report/v1alpha1";
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct GeometryRequest {
     pub schema_version: String,
     pub information_kind: InformationKind,
@@ -84,21 +85,24 @@ impl GeometryRequest {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ParameterLoading {
     pub parameter: String,
     pub loading: f64,
     pub squared_loading: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct EigenDirection {
     pub index: usize,
     pub eigenvalue: f64,
     pub loadings: Vec<ParameterLoading>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct SpectralSummary {
     pub symmetry_error: f64,
     pub eigenvalues: Vec<f64>,
@@ -111,7 +115,8 @@ pub struct SpectralSummary {
     pub absolute_eigenvalue_tolerance: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct DirectionProjection {
     pub direction_index: usize,
     pub eigenvalue: f64,
@@ -119,7 +124,8 @@ pub struct DirectionProjection {
     pub fraction_of_direction_information: Option<f64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct SubjectGeometryContribution {
     pub subject: SubjectId,
     pub values: Vec<Vec<f64>>,
@@ -128,7 +134,8 @@ pub struct SubjectGeometryContribution {
     pub weak_direction_projections: Vec<DirectionProjection>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct RecordGeometryContribution {
     pub subject: SubjectId,
     pub source_row: usize,
@@ -142,14 +149,15 @@ pub struct RecordGeometryContribution {
     pub weak_direction_projections: Vec<DirectionProjection>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ProbeScaling {
     FixedChartRadius,
     UnitInformationDistance,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ProbePrediction {
     pub subject: SubjectId,
     pub source_row: usize,
@@ -159,13 +167,15 @@ pub struct ProbePrediction {
     pub prediction_change: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct NamedValue {
     pub parameter: String,
     pub value: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ProbeBranch {
     pub sign: i8,
     pub status: Status,
@@ -177,7 +187,8 @@ pub struct ProbeBranch {
     pub error: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct WeakDirectionProbe {
     pub direction_index: usize,
     pub eigenvalue: f64,
@@ -189,7 +200,8 @@ pub struct WeakDirectionProbe {
     pub branches: Vec<ProbeBranch>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct GeometryReport {
     pub schema_version: String,
     pub status: Status,
@@ -860,7 +872,7 @@ pub fn analyze_geometry(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mantra_data::{compile_events, EventRecord};
+    use mantra_data::{compile_events, load_event_document};
 
     fn test_information(values: Vec<Vec<f64>>) -> InformationMatrix {
         let dimension = values.len();
@@ -939,10 +951,11 @@ mod tests {
             "../../../fixtures/one_compartment_oral.model.json"
         ))
         .unwrap();
-        let records: Vec<EventRecord> = serde_json::from_str(include_str!(
+        let loaded = load_event_document(include_bytes!(
             "../../../fixtures/one_compartment_oral.events.json"
         ))
         .unwrap();
+        let records = loaded.document.records;
         let population = compile_events(&records).unwrap();
         let report = analyze_geometry(
             &package,

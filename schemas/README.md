@@ -1,5 +1,7 @@
 # Schemas
 
-Run `just schemas` to regenerate the JSON schemas from the CLI contract. The v0.1
-schemas describe the bounded model/event surface plus the separate geometry
-analysis request and its machine-readable report.
+Run `just schemas` to regenerate the type-derived Draft 2020-12 JSON schemas, or
+`just schemas-check` to meta-validate them, detect checked-in drift, and validate
+the model, current event, geometry-request, and geometry-report artifacts. The
+legacy v1alpha1 bare event array is migration evidence and is not valid against
+the current v1alpha2 event-document schema.

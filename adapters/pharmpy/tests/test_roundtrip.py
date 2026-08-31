@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from mantra_pharmpy import export_envelope, import_envelope
+from mantra_pharmpy import canonical_bytes, canonical_hash, export_envelope, import_envelope
 
 
 def test_bounded_package_round_trip_is_accepted():
@@ -28,3 +28,10 @@ def test_unsupported_route_stops_translation(monkeypatch):
         assert "unsupported" in str(error)
     else:
         raise AssertionError("unsupported translation was silently accepted")
+
+
+def test_rfc8785_shared_golden_vector():
+    root = Path(__file__).parents[3]
+    vector = json.loads((root / "fixtures" / "canonical-json.golden.json").read_text())
+    assert canonical_bytes(vector["input"]).decode() == vector["canonical"]
+    assert canonical_hash(vector["input"]) == vector["sha256"]

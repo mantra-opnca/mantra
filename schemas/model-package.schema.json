@@ -1,21 +1,247 @@
 {
+  "$defs": {
+    "AdministrationRoute": {
+      "enum": [
+        "iv_bolus",
+        "infusion",
+        "oral_first_order"
+      ],
+      "type": "string"
+    },
+    "DataBindingProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "type": "string"
+        },
+        "event": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "mappings": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "observation": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "subject",
+        "time",
+        "event",
+        "amount",
+        "observation"
+      ],
+      "type": "object"
+    },
+    "PopulationParameters": {
+      "additionalProperties": false,
+      "properties": {
+        "cl": {
+          "format": "double",
+          "type": "number"
+        },
+        "ka": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "omega": {
+          "description": "Dense covariance in eta order `[eta_cl, eta_v, eta_ka?]`.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "residual": {
+          "$ref": "#/$defs/ResidualError"
+        },
+        "v": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "cl",
+        "v",
+        "omega",
+        "residual"
+      ],
+      "type": "object"
+    },
+    "ResidualError": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "additive",
+              "type": "string"
+            },
+            "sigma_add": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "sigma_add"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "proportional",
+              "type": "string"
+            },
+            "sigma_prop": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "sigma_prop"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "combined",
+              "type": "string"
+            },
+            "sigma_add": {
+              "format": "double",
+              "type": "number"
+            },
+            "sigma_prop": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "sigma_add",
+            "sigma_prop"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "log_normal",
+              "type": "string"
+            },
+            "sigma_log": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "sigma_log"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ScientificModel": {
+      "additionalProperties": false,
+      "properties": {
+        "amount_unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "concentration_unit": {
+          "$ref": "#/$defs/Unit"
+        },
+        "id": {
+          "type": "string"
+        },
+        "parameters": {
+          "$ref": "#/$defs/PopulationParameters"
+        },
+        "route": {
+          "$ref": "#/$defs/AdministrationRoute"
+        },
+        "time_unit": {
+          "$ref": "#/$defs/Unit"
+        }
+      },
+      "required": [
+        "id",
+        "route",
+        "parameters",
+        "amount_unit",
+        "time_unit",
+        "concentration_unit"
+      ],
+      "type": "object"
+    },
+    "Unit": {
+      "additionalProperties": false,
+      "properties": {
+        "symbol": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "type": "object"
+    }
+  },
   "$id": "mantra.model-package/v1alpha1",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
   "properties": {
     "capability_requirements": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
       "type": "array"
     },
     "data_bindings": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/DataBindingProfile"
+      },
       "type": "array"
     },
     "extensions": {
+      "additionalProperties": true,
+      "default": {},
       "type": "object"
     },
     "schema_version": {
       "const": "mantra.model-package/v1alpha1"
     },
     "scientific_model": {
-      "type": "object"
+      "$ref": "#/$defs/ScientificModel"
     }
   },
   "required": [

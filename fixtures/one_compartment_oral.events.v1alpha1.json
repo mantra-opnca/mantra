@@ -1,0 +1,6 @@
+[
+  {"subject":"subject-1","time":0.0,"order":0,"source_row":0,"kind":"oral_dose","amount":100.0},
+  {"subject":"subject-1","time":0.5,"order":null,"source_row":1,"kind":"observation","value":1.86},
+  {"subject":"subject-1","time":24.0,"order":null,"source_row":2,"kind":"censored_observation","lloq":0.1},
+  {"subject":"subject-1","time":25.0,"order":null,"source_row":3,"kind":"missing_observation"}
+]

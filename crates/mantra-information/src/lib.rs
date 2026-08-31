@@ -4,9 +4,10 @@ use mantra_data::{EventKind, SegmentedPopulation};
 use mantra_engine::simulate_subject;
 use mantra_model::{ResidualError, ScientificModel};
 use mantra_types::{MantraError, Result, SubjectId};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum InformationKind {
     IndividualExpectedFimAtEtaZero,
@@ -15,7 +16,8 @@ pub enum InformationKind {
     SubjectScoreOuterProduct,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct InformationMatrix {
     pub kind: InformationKind,
     pub parameters: Vec<String>,
@@ -29,13 +31,15 @@ pub struct InformationMatrix {
     pub values: Vec<Vec<f64>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct SubjectInformationContribution {
     pub subject: SubjectId,
     pub values: Vec<Vec<f64>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct RecordInformationContribution {
     pub subject: SubjectId,
     pub source_row: usize,
@@ -46,7 +50,8 @@ pub struct RecordInformationContribution {
     pub values: Vec<Vec<f64>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct InformationDecomposition {
     pub information: InformationMatrix,
     pub subjects: Vec<SubjectInformationContribution>,

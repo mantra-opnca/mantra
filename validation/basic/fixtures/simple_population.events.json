@@ -1,578 +1,581 @@
-[
-  {
-    "subject": "simple-01",
-    "time": 0.0,
-    "order": 0,
-    "source_row": 0,
-    "kind": "oral_dose",
-    "amount": 100.0
-  },
-  {
-    "subject": "simple-01",
-    "time": 0.25,
-    "order": null,
-    "source_row": 1,
-    "kind": "observation",
-    "value": 1.00985695
-  },
-  {
-    "subject": "simple-01",
-    "time": 0.5,
-    "order": null,
-    "source_row": 2,
-    "kind": "observation",
-    "value": 1.81018101
-  },
-  {
-    "subject": "simple-01",
-    "time": 1.0,
-    "order": null,
-    "source_row": 3,
-    "kind": "observation",
-    "value": 2.79587229
-  },
-  {
-    "subject": "simple-01",
-    "time": 2.0,
-    "order": null,
-    "source_row": 4,
-    "kind": "observation",
-    "value": 3.26151839
-  },
-  {
-    "subject": "simple-01",
-    "time": 4.0,
-    "order": null,
-    "source_row": 5,
-    "kind": "observation",
-    "value": 2.89150159
-  },
-  {
-    "subject": "simple-01",
-    "time": 8.0,
-    "order": null,
-    "source_row": 6,
-    "kind": "observation",
-    "value": 1.61261381
-  },
-  {
-    "subject": "simple-01",
-    "time": 12.0,
-    "order": null,
-    "source_row": 7,
-    "kind": "observation",
-    "value": 0.96361197
-  },
-  {
-    "subject": "simple-01",
-    "time": 24.0,
-    "order": null,
-    "source_row": 8,
-    "kind": "observation",
-    "value": 0.19360596
-  },
-  {
-    "subject": "simple-02",
-    "time": 0.0,
-    "order": 0,
-    "source_row": 9,
-    "kind": "oral_dose",
-    "amount": 100.0
-  },
-  {
-    "subject": "simple-02",
-    "time": 0.25,
-    "order": null,
-    "source_row": 10,
-    "kind": "observation",
-    "value": 1.44326842
-  },
-  {
-    "subject": "simple-02",
-    "time": 0.5,
-    "order": null,
-    "source_row": 11,
-    "kind": "observation",
-    "value": 2.46945573
-  },
-  {
-    "subject": "simple-02",
-    "time": 1.0,
-    "order": null,
-    "source_row": 12,
-    "kind": "observation",
-    "value": 3.41941024
-  },
-  {
-    "subject": "simple-02",
-    "time": 2.0,
-    "order": null,
-    "source_row": 13,
-    "kind": "observation",
-    "value": 3.94771461
-  },
-  {
-    "subject": "simple-02",
-    "time": 4.0,
-    "order": null,
-    "source_row": 14,
-    "kind": "observation",
-    "value": 3.09664425
-  },
-  {
-    "subject": "simple-02",
-    "time": 8.0,
-    "order": null,
-    "source_row": 15,
-    "kind": "observation",
-    "value": 1.40628871
-  },
-  {
-    "subject": "simple-02",
-    "time": 12.0,
-    "order": null,
-    "source_row": 16,
-    "kind": "observation",
-    "value": 0.69589163
-  },
-  {
-    "subject": "simple-02",
-    "time": 24.0,
-    "order": null,
-    "source_row": 17,
-    "kind": "observation",
-    "value": 0.0872226
-  },
-  {
-    "subject": "simple-03",
-    "time": 0.0,
-    "order": 0,
-    "source_row": 18,
-    "kind": "oral_dose",
-    "amount": 100.0
-  },
-  {
-    "subject": "simple-03",
-    "time": 0.25,
-    "order": null,
-    "source_row": 19,
-    "kind": "observation",
-    "value": 1.04327307
-  },
-  {
-    "subject": "simple-03",
-    "time": 0.5,
-    "order": null,
-    "source_row": 20,
-    "kind": "observation",
-    "value": 1.82891268
-  },
-  {
-    "subject": "simple-03",
-    "time": 1.0,
-    "order": null,
-    "source_row": 21,
-    "kind": "observation",
-    "value": 2.55415279
-  },
-  {
-    "subject": "simple-03",
-    "time": 2.0,
-    "order": null,
-    "source_row": 22,
-    "kind": "observation",
-    "value": 3.0825248
-  },
-  {
-    "subject": "simple-03",
-    "time": 4.0,
-    "order": null,
-    "source_row": 23,
-    "kind": "observation",
-    "value": 2.6179809
-  },
-  {
-    "subject": "simple-03",
-    "time": 8.0,
-    "order": null,
-    "source_row": 24,
-    "kind": "observation",
-    "value": 1.38070331
-  },
-  {
-    "subject": "simple-03",
-    "time": 12.0,
-    "order": null,
-    "source_row": 25,
-    "kind": "observation",
-    "value": 0.76144343
-  },
-  {
-    "subject": "simple-03",
-    "time": 24.0,
-    "order": null,
-    "source_row": 26,
-    "kind": "observation",
-    "value": 0.10235735
-  },
-  {
-    "subject": "simple-04",
-    "time": 0.0,
-    "order": 0,
-    "source_row": 27,
-    "kind": "oral_dose",
-    "amount": 100.0
-  },
-  {
-    "subject": "simple-04",
-    "time": 0.25,
-    "order": null,
-    "source_row": 28,
-    "kind": "observation",
-    "value": 1.70240098
-  },
-  {
-    "subject": "simple-04",
-    "time": 0.5,
-    "order": null,
-    "source_row": 29,
-    "kind": "observation",
-    "value": 2.85175319
-  },
-  {
-    "subject": "simple-04",
-    "time": 1.0,
-    "order": null,
-    "source_row": 30,
-    "kind": "observation",
-    "value": 3.8043996
-  },
-  {
-    "subject": "simple-04",
-    "time": 2.0,
-    "order": null,
-    "source_row": 31,
-    "kind": "observation",
-    "value": 4.02088247
-  },
-  {
-    "subject": "simple-04",
-    "time": 4.0,
-    "order": null,
-    "source_row": 32,
-    "kind": "observation",
-    "value": 2.68095274
-  },
-  {
-    "subject": "simple-04",
-    "time": 8.0,
-    "order": null,
-    "source_row": 33,
-    "kind": "observation",
-    "value": 1.1326142
-  },
-  {
-    "subject": "simple-04",
-    "time": 12.0,
-    "order": null,
-    "source_row": 34,
-    "kind": "observation",
-    "value": 0.47473019
-  },
-  {
-    "subject": "simple-04",
-    "time": 24.0,
-    "order": null,
-    "source_row": 35,
-    "kind": "observation",
-    "value": 0.01855225
-  },
-  {
-    "subject": "simple-05",
-    "time": 0.0,
-    "order": 0,
-    "source_row": 36,
-    "kind": "oral_dose",
-    "amount": 100.0
-  },
-  {
-    "subject": "simple-05",
-    "time": 0.25,
-    "order": null,
-    "source_row": 37,
-    "kind": "observation",
-    "value": 1.04215039
-  },
-  {
-    "subject": "simple-05",
-    "time": 0.5,
-    "order": null,
-    "source_row": 38,
-    "kind": "observation",
-    "value": 1.73255074
-  },
-  {
-    "subject": "simple-05",
-    "time": 1.0,
-    "order": null,
-    "source_row": 39,
-    "kind": "observation",
-    "value": 2.74942002
-  },
-  {
-    "subject": "simple-05",
-    "time": 2.0,
-    "order": null,
-    "source_row": 40,
-    "kind": "observation",
-    "value": 3.33703067
-  },
-  {
-    "subject": "simple-05",
-    "time": 4.0,
-    "order": null,
-    "source_row": 41,
-    "kind": "observation",
-    "value": 2.53214517
-  },
-  {
-    "subject": "simple-05",
-    "time": 8.0,
-    "order": null,
-    "source_row": 42,
-    "kind": "observation",
-    "value": 1.21995484
-  },
-  {
-    "subject": "simple-05",
-    "time": 12.0,
-    "order": null,
-    "source_row": 43,
-    "kind": "observation",
-    "value": 0.56633632
-  },
-  {
-    "subject": "simple-05",
-    "time": 24.0,
-    "order": null,
-    "source_row": 44,
-    "kind": "observation",
-    "value": 0.04279777
-  },
-  {
-    "subject": "simple-06",
-    "time": 0.0,
-    "order": 0,
-    "source_row": 45,
-    "kind": "oral_dose",
-    "amount": 100.0
-  },
-  {
-    "subject": "simple-06",
-    "time": 0.25,
-    "order": null,
-    "source_row": 46,
-    "kind": "observation",
-    "value": 1.5282385
-  },
-  {
-    "subject": "simple-06",
-    "time": 0.5,
-    "order": null,
-    "source_row": 47,
-    "kind": "observation",
-    "value": 2.39297489
-  },
-  {
-    "subject": "simple-06",
-    "time": 1.0,
-    "order": null,
-    "source_row": 48,
-    "kind": "observation",
-    "value": 3.49317678
-  },
-  {
-    "subject": "simple-06",
-    "time": 2.0,
-    "order": null,
-    "source_row": 49,
-    "kind": "observation",
-    "value": 3.78725207
-  },
-  {
-    "subject": "simple-06",
-    "time": 4.0,
-    "order": null,
-    "source_row": 50,
-    "kind": "observation",
-    "value": 2.51476998
-  },
-  {
-    "subject": "simple-06",
-    "time": 8.0,
-    "order": null,
-    "source_row": 51,
-    "kind": "observation",
-    "value": 0.96319155
-  },
-  {
-    "subject": "simple-06",
-    "time": 12.0,
-    "order": null,
-    "source_row": 52,
-    "kind": "observation",
-    "value": 0.33089721
-  },
-  {
-    "subject": "simple-06",
-    "time": 24.0,
-    "order": null,
-    "source_row": 53,
-    "kind": "observation",
-    "value": 0.02400262
-  },
-  {
-    "subject": "simple-07",
-    "time": 0.0,
-    "order": 0,
-    "source_row": 54,
-    "kind": "oral_dose",
-    "amount": 100.0
-  },
-  {
-    "subject": "simple-07",
-    "time": 0.25,
-    "order": null,
-    "source_row": 55,
-    "kind": "observation",
-    "value": 1.25042821
-  },
-  {
-    "subject": "simple-07",
-    "time": 0.5,
-    "order": null,
-    "source_row": 56,
-    "kind": "observation",
-    "value": 1.98969828
-  },
-  {
-    "subject": "simple-07",
-    "time": 1.0,
-    "order": null,
-    "source_row": 57,
-    "kind": "observation",
-    "value": 2.86100397
-  },
-  {
-    "subject": "simple-07",
-    "time": 2.0,
-    "order": null,
-    "source_row": 58,
-    "kind": "observation",
-    "value": 2.96545618
-  },
-  {
-    "subject": "simple-07",
-    "time": 4.0,
-    "order": null,
-    "source_row": 59,
-    "kind": "observation",
-    "value": 2.27316038
-  },
-  {
-    "subject": "simple-07",
-    "time": 8.0,
-    "order": null,
-    "source_row": 60,
-    "kind": "observation",
-    "value": 1.04999779
-  },
-  {
-    "subject": "simple-07",
-    "time": 12.0,
-    "order": null,
-    "source_row": 61,
-    "kind": "observation",
-    "value": 0.42542046
-  },
-  {
-    "subject": "simple-07",
-    "time": 24.0,
-    "order": null,
-    "source_row": 62,
-    "kind": "observation",
-    "value": 0.04146223
-  },
-  {
-    "subject": "simple-08",
-    "time": 0.0,
-    "order": 0,
-    "source_row": 63,
-    "kind": "oral_dose",
-    "amount": 100.0
-  },
-  {
-    "subject": "simple-08",
-    "time": 0.25,
-    "order": null,
-    "source_row": 64,
-    "kind": "observation",
-    "value": 1.170711
-  },
-  {
-    "subject": "simple-08",
-    "time": 0.5,
-    "order": null,
-    "source_row": 65,
-    "kind": "observation",
-    "value": 2.09408036
-  },
-  {
-    "subject": "simple-08",
-    "time": 1.0,
-    "order": null,
-    "source_row": 66,
-    "kind": "observation",
-    "value": 3.11362319
-  },
-  {
-    "subject": "simple-08",
-    "time": 2.0,
-    "order": null,
-    "source_row": 67,
-    "kind": "observation",
-    "value": 3.23502499
-  },
-  {
-    "subject": "simple-08",
-    "time": 4.0,
-    "order": null,
-    "source_row": 68,
-    "kind": "observation",
-    "value": 2.34378
-  },
-  {
-    "subject": "simple-08",
-    "time": 8.0,
-    "order": null,
-    "source_row": 69,
-    "kind": "observation",
-    "value": 0.88053872
-  },
-  {
-    "subject": "simple-08",
-    "time": 12.0,
-    "order": null,
-    "source_row": 70,
-    "kind": "observation",
-    "value": 0.2926373
-  },
-  {
-    "subject": "simple-08",
-    "time": 24.0,
-    "order": null,
-    "source_row": 71,
-    "kind": "observation",
-    "value": 0.01498669
-  }
-]
+{
+  "schema_version": "mantra.events/v1alpha2",
+  "records": [
+    {
+      "subject": "simple-01",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "oral_dose",
+      "amount": 100.0
+    },
+    {
+      "subject": "simple-01",
+      "time": 0.25,
+      "order": null,
+      "source_row": 1,
+      "kind": "observation",
+      "value": 1.00985695
+    },
+    {
+      "subject": "simple-01",
+      "time": 0.5,
+      "order": null,
+      "source_row": 2,
+      "kind": "observation",
+      "value": 1.81018101
+    },
+    {
+      "subject": "simple-01",
+      "time": 1.0,
+      "order": null,
+      "source_row": 3,
+      "kind": "observation",
+      "value": 2.79587229
+    },
+    {
+      "subject": "simple-01",
+      "time": 2.0,
+      "order": null,
+      "source_row": 4,
+      "kind": "observation",
+      "value": 3.26151839
+    },
+    {
+      "subject": "simple-01",
+      "time": 4.0,
+      "order": null,
+      "source_row": 5,
+      "kind": "observation",
+      "value": 2.89150159
+    },
+    {
+      "subject": "simple-01",
+      "time": 8.0,
+      "order": null,
+      "source_row": 6,
+      "kind": "observation",
+      "value": 1.61261381
+    },
+    {
+      "subject": "simple-01",
+      "time": 12.0,
+      "order": null,
+      "source_row": 7,
+      "kind": "observation",
+      "value": 0.96361197
+    },
+    {
+      "subject": "simple-01",
+      "time": 24.0,
+      "order": null,
+      "source_row": 8,
+      "kind": "observation",
+      "value": 0.19360596
+    },
+    {
+      "subject": "simple-02",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 9,
+      "kind": "oral_dose",
+      "amount": 100.0
+    },
+    {
+      "subject": "simple-02",
+      "time": 0.25,
+      "order": null,
+      "source_row": 10,
+      "kind": "observation",
+      "value": 1.44326842
+    },
+    {
+      "subject": "simple-02",
+      "time": 0.5,
+      "order": null,
+      "source_row": 11,
+      "kind": "observation",
+      "value": 2.46945573
+    },
+    {
+      "subject": "simple-02",
+      "time": 1.0,
+      "order": null,
+      "source_row": 12,
+      "kind": "observation",
+      "value": 3.41941024
+    },
+    {
+      "subject": "simple-02",
+      "time": 2.0,
+      "order": null,
+      "source_row": 13,
+      "kind": "observation",
+      "value": 3.94771461
+    },
+    {
+      "subject": "simple-02",
+      "time": 4.0,
+      "order": null,
+      "source_row": 14,
+      "kind": "observation",
+      "value": 3.09664425
+    },
+    {
+      "subject": "simple-02",
+      "time": 8.0,
+      "order": null,
+      "source_row": 15,
+      "kind": "observation",
+      "value": 1.40628871
+    },
+    {
+      "subject": "simple-02",
+      "time": 12.0,
+      "order": null,
+      "source_row": 16,
+      "kind": "observation",
+      "value": 0.69589163
+    },
+    {
+      "subject": "simple-02",
+      "time": 24.0,
+      "order": null,
+      "source_row": 17,
+      "kind": "observation",
+      "value": 0.0872226
+    },
+    {
+      "subject": "simple-03",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 18,
+      "kind": "oral_dose",
+      "amount": 100.0
+    },
+    {
+      "subject": "simple-03",
+      "time": 0.25,
+      "order": null,
+      "source_row": 19,
+      "kind": "observation",
+      "value": 1.04327307
+    },
+    {
+      "subject": "simple-03",
+      "time": 0.5,
+      "order": null,
+      "source_row": 20,
+      "kind": "observation",
+      "value": 1.82891268
+    },
+    {
+      "subject": "simple-03",
+      "time": 1.0,
+      "order": null,
+      "source_row": 21,
+      "kind": "observation",
+      "value": 2.55415279
+    },
+    {
+      "subject": "simple-03",
+      "time": 2.0,
+      "order": null,
+      "source_row": 22,
+      "kind": "observation",
+      "value": 3.0825248
+    },
+    {
+      "subject": "simple-03",
+      "time": 4.0,
+      "order": null,
+      "source_row": 23,
+      "kind": "observation",
+      "value": 2.6179809
+    },
+    {
+      "subject": "simple-03",
+      "time": 8.0,
+      "order": null,
+      "source_row": 24,
+      "kind": "observation",
+      "value": 1.38070331
+    },
+    {
+      "subject": "simple-03",
+      "time": 12.0,
+      "order": null,
+      "source_row": 25,
+      "kind": "observation",
+      "value": 0.76144343
+    },
+    {
+      "subject": "simple-03",
+      "time": 24.0,
+      "order": null,
+      "source_row": 26,
+      "kind": "observation",
+      "value": 0.10235735
+    },
+    {
+      "subject": "simple-04",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 27,
+      "kind": "oral_dose",
+      "amount": 100.0
+    },
+    {
+      "subject": "simple-04",
+      "time": 0.25,
+      "order": null,
+      "source_row": 28,
+      "kind": "observation",
+      "value": 1.70240098
+    },
+    {
+      "subject": "simple-04",
+      "time": 0.5,
+      "order": null,
+      "source_row": 29,
+      "kind": "observation",
+      "value": 2.85175319
+    },
+    {
+      "subject": "simple-04",
+      "time": 1.0,
+      "order": null,
+      "source_row": 30,
+      "kind": "observation",
+      "value": 3.8043996
+    },
+    {
+      "subject": "simple-04",
+      "time": 2.0,
+      "order": null,
+      "source_row": 31,
+      "kind": "observation",
+      "value": 4.02088247
+    },
+    {
+      "subject": "simple-04",
+      "time": 4.0,
+      "order": null,
+      "source_row": 32,
+      "kind": "observation",
+      "value": 2.68095274
+    },
+    {
+      "subject": "simple-04",
+      "time": 8.0,
+      "order": null,
+      "source_row": 33,
+      "kind": "observation",
+      "value": 1.1326142
+    },
+    {
+      "subject": "simple-04",
+      "time": 12.0,
+      "order": null,
+      "source_row": 34,
+      "kind": "observation",
+      "value": 0.47473019
+    },
+    {
+      "subject": "simple-04",
+      "time": 24.0,
+      "order": null,
+      "source_row": 35,
+      "kind": "observation",
+      "value": 0.01855225
+    },
+    {
+      "subject": "simple-05",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 36,
+      "kind": "oral_dose",
+      "amount": 100.0
+    },
+    {
+      "subject": "simple-05",
+      "time": 0.25,
+      "order": null,
+      "source_row": 37,
+      "kind": "observation",
+      "value": 1.04215039
+    },
+    {
+      "subject": "simple-05",
+      "time": 0.5,
+      "order": null,
+      "source_row": 38,
+      "kind": "observation",
+      "value": 1.73255074
+    },
+    {
+      "subject": "simple-05",
+      "time": 1.0,
+      "order": null,
+      "source_row": 39,
+      "kind": "observation",
+      "value": 2.74942002
+    },
+    {
+      "subject": "simple-05",
+      "time": 2.0,
+      "order": null,
+      "source_row": 40,
+      "kind": "observation",
+      "value": 3.33703067
+    },
+    {
+      "subject": "simple-05",
+      "time": 4.0,
+      "order": null,
+      "source_row": 41,
+      "kind": "observation",
+      "value": 2.53214517
+    },
+    {
+      "subject": "simple-05",
+      "time": 8.0,
+      "order": null,
+      "source_row": 42,
+      "kind": "observation",
+      "value": 1.21995484
+    },
+    {
+      "subject": "simple-05",
+      "time": 12.0,
+      "order": null,
+      "source_row": 43,
+      "kind": "observation",
+      "value": 0.56633632
+    },
+    {
+      "subject": "simple-05",
+      "time": 24.0,
+      "order": null,
+      "source_row": 44,
+      "kind": "observation",
+      "value": 0.04279777
+    },
+    {
+      "subject": "simple-06",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 45,
+      "kind": "oral_dose",
+      "amount": 100.0
+    },
+    {
+      "subject": "simple-06",
+      "time": 0.25,
+      "order": null,
+      "source_row": 46,
+      "kind": "observation",
+      "value": 1.5282385
+    },
+    {
+      "subject": "simple-06",
+      "time": 0.5,
+      "order": null,
+      "source_row": 47,
+      "kind": "observation",
+      "value": 2.39297489
+    },
+    {
+      "subject": "simple-06",
+      "time": 1.0,
+      "order": null,
+      "source_row": 48,
+      "kind": "observation",
+      "value": 3.49317678
+    },
+    {
+      "subject": "simple-06",
+      "time": 2.0,
+      "order": null,
+      "source_row": 49,
+      "kind": "observation",
+      "value": 3.78725207
+    },
+    {
+      "subject": "simple-06",
+      "time": 4.0,
+      "order": null,
+      "source_row": 50,
+      "kind": "observation",
+      "value": 2.51476998
+    },
+    {
+      "subject": "simple-06",
+      "time": 8.0,
+      "order": null,
+      "source_row": 51,
+      "kind": "observation",
+      "value": 0.96319155
+    },
+    {
+      "subject": "simple-06",
+      "time": 12.0,
+      "order": null,
+      "source_row": 52,
+      "kind": "observation",
+      "value": 0.33089721
+    },
+    {
+      "subject": "simple-06",
+      "time": 24.0,
+      "order": null,
+      "source_row": 53,
+      "kind": "observation",
+      "value": 0.02400262
+    },
+    {
+      "subject": "simple-07",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 54,
+      "kind": "oral_dose",
+      "amount": 100.0
+    },
+    {
+      "subject": "simple-07",
+      "time": 0.25,
+      "order": null,
+      "source_row": 55,
+      "kind": "observation",
+      "value": 1.25042821
+    },
+    {
+      "subject": "simple-07",
+      "time": 0.5,
+      "order": null,
+      "source_row": 56,
+      "kind": "observation",
+      "value": 1.98969828
+    },
+    {
+      "subject": "simple-07",
+      "time": 1.0,
+      "order": null,
+      "source_row": 57,
+      "kind": "observation",
+      "value": 2.86100397
+    },
+    {
+      "subject": "simple-07",
+      "time": 2.0,
+      "order": null,
+      "source_row": 58,
+      "kind": "observation",
+      "value": 2.96545618
+    },
+    {
+      "subject": "simple-07",
+      "time": 4.0,
+      "order": null,
+      "source_row": 59,
+      "kind": "observation",
+      "value": 2.27316038
+    },
+    {
+      "subject": "simple-07",
+      "time": 8.0,
+      "order": null,
+      "source_row": 60,
+      "kind": "observation",
+      "value": 1.04999779
+    },
+    {
+      "subject": "simple-07",
+      "time": 12.0,
+      "order": null,
+      "source_row": 61,
+      "kind": "observation",
+      "value": 0.42542046
+    },
+    {
+      "subject": "simple-07",
+      "time": 24.0,
+      "order": null,
+      "source_row": 62,
+      "kind": "observation",
+      "value": 0.04146223
+    },
+    {
+      "subject": "simple-08",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 63,
+      "kind": "oral_dose",
+      "amount": 100.0
+    },
+    {
+      "subject": "simple-08",
+      "time": 0.25,
+      "order": null,
+      "source_row": 64,
+      "kind": "observation",
+      "value": 1.170711
+    },
+    {
+      "subject": "simple-08",
+      "time": 0.5,
+      "order": null,
+      "source_row": 65,
+      "kind": "observation",
+      "value": 2.09408036
+    },
+    {
+      "subject": "simple-08",
+      "time": 1.0,
+      "order": null,
+      "source_row": 66,
+      "kind": "observation",
+      "value": 3.11362319
+    },
+    {
+      "subject": "simple-08",
+      "time": 2.0,
+      "order": null,
+      "source_row": 67,
+      "kind": "observation",
+      "value": 3.23502499
+    },
+    {
+      "subject": "simple-08",
+      "time": 4.0,
+      "order": null,
+      "source_row": 68,
+      "kind": "observation",
+      "value": 2.34378
+    },
+    {
+      "subject": "simple-08",
+      "time": 8.0,
+      "order": null,
+      "source_row": 69,
+      "kind": "observation",
+      "value": 0.88053872
+    },
+    {
+      "subject": "simple-08",
+      "time": 12.0,
+      "order": null,
+      "source_row": 70,
+      "kind": "observation",
+      "value": 0.2926373
+    },
+    {
+      "subject": "simple-08",
+      "time": 24.0,
+      "order": null,
+      "source_row": 71,
+      "kind": "observation",
+      "value": 0.01498669
+    }
+  ]
+}

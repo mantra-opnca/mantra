@@ -1,8 +1,9 @@
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use mantra_api::{data, engine, fit, geometry, information, model};
+use schemars::JsonSchema;
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -66,6 +67,8 @@ enum Command {
     Schema {
         #[arg(long, default_value = "schemas")]
         output_dir: PathBuf,
+        #[arg(long)]
+        check: bool,
     },
 }
 
@@ -89,14 +92,191 @@ fn write_json<T: Serialize>(value: &T, output: Option<&Path>) -> Result<()> {
     Ok(())
 }
 
+fn load_events(path: &Path) -> Result<data::EventLoadResult> {
+    let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
+    data::load_event_document(&bytes).map_err(anyhow::Error::msg)
+}
+
+fn contract_schema<T: JsonSchema>(id: &str, title: &str) -> Result<Value> {
+    let mut schema = serde_json::to_value(schemars::schema_for!(T))?;
+    let object = schema
+        .as_object_mut()
+        .context("generated schema root was not an object")?;
+    object.insert(
+        "$schema".into(),
+        Value::String("https://json-schema.org/draft/2020-12/schema".into()),
+    );
+    object.insert("$id".into(), Value::String(id.into()));
+    object.insert("title".into(), Value::String(title.into()));
+    if let Some(version) = object
+        .get_mut("properties")
+        .and_then(Value::as_object_mut)
+        .and_then(|properties| properties.get_mut("schema_version"))
+    {
+        *version = json!({"const": id});
+    }
+    if id == data::EVENTS_SCHEMA {
+        if let Some(event_record) = object
+            .get_mut("$defs")
+            .and_then(Value::as_object_mut)
+            .and_then(|definitions| definitions.get_mut("EventRecord"))
+            .and_then(Value::as_object_mut)
+        {
+            event_record.insert("unevaluatedProperties".into(), Value::Bool(false));
+        }
+    }
+    if id == geometry::GEOMETRY_REQUEST_SCHEMA {
+        if let Some(properties) = object.get_mut("properties").and_then(Value::as_object_mut) {
+            properties.insert(
+                "information_kind".into(),
+                json!({"const": "individual_expected_fim_at_eta_zero"}),
+            );
+        }
+    }
+    if id == geometry::GEOMETRY_REPORT_SCHEMA {
+        if let Some(request) = object
+            .get_mut("$defs")
+            .and_then(Value::as_object_mut)
+            .and_then(|definitions| definitions.get_mut("GeometryRequest"))
+            .and_then(Value::as_object_mut)
+            .and_then(|request| request.get_mut("properties"))
+            .and_then(Value::as_object_mut)
+        {
+            request.insert(
+                "schema_version".into(),
+                json!({"const": geometry::GEOMETRY_REQUEST_SCHEMA}),
+            );
+            request.insert(
+                "information_kind".into(),
+                json!({"const": "individual_expected_fim_at_eta_zero"}),
+            );
+        }
+    }
+    Ok(schema)
+}
+
+fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
+    Ok(vec![
+        (
+            "model-package.schema.json",
+            contract_schema::<model::ModelPackage>(
+                model::MODEL_PACKAGE_SCHEMA,
+                "MANTRA model package",
+            )?,
+        ),
+        (
+            "events.schema.json",
+            contract_schema::<data::CanonicalEventDocument>(
+                data::EVENTS_SCHEMA,
+                "MANTRA canonical event document",
+            )?,
+        ),
+        (
+            "geometry-request.schema.json",
+            contract_schema::<geometry::GeometryRequest>(
+                geometry::GEOMETRY_REQUEST_SCHEMA,
+                "MANTRA geometry analysis request",
+            )?,
+        ),
+        (
+            "geometry-report.schema.json",
+            contract_schema::<geometry::GeometryReport>(
+                geometry::GEOMETRY_REPORT_SCHEMA,
+                "MANTRA declared information geometry report",
+            )?,
+        ),
+    ])
+}
+
+fn schema_bytes(value: &Value) -> Result<Vec<u8>> {
+    let mut bytes = serde_json::to_vec_pretty(value)?;
+    bytes.push(b'\n');
+    Ok(bytes)
+}
+
+fn validate_generated_schema(schema: &Value, name: &str) -> Result<()> {
+    jsonschema::meta::validate(schema)
+        .map_err(|error| anyhow::anyhow!("{name} is not a valid Draft 2020-12 schema: {error}"))?;
+    jsonschema::draft202012::new(schema)
+        .map_err(|error| anyhow::anyhow!("cannot compile {name}: {error}"))?;
+    Ok(())
+}
+
+fn validate_artifact(schema: &Value, path: &Path) -> Result<()> {
+    let instance: Value = read_json(path)?;
+    let validator = jsonschema::draft202012::new(schema)?;
+    validator
+        .validate(&instance)
+        .map_err(|error| anyhow::anyhow!("{} does not satisfy its schema: {error}", path.display()))
+}
+
+fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
+    let schemas = generated_schemas()?;
+    for (name, schema) in &schemas {
+        validate_generated_schema(schema, name)?;
+        let path = output_dir.join(name);
+        let expected = schema_bytes(schema)?;
+        if check {
+            let actual = fs::read(&path).with_context(|| format!("read {}", path.display()))?;
+            anyhow::ensure!(
+                actual == expected,
+                "schema drift detected in {}",
+                path.display()
+            );
+        } else {
+            fs::create_dir_all(output_dir)?;
+            fs::write(path, expected)?;
+        }
+    }
+    if check && output_dir == Path::new("schemas") {
+        let root = Path::new(".");
+        let cases: [(&str, &[&str]); 4] = [
+            (
+                "model-package.schema.json",
+                &[
+                    "fixtures/one_compartment_oral.model.json",
+                    "validation/basic/fixtures/simple_initial.model.json",
+                    "validation/basic/fixtures/simple_truth.model.json",
+                ],
+            ),
+            (
+                "events.schema.json",
+                &[
+                    "fixtures/one_compartment_oral.events.json",
+                    "validation/basic/fixtures/simple_population.events.json",
+                ],
+            ),
+            (
+                "geometry-request.schema.json",
+                &["validation/geometry/fixtures/oral.geometry-request.json"],
+            ),
+            (
+                "geometry-report.schema.json",
+                &["validation/geometry/reports/oral_geometry_report.json"],
+            ),
+        ];
+        for (schema_name, paths) in cases {
+            let schema = schemas
+                .iter()
+                .find(|(name, _)| *name == schema_name)
+                .map(|(_, schema)| schema)
+                .context("missing generated schema")?;
+            for path in paths {
+                validate_artifact(schema, &root.join(path))?;
+            }
+        }
+    }
+    Ok(())
+}
+
 fn load(
     model_path: &Path,
     events_path: &Path,
 ) -> Result<(model::ModelPackage, data::SegmentedPopulation)> {
     let package: model::ModelPackage = read_json(model_path)?;
     package.validate().map_err(anyhow::Error::msg)?;
-    let records: Vec<data::EventRecord> = read_json(events_path)?;
-    let population = data::compile_events(&records).map_err(anyhow::Error::msg)?;
+    let events = load_events(events_path)?;
+    let population = data::compile_events(&events.document.records).map_err(anyhow::Error::msg)?;
     Ok((package, population))
 }
 
@@ -104,8 +284,9 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
         Command::ValidateData { events, output } => {
-            let records: Vec<data::EventRecord> = read_json(&events)?;
-            let population = data::compile_events(&records).map_err(anyhow::Error::msg)?;
+            let events = load_events(&events)?;
+            let population =
+                data::compile_events(&events.document.records).map_err(anyhow::Error::msg)?;
             write_json(&population, output.as_deref())?;
         }
         Command::InspectModel {
@@ -201,26 +382,86 @@ fn main() -> Result<()> {
             .map_err(anyhow::Error::msg)?;
             write_json(&result, output.as_deref())?;
         }
-        Command::Schema { output_dir } => {
-            fs::create_dir_all(&output_dir)?;
-            let model_schema = json!({"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"mantra.model-package/v1alpha1","title":"MANTRA model package","type":"object","required":["schema_version","scientific_model"],"properties":{"schema_version":{"const":model::MODEL_PACKAGE_SCHEMA},"scientific_model":{"type":"object"},"data_bindings":{"type":"array"},"capability_requirements":{"type":"array"},"extensions":{"type":"object"}}});
-            let events_schema = json!({"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"mantra.events/v1alpha1","title":"MANTRA canonical event records","type":"array","items":{"type":"object","required":["subject","time","source_row","kind"]}});
-            let geometry_request_schema = json!({"$schema":"https://json-schema.org/draft/2020-12/schema","$id":geometry::GEOMETRY_REQUEST_SCHEMA,"title":"MANTRA geometry analysis request","type":"object","required":["schema_version","information_kind","finite_difference_step","rank_relative_tolerance","ill_condition_threshold","fixed_chart_radius","information_distance","information_scaled_chart_radius_cap","weak_direction_count"],"properties":{"schema_version":{"const":geometry::GEOMETRY_REQUEST_SCHEMA},"information_kind":{"const":"individual_expected_fim_at_eta_zero"},"finite_difference_step":{"type":"number","exclusiveMinimum":0},"rank_relative_tolerance":{"type":"number","exclusiveMinimum":0},"ill_condition_threshold":{"type":"number","exclusiveMinimum":0},"fixed_chart_radius":{"type":"number","exclusiveMinimum":0},"information_distance":{"type":"number","exclusiveMinimum":0},"information_scaled_chart_radius_cap":{"type":"number","exclusiveMinimum":0},"weak_direction_count":{"type":"integer","minimum":1}},"additionalProperties":false});
-            let geometry_report_schema = json!({"$schema":"https://json-schema.org/draft/2020-12/schema","$id":geometry::GEOMETRY_REPORT_SCHEMA,"title":"MANTRA declared information geometry report","type":"object","required":["schema_version","status","diagnostics","provenance","request","runtime_policy","evaluation_coordinates","information","spectrum","subject_contributions","record_contributions","weak_direction_probes"],"properties":{"schema_version":{"const":geometry::GEOMETRY_REPORT_SCHEMA},"status":{"enum":["ok","warning","failed","unsupported","not_identifiable"]},"diagnostics":{"type":"array"},"provenance":{"type":"object"},"request":{"type":"object"},"runtime_policy":{"type":"object"},"evaluation_coordinates":{"type":"array"},"information":{"type":"object"},"spectrum":{"type":"object"},"subject_contributions":{"type":"array"},"record_contributions":{"type":"array"},"weak_direction_probes":{"type":"array"}},"additionalProperties":false});
-            write_json(
-                &model_schema,
-                Some(&output_dir.join("model-package.schema.json")),
-            )?;
-            write_json(&events_schema, Some(&output_dir.join("events.schema.json")))?;
-            write_json(
-                &geometry_request_schema,
-                Some(&output_dir.join("geometry-request.schema.json")),
-            )?;
-            write_json(
-                &geometry_report_schema,
-                Some(&output_dir.join("geometry-report.schema.json")),
-            )?;
-        }
+        Command::Schema { output_dir, check } => write_or_check_schemas(&output_dir, check)?,
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn schema(name: &str) -> Value {
+        generated_schemas()
+            .unwrap()
+            .into_iter()
+            .find(|(candidate, _)| *candidate == name)
+            .unwrap()
+            .1
+    }
+
+    #[test]
+    fn generated_schemas_are_meta_valid_and_byte_stable() {
+        let first = generated_schemas().unwrap();
+        let second = generated_schemas().unwrap();
+        for ((first_name, first_schema), (second_name, second_schema)) in
+            first.iter().zip(second.iter())
+        {
+            assert_eq!(first_name, second_name);
+            validate_generated_schema(first_schema, first_name).unwrap();
+            assert_eq!(
+                schema_bytes(first_schema).unwrap(),
+                schema_bytes(second_schema).unwrap()
+            );
+        }
+    }
+
+    #[test]
+    fn model_schema_rejects_missing_unknown_and_invalid_discriminator() {
+        let schema = schema("model-package.schema.json");
+        let validator = jsonschema::draft202012::new(&schema).unwrap();
+        assert!(!validator.is_valid(&json!({
+            "schema_version": model::MODEL_PACKAGE_SCHEMA
+        })));
+
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/one_compartment_oral.model.json");
+        let mut valid: Value = read_json(&fixture).unwrap();
+        valid["unexpected"] = json!(true);
+        assert!(!validator.is_valid(&valid));
+        valid.as_object_mut().unwrap().remove("unexpected");
+        valid["scientific_model"]["route"] = json!("magic_route");
+        assert!(!validator.is_valid(&valid));
+    }
+
+    #[test]
+    fn event_schema_rejects_malformed_variants_and_unknown_fields() {
+        let schema = schema("events.schema.json");
+        let validator = jsonschema::draft202012::new(&schema).unwrap();
+        let malformed = json!({
+            "schema_version": data::EVENTS_SCHEMA,
+            "records": [{
+                "subject": "s1", "time": 0.0, "order": null,
+                "source_row": 0, "kind": "observation"
+            }]
+        });
+        assert!(!validator.is_valid(&malformed));
+        let unknown = json!({
+            "schema_version": data::EVENTS_SCHEMA,
+            "records": [{
+                "subject": "s1", "time": 0.0, "order": null,
+                "source_row": 0, "kind": "missing_observation", "surprise": true
+            }]
+        });
+        assert!(!validator.is_valid(&unknown));
+    }
+
+    #[test]
+    fn geometry_request_schema_requires_complete_document() {
+        let schema = schema("geometry-request.schema.json");
+        let validator = jsonschema::draft202012::new(&schema).unwrap();
+        assert!(!validator.is_valid(&json!({
+            "schema_version": geometry::GEOMETRY_REQUEST_SCHEMA
+        })));
+    }
 }

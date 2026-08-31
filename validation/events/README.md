@@ -2,6 +2,8 @@
 
 Executable fixtures in `mantra-data` and `mantra-engine` cover:
 
+- deterministic migration from the v1alpha1 bare record array to the self-versioned
+  `mantra.events/v1alpha2` document without dropping, merging, or reordering records;
 - explicit pre-dose and post-dose observations at one timestamp;
 - rejection of ambiguous action/observation ties and duplicate explicit order keys;
 - retention and additive execution of repeated simultaneous doses;
