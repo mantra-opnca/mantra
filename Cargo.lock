@@ -615,6 +615,7 @@ name = "mantra-manifolds"
 version = "0.1.0"
 dependencies = [
  "mantra-model",
+ "mantra-reference",
  "mantra-types",
  "serde",
 ]

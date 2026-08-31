@@ -11,7 +11,15 @@
       "standard_error": 0.17073011868801014,
       "relative_standard_error_percent": 4.1926022896260955,
       "relative_bias_percent": 1.8043847793849377,
-      "uncertainty_method": "dense observed Hessian in log-positive fixed-effect coordinates; delta method"
+      "uncertainty_provenance": {
+        "information_kind": "population observed Hessian",
+        "objective": "LaplaceContinuous",
+        "source_chart": "log-positive fixed-effect coordinates",
+        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
+        "approximation": "dense fixed-effect block; curvature evaluated by central finite differences",
+        "report_scale": "natural fixed-effect parameter",
+        "transformation": "first-order delta method"
+      }
     },
     {
       "parameter": "V",
@@ -20,7 +28,15 @@
       "standard_error": 0.9897519694785228,
       "relative_standard_error_percent": 5.46618131280667,
       "relative_bias_percent": -9.465867226207685,
-      "uncertainty_method": "dense observed Hessian in log-positive fixed-effect coordinates; delta method"
+      "uncertainty_provenance": {
+        "information_kind": "population observed Hessian",
+        "objective": "LaplaceContinuous",
+        "source_chart": "log-positive fixed-effect coordinates",
+        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
+        "approximation": "dense fixed-effect block; curvature evaluated by central finite differences",
+        "report_scale": "natural fixed-effect parameter",
+        "transformation": "first-order delta method"
+      }
     },
     {
       "parameter": "Ka",
@@ -29,7 +45,15 @@
       "standard_error": 0.10749189412739837,
       "relative_standard_error_percent": 10.327591027939881,
       "relative_bias_percent": -13.264789245467313,
-      "uncertainty_method": "dense observed Hessian in log-positive fixed-effect coordinates; delta method"
+      "uncertainty_provenance": {
+        "information_kind": "population observed Hessian",
+        "objective": "LaplaceContinuous",
+        "source_chart": "log-positive fixed-effect coordinates",
+        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
+        "approximation": "dense fixed-effect block; curvature evaluated by central finite differences",
+        "report_scale": "natural fixed-effect parameter",
+        "transformation": "first-order delta method"
+      }
     },
     {
       "parameter": "SIGMA_ADD",
@@ -38,7 +62,15 @@
       "standard_error": 0.006357038427412365,
       "relative_standard_error_percent": 24.670882604240003,
       "relative_bias_percent": -14.108755526513832,
-      "uncertainty_method": "diagonal observed curvature (cross-coordinate terms in this block ignored); log-positive residual-scale chart; delta method"
+      "uncertainty_provenance": {
+        "information_kind": "population observed Hessian",
+        "objective": "LaplaceContinuous",
+        "source_chart": "log-positive residual-scale coordinates",
+        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
+        "approximation": "diagonal residual-coordinate block (cross-coordinate observed curvature omitted)",
+        "report_scale": "natural residual-scale parameter",
+        "transformation": "first-order delta method"
+      }
     },
     {
       "parameter": "SIGMA_PROP",
@@ -47,27 +79,137 @@
       "standard_error": 0.0068918780769087066,
       "relative_standard_error_percent": 13.357552495642707,
       "relative_bias_percent": -14.007723606091412,
-      "uncertainty_method": "diagonal observed curvature (cross-coordinate terms in this block ignored); log-positive residual-scale chart; delta method"
+      "uncertainty_provenance": {
+        "information_kind": "population observed Hessian",
+        "objective": "LaplaceContinuous",
+        "source_chart": "log-positive residual-scale coordinates",
+        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
+        "approximation": "diagonal residual-coordinate block (cross-coordinate observed curvature omitted)",
+        "report_scale": "natural residual-scale parameter",
+        "transformation": "first-order delta method"
+      }
     }
   ],
-  "omega_diagonal": [
+  "omega_entries": [
     {
-      "eta": "ETA_CL",
+      "parameter": "omega_variance[ETA_CL]",
+      "kind": "variance",
+      "eta_i": "ETA_CL",
+      "eta_j": "ETA_CL",
       "truth": 0.04,
       "estimate": 0.013403814533571434,
-      "relative_bias_percent": -66.49046366607142
+      "standard_error": 0.006415992073799529,
+      "relative_standard_error_percent": 47.86691174911381,
+      "relative_bias_percent": -66.49046366607142,
+      "uncertainty_provenance": {
+        "information_kind": "population observed Hessian",
+        "objective": "LaplaceContinuous",
+        "source_chart": "row-major log-Cholesky Omega coordinates",
+        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
+        "approximation": "diagonal Omega-coordinate block (cross-coordinate observed curvature omitted)",
+        "report_scale": "natural Omega variance/covariance entry",
+        "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
+      }
     },
     {
-      "eta": "ETA_V",
+      "parameter": "omega_covariance[ETA_V,ETA_CL]",
+      "kind": "covariance",
+      "eta_i": "ETA_V",
+      "eta_j": "ETA_CL",
+      "truth": 0.0,
+      "estimate": 0.00787308462313028,
+      "standard_error": 0.0059717507665323615,
+      "relative_standard_error_percent": 75.85020423872996,
+      "relative_bias_percent": null,
+      "uncertainty_provenance": {
+        "information_kind": "population observed Hessian",
+        "objective": "LaplaceContinuous",
+        "source_chart": "row-major log-Cholesky Omega coordinates",
+        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
+        "approximation": "diagonal Omega-coordinate block (cross-coordinate observed curvature omitted)",
+        "report_scale": "natural Omega variance/covariance entry",
+        "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
+      }
+    },
+    {
+      "parameter": "omega_variance[ETA_V]",
+      "kind": "variance",
+      "eta_i": "ETA_V",
+      "eta_j": "ETA_V",
       "truth": 0.04,
       "estimate": 0.020611899455672083,
-      "relative_bias_percent": -48.470251360819795
+      "standard_error": 0.011688378823821132,
+      "relative_standard_error_percent": 56.706946630310036,
+      "relative_bias_percent": -48.470251360819795,
+      "uncertainty_provenance": {
+        "information_kind": "population observed Hessian",
+        "objective": "LaplaceContinuous",
+        "source_chart": "row-major log-Cholesky Omega coordinates",
+        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
+        "approximation": "diagonal Omega-coordinate block (cross-coordinate observed curvature omitted)",
+        "report_scale": "natural Omega variance/covariance entry",
+        "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
+      }
     },
     {
-      "eta": "ETA_KA",
+      "parameter": "omega_covariance[ETA_KA,ETA_CL]",
+      "kind": "covariance",
+      "eta_i": "ETA_KA",
+      "eta_j": "ETA_CL",
+      "truth": 0.0,
+      "estimate": 0.0021165522840810814,
+      "standard_error": 0.012085288883261942,
+      "relative_standard_error_percent": 570.9893856228962,
+      "relative_bias_percent": null,
+      "uncertainty_provenance": {
+        "information_kind": "population observed Hessian",
+        "objective": "LaplaceContinuous",
+        "source_chart": "row-major log-Cholesky Omega coordinates",
+        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
+        "approximation": "diagonal Omega-coordinate block (cross-coordinate observed curvature omitted)",
+        "report_scale": "natural Omega variance/covariance entry",
+        "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
+      }
+    },
+    {
+      "parameter": "omega_covariance[ETA_KA,ETA_V]",
+      "kind": "covariance",
+      "eta_i": "ETA_KA",
+      "eta_j": "ETA_V",
+      "truth": 0.0,
+      "estimate": -0.010476520760087288,
+      "standard_error": 0.015806808520348003,
+      "relative_standard_error_percent": 150.87841548090728,
+      "relative_bias_percent": null,
+      "uncertainty_provenance": {
+        "information_kind": "population observed Hessian",
+        "objective": "LaplaceContinuous",
+        "source_chart": "row-major log-Cholesky Omega coordinates",
+        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
+        "approximation": "diagonal Omega-coordinate block (cross-coordinate observed curvature omitted)",
+        "report_scale": "natural Omega variance/covariance entry",
+        "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
+      }
+    },
+    {
+      "parameter": "omega_variance[ETA_KA]",
+      "kind": "variance",
+      "eta_i": "ETA_KA",
+      "eta_j": "ETA_KA",
       "truth": 0.06,
       "estimate": 0.07765047172864809,
-      "relative_bias_percent": 29.417452881080145
+      "standard_error": 0.0435329807349638,
+      "relative_standard_error_percent": 56.06273827555241,
+      "relative_bias_percent": 29.417452881080145,
+      "uncertainty_provenance": {
+        "information_kind": "population observed Hessian",
+        "objective": "LaplaceContinuous",
+        "source_chart": "row-major log-Cholesky Omega coordinates",
+        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
+        "approximation": "diagonal Omega-coordinate block (cross-coordinate observed curvature omitted)",
+        "report_scale": "natural Omega variance/covariance entry",
+        "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
+      }
     }
   ]
 }

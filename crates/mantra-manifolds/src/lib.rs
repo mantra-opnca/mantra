@@ -54,6 +54,44 @@ impl SpdPoint {
         Self::new(matrix)
     }
 
+    /// Natural-scale lower triangle of the SPD matrix and its Jacobian with respect to the
+    /// point's row-major log-Cholesky coordinates.
+    ///
+    /// Rows follow the lower triangle of `matrix` (`(0,0), (1,0), (1,1), ...`); columns follow
+    /// [`Self::coordinates`] in the same order. For `Omega = L L^T`, a coordinate attached to
+    /// `L[i,j]` has derivative multiplier `L[i,i]` when `i == j` (because that coordinate is
+    /// logarithmic) and `1` otherwise.
+    pub fn natural_lower_triangle_and_coordinate_jacobian(
+        &self,
+    ) -> Result<(Vec<f64>, Vec<Vec<f64>>)> {
+        let dimension = self.matrix.len();
+        let lower = cholesky(&self.matrix)?;
+        let coordinate_count = dimension * (dimension + 1) / 2;
+        let mut coordinate_entries = Vec::with_capacity(coordinate_count);
+        for i in 0..dimension {
+            for j in 0..=i {
+                coordinate_entries.push((i, j));
+            }
+        }
+
+        let mut values = Vec::with_capacity(coordinate_count);
+        let mut jacobian = Vec::with_capacity(coordinate_count);
+        for a in 0..dimension {
+            for b in 0..=a {
+                values.push(self.matrix[a][b]);
+                let mut row = vec![0.0; coordinate_count];
+                for (column, &(i, j)) in coordinate_entries.iter().enumerate() {
+                    let multiplier = if i == j { lower[i][i] } else { 1.0 };
+                    let left = if a == i { lower[b][j] } else { 0.0 };
+                    let right = if b == i { lower[a][j] } else { 0.0 };
+                    row[column] = multiplier * (left + right);
+                }
+                jacobian.push(row);
+            }
+        }
+        Ok((values, jacobian))
+    }
+
     pub fn retract_coordinates(&self, tangent: &[f64], step: f64) -> Result<Self> {
         let current = self.coordinates()?;
         if current.len() != tangent.len() || !step.is_finite() {
@@ -147,6 +185,7 @@ pub fn log_retract(point: &[f64], tangent: &[f64], step: f64) -> Result<Vec<f64>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mantra_reference::finite_difference_log_cholesky_omega_jacobian;
     #[test]
     fn spd_coordinate_round_trip_and_retraction_remain_positive() {
         let point = SpdPoint::new(vec![vec![0.2, 0.05], vec![0.05, 0.3]]).unwrap();
@@ -158,6 +197,54 @@ mod tests {
             }
         }
         assert!(point.retract_coordinates(&[0.1, -0.2, 0.1], 10.0).is_ok());
+    }
+
+    #[test]
+    fn log_cholesky_to_natural_omega_jacobian_matches_formula_and_independent_oracle() {
+        // L = [[a, 0], [b, c]], so lower(Omega) = [a^2, ab, b^2 + c^2].
+        let (a, b, c) = (0.4_f64, -0.12_f64, 0.7_f64);
+        let coordinates = vec![a.ln(), b, c.ln()];
+        let point = SpdPoint::from_coordinates(2, &coordinates).unwrap();
+        let (values, jacobian) = point
+            .natural_lower_triangle_and_coordinate_jacobian()
+            .unwrap();
+        assert_eq!(values.len(), 3);
+        for (actual, expected) in values.iter().zip([a * a, a * b, b * b + c * c]) {
+            assert!((actual - expected).abs() < 1e-13);
+        }
+        let expected = [
+            [2.0 * a * a, 0.0, 0.0],
+            [a * b, a, 0.0],
+            [0.0, 2.0 * b, 2.0 * c * c],
+        ];
+        for (row, expected_row) in jacobian.iter().zip(expected) {
+            for (actual, expected) in row.iter().zip(expected_row) {
+                assert!((actual - expected).abs() < 1e-13);
+            }
+        }
+
+        // This independently finite-differenced oracle exercises a dense 3x3 factor so a
+        // plausible implementation that only transforms diagonal variances cannot pass.
+        for dense_coordinates in [
+            vec![0.2_f64.ln(), 0.07, 0.8_f64.ln(), -0.03, 0.11, 1.4_f64.ln()],
+            vec![0.02_f64.ln(), -0.4, 2.0_f64.ln(), 0.15, -1.2, 5.0_f64.ln()],
+        ] {
+            let dense = SpdPoint::from_coordinates(3, &dense_coordinates).unwrap();
+            let (_, production) = dense
+                .natural_lower_triangle_and_coordinate_jacobian()
+                .unwrap();
+            let reference =
+                finite_difference_log_cholesky_omega_jacobian(3, &dense_coordinates, 1e-6).unwrap();
+            for (production_row, reference_row) in production.iter().zip(reference) {
+                for (actual, expected) in production_row.iter().zip(reference_row) {
+                    let tolerance = 2e-8 * expected.abs().max(1.0);
+                    assert!(
+                        (actual - expected).abs() < tolerance,
+                        "{actual} != {expected}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

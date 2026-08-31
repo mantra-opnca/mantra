@@ -12,3 +12,5 @@ mantra-model = { path = "../mantra-model" }
 mantra-types = { path = "../mantra-types" }
 serde.workspace = true
 
+[dev-dependencies]
+mantra-reference = { path = "../mantra-reference" }

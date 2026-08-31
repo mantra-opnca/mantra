@@ -52,29 +52,52 @@ for key, label in [
             "standard_error": item["standard_error"],
             "relative_standard_error_percent": item["relative_standard_error_percent"],
             "relative_bias_percent": 100.0 * (estimate[key] - truth[key]) / truth[key],
-            "uncertainty_method": item["chart"],
+            "uncertainty_provenance": item["provenance"],
         }
     )
 fixed_effect_recovery = [item for item in recovery if item["parameter"] in ("CL", "V", "Ka")]
 residual_recovery = [item for item in recovery if item["parameter"] in ("SIGMA_ADD", "SIGMA_PROP")]
 
-# Omega is fit on the product manifold now too; recover its diagonal (the IIV variances)
-# against truth even though the reported uncertainty lives on the Cholesky-factor chart above
-# (see issue #20 for turning that into a natural-scale variance SE).
+# Omega is fit in a log-Cholesky chart, but recovery and uncertainty are reported for the
+# natural-scale lower triangle. Keep zero-truth covariances explicit: relative bias is undefined
+# there, just as relative SE is undefined for an exactly zero fitted covariance.
 truth_omega = TRUTH["scientific_model"]["random_effects"][0]["covariance"]
 estimate_omega = FIT["model"]["random_effects"][0]["covariance"]
 eta_ids = TRUTH["scientific_model"]["random_effects"][0]["effects"]
-omega_recovery = [
-    {
-        "eta": eta_id,
-        "truth": truth_omega[i][i],
-        "estimate": estimate_omega[i][i],
-        "relative_bias_percent": 100.0
-        * (estimate_omega[i][i] - truth_omega[i][i])
-        / truth_omega[i][i],
-    }
-    for i, eta_id in enumerate(eta_ids)
-]
+omega_recovery = []
+for i, eta_i in enumerate(eta_ids):
+    for j in range(i + 1):
+        eta_j = eta_ids[j]
+        if i == j:
+            parameter = f"omega_variance[{eta_i}]"
+            kind = "variance"
+        else:
+            parameter = f"omega_covariance[{eta_i},{eta_j}]"
+            kind = "covariance"
+        item = uncertainty[parameter.lower()]
+        truth_value = truth_omega[i][j]
+        estimate_value = estimate_omega[i][j]
+        omega_recovery.append(
+            {
+                "parameter": parameter,
+                "kind": kind,
+                "eta_i": eta_i,
+                "eta_j": eta_j,
+                "truth": truth_value,
+                "estimate": estimate_value,
+                "standard_error": item["standard_error"],
+                "relative_standard_error_percent": item[
+                    "relative_standard_error_percent"
+                ],
+                "relative_bias_percent": (
+                    100.0 * (estimate_value - truth_value) / truth_value
+                    if abs(truth_value) > 1e-12
+                    else None
+                ),
+                "uncertainty_provenance": item["provenance"],
+            }
+        )
+omega_diagonal_recovery = [item for item in omega_recovery if item["kind"] == "variance"]
 
 (BASIC / "reports" / "simple_parameter_recovery.json").write_text(
     json.dumps(
@@ -84,7 +107,7 @@ omega_recovery = [
             "uncertainty_status": FIT["uncertainty_status"],
             "boundary_diagnostics": FIT["boundary_diagnostics"],
             "parameters": recovery,
-            "omega_diagonal": omega_recovery,
+            "omega_entries": omega_recovery,
         },
         indent=2,
     )
@@ -204,9 +227,9 @@ bar_recovery_panel(
 )
 bar_recovery_panel(
     610, 745, 555, 260, "Omega diagonal recovery",
-    "Truth vs. fitted IIV variance; no natural-scale SE yet (issue #20)",
-    omega_recovery, "eta", "truth", "estimate", None,
-    "relative_bias_percent", "bias",
+    "Natural-scale IIV variance estimate ± delta-method SE; labels report RSE",
+    omega_diagonal_recovery, "eta_i", "truth", "estimate", "standard_error",
+    "relative_standard_error_percent", "RSE",
 )
 
 svg.append('</svg>')

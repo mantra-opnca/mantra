@@ -290,18 +290,21 @@
 <text x="428.2" y="1000" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE 13.4%</text>
 <rect x="610" y="745" width="555" height="260" rx="12" fill="#111827" stroke="#243047"/>
 <text x="628" y="772" fill="#e2e8f0" font-family="system-ui,sans-serif" font-size="14" font-weight="700">Omega diagonal recovery</text>
-<text x="628" y="790" fill="#64748b" font-family="system-ui,sans-serif" font-size="10">Truth vs. fitted IIV variance; no natural-scale SE yet (issue #20)</text>
+<text x="628" y="790" fill="#64748b" font-family="system-ui,sans-serif" font-size="10">Natural-scale IIV variance estimate ± delta-method SE; labels report RSE</text>
 <line x1="656" y1="963" x2="1119" y2="963" stroke="#64748b"/>
 <line x1="722.2" y1="835.0" x2="744.2" y2="835.0" stroke="#f8fafc" stroke-width="3"/>
+<line x1="733.2" y1="899.6" x2="733.2" y2="940.6" stroke="#2dd4bf" stroke-width="2"/>
 <circle cx="733.2" cy="920.1" r="5" fill="#2dd4bf"/>
 <text x="733.2" y="983" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11">ETA_CL</text>
-<text x="733.2" y="1000" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">bias -66.5%</text>
+<text x="733.2" y="1000" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE 47.9%</text>
 <line x1="876.5" y1="835.0" x2="898.5" y2="835.0" stroke="#f8fafc" stroke-width="3"/>
+<line x1="887.5" y1="859.6" x2="887.5" y2="934.4" stroke="#2dd4bf" stroke-width="2"/>
 <circle cx="887.5" cy="897.0" r="5" fill="#2dd4bf"/>
 <text x="887.5" y="983" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11">ETA_V</text>
-<text x="887.5" y="1000" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">bias -48.5%</text>
-<line x1="1030.8" y1="864.1" x2="1052.8" y2="864.1" stroke="#f8fafc" stroke-width="3"/>
-<circle cx="1041.8" cy="835.0" r="5" fill="#2dd4bf"/>
+<text x="887.5" y="1000" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE 56.7%</text>
+<line x1="1030.8" y1="899.6" x2="1052.8" y2="899.6" stroke="#f8fafc" stroke-width="3"/>
+<line x1="1041.8" y1="835.0" x2="1041.8" y2="927.0" stroke="#2dd4bf" stroke-width="2"/>
+<circle cx="1041.8" cy="881.0" r="5" fill="#2dd4bf"/>
 <text x="1041.8" y="983" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11">ETA_KA</text>
-<text x="1041.8" y="1000" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">bias 29.4%</text>
+<text x="1041.8" y="1000" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE 56.1%</text>
 </svg>

@@ -64,8 +64,40 @@ pub struct ParameterUncertainty {
     pub parameter: String,
     pub estimate: f64,
     pub standard_error: f64,
-    pub relative_standard_error_percent: f64,
-    pub chart: String,
+    pub relative_standard_error_percent: Option<f64>,
+    pub provenance: UncertaintyProvenance,
+}
+
+/// Declares the statistical target, coordinate system, random-effect handling, and numerical
+/// approximation behind a reported standard error. These fields are deliberately structured:
+/// an uncertainty value without this context is not a scientifically portable quantity.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UncertaintyProvenance {
+    pub information_kind: String,
+    pub objective: String,
+    pub source_chart: String,
+    pub random_effect_treatment: String,
+    pub approximation: String,
+    pub report_scale: String,
+    pub transformation: String,
+}
+
+fn observed_uncertainty_provenance(
+    source_chart: &str,
+    approximation: &str,
+    report_scale: &str,
+    transformation: &str,
+) -> UncertaintyProvenance {
+    UncertaintyProvenance {
+        information_kind: "population observed Hessian".into(),
+        objective: "LaplaceContinuous".into(),
+        source_chart: source_chart.into(),
+        random_effect_treatment:
+            "conditional eta modes profiled per subject; Laplace log-determinant included".into(),
+        approximation: approximation.into(),
+        report_scale: report_scale.into(),
+        transformation: transformation.into(),
+    }
 }
 
 fn objective(
@@ -278,35 +310,30 @@ fn fixed_effect_uncertainty(
             parameter: named_estimates[i].0.clone(),
             estimate: estimates[i],
             standard_error: estimates[i] * relative_se,
-            relative_standard_error_percent: 100.0 * relative_se,
-            chart: "dense observed Hessian in log-positive fixed-effect coordinates; delta method"
-                .into(),
+            relative_standard_error_percent: Some(100.0 * relative_se),
+            provenance: observed_uncertainty_provenance(
+                "log-positive fixed-effect coordinates",
+                "dense fixed-effect block; curvature evaluated by central finite differences",
+                "natural fixed-effect parameter",
+                "first-order delta method",
+            ),
         });
     }
     Ok(result)
 }
 
-enum OmegaCoordinateKind {
-    Diagonal,
-    OffDiagonal,
-}
-
-/// Labels every log-Cholesky Omega coordinate in the exact row-major lower-triangular order
-/// `SpdPoint::coordinates` produces, naming it from the model's own `eta_ids` rather than a
-/// positional index.
-fn omega_coordinate_labels(eta_ids: &[SemanticId]) -> Vec<(String, OmegaCoordinateKind)> {
+/// Labels the natural-scale lower triangle of Omega in row-major order, matching
+/// `SpdPoint::natural_lower_triangle_and_coordinate_jacobian`.
+fn omega_natural_labels(eta_ids: &[SemanticId]) -> Vec<String> {
     let mut labels = Vec::new();
     for i in 0..eta_ids.len() {
         for j in 0..=i {
             if i == j {
-                labels.push((
-                    format!("omega_cholesky_log_diag[{}]", eta_ids[i].0),
-                    OmegaCoordinateKind::Diagonal,
-                ));
+                labels.push(format!("omega_variance[{}]", eta_ids[i].0));
             } else {
-                labels.push((
-                    format!("omega_cholesky_offdiag[{},{}]", eta_ids[i].0, eta_ids[j].0),
-                    OmegaCoordinateKind::OffDiagonal,
+                labels.push(format!(
+                    "omega_covariance[{},{}]",
+                    eta_ids[i].0, eta_ids[j].0
                 ));
             }
         }
@@ -314,12 +341,11 @@ fn omega_coordinate_labels(eta_ids: &[SemanticId]) -> Vec<(String, OmegaCoordina
     labels
 }
 
-/// Reports uncertainty on the Cholesky factor of Omega, not on Omega itself: a diagonal
-/// log-Cholesky coordinate is the log of a Cholesky diagonal entry (log chart, delta method);
-/// an off-diagonal coordinate is a raw Cholesky entry (identity chart). Turning these into a
-/// standard error on an Omega variance/covariance entry needs a further delta-method Jacobian
-/// through the quadratic L L^T map, which this vertical slice does not yet compute — reporting
-/// the Cholesky-factor SE directly avoids overclaiming precision on the natural-scale entries.
+/// Reports natural-scale variance/covariance uncertainty for Omega. The source covariance is
+/// the inverse of the per-coordinate diagonal observed curvature retained by this vertical
+/// slice. The full Jacobian through `Omega = L L^T` is nevertheless applied, so every natural
+/// entry receives every applicable log-Cholesky-coordinate contribution. Cross-coordinate
+/// curvature remains an explicit approximation in the returned provenance.
 fn omega_uncertainty(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -329,46 +355,48 @@ fn omega_uncertainty(
     let coordinates = read_coordinates(model)?;
     let curvature =
         block_diagonal_curvature(model, population, policy, &coordinates, Block::Omega, step)?;
-    let labels = omega_coordinate_labels(&model.eta_ids);
-    let mut result = Vec::with_capacity(curvature.len());
-    for (i, (label, kind)) in labels.into_iter().enumerate() {
-        let variance = 1.0 / curvature[i];
+    let mut coordinate_variances = Vec::with_capacity(curvature.len());
+    for (index, value) in curvature.iter().enumerate() {
+        let variance = 1.0 / value;
         if !variance.is_finite() || variance <= 0.0 {
             return Err(MantraError::Numerical(format!(
-                "non-positive observed curvature for {label}"
+                "non-positive observed curvature for Omega log-Cholesky coordinate {index}"
             )));
         }
-        let coordinate_se = variance.sqrt();
-        let coordinate = coordinates.omega[i];
-        let (estimate, standard_error, relative_se_percent, chart) = match kind {
-            OmegaCoordinateKind::Diagonal => {
-                let cholesky_diagonal = coordinate.exp();
-                (
-                    cholesky_diagonal,
-                    cholesky_diagonal * coordinate_se,
-                    100.0 * coordinate_se,
-                    "diagonal observed curvature (cross-coordinate terms in this block ignored); \
-                     log-Cholesky diagonal chart on the Omega Cholesky factor; delta method",
-                )
-            }
-            OmegaCoordinateKind::OffDiagonal => (
-                coordinate,
-                coordinate_se,
-                if coordinate.abs() > 1e-12 {
-                    100.0 * coordinate_se / coordinate.abs()
-                } else {
-                    f64::INFINITY
-                },
-                "diagonal observed curvature (cross-coordinate terms in this block ignored); \
-                 identity chart on the Omega Cholesky factor off-diagonal entry",
-            ),
-        };
+        coordinate_variances.push(variance);
+    }
+
+    let point = SpdPoint::new(model.omega.clone())?;
+    let (estimates, jacobian) = point.natural_lower_triangle_and_coordinate_jacobian()?;
+    let labels = omega_natural_labels(&model.eta_ids);
+    let mut result = Vec::with_capacity(estimates.len());
+    for (row, (label, estimate)) in labels.into_iter().zip(estimates).enumerate() {
+        let variance = jacobian[row]
+            .iter()
+            .zip(&coordinate_variances)
+            .map(|(derivative, coordinate_variance)| derivative * derivative * coordinate_variance)
+            .sum::<f64>();
+        if !variance.is_finite() || variance < 0.0 {
+            return Err(MantraError::Numerical(format!(
+                "invalid delta-method variance for {label}"
+            )));
+        }
+        let standard_error = variance.sqrt();
         result.push(ParameterUncertainty {
             parameter: label,
             estimate,
             standard_error,
-            relative_standard_error_percent: relative_se_percent,
-            chart: chart.into(),
+            relative_standard_error_percent: if estimate != 0.0 {
+                Some(100.0 * standard_error / estimate.abs())
+            } else {
+                None
+            },
+            provenance: observed_uncertainty_provenance(
+                "row-major log-Cholesky Omega coordinates",
+                "diagonal Omega-coordinate block (cross-coordinate observed curvature omitted)",
+                "natural Omega variance/covariance entry",
+                "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian",
+            ),
         });
     }
     Ok(result)
@@ -405,10 +433,13 @@ fn residual_uncertainty(
             parameter: id.0,
             estimate,
             standard_error: estimate * relative_se,
-            relative_standard_error_percent: 100.0 * relative_se,
-            chart: "diagonal observed curvature (cross-coordinate terms in this block ignored); \
-                    log-positive residual-scale chart; delta method"
-                .into(),
+            relative_standard_error_percent: Some(100.0 * relative_se),
+            provenance: observed_uncertainty_provenance(
+                "log-positive residual-scale coordinates",
+                "diagonal residual-coordinate block (cross-coordinate observed curvature omitted)",
+                "natural residual-scale parameter",
+                "first-order delta method",
+            ),
         });
     }
     Ok(result)
@@ -993,11 +1024,42 @@ mod tests {
         assert!(result
             .uncertainty
             .iter()
-            .any(|item| item.parameter.contains("omega_cholesky_log_diag")));
+            .any(|item| item.parameter == "omega_variance[ETA_CL]"));
         assert!(result
             .uncertainty
             .iter()
             .any(|item| item.parameter == "SIGMA_ADD"));
+    }
+
+    #[test]
+    fn omega_uncertainty_is_reported_on_the_natural_variance_covariance_scale() {
+        let model = perturbed_initial_model();
+        let population = truth_population();
+        let uncertainty = omega_uncertainty(
+            &model,
+            &population,
+            &RuntimePolicy::default(),
+            FitConfig::default().finite_difference_step,
+        )
+        .unwrap();
+        assert_eq!(uncertainty.len(), 3);
+        assert_eq!(uncertainty[0].parameter, "omega_variance[ETA_CL]");
+        assert_eq!(uncertainty[1].parameter, "omega_covariance[ETA_V,ETA_CL]");
+        assert_eq!(uncertainty[2].parameter, "omega_variance[ETA_V]");
+        assert!((uncertainty[0].estimate - model.omega[0][0]).abs() < 1e-14);
+        assert!((uncertainty[1].estimate - model.omega[1][0]).abs() < 1e-14);
+        assert!((uncertainty[2].estimate - model.omega[1][1]).abs() < 1e-14);
+        assert!(uncertainty.iter().all(|item| item.standard_error > 0.0));
+        assert_eq!(uncertainty[1].relative_standard_error_percent, None);
+        assert!(uncertainty.iter().all(|item| {
+            item.provenance.objective == "LaplaceContinuous"
+                && item.provenance.information_kind == "population observed Hessian"
+                && item.provenance.source_chart.contains("log-Cholesky")
+                && item.provenance.random_effect_treatment.contains("profiled")
+                && item.provenance.approximation.contains("cross-coordinate")
+                && item.provenance.report_scale.contains("natural Omega")
+                && item.provenance.transformation.contains("Omega = L L^T")
+        }));
     }
 
     #[test]

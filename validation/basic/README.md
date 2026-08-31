@@ -30,15 +30,16 @@ diagonal observed curvature rather than the dense Hessian (cross terms between
 `SIGMA_ADD` and `SIGMA_PROP` are approximated as zero). Full-precision values and
 relative bias are in the [parameter-recovery report](reports/simple_parameter_recovery.json).
 
-Omega is fit in a log-Cholesky chart; the report's `omega_diagonal` block compares
-its fitted diagonal (the IIV variances) against truth directly, since turning the
-reported Cholesky-factor standard errors into natural-scale variance/covariance SEs
-needs a delta-method Jacobian this vertical slice doesn't compute yet ([issue
-#20](https://github.com/jprybylski/mantra/issues/20)). With only eight subjects
-identifying a 3x3 covariance matrix, its diagonal recovery is visibly noisier
-(-66% to +29% relative bias) than the fixed effects — that is expected small-sample
-behavior for a covariance-component MLE, not an estimator bug; a larger population
-belongs in the stochastic validation ladder, not this fast regression fixture.
+Omega is fit in a log-Cholesky chart and reported on its natural variance/covariance
+scale. Its standard errors propagate the inverse per-coordinate diagonal observed
+curvature through the full closed-form Jacobian of `Omega = L L^T`; cross-coordinate
+Omega curvature is still omitted and declared in every uncertainty record. Relative
+SE is `null` when a fitted covariance is exactly zero rather than being serialized as
+an infinity. With only eight subjects identifying a 3x3 covariance matrix, diagonal
+recovery is visibly noisier (-66% to +29% relative bias) than the fixed effects — that
+is expected small-sample behavior for a covariance-component MLE, not an estimator
+bug; a larger population belongs in the stochastic validation ladder, not this fast
+regression fixture.
 
 The fit met its objective-change convergence criterion in 31 outer iterations, with
 `0 / 8` conditional eta-mode failures and no boundary diagnostics (near-singular
