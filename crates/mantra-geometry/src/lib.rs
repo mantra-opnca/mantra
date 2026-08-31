@@ -1,0 +1,1017 @@
+//! Derived geometry diagnostics for explicitly declared information operators.
+
+use mantra_data::SegmentedPopulation;
+use mantra_engine::{evaluate_population, simulate_subject, Prediction};
+use mantra_information::{
+    expected_fim_eta_zero_decomposition, fixed_log_coordinates, InformationDecomposition,
+    InformationKind, InformationMatrix, RecordInformationContribution,
+    SubjectInformationContribution,
+};
+use mantra_model::{ModelPackage, RuntimePolicy, ScientificModel};
+use mantra_types::{Diagnostic, MantraError, Provenance, Result, Status, SubjectId};
+use serde::{Deserialize, Serialize};
+
+pub const GEOMETRY_REQUEST_SCHEMA: &str = "mantra.geometry-request/v1alpha1";
+pub const GEOMETRY_REPORT_SCHEMA: &str = "mantra.geometry-report/v1alpha1";
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct GeometryRequest {
+    pub schema_version: String,
+    pub information_kind: InformationKind,
+    pub finite_difference_step: f64,
+    pub rank_relative_tolerance: f64,
+    pub ill_condition_threshold: f64,
+    pub fixed_chart_radius: f64,
+    pub information_distance: f64,
+    pub information_scaled_chart_radius_cap: f64,
+    pub weak_direction_count: usize,
+}
+
+impl Default for GeometryRequest {
+    fn default() -> Self {
+        Self {
+            schema_version: GEOMETRY_REQUEST_SCHEMA.into(),
+            information_kind: InformationKind::IndividualExpectedFimAtEtaZero,
+            finite_difference_step: 1e-5,
+            rank_relative_tolerance: 1e-10,
+            ill_condition_threshold: 1e8,
+            fixed_chart_radius: 0.1,
+            information_distance: 1.0,
+            information_scaled_chart_radius_cap: 0.5,
+            weak_direction_count: 1,
+        }
+    }
+}
+
+impl GeometryRequest {
+    pub fn validate(&self) -> Result<()> {
+        if self.schema_version != GEOMETRY_REQUEST_SCHEMA {
+            return Err(MantraError::Validation(format!(
+                "unsupported geometry request schema {}",
+                self.schema_version
+            )));
+        }
+        if self.information_kind != InformationKind::IndividualExpectedFimAtEtaZero {
+            return Err(MantraError::Unsupported(format!(
+                "geometry for {:?}",
+                self.information_kind
+            )));
+        }
+        for (name, value) in [
+            ("finite_difference_step", self.finite_difference_step),
+            ("rank_relative_tolerance", self.rank_relative_tolerance),
+            ("ill_condition_threshold", self.ill_condition_threshold),
+            ("fixed_chart_radius", self.fixed_chart_radius),
+            ("information_distance", self.information_distance),
+            (
+                "information_scaled_chart_radius_cap",
+                self.information_scaled_chart_radius_cap,
+            ),
+        ] {
+            if !value.is_finite() || value <= 0.0 {
+                return Err(MantraError::Validation(format!(
+                    "{name} must be positive and finite"
+                )));
+            }
+        }
+        if self.weak_direction_count == 0 {
+            return Err(MantraError::Validation(
+                "weak_direction_count must be positive".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ParameterLoading {
+    pub parameter: String,
+    pub loading: f64,
+    pub squared_loading: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EigenDirection {
+    pub index: usize,
+    pub eigenvalue: f64,
+    pub loadings: Vec<ParameterLoading>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SpectralSummary {
+    pub symmetry_error: f64,
+    pub eigenvalues: Vec<f64>,
+    pub directions: Vec<EigenDirection>,
+    pub numerical_rank: usize,
+    pub entropy_effective_rank: f64,
+    pub resolved_condition_number: Option<f64>,
+    pub full_condition_number: Option<f64>,
+    pub relative_eigenvalue_tolerance: f64,
+    pub absolute_eigenvalue_tolerance: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DirectionProjection {
+    pub direction_index: usize,
+    pub eigenvalue: f64,
+    pub projected_information: f64,
+    pub fraction_of_direction_information: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SubjectGeometryContribution {
+    pub subject: SubjectId,
+    pub values: Vec<Vec<f64>>,
+    pub trace: f64,
+    pub trace_fraction: Option<f64>,
+    pub weak_direction_projections: Vec<DirectionProjection>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RecordGeometryContribution {
+    pub subject: SubjectId,
+    pub source_row: usize,
+    pub time: f64,
+    pub record_state: String,
+    pub included: bool,
+    pub treatment: String,
+    pub values: Vec<Vec<f64>>,
+    pub trace: f64,
+    pub trace_fraction: Option<f64>,
+    pub weak_direction_projections: Vec<DirectionProjection>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProbeScaling {
+    FixedChartRadius,
+    UnitInformationDistance,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProbePrediction {
+    pub subject: SubjectId,
+    pub source_row: usize,
+    pub time: f64,
+    pub baseline_prediction: f64,
+    pub perturbed_prediction: f64,
+    pub prediction_change: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NamedValue {
+    pub parameter: String,
+    pub value: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProbeBranch {
+    pub sign: i8,
+    pub status: Status,
+    pub chart_delta: Vec<f64>,
+    pub parameter_values: Vec<NamedValue>,
+    pub population_objective: Option<f64>,
+    pub objective_change: Option<f64>,
+    pub predictions: Vec<ProbePrediction>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WeakDirectionProbe {
+    pub direction_index: usize,
+    pub eigenvalue: f64,
+    pub scaling: ProbeScaling,
+    pub requested_distance: f64,
+    pub chart_radius: f64,
+    pub achieved_information_distance: f64,
+    pub capped: bool,
+    pub branches: Vec<ProbeBranch>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GeometryReport {
+    pub schema_version: String,
+    pub status: Status,
+    pub diagnostics: Vec<Diagnostic>,
+    pub provenance: Provenance,
+    pub request: GeometryRequest,
+    pub runtime_policy: RuntimePolicy,
+    pub evaluation_coordinates: Vec<NamedValue>,
+    pub information: InformationMatrix,
+    pub spectrum: SpectralSummary,
+    pub subject_contributions: Vec<SubjectGeometryContribution>,
+    pub record_contributions: Vec<RecordGeometryContribution>,
+    pub weak_direction_probes: Vec<WeakDirectionProbe>,
+}
+
+#[derive(Debug)]
+struct EigenSystem {
+    values: Vec<f64>,
+    vectors: Vec<Vec<f64>>,
+    symmetry_error: f64,
+}
+
+#[allow(clippy::needless_range_loop)]
+fn symmetric_eigen(matrix: &[Vec<f64>]) -> Result<EigenSystem> {
+    let n = matrix.len();
+    if n == 0 || matrix.iter().any(|row| row.len() != n) {
+        return Err(MantraError::Validation(
+            "information matrix must be non-empty and square".into(),
+        ));
+    }
+    if matrix.iter().flatten().any(|value| !value.is_finite()) {
+        return Err(MantraError::Numerical(
+            "information matrix contains non-finite values".into(),
+        ));
+    }
+    let scale = matrix
+        .iter()
+        .flatten()
+        .map(|value| value.abs())
+        .fold(0.0_f64, f64::max)
+        .max(1.0);
+    let mut symmetry_error = 0.0_f64;
+    let mut a = vec![vec![0.0; n]; n];
+    for i in 0..n {
+        for j in 0..n {
+            symmetry_error = symmetry_error.max((matrix[i][j] - matrix[j][i]).abs());
+            a[i][j] = 0.5 * (matrix[i][j] + matrix[j][i]);
+        }
+    }
+    symmetry_error /= scale;
+    let mut vectors = vec![vec![0.0; n]; n];
+    for (i, row) in vectors.iter_mut().enumerate() {
+        row[i] = 1.0;
+    }
+    let convergence = 1e-14 * scale;
+    let max_rotations = 100 * n * n;
+    let mut converged = n == 1;
+    for _ in 0..max_rotations {
+        let mut p = 0;
+        let mut q = 0;
+        let mut largest = 0.0_f64;
+        for (i, row) in a.iter().enumerate() {
+            for (j, value) in row.iter().enumerate().skip(i + 1) {
+                if value.abs() > largest {
+                    largest = value.abs();
+                    p = i;
+                    q = j;
+                }
+            }
+        }
+        if largest <= convergence {
+            converged = true;
+            break;
+        }
+        let angle = 0.5 * (2.0 * a[p][q]).atan2(a[q][q] - a[p][p]);
+        let (s, c) = angle.sin_cos();
+        let app = a[p][p];
+        let aqq = a[q][q];
+        let apq = a[p][q];
+        for k in 0..n {
+            if k != p && k != q {
+                let akp = a[k][p];
+                let akq = a[k][q];
+                a[k][p] = c * akp - s * akq;
+                a[p][k] = a[k][p];
+                a[k][q] = s * akp + c * akq;
+                a[q][k] = a[k][q];
+            }
+        }
+        a[p][p] = c * c * app - 2.0 * s * c * apq + s * s * aqq;
+        a[q][q] = s * s * app + 2.0 * s * c * apq + c * c * aqq;
+        a[p][q] = 0.0;
+        a[q][p] = 0.0;
+        for row in &mut vectors {
+            let vkp = row[p];
+            let vkq = row[q];
+            row[p] = c * vkp - s * vkq;
+            row[q] = s * vkp + c * vkq;
+        }
+    }
+    if !converged {
+        return Err(MantraError::Numerical(
+            "symmetric eigenanalysis did not converge".into(),
+        ));
+    }
+    let mut pairs: Vec<(f64, Vec<f64>)> = (0..n)
+        .map(|column| {
+            (
+                a[column][column],
+                (0..n).map(|row| vectors[row][column]).collect(),
+            )
+        })
+        .collect();
+    pairs.sort_by(|left, right| right.0.total_cmp(&left.0));
+    for (_, vector) in &mut pairs {
+        let pivot = vector
+            .iter()
+            .enumerate()
+            .max_by(|left, right| {
+                left.1
+                    .abs()
+                    .total_cmp(&right.1.abs())
+                    .then_with(|| right.0.cmp(&left.0))
+            })
+            .map(|(index, _)| index)
+            .unwrap_or(0);
+        if vector[pivot] < 0.0 {
+            for value in vector {
+                *value = -*value;
+            }
+        }
+    }
+    Ok(EigenSystem {
+        values: pairs.iter().map(|pair| pair.0).collect(),
+        vectors: pairs.into_iter().map(|pair| pair.1).collect(),
+        symmetry_error,
+    })
+}
+
+fn quadratic(matrix: &[Vec<f64>], vector: &[f64]) -> f64 {
+    matrix
+        .iter()
+        .zip(vector)
+        .map(|(row, left)| {
+            left * row
+                .iter()
+                .zip(vector)
+                .map(|(value, right)| value * right)
+                .sum::<f64>()
+        })
+        .sum()
+}
+
+fn trace(matrix: &[Vec<f64>]) -> f64 {
+    matrix.iter().enumerate().map(|(i, row)| row[i]).sum()
+}
+
+fn projection(
+    matrix: &[Vec<f64>],
+    weak_indices: &[usize],
+    eigensystem: &EigenSystem,
+) -> Vec<DirectionProjection> {
+    weak_indices
+        .iter()
+        .map(|index| {
+            let projected = quadratic(matrix, &eigensystem.vectors[*index]);
+            let eigenvalue = eigensystem.values[*index];
+            DirectionProjection {
+                direction_index: *index,
+                eigenvalue,
+                projected_information: projected,
+                fraction_of_direction_information: if eigenvalue.abs() > 1e-14 {
+                    Some(projected / eigenvalue)
+                } else {
+                    None
+                },
+            }
+        })
+        .collect()
+}
+
+fn spectrum(
+    information: &InformationMatrix,
+    request: &GeometryRequest,
+) -> Result<(SpectralSummary, EigenSystem, Vec<usize>)> {
+    let eigensystem = symmetric_eigen(&information.values)?;
+    let max_abs = eigensystem
+        .values
+        .iter()
+        .map(|value| value.abs())
+        .fold(0.0_f64, f64::max);
+    let tolerance = request.rank_relative_tolerance * max_abs.max(1.0);
+    let positive: Vec<f64> = eigensystem
+        .values
+        .iter()
+        .copied()
+        .filter(|value| *value > tolerance)
+        .collect();
+    let numerical_rank = positive.len();
+    let positive_sum: f64 = positive.iter().sum();
+    let entropy_effective_rank = if positive_sum > 0.0 {
+        (-positive
+            .iter()
+            .map(|value| {
+                let probability = value / positive_sum;
+                probability * probability.ln()
+            })
+            .sum::<f64>())
+        .exp()
+    } else {
+        0.0
+    };
+    let resolved_condition_number = positive.last().map(|smallest| positive[0] / smallest);
+    let full_condition_number = if numerical_rank == eigensystem.values.len() {
+        resolved_condition_number
+    } else {
+        None
+    };
+    let directions = eigensystem
+        .values
+        .iter()
+        .enumerate()
+        .map(|(index, eigenvalue)| EigenDirection {
+            index,
+            eigenvalue: *eigenvalue,
+            loadings: information
+                .parameters
+                .iter()
+                .zip(&eigensystem.vectors[index])
+                .map(|(parameter, loading)| ParameterLoading {
+                    parameter: parameter.clone(),
+                    loading: *loading,
+                    squared_loading: loading * loading,
+                })
+                .collect(),
+        })
+        .collect();
+    let count = request.weak_direction_count.min(eigensystem.values.len());
+    let weak_indices = (eigensystem.values.len() - count..eigensystem.values.len())
+        .rev()
+        .collect();
+    Ok((
+        SpectralSummary {
+            symmetry_error: eigensystem.symmetry_error,
+            eigenvalues: eigensystem.values.clone(),
+            directions,
+            numerical_rank,
+            entropy_effective_rank,
+            resolved_condition_number,
+            full_condition_number,
+            relative_eigenvalue_tolerance: request.rank_relative_tolerance,
+            absolute_eigenvalue_tolerance: tolerance,
+        },
+        eigensystem,
+        weak_indices,
+    ))
+}
+
+fn subject_geometry(
+    contributions: &[SubjectInformationContribution],
+    total_trace: f64,
+    weak_indices: &[usize],
+    eigensystem: &EigenSystem,
+) -> Vec<SubjectGeometryContribution> {
+    contributions
+        .iter()
+        .map(|item| {
+            let item_trace = trace(&item.values);
+            SubjectGeometryContribution {
+                subject: item.subject.clone(),
+                values: item.values.clone(),
+                trace: item_trace,
+                trace_fraction: (total_trace.abs() > 1e-14).then_some(item_trace / total_trace),
+                weak_direction_projections: projection(&item.values, weak_indices, eigensystem),
+            }
+        })
+        .collect()
+}
+
+fn record_geometry(
+    contributions: &[RecordInformationContribution],
+    total_trace: f64,
+    weak_indices: &[usize],
+    eigensystem: &EigenSystem,
+) -> Vec<RecordGeometryContribution> {
+    contributions
+        .iter()
+        .map(|item| {
+            let item_trace = trace(&item.values);
+            RecordGeometryContribution {
+                subject: item.subject.clone(),
+                source_row: item.source_row,
+                time: item.time,
+                record_state: item.record_state.clone(),
+                included: item.included,
+                treatment: item.treatment.clone(),
+                values: item.values.clone(),
+                trace: item_trace,
+                trace_fraction: (total_trace.abs() > 1e-14).then_some(item_trace / total_trace),
+                weak_direction_projections: projection(&item.values, weak_indices, eigensystem),
+            }
+        })
+        .collect()
+}
+
+fn model_at_coordinates(model: &ScientificModel, coordinates: &[f64]) -> Result<ScientificModel> {
+    let expected = if model.parameters.ka.is_some() { 3 } else { 2 };
+    if coordinates.len() != expected {
+        return Err(MantraError::Validation(
+            "fixed-effect coordinate dimension mismatch".into(),
+        ));
+    }
+    let mut updated = model.clone();
+    updated.parameters.cl = coordinates[0].exp();
+    updated.parameters.v = coordinates[1].exp();
+    if expected == 3 {
+        updated.parameters.ka = Some(coordinates[2].exp());
+    }
+    updated.validate()?;
+    Ok(updated)
+}
+
+fn parameter_values(model: &ScientificModel) -> Vec<NamedValue> {
+    let mut values = vec![
+        NamedValue {
+            parameter: "CL".into(),
+            value: model.parameters.cl,
+        },
+        NamedValue {
+            parameter: "V".into(),
+            value: model.parameters.v,
+        },
+    ];
+    if let Some(ka) = model.parameters.ka {
+        values.push(NamedValue {
+            parameter: "Ka".into(),
+            value: ka,
+        });
+    }
+    values
+}
+
+fn eta_zero_predictions(
+    model: &ScientificModel,
+    population: &SegmentedPopulation,
+) -> Result<Vec<Prediction>> {
+    let mut predictions = Vec::new();
+    for subject in &population.subjects {
+        predictions.extend(simulate_subject(
+            model,
+            subject,
+            &vec![0.0; model.parameters.eta_dimension()],
+        )?);
+    }
+    Ok(predictions)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn probe_branch(
+    sign: i8,
+    radius: f64,
+    vector: &[f64],
+    baseline_coordinates: &[f64],
+    baseline_predictions: &[Prediction],
+    baseline_objective: f64,
+    model: &ScientificModel,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> ProbeBranch {
+    let chart_delta: Vec<f64> = vector
+        .iter()
+        .map(|value| f64::from(sign) * radius * value)
+        .collect();
+    let coordinates: Vec<f64> = baseline_coordinates
+        .iter()
+        .zip(&chart_delta)
+        .map(|(coordinate, delta)| coordinate + delta)
+        .collect();
+    let evaluated = (|| -> Result<(ScientificModel, f64, Vec<Prediction>)> {
+        let updated = model_at_coordinates(model, &coordinates)?;
+        let objective = evaluate_population(&updated, population, policy)?.objective;
+        let predictions = eta_zero_predictions(&updated, population)?;
+        if predictions.len() != baseline_predictions.len()
+            || predictions
+                .iter()
+                .zip(baseline_predictions)
+                .any(|(perturbed, baseline)| {
+                    perturbed.subject != baseline.subject
+                        || perturbed.source_row != baseline.source_row
+                        || perturbed.time != baseline.time
+                })
+        {
+            return Err(MantraError::Numerical(
+                "perturbation prediction records do not match the baseline stream".into(),
+            ));
+        }
+        Ok((updated, objective, predictions))
+    })();
+    match evaluated {
+        Ok((updated, objective, predictions)) => ProbeBranch {
+            sign,
+            status: Status::Ok,
+            chart_delta,
+            parameter_values: parameter_values(&updated),
+            population_objective: Some(objective),
+            objective_change: Some(objective - baseline_objective),
+            predictions: predictions
+                .iter()
+                .zip(baseline_predictions)
+                .map(|(perturbed, baseline)| ProbePrediction {
+                    subject: perturbed.subject.clone(),
+                    source_row: perturbed.source_row,
+                    time: perturbed.time,
+                    baseline_prediction: baseline.prediction,
+                    perturbed_prediction: perturbed.prediction,
+                    prediction_change: perturbed.prediction - baseline.prediction,
+                })
+                .collect(),
+            error: None,
+        },
+        Err(error) => ProbeBranch {
+            sign,
+            status: Status::Failed,
+            chart_delta,
+            parameter_values: Vec::new(),
+            population_objective: None,
+            objective_change: None,
+            predictions: Vec::new(),
+            error: Some(error.to_string()),
+        },
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_probe(
+    direction_index: usize,
+    eigenvalue: f64,
+    scaling: ProbeScaling,
+    requested_distance: f64,
+    radius: f64,
+    capped: bool,
+    vector: &[f64],
+    baseline_coordinates: &[f64],
+    baseline_predictions: &[Prediction],
+    baseline_objective: f64,
+    model: &ScientificModel,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> WeakDirectionProbe {
+    WeakDirectionProbe {
+        direction_index,
+        eigenvalue,
+        scaling,
+        requested_distance,
+        chart_radius: radius,
+        achieved_information_distance: radius * eigenvalue.max(0.0).sqrt(),
+        capped,
+        branches: [-1, 1]
+            .into_iter()
+            .map(|sign| {
+                probe_branch(
+                    sign,
+                    radius,
+                    vector,
+                    baseline_coordinates,
+                    baseline_predictions,
+                    baseline_objective,
+                    model,
+                    population,
+                    policy,
+                )
+            })
+            .collect(),
+    }
+}
+
+pub fn analyze_geometry(
+    package: &ModelPackage,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    request: &GeometryRequest,
+) -> Result<GeometryReport> {
+    package.validate()?;
+    request.validate()?;
+    let InformationDecomposition {
+        information,
+        subjects,
+        records,
+    } = expected_fim_eta_zero_decomposition(
+        &package.scientific_model,
+        population,
+        request.finite_difference_step,
+    )?;
+    let (spectral_summary, eigensystem, weak_indices) = spectrum(&information, request)?;
+    let total_trace = trace(&information.values);
+    let mut diagnostics = Vec::new();
+    let mut status = Status::Ok;
+    let symmetry_failed = eigensystem.symmetry_error > request.rank_relative_tolerance;
+    if symmetry_failed {
+        diagnostics.push(Diagnostic {
+            code: "information_not_symmetric".into(),
+            status: Status::Failed,
+            message: "relative symmetry error exceeds the declared tolerance".into(),
+            context: Default::default(),
+        });
+    }
+    let materially_indefinite = eigensystem
+        .values
+        .iter()
+        .any(|value| *value < -spectral_summary.absolute_eigenvalue_tolerance);
+    if materially_indefinite {
+        diagnostics.push(Diagnostic {
+            code: "information_materially_indefinite".into(),
+            status: Status::Failed,
+            message: "an eigenvalue is negative beyond the declared numerical tolerance".into(),
+            context: Default::default(),
+        });
+    }
+    if symmetry_failed || materially_indefinite {
+        status = Status::Failed;
+    } else if spectral_summary.numerical_rank < information.parameters.len() {
+        status = Status::NotIdentifiable;
+        diagnostics.push(Diagnostic {
+            code: "information_rank_deficient".into(),
+            status: Status::NotIdentifiable,
+            message: "the declared expected-information operator is numerically rank deficient"
+                .into(),
+            context: Default::default(),
+        });
+    } else if spectral_summary
+        .full_condition_number
+        .is_some_and(|condition| condition > request.ill_condition_threshold)
+    {
+        status = Status::Warning;
+        diagnostics.push(Diagnostic {
+            code: "information_ill_conditioned".into(),
+            status: Status::Warning,
+            message: "the condition number exceeds the declared threshold".into(),
+            context: Default::default(),
+        });
+    }
+    if records
+        .iter()
+        .any(|record| record.record_state == "censored")
+    {
+        if status == Status::Ok {
+            status = Status::Warning;
+        }
+        diagnostics.push(Diagnostic {
+            code: "censoring_ignored_design_approximation".into(),
+            status: Status::Warning,
+            message: "censored sampling times use the uncensored continuous-outcome expected-information approximation; LLOQ values are ignored".into(),
+            context: Default::default(),
+        });
+    }
+    let baseline_coordinates = fixed_log_coordinates(&package.scientific_model);
+    let baseline_predictions = eta_zero_predictions(&package.scientific_model, population)?;
+    let baseline_objective =
+        evaluate_population(&package.scientific_model, population, policy)?.objective;
+    let mut weak_direction_probes = Vec::new();
+    for index in &weak_indices {
+        let eigenvalue = eigensystem.values[*index];
+        weak_direction_probes.push(build_probe(
+            *index,
+            eigenvalue,
+            ProbeScaling::FixedChartRadius,
+            request.fixed_chart_radius,
+            request.fixed_chart_radius,
+            false,
+            &eigensystem.vectors[*index],
+            &baseline_coordinates,
+            &baseline_predictions,
+            baseline_objective,
+            &package.scientific_model,
+            population,
+            policy,
+        ));
+        let ideal_radius = if eigenvalue > spectral_summary.absolute_eigenvalue_tolerance {
+            request.information_distance / eigenvalue.sqrt()
+        } else {
+            f64::INFINITY
+        };
+        let radius = ideal_radius.min(request.information_scaled_chart_radius_cap);
+        let capped =
+            !ideal_radius.is_finite() || ideal_radius > request.information_scaled_chart_radius_cap;
+        if capped {
+            if status == Status::Ok {
+                status = Status::Warning;
+            }
+            diagnostics.push(Diagnostic {
+                code: "information_distance_probe_capped".into(),
+                status: Status::Warning,
+                message: format!(
+                    "information-normalized probe for direction {} was capped in chart coordinates",
+                    index
+                ),
+                context: Default::default(),
+            });
+        }
+        weak_direction_probes.push(build_probe(
+            *index,
+            eigenvalue,
+            ProbeScaling::UnitInformationDistance,
+            request.information_distance,
+            radius,
+            capped,
+            &eigensystem.vectors[*index],
+            &baseline_coordinates,
+            &baseline_predictions,
+            baseline_objective,
+            &package.scientific_model,
+            population,
+            policy,
+        ));
+    }
+    if weak_direction_probes
+        .iter()
+        .flat_map(|probe| &probe.branches)
+        .any(|branch| branch.status == Status::Failed)
+    {
+        status = Status::Failed;
+        diagnostics.push(Diagnostic {
+            code: "weak_direction_probe_failed".into(),
+            status: Status::Failed,
+            message:
+                "one or more perturbation branches failed; failed branches remain in the report"
+                    .into(),
+            context: Default::default(),
+        });
+    }
+    Ok(GeometryReport {
+        schema_version: GEOMETRY_REPORT_SCHEMA.into(),
+        status,
+        diagnostics,
+        provenance: Provenance {
+            engine: "mantra".into(),
+            engine_version: env!("CARGO_PKG_VERSION").into(),
+            model_hash: package.semantic_hash()?,
+            objective: Some("LaplaceContinuous".into()),
+            information_kind: Some("individual_expected_fim_at_eta_zero".into()),
+            coordinate_chart: information.chart.clone(),
+            deterministic: policy.deterministic,
+        },
+        request: request.clone(),
+        runtime_policy: policy.clone(),
+        evaluation_coordinates: information
+            .parameters
+            .iter()
+            .zip(&baseline_coordinates)
+            .map(|(parameter, value)| NamedValue {
+                parameter: parameter.clone(),
+                value: *value,
+            })
+            .collect(),
+        information,
+        spectrum: spectral_summary,
+        subject_contributions: subject_geometry(
+            &subjects,
+            total_trace,
+            &weak_indices,
+            &eigensystem,
+        ),
+        record_contributions: record_geometry(&records, total_trace, &weak_indices, &eigensystem),
+        weak_direction_probes,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_data::{compile_events, EventRecord};
+
+    fn test_information(values: Vec<Vec<f64>>) -> InformationMatrix {
+        let dimension = values.len();
+        InformationMatrix {
+            kind: InformationKind::IndividualExpectedFimAtEtaZero,
+            parameters: (0..dimension).map(|index| format!("p{index}")).collect(),
+            chart: "test".into(),
+            expectation: "test".into(),
+            random_effect_treatment: "test".into(),
+            observation_model: "test".into(),
+            censoring_treatment: "test".into(),
+            missing_treatment: "test".into(),
+            regularization: 0.0,
+            values,
+        }
+    }
+
+    #[test]
+    fn eigenanalysis_recovers_rotated_known_spectrum() {
+        let root_half = 0.5_f64.sqrt();
+        let matrix = vec![vec![3.0, 2.0], vec![2.0, 3.0]];
+        let result = symmetric_eigen(&matrix).unwrap();
+        let reference = mantra_reference::symmetric_2x2_eigenvalues(3.0, 2.0, 3.0);
+        assert!((result.values[0] - reference[0]).abs() < 1e-12);
+        assert!((result.values[1] - reference[1]).abs() < 1e-12);
+        assert!((result.vectors[0][0] - root_half).abs() < 1e-12);
+        assert!((result.vectors[0][1] - root_half).abs() < 1e-12);
+        for (value, vector) in result.values.iter().zip(&result.vectors) {
+            let residual: f64 = matrix
+                .iter()
+                .zip(vector)
+                .map(|(row, component)| {
+                    let product: f64 = row.iter().zip(vector).map(|(a, b)| a * b).sum();
+                    (product - value * component).powi(2)
+                })
+                .sum();
+            assert!(residual.sqrt() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn rank_deficient_spectrum_is_not_inflated() {
+        let information = test_information(vec![vec![1.0, 1.0], vec![1.0, 1.0]]);
+        let (summary, _, _) = spectrum(&information, &GeometryRequest::default()).unwrap();
+        assert_eq!(summary.numerical_rank, 1);
+        assert!(summary.full_condition_number.is_none());
+        assert!((summary.entropy_effective_rank - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn repeated_ill_conditioned_and_indefinite_spectra_remain_explicit() {
+        let repeated = symmetric_eigen(&[
+            vec![4.0, 0.0, 0.0],
+            vec![0.0, 4.0, 0.0],
+            vec![0.0, 0.0, 1.0],
+        ])
+        .unwrap();
+        assert_eq!(repeated.values, vec![4.0, 4.0, 1.0]);
+
+        let request = GeometryRequest {
+            rank_relative_tolerance: 1e-14,
+            ..GeometryRequest::default()
+        };
+        let ill_conditioned = test_information(vec![vec![1.0, 0.0], vec![0.0, 1e-12]]);
+        let (summary, _, _) = spectrum(&ill_conditioned, &request).unwrap();
+        assert_eq!(summary.numerical_rank, 2);
+        assert!(summary.full_condition_number.unwrap() > request.ill_condition_threshold);
+
+        let indefinite = symmetric_eigen(&[vec![2.0, 0.0], vec![0.0, -0.1]]).unwrap();
+        assert!(indefinite.values[1] < -0.09);
+    }
+
+    #[test]
+    fn report_recomposes_records_and_probes_match_independent_oral_formula() {
+        let package: ModelPackage = serde_json::from_str(include_str!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        let records: Vec<EventRecord> = serde_json::from_str(include_str!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        let population = compile_events(&records).unwrap();
+        let report = analyze_geometry(
+            &package,
+            &population,
+            &RuntimePolicy::default(),
+            &GeometryRequest::default(),
+        )
+        .unwrap();
+        assert_eq!(report.status, Status::Warning);
+        assert_eq!(report.record_contributions.len(), records.len());
+        assert_eq!(report.spectrum.numerical_rank, 3);
+        assert_eq!(report.weak_direction_probes.len(), 2);
+        for i in 0..3 {
+            for j in 0..3 {
+                let recomposed: f64 = report
+                    .record_contributions
+                    .iter()
+                    .map(|record| record.values[i][j])
+                    .sum();
+                assert!((recomposed - report.information.values[i][j]).abs() < 1e-10);
+            }
+        }
+        let fixed_probe = &report.weak_direction_probes[0];
+        assert_eq!(fixed_probe.scaling, ProbeScaling::FixedChartRadius);
+        let delta_norm = fixed_probe.branches[0]
+            .chart_delta
+            .iter()
+            .map(|value| value * value)
+            .sum::<f64>()
+            .sqrt();
+        assert!((delta_norm - 0.1).abs() < 1e-12);
+        let branch = &fixed_probe.branches[0];
+        let value = |name: &str| {
+            branch
+                .parameter_values
+                .iter()
+                .find(|item| item.parameter == name)
+                .unwrap()
+                .value
+        };
+        let first = branch
+            .predictions
+            .iter()
+            .find(|prediction| prediction.source_row == 1)
+            .unwrap();
+        let reference = mantra_reference::one_compartment_oral(
+            100.0,
+            value("CL"),
+            value("V"),
+            value("Ka"),
+            first.time,
+        );
+        assert!((first.perturbed_prediction - reference).abs() < 1e-12);
+
+        let capped_request = GeometryRequest {
+            information_scaled_chart_radius_cap: 0.01,
+            ..GeometryRequest::default()
+        };
+        let capped = analyze_geometry(
+            &package,
+            &population,
+            &RuntimePolicy::default(),
+            &capped_request,
+        )
+        .unwrap();
+        assert!(capped.weak_direction_probes[1].capped);
+        assert!(capped
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "information_distance_probe_capped"));
+    }
+}

@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
-use mantra_api::{data, engine, fit, information, model};
+use mantra_api::{data, engine, fit, geometry, information, model};
 use serde::Serialize;
 use serde_json::json;
 use std::fs;
@@ -44,6 +44,14 @@ enum Command {
     Information {
         model: PathBuf,
         events: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    Geometry {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        request: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -153,6 +161,26 @@ fn main() -> Result<()> {
                     .map_err(anyhow::Error::msg)?;
             write_json(&result, output.as_deref())?;
         }
+        Command::Geometry {
+            model: source,
+            events,
+            request,
+            output,
+        } => {
+            let (package, population) = load(&source, &events)?;
+            let request = match request {
+                Some(path) => read_json(&path)?,
+                None => geometry::GeometryRequest::default(),
+            };
+            let result = geometry::analyze_geometry(
+                &package,
+                &population,
+                &model::RuntimePolicy::default(),
+                &request,
+            )
+            .map_err(anyhow::Error::msg)?;
+            write_json(&result, output.as_deref())?;
+        }
         Command::Fit {
             model: source,
             events,
@@ -177,11 +205,21 @@ fn main() -> Result<()> {
             fs::create_dir_all(&output_dir)?;
             let model_schema = json!({"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"mantra.model-package/v1alpha1","title":"MANTRA model package","type":"object","required":["schema_version","scientific_model"],"properties":{"schema_version":{"const":model::MODEL_PACKAGE_SCHEMA},"scientific_model":{"type":"object"},"data_bindings":{"type":"array"},"capability_requirements":{"type":"array"},"extensions":{"type":"object"}}});
             let events_schema = json!({"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"mantra.events/v1alpha1","title":"MANTRA canonical event records","type":"array","items":{"type":"object","required":["subject","time","source_row","kind"]}});
+            let geometry_request_schema = json!({"$schema":"https://json-schema.org/draft/2020-12/schema","$id":geometry::GEOMETRY_REQUEST_SCHEMA,"title":"MANTRA geometry analysis request","type":"object","required":["schema_version","information_kind","finite_difference_step","rank_relative_tolerance","ill_condition_threshold","fixed_chart_radius","information_distance","information_scaled_chart_radius_cap","weak_direction_count"],"properties":{"schema_version":{"const":geometry::GEOMETRY_REQUEST_SCHEMA},"information_kind":{"const":"individual_expected_fim_at_eta_zero"},"finite_difference_step":{"type":"number","exclusiveMinimum":0},"rank_relative_tolerance":{"type":"number","exclusiveMinimum":0},"ill_condition_threshold":{"type":"number","exclusiveMinimum":0},"fixed_chart_radius":{"type":"number","exclusiveMinimum":0},"information_distance":{"type":"number","exclusiveMinimum":0},"information_scaled_chart_radius_cap":{"type":"number","exclusiveMinimum":0},"weak_direction_count":{"type":"integer","minimum":1}},"additionalProperties":false});
+            let geometry_report_schema = json!({"$schema":"https://json-schema.org/draft/2020-12/schema","$id":geometry::GEOMETRY_REPORT_SCHEMA,"title":"MANTRA declared information geometry report","type":"object","required":["schema_version","status","diagnostics","provenance","request","runtime_policy","evaluation_coordinates","information","spectrum","subject_contributions","record_contributions","weak_direction_probes"],"properties":{"schema_version":{"const":geometry::GEOMETRY_REPORT_SCHEMA},"status":{"enum":["ok","warning","failed","unsupported","not_identifiable"]},"diagnostics":{"type":"array"},"provenance":{"type":"object"},"request":{"type":"object"},"runtime_policy":{"type":"object"},"evaluation_coordinates":{"type":"array"},"information":{"type":"object"},"spectrum":{"type":"object"},"subject_contributions":{"type":"array"},"record_contributions":{"type":"array"},"weak_direction_probes":{"type":"array"}},"additionalProperties":false});
             write_json(
                 &model_schema,
                 Some(&output_dir.join("model-package.schema.json")),
             )?;
             write_json(&events_schema, Some(&output_dir.join("events.schema.json")))?;
+            write_json(
+                &geometry_request_schema,
+                Some(&output_dir.join("geometry-request.schema.json")),
+            )?;
+            write_json(
+                &geometry_report_schema,
+                Some(&output_dir.join("geometry-report.schema.json")),
+            )?;
         }
     }
     Ok(())

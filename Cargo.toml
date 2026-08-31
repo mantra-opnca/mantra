@@ -6,6 +6,7 @@ members = [
   "crates/mantra-model",
   "crates/mantra-engine",
   "crates/mantra-information",
+  "crates/mantra-geometry",
   "crates/mantra-manifolds",
   "crates/mantra-fit",
   "crates/mantra-api",
@@ -37,4 +38,3 @@ thiserror = "2"
 [profile.release]
 lto = "thin"
 codegen-units = 1
-

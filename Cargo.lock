@@ -189,6 +189,7 @@ dependencies = [
  "mantra-data",
  "mantra-engine",
  "mantra-fit",
+ "mantra-geometry",
  "mantra-information",
  "mantra-interop",
  "mantra-manifolds",
@@ -235,6 +236,20 @@ dependencies = [
  "mantra-model",
  "mantra-types",
  "serde",
+]
+
+[[package]]
+name = "mantra-geometry"
+version = "0.1.0"
+dependencies = [
+ "mantra-data",
+ "mantra-engine",
+ "mantra-information",
+ "mantra-model",
+ "mantra-reference",
+ "mantra-types",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

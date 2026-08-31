@@ -1,0 +1,54 @@
+{
+  "$id": "mantra.geometry-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "finite_difference_step": {
+      "exclusiveMinimum": 0,
+      "type": "number"
+    },
+    "fixed_chart_radius": {
+      "exclusiveMinimum": 0,
+      "type": "number"
+    },
+    "ill_condition_threshold": {
+      "exclusiveMinimum": 0,
+      "type": "number"
+    },
+    "information_distance": {
+      "exclusiveMinimum": 0,
+      "type": "number"
+    },
+    "information_kind": {
+      "const": "individual_expected_fim_at_eta_zero"
+    },
+    "information_scaled_chart_radius_cap": {
+      "exclusiveMinimum": 0,
+      "type": "number"
+    },
+    "rank_relative_tolerance": {
+      "exclusiveMinimum": 0,
+      "type": "number"
+    },
+    "schema_version": {
+      "const": "mantra.geometry-request/v1alpha1"
+    },
+    "weak_direction_count": {
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "information_kind",
+    "finite_difference_step",
+    "rank_relative_tolerance",
+    "ill_condition_threshold",
+    "fixed_chart_radius",
+    "information_distance",
+    "information_scaled_chart_radius_cap",
+    "weak_direction_count"
+  ],
+  "title": "MANTRA geometry analysis request",
+  "type": "object"
+}

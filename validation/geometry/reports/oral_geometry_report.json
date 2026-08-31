@@ -1,0 +1,1237 @@
+{
+  "schema_version": "mantra.geometry-report/v1alpha1",
+  "status": "warning",
+  "diagnostics": [
+    {
+      "code": "censoring_ignored_design_approximation",
+      "status": "warning",
+      "message": "censored sampling times use the uncensored continuous-outcome expected-information approximation; LLOQ values are ignored",
+      "context": {}
+    }
+  ],
+  "provenance": {
+    "engine": "mantra",
+    "engine_version": "0.1.0",
+    "model_hash": "cfc74d76685eeed9ed980e84b56ee370b96a36ad973333962d3dc3d7192494ff",
+    "objective": "LaplaceContinuous",
+    "information_kind": "individual_expected_fim_at_eta_zero",
+    "coordinate_chart": "log-positive",
+    "deterministic": true
+  },
+  "request": {
+    "schema_version": "mantra.geometry-request/v1alpha1",
+    "information_kind": "individual_expected_fim_at_eta_zero",
+    "finite_difference_step": 0.00001,
+    "rank_relative_tolerance": 1e-10,
+    "ill_condition_threshold": 100000000.0,
+    "fixed_chart_radius": 0.1,
+    "information_distance": 1.0,
+    "information_scaled_chart_radius_cap": 0.5,
+    "weak_direction_count": 1
+  },
+  "runtime_policy": {
+    "deterministic": true,
+    "eta_tolerance": 0.00001,
+    "eta_max_iterations": 50,
+    "finite_difference_step": 0.0001
+  },
+  "evaluation_coordinates": [
+    {
+      "parameter": "log_CL",
+      "value": 1.3862943611198906
+    },
+    {
+      "parameter": "log_V",
+      "value": 2.995732273553991
+    },
+    {
+      "parameter": "log_Ka",
+      "value": 0.1823215567939546
+    }
+  ],
+  "information": {
+    "kind": "individual_expected_fim_at_eta_zero",
+    "parameters": [
+      "log_CL",
+      "log_V",
+      "log_Ka"
+    ],
+    "chart": "log-positive",
+    "expectation": "continuous observation model at eta=0",
+    "random_effect_treatment": "conditional point eta=0; no marginalization",
+    "observation_model": "continuous_combined_normal",
+    "censoring_treatment": "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation",
+    "missing_treatment": "excluded with explicit zero contribution",
+    "regularization": 0.0,
+    "values": [
+      [
+        452.7989562154686,
+        2.1452022415997547,
+        33.82465951630189
+      ],
+      [
+        2.1452022415997476,
+        506.2453628747772,
+        -251.88974559661645
+      ],
+      [
+        33.82465951630189,
+        -251.88974559661645,
+        166.2215835949529
+      ]
+    ]
+  },
+  "spectrum": {
+    "symmetry_error": 1.4035540626489792e-17,
+    "eigenvalues": [
+      641.1753335833598,
+      454.0093569004584,
+      30.08121220138037
+    ],
+    "directions": [
+      {
+        "index": 0,
+        "eigenvalue": 641.1753335833598,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": -0.07463109482332926,
+            "squared_loading": 0.005569800314528764
+          },
+          {
+            "parameter": "log_V",
+            "loading": 0.8787729414599376,
+            "squared_loading": 0.7722418826421509
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": -0.4713685575463433,
+            "squared_loading": 0.22218831704332037
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "eigenvalue": 454.0093569004584,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": 0.9945430649462141,
+            "squared_loading": 0.9891159080326095
+          },
+          {
+            "parameter": "log_V",
+            "loading": 0.10014607914970136,
+            "squared_loading": 0.01002923716905825
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": 0.029237900032868355,
+            "squared_loading": 0.0008548547983320033
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "eigenvalue": 30.08121220138037,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": -0.07289918828671198,
+            "squared_loading": 0.005314291652861485
+          },
+          {
+            "parameter": "log_V",
+            "loading": 0.46661427345162826,
+            "squared_loading": 0.2177288801887909
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": 0.8814515461205723,
+            "squared_loading": 0.7769568281583474
+          }
+        ]
+      }
+    ],
+    "numerical_rank": 3,
+    "entropy_effective_rank": 2.1891834269341595,
+    "resolved_condition_number": 21.31481036372389,
+    "full_condition_number": 21.31481036372389,
+    "relative_eigenvalue_tolerance": 1e-10,
+    "absolute_eigenvalue_tolerance": 6.411753335833598e-8
+  },
+  "subject_contributions": [
+    {
+      "subject": "subject-1",
+      "values": [
+        [
+          236.6203958892685,
+          -6.92637801153011,
+          17.356717485312803
+        ],
+        [
+          -6.926378011530112,
+          259.3827520618728,
+          -126.29265449778077
+        ],
+        [
+          17.356717485312807,
+          -126.29265449778076,
+          83.13011300289784
+        ]
+      ],
+      "trace": 579.1332609540391,
+      "trace_fraction": 0.5146634760478082,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 30.08121220138037,
+          "projected_information": 16.67392244377901,
+          "fraction_of_direction_information": 0.55429689243088
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "values": [
+        [
+          216.17856032620003,
+          9.07158025312986,
+          16.46794203098909
+        ],
+        [
+          9.07158025312986,
+          246.8626108129044,
+          -125.59709109883566
+        ],
+        [
+          16.467942030989093,
+          -125.59709109883565,
+          83.09147059205507
+        ]
+      ],
+      "trace": 546.1326417311595,
+      "trace_fraction": 0.4853365239521916,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 30.08121220138037,
+          "projected_information": 13.407289757601387,
+          "fraction_of_direction_information": 0.44570310756912085
+        }
+      ]
+    }
+  ],
+  "record_contributions": [
+    {
+      "subject": "subject-1",
+      "source_row": 0,
+      "time": 0.0,
+      "record_state": "oral_dose",
+      "included": false,
+      "treatment": "zero direct contribution; affects downstream predictions",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 30.08121220138037,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": 0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 1,
+      "time": 0.5,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "continuous-outcome expected-information contribution",
+      "values": [
+        [
+          0.2832568697954394,
+          4.947767419507542,
+          -3.791950934569953
+        ],
+        [
+          4.947767419507542,
+          86.42474392666776,
+          -66.23560905684506
+        ],
+        [
+          -3.7919509345699534,
+          -66.23560905684506,
+          50.76272960500479
+        ]
+      ],
+      "trace": 137.470730401468,
+      "trace_fraction": 0.12216732958265634,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 30.08121220138037,
+          "projected_information": 3.924702199862871,
+          "fraction_of_direction_information": 0.1304702142183876
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 2,
+      "time": 1.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "continuous-outcome expected-information contribution",
+      "values": [
+        [
+          1.3462929430238213,
+          10.220260556276429,
+          -5.764446958332503
+        ],
+        [
+          10.220260556276429,
+          77.5861794265764,
+          -43.760275341464734
+        ],
+        [
+          -5.764446958332502,
+          -43.760275341464734,
+          24.681737290248048
+        ]
+      ],
+      "trace": 103.61420965984827,
+      "trace_fraction": 0.092079755915998,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 30.08121220138037,
+          "projected_information": 0.1250471569950553,
+          "fraction_of_direction_information": 0.004156985302251786
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 3,
+      "time": 2.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "continuous-outcome expected-information contribution",
+      "values": [
+        [
+          6.888970961077047,
+          19.344029161697254,
+          -4.607625594645266
+        ],
+        [
+          19.344029161697254,
+          54.317468649931904,
+          -12.938078034090852
+        ],
+        [
+          -4.607625594645267,
+          -12.938078034090852,
+          3.0817684876858498
+        ]
+      ],
+      "trace": 64.28820809869481,
+      "trace_fraction": 0.05713157036508898,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 30.08121220138037,
+          "projected_information": 2.890824762187381,
+          "fraction_of_direction_information": 0.09610067383038262
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 4,
+      "time": 4.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "continuous-outcome expected-information contribution",
+      "values": [
+        [
+          37.2153193837618,
+          23.304688136691237,
+          6.684112274236781
+        ],
+        [
+          23.304688136691237,
+          14.593680724540885,
+          4.185672851962302
+        ],
+        [
+          6.684112274236782,
+          4.185672851962303,
+          1.2005098339716764
+        ]
+      ],
+      "trace": 53.00950994227436,
+      "trace_fraction": 0.047108429941562134,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 30.08121220138037,
+          "projected_information": 5.306641140529242,
+          "fraction_of_direction_information": 0.1764104818982571
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 5,
+      "time": 8.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "continuous-outcome expected-information contribution",
+      "values": [
+        [
+          170.44472016854192,
+          -48.7451650210426,
+          23.94785324430003
+        ],
+        [
+          -48.7451650210426,
+          13.940538085187443,
+          -6.848801518397315
+        ],
+        [
+          23.94785324430003,
+          -6.848801518397314,
+          3.3647253751447046
+        ]
+      ],
+      "trace": 187.74998362887408,
+      "trace_fraction": 0.16684943814688613,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 30.08121220138037,
+          "projected_information": 1.1600744980268303,
+          "fraction_of_direction_information": 0.03856475231984157
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 6,
+      "time": 24.0,
+      "record_state": "censored",
+      "included": true,
+      "treatment": "uncensored continuous-outcome design approximation; LLOQ ignored",
+      "values": [
+        [
+          20.441835563068476,
+          -15.99795826465997,
+          0.8887754543237123
+        ],
+        [
+          -15.997958264659971,
+          12.520141248968372,
+          -0.6955633989451108
+        ],
+        [
+          0.8887754543237123,
+          -0.6955633989451108,
+          0.03864241084276425
+        ]
+      ],
+      "trace": 33.000619222879614,
+      "trace_fraction": 0.029326952095616615,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 30.08121220138037,
+          "projected_information": 3.266632686177603,
+          "fraction_of_direction_information": 0.10859378486175844
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 7,
+      "time": 0.0,
+      "record_state": "oral_dose",
+      "included": false,
+      "treatment": "zero direct contribution; affects downstream predictions",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 30.08121220138037,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": 0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 8,
+      "time": 0.5,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "continuous-outcome expected-information contribution",
+      "values": [
+        [
+          0.2832568697954394,
+          4.947767419507542,
+          -3.791950934569953
+        ],
+        [
+          4.947767419507542,
+          86.42474392666776,
+          -66.23560905684506
+        ],
+        [
+          -3.7919509345699534,
+          -66.23560905684506,
+          50.76272960500479
+        ]
+      ],
+      "trace": 137.470730401468,
+      "trace_fraction": 0.12216732958265634,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 30.08121220138037,
+          "projected_information": 3.924702199862871,
+          "fraction_of_direction_information": 0.1304702142183876
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 9,
+      "time": 1.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "continuous-outcome expected-information contribution",
+      "values": [
+        [
+          1.3462929430238213,
+          10.220260556276429,
+          -5.764446958332503
+        ],
+        [
+          10.220260556276429,
+          77.5861794265764,
+          -43.760275341464734
+        ],
+        [
+          -5.764446958332502,
+          -43.760275341464734,
+          24.681737290248048
+        ]
+      ],
+      "trace": 103.61420965984827,
+      "trace_fraction": 0.092079755915998,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 30.08121220138037,
+          "projected_information": 0.1250471569950553,
+          "fraction_of_direction_information": 0.004156985302251786
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 10,
+      "time": 2.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "continuous-outcome expected-information contribution",
+      "values": [
+        [
+          6.888970961077047,
+          19.344029161697254,
+          -4.607625594645266
+        ],
+        [
+          19.344029161697254,
+          54.317468649931904,
+          -12.938078034090852
+        ],
+        [
+          -4.607625594645267,
+          -12.938078034090852,
+          3.0817684876858498
+        ]
+      ],
+      "trace": 64.28820809869481,
+      "trace_fraction": 0.05713157036508898,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 30.08121220138037,
+          "projected_information": 2.890824762187381,
+          "fraction_of_direction_information": 0.09610067383038262
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 11,
+      "time": 4.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "continuous-outcome expected-information contribution",
+      "values": [
+        [
+          37.2153193837618,
+          23.304688136691237,
+          6.684112274236781
+        ],
+        [
+          23.304688136691237,
+          14.593680724540885,
+          4.185672851962302
+        ],
+        [
+          6.684112274236782,
+          4.185672851962303,
+          1.2005098339716764
+        ]
+      ],
+      "trace": 53.00950994227436,
+      "trace_fraction": 0.047108429941562134,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 30.08121220138037,
+          "projected_information": 5.306641140529242,
+          "fraction_of_direction_information": 0.1764104818982571
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 12,
+      "time": 8.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "continuous-outcome expected-information contribution",
+      "values": [
+        [
+          170.44472016854192,
+          -48.7451650210426,
+          23.94785324430003
+        ],
+        [
+          -48.7451650210426,
+          13.940538085187443,
+          -6.848801518397315
+        ],
+        [
+          23.94785324430003,
+          -6.848801518397314,
+          3.3647253751447046
+        ]
+      ],
+      "trace": 187.74998362887408,
+      "trace_fraction": 0.16684943814688613,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 30.08121220138037,
+          "projected_information": 1.1600744980268303,
+          "fraction_of_direction_information": 0.03856475231984157
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 13,
+      "time": 24.0,
+      "record_state": "missing",
+      "included": false,
+      "treatment": "excluded from expected information",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 30.08121220138037,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": 0.0
+        }
+      ]
+    }
+  ],
+  "weak_direction_probes": [
+    {
+      "direction_index": 2,
+      "eigenvalue": 30.08121220138037,
+      "scaling": "fixed_chart_radius",
+      "requested_distance": 0.1,
+      "chart_radius": 0.1,
+      "achieved_information_distance": 0.5484634190297506,
+      "capped": false,
+      "branches": [
+        {
+          "sign": -1,
+          "status": "ok",
+          "chart_delta": [
+            0.007289918828671198,
+            -0.04666142734516283,
+            -0.08814515461205724
+          ],
+          "parameter_values": [
+            {
+              "parameter": "CL",
+              "value": 4.029266219890823
+            },
+            {
+              "parameter": "V",
+              "value": 19.08820960367799
+            },
+            {
+              "parameter": "Ka",
+              "value": 1.0987535513466458
+            }
+          ],
+          "population_objective": 2.461195270042874,
+          "objective_change": 0.07621738833482405,
+          "predictions": [
+            {
+              "subject": "subject-1",
+              "source_row": 1,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.091461111520702,
+              "prediction_change": -0.04469358013089675
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 2,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.089391278052802,
+              "prediction_change": -0.01582796894187588
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 3,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.531143806771181,
+              "prediction_change": 0.05353125029382122
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 4,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.707328431092365,
+              "prediction_change": 0.06073312868315606
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 5,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.1971178973072936,
+              "prediction_change": -0.013854838241693423
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 6,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.040899185059669614,
+              "prediction_change": -0.008479297232586433
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 8,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.091461111520702,
+              "prediction_change": -0.04469358013089675
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 9,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.089391278052802,
+              "prediction_change": -0.01582796894187588
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 10,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.531143806771181,
+              "prediction_change": 0.05353125029382122
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 11,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.707328431092365,
+              "prediction_change": 0.06073312868315606
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 12,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.1971178973072936,
+              "prediction_change": -0.013854838241693423
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 13,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.040899185059669614,
+              "prediction_change": -0.008479297232586433
+            }
+          ],
+          "error": null
+        },
+        {
+          "sign": 1,
+          "status": "ok",
+          "chart_delta": [
+            -0.007289918828671198,
+            0.04666142734516283,
+            0.08814515461205724
+          ],
+          "parameter_values": [
+            {
+              "parameter": "CL",
+              "value": 3.970946352716683
+            },
+            {
+              "parameter": "V",
+              "value": 20.955344073910755
+            },
+            {
+              "parameter": "Ka",
+              "value": 1.3105759687739968
+            }
+          ],
+          "population_objective": 2.400377455278833,
+          "objective_change": 0.015399573570783254,
+          "predictions": [
+            {
+              "subject": "subject-1",
+              "source_row": 1,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.17740955016062,
+              "prediction_change": 0.04125485850902155
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 2,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.11128914368807,
+              "prediction_change": 0.006069896693392085
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 3,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.41321180581972,
+              "prediction_change": -0.06440075065764006
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 4,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.5847250464778884,
+              "prediction_change": -0.06187025593132045
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 5,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.2248984252179187,
+              "prediction_change": 0.013925689668931707
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 6,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.05907514621581033,
+              "prediction_change": 0.009696663923554283
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 8,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.17740955016062,
+              "prediction_change": 0.04125485850902155
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 9,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.11128914368807,
+              "prediction_change": 0.006069896693392085
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 10,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.41321180581972,
+              "prediction_change": -0.06440075065764006
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 11,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.5847250464778884,
+              "prediction_change": -0.06187025593132045
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 12,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.2248984252179187,
+              "prediction_change": 0.013925689668931707
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 13,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.05907514621581033,
+              "prediction_change": 0.009696663923554283
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "direction_index": 2,
+      "eigenvalue": 30.08121220138037,
+      "scaling": "unit_information_distance",
+      "requested_distance": 1.0,
+      "chart_radius": 0.18232756557748778,
+      "achieved_information_distance": 1.0,
+      "capped": false,
+      "branches": [
+        {
+          "sign": -1,
+          "status": "ok",
+          "chart_delta": [
+            0.013291531532891107,
+            -0.08507664454214356,
+            -0.16071291457867665
+          ],
+          "parameter_values": [
+            {
+              "parameter": "CL",
+              "value": 4.053521026398745
+            },
+            {
+              "parameter": "V",
+              "value": 18.368837762914897
+            },
+            {
+              "parameter": "Ka",
+              "value": 1.0218437996811878
+            }
+          ],
+          "population_objective": 2.5910362736815657,
+          "objective_change": 0.20605839197351594,
+          "predictions": [
+            {
+              "subject": "subject-1",
+              "source_row": 1,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.0524288245488793,
+              "prediction_change": -0.08372586710271923
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 2,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.0693552200129677,
+              "prediction_change": -0.03586402698171032
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 3,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.5663112694023678,
+              "prediction_change": 0.08869871292500786
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 4,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.7557572500068823,
+              "prediction_change": 0.1091619475976735
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 5,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.1862149939125641,
+              "prediction_change": -0.02475774163642286
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 6,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.03479207555520814,
+              "prediction_change": -0.014586406737047905
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 8,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.0524288245488793,
+              "prediction_change": -0.08372586710271923
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 9,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.0693552200129677,
+              "prediction_change": -0.03586402698171032
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 10,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.5663112694023678,
+              "prediction_change": 0.08869871292500786
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 11,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.7557572500068823,
+              "prediction_change": 0.1091619475976735
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 12,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.1862149939125641,
+              "prediction_change": -0.02475774163642286
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 13,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.03479207555520814,
+              "prediction_change": -0.014586406737047905
+            }
+          ],
+          "error": null
+        },
+        {
+          "sign": 1,
+          "status": "ok",
+          "chart_delta": [
+            -0.013291531532891107,
+            0.08507664454214356,
+            0.16071291457867665
+          ],
+          "parameter_values": [
+            {
+              "parameter": "CL",
+              "value": 3.9471856432467605
+            },
+            {
+              "parameter": "V",
+              "value": 21.776010282347066
+            },
+            {
+              "parameter": "Ka",
+              "value": 1.4092173387451934
+            }
+          ],
+          "population_objective": 2.483202587626852,
+          "objective_change": 0.09822470591880217,
+          "predictions": [
+            {
+              "subject": "subject-1",
+              "source_row": 1,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.20844006864218,
+              "prediction_change": 0.07228537699058135
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 2,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.108724304901465,
+              "prediction_change": 0.0035050579067870125
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 3,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.3529156684574213,
+              "prediction_change": -0.12469688801993861
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 4,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.5335150282331464,
+              "prediction_change": -0.11308027417606237
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 5,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.2360090829077757,
+              "prediction_change": 0.02503634735878868
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 6,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.06799870333889567,
+              "prediction_change": 0.018620221046639622
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 8,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.20844006864218,
+              "prediction_change": 0.07228537699058135
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 9,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.108724304901465,
+              "prediction_change": 0.0035050579067870125
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 10,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.3529156684574213,
+              "prediction_change": -0.12469688801993861
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 11,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.5335150282331464,
+              "prediction_change": -0.11308027417606237
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 12,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.2360090829077757,
+              "prediction_change": 0.02503634735878868
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 13,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.06799870333889567,
+              "prediction_change": 0.018620221046639622
+            }
+          ],
+          "error": null
+        }
+      ]
+    }
+  ]
+}

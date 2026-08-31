@@ -1,0 +1,65 @@
+{
+  "$id": "mantra.geometry-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "diagnostics": {
+      "type": "array"
+    },
+    "evaluation_coordinates": {
+      "type": "array"
+    },
+    "information": {
+      "type": "object"
+    },
+    "provenance": {
+      "type": "object"
+    },
+    "record_contributions": {
+      "type": "array"
+    },
+    "request": {
+      "type": "object"
+    },
+    "runtime_policy": {
+      "type": "object"
+    },
+    "schema_version": {
+      "const": "mantra.geometry-report/v1alpha1"
+    },
+    "spectrum": {
+      "type": "object"
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "warning",
+        "failed",
+        "unsupported",
+        "not_identifiable"
+      ]
+    },
+    "subject_contributions": {
+      "type": "array"
+    },
+    "weak_direction_probes": {
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "status",
+    "diagnostics",
+    "provenance",
+    "request",
+    "runtime_policy",
+    "evaluation_coordinates",
+    "information",
+    "spectrum",
+    "subject_contributions",
+    "record_contributions",
+    "weak_direction_probes"
+  ],
+  "title": "MANTRA declared information geometry report",
+  "type": "object"
+}

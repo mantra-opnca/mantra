@@ -42,6 +42,7 @@ flowchart LR
 | Observations | Additive, proportional, combined-normal, lognormal, left-censored, missing |
 | Objective | Explicit normalized conditional density and `LaplaceContinuous` marginal approximation |
 | Geometry | Log-positive charts, log-Cholesky SPD chart, expected-information natural direction |
+| Diagnostics | Declared expected-information eigenspectrum, effective rank, additive contributions, weak-direction probes |
 | Interfaces | Rust API, `mantra` CLI, native `extendr` R package, bounded PharmPy transport envelope |
 | Evidence | Analytical/property tests plus checked-in JSON reports under `validation/` |
 
@@ -65,6 +66,7 @@ cargo run -p mantra-cli -- inspect-model fixtures/one_compartment_oral.model.jso
 cargo run -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
 cargo run -p mantra-cli -- evaluate-population fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
 cargo run -p mantra-cli -- information fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
+cargo run -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
 just check
 ```
 

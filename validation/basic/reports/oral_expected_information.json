@@ -6,8 +6,11 @@
     "log_Ka"
   ],
   "chart": "log-positive",
-  "expectation": "observation model at eta=0",
+  "expectation": "continuous observation model at eta=0",
   "random_effect_treatment": "conditional point eta=0; no marginalization",
+  "observation_model": "continuous_combined_normal",
+  "censoring_treatment": "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation",
+  "missing_treatment": "excluded with explicit zero contribution",
   "regularization": 0.0,
   "values": [
     [
