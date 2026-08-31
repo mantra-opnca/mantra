@@ -104,7 +104,7 @@
           "type": "number"
         },
         "information_kind": {
-          "const": "individual_expected_fim_at_eta_zero"
+          "$ref": "#/$defs/InformationKind"
         },
         "information_scaled_chart_radius_cap": {
           "format": "double",
@@ -157,6 +157,9 @@
         "expectation": {
           "type": "string"
         },
+        "factorization_status": {
+          "type": "string"
+        },
         "kind": {
           "$ref": "#/$defs/InformationKind"
         },
@@ -200,6 +203,7 @@
         "censoring_treatment",
         "missing_treatment",
         "regularization",
+        "factorization_status",
         "values"
       ],
       "type": "object"

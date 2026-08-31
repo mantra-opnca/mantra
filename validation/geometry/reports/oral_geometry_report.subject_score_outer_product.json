@@ -1,0 +1,1244 @@
+{
+  "schema_version": "mantra.geometry-report/v1alpha1",
+  "status": "not_identifiable",
+  "diagnostics": [
+    {
+      "code": "information_rank_deficient",
+      "status": "not_identifiable",
+      "message": "the declared expected-information operator is numerically rank deficient",
+      "context": {}
+    },
+    {
+      "code": "information_distance_probe_capped",
+      "status": "warning",
+      "message": "information-normalized probe for direction 2 was capped in chart coordinates",
+      "context": {}
+    }
+  ],
+  "provenance": {
+    "engine": "mantra",
+    "engine_version": "0.1.0",
+    "model_hash": "2d670d829da9d7bbe879086d1409308d9c431a676c9ba4e84365fe8e255cccb5",
+    "objective": "LaplaceContinuous",
+    "information_kind": "subject_score_outer_product",
+    "coordinate_chart": "log-positive",
+    "deterministic": true
+  },
+  "request": {
+    "schema_version": "mantra.geometry-request/v1alpha1",
+    "information_kind": "subject_score_outer_product",
+    "finite_difference_step": 0.0001,
+    "rank_relative_tolerance": 1e-10,
+    "ill_condition_threshold": 100000000.0,
+    "fixed_chart_radius": 0.1,
+    "information_distance": 1.0,
+    "information_scaled_chart_radius_cap": 0.5,
+    "weak_direction_count": 1
+  },
+  "runtime_policy": {
+    "deterministic": true,
+    "eta_tolerance": 0.00001,
+    "eta_max_iterations": 50,
+    "finite_difference_step": 0.0001
+  },
+  "evaluation_coordinates": [
+    {
+      "parameter": "log_CL",
+      "value": 1.3862943611198906
+    },
+    {
+      "parameter": "log_V",
+      "value": 2.995732273553991
+    },
+    {
+      "parameter": "log_Ka",
+      "value": 0.1823215567939546
+    }
+  ],
+  "information": {
+    "kind": "subject_score_outer_product",
+    "parameters": [
+      "log_CL",
+      "log_V",
+      "log_Ka"
+    ],
+    "chart": "log-positive",
+    "expectation": "none - empirical outer-product-of-gradients (sandwich/OPG) estimator at the realized data",
+    "random_effect_treatment": "marginalized via Laplace approximation; conditional mode re-optimized at each perturbed fixed-effect evaluation (same total-derivative treatment as the observed Hessian)",
+    "observation_model": "continuous_combined_normal",
+    "censoring_treatment": "BLQ/M3 likelihood contribution included via the declared conditional likelihood; not separately decomposed by record for this operator",
+    "missing_treatment": "excluded from the likelihood; not separately decomposed by record for this operator",
+    "regularization": 0.0,
+    "factorization_status": "not_positive_definite: numerical failure: matrix is not numerically positive definite",
+    "values": [
+      [
+        0.38104121636127813,
+        0.41016239093253154,
+        -0.35025123351412124
+      ],
+      [
+        0.41016239093253154,
+        0.8612630610220915,
+        -0.27270600946755036
+      ],
+      [
+        -0.35025123351412124,
+        -0.27270600946755036,
+        0.34787217638695805
+      ]
+    ]
+  },
+  "spectrum": {
+    "symmetry_error": 0.0,
+    "eigenvalues": [
+      1.282020617015137,
+      0.3081558367551909,
+      -2.830589044008256e-17
+    ],
+    "directions": [
+      {
+        "index": 0,
+        "eigenvalue": 1.282020617015137,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": 0.5052211879770481,
+            "squared_loading": 0.2552484487809397
+          },
+          {
+            "parameter": "log_V",
+            "loading": 0.7588559223585724,
+            "squared_loading": 0.5758623108986796
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": -0.410961361103913,
+            "squared_loading": 0.1688892403203808
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "eigenvalue": 0.3081558367551909,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": -0.41786498055939847,
+            "squared_loading": 0.17461114197790645
+          },
+          {
+            "parameter": "log_V",
+            "loading": 0.6317711292961861,
+            "squared_loading": 0.3991347598121783
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": 0.6528813814238508,
+            "squared_loading": 0.4262540982099157
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "eigenvalue": -2.830589044008256e-17,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": 0.7550764260928517,
+            "squared_loading": 0.5701404092411538
+          },
+          {
+            "parameter": "log_V",
+            "loading": -0.15812314596270347,
+            "squared_loading": 0.025002929289142425
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": 0.6362834757163695,
+            "squared_loading": 0.4048566614697037
+          }
+        ]
+      }
+    ],
+    "numerical_rank": 2,
+    "entropy_effective_rank": 1.6350413171897191,
+    "resolved_condition_number": 4.160299640969047,
+    "full_condition_number": null,
+    "relative_eigenvalue_tolerance": 1e-10,
+    "absolute_eigenvalue_tolerance": 1.282020617015137e-10
+  },
+  "subject_contributions": [
+    {
+      "subject": "subject-1",
+      "values": [
+        [
+          0.3726433651102958,
+          0.4598368007309473,
+          -0.3279409048596882
+        ],
+        [
+          0.4598368007309473,
+          0.5674323041922067,
+          -0.40467457799726847
+        ],
+        [
+          -0.3279409048596882,
+          -0.40467457799726847,
+          0.28860097119496436
+        ]
+      ],
+      "trace": 1.228676640497467,
+      "trace_fraction": 0.7726668556714317,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": -2.830589044008256e-17,
+          "projected_information": 2.425474755677709e-17,
+          "fraction_of_direction_information": null
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "values": [
+        [
+          0.00839785125098236,
+          -0.04967440979841574,
+          -0.02231032865443305
+        ],
+        [
+          -0.04967440979841574,
+          0.29383075682988485,
+          0.1319685685297181
+        ],
+        [
+          -0.02231032865443305,
+          0.1319685685297181,
+          0.0592712051919937
+        ]
+      ],
+      "trace": 0.3614998132728609,
+      "trace_fraction": 0.22733314432856833,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": -2.830589044008256e-17,
+          "projected_information": 5.585779558456325e-18,
+          "fraction_of_direction_information": null
+        }
+      ]
+    }
+  ],
+  "record_contributions": [
+    {
+      "subject": "subject-1",
+      "source_row": 0,
+      "time": 0.0,
+      "record_state": "oral_dose",
+      "included": false,
+      "treatment": "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": -2.830589044008256e-17,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": null
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 1,
+      "time": 0.5,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": -2.830589044008256e-17,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": null
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 2,
+      "time": 1.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": -2.830589044008256e-17,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": null
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 3,
+      "time": 2.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": -2.830589044008256e-17,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": null
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 4,
+      "time": 4.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": -2.830589044008256e-17,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": null
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 5,
+      "time": 8.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": -2.830589044008256e-17,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": null
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 6,
+      "time": 24.0,
+      "record_state": "censored",
+      "included": true,
+      "treatment": "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": -2.830589044008256e-17,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": null
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 7,
+      "time": 0.0,
+      "record_state": "oral_dose",
+      "included": false,
+      "treatment": "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": -2.830589044008256e-17,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": null
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 8,
+      "time": 0.5,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": -2.830589044008256e-17,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": null
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 9,
+      "time": 1.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": -2.830589044008256e-17,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": null
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 10,
+      "time": 2.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": -2.830589044008256e-17,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": null
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 11,
+      "time": 4.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": -2.830589044008256e-17,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": null
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 12,
+      "time": 8.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": -2.830589044008256e-17,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": null
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 13,
+      "time": 24.0,
+      "record_state": "missing",
+      "included": false,
+      "treatment": "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": -2.830589044008256e-17,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": null
+        }
+      ]
+    }
+  ],
+  "weak_direction_probes": [
+    {
+      "direction_index": 2,
+      "eigenvalue": -2.830589044008256e-17,
+      "scaling": "fixed_chart_radius",
+      "requested_distance": 0.1,
+      "chart_radius": 0.1,
+      "achieved_information_distance": 0.0,
+      "capped": false,
+      "branches": [
+        {
+          "sign": -1,
+          "status": "ok",
+          "chart_delta": [
+            -0.07550764260928518,
+            0.015812314596270347,
+            -0.06362834757163695
+          ],
+          "parameter_values": [
+            {
+              "parameter": "CL",
+              "value": 3.709090574897605
+            },
+            {
+              "parameter": "V",
+              "value": 20.318759815587836
+            },
+            {
+              "parameter": "Ka",
+              "value": 1.1260244113870386
+            }
+          ],
+          "population_objective": 2.474773590408649,
+          "objective_change": 0.08979570870059916,
+          "predictions": [
+            {
+              "subject": "subject-1",
+              "source_row": 1,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.016341106944367,
+              "prediction_change": -0.11981358470723169
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 2,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 2.988741654900689,
+              "prediction_change": -0.11647759209398911
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 3,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.4593701547112707,
+              "prediction_change": -0.018242401766089156
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 4,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.7651351108245126,
+              "prediction_change": 0.11853980841530376
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 5,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.3628952228401612,
+              "prediction_change": 0.1519224872911742
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 6,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.07349165972463777,
+              "prediction_change": 0.02411317743238172
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 8,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.016341106944367,
+              "prediction_change": -0.11981358470723169
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 9,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 2.988741654900689,
+              "prediction_change": -0.11647759209398911
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 10,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.4593701547112707,
+              "prediction_change": -0.018242401766089156
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 11,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.7651351108245126,
+              "prediction_change": 0.11853980841530376
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 12,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.3628952228401612,
+              "prediction_change": 0.1519224872911742
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 13,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.07349165972463777,
+              "prediction_change": 0.02411317743238172
+            }
+          ],
+          "error": null
+        },
+        {
+          "sign": 1,
+          "status": "ok",
+          "chart_delta": [
+            0.07550764260928518,
+            -0.015812314596270347,
+            0.06362834757163695
+          ],
+          "parameter_values": [
+            {
+              "parameter": "CL",
+              "value": 4.31372587886768
+            },
+            {
+              "parameter": "V",
+              "value": 19.686240874461937
+            },
+            {
+              "parameter": "Ka",
+              "value": 1.2788355078609759
+            }
+          ],
+          "population_objective": 2.474794225078784,
+          "objective_change": 0.08981634337073441,
+          "predictions": [
+            {
+              "subject": "subject-1",
+              "source_row": 1,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.2597035934351237,
+              "prediction_change": 0.12354890178352518
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 2,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.2174251099158835,
+              "prediction_change": 0.11220586292120549
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 3,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.4799137632545283,
+              "prediction_change": 0.0023012067771683853
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 4,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.514762752350308,
+              "prediction_change": -0.13183255005890082
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 5,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.0618408446252003,
+              "prediction_change": -0.14913189092378665
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 6,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.03188019609185536,
+              "prediction_change": -0.017498286200400684
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 8,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.2597035934351237,
+              "prediction_change": 0.12354890178352518
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 9,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.2174251099158835,
+              "prediction_change": 0.11220586292120549
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 10,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.4799137632545283,
+              "prediction_change": 0.0023012067771683853
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 11,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.514762752350308,
+              "prediction_change": -0.13183255005890082
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 12,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.0618408446252003,
+              "prediction_change": -0.14913189092378665
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 13,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.03188019609185536,
+              "prediction_change": -0.017498286200400684
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "direction_index": 2,
+      "eigenvalue": -2.830589044008256e-17,
+      "scaling": "unit_information_distance",
+      "requested_distance": 1.0,
+      "chart_radius": 0.5,
+      "achieved_information_distance": 0.0,
+      "capped": true,
+      "branches": [
+        {
+          "sign": -1,
+          "status": "ok",
+          "chart_delta": [
+            -0.3775382130464259,
+            0.07906157298135173,
+            -0.3181417378581847
+          ],
+          "parameter_values": [
+            {
+              "parameter": "CL",
+              "value": 2.742188016977024
+            },
+            {
+              "parameter": "V",
+              "value": 21.64541917336684
+            },
+            {
+              "parameter": "Ka",
+              "value": 0.8729996002344516
+            }
+          ],
+          "population_objective": 4.628563136143629,
+          "objective_change": 2.2435852544355788,
+          "predictions": [
+            {
+              "subject": "subject-1",
+              "source_row": 1,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 1.579775226202761,
+              "prediction_change": -0.5563794654488377
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 2,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 2.503810624590152,
+              "prediction_change": -0.6014086224045259
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 3,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.2517147375398174,
+              "prediction_change": -0.22589781893754246
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 4,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 3.091237675765732,
+              "prediction_change": 0.444642373356523
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 5,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.9564199918222935,
+              "prediction_change": 0.7454472562733065
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 6,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.25838212602774857,
+              "prediction_change": 0.20900364373549252
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 8,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 1.579775226202761,
+              "prediction_change": -0.5563794654488377
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 9,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 2.503810624590152,
+              "prediction_change": -0.6014086224045259
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 10,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.2517147375398174,
+              "prediction_change": -0.22589781893754246
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 11,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 3.091237675765732,
+              "prediction_change": 0.444642373356523
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 12,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.9564199918222935,
+              "prediction_change": 0.7454472562733065
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 13,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.25838212602774857,
+              "prediction_change": 0.20900364373549252
+            }
+          ],
+          "error": null
+        },
+        {
+          "sign": 1,
+          "status": "ok",
+          "chart_delta": [
+            0.3775382130464259,
+            -0.07906157298135173,
+            0.3181417378581847
+          ],
+          "parameter_values": [
+            {
+              "parameter": "CL",
+              "value": 5.8347567347472875
+            },
+            {
+              "parameter": "V",
+              "value": 18.479660606072795
+            },
+            {
+              "parameter": "Ka",
+              "value": 1.6494852914174023
+            }
+          ],
+          "population_objective": 4.631231821133695,
+          "objective_change": 2.246253939425645,
+          "predictions": [
+            {
+              "subject": "subject-1",
+              "source_row": 1,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.781446785797031,
+              "prediction_change": 0.6452920941454323
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 2,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.5944882678765513,
+              "prediction_change": 0.4892690208818733
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 3,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.311955236299304,
+              "prediction_change": -0.165657320178056
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 4,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 1.8835949011440474,
+              "prediction_change": -0.7630004012651614
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 5,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 0.5352790868548014,
+              "prediction_change": -0.6756936486941856
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 6,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.0034245883995819857,
+              "prediction_change": -0.04595389389267406
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 8,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.781446785797031,
+              "prediction_change": 0.6452920941454323
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 9,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.5944882678765513,
+              "prediction_change": 0.4892690208818733
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 10,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.311955236299304,
+              "prediction_change": -0.165657320178056
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 11,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 1.8835949011440474,
+              "prediction_change": -0.7630004012651614
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 12,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 0.5352790868548014,
+              "prediction_change": -0.6756936486941856
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 13,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.0034245883995819857,
+              "prediction_change": -0.04595389389267406
+            }
+          ],
+          "error": null
+        }
+      ]
+    }
+  ]
+}

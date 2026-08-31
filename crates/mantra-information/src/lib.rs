@@ -1,8 +1,8 @@
 //! Explicitly typed information operators.
 
-use mantra_data::{EventKind, SegmentedPopulation};
-use mantra_engine::simulate_subject;
-use mantra_model::{ExecutableModelPlan, ResidualError};
+use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
+use mantra_engine::{evaluate_subject, simulate_subject};
+use mantra_model::{cholesky, ExecutableModelPlan, ResidualError, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -28,6 +28,7 @@ pub struct InformationMatrix {
     pub censoring_treatment: String,
     pub missing_treatment: String,
     pub regularization: f64,
+    pub factorization_status: String,
     pub values: Vec<Vec<f64>>,
 }
 
@@ -95,12 +96,13 @@ fn observation_model_name(error: &ResidualError) -> &'static str {
     }
 }
 
-pub fn expected_fim_eta_zero(
-    model: &ExecutableModelPlan,
-    population: &SegmentedPopulation,
-    step: f64,
-) -> Result<InformationMatrix> {
-    Ok(expected_fim_eta_zero_decomposition(model, population, step)?.information)
+/// Attempts a Cholesky factorization of a symmetric matrix and reports the outcome as an
+/// auditable status string rather than silently treating every operator as if it were SPD.
+fn factorization_status(values: &[Vec<f64>]) -> String {
+    match cholesky(values) {
+        Ok(_) => "spd_cholesky".into(),
+        Err(error) => format!("not_positive_definite: {error}"),
+    }
 }
 
 fn zero_matrix(dimension: usize) -> Vec<Vec<f64>> {
@@ -115,23 +117,72 @@ fn add_matrix(target: &mut [Vec<f64>], contribution: &[Vec<f64>]) {
     }
 }
 
-pub fn expected_fim_eta_zero_decomposition(
-    model: &ExecutableModelPlan,
-    population: &SegmentedPopulation,
-    step: f64,
-) -> Result<InformationDecomposition> {
+fn parameter_names(dimension: usize) -> Vec<String> {
+    if dimension == 3 {
+        vec!["log_CL".into(), "log_V".into(), "log_Ka".into()]
+    } else {
+        vec!["log_CL".into(), "log_V".into()]
+    }
+}
+
+fn classify_record_state(event: &EventKind) -> (&'static str, bool) {
+    match event {
+        EventKind::Observation { .. } => ("observed", true),
+        EventKind::CensoredObservation { .. } => ("censored", true),
+        EventKind::MissingObservation => ("missing", false),
+        EventKind::BolusDose { .. } => ("bolus_dose", false),
+        EventKind::OralDose { .. } => ("oral_dose", false),
+        EventKind::InfusionStart { .. } => ("infusion_start", false),
+        EventKind::InfusionStop { .. } => ("infusion_stop", false),
+    }
+}
+
+fn validate_step(step: f64) -> Result<()> {
     if !step.is_finite() || step <= 0.0 {
         return Err(MantraError::Validation(
             "finite-difference step must be positive".into(),
         ));
     }
+    Ok(())
+}
+
+/// Every string describing a distinct weighted-Jacobian information operator (see
+/// AGENTS.md invariant 1: a "FIM"-shaped quantity must always declare its expectation,
+/// chart, and random-effect treatment rather than being reported as one undifferentiated
+/// "the FIM").
+struct WeightedJacobianLabels {
+    kind: InformationKind,
+    expectation: &'static str,
+    random_effect_treatment: &'static str,
+    included_observed_treatment: &'static str,
+    included_censored_treatment: &'static str,
+    missing_treatment: &'static str,
+}
+
+/// Shared Fisher-weighted-Jacobian construction for `IndividualExpectedFimAtEtaZero` and
+/// `ConditionalGaussNewton`: both sum, over included records, `weight * jacobian ⊗ jacobian`
+/// where the Jacobian is the derivative of the prediction with respect to the fixed effects
+/// at a fixed (not re-optimized) eta. The two kinds differ only in which eta is held fixed
+/// per subject, which `eta_at` selects.
+fn weighted_jacobian_decomposition<F>(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    step: f64,
+    eta_at: F,
+    labels: WeightedJacobianLabels,
+) -> Result<InformationDecomposition>
+where
+    F: Fn(&SubjectEvents) -> Result<Vec<f64>>,
+{
+    validate_step(step)?;
     let coordinates = fixed_log_coordinates(model);
     let p = coordinates.len();
     let mut values = zero_matrix(p);
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
     for subject in &population.subjects {
-        let base = simulate_subject(model, subject, &vec![0.0; model.eta_dimension()])?;
+        let eta = eta_at(subject)?;
+        let base = simulate_subject(model, subject, &eta)?;
         let mut jacobian = vec![vec![0.0; p]; base.len()];
         for parameter in 0..p {
             let mut plus = coordinates.clone();
@@ -140,10 +191,8 @@ pub fn expected_fim_eta_zero_decomposition(
             minus[parameter] -= step;
             let plus_model = with_log_fixed(model, &plus)?;
             let minus_model = with_log_fixed(model, &minus)?;
-            let plus_predictions =
-                simulate_subject(&plus_model, subject, &vec![0.0; model.eta_dimension()])?;
-            let minus_predictions =
-                simulate_subject(&minus_model, subject, &vec![0.0; model.eta_dimension()])?;
+            let plus_predictions = simulate_subject(&plus_model, subject, &eta)?;
+            let minus_predictions = simulate_subject(&minus_model, subject, &eta)?;
             for row in 0..base.len() {
                 jacobian[row][parameter] = (plus_predictions[row].prediction
                     - minus_predictions[row].prediction)
@@ -153,40 +202,12 @@ pub fn expected_fim_eta_zero_decomposition(
         let mut subject_values = zero_matrix(p);
         for record in &subject.events {
             let mut record_values = zero_matrix(p);
-            let (record_state, included, treatment) = match record.event {
-                EventKind::Observation { .. } => (
-                    "observed",
-                    true,
-                    "continuous-outcome expected-information contribution",
-                ),
-                EventKind::CensoredObservation { .. } => (
-                    "censored",
-                    true,
-                    "uncensored continuous-outcome design approximation; LLOQ ignored",
-                ),
-                EventKind::MissingObservation => {
-                    ("missing", false, "excluded from expected information")
-                }
-                EventKind::BolusDose { .. } => (
-                    "bolus_dose",
-                    false,
-                    "zero direct contribution; affects downstream predictions",
-                ),
-                EventKind::OralDose { .. } => (
-                    "oral_dose",
-                    false,
-                    "zero direct contribution; affects downstream predictions",
-                ),
-                EventKind::InfusionStart { .. } => (
-                    "infusion_start",
-                    false,
-                    "zero direct contribution; affects downstream predictions",
-                ),
-                EventKind::InfusionStop { .. } => (
-                    "infusion_stop",
-                    false,
-                    "zero direct contribution; affects downstream predictions",
-                ),
+            let (record_state, included) = classify_record_state(&record.event);
+            let treatment = match &record.event {
+                EventKind::Observation { .. } => labels.included_observed_treatment,
+                EventKind::CensoredObservation { .. } => labels.included_censored_treatment,
+                EventKind::MissingObservation => labels.missing_treatment,
+                _ => "zero direct contribution; affects downstream predictions",
             };
             if included {
                 let row = base
@@ -223,29 +244,345 @@ pub fn expected_fim_eta_zero_decomposition(
             values: subject_values,
         });
     }
-    let parameters = if p == 3 {
-        vec!["log_CL".into(), "log_V".into(), "log_Ka".into()]
-    } else {
-        vec!["log_CL".into(), "log_V".into()]
-    };
     Ok(InformationDecomposition {
         information: InformationMatrix {
-            kind: InformationKind::IndividualExpectedFimAtEtaZero,
-            parameters,
+            kind: labels.kind,
+            parameters: parameter_names(p),
             chart: "log-positive".into(),
-            expectation: "continuous observation model at eta=0".into(),
-            random_effect_treatment: "conditional point eta=0; no marginalization".into(),
+            expectation: labels.expectation.into(),
+            random_effect_treatment: labels.random_effect_treatment.into(),
             observation_model: observation_model_name(&model.residual).into(),
             censoring_treatment:
                 "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation"
                     .into(),
             missing_treatment: "excluded with explicit zero contribution".into(),
             regularization: 0.0,
+            factorization_status: factorization_status(&values),
             values,
         },
         subjects: subject_contributions,
         records: record_contributions,
     })
+}
+
+pub fn expected_fim_eta_zero_decomposition(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    step: f64,
+) -> Result<InformationDecomposition> {
+    let labels = WeightedJacobianLabels {
+        kind: InformationKind::IndividualExpectedFimAtEtaZero,
+        expectation: "continuous observation model at eta=0",
+        random_effect_treatment: "conditional point eta=0; no marginalization",
+        included_observed_treatment: "continuous-outcome expected-information contribution",
+        included_censored_treatment:
+            "uncensored continuous-outcome design approximation; LLOQ ignored",
+        missing_treatment: "excluded from expected information",
+    };
+    weighted_jacobian_decomposition(
+        model,
+        population,
+        step,
+        |_subject: &SubjectEvents| Ok(vec![0.0; model.eta_dimension()]),
+        labels,
+    )
+}
+
+pub fn expected_fim_eta_zero(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    step: f64,
+) -> Result<InformationMatrix> {
+    Ok(expected_fim_eta_zero_decomposition(model, population, step)?.information)
+}
+
+/// FOCE-style, data-informed Gauss-Newton approximation: identical construction to the
+/// eta=0 kind, but each subject's Jacobian and Fisher weight are evaluated at that
+/// subject's own conditional mode instead of a shared prior-mean eta. This ignores both
+/// the implicit dependence of the conditional mode on the fixed effects and the Laplace
+/// log-determinant correction term, which is exactly what distinguishes it from
+/// `PopulationObservedHessian`.
+pub fn conditional_gauss_newton_decomposition(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<InformationDecomposition> {
+    let labels = WeightedJacobianLabels {
+        kind: InformationKind::ConditionalGaussNewton,
+        expectation: "continuous observation model at each subject's conditional mode",
+        random_effect_treatment:
+            "conditional point at subject-specific MAP eta estimate (Gauss-Newton curvature; ignores the implicit theta-dependence of the mode and the Laplace log-determinant correction)",
+        included_observed_treatment: "continuous-outcome Gauss-Newton information contribution",
+        included_censored_treatment:
+            "uncensored continuous-outcome design approximation; LLOQ ignored",
+        missing_treatment: "excluded from Gauss-Newton information",
+    };
+    weighted_jacobian_decomposition(
+        model,
+        population,
+        step,
+        |subject: &SubjectEvents| Ok(evaluate_subject(model, subject, policy)?.eta),
+        labels,
+    )
+}
+
+pub fn conditional_gauss_newton(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<InformationMatrix> {
+    Ok(conditional_gauss_newton_decomposition(model, population, policy, step)?.information)
+}
+
+/// Placeholder record contribution used by operators whose record-level attribution is not
+/// well-defined (a second derivative, or a gradient, of a per-subject conditional-mode-
+/// profiled objective is not separable into independent per-record terms in closed form).
+/// Every record is still enumerated and classified so no source record is silently dropped
+/// (AGENTS.md invariant 3); only its numeric contribution is left unattributed.
+fn subject_only_record_contributions(
+    subject: &SubjectEvents,
+    dimension: usize,
+    treatment: &'static str,
+) -> Vec<RecordInformationContribution> {
+    subject
+        .events
+        .iter()
+        .map(|record| {
+            let (record_state, included) = classify_record_state(&record.event);
+            RecordInformationContribution {
+                subject: subject.subject.clone(),
+                source_row: record.source_row,
+                time: record.time,
+                record_state: record_state.into(),
+                included,
+                treatment: treatment.into(),
+                values: zero_matrix(dimension),
+            }
+        })
+        .collect()
+}
+
+fn subject_laplace_hessian(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<Vec<Vec<f64>>> {
+    let coordinates = fixed_log_coordinates(model);
+    let n = coordinates.len();
+    let subject_objective = |candidate: &ExecutableModelPlan| -> Result<f64> {
+        Ok(evaluate_subject(candidate, subject, policy)?.laplace_nll)
+    };
+    let center = subject_objective(model)?;
+    let mut hessian = vec![vec![0.0; n]; n];
+    for i in 0..n {
+        let mut plus = coordinates.clone();
+        let mut minus = coordinates.clone();
+        plus[i] += step;
+        minus[i] -= step;
+        hessian[i][i] = (subject_objective(&with_log_fixed(model, &plus)?)? - 2.0 * center
+            + subject_objective(&with_log_fixed(model, &minus)?)?)
+            / step.powi(2);
+        for j in 0..i {
+            let mut pp = coordinates.clone();
+            let mut pm = coordinates.clone();
+            let mut mp = coordinates.clone();
+            let mut mm = coordinates.clone();
+            pp[i] += step;
+            pp[j] += step;
+            pm[i] += step;
+            pm[j] -= step;
+            mp[i] -= step;
+            mp[j] += step;
+            mm[i] -= step;
+            mm[j] -= step;
+            let value = (subject_objective(&with_log_fixed(model, &pp)?)?
+                - subject_objective(&with_log_fixed(model, &pm)?)?
+                - subject_objective(&with_log_fixed(model, &mp)?)?
+                + subject_objective(&with_log_fixed(model, &mm)?)?)
+                / (4.0 * step.powi(2));
+            hessian[i][j] = value;
+            hessian[j][i] = value;
+        }
+    }
+    Ok(hessian)
+}
+
+/// Observed information: the finite-difference Hessian of the population `LaplaceContinuous`
+/// objective with respect to the fixed effects, re-optimizing each subject's conditional
+/// mode at every perturbed fixed-effect point. Because the population objective is
+/// additively separable across subjects, applying the identical central-difference stencil
+/// to each subject's own Laplace NLL and summing gives the population Hessian exactly
+/// (to floating-point summation order) while yielding an honest subject decomposition for
+/// free — this is tested against a direct population-level computation.
+pub fn population_observed_hessian_decomposition(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<InformationDecomposition> {
+    validate_step(step)?;
+    let p = fixed_log_coordinates(model).len();
+    let mut values = zero_matrix(p);
+    let mut subject_contributions = Vec::with_capacity(population.subjects.len());
+    let mut record_contributions = Vec::with_capacity(population.total_records);
+    for subject in &population.subjects {
+        let subject_values = subject_laplace_hessian(model, subject, policy, step)?;
+        add_matrix(&mut values, &subject_values);
+        subject_contributions.push(SubjectInformationContribution {
+            subject: subject.subject.clone(),
+            values: subject_values,
+        });
+        record_contributions.extend(subject_only_record_contributions(
+            subject,
+            p,
+            "observed-Hessian decomposition stops at subject granularity; record-level attribution is not defined for a profiled second derivative",
+        ));
+    }
+    Ok(InformationDecomposition {
+        information: InformationMatrix {
+            kind: InformationKind::PopulationObservedHessian,
+            parameters: parameter_names(p),
+            chart: "log-positive".into(),
+            expectation: "none - observed information at the realized data and current fixed-effect point".into(),
+            random_effect_treatment:
+                "marginalized via Laplace approximation; conditional mode re-optimized at each perturbed fixed-effect evaluation".into(),
+            observation_model: observation_model_name(&model.residual).into(),
+            censoring_treatment:
+                "BLQ/M3 likelihood contribution included via the declared conditional likelihood; not separately decomposed by record for this operator".into(),
+            missing_treatment:
+                "excluded from the likelihood; not separately decomposed by record for this operator".into(),
+            regularization: 0.0,
+            factorization_status: factorization_status(&values),
+            values,
+        },
+        subjects: subject_contributions,
+        records: record_contributions,
+    })
+}
+
+pub fn population_observed_hessian(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<InformationMatrix> {
+    Ok(population_observed_hessian_decomposition(model, population, policy, step)?.information)
+}
+
+fn subject_laplace_score(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<Vec<f64>> {
+    let coordinates = fixed_log_coordinates(model);
+    let mut score = vec![0.0; coordinates.len()];
+    for i in 0..coordinates.len() {
+        let mut plus = coordinates.clone();
+        let mut minus = coordinates.clone();
+        plus[i] += step;
+        minus[i] -= step;
+        let plus_value =
+            evaluate_subject(&with_log_fixed(model, &plus)?, subject, policy)?.laplace_nll;
+        let minus_value =
+            evaluate_subject(&with_log_fixed(model, &minus)?, subject, policy)?.laplace_nll;
+        score[i] = (plus_value - minus_value) / (2.0 * step);
+    }
+    Ok(score)
+}
+
+/// The outer-product-of-gradients (sandwich/OPG) estimator: the sum, over subjects, of the
+/// outer product of each subject's own score (the finite-difference gradient of that
+/// subject's Laplace NLL with respect to the fixed effects, re-optimizing eta at each
+/// perturbation exactly as `PopulationObservedHessian` does). Symmetric positive
+/// semi-definite by construction.
+pub fn subject_score_outer_product_decomposition(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<InformationDecomposition> {
+    validate_step(step)?;
+    let p = fixed_log_coordinates(model).len();
+    let mut values = zero_matrix(p);
+    let mut subject_contributions = Vec::with_capacity(population.subjects.len());
+    let mut record_contributions = Vec::with_capacity(population.total_records);
+    for subject in &population.subjects {
+        let score = subject_laplace_score(model, subject, policy, step)?;
+        let mut subject_values = zero_matrix(p);
+        for i in 0..p {
+            for j in 0..p {
+                subject_values[i][j] = score[i] * score[j];
+            }
+        }
+        add_matrix(&mut values, &subject_values);
+        subject_contributions.push(SubjectInformationContribution {
+            subject: subject.subject.clone(),
+            values: subject_values,
+        });
+        record_contributions.extend(subject_only_record_contributions(
+            subject,
+            p,
+            "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
+        ));
+    }
+    Ok(InformationDecomposition {
+        information: InformationMatrix {
+            kind: InformationKind::SubjectScoreOuterProduct,
+            parameters: parameter_names(p),
+            chart: "log-positive".into(),
+            expectation: "none - empirical outer-product-of-gradients (sandwich/OPG) estimator at the realized data".into(),
+            random_effect_treatment:
+                "marginalized via Laplace approximation; conditional mode re-optimized at each perturbed fixed-effect evaluation (same total-derivative treatment as the observed Hessian)".into(),
+            observation_model: observation_model_name(&model.residual).into(),
+            censoring_treatment:
+                "BLQ/M3 likelihood contribution included via the declared conditional likelihood; not separately decomposed by record for this operator".into(),
+            missing_treatment:
+                "excluded from the likelihood; not separately decomposed by record for this operator".into(),
+            regularization: 0.0,
+            factorization_status: factorization_status(&values),
+            values,
+        },
+        subjects: subject_contributions,
+        records: record_contributions,
+    })
+}
+
+pub fn subject_score_outer_product(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<InformationMatrix> {
+    Ok(subject_score_outer_product_decomposition(model, population, policy, step)?.information)
+}
+
+/// Single dispatch point used by `mantra-geometry` and `mantra-cli` so callers never need to
+/// know which of the four operators' distinct signatures to call.
+pub fn information_decomposition(
+    kind: InformationKind,
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<InformationDecomposition> {
+    match kind {
+        InformationKind::IndividualExpectedFimAtEtaZero => {
+            expected_fim_eta_zero_decomposition(model, population, step)
+        }
+        InformationKind::ConditionalGaussNewton => {
+            conditional_gauss_newton_decomposition(model, population, policy, step)
+        }
+        InformationKind::PopulationObservedHessian => {
+            population_observed_hessian_decomposition(model, population, policy, step)
+        }
+        InformationKind::SubjectScoreOuterProduct => {
+            subject_score_outer_product_decomposition(model, population, policy, step)
+        }
+    }
 }
 
 #[cfg(test)]
@@ -293,6 +630,31 @@ mod tests {
         package.compile().unwrap()
     }
 
+    fn richly_observed_population() -> mantra_data::SegmentedPopulation {
+        let mut records = vec![EventRecord {
+            subject: SubjectId("s".into()),
+            time: 0.0,
+            order: None,
+            source_row: 0,
+            event: EventKind::BolusDose { amount: 100.0 },
+        }];
+        for (i, time) in [0.5, 1.0, 2.0, 4.0, 8.0].into_iter().enumerate() {
+            records.push(EventRecord {
+                subject: SubjectId("s".into()),
+                time,
+                order: None,
+                source_row: i + 1,
+                event: EventKind::Observation {
+                    // Deliberately offset from the true CL=4.0, V=20.0 (k=0.2) trajectory so
+                    // the conditional mode is pulled away from eta=0, distinguishing
+                    // eta-zero and conditional-mode-based operators in tests below.
+                    value: 6.0 * (-0.35 * time).exp(),
+                },
+            });
+        }
+        compile_events(&records).unwrap()
+    }
+
     #[test]
     fn expected_information_is_symmetric_nonnegative() {
         let model = iv_model(0.1);
@@ -317,6 +679,7 @@ mod tests {
         assert!((fim.values[0][1] - fim.values[1][0]).abs() < 1e-12);
         assert!(fim.values[0][0] > 0.0 && fim.values[1][1] > 0.0);
         assert!(fim.values[0][0] * fim.values[1][1] - fim.values[0][1].powi(2) > 0.0);
+        assert_eq!(fim.factorization_status, "spd_cholesky");
     }
 
     #[test]
@@ -373,6 +736,150 @@ mod tests {
                         < 1e-12
                 );
             }
+        }
+    }
+
+    #[test]
+    fn conditional_gauss_newton_differs_from_eta_zero_for_informative_data() {
+        let model = iv_model(0.05);
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        let eta_zero = expected_fim_eta_zero(&model, &population, 1e-5).unwrap();
+        let gauss_newton = conditional_gauss_newton(&model, &population, &policy, 1e-5).unwrap();
+        assert_eq!(gauss_newton.kind, InformationKind::ConditionalGaussNewton);
+        assert!((gauss_newton.values[0][1] - gauss_newton.values[1][0]).abs() < 1e-8);
+        let mut differs = false;
+        for i in 0..2 {
+            for j in 0..2 {
+                if (gauss_newton.values[i][j] - eta_zero.values[i][j]).abs() > 1e-6 {
+                    differs = true;
+                }
+            }
+        }
+        assert!(
+            differs,
+            "conditional Gauss-Newton should diverge from the eta=0 expected FIM once data pulls the conditional mode away from zero"
+        );
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn population_observed_hessian_subject_decomposition_matches_direct_population_computation() {
+        let model = iv_model(0.1);
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        let step = 1e-4;
+        let decomposition =
+            population_observed_hessian_decomposition(&model, &population, &policy, step).unwrap();
+        let direct =
+            subject_laplace_hessian_via_population_objective(&model, &population, &policy, step);
+        for i in 0..2 {
+            for j in 0..2 {
+                assert!((decomposition.information.values[i][j] - direct[i][j]).abs() < 1e-6);
+            }
+        }
+        let subject_sum: Vec<Vec<f64>> =
+            decomposition
+                .subjects
+                .iter()
+                .fold(zero_matrix(2), |mut acc, contribution| {
+                    add_matrix(&mut acc, &contribution.values);
+                    acc
+                });
+        for i in 0..2 {
+            for j in 0..2 {
+                assert!((subject_sum[i][j] - decomposition.information.values[i][j]).abs() < 1e-12);
+            }
+        }
+        assert!(decomposition
+            .records
+            .iter()
+            .all(|record| record.treatment.contains("subject granularity")));
+    }
+
+    /// Independent, deliberately different-order computation of the same population Hessian
+    /// (perturb the whole population objective directly rather than summing per-subject
+    /// stencils) used purely as a cross-check oracle in the test above.
+    fn subject_laplace_hessian_via_population_objective(
+        model: &ExecutableModelPlan,
+        population: &mantra_data::SegmentedPopulation,
+        policy: &RuntimePolicy,
+        step: f64,
+    ) -> Vec<Vec<f64>> {
+        let coordinates = fixed_log_coordinates(model);
+        let n = coordinates.len();
+        let objective = |candidate: &ExecutableModelPlan| -> f64 {
+            mantra_engine::evaluate_population(candidate, population, policy)
+                .unwrap()
+                .objective
+        };
+        let center = objective(model);
+        let mut hessian = vec![vec![0.0; n]; n];
+        for i in 0..n {
+            let mut plus = coordinates.clone();
+            let mut minus = coordinates.clone();
+            plus[i] += step;
+            minus[i] -= step;
+            hessian[i][i] = (objective(&with_log_fixed(model, &plus).unwrap()) - 2.0 * center
+                + objective(&with_log_fixed(model, &minus).unwrap()))
+                / step.powi(2);
+            for j in 0..i {
+                let mut pp = coordinates.clone();
+                let mut pm = coordinates.clone();
+                let mut mp = coordinates.clone();
+                let mut mm = coordinates.clone();
+                pp[i] += step;
+                pp[j] += step;
+                pm[i] += step;
+                pm[j] -= step;
+                mp[i] -= step;
+                mp[j] += step;
+                mm[i] -= step;
+                mm[j] -= step;
+                let value = (objective(&with_log_fixed(model, &pp).unwrap())
+                    - objective(&with_log_fixed(model, &pm).unwrap())
+                    - objective(&with_log_fixed(model, &mp).unwrap())
+                    + objective(&with_log_fixed(model, &mm).unwrap()))
+                    / (4.0 * step.powi(2));
+                hessian[i][j] = value;
+                hessian[j][i] = value;
+            }
+        }
+        hessian
+    }
+
+    #[test]
+    fn subject_score_outer_product_is_symmetric_positive_semidefinite() {
+        let model = iv_model(0.1);
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        let opg = subject_score_outer_product(&model, &population, &policy, 1e-4).unwrap();
+        assert_eq!(opg.kind, InformationKind::SubjectScoreOuterProduct);
+        assert!((opg.values[0][1] - opg.values[1][0]).abs() < 1e-8);
+        // A rank-1 (single subject) outer product is PSD but singular, so Cholesky must
+        // report the honest non-PD status rather than a false "spd_cholesky".
+        assert!(opg
+            .factorization_status
+            .starts_with("not_positive_definite"));
+        let determinant = opg.values[0][0] * opg.values[1][1] - opg.values[0][1].powi(2);
+        assert!(determinant.abs() < 1e-6);
+    }
+
+    #[test]
+    fn information_decomposition_dispatches_by_kind() {
+        let model = iv_model(0.1);
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        for kind in [
+            InformationKind::IndividualExpectedFimAtEtaZero,
+            InformationKind::ConditionalGaussNewton,
+            InformationKind::PopulationObservedHessian,
+            InformationKind::SubjectScoreOuterProduct,
+        ] {
+            let result =
+                information_decomposition(kind, &model, &population, &policy, 1e-4).unwrap();
+            assert_eq!(result.information.kind, kind);
+            assert_eq!(result.records.len(), population.total_records);
         }
     }
 }

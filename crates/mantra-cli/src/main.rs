@@ -45,6 +45,8 @@ enum Command {
     Information {
         model: PathBuf,
         events: PathBuf,
+        #[arg(long, default_value = "individual_expected_fim_at_eta_zero")]
+        kind: String,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -70,6 +72,11 @@ enum Command {
         #[arg(long)]
         check: bool,
     },
+}
+
+fn parse_information_kind(value: &str) -> Result<information::InformationKind> {
+    serde_json::from_value(json!(value))
+        .with_context(|| format!("unknown information kind '{value}'"))
 }
 
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
@@ -125,14 +132,6 @@ fn contract_schema<T: JsonSchema>(id: &str, title: &str) -> Result<Value> {
             event_record.insert("unevaluatedProperties".into(), Value::Bool(false));
         }
     }
-    if id == geometry::GEOMETRY_REQUEST_SCHEMA {
-        if let Some(properties) = object.get_mut("properties").and_then(Value::as_object_mut) {
-            properties.insert(
-                "information_kind".into(),
-                json!({"const": "individual_expected_fim_at_eta_zero"}),
-            );
-        }
-    }
     if id == geometry::GEOMETRY_REPORT_SCHEMA {
         if let Some(request) = object
             .get_mut("$defs")
@@ -145,10 +144,6 @@ fn contract_schema<T: JsonSchema>(id: &str, title: &str) -> Result<Value> {
             request.insert(
                 "schema_version".into(),
                 json!({"const": geometry::GEOMETRY_REQUEST_SCHEMA}),
-            );
-            request.insert(
-                "information_kind".into(),
-                json!({"const": "individual_expected_fim_at_eta_zero"}),
             );
         }
     }
@@ -248,11 +243,21 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             ),
             (
                 "geometry-request.schema.json",
-                &["validation/geometry/fixtures/oral.geometry-request.json"],
+                &[
+                    "validation/geometry/fixtures/oral.geometry-request.json",
+                    "validation/geometry/fixtures/oral.geometry-request.conditional-gauss-newton.json",
+                    "validation/geometry/fixtures/oral.geometry-request.population-observed-hessian.json",
+                    "validation/geometry/fixtures/oral.geometry-request.subject-score-outer-product.json",
+                ],
             ),
             (
                 "geometry-report.schema.json",
-                &["validation/geometry/reports/oral_geometry_report.json"],
+                &[
+                    "validation/geometry/reports/oral_geometry_report.json",
+                    "validation/geometry/reports/oral_geometry_report.conditional_gauss_newton.json",
+                    "validation/geometry/reports/oral_geometry_report.population_observed_hessian.json",
+                    "validation/geometry/reports/oral_geometry_report.subject_score_outer_product.json",
+                ],
             ),
         ];
         for (schema_name, paths) in cases {
@@ -333,12 +338,21 @@ fn main() -> Result<()> {
         Command::Information {
             model: source,
             events,
+            kind,
             output,
         } => {
             let (package, population) = load(&source, &events)?;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
-            let result = information::expected_fim_eta_zero(&plan, &population, 1e-5)
-                .map_err(anyhow::Error::msg)?;
+            let kind = parse_information_kind(&kind)?;
+            let result = information::information_decomposition(
+                kind,
+                &plan,
+                &population,
+                &model::RuntimePolicy::default(),
+                1e-5,
+            )
+            .map_err(anyhow::Error::msg)?
+            .information;
             write_json(&result, output.as_deref())?;
         }
         Command::Geometry {

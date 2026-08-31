@@ -12,6 +12,7 @@
   "censoring_treatment": "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation",
   "missing_treatment": "excluded with explicit zero contribution",
   "regularization": 0.0,
+  "factorization_status": "spd_cholesky",
   "values": [
     [
       452.7989562154686,

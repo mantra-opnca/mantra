@@ -3,9 +3,8 @@
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{evaluate_population, simulate_subject, Prediction};
 use mantra_information::{
-    expected_fim_eta_zero_decomposition, fixed_log_coordinates, InformationDecomposition,
-    InformationKind, InformationMatrix, RecordInformationContribution,
-    SubjectInformationContribution,
+    fixed_log_coordinates, information_decomposition, InformationDecomposition, InformationKind,
+    InformationMatrix, RecordInformationContribution, SubjectInformationContribution,
 };
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::{Diagnostic, MantraError, Provenance, Result, Status, SubjectId};
@@ -51,12 +50,6 @@ impl GeometryRequest {
             return Err(MantraError::Validation(format!(
                 "unsupported geometry request schema {}",
                 self.schema_version
-            )));
-        }
-        if self.information_kind != InformationKind::IndividualExpectedFimAtEtaZero {
-            return Err(MantraError::Unsupported(format!(
-                "geometry for {:?}",
-                self.information_kind
             )));
         }
         for (name, value) in [
@@ -357,6 +350,17 @@ fn quadratic(matrix: &[Vec<f64>], vector: &[f64]) -> f64 {
 
 fn trace(matrix: &[Vec<f64>]) -> f64 {
     matrix.iter().enumerate().map(|(i, row)| row[i]).sum()
+}
+
+/// Mirrors `InformationKind`'s `#[serde(rename_all = "snake_case")]` mapping so provenance
+/// can report which operator actually produced this report instead of a stale constant.
+fn information_kind_label(kind: InformationKind) -> &'static str {
+    match kind {
+        InformationKind::IndividualExpectedFimAtEtaZero => "individual_expected_fim_at_eta_zero",
+        InformationKind::ConditionalGaussNewton => "conditional_gauss_newton",
+        InformationKind::PopulationObservedHessian => "population_observed_hessian",
+        InformationKind::SubjectScoreOuterProduct => "subject_score_outer_product",
+    }
 }
 
 fn projection(
@@ -669,7 +673,13 @@ pub fn analyze_geometry(
         information,
         subjects,
         records,
-    } = expected_fim_eta_zero_decomposition(&model, population, request.finite_difference_step)?;
+    } = information_decomposition(
+        request.information_kind,
+        &model,
+        population,
+        policy,
+        request.finite_difference_step,
+    )?;
     let (spectral_summary, eigensystem, weak_indices) = spectrum(&information, request)?;
     let total_trace = trace(&information.values);
     let mut diagnostics = Vec::new();
@@ -718,9 +728,18 @@ pub fn analyze_geometry(
             context: Default::default(),
         });
     }
-    if records
-        .iter()
-        .any(|record| record.record_state == "censored")
+    // Only the Fisher-weighted-Jacobian operators (eta=0 expected FIM and conditional
+    // Gauss-Newton) approximate censored records by ignoring LLOQ; the observed-Hessian and
+    // score-OPG operators differentiate the true BLQ/M3 conditional likelihood, so warning
+    // about an "ignored" approximation there would be false.
+    let ignores_censoring_curvature = matches!(
+        request.information_kind,
+        InformationKind::IndividualExpectedFimAtEtaZero | InformationKind::ConditionalGaussNewton
+    );
+    if ignores_censoring_curvature
+        && records
+            .iter()
+            .any(|record| record.record_state == "censored")
     {
         if status == Status::Ok {
             status = Status::Warning;
@@ -815,7 +834,7 @@ pub fn analyze_geometry(
             engine_version: env!("CARGO_PKG_VERSION").into(),
             model_hash: package.semantic_hash()?,
             objective: Some("LaplaceContinuous".into()),
-            information_kind: Some("individual_expected_fim_at_eta_zero".into()),
+            information_kind: Some(information_kind_label(information.kind).into()),
             coordinate_chart: information.chart.clone(),
             deterministic: policy.deterministic,
         },
@@ -860,6 +879,7 @@ mod tests {
             censoring_treatment: "test".into(),
             missing_treatment: "test".into(),
             regularization: 0.0,
+            factorization_status: "test".into(),
             values,
         }
     }
@@ -1000,5 +1020,69 @@ mod tests {
             .diagnostics
             .iter()
             .any(|diagnostic| diagnostic.code == "information_distance_probe_capped"));
+    }
+
+    #[test]
+    fn non_default_information_kind_dispatches_and_declares_itself() {
+        let package: ModelPackage = serde_json::from_str(include_str!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        let loaded = load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        let population = compile_events(&loaded.document.records).unwrap();
+
+        let gauss_newton_request = GeometryRequest {
+            information_kind: InformationKind::ConditionalGaussNewton,
+            ..GeometryRequest::default()
+        };
+        let report = analyze_geometry(
+            &package,
+            &population,
+            &RuntimePolicy::default(),
+            &gauss_newton_request,
+        )
+        .unwrap();
+        assert_eq!(
+            report.information.kind,
+            InformationKind::ConditionalGaussNewton
+        );
+        assert_eq!(
+            report.provenance.information_kind.as_deref(),
+            Some("conditional_gauss_newton")
+        );
+        assert!(report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "censoring_ignored_design_approximation"));
+
+        // The observed-Hessian operator differentiates the true censored likelihood, so the
+        // "LLOQ ignored" diagnostic must not fire even though the fixture has a censored
+        // record (unlike the Fisher-weighted-Jacobian kinds checked above).
+        let hessian_request = GeometryRequest {
+            information_kind: InformationKind::PopulationObservedHessian,
+            ..GeometryRequest::default()
+        };
+        let hessian_report = analyze_geometry(
+            &package,
+            &population,
+            &RuntimePolicy::default(),
+            &hessian_request,
+        )
+        .unwrap();
+        assert_eq!(
+            hessian_report.provenance.information_kind.as_deref(),
+            Some("population_observed_hessian")
+        );
+        assert!(!hessian_report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "censoring_ignored_design_approximation"));
+        assert!(hessian_report
+            .record_contributions
+            .iter()
+            .all(|record| record.treatment.contains("subject granularity")));
     }
 }

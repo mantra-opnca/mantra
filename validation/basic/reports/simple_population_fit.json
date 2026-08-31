@@ -350,22 +350,22 @@
     {
       "parameter": "CL",
       "estimate": 4.140389335264953,
-      "standard_error": 0.2978220501017666,
-      "relative_standard_error_percent": 7.193092870883562,
+      "standard_error": 0.2978220499666663,
+      "relative_standard_error_percent": 7.193092867620576,
       "chart": "observed Hessian in log-positive fixed-effect coordinates; delta method"
     },
     {
       "parameter": "V",
       "estimate": 19.989841372410872,
-      "standard_error": 1.4766691393610876,
-      "relative_standard_error_percent": 7.387097835599253,
+      "standard_error": 1.476669137783865,
+      "relative_standard_error_percent": 7.387097827709132,
       "chart": "observed Hessian in log-positive fixed-effect coordinates; delta method"
     },
     {
       "parameter": "Ka",
       "estimate": 1.203662087412179,
-      "standard_error": 0.1124006062715788,
-      "relative_standard_error_percent": 9.33821937627322,
+      "standard_error": 0.11240060704133557,
+      "relative_standard_error_percent": 9.338219440224455,
       "chart": "observed Hessian in log-positive fixed-effect coordinates; delta method"
     }
   ],

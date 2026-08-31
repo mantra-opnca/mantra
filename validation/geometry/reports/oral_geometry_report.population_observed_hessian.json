@@ -1,0 +1,1231 @@
+{
+  "schema_version": "mantra.geometry-report/v1alpha1",
+  "status": "ok",
+  "diagnostics": [],
+  "provenance": {
+    "engine": "mantra",
+    "engine_version": "0.1.0",
+    "model_hash": "2d670d829da9d7bbe879086d1409308d9c431a676c9ba4e84365fe8e255cccb5",
+    "objective": "LaplaceContinuous",
+    "information_kind": "population_observed_hessian",
+    "coordinate_chart": "log-positive",
+    "deterministic": true
+  },
+  "request": {
+    "schema_version": "mantra.geometry-request/v1alpha1",
+    "information_kind": "population_observed_hessian",
+    "finite_difference_step": 0.0001,
+    "rank_relative_tolerance": 1e-10,
+    "ill_condition_threshold": 100000000.0,
+    "fixed_chart_radius": 0.1,
+    "information_distance": 1.0,
+    "information_scaled_chart_radius_cap": 0.5,
+    "weak_direction_count": 1
+  },
+  "runtime_policy": {
+    "deterministic": true,
+    "eta_tolerance": 0.00001,
+    "eta_max_iterations": 50,
+    "finite_difference_step": 0.0001
+  },
+  "evaluation_coordinates": [
+    {
+      "parameter": "log_CL",
+      "value": 1.3862943611198906
+    },
+    {
+      "parameter": "log_V",
+      "value": 2.995732273553991
+    },
+    {
+      "parameter": "log_Ka",
+      "value": 0.1823215567939546
+    }
+  ],
+  "information": {
+    "kind": "population_observed_hessian",
+    "parameters": [
+      "log_CL",
+      "log_V",
+      "log_Ka"
+    ],
+    "chart": "log-positive",
+    "expectation": "none - observed information at the realized data and current fixed-effect point",
+    "random_effect_treatment": "marginalized via Laplace approximation; conditional mode re-optimized at each perturbed fixed-effect evaluation",
+    "observation_model": "continuous_combined_normal",
+    "censoring_treatment": "BLQ/M3 likelihood contribution included via the declared conditional likelihood; not separately decomposed by record for this operator",
+    "missing_treatment": "excluded from the likelihood; not separately decomposed by record for this operator",
+    "regularization": 0.0,
+    "factorization_status": "spd_cholesky",
+    "values": [
+      [
+        21.26794589329961,
+        -1.6273333236505039,
+        1.1139021705020014
+      ],
+      [
+        -1.6273333236505039,
+        18.989221040044413,
+        -2.9777335486258494
+      ],
+      [
+        1.1139021705020014,
+        -2.9777335486258494,
+        9.322146299339806
+      ]
+    ]
+  },
+  "spectrum": {
+    "symmetry_error": 0.0,
+    "eigenvalues": [
+      22.571771773278623,
+      18.560533468115658,
+      8.447007991289546
+    ],
+    "directions": [
+      {
+        "index": 0,
+        "eigenvalue": 22.571771773278623,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": 0.8254047517667094,
+            "squared_loading": 0.6812930042390631
+          },
+          {
+            "parameter": "log_V",
+            "loading": -0.5319819383251543,
+            "squared_loading": 0.2830047827041883
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": 0.18895029255533977,
+            "squared_loading": 0.035702213056748484
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "eigenvalue": 18.560533468115658,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": 0.5623112204608676,
+            "squared_loading": 0.3161939086561904
+          },
+          {
+            "parameter": "log_V",
+            "loading": 0.8044483077442087,
+            "squared_loading": 0.6471370798325211
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": -0.19149154422921263,
+            "squared_loading": 0.0366690115112885
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "eigenvalue": 8.447007991289546,
+        "loadings": [
+          {
+            "parameter": "log_CL",
+            "loading": -0.05013070022198266,
+            "squared_loading": 0.0025130871047462926
+          },
+          {
+            "parameter": "log_V",
+            "loading": 0.26430690014316827,
+            "squared_loading": 0.06985813746329073
+          },
+          {
+            "parameter": "log_Ka",
+            "loading": 0.9631348687655135,
+            "squared_loading": 0.9276287754319629
+          }
+        ]
+      }
+    ],
+    "numerical_rank": 3,
+    "entropy_effective_rank": 2.7942957291163943,
+    "resolved_condition_number": 2.6721617638522854,
+    "full_condition_number": 2.6721617638522854,
+    "relative_eigenvalue_tolerance": 1e-10,
+    "absolute_eigenvalue_tolerance": 2.2571771773278626e-9
+  },
+  "subject_contributions": [
+    {
+      "subject": "subject-1",
+      "values": [
+        [
+          10.7174906727181,
+          -0.9159294656058137,
+          0.526466847894369
+        ],
+        [
+          -0.9159294656058137,
+          9.621052043939926,
+          -1.5356857341330965
+        ],
+        [
+          0.526466847894369,
+          -1.5356857341330965,
+          4.501609129903272
+        ]
+      ],
+      "trace": 24.840151846561298,
+      "trace_fraction": 0.5010184737731723,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 8.447007991289546,
+          "projected_information": 4.066440331087984,
+          "fraction_of_direction_information": 0.4814060002407064
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "values": [
+        [
+          10.550455220581512,
+          -0.7114038580446902,
+          0.5874353226076323
+        ],
+        [
+          -0.7114038580446902,
+          9.368168996104487,
+          -1.4420478144927529
+        ],
+        [
+          0.5874353226076323,
+          -1.4420478144927529,
+          4.820537169436534
+        ]
+      ],
+      "trace": 24.739161386122532,
+      "trace_fraction": 0.4989815262268277,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 8.447007991289546,
+          "projected_information": 4.380567660201556,
+          "fraction_of_direction_information": 0.5185939997592929
+        }
+      ]
+    }
+  ],
+  "record_contributions": [
+    {
+      "subject": "subject-1",
+      "source_row": 0,
+      "time": 0.0,
+      "record_state": "oral_dose",
+      "included": false,
+      "treatment": "observed-Hessian decomposition stops at subject granularity; record-level attribution is not defined for a profiled second derivative",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 8.447007991289546,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": 0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 1,
+      "time": 0.5,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "observed-Hessian decomposition stops at subject granularity; record-level attribution is not defined for a profiled second derivative",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 8.447007991289546,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": 0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 2,
+      "time": 1.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "observed-Hessian decomposition stops at subject granularity; record-level attribution is not defined for a profiled second derivative",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 8.447007991289546,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": 0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 3,
+      "time": 2.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "observed-Hessian decomposition stops at subject granularity; record-level attribution is not defined for a profiled second derivative",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 8.447007991289546,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": 0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 4,
+      "time": 4.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "observed-Hessian decomposition stops at subject granularity; record-level attribution is not defined for a profiled second derivative",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 8.447007991289546,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": 0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 5,
+      "time": 8.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "observed-Hessian decomposition stops at subject granularity; record-level attribution is not defined for a profiled second derivative",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 8.447007991289546,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": 0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-1",
+      "source_row": 6,
+      "time": 24.0,
+      "record_state": "censored",
+      "included": true,
+      "treatment": "observed-Hessian decomposition stops at subject granularity; record-level attribution is not defined for a profiled second derivative",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 8.447007991289546,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": 0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 7,
+      "time": 0.0,
+      "record_state": "oral_dose",
+      "included": false,
+      "treatment": "observed-Hessian decomposition stops at subject granularity; record-level attribution is not defined for a profiled second derivative",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 8.447007991289546,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": 0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 8,
+      "time": 0.5,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "observed-Hessian decomposition stops at subject granularity; record-level attribution is not defined for a profiled second derivative",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 8.447007991289546,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": 0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 9,
+      "time": 1.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "observed-Hessian decomposition stops at subject granularity; record-level attribution is not defined for a profiled second derivative",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 8.447007991289546,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": 0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 10,
+      "time": 2.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "observed-Hessian decomposition stops at subject granularity; record-level attribution is not defined for a profiled second derivative",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 8.447007991289546,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": 0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 11,
+      "time": 4.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "observed-Hessian decomposition stops at subject granularity; record-level attribution is not defined for a profiled second derivative",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 8.447007991289546,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": 0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 12,
+      "time": 8.0,
+      "record_state": "observed",
+      "included": true,
+      "treatment": "observed-Hessian decomposition stops at subject granularity; record-level attribution is not defined for a profiled second derivative",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 8.447007991289546,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": 0.0
+        }
+      ]
+    },
+    {
+      "subject": "subject-2",
+      "source_row": 13,
+      "time": 24.0,
+      "record_state": "missing",
+      "included": false,
+      "treatment": "observed-Hessian decomposition stops at subject granularity; record-level attribution is not defined for a profiled second derivative",
+      "values": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "trace": 0.0,
+      "trace_fraction": 0.0,
+      "weak_direction_projections": [
+        {
+          "direction_index": 2,
+          "eigenvalue": 8.447007991289546,
+          "projected_information": 0.0,
+          "fraction_of_direction_information": 0.0
+        }
+      ]
+    }
+  ],
+  "weak_direction_probes": [
+    {
+      "direction_index": 2,
+      "eigenvalue": 8.447007991289546,
+      "scaling": "fixed_chart_radius",
+      "requested_distance": 0.1,
+      "chart_radius": 0.1,
+      "achieved_information_distance": 0.29063736840416005,
+      "capped": false,
+      "branches": [
+        {
+          "sign": -1,
+          "status": "ok",
+          "chart_delta": [
+            0.005013070022198266,
+            -0.02643069001431683,
+            -0.09631348687655135
+          ],
+          "parameter_values": [
+            {
+              "parameter": "CL",
+              "value": 4.020102625924798
+            },
+            {
+              "parameter": "V",
+              "value": 19.478310871373733
+            },
+            {
+              "parameter": "Ka",
+              "value": 1.0898151229876698
+            }
+          ],
+          "population_objective": 2.4309837272232193,
+          "objective_change": 0.04600584551516951,
+          "predictions": [
+            {
+              "subject": "subject-1",
+              "source_row": 1,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.039684163758244,
+              "prediction_change": -0.09647052789335442
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 2,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.0224999861302035,
+              "prediction_change": -0.08271926086447445
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 3,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.475256838764971,
+              "prediction_change": -0.0023557177123887385
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 4,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.6929520731169503,
+              "prediction_change": 0.04635677070774147
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 5,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.2139284640506187,
+              "prediction_change": 0.002955728501631727
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 6,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.044712413214301125,
+              "prediction_change": -0.004666069077954922
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 8,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.039684163758244,
+              "prediction_change": -0.09647052789335442
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 9,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.0224999861302035,
+              "prediction_change": -0.08271926086447445
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 10,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.475256838764971,
+              "prediction_change": -0.0023557177123887385
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 11,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.6929520731169503,
+              "prediction_change": 0.04635677070774147
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 12,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.2139284640506187,
+              "prediction_change": 0.002955728501631727
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 13,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.044712413214301125,
+              "prediction_change": -0.004666069077954922
+            }
+          ],
+          "error": null
+        },
+        {
+          "sign": 1,
+          "status": "ok",
+          "chart_delta": [
+            -0.005013070022198266,
+            0.02643069001431683,
+            0.09631348687655135
+          ],
+          "parameter_values": [
+            {
+              "parameter": "CL",
+              "value": 3.9799978977699126
+            },
+            {
+              "parameter": "V",
+              "value": 20.535661569497755
+            },
+            {
+              "parameter": "Ka",
+              "value": 1.3213250299301382
+            }
+          ],
+          "population_objective": 2.424684079779942,
+          "objective_change": 0.03970619807189202,
+          "predictions": [
+            {
+              "subject": "subject-1",
+              "source_row": 1,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.23204740884432,
+              "prediction_change": 0.0958927171927213
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 2,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.1787740377179357,
+              "prediction_change": 0.07355479072325766
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 3,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.466760593982263,
+              "prediction_change": -0.010851962495096679
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 4,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.5995290460409155,
+              "prediction_change": -0.04706625636829331
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 5,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.2104977669661108,
+              "prediction_change": -0.0004749685828762118
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 6,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.054487016115029,
+              "prediction_change": 0.005108533822772952
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 8,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.23204740884432,
+              "prediction_change": 0.0958927171927213
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 9,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.1787740377179357,
+              "prediction_change": 0.07355479072325766
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 10,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.466760593982263,
+              "prediction_change": -0.010851962495096679
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 11,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.5995290460409155,
+              "prediction_change": -0.04706625636829331
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 12,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.2104977669661108,
+              "prediction_change": -0.0004749685828762118
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 13,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.054487016115029,
+              "prediction_change": 0.005108533822772952
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "direction_index": 2,
+      "eigenvalue": 8.447007991289546,
+      "scaling": "unit_information_distance",
+      "requested_distance": 1.0,
+      "chart_radius": 0.3440713785329218,
+      "achieved_information_distance": 1.0,
+      "capped": false,
+      "branches": [
+        {
+          "sign": -1,
+          "status": "ok",
+          "chart_delta": [
+            0.017248539132198225,
+            -0.09094043948802322,
+            -0.33138714200927494
+          ],
+          "parameter_values": [
+            {
+              "parameter": "CL",
+              "value": 4.0695926166358865
+            },
+            {
+              "parameter": "V",
+              "value": 18.261441846420947
+            },
+            {
+              "parameter": "Ka",
+              "value": 0.8615126105559893
+            }
+          ],
+          "population_objective": 2.8944209796508327,
+          "objective_change": 0.5094430979427829,
+          "predictions": [
+            {
+              "subject": "subject-1",
+              "source_row": 1,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 1.8063707924652845,
+              "prediction_change": -0.329783899186314
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 2,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 2.7900752315558646,
+              "prediction_change": -0.31514401543881343
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 3,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.4115813259093124,
+              "prediction_change": -0.0660312305680475
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 4,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.7937404770427814,
+              "prediction_change": 0.14714517463357257
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 5,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.2346929911764346,
+              "prediction_change": 0.023720255627447617
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 6,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.03512838735970506,
+              "prediction_change": -0.014250094932550986
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 8,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 1.8063707924652845,
+              "prediction_change": -0.329783899186314
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 9,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 2.7900752315558646,
+              "prediction_change": -0.31514401543881343
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 10,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.4115813259093124,
+              "prediction_change": -0.0660312305680475
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 11,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.7937404770427814,
+              "prediction_change": 0.14714517463357257
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 12,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.2346929911764346,
+              "prediction_change": 0.023720255627447617
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 13,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.03512838735970506,
+              "prediction_change": -0.014250094932550986
+            }
+          ],
+          "error": null
+        },
+        {
+          "sign": 1,
+          "status": "ok",
+          "chart_delta": [
+            -0.017248539132198225,
+            0.09094043948802322,
+            0.33138714200927494
+          ],
+          "parameter_values": [
+            {
+              "parameter": "CL",
+              "value": 3.9315974612776694
+            },
+            {
+              "parameter": "V",
+              "value": 21.90407544836859
+            },
+            {
+              "parameter": "Ka",
+              "value": 1.6714787251583882
+            }
+          ],
+          "population_objective": 2.887417918528067,
+          "objective_change": 0.5024400368200173,
+          "predictions": [
+            {
+              "subject": "subject-1",
+              "source_row": 1,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.4581218508665685,
+              "prediction_change": 0.32196715921497
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 2,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.3128534603688875,
+              "prediction_change": 0.2076342133742095
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 3,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.3912484263414098,
+              "prediction_change": -0.08636413013595012
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 4,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.488221366729264,
+              "prediction_change": -0.15837393567994473
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 5,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.2167191044331598,
+              "prediction_change": 0.005746368884172792
+            },
+            {
+              "subject": "subject-1",
+              "source_row": 6,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.06885854111245159,
+              "prediction_change": 0.019480058820195538
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 8,
+              "time": 0.5,
+              "baseline_prediction": 2.1361546916515985,
+              "perturbed_prediction": 2.4581218508665685,
+              "prediction_change": 0.32196715921497
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 9,
+              "time": 1.0,
+              "baseline_prediction": 3.105219246994678,
+              "perturbed_prediction": 3.3128534603688875,
+              "prediction_change": 0.2076342133742095
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 10,
+              "time": 2.0,
+              "baseline_prediction": 3.47761255647736,
+              "perturbed_prediction": 3.3912484263414098,
+              "prediction_change": -0.08636413013595012
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 11,
+              "time": 4.0,
+              "baseline_prediction": 2.646595302409209,
+              "perturbed_prediction": 2.488221366729264,
+              "prediction_change": -0.15837393567994473
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 12,
+              "time": 8.0,
+              "baseline_prediction": 1.210972735548987,
+              "perturbed_prediction": 1.2167191044331598,
+              "prediction_change": 0.005746368884172792
+            },
+            {
+              "subject": "subject-2",
+              "source_row": 13,
+              "time": 24.0,
+              "baseline_prediction": 0.04937848229225605,
+              "perturbed_prediction": 0.06885854111245159,
+              "prediction_change": 0.019480058820195538
+            }
+          ],
+          "error": null
+        }
+      ]
+    }
+  ]
+}

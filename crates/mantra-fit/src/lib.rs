@@ -2,7 +2,9 @@
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{evaluate_population, solve_cholesky, PopulationEvaluation};
-use mantra_information::{expected_fim_eta_zero, fixed_log_coordinates};
+use mantra_information::{
+    expected_fim_eta_zero, fixed_log_coordinates, population_observed_hessian_decomposition,
+};
 use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy, ScientificModel};
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
@@ -92,57 +94,18 @@ fn gradient(
     Ok(gradient)
 }
 
-fn observed_hessian(
-    model: &ExecutableModelPlan,
-    population: &SegmentedPopulation,
-    policy: &RuntimePolicy,
-    step: f64,
-) -> Result<Vec<Vec<f64>>> {
-    let coordinates = fixed_log_coordinates(model);
-    let n = coordinates.len();
-    let center = objective(model, population, policy)?;
-    let mut hessian = vec![vec![0.0; n]; n];
-    for i in 0..n {
-        let mut plus = coordinates.clone();
-        let mut minus = coordinates.clone();
-        plus[i] += step;
-        minus[i] -= step;
-        hessian[i][i] = (objective(&update_model(model, &plus)?, population, policy)?
-            - 2.0 * center
-            + objective(&update_model(model, &minus)?, population, policy)?)
-            / step.powi(2);
-        for j in 0..i {
-            let mut pp = coordinates.clone();
-            let mut pm = coordinates.clone();
-            let mut mp = coordinates.clone();
-            let mut mm = coordinates.clone();
-            pp[i] += step;
-            pp[j] += step;
-            pm[i] += step;
-            pm[j] -= step;
-            mp[i] -= step;
-            mp[j] += step;
-            mm[i] -= step;
-            mm[j] -= step;
-            let value = (objective(&update_model(model, &pp)?, population, policy)?
-                - objective(&update_model(model, &pm)?, population, policy)?
-                - objective(&update_model(model, &mp)?, population, policy)?
-                + objective(&update_model(model, &mm)?, population, policy)?)
-                / (4.0 * step.powi(2));
-            hessian[i][j] = value;
-            hessian[j][i] = value;
-        }
-    }
-    Ok(hessian)
-}
-
 fn observed_uncertainty(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     step: f64,
 ) -> Result<Vec<ParameterUncertainty>> {
-    let hessian = observed_hessian(model, population, policy, step)?;
+    // The observed Hessian is the typed `PopulationObservedHessian` information operator;
+    // fitting and information analysis share this one algorithm rather than each keeping
+    // their own finite-difference implementation.
+    let hessian = population_observed_hessian_decomposition(model, population, policy, step)?
+        .information
+        .values;
     let lower = cholesky(&hessian).map_err(|_| {
         MantraError::Numerical("observed fixed-effect Hessian is not positive definite".into())
     })?;

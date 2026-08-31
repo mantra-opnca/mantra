@@ -20,3 +20,29 @@ The fixture contains one censored record. Its sampling time is retained under th
 explicit uncensored continuous-outcome design approximation, its LLOQ is ignored,
 and the report status is therefore `warning`. This is not an LLOQ-aware expected
 information calculation.
+
+## The other three declared operators
+
+Three more `oral.geometry-request.*.json` fixtures run the same oral model and
+event fixture through the remaining `InformationKind` variants, each producing
+its own `oral_geometry_report.*.json` with distinct `expectation` and
+`random_effect_treatment` declarations (AGENTS.md invariant 1 — no report ever
+just says "the FIM"):
+
+- `conditional-gauss-newton`: the same Fisher-weighted-Jacobian construction as
+  the eta=0 kind, but at each subject's own conditional mode. Also emits the
+  `censoring_ignored_design_approximation` diagnostic, since it shares the
+  eta=0 kind's Fisher-weight approximation to the censored likelihood.
+- `population-observed-hessian`: the finite-difference Hessian of the
+  population `LaplaceContinuous` objective. Unlike the two weighted-Jacobian
+  kinds, it differentiates the *true* censored (BLQ/M3) likelihood, so the
+  censoring diagnostic correctly does not fire for it, and its status is `ok`.
+- `subject-score-outer-product`: the outer-product-of-gradients (OPG/sandwich)
+  estimator, Σ_subject score·scoreᵀ. The fixture population has only two
+  subjects against three fixed effects, so this operator is necessarily at
+  most rank 2 — the checked-in report shows exactly two positive eigenvalues
+  and a numerically-zero third, `factorization_status` correctly reports
+  `not_positive_definite`, and the `information_rank_deficient` diagnostic
+  fires. This is not a bug: it is the OPG estimator behaving exactly as it
+  must whenever there are fewer subjects than fixed effects, and is shipped
+  here as evidence rather than smoothed over.
