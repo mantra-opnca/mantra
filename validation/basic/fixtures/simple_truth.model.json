@@ -1,0 +1,52 @@
+{
+  "schema_version": "mantra.model-package/v1alpha1",
+  "scientific_model": {
+    "id": "simple-population-truth",
+    "route": "oral_first_order",
+    "parameters": {
+      "cl": 4.0,
+      "v": 20.0,
+      "ka": 1.2,
+      "omega": [
+        [
+          0.04,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.04,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.06
+        ]
+      ],
+      "residual": {
+        "kind": "combined",
+        "sigma_add": 0.03,
+        "sigma_prop": 0.06
+      }
+    },
+    "amount_unit": {
+      "symbol": "mg"
+    },
+    "time_unit": {
+      "symbol": "h"
+    },
+    "concentration_unit": {
+      "symbol": "mg/L"
+    }
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.one_compartment",
+    "route.oral_first_order",
+    "iiv.lognormal"
+  ],
+  "extensions": {
+    "validation_role": "simple-population-truth"
+  }
+}

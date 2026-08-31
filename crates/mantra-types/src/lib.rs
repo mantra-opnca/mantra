@@ -1,0 +1,76 @@
+//! Engine-independent identifiers, statuses, and provenance.
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use thiserror::Error;
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct SubjectId(pub String);
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct SemanticId(pub String);
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Unit {
+    pub symbol: String,
+}
+
+impl Unit {
+    pub fn new(symbol: impl Into<String>) -> Result<Self> {
+        let symbol = symbol.into();
+        if symbol.trim().is_empty() {
+            return Err(MantraError::Validation(
+                "unit symbol cannot be empty".into(),
+            ));
+        }
+        Ok(Self { symbol })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Status {
+    Ok,
+    Warning,
+    Failed,
+    Unsupported,
+    NotIdentifiable,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Diagnostic {
+    pub code: String,
+    pub status: Status,
+    pub message: String,
+    #[serde(default)]
+    pub context: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Provenance {
+    pub engine: String,
+    pub engine_version: String,
+    pub model_hash: String,
+    pub objective: Option<String>,
+    pub information_kind: Option<String>,
+    pub coordinate_chart: String,
+    pub deterministic: bool,
+}
+
+#[derive(Debug, Error)]
+pub enum MantraError {
+    #[error("validation error: {0}")]
+    Validation(String),
+    #[error("unsupported feature: {0}")]
+    Unsupported(String),
+    #[error("numerical failure: {0}")]
+    Numerical(String),
+    #[error("serialization failure: {0}")]
+    Serialization(String),
+    #[error("I/O failure: {0}")]
+    Io(String),
+}
+
+pub type Result<T> = std::result::Result<T, MantraError>;

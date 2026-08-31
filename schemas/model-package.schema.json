@@ -1,0 +1,27 @@
+{
+  "$id": "mantra.model-package/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "capability_requirements": {
+      "type": "array"
+    },
+    "data_bindings": {
+      "type": "array"
+    },
+    "extensions": {
+      "type": "object"
+    },
+    "schema_version": {
+      "const": "mantra.model-package/v1alpha1"
+    },
+    "scientific_model": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "scientific_model"
+  ],
+  "title": "MANTRA model package",
+  "type": "object"
+}

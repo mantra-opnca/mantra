@@ -1,0 +1,30 @@
+import json
+from pathlib import Path
+
+from mantra_pharmpy import export_envelope, import_envelope
+
+
+def test_bounded_package_round_trip_is_accepted():
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    envelope = export_envelope(package)
+    rebuilt, certificate = import_envelope(envelope)
+    assert rebuilt == package
+    assert certificate["accepted"] is True
+    assert envelope["execution_evidence"] == "semantic_round_trip_only"
+
+
+def test_unsupported_route_stops_translation(monkeypatch):
+    package = {
+        "schema_version": "mantra.model-package/v1alpha1",
+        "scientific_model": {
+            "route": "two_compartment_magic",
+            "parameters": {"residual": {"kind": "additive"}},
+        },
+    }
+    try:
+        export_envelope(package)
+    except ValueError as error:
+        assert "unsupported" in str(error)
+    else:
+        raise AssertionError("unsupported translation was silently accepted")

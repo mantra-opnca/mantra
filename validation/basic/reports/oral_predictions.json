@@ -1,0 +1,98 @@
+[
+  {
+    "subject": "subject-1",
+    "time": 0.5,
+    "source_row": 1,
+    "prediction": 2.1361546916515985,
+    "observation": 1.86,
+    "lloq": null
+  },
+  {
+    "subject": "subject-1",
+    "time": 1.0,
+    "source_row": 2,
+    "prediction": 3.105219246994678,
+    "observation": 2.75,
+    "lloq": null
+  },
+  {
+    "subject": "subject-1",
+    "time": 2.0,
+    "source_row": 3,
+    "prediction": 3.47761255647736,
+    "observation": 3.14,
+    "lloq": null
+  },
+  {
+    "subject": "subject-1",
+    "time": 4.0,
+    "source_row": 4,
+    "prediction": 2.646595302409209,
+    "observation": 2.48,
+    "lloq": null
+  },
+  {
+    "subject": "subject-1",
+    "time": 8.0,
+    "source_row": 5,
+    "prediction": 1.210972735548987,
+    "observation": 1.17,
+    "lloq": null
+  },
+  {
+    "subject": "subject-1",
+    "time": 24.0,
+    "source_row": 6,
+    "prediction": 0.04937848229225605,
+    "observation": null,
+    "lloq": 0.1
+  },
+  {
+    "subject": "subject-2",
+    "time": 0.5,
+    "source_row": 8,
+    "prediction": 2.1361546916515985,
+    "observation": 2.1,
+    "lloq": null
+  },
+  {
+    "subject": "subject-2",
+    "time": 1.0,
+    "source_row": 9,
+    "prediction": 3.105219246994678,
+    "observation": 3.05,
+    "lloq": null
+  },
+  {
+    "subject": "subject-2",
+    "time": 2.0,
+    "source_row": 10,
+    "prediction": 3.47761255647736,
+    "observation": 3.31,
+    "lloq": null
+  },
+  {
+    "subject": "subject-2",
+    "time": 4.0,
+    "source_row": 11,
+    "prediction": 2.646595302409209,
+    "observation": 2.61,
+    "lloq": null
+  },
+  {
+    "subject": "subject-2",
+    "time": 8.0,
+    "source_row": 12,
+    "prediction": 1.210972735548987,
+    "observation": 1.21,
+    "lloq": null
+  },
+  {
+    "subject": "subject-2",
+    "time": 24.0,
+    "source_row": 13,
+    "prediction": 0.04937848229225605,
+    "observation": null,
+    "lloq": null
+  }
+]

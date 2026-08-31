@@ -1,0 +1,95 @@
+"""MANTRA/PharmPy transport envelope.
+
+The v0.1 adapter transports the exact bounded semantic subset into an inspectable
+envelope and validates that PharmPy is available. It does not claim that an external
+estimator executed the model; that evidence class remains a later release gate.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+from typing import Any
+
+SCHEMA = "mantra.pharmpy-envelope/v1alpha1"
+MODEL_SCHEMA = "mantra.model-package/v1alpha1"
+SUPPORTED_ROUTES = {"iv_bolus", "infusion", "oral_first_order"}
+SUPPORTED_ERRORS = {"additive", "proportional", "combined", "log_normal"}
+
+
+def canonical_hash(value: dict[str, Any]) -> str:
+    encoded = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _entries(package: dict[str, Any]) -> list[dict[str, str]]:
+    model = package["scientific_model"]
+    route = model["route"]
+    error = model["parameters"]["residual"]["kind"]
+    entries = [
+        {
+            "construct": "one_compartment_linear_pk",
+            "class": "exact",
+            "explanation": "bounded MANTRA/PharmPy structural subset",
+        },
+        {
+            "construct": f"route.{route}",
+            "class": "exact" if route in SUPPORTED_ROUTES else "unsupported",
+            "explanation": "route capability negotiation",
+        },
+        {
+            "construct": f"residual.{error}",
+            "class": "exact" if error in SUPPORTED_ERRORS else "unsupported",
+            "explanation": "continuous residual capability negotiation",
+        },
+        {
+            "construct": "iiv.lognormal_dense_omega",
+            "class": "equivalent_rewrite",
+            "explanation": "MANTRA dense Omega maps to PharmPy joint-normal random variables",
+        },
+    ]
+    return entries
+
+
+def export_envelope(package: dict[str, Any]) -> dict[str, Any]:
+    if package.get("schema_version") != MODEL_SCHEMA:
+        raise ValueError("unsupported MANTRA model-package schema")
+    entries = _entries(package)
+    if any(entry["class"] == "unsupported" for entry in entries):
+        raise ValueError("model contains unsupported PharmPy adapter constructs")
+    try:
+        import pharmpy  # type: ignore
+
+        version = pharmpy.__version__
+    except ImportError as error:  # pragma: no cover - environment diagnostic
+        raise RuntimeError("PharmPy Core 2.2.0 is required for adapter execution") from error
+    source_hash = canonical_hash(package)
+    return {
+        "schema_version": SCHEMA,
+        "adapter": "mantra-pharmpy",
+        "adapter_version": "0.1.0",
+        "pharmpy_version": version,
+        "source_hash": source_hash,
+        "translation": entries,
+        "scientific_model": copy.deepcopy(package),
+        "execution_evidence": "semantic_round_trip_only",
+    }
+
+
+def import_envelope(envelope: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    if envelope.get("schema_version") != SCHEMA:
+        raise ValueError("unsupported PharmPy envelope schema")
+    package = copy.deepcopy(envelope["scientific_model"])
+    destination_hash = canonical_hash(package)
+    certificate = {
+        "adapter": envelope["adapter"],
+        "adapter_version": envelope["adapter_version"],
+        "source_hash": envelope["source_hash"],
+        "destination_hash": destination_hash,
+        "entries": envelope["translation"],
+        "lossy_approved": False,
+        "accepted": envelope["source_hash"] == destination_hash
+        and all(entry["class"] in {"exact", "equivalent_rewrite"} for entry in envelope["translation"]),
+    }
+    return package, certificate

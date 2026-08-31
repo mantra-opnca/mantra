@@ -1,0 +1,15 @@
+{
+  "$id": "mantra.events/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "required": [
+      "subject",
+      "time",
+      "source_row",
+      "kind"
+    ],
+    "type": "object"
+  },
+  "title": "MANTRA canonical event records",
+  "type": "array"
+}

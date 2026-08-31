@@ -1,0 +1,12 @@
+/target/
+/.cache/
+/.DS_Store
+**/*.so
+**/*.o
+**/src/rust/target/
+**/_site/
+**/.venv/
+**/__pycache__/
+*.pyc
+run/
+Rplots.pdf

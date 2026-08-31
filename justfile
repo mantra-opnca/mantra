@@ -1,0 +1,20 @@
+set shell := ["zsh", "-cu"]
+
+fmt:
+    cargo fmt --all
+
+check:
+    cargo fmt --all -- --check
+    cargo clippy --workspace --all-targets -- -D warnings
+    cargo test --workspace
+
+schemas:
+    cargo run -p mantra-cli -- schema
+
+validation:
+    python3 validation/scripts/generate_simple_population.py .
+    cargo run -q -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output validation/basic/reports/oral_predictions.json
+    cargo run -q -p mantra-cli -- evaluate-population fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output validation/basic/reports/oral_laplace_objective.json
+    cargo run -q -p mantra-cli -- information fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output validation/basic/reports/oral_expected_information.json
+    cargo run -q -p mantra-cli -- fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 100 --output validation/basic/reports/simple_population_fit.json
+    python3 validation/scripts/plot_simple_diagnostics.py .

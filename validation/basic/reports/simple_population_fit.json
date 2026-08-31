@@ -1,0 +1,893 @@
+{
+  "optimizer": "damped_natural_gradient",
+  "metric": "individual_expected_fim_at_eta_zero + diagonal ridge; fixed-effect block only",
+  "model": {
+    "id": "simple-population-initial",
+    "route": "oral_first_order",
+    "parameters": {
+      "cl": 4.140389335264953,
+      "v": 19.989841372410872,
+      "ka": 1.203662087412179,
+      "omega": [
+        [
+          0.04,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.04,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.06
+        ]
+      ],
+      "residual": {
+        "kind": "combined",
+        "sigma_add": 0.03,
+        "sigma_prop": 0.06
+      }
+    },
+    "amount_unit": {
+      "symbol": "mg"
+    },
+    "time_unit": {
+      "symbol": "h"
+    },
+    "concentration_unit": {
+      "symbol": "mg/L"
+    }
+  },
+  "objective": -43.71796810126592,
+  "converged": true,
+  "iterations": [
+    {
+      "iteration": 0,
+      "objective": -42.87758558556655,
+      "gradient_norm": 17.064034745277937,
+      "step": 1.0
+    },
+    {
+      "iteration": 1,
+      "objective": -43.1123384444569,
+      "gradient_norm": 15.18147109974114,
+      "step": 1.0
+    },
+    {
+      "iteration": 2,
+      "objective": -43.26496395725963,
+      "gradient_norm": 13.806892293534952,
+      "step": 1.0
+    },
+    {
+      "iteration": 3,
+      "objective": -43.36622061155632,
+      "gradient_norm": 12.798509578802927,
+      "step": 1.0
+    },
+    {
+      "iteration": 4,
+      "objective": -43.43492431126014,
+      "gradient_norm": 12.050249676671077,
+      "step": 1.0
+    },
+    {
+      "iteration": 5,
+      "objective": -43.482772911649334,
+      "gradient_norm": 11.484227330719396,
+      "step": 1.0
+    },
+    {
+      "iteration": 6,
+      "objective": -43.51712984162003,
+      "gradient_norm": 11.044449083324968,
+      "step": 1.0
+    },
+    {
+      "iteration": 7,
+      "objective": -43.54267404025438,
+      "gradient_norm": 10.6915132063157,
+      "step": 1.0
+    },
+    {
+      "iteration": 8,
+      "objective": -43.56240069950459,
+      "gradient_norm": 10.398070648753643,
+      "step": 1.0
+    },
+    {
+      "iteration": 9,
+      "objective": -43.57823882535939,
+      "gradient_norm": 10.1455983421759,
+      "step": 1.0
+    },
+    {
+      "iteration": 10,
+      "objective": -43.59143812950052,
+      "gradient_norm": 9.921674162083352,
+      "step": 1.0
+    },
+    {
+      "iteration": 11,
+      "objective": -43.60281199862743,
+      "gradient_norm": 9.717412427587666,
+      "step": 1.0
+    },
+    {
+      "iteration": 12,
+      "objective": -43.612892493170804,
+      "gradient_norm": 9.527722214419427,
+      "step": 1.0
+    },
+    {
+      "iteration": 13,
+      "objective": -43.62202994155374,
+      "gradient_norm": 9.348506066817077,
+      "step": 1.0
+    },
+    {
+      "iteration": 14,
+      "objective": -43.630456532324615,
+      "gradient_norm": 9.177302736574807,
+      "step": 1.0
+    },
+    {
+      "iteration": 15,
+      "objective": -43.638327561210204,
+      "gradient_norm": 9.012395669976483,
+      "step": 1.0
+    },
+    {
+      "iteration": 16,
+      "objective": -43.64574791999802,
+      "gradient_norm": 8.852841383098248,
+      "step": 1.0
+    },
+    {
+      "iteration": 17,
+      "objective": -43.65278977051671,
+      "gradient_norm": 8.697561369570563,
+      "step": 1.0
+    },
+    {
+      "iteration": 18,
+      "objective": -43.6595034248153,
+      "gradient_norm": 8.546295312106794,
+      "step": 1.0
+    },
+    {
+      "iteration": 19,
+      "objective": -43.665925111705825,
+      "gradient_norm": 8.398543552579358,
+      "step": 1.0
+    },
+    {
+      "iteration": 20,
+      "objective": -43.672081563106254,
+      "gradient_norm": 8.254104878005053,
+      "step": 1.0
+    },
+    {
+      "iteration": 21,
+      "objective": -43.67799316239871,
+      "gradient_norm": 8.11274871169271,
+      "step": 1.0
+    },
+    {
+      "iteration": 22,
+      "objective": -43.68367599748887,
+      "gradient_norm": 7.974273936322648,
+      "step": 1.0
+    },
+    {
+      "iteration": 23,
+      "objective": -43.689143313620555,
+      "gradient_norm": 7.83866720313398,
+      "step": 1.0
+    },
+    {
+      "iteration": 24,
+      "objective": -43.69440633081307,
+      "gradient_norm": 7.705756420710261,
+      "step": 1.0
+    },
+    {
+      "iteration": 25,
+      "objective": -43.699474844903506,
+      "gradient_norm": 7.575426107544091,
+      "step": 1.0
+    },
+    {
+      "iteration": 26,
+      "objective": -43.7043575470459,
+      "gradient_norm": 7.447747847030516,
+      "step": 1.0
+    },
+    {
+      "iteration": 27,
+      "objective": -43.70906249347958,
+      "gradient_norm": 7.322547633589377,
+      "step": 1.0
+    },
+    {
+      "iteration": 28,
+      "objective": -43.71359703402261,
+      "gradient_norm": 7.19973226260237,
+      "step": 1.0
+    }
+  ],
+  "uncertainty": [
+    {
+      "parameter": "CL",
+      "estimate": 4.140389335264953,
+      "standard_error": 0.2978220501017666,
+      "relative_standard_error_percent": 7.193092870883562,
+      "chart": "observed Hessian in log-positive fixed-effect coordinates; delta method"
+    },
+    {
+      "parameter": "V",
+      "estimate": 19.989841372410872,
+      "standard_error": 1.4766691393610876,
+      "relative_standard_error_percent": 7.387097835599253,
+      "chart": "observed Hessian in log-positive fixed-effect coordinates; delta method"
+    },
+    {
+      "parameter": "Ka",
+      "estimate": 1.203662087412179,
+      "standard_error": 0.1124006062715788,
+      "relative_standard_error_percent": 9.33821937627322,
+      "chart": "observed Hessian in log-positive fixed-effect coordinates; delta method"
+    }
+  ],
+  "uncertainty_status": "available",
+  "population_evaluation": {
+    "objective_name": "LaplaceContinuous",
+    "objective": -43.71796810126592,
+    "subjects": [
+      {
+        "subject": "simple-01",
+        "eta": [
+          -0.2709002898993767,
+          0.12842418874794953,
+          -0.08751368509778161
+        ],
+        "conditional_nll": -11.299224794672032,
+        "laplace_nll": -4.491336471380734,
+        "hessian_log_determinant": 19.129407845810633,
+        "iterations": 30,
+        "converged": true,
+        "gradient_norm": 7.3256191361461206e-6,
+        "predictions": [
+          {
+            "subject": "simple-01",
+            "time": 0.25,
+            "source_row": 1,
+            "prediction": 1.0411059315769695,
+            "observation": 1.00985695,
+            "lloq": null
+          },
+          {
+            "subject": "simple-01",
+            "time": 0.5,
+            "source_row": 2,
+            "prediction": 1.7958066858025794,
+            "observation": 1.81018101,
+            "lloq": null
+          },
+          {
+            "subject": "simple-01",
+            "time": 1.0,
+            "source_row": 3,
+            "prediction": 2.709931401829643,
+            "observation": 2.79587229,
+            "lloq": null
+          },
+          {
+            "subject": "simple-01",
+            "time": 2.0,
+            "source_row": 4,
+            "prediction": 3.257947788961817,
+            "observation": 3.26151839,
+            "lloq": null
+          },
+          {
+            "subject": "simple-01",
+            "time": 4.0,
+            "source_row": 5,
+            "prediction": 2.8265339510462923,
+            "observation": 2.89150159,
+            "lloq": null
+          },
+          {
+            "subject": "simple-01",
+            "time": 8.0,
+            "source_row": 6,
+            "prediction": 1.6557586806289284,
+            "observation": 1.61261381,
+            "lloq": null
+          },
+          {
+            "subject": "simple-01",
+            "time": 12.0,
+            "source_row": 7,
+            "prediction": 0.9502437716274305,
+            "observation": 0.96361197,
+            "lloq": null
+          },
+          {
+            "subject": "simple-01",
+            "time": 24.0,
+            "source_row": 8,
+            "prediction": 0.179383208273506,
+            "observation": 0.19360596,
+            "lloq": null
+          }
+        ]
+      },
+      {
+        "subject": "simple-02",
+        "eta": [
+          -0.19223708465092018,
+          -0.08293029012649833,
+          0.04843113297593128
+        ],
+        "conditional_nll": -11.310035336528514,
+        "laplace_nll": -4.442768992947126,
+        "hessian_log_determinant": 19.248163886390813,
+        "iterations": 34,
+        "converged": true,
+        "gradient_norm": 8.504812353535457e-6,
+        "predictions": [
+          {
+            "subject": "simple-02",
+            "time": 0.25,
+            "source_row": 10,
+            "prediction": 1.4365879414508211,
+            "observation": 1.44326842,
+            "lloq": null
+          },
+          {
+            "subject": "simple-02",
+            "time": 0.5,
+            "source_row": 11,
+            "prediction": 2.4189436783194167,
+            "observation": 2.46945573,
+            "lloq": null
+          },
+          {
+            "subject": "simple-02",
+            "time": 1.0,
+            "source_row": 12,
+            "prediction": 3.4906073901845187,
+            "observation": 3.41941024,
+            "lloq": null
+          },
+          {
+            "subject": "simple-02",
+            "time": 2.0,
+            "source_row": 13,
+            "prediction": 3.8858649542220314,
+            "observation": 3.94771461,
+            "lloq": null
+          },
+          {
+            "subject": "simple-02",
+            "time": 4.0,
+            "source_row": 14,
+            "prediction": 2.9910046427715264,
+            "observation": 3.09664425,
+            "lloq": null
+          },
+          {
+            "subject": "simple-02",
+            "time": 8.0,
+            "source_row": 15,
+            "prediction": 1.4422870131328294,
+            "observation": 1.40628871,
+            "lloq": null
+          },
+          {
+            "subject": "simple-02",
+            "time": 12.0,
+            "source_row": 16,
+            "prediction": 0.6863934514964983,
+            "observation": 0.69589163,
+            "lloq": null
+          },
+          {
+            "subject": "simple-02",
+            "time": 24.0,
+            "source_row": 17,
+            "prediction": 0.07394467576108144,
+            "observation": 0.0872226,
+            "lloq": null
+          }
+        ]
+      },
+      {
+        "subject": "simple-03",
+        "eta": [
+          -0.10816947740828685,
+          0.158043433383589,
+          -0.05438859165868258
+        ],
+        "conditional_nll": -12.62992889466723,
+        "laplace_nll": -5.88405384599872,
+        "hessian_log_determinant": 19.00538129656506,
+        "iterations": 37,
+        "converged": true,
+        "gradient_norm": 8.160258657911983e-6,
+        "predictions": [
+          {
+            "subject": "simple-03",
+            "time": 0.25,
+            "source_row": 19,
+            "prediction": 1.0374459157513203,
+            "observation": 1.04327307,
+            "lloq": null
+          },
+          {
+            "subject": "simple-03",
+            "time": 0.5,
+            "source_row": 20,
+            "prediction": 1.77727226275382,
+            "observation": 1.82891268,
+            "lloq": null
+          },
+          {
+            "subject": "simple-03",
+            "time": 1.0,
+            "source_row": 21,
+            "prediction": 2.6468040945462326,
+            "observation": 2.55415279,
+            "lloq": null
+          },
+          {
+            "subject": "simple-03",
+            "time": 2.0,
+            "source_row": 22,
+            "prediction": 3.104903384811082,
+            "observation": 3.0825248,
+            "lloq": null
+          },
+          {
+            "subject": "simple-03",
+            "time": 4.0,
+            "source_row": 23,
+            "prediction": 2.578043470649856,
+            "observation": 2.6179809,
+            "lloq": null
+          },
+          {
+            "subject": "simple-03",
+            "time": 8.0,
+            "source_row": 24,
+            "prediction": 1.3933674523734585,
+            "observation": 1.38070331,
+            "lloq": null
+          },
+          {
+            "subject": "simple-03",
+            "time": 12.0,
+            "source_row": 25,
+            "prediction": 0.738781559593398,
+            "observation": 0.76144343,
+            "lloq": null
+          },
+          {
+            "subject": "simple-03",
+            "time": 24.0,
+            "source_row": 26,
+            "prediction": 0.10999491073650747,
+            "observation": 0.10235735,
+            "lloq": null
+          }
+        ]
+      },
+      {
+        "subject": "simple-04",
+        "eta": [
+          -0.055651132078101906,
+          -0.12656127766811937,
+          0.20283225048723477
+        ],
+        "conditional_nll": -11.616648259933138,
+        "laplace_nll": -4.709559861586721,
+        "hessian_log_determinant": 19.32780799592087,
+        "iterations": 44,
+        "converged": true,
+        "gradient_norm": 9.52774929201192e-6,
+        "predictions": [
+          {
+            "subject": "simple-04",
+            "time": 0.25,
+            "source_row": 28,
+            "prediction": 1.6996264428043752,
+            "observation": 1.70240098,
+            "lloq": null
+          },
+          {
+            "subject": "simple-04",
+            "time": 0.5,
+            "source_row": 29,
+            "prediction": 2.783385142012331,
+            "observation": 2.85175319,
+            "lloq": null
+          },
+          {
+            "subject": "simple-04",
+            "time": 1.0,
+            "source_row": 30,
+            "prediction": 3.822294021104457,
+            "observation": 3.8043996,
+            "lloq": null
+          },
+          {
+            "subject": "simple-04",
+            "time": 2.0,
+            "source_row": 31,
+            "prediction": 3.9353266730168888,
+            "observation": 4.02088247,
+            "lloq": null
+          },
+          {
+            "subject": "simple-04",
+            "time": 4.0,
+            "source_row": 32,
+            "prediction": 2.728885558901871,
+            "observation": 2.68095274,
+            "lloq": null
+          },
+          {
+            "subject": "simple-04",
+            "time": 8.0,
+            "source_row": 33,
+            "prediction": 1.1288225701302825,
+            "observation": 1.1326142,
+            "lloq": null
+          },
+          {
+            "subject": "simple-04",
+            "time": 12.0,
+            "source_row": 34,
+            "prediction": 0.4638652336797831,
+            "observation": 0.47473019,
+            "lloq": null
+          },
+          {
+            "subject": "simple-04",
+            "time": 24.0,
+            "source_row": 35,
+            "prediction": 0.032183445628401156,
+            "observation": 0.01855225,
+            "lloq": null
+          }
+        ]
+      },
+      {
+        "subject": "simple-05",
+        "eta": [
+          -0.00048667638045870096,
+          0.05126585744866899,
+          -0.16926593911588306
+        ],
+        "conditional_nll": -12.981508736495336,
+        "laplace_nll": -6.231968885159647,
+        "hessian_log_determinant": 19.012710901899414,
+        "iterations": 47,
+        "converged": true,
+        "gradient_norm": 8.928610459989115e-6,
+        "predictions": [
+          {
+            "subject": "simple-05",
+            "time": 0.25,
+            "source_row": 37,
+            "prediction": 1.039378668307055,
+            "observation": 1.04215039,
+            "lloq": null
+          },
+          {
+            "subject": "simple-05",
+            "time": 0.5,
+            "source_row": 38,
+            "prediction": 1.7956995337130122,
+            "observation": 1.73255074,
+            "lloq": null
+          },
+          {
+            "subject": "simple-05",
+            "time": 1.0,
+            "source_row": 39,
+            "prediction": 2.707859624310406,
+            "observation": 2.74942002,
+            "lloq": null
+          },
+          {
+            "subject": "simple-05",
+            "time": 2.0,
+            "source_row": 40,
+            "prediction": 3.2045104956449855,
+            "observation": 3.33703067,
+            "lloq": null
+          },
+          {
+            "subject": "simple-05",
+            "time": 4.0,
+            "source_row": 41,
+            "prediction": 2.582195785825648,
+            "observation": 2.53214517,
+            "lloq": null
+          },
+          {
+            "subject": "simple-05",
+            "time": 8.0,
+            "source_row": 42,
+            "prediction": 1.2200964740620264,
+            "observation": 1.21995484,
+            "lloq": null
+          },
+          {
+            "subject": "simple-05",
+            "time": 12.0,
+            "source_row": 43,
+            "prediction": 0.5563186340917762,
+            "observation": 0.56633632,
+            "lloq": null
+          },
+          {
+            "subject": "simple-05",
+            "time": 24.0,
+            "source_row": 44,
+            "prediction": 0.05252333944513321,
+            "observation": 0.04279777,
+            "lloq": null
+          }
+        ]
+      },
+      {
+        "subject": "simple-06",
+        "eta": [
+          0.0733488207158385,
+          -0.12429244580250352,
+          0.04409671738772404
+        ],
+        "conditional_nll": -12.493671543251283,
+        "laplace_nll": -5.641931428811578,
+        "hessian_log_determinant": 19.217111428107447,
+        "iterations": 47,
+        "converged": true,
+        "gradient_norm": 9.740417450073173e-6,
+        "predictions": [
+          {
+            "subject": "simple-06",
+            "time": 0.25,
+            "source_row": 46,
+            "prediction": 1.478830986766333,
+            "observation": 1.5282385,
+            "lloq": null
+          },
+          {
+            "subject": "simple-06",
+            "time": 0.5,
+            "source_row": 47,
+            "prediction": 2.4681982757172443,
+            "observation": 2.39297489,
+            "lloq": null
+          },
+          {
+            "subject": "simple-06",
+            "time": 1.0,
+            "source_row": 48,
+            "prediction": 3.4914848285026148,
+            "observation": 3.49317678,
+            "lloq": null
+          },
+          {
+            "subject": "simple-06",
+            "time": 2.0,
+            "source_row": 49,
+            "prediction": 3.705117807357062,
+            "observation": 3.78725207,
+            "lloq": null
+          },
+          {
+            "subject": "simple-06",
+            "time": 4.0,
+            "source_row": 50,
+            "prediction": 2.53591699698647,
+            "observation": 2.51476998,
+            "lloq": null
+          },
+          {
+            "subject": "simple-06",
+            "time": 8.0,
+            "source_row": 51,
+            "prediction": 0.9406016062363298,
+            "observation": 0.96319155,
+            "lloq": null
+          },
+          {
+            "subject": "simple-06",
+            "time": 12.0,
+            "source_row": 52,
+            "prediction": 0.34284840351856577,
+            "observation": 0.33089721,
+            "lloq": null
+          },
+          {
+            "subject": "simple-06",
+            "time": 24.0,
+            "source_row": 53,
+            "prediction": 0.01658758568352537,
+            "observation": 0.02400262,
+            "lloq": null
+          }
+        ]
+      },
+      {
+        "subject": "simple-07",
+        "eta": [
+          0.11760959122104238,
+          0.12447748152406109,
+          0.09032285444538134
+        ],
+        "conditional_nll": -12.818532755338667,
+        "laplace_nll": -6.1132251389780965,
+        "hessian_log_determinant": 18.92424643194918,
+        "iterations": 46,
+        "converged": true,
+        "gradient_norm": 8.729494512275046e-6,
+        "predictions": [
+          {
+            "subject": "simple-07",
+            "time": 0.25,
+            "source_row": 55,
+            "prediction": 1.2064578156981234,
+            "observation": 1.25042821,
+            "lloq": null
+          },
+          {
+            "subject": "simple-07",
+            "time": 0.5,
+            "source_row": 56,
+            "prediction": 2.013888107720637,
+            "observation": 1.98969828,
+            "lloq": null
+          },
+          {
+            "subject": "simple-07",
+            "time": 1.0,
+            "source_row": 57,
+            "prediction": 2.8592621486516308,
+            "observation": 2.86100397,
+            "lloq": null
+          },
+          {
+            "subject": "simple-07",
+            "time": 2.0,
+            "source_row": 58,
+            "prediction": 3.093410588716362,
+            "observation": 2.96545618,
+            "lloq": null
+          },
+          {
+            "subject": "simple-07",
+            "time": 4.0,
+            "source_row": 59,
+            "prediction": 2.271923987017296,
+            "observation": 2.27316038,
+            "lloq": null
+          },
+          {
+            "subject": "simple-07",
+            "time": 8.0,
+            "source_row": 60,
+            "prediction": 1.0094899533510744,
+            "observation": 1.04999779,
+            "lloq": null
+          },
+          {
+            "subject": "simple-07",
+            "time": 12.0,
+            "source_row": 61,
+            "prediction": 0.44341581776036937,
+            "observation": 0.42542046,
+            "lloq": null
+          },
+          {
+            "subject": "simple-07",
+            "time": 24.0,
+            "source_row": 62,
+            "prediction": 0.03756321119272063,
+            "observation": 0.04146223,
+            "lloq": null
+          }
+        ]
+      },
+      {
+        "subject": "simple-08",
+        "eta": [
+          0.17930006631753193,
+          -0.043027168241116166,
+          -0.09025843384159073
+        ],
+        "conditional_nll": -12.954000934872688,
+        "laplace_nll": -6.203123476403292,
+        "hessian_log_determinant": 19.01538611616683,
+        "iterations": 50,
+        "converged": true,
+        "gradient_norm": 8.487940895490847e-6,
+        "predictions": [
+          {
+            "subject": "simple-08",
+            "time": 0.25,
+            "source_row": 64,
+            "prediction": 1.2138792697006815,
+            "observation": 1.170711,
+            "lloq": null
+          },
+          {
+            "subject": "simple-08",
+            "time": 0.5,
+            "source_row": 65,
+            "prediction": 2.0599376071796316,
+            "observation": 2.09408036,
+            "lloq": null
+          },
+          {
+            "subject": "simple-08",
+            "time": 1.0,
+            "source_row": 66,
+            "prediction": 2.998614140705611,
+            "observation": 3.11362319,
+            "lloq": null
+          },
+          {
+            "subject": "simple-08",
+            "time": 2.0,
+            "source_row": 67,
+            "prediction": 3.3134779051753456,
+            "observation": 3.23502499,
+            "lloq": null
+          },
+          {
+            "subject": "simple-08",
+            "time": 4.0,
+            "source_row": 68,
+            "prediction": 2.3423859567541765,
+            "observation": 2.34378,
+            "lloq": null
+          },
+          {
+            "subject": "simple-08",
+            "time": 8.0,
+            "source_row": 69,
+            "prediction": 0.8610453516963007,
+            "observation": 0.88053872,
+            "lloq": null
+          },
+          {
+            "subject": "simple-08",
+            "time": 12.0,
+            "source_row": 70,
+            "prediction": 0.30628753658564833,
+            "observation": 0.2926373,
+            "lloq": null
+          },
+          {
+            "subject": "simple-08",
+            "time": 24.0,
+            "source_row": 71,
+            "prediction": 0.0137388936881672,
+            "observation": 0.01498669,
+            "lloq": null
+          }
+        ]
+      }
+    ],
+    "failed_subjects": 0
+  }
+}

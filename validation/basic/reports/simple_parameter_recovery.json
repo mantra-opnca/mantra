@@ -1,0 +1,33 @@
+{
+  "fit_converged": true,
+  "eta_mode_failures": 0,
+  "parameters": [
+    {
+      "parameter": "CL",
+      "truth": 4.0,
+      "estimate": 4.140389335264953,
+      "standard_error": 0.2978220501017666,
+      "relative_standard_error_percent": 7.193092870883562,
+      "relative_bias_percent": 3.509733381623814,
+      "uncertainty_method": "observed Hessian in log-positive fixed-effect coordinates; delta method"
+    },
+    {
+      "parameter": "V",
+      "truth": 20.0,
+      "estimate": 19.989841372410872,
+      "standard_error": 1.4766691393610876,
+      "relative_standard_error_percent": 7.387097835599253,
+      "relative_bias_percent": -0.050793137945639444,
+      "uncertainty_method": "observed Hessian in log-positive fixed-effect coordinates; delta method"
+    },
+    {
+      "parameter": "Ka",
+      "truth": 1.2,
+      "estimate": 1.203662087412179,
+      "standard_error": 0.1124006062715788,
+      "relative_standard_error_percent": 9.33821937627322,
+      "relative_bias_percent": 0.3051739510149254,
+      "uncertainty_method": "observed Hessian in log-positive fixed-effect coordinates; delta method"
+    }
+  ]
+}

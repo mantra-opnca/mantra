@@ -1,0 +1,17 @@
+[package]
+name = "mantra-fit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+mantra-data = { path = "../mantra-data" }
+mantra-engine = { path = "../mantra-engine" }
+mantra-information = { path = "../mantra-information" }
+mantra-model = { path = "../mantra-model" }
+mantra-types = { path = "../mantra-types" }
+serde.workspace = true
+

@@ -1,0 +1,20 @@
+[package]
+name = "mantra-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "mantra"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+mantra-api = { path = "../mantra-api" }
+serde.workspace = true
+serde_json.workspace = true
+

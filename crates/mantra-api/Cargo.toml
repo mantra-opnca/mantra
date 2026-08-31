@@ -1,0 +1,19 @@
+[package]
+name = "mantra-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+mantra-data = { path = "../mantra-data" }
+mantra-engine = { path = "../mantra-engine" }
+mantra-fit = { path = "../mantra-fit" }
+mantra-information = { path = "../mantra-information" }
+mantra-interop = { path = "../mantra-interop" }
+mantra-manifolds = { path = "../mantra-manifolds" }
+mantra-model = { path = "../mantra-model" }
+mantra-types = { path = "../mantra-types" }
+

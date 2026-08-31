@@ -1,0 +1,29 @@
+{
+  "kind": "individual_expected_fim_at_eta_zero",
+  "parameters": [
+    "log_CL",
+    "log_V",
+    "log_Ka"
+  ],
+  "chart": "log-positive",
+  "expectation": "observation model at eta=0",
+  "random_effect_treatment": "conditional point eta=0; no marginalization",
+  "regularization": 0.0,
+  "values": [
+    [
+      452.7989562154686,
+      2.1452022415997547,
+      33.82465951630189
+    ],
+    [
+      2.1452022415997476,
+      506.2453628747772,
+      -251.88974559661645
+    ],
+    [
+      33.82465951630189,
+      -251.88974559661645,
+      166.2215835949529
+    ]
+  ]
+}

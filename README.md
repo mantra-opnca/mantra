@@ -1,0 +1,89 @@
+<div align="center">
+
+# MANTRA
+
+### Manifold Analysis and NLME Transport Runtime Architecture
+
+**Portable population PK models · explicit information operators · manifold-aware fitting**
+
+Research-grade Rust core with native R bindings and machine-readable validation evidence.
+
+</div>
+
+## What works today
+
+MANTRA's first vertical slice runs one scientific model through simulation,
+population objective evaluation, information analysis, and fitting without rebuilding
+the model for each task.
+
+```mermaid
+flowchart LR
+    M[Portable model package<br/>CL · V · Ka · Ω · residual error]
+    D[Canonical event data<br/>dose · observation · BLQ · missing]
+    C[Validated subject streams<br/>explicit tied-event order]
+    S[Analytical PK kernel<br/>IV · infusion · oral]
+    L[Conditional eta modes<br/>damped Newton]
+    P[LaplaceContinuous<br/>population objective]
+    I[Expected information<br/>named chart and expectation]
+    F[Natural-gradient fit<br/>Euclidean comparator]
+    B[JSON run evidence<br/>status · diagnostics · hashes]
+
+    M --> C
+    D --> C
+    C --> S --> L --> P --> B
+    S --> I --> F --> B
+    P --> F
+```
+
+| Capability | Implemented contract |
+|---|---|
+| Structural model | One-compartment linear PK; IV bolus, infusion, first-order oral |
+| Population model | Lognormal IIV on CL/V/Ka with dense SPD `Omega` |
+| Observations | Additive, proportional, combined-normal, lognormal, left-censored, missing |
+| Objective | Explicit normalized conditional density and `LaplaceContinuous` marginal approximation |
+| Geometry | Log-positive charts, log-Cholesky SPD chart, expected-information natural direction |
+| Interfaces | Rust API, `mantra` CLI, native `extendr` R package, bounded PharmPy transport envelope |
+| Evidence | Analytical/property tests plus checked-in JSON reports under `validation/` |
+
+## Goal and scope
+
+MANTRA is a transportable scientific runtime for NLME analysis: one portable model
+definition should support simulation, likelihood evaluation, information analysis,
+fitting, and language bindings while keeping numerical policy and dataset bindings
+explicit. The current milestone is a narrow, auditable PK vertical slice—not broad
+compatibility with established modeling languages.
+
+Validation results live with their methods and machine-readable evidence under
+[`validation/`](validation/). The built-in model's profiles, DV/IPRED/PRED plots,
+parameter recovery, and RSE are documented in
+[`validation/basic/`](validation/basic/).
+
+## Try it
+
+```sh
+cargo run -p mantra-cli -- inspect-model fixtures/one_compartment_oral.model.json
+cargo run -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
+cargo run -p mantra-cli -- evaluate-population fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
+cargo run -p mantra-cli -- information fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
+just check
+```
+
+The scientific model hash is invariant to rebinding. Dataset bindings, analysis
+requests, and runtime policy remain detachable and independently versioned.
+
+## Repository map
+
+```text
+crates/                  Rust scientific kernels, API, CLI, reference path
+fixtures/                Small canonical model and event inputs
+validation/              Analytical, event, objective, geometry, and interop evidence
+adapters/pharmpy/        Bounded certificate-producing PharmPy adapter
+bindings/r/              Private mantra-r submodule / native R frontend
+publication/             Private mantra-pub submodule / manuscript scaffold
+```
+
+See the [architecture note](docs/architecture.md), [validation index](validation/README.md),
+and full [scientific development specification](fim_riemannian_nlme_engine_scientific_development_spec.md).
+
+> MANTRA is research software. It is not validated for clinical, regulatory, or
+> production decision-making, and it does not claim NONMEM or FOCEI compatibility.

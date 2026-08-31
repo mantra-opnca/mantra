@@ -1,0 +1,19 @@
+# MANTRA validation
+
+Validation is a shipped artifact, not an afterthought. This directory mirrors the
+layered structure used successfully in `opnca` while targeting MANTRA's different
+scientific invariants.
+
+| Layer | Evidence | Commit gate |
+|---|---|---|
+| [`basic/`](basic/) | End-to-end one-compartment profiles, DV/IPRED/PRED diagnostics, parameter recovery and RSE | Every commit |
+| `analytical/` | Closed-form IV/oral predictions and independent reference formulas | Every commit |
+| `events/` | Simultaneous-event, infusion, missing, and censoring semantics | Every commit |
+| `likelihood/` | Continuous densities, BLQ CDF contributions, eta prior normalization | Every commit |
+| `population/` | Eta modes, Hessian status, Laplace decomposition, reduction invariance | Every commit/nightly |
+| `geometry/` | Information symmetry/rank, chart pullbacks, SPD retractions | Every commit |
+| `interop/` | Package serialization, rebinding hashes, PharmPy certificates | Every commit/nightly |
+Regenerate the basic fixtures, reports, fit, and visual with `just validation`.
+
+Tests must fail under the plausible wrong implementation they target. Finite-only
+assertions are not sufficient evidence for scientific kernels.
