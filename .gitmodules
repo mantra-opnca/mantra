@@ -1,6 +1,6 @@
 [submodule "bindings/r"]
 	path = bindings/r
-	url = git@github.com:jprybylski/mantra-r.git
+	url = https://github.com/jprybylski/mantra-r.git
 [submodule "publication"]
 	path = publication
-	url = git@github.com:jprybylski/mantra-pub.git
+	url = https://github.com/jprybylski/mantra-pub.git
