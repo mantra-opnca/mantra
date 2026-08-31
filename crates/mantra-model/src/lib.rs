@@ -242,6 +242,80 @@ impl ExecutableModelPlan {
         model.compile()
     }
 
+    /// The likelihood-referenced residual-error scale parameters, in the fixed field order
+    /// `resolve_likelihood` uses to build `ResidualError` (so index `i` here always lines up
+    /// with the same physical scale as index `i` of `residual_log_coordinates`).
+    pub fn residual_parameter_ids(&self) -> Vec<SemanticId> {
+        match &self.model.endpoints[0].likelihood {
+            ObservationLikelihood::AdditiveNormal { sigma_add } => vec![sigma_add.clone()],
+            ObservationLikelihood::ProportionalNormal { sigma_prop } => vec![sigma_prop.clone()],
+            ObservationLikelihood::CombinedNormal {
+                sigma_add,
+                sigma_prop,
+            } => vec![sigma_add.clone(), sigma_prop.clone()],
+            ObservationLikelihood::LogNormal { sigma_log } => vec![sigma_log.clone()],
+        }
+    }
+
+    pub fn residual_log_coordinates(&self) -> Vec<f64> {
+        self.residual_parameter_ids()
+            .iter()
+            .map(|id| {
+                self.parameter_value(id)
+                    .expect("compiled residual parameter")
+                    .ln()
+            })
+            .collect()
+    }
+
+    pub fn residual_parameter_values(&self) -> Vec<(String, f64)> {
+        self.residual_parameter_ids()
+            .iter()
+            .map(|id| {
+                (
+                    id.0.clone(),
+                    self.parameter_value(id)
+                        .expect("compiled residual parameter"),
+                )
+            })
+            .collect()
+    }
+
+    pub fn with_residual_log_coordinates(&self, coordinates: &[f64]) -> Result<Self> {
+        let ids = self.residual_parameter_ids();
+        if coordinates.len() != ids.len() {
+            return Err(MantraError::Validation(
+                "residual-error coordinate dimension mismatch".into(),
+            ));
+        }
+        let mut model = self.model.clone();
+        for (id, coordinate) in ids.iter().zip(coordinates) {
+            let parameter = model
+                .parameters
+                .iter_mut()
+                .find(|parameter| parameter.id == *id)
+                .ok_or_else(|| {
+                    MantraError::Numerical("compiled residual parameter disappeared".into())
+                })?;
+            parameter.value = coordinate.exp();
+        }
+        model.compile()
+    }
+
+    /// Replaces the single random-effect block's covariance with `matrix` and recompiles,
+    /// so symmetry/SPD/dimension validation is the same `compile()` path every other mutator
+    /// goes through rather than a second bespoke check.
+    pub fn with_omega(&self, matrix: &[Vec<f64>]) -> Result<Self> {
+        if matrix.len() != self.eta_dimension() {
+            return Err(MantraError::Validation(
+                "omega dimension does not match the compiled random-effect block".into(),
+            ));
+        }
+        let mut model = self.model.clone();
+        model.random_effects[0].covariance = matrix.iter().map(|row| row.to_vec()).collect();
+        model.compile()
+    }
+
     pub fn individual_values(&self, eta: &[f64]) -> Result<IndividualValues> {
         if eta.len() != self.eta_ids.len() {
             return Err(MantraError::Validation(format!(
@@ -778,7 +852,14 @@ impl Default for RuntimePolicy {
         Self {
             deterministic: true,
             eta_tolerance: 1e-5,
-            eta_max_iterations: 50,
+            // 50 was too tight for multi-dimensional eta blocks under realistic (non-eta=0)
+            // fixed effects and Omega: the damped-Newton conditional-mode search reaches an
+            // essentially converged eta well before this in practice, but its terminal
+            // gradient-norm creep can take well over 50 iterations to formally clear the
+            // 1e-5 tolerance even though the eta and objective have already stopped moving
+            // at floating-point precision (observed while validating population fits that
+            // jointly estimate Omega and the residual scales, not just the fixed effects).
+            eta_max_iterations: 200,
             finite_difference_step: 1e-4,
         }
     }
@@ -1222,5 +1303,73 @@ mod tests {
             .remove("unexpected");
         value["schema_version"] = serde_json::json!("mantra.model-package/v99");
         assert!(load_model_package(&serde_json::to_vec(&value).unwrap()).is_err());
+    }
+
+    #[test]
+    fn residual_parameter_ids_follow_the_endpoint_likelihood_field_order() {
+        let plan = load_model_package(legacy_fixture())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        assert_eq!(
+            plan.residual_parameter_ids(),
+            vec![
+                SemanticId("SIGMA_ADD".into()),
+                SemanticId("SIGMA_PROP".into())
+            ]
+        );
+        assert_eq!(
+            plan.residual_parameter_values(),
+            vec![("SIGMA_ADD".into(), 0.05), ("SIGMA_PROP".into(), 0.1)]
+        );
+    }
+
+    #[test]
+    fn residual_log_coordinates_round_trip_and_reject_dimension_mismatch() {
+        let plan = load_model_package(legacy_fixture())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let coordinates = plan.residual_log_coordinates();
+        assert_eq!(coordinates.len(), 2);
+        let updated = plan
+            .with_residual_log_coordinates(&[0.2_f64.ln(), 0.3_f64.ln()])
+            .unwrap();
+        assert_eq!(
+            updated.residual_parameter_values(),
+            vec![("SIGMA_ADD".into(), 0.2), ("SIGMA_PROP".into(), 0.3)]
+        );
+        assert!(plan.with_residual_log_coordinates(&[0.0]).is_err());
+    }
+
+    #[test]
+    fn with_omega_replaces_the_random_effect_block_and_revalidates_it() {
+        let plan = load_model_package(legacy_fixture())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let updated = plan
+            .with_omega(&[
+                vec![0.2, 0.0, 0.0],
+                vec![0.0, 0.25, 0.0],
+                vec![0.0, 0.0, 0.3],
+            ])
+            .unwrap();
+        assert_eq!(updated.omega[1][1], 0.25);
+        assert_eq!(updated.model.random_effects[0].covariance[1][1], 0.25);
+        // Wrong dimension is rejected before compile() ever sees a malformed block.
+        assert!(plan.with_omega(&[vec![0.2, 0.0], vec![0.0, 0.25]]).is_err());
+        // Not-SPD (broken symmetry/positive-definiteness) is rejected by the same `compile()`
+        // validation every other mutator goes through.
+        assert!(plan
+            .with_omega(&[
+                vec![0.2, 0.0, 0.0],
+                vec![0.0, -0.25, 0.0],
+                vec![0.0, 0.0, 0.3],
+            ])
+            .is_err());
     }
 }

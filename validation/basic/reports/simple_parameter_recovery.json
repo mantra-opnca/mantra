@@ -1,33 +1,73 @@
 {
   "fit_converged": true,
   "eta_mode_failures": 0,
+  "uncertainty_status": "fixed_effects: available; omega: available; residual: available",
+  "boundary_diagnostics": [],
   "parameters": [
     {
       "parameter": "CL",
       "truth": 4.0,
-      "estimate": 4.140389335264953,
-      "standard_error": 0.2978220499666663,
-      "relative_standard_error_percent": 7.193092867620576,
-      "relative_bias_percent": 3.509733381623814,
-      "uncertainty_method": "observed Hessian in log-positive fixed-effect coordinates; delta method"
+      "estimate": 4.0721753911753975,
+      "standard_error": 0.17073011868801014,
+      "relative_standard_error_percent": 4.1926022896260955,
+      "relative_bias_percent": 1.8043847793849377,
+      "uncertainty_method": "dense observed Hessian in log-positive fixed-effect coordinates; delta method"
     },
     {
       "parameter": "V",
       "truth": 20.0,
-      "estimate": 19.989841372410872,
-      "standard_error": 1.476669137783865,
-      "relative_standard_error_percent": 7.387097827709132,
-      "relative_bias_percent": -0.050793137945639444,
-      "uncertainty_method": "observed Hessian in log-positive fixed-effect coordinates; delta method"
+      "estimate": 18.106826554758463,
+      "standard_error": 0.9897519694785228,
+      "relative_standard_error_percent": 5.46618131280667,
+      "relative_bias_percent": -9.465867226207685,
+      "uncertainty_method": "dense observed Hessian in log-positive fixed-effect coordinates; delta method"
     },
     {
       "parameter": "Ka",
       "truth": 1.2,
-      "estimate": 1.203662087412179,
-      "standard_error": 0.11240060704133557,
-      "relative_standard_error_percent": 9.338219440224455,
-      "relative_bias_percent": 0.3051739510149254,
-      "uncertainty_method": "observed Hessian in log-positive fixed-effect coordinates; delta method"
+      "estimate": 1.0408225290543922,
+      "standard_error": 0.10749189412739837,
+      "relative_standard_error_percent": 10.327591027939881,
+      "relative_bias_percent": -13.264789245467313,
+      "uncertainty_method": "dense observed Hessian in log-positive fixed-effect coordinates; delta method"
+    },
+    {
+      "parameter": "SIGMA_ADD",
+      "truth": 0.03,
+      "estimate": 0.02576737334204585,
+      "standard_error": 0.006357038427412365,
+      "relative_standard_error_percent": 24.670882604240003,
+      "relative_bias_percent": -14.108755526513832,
+      "uncertainty_method": "diagonal observed curvature (cross-coordinate terms in this block ignored); log-positive residual-scale chart; delta method"
+    },
+    {
+      "parameter": "SIGMA_PROP",
+      "truth": 0.06,
+      "estimate": 0.05159536583634515,
+      "standard_error": 0.0068918780769087066,
+      "relative_standard_error_percent": 13.357552495642707,
+      "relative_bias_percent": -14.007723606091412,
+      "uncertainty_method": "diagonal observed curvature (cross-coordinate terms in this block ignored); log-positive residual-scale chart; delta method"
+    }
+  ],
+  "omega_diagonal": [
+    {
+      "eta": "ETA_CL",
+      "truth": 0.04,
+      "estimate": 0.013403814533571434,
+      "relative_bias_percent": -66.49046366607142
+    },
+    {
+      "eta": "ETA_V",
+      "truth": 0.04,
+      "estimate": 0.020611899455672083,
+      "relative_bias_percent": -48.470251360819795
+    },
+    {
+      "eta": "ETA_KA",
+      "truth": 0.06,
+      "estimate": 0.07765047172864809,
+      "relative_bias_percent": 29.417452881080145
     }
   ]
 }

@@ -1,12 +1,15 @@
-//! Natural-gradient fitting for fixed effects with declared metric regularization.
+//! Natural-gradient fitting on the product manifold: log-positive fixed effects, dense
+//! log-Cholesky-chart Omega, and log-positive residual-error scales, jointly optimized every
+//! iteration with a block-diagonal metric.
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{evaluate_population, solve_cholesky, PopulationEvaluation};
 use mantra_information::{
     expected_fim_eta_zero, fixed_log_coordinates, population_observed_hessian_decomposition,
 };
+use mantra_manifolds::{symmetric_eigenvalues, SpdPoint};
 use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy, ScientificModel};
-use mantra_types::{MantraError, Result};
+use mantra_types::{MantraError, Result, SemanticId};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -50,6 +53,7 @@ pub struct FitResult {
     pub iterations: Vec<FitIteration>,
     pub uncertainty: Vec<ParameterUncertainty>,
     pub uncertainty_status: String,
+    pub boundary_diagnostics: Vec<String>,
     pub population_evaluation: PopulationEvaluation,
 }
 
@@ -62,10 +66,6 @@ pub struct ParameterUncertainty {
     pub chart: String,
 }
 
-fn update_model(model: &ExecutableModelPlan, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
-    model.with_fixed_log_coordinates(coordinates)
-}
-
 fn objective(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -74,27 +74,177 @@ fn objective(
     Ok(evaluate_population(model, population, policy)?.objective)
 }
 
-fn gradient(
+/// A point on the product manifold this optimizer fits: log-positive fixed effects, the
+/// log-Cholesky chart on the SPD Omega block, and log-positive residual-error scales.
+#[derive(Debug, Clone)]
+struct JointCoordinates {
+    fixed: Vec<f64>,
+    omega: Vec<f64>,
+    residual: Vec<f64>,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Block {
+    Fixed,
+    Omega,
+    Residual,
+}
+
+impl JointCoordinates {
+    fn block(&self, block: Block) -> &[f64] {
+        match block {
+            Block::Fixed => &self.fixed,
+            Block::Omega => &self.omega,
+            Block::Residual => &self.residual,
+        }
+    }
+
+    fn block_mut(&mut self, block: Block) -> &mut Vec<f64> {
+        match block {
+            Block::Fixed => &mut self.fixed,
+            Block::Omega => &mut self.omega,
+            Block::Residual => &mut self.residual,
+        }
+    }
+}
+
+fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoordinates> {
+    Ok(JointCoordinates {
+        fixed: fixed_log_coordinates(model),
+        omega: SpdPoint::new(model.omega.clone())?.coordinates()?,
+        residual: model.residual_log_coordinates(),
+    })
+}
+
+fn apply_coordinates(
+    model: &ExecutableModelPlan,
+    coordinates: &JointCoordinates,
+) -> Result<ExecutableModelPlan> {
+    let with_fixed = model.with_fixed_log_coordinates(&coordinates.fixed)?;
+    let omega_point = SpdPoint::from_coordinates(model.eta_dimension(), &coordinates.omega)
+        .map_err(|error| {
+            MantraError::Numerical(format!(
+                "Omega log-Cholesky retraction failed at coordinates {:?}: {error}",
+                coordinates.omega
+            ))
+        })?;
+    let with_omega = with_fixed.with_omega(&omega_point.matrix)?;
+    with_omega.with_residual_log_coordinates(&coordinates.residual)
+}
+
+fn perturb(base: &JointCoordinates, block: Block, index: usize, delta: f64) -> JointCoordinates {
+    let mut candidate = base.clone();
+    candidate.block_mut(block)[index] += delta;
+    candidate
+}
+
+fn axpy(base: &[f64], direction: &[f64], alpha: f64) -> Vec<f64> {
+    base.iter()
+        .zip(direction)
+        .map(|(x, d)| x - alpha * d)
+        .collect()
+}
+
+fn step_joint(
+    base: &JointCoordinates,
+    direction: &JointCoordinates,
+    alpha: f64,
+) -> JointCoordinates {
+    JointCoordinates {
+        fixed: axpy(&base.fixed, &direction.fixed, alpha),
+        omega: axpy(&base.omega, &direction.omega, alpha),
+        residual: axpy(&base.residual, &direction.residual, alpha),
+    }
+}
+
+fn joint_norm(coordinates: &JointCoordinates) -> f64 {
+    coordinates
+        .fixed
+        .iter()
+        .chain(&coordinates.omega)
+        .chain(&coordinates.residual)
+        .map(|value| value * value)
+        .sum::<f64>()
+        .sqrt()
+}
+
+/// Central-difference gradient of the population objective restricted to one block, holding
+/// the other two blocks' coordinates fixed at `base`.
+fn block_gradient(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    base: &JointCoordinates,
+    block: Block,
     step: f64,
 ) -> Result<Vec<f64>> {
-    let coordinates = fixed_log_coordinates(model);
-    let mut gradient = vec![0.0; coordinates.len()];
-    for i in 0..coordinates.len() {
-        let mut plus = coordinates.clone();
-        let mut minus = coordinates.clone();
-        plus[i] += step;
-        minus[i] -= step;
-        gradient[i] = (objective(&update_model(model, &plus)?, population, policy)?
-            - objective(&update_model(model, &minus)?, population, policy)?)
+    let dimension = base.block(block).len();
+    let mut gradient = vec![0.0; dimension];
+    for (i, entry) in gradient.iter_mut().enumerate() {
+        let plus = apply_coordinates(model, &perturb(base, block, i, step))?;
+        let minus = apply_coordinates(model, &perturb(base, block, i, -step))?;
+        *entry = (objective(&plus, population, policy)? - objective(&minus, population, policy)?)
             / (2.0 * step);
     }
     Ok(gradient)
 }
 
-fn observed_uncertainty(
+fn full_gradient(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    base: &JointCoordinates,
+    step: f64,
+) -> Result<JointCoordinates> {
+    Ok(JointCoordinates {
+        fixed: block_gradient(model, population, policy, base, Block::Fixed, step)?,
+        omega: block_gradient(model, population, policy, base, Block::Omega, step)?,
+        residual: block_gradient(model, population, policy, base, Block::Residual, step)?,
+    })
+}
+
+/// Diagonal (cross-coordinate terms within the block ignored) central-difference curvature of
+/// the population objective restricted to one block. Used both as the natural-gradient
+/// preconditioner for the Omega/residual blocks and, inverted, as their observed-information
+/// standard errors, so the optimizer and the reported uncertainty never diverge.
+fn block_diagonal_curvature(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    base: &JointCoordinates,
+    block: Block,
+    step: f64,
+) -> Result<Vec<f64>> {
+    let dimension = base.block(block).len();
+    let center = objective(&apply_coordinates(model, base)?, population, policy)?;
+    let mut curvature = vec![0.0; dimension];
+    for (i, entry) in curvature.iter_mut().enumerate() {
+        let plus = apply_coordinates(model, &perturb(base, block, i, step))?;
+        let minus = apply_coordinates(model, &perturb(base, block, i, -step))?;
+        *entry = (objective(&plus, population, policy)? - 2.0 * center
+            + objective(&minus, population, policy)?)
+            / step.powi(2);
+    }
+    Ok(curvature)
+}
+
+/// Regularized Newton-like step for a diagonal metric: the curvature magnitude is floored and
+/// ridge-inflated exactly like the dense fixed-effect metric's diagonal, so a locally flat or
+/// slightly non-convex coordinate still yields a bounded, descent-compatible direction (the
+/// backtracking line search is what actually guarantees descent, not the sign of the curvature
+/// estimate itself).
+fn diagonal_direction(gradient: &[f64], curvature: &[f64], ridge: f64) -> Vec<f64> {
+    gradient
+        .iter()
+        .zip(curvature)
+        .map(|(g, h)| {
+            let magnitude = h.abs().max(1e-8);
+            g / (magnitude + ridge * magnitude.max(1.0))
+        })
+        .collect()
+}
+
+fn fixed_effect_uncertainty(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -127,10 +277,226 @@ fn observed_uncertainty(
             estimate: estimates[i],
             standard_error: estimates[i] * relative_se,
             relative_standard_error_percent: 100.0 * relative_se,
-            chart: "observed Hessian in log-positive fixed-effect coordinates; delta method".into(),
+            chart: "dense observed Hessian in log-positive fixed-effect coordinates; delta method"
+                .into(),
         });
     }
     Ok(result)
+}
+
+enum OmegaCoordinateKind {
+    Diagonal,
+    OffDiagonal,
+}
+
+/// Labels every log-Cholesky Omega coordinate in the exact row-major lower-triangular order
+/// `SpdPoint::coordinates` produces, naming it from the model's own `eta_ids` rather than a
+/// positional index.
+fn omega_coordinate_labels(eta_ids: &[SemanticId]) -> Vec<(String, OmegaCoordinateKind)> {
+    let mut labels = Vec::new();
+    for i in 0..eta_ids.len() {
+        for j in 0..=i {
+            if i == j {
+                labels.push((
+                    format!("omega_cholesky_log_diag[{}]", eta_ids[i].0),
+                    OmegaCoordinateKind::Diagonal,
+                ));
+            } else {
+                labels.push((
+                    format!("omega_cholesky_offdiag[{},{}]", eta_ids[i].0, eta_ids[j].0),
+                    OmegaCoordinateKind::OffDiagonal,
+                ));
+            }
+        }
+    }
+    labels
+}
+
+/// Reports uncertainty on the Cholesky factor of Omega, not on Omega itself: a diagonal
+/// log-Cholesky coordinate is the log of a Cholesky diagonal entry (log chart, delta method);
+/// an off-diagonal coordinate is a raw Cholesky entry (identity chart). Turning these into a
+/// standard error on an Omega variance/covariance entry needs a further delta-method Jacobian
+/// through the quadratic L L^T map, which this vertical slice does not yet compute — reporting
+/// the Cholesky-factor SE directly avoids overclaiming precision on the natural-scale entries.
+fn omega_uncertainty(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<Vec<ParameterUncertainty>> {
+    let coordinates = read_coordinates(model)?;
+    let curvature =
+        block_diagonal_curvature(model, population, policy, &coordinates, Block::Omega, step)?;
+    let labels = omega_coordinate_labels(&model.eta_ids);
+    let mut result = Vec::with_capacity(curvature.len());
+    for (i, (label, kind)) in labels.into_iter().enumerate() {
+        let variance = 1.0 / curvature[i];
+        if !variance.is_finite() || variance <= 0.0 {
+            return Err(MantraError::Numerical(format!(
+                "non-positive observed curvature for {label}"
+            )));
+        }
+        let coordinate_se = variance.sqrt();
+        let coordinate = coordinates.omega[i];
+        let (estimate, standard_error, relative_se_percent, chart) = match kind {
+            OmegaCoordinateKind::Diagonal => {
+                let cholesky_diagonal = coordinate.exp();
+                (
+                    cholesky_diagonal,
+                    cholesky_diagonal * coordinate_se,
+                    100.0 * coordinate_se,
+                    "diagonal observed curvature (cross-coordinate terms in this block ignored); \
+                     log-Cholesky diagonal chart on the Omega Cholesky factor; delta method",
+                )
+            }
+            OmegaCoordinateKind::OffDiagonal => (
+                coordinate,
+                coordinate_se,
+                if coordinate.abs() > 1e-12 {
+                    100.0 * coordinate_se / coordinate.abs()
+                } else {
+                    f64::INFINITY
+                },
+                "diagonal observed curvature (cross-coordinate terms in this block ignored); \
+                 identity chart on the Omega Cholesky factor off-diagonal entry",
+            ),
+        };
+        result.push(ParameterUncertainty {
+            parameter: label,
+            estimate,
+            standard_error,
+            relative_standard_error_percent: relative_se_percent,
+            chart: chart.into(),
+        });
+    }
+    Ok(result)
+}
+
+fn residual_uncertainty(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<Vec<ParameterUncertainty>> {
+    let coordinates = read_coordinates(model)?;
+    let curvature = block_diagonal_curvature(
+        model,
+        population,
+        policy,
+        &coordinates,
+        Block::Residual,
+        step,
+    )?;
+    let ids = model.residual_parameter_ids();
+    let mut result = Vec::with_capacity(ids.len());
+    for (i, id) in ids.into_iter().enumerate() {
+        let variance = 1.0 / curvature[i];
+        if !variance.is_finite() || variance <= 0.0 {
+            return Err(MantraError::Numerical(format!(
+                "non-positive observed curvature for residual parameter {}",
+                id.0
+            )));
+        }
+        let relative_se = variance.sqrt();
+        let estimate = coordinates.residual[i].exp();
+        result.push(ParameterUncertainty {
+            parameter: id.0,
+            estimate,
+            standard_error: estimate * relative_se,
+            relative_standard_error_percent: 100.0 * relative_se,
+            chart: "diagonal observed curvature (cross-coordinate terms in this block ignored); \
+                    log-positive residual-scale chart; delta method"
+                .into(),
+        });
+    }
+    Ok(result)
+}
+
+fn observed_uncertainty(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> (Vec<ParameterUncertainty>, String) {
+    let mut uncertainty = Vec::new();
+    let mut statuses = Vec::new();
+    for (label, block) in [
+        (
+            "fixed_effects",
+            fixed_effect_uncertainty(model, population, policy, step),
+        ),
+        ("omega", omega_uncertainty(model, population, policy, step)),
+        (
+            "residual",
+            residual_uncertainty(model, population, policy, step),
+        ),
+    ] {
+        match block {
+            Ok(values) => {
+                uncertainty.extend(values);
+                statuses.push(format!("{label}: available"));
+            }
+            Err(error) => statuses.push(format!("{label}: unavailable ({error})")),
+        }
+    }
+    (uncertainty, statuses.join("; "))
+}
+
+/// Boundary diagnostics for the fitted product-manifold point. The log-Cholesky and
+/// log-positive charts make Omega SPD and the residual scales positive by construction — they
+/// cannot land exactly on the boundary — so what is checked here is *practical* proximity to a
+/// degenerate covariance structure (a near-singular Omega, a near-perfect IIV correlation, a
+/// residual scale that has collapsed toward zero, or conditional modes that failed to converge
+/// at the reported point, which is usually the first symptom of a genuinely degenerate
+/// Omega/residual combination rather than an isolated per-subject numerical fluke), the
+/// situations that make NONMEM-style boundary warnings useful in practice. Thresholds are
+/// heuristic and documented inline.
+fn boundary_diagnostics(
+    model: &ExecutableModelPlan,
+    population_evaluation: &PopulationEvaluation,
+) -> Result<Vec<String>> {
+    let mut diagnostics = Vec::new();
+    if population_evaluation.failed_subjects > 0 {
+        diagnostics.push(format!(
+            "{} of {} subjects' conditional mode did not converge at the fitted point; Omega, \
+             residual, and their uncertainty may reflect an unstable region rather than a stable optimum",
+            population_evaluation.failed_subjects,
+            population_evaluation.subjects.len()
+        ));
+    }
+    let eigenvalues = symmetric_eigenvalues(&model.omega)?;
+    let max_eigenvalue = eigenvalues.iter().cloned().fold(f64::MIN, f64::max);
+    let min_eigenvalue = eigenvalues.iter().cloned().fold(f64::MAX, f64::min);
+    if min_eigenvalue <= 0.0 {
+        diagnostics.push(format!(
+            "Omega is at the boundary of the positive-definite cone: minimum eigenvalue {min_eigenvalue:.3e} is non-positive"
+        ));
+    } else if max_eigenvalue / min_eigenvalue > 1e4 {
+        diagnostics.push(format!(
+            "Omega is near-singular: eigenvalue ratio {:.3e} exceeds 1e4 (min {min_eigenvalue:.3e}, max {max_eigenvalue:.3e})",
+            max_eigenvalue / min_eigenvalue
+        ));
+    }
+    for i in 0..model.eta_dimension() {
+        for j in (i + 1)..model.eta_dimension() {
+            let correlation =
+                model.omega[i][j] / (model.omega[i][i].sqrt() * model.omega[j][j].sqrt());
+            if correlation.abs() > 0.95 {
+                diagnostics.push(format!(
+                    "near-boundary IIV correlation {correlation:.3} between {} and {}",
+                    model.eta_ids[i].0, model.eta_ids[j].0
+                ));
+            }
+        }
+    }
+    for (id, value) in model.residual_parameter_values() {
+        if value < 1e-6 {
+            diagnostics.push(format!(
+                "residual-error scale {id} has collapsed toward zero ({value:.3e})"
+            ));
+        }
+    }
+    Ok(diagnostics)
 }
 
 fn finalize_result(
@@ -144,10 +510,9 @@ fn finalize_result(
 ) -> Result<FitResult> {
     let population_evaluation = evaluate_population(&model, population, policy)?;
     let (uncertainty, uncertainty_status) =
-        match observed_uncertainty(&model, population, policy, config.finite_difference_step) {
-            Ok(values) => (values, "available".into()),
-            Err(error) => (Vec::new(), format!("unavailable: {error}")),
-        };
+        observed_uncertainty(&model, population, policy, config.finite_difference_step);
+    let boundary_diagnostics = boundary_diagnostics(&model, &population_evaluation)
+        .unwrap_or_else(|error| vec![format!("boundary diagnostics unavailable: {error}")]);
     Ok(FitResult {
         optimizer: method.0.into(),
         metric: method.1.into(),
@@ -157,157 +522,495 @@ fn finalize_result(
         iterations,
         uncertainty,
         uncertainty_status,
+        boundary_diagnostics,
         population_evaluation,
     })
 }
 
+/// Shared damped-descent loop for both comparators below: they differ only in how a joint
+/// direction is built from the current point and its joint gradient.
+fn run_descent(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    method: (&str, &str),
+    direction_of: impl Fn(
+        &ExecutableModelPlan,
+        &JointCoordinates,
+        &JointCoordinates,
+    ) -> Result<JointCoordinates>,
+) -> Result<FitResult> {
+    // Omega's log-Cholesky block has eta_dimension * (eta_dimension + 1) / 2 free coordinates;
+    // with fewer subjects than that, population covariance estimation is not well-posed (the
+    // objective has an unbounded ascent direction shrinking some Cholesky diagonal to zero) and
+    // fails downstream with an opaque numerical error instead of this explicit one.
+    let omega_dimension = initial.eta_dimension() * (initial.eta_dimension() + 1) / 2;
+    if population.subjects.len() < omega_dimension {
+        return Err(MantraError::Validation(format!(
+            "Omega has {omega_dimension} free log-Cholesky coordinates (eta dimension {}) but the \
+             population has only {} subjects; population Omega/residual estimation is not \
+             well-posed with fewer subjects than Omega has free parameters",
+            initial.eta_dimension(),
+            population.subjects.len()
+        )));
+    }
+    let mut model = initial.clone();
+    let mut trace = Vec::new();
+    let mut converged = false;
+    for iteration in 0..config.max_iterations {
+        let current = objective(&model, population, policy)?;
+        let coordinates = read_coordinates(&model)?;
+        let gradient = full_gradient(
+            &model,
+            population,
+            policy,
+            &coordinates,
+            config.finite_difference_step,
+        )?;
+        let norm = joint_norm(&gradient);
+        if norm < config.gradient_tolerance {
+            converged = true;
+            trace.push(FitIteration {
+                iteration,
+                objective: current,
+                gradient_norm: norm,
+                step: 0.0,
+            });
+            break;
+        }
+        let direction = direction_of(&model, &coordinates, &gradient)?;
+        let mut alpha = config.initial_step;
+        let mut accepted = None;
+        for _ in 0..20 {
+            let candidate_coordinates = step_joint(&coordinates, &direction, alpha);
+            let candidate = apply_coordinates(&model, &candidate_coordinates)?;
+            let candidate_objective = objective(&candidate, population, policy)?;
+            if candidate_objective.is_finite() && candidate_objective < current {
+                accepted = Some((candidate, candidate_objective));
+                break;
+            }
+            alpha *= 0.5;
+        }
+        trace.push(FitIteration {
+            iteration,
+            objective: current,
+            gradient_norm: norm,
+            step: if accepted.is_some() { alpha } else { 0.0 },
+        });
+        if let Some((candidate, candidate_objective)) = accepted {
+            model = candidate;
+            if current - candidate_objective <= config.objective_tolerance * (1.0 + current.abs()) {
+                converged = true;
+                break;
+            }
+        } else {
+            break;
+        }
+    }
+    finalize_result(method, model, population, policy, config, converged, trace)
+}
+
+/// Jointly fits fixed effects, dense Omega, and residual-error scales with a block-diagonal
+/// natural-gradient metric: the dense individual-expected-FIM-at-eta-zero block for fixed
+/// effects (unchanged from the original fixed-effect-only slice), and a diagonal
+/// observed-curvature block each for Omega (log-Cholesky chart) and residual scales
+/// (log-positive chart). Cross-block curvature is approximated as zero.
 pub fn fit_natural_gradient(
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
-    let mut model = initial.clone();
-    let mut trace = Vec::new();
-    let mut converged = false;
-    for iteration in 0..config.max_iterations {
-        let current = objective(&model, population, policy)?;
-        let gradient = gradient(&model, population, policy, config.finite_difference_step)?;
-        let norm = gradient.iter().map(|x| x * x).sum::<f64>().sqrt();
-        if norm < config.gradient_tolerance {
-            converged = true;
-            trace.push(FitIteration {
-                iteration,
-                objective: current,
-                gradient_norm: norm,
-                step: 0.0,
-            });
-            break;
-        }
-        let mut metric =
-            expected_fim_eta_zero(&model, population, config.finite_difference_step)?.values;
-        for (i, row) in metric.iter_mut().enumerate() {
-            row[i] += config.metric_ridge * row[i].abs().max(1.0);
-        }
-        let lower = cholesky(&metric).map_err(|_| {
-            MantraError::Numerical("regularized expected-information metric is not SPD".into())
-        })?;
-        let direction = solve_cholesky(&lower, &gradient)?;
-        let coordinates = fixed_log_coordinates(&model);
-        let mut alpha = config.initial_step;
-        let mut accepted = None;
-        for _ in 0..20 {
-            let candidate_coordinates: Vec<f64> = coordinates
-                .iter()
-                .zip(&direction)
-                .map(|(x, d)| x - alpha * d)
-                .collect();
-            let candidate = update_model(&model, &candidate_coordinates)?;
-            let candidate_objective = objective(&candidate, population, policy)?;
-            if candidate_objective < current {
-                accepted = Some((candidate, candidate_objective));
-                break;
-            }
-            alpha *= 0.5;
-        }
-        trace.push(FitIteration {
-            iteration,
-            objective: current,
-            gradient_norm: norm,
-            step: if accepted.is_some() { alpha } else { 0.0 },
-        });
-        if let Some((candidate, candidate_objective)) = accepted {
-            model = candidate;
-            if current - candidate_objective <= config.objective_tolerance * (1.0 + current.abs()) {
-                converged = true;
-                break;
-            }
-        } else {
-            break;
-        }
-    }
-    finalize_result(
-        (
-            "damped_natural_gradient",
-            "individual_expected_fim_at_eta_zero + diagonal ridge; fixed-effect block only",
-        ),
-        model,
+    run_descent(
+        initial,
         population,
         policy,
         config,
-        converged,
-        trace,
+        (
+            "damped_natural_gradient_product_manifold",
+            "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + \
+             diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature \
+             (residual, log-positive); cross-block curvature approximated as zero",
+        ),
+        |model, coordinates, gradient| {
+            let step = config.finite_difference_step;
+            let mut fixed_metric = expected_fim_eta_zero(model, population, step)?.values;
+            for (i, row) in fixed_metric.iter_mut().enumerate() {
+                row[i] += config.metric_ridge * row[i].abs().max(1.0);
+            }
+            let fixed_lower = cholesky(&fixed_metric).map_err(|_| {
+                MantraError::Numerical("regularized expected-information metric is not SPD".into())
+            })?;
+            let fixed_direction = solve_cholesky(&fixed_lower, &gradient.fixed)?;
+            let omega_curvature = block_diagonal_curvature(
+                model,
+                population,
+                policy,
+                coordinates,
+                Block::Omega,
+                step,
+            )?;
+            let omega_direction =
+                diagonal_direction(&gradient.omega, &omega_curvature, config.metric_ridge);
+            let residual_curvature = block_diagonal_curvature(
+                model,
+                population,
+                policy,
+                coordinates,
+                Block::Residual,
+                step,
+            )?;
+            let residual_direction =
+                diagonal_direction(&gradient.residual, &residual_curvature, config.metric_ridge);
+            Ok(JointCoordinates {
+                fixed: fixed_direction,
+                omega: omega_direction,
+                residual: residual_direction,
+            })
+        },
     )
 }
 
-/// Euclidean steepest-descent comparator over the identical log-fixed-effect chart.
+/// Euclidean steepest-descent comparator over the identical product-manifold chart: no metric
+/// preconditioning in any block, just the joint gradient normalized by its own norm.
 pub fn fit_euclidean(
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
-    let mut model = initial.clone();
-    let mut trace = Vec::new();
-    let mut converged = false;
-    for iteration in 0..config.max_iterations {
-        let current = objective(&model, population, policy)?;
-        let gradient = gradient(&model, population, policy, config.finite_difference_step)?;
-        let norm = gradient.iter().map(|x| x * x).sum::<f64>().sqrt();
-        if norm < config.gradient_tolerance {
-            converged = true;
-            trace.push(FitIteration {
-                iteration,
-                objective: current,
-                gradient_norm: norm,
-                step: 0.0,
-            });
-            break;
-        }
-        let coordinates = fixed_log_coordinates(&model);
-        let direction: Vec<f64> = gradient.iter().map(|value| value / norm.max(1.0)).collect();
-        let mut alpha = config.initial_step;
-        let mut accepted = None;
-        for _ in 0..20 {
-            let candidate_coordinates: Vec<f64> = coordinates
-                .iter()
-                .zip(&direction)
-                .map(|(x, d)| x - alpha * d)
-                .collect();
-            let candidate = update_model(&model, &candidate_coordinates)?;
-            let candidate_objective = objective(&candidate, population, policy)?;
-            if candidate_objective < current {
-                accepted = Some((candidate, candidate_objective));
-                break;
-            }
-            alpha *= 0.5;
-        }
-        trace.push(FitIteration {
-            iteration,
-            objective: current,
-            gradient_norm: norm,
-            step: if accepted.is_some() { alpha } else { 0.0 },
-        });
-        if let Some((candidate, candidate_objective)) = accepted {
-            model = candidate;
-            if current - candidate_objective <= config.objective_tolerance * (1.0 + current.abs()) {
-                converged = true;
-                break;
-            }
-        } else {
-            break;
-        }
-    }
-    finalize_result(
-        (
-            "euclidean_steepest_descent",
-            "identity in log-fixed-effect chart",
-        ),
-        model,
+    run_descent(
+        initial,
         population,
         policy,
         config,
-        converged,
-        trace,
+        (
+            "euclidean_steepest_descent_product_manifold",
+            "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual)",
+        ),
+        |_model, _coordinates, gradient| {
+            let scale = joint_norm(gradient).max(1.0);
+            Ok(JointCoordinates {
+                fixed: gradient.fixed.iter().map(|value| value / scale).collect(),
+                omega: gradient.omega.iter().map(|value| value / scale).collect(),
+                residual: gradient
+                    .residual
+                    .iter()
+                    .map(|value| value / scale)
+                    .collect(),
+            })
+        },
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_data::{compile_events, EventKind, EventRecord};
+    use mantra_model::{
+        load_model_package, AdministrationRoute, ObservationLikelihood, StructuralComponent,
+    };
+    use mantra_types::SubjectId;
+
+    /// A two-eta (ETA_CL, ETA_V) IV-bolus one-compartment model, built the same way
+    /// `mantra-information`'s tests build one: drop the oral/absorption pieces off the shared
+    /// v1alpha1 fixture, then overwrite CL/V/Omega/residual to the requested values.
+    fn iv_model(cl: f64, v: f64, omega: [[f64; 2]; 2], sigma_add: f64) -> ExecutableModelPlan {
+        let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json");
+        let mut package = load_model_package(bytes).unwrap().package;
+        package
+            .scientific_model
+            .parameters
+            .retain(|parameter| parameter.id.0 != "Ka");
+        package
+            .scientific_model
+            .individual_parameters
+            .retain(|parameter| parameter.id.0 != "Ka_i");
+        package.scientific_model.random_effects[0].effects.pop();
+        package.scientific_model.random_effects[0].covariance =
+            omega.iter().map(|row| row.to_vec()).collect();
+        let StructuralComponent::OneCompartmentLinear {
+            administration,
+            absorption_rate,
+            ..
+        } = &mut package.scientific_model.components[0];
+        *administration = AdministrationRoute::IvBolus;
+        *absorption_rate = None;
+        package
+            .scientific_model
+            .parameters
+            .iter_mut()
+            .find(|parameter| parameter.id.0 == "CL")
+            .unwrap()
+            .value = cl;
+        package
+            .scientific_model
+            .parameters
+            .iter_mut()
+            .find(|parameter| parameter.id.0 == "V")
+            .unwrap()
+            .value = v;
+        package
+            .scientific_model
+            .parameters
+            .retain(|parameter| parameter.id.0 != "SIGMA_PROP");
+        package
+            .scientific_model
+            .parameters
+            .iter_mut()
+            .find(|parameter| parameter.id.0 == "SIGMA_ADD")
+            .unwrap()
+            .value = sigma_add;
+        package.scientific_model.endpoints[0].likelihood = ObservationLikelihood::AdditiveNormal {
+            sigma_add: SemanticId("SIGMA_ADD".into()),
+        };
+        package.compile().unwrap()
+    }
+
+    /// Deterministic multi-subject IV-bolus data generated directly from the closed-form
+    /// one-compartment solution at known per-subject etas plus a fixed (non-random) additive
+    /// perturbation, so the residual scale is genuinely identifiable from the data rather than
+    /// driven to a degenerate near-zero optimum by noiseless observations.
+    fn synthetic_population(
+        cl: f64,
+        v: f64,
+        etas: &[(f64, f64)],
+        sigma_add: f64,
+        noise_units: &[f64],
+    ) -> mantra_data::SegmentedPopulation {
+        let dose = 100.0;
+        let times = [0.5, 1.0, 2.0, 4.0, 8.0];
+        let mut records = Vec::new();
+        let mut source_row = 0;
+        for (subject_index, (eta_cl, eta_v)) in etas.iter().enumerate() {
+            let subject = SubjectId(format!("subject-{subject_index:02}"));
+            records.push(EventRecord {
+                subject: subject.clone(),
+                time: 0.0,
+                order: Some(0),
+                source_row,
+                event: EventKind::BolusDose { amount: dose },
+            });
+            source_row += 1;
+            let cl_i = cl * eta_cl.exp();
+            let v_i = v * eta_v.exp();
+            let k = cl_i / v_i;
+            for (time_index, time) in times.iter().enumerate() {
+                let prediction = dose / v_i * (-k * time).exp();
+                let noise =
+                    noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
+                records.push(EventRecord {
+                    subject: subject.clone(),
+                    time: *time,
+                    order: None,
+                    source_row,
+                    event: EventKind::Observation {
+                        value: prediction + sigma_add * noise,
+                    },
+                });
+                source_row += 1;
+            }
+        }
+        compile_events(&records).unwrap()
+    }
+
+    const ETAS: [(f64, f64); 6] = [
+        (-0.20, 0.10),
+        (-0.10, -0.10),
+        (0.00, 0.15),
+        (0.05, -0.05),
+        (0.15, 0.05),
+        (0.20, -0.15),
+    ];
+    const NOISE_UNITS: [f64; 5] = [-0.6, 0.3, 0.5, -0.3, 0.2];
+    const TRUTH_CL: f64 = 4.0;
+    const TRUTH_V: f64 = 20.0;
+    const TRUTH_OMEGA: [[f64; 2]; 2] = [[0.05, 0.01], [0.01, 0.04]];
+    const TRUTH_SIGMA_ADD: f64 = 0.1;
+
+    fn truth_population() -> mantra_data::SegmentedPopulation {
+        synthetic_population(TRUTH_CL, TRUTH_V, &ETAS, TRUTH_SIGMA_ADD, &NOISE_UNITS)
+    }
+
+    fn perturbed_initial_model() -> ExecutableModelPlan {
+        iv_model(3.2, 24.0, [[0.02, 0.0], [0.0, 0.02]], 0.4)
+    }
+
+    #[test]
+    fn fitting_a_dense_omega_from_fewer_subjects_than_free_parameters_is_an_explicit_error() {
+        // A 2-eta Omega has 3 free log-Cholesky coordinates; one subject cannot identify them.
+        let population =
+            synthetic_population(TRUTH_CL, TRUTH_V, &ETAS[..1], TRUTH_SIGMA_ADD, &NOISE_UNITS);
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy::default();
+        let config = FitConfig::default();
+        let error = fit_natural_gradient(&initial, &population, &policy, &config).unwrap_err();
+        assert!(error.to_string().contains("not well-posed"));
+        let error = fit_euclidean(&initial, &population, &policy, &config).unwrap_err();
+        assert!(error.to_string().contains("not well-posed"));
+    }
+
+    #[test]
+    fn joint_fit_recovers_fixed_effects_omega_and_residual_towards_truth() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy::default();
+        let config = FitConfig {
+            max_iterations: 60,
+            ..FitConfig::default()
+        };
+        let result = fit_natural_gradient(&initial, &population, &policy, &config).unwrap();
+
+        let fitted_cl = result
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "CL")
+            .unwrap()
+            .value;
+        let fitted_v = result
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "V")
+            .unwrap()
+            .value;
+        let fitted_sigma_add = result
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "SIGMA_ADD")
+            .unwrap()
+            .value;
+        let fitted_omega = &result.model.random_effects[0].covariance;
+
+        // A plausible wrong implementation that never touches Omega/residual (the original
+        // fixed-effect-only slice) would leave these exactly at their perturbed initial
+        // values; recovering fixed effects alone is not sufficient evidence this test passes.
+        assert!(
+            (fitted_cl - TRUTH_CL).abs() < (3.2_f64 - TRUTH_CL).abs(),
+            "CL {fitted_cl} did not move towards truth {TRUTH_CL} from 3.2"
+        );
+        assert!(
+            (fitted_v - TRUTH_V).abs() < (24.0_f64 - TRUTH_V).abs(),
+            "V {fitted_v} did not move towards truth {TRUTH_V} from 24.0"
+        );
+        assert!(
+            (fitted_omega[0][0] - TRUTH_OMEGA[0][0]).abs() < (0.02_f64 - TRUTH_OMEGA[0][0]).abs(),
+            "Omega[0][0] {} did not move towards truth {} from 0.02",
+            fitted_omega[0][0],
+            TRUTH_OMEGA[0][0]
+        );
+        assert!(
+            (fitted_omega[1][1] - TRUTH_OMEGA[1][1]).abs() < (0.02_f64 - TRUTH_OMEGA[1][1]).abs(),
+            "Omega[1][1] {} did not move towards truth {} from 0.02",
+            fitted_omega[1][1],
+            TRUTH_OMEGA[1][1]
+        );
+        assert!(
+            (fitted_sigma_add - TRUTH_SIGMA_ADD).abs() < (0.4_f64 - TRUTH_SIGMA_ADD).abs(),
+            "SIGMA_ADD {fitted_sigma_add} did not move towards truth {TRUTH_SIGMA_ADD} from 0.4"
+        );
+
+        assert!(result
+            .uncertainty_status
+            .contains("fixed_effects: available"));
+        assert!(result.uncertainty_status.contains("omega: available"));
+        assert!(result.uncertainty_status.contains("residual: available"));
+        assert!(result
+            .uncertainty
+            .iter()
+            .any(|item| item.parameter.contains("omega_cholesky_log_diag")));
+        assert!(result
+            .uncertainty
+            .iter()
+            .any(|item| item.parameter == "SIGMA_ADD"));
+    }
+
+    #[test]
+    fn natural_gradient_beats_euclidean_ablation_on_a_fixed_iteration_budget() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy::default();
+        let config = FitConfig {
+            max_iterations: 6,
+            ..FitConfig::default()
+        };
+        let natural = fit_natural_gradient(&initial, &population, &policy, &config).unwrap();
+        let euclidean = fit_euclidean(&initial, &population, &policy, &config).unwrap();
+        assert!(
+            natural.objective < euclidean.objective,
+            "natural-gradient objective {} should beat the Euclidean ablation's {} on an identical, tight iteration budget",
+            natural.objective,
+            euclidean.objective
+        );
+    }
+
+    fn converged_population_evaluation() -> PopulationEvaluation {
+        PopulationEvaluation {
+            objective_name: "test".into(),
+            objective: 0.0,
+            subjects: Vec::new(),
+            failed_subjects: 0,
+        }
+    }
+
+    #[test]
+    fn boundary_diagnostics_flag_near_singular_omega_and_collapsed_residual() {
+        let model = iv_model(TRUTH_CL, TRUTH_V, [[0.05, 0.0499], [0.0499, 0.05]], 1e-8);
+        let diagnostics = boundary_diagnostics(&model, &converged_population_evaluation()).unwrap();
+        assert!(diagnostics
+            .iter()
+            .any(|line| line.contains("near-boundary IIV correlation")));
+        assert!(diagnostics
+            .iter()
+            .any(|line| line.contains("collapsed toward zero")));
+    }
+
+    #[test]
+    fn boundary_diagnostics_are_silent_for_a_well_conditioned_omega() {
+        let model = iv_model(TRUTH_CL, TRUTH_V, TRUTH_OMEGA, TRUTH_SIGMA_ADD);
+        let diagnostics = boundary_diagnostics(&model, &converged_population_evaluation()).unwrap();
+        assert!(
+            diagnostics.is_empty(),
+            "expected no boundary diagnostics, got {diagnostics:?}"
+        );
+    }
+
+    #[test]
+    fn boundary_diagnostics_flag_unconverged_conditional_modes() {
+        let model = iv_model(TRUTH_CL, TRUTH_V, TRUTH_OMEGA, TRUTH_SIGMA_ADD);
+        let mut evaluation = converged_population_evaluation();
+        evaluation.failed_subjects = 2;
+        let diagnostics = boundary_diagnostics(&model, &evaluation).unwrap();
+        assert!(diagnostics
+            .iter()
+            .any(|line| line.contains("did not converge at the fitted point")));
+    }
+
+    #[test]
+    fn residual_and_omega_coordinate_round_trip_through_the_model_plan() {
+        let model = iv_model(TRUTH_CL, TRUTH_V, TRUTH_OMEGA, TRUTH_SIGMA_ADD);
+        let coordinates = read_coordinates(&model).unwrap();
+        let rebuilt = apply_coordinates(&model, &coordinates).unwrap();
+        for (rebuilt_parameter, original_parameter) in
+            rebuilt.model.parameters.iter().zip(&model.model.parameters)
+        {
+            assert_eq!(rebuilt_parameter.id, original_parameter.id);
+            assert!((rebuilt_parameter.value - original_parameter.value).abs() < 1e-9);
+        }
+        for (rebuilt_row, original_row) in rebuilt.omega.iter().zip(&model.omega) {
+            for (rebuilt_value, original_value) in rebuilt_row.iter().zip(original_row) {
+                assert!((rebuilt_value - original_value).abs() < 1e-9);
+            }
+        }
+
+        assert_eq!(
+            model.residual_parameter_ids(),
+            vec![SemanticId("SIGMA_ADD".into())]
+        );
+        assert!(model.with_omega(&[vec![1.0, 0.0], vec![0.0]]).is_err());
+        assert!(model.with_residual_log_coordinates(&[0.0, 0.0]).is_err());
+    }
 }

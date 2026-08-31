@@ -117,12 +117,15 @@ fn add_matrix(target: &mut [Vec<f64>], contribution: &[Vec<f64>]) {
     }
 }
 
-fn parameter_names(dimension: usize) -> Vec<String> {
-    if dimension == 3 {
-        vec!["log_CL".into(), "log_V".into(), "log_Ka".into()]
-    } else {
-        vec!["log_CL".into(), "log_V".into()]
-    }
+/// Names every fixed-effect coordinate from the compiled plan's own semantic ids, rather than
+/// assuming the vertical slice's `CL`/`V`/`Ka` names — a model that renames those parameters,
+/// or that ever gains a fourth structural fixed effect, must not get silently mislabeled charts.
+fn parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
+    model
+        .fixed_parameter_ids
+        .iter()
+        .map(|id| format!("log_{}", id.0))
+        .collect()
 }
 
 fn classify_record_state(event: &EventKind) -> (&'static str, bool) {
@@ -247,7 +250,7 @@ where
     Ok(InformationDecomposition {
         information: InformationMatrix {
             kind: labels.kind,
-            parameters: parameter_names(p),
+            parameters: parameter_names(model),
             chart: "log-positive".into(),
             expectation: labels.expectation.into(),
             random_effect_treatment: labels.random_effect_treatment.into(),
@@ -444,7 +447,7 @@ pub fn population_observed_hessian_decomposition(
     Ok(InformationDecomposition {
         information: InformationMatrix {
             kind: InformationKind::PopulationObservedHessian,
-            parameters: parameter_names(p),
+            parameters: parameter_names(model),
             chart: "log-positive".into(),
             expectation: "none - observed information at the realized data and current fixed-effect point".into(),
             random_effect_treatment:
@@ -532,7 +535,7 @@ pub fn subject_score_outer_product_decomposition(
     Ok(InformationDecomposition {
         information: InformationMatrix {
             kind: InformationKind::SubjectScoreOuterProduct,
-            parameters: parameter_names(p),
+            parameters: parameter_names(model),
             chart: "log-positive".into(),
             expectation: "none - empirical outer-product-of-gradients (sandwich/OPG) estimator at the realized data".into(),
             random_effect_treatment:

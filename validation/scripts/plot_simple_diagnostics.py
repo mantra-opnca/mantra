@@ -36,7 +36,13 @@ for subject in subjects:
 
 uncertainty = {item["parameter"].lower(): item for item in FIT["uncertainty"]}
 recovery = []
-for key, label in [("cl", "CL"), ("v", "V"), ("ka", "Ka")]:
+for key, label in [
+    ("cl", "CL"),
+    ("v", "V"),
+    ("ka", "Ka"),
+    ("sigma_add", "SIGMA_ADD"),
+    ("sigma_prop", "SIGMA_PROP"),
+]:
     item = uncertainty[key]
     recovery.append(
         {
@@ -49,25 +55,49 @@ for key, label in [("cl", "CL"), ("v", "V"), ("ka", "Ka")]:
             "uncertainty_method": item["chart"],
         }
     )
+fixed_effect_recovery = [item for item in recovery if item["parameter"] in ("CL", "V", "Ka")]
+residual_recovery = [item for item in recovery if item["parameter"] in ("SIGMA_ADD", "SIGMA_PROP")]
+
+# Omega is fit on the product manifold now too; recover its diagonal (the IIV variances)
+# against truth even though the reported uncertainty lives on the Cholesky-factor chart above
+# (see issue #20 for turning that into a natural-scale variance SE).
+truth_omega = TRUTH["scientific_model"]["random_effects"][0]["covariance"]
+estimate_omega = FIT["model"]["random_effects"][0]["covariance"]
+eta_ids = TRUTH["scientific_model"]["random_effects"][0]["effects"]
+omega_recovery = [
+    {
+        "eta": eta_id,
+        "truth": truth_omega[i][i],
+        "estimate": estimate_omega[i][i],
+        "relative_bias_percent": 100.0
+        * (estimate_omega[i][i] - truth_omega[i][i])
+        / truth_omega[i][i],
+    }
+    for i, eta_id in enumerate(eta_ids)
+]
+
 (BASIC / "reports" / "simple_parameter_recovery.json").write_text(
     json.dumps(
         {
             "fit_converged": FIT["converged"],
             "eta_mode_failures": FIT["population_evaluation"]["failed_subjects"],
+            "uncertainty_status": FIT["uncertainty_status"],
+            "boundary_diagnostics": FIT["boundary_diagnostics"],
             "parameters": recovery,
+            "omega_diagonal": omega_recovery,
         },
         indent=2,
     )
     + "\n"
 )
 
-W, H = 1200, 760
+W, H = 1200, 1030
 COLORS = ["#2dd4bf", "#fb923c", "#60a5fa", "#f472b6", "#a78bfa", "#facc15", "#34d399", "#fb7185"]
 svg = [
     f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
     '<rect width="100%" height="100%" rx="18" fill="#0b1020"/>',
     '<text x="48" y="38" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="22" font-weight="700">Built-in one-compartment population validation</text>',
-    '<text x="48" y="60" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12">Deterministic synthetic observations · fitted population and individual predictions · observed-Hessian RSE</text>',
+    f'<text x="48" y="60" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12">Seeded synthetic observations &#183; fitted population/individual predictions, Omega, and residual scales &#183; observed-information RSE</text>',
 ]
 
 
@@ -93,7 +123,7 @@ def axes(x0, y0, w, h, xmax, ymax, xlabel, ylabel):
 
 
 # Multiple-subject profiles
-panel(35, 80, 1130, 325, "Individual profiles", "DV points; IPRED lines; eight subjects")
+panel(35, 80, 1130, 325, "Individual profiles", f"DV points; IPRED lines; {len(subjects)} subjects")
 xt, yt, *_ = axes(35, 80, 1130, 325, 24.0, 4.2, "Time (h)", "Concentration (mg/L)")
 for index, subject in enumerate(subjects):
     color = COLORS[index % len(COLORS)]
@@ -118,21 +148,66 @@ def scatter_panel(x0, title, predictor):
 scatter_panel(35, "DV vs IPRED", "ipred")
 scatter_panel(425, "DV vs PRED", "pred")
 
-# Parameter recovery
-panel(815, 425, 350, 300, "Parameter recovery", "Estimate ± SE; labels report RSE")
-base_x, base_y, chart_w, chart_h = 875, 495, 250, 170
-svg.append(f'<line x1="{base_x}" y1="{base_y+chart_h}" x2="{base_x+chart_w}" y2="{base_y+chart_h}" stroke="#64748b"/>')
-for index, item in enumerate(recovery):
-    cx = base_x + 42 + index * 84
-    scale = chart_h / (1.25 * max(item["truth"], item["estimate"] + item["standard_error"]))
-    truth_y = base_y + chart_h - item["truth"] * scale
-    estimate_y = base_y + chart_h - item["estimate"] * scale
-    se = item["standard_error"] * scale
-    svg.append(f'<line x1="{cx-11}" y1="{truth_y:.1f}" x2="{cx+11}" y2="{truth_y:.1f}" stroke="#f8fafc" stroke-width="3"/>')
-    svg.append(f'<line x1="{cx}" y1="{estimate_y-se:.1f}" x2="{cx}" y2="{estimate_y+se:.1f}" stroke="#2dd4bf" stroke-width="2"/>')
-    svg.append(f'<circle cx="{cx}" cy="{estimate_y:.1f}" r="5" fill="#2dd4bf"/>')
-    svg.append(f'<text x="{cx}" y="{base_y+chart_h+20}" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11">{item["parameter"]}</text>')
-    svg.append(f'<text x="{cx}" y="{base_y+chart_h+37}" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE {item["relative_standard_error_percent"]:.1f}%</text>')
+
+def bar_recovery_panel(
+    x, y, w, h, title, subtitle, items, label_key, truth_key, estimate_key, se_key=None,
+    footer_key=None, footer_label="",
+):
+    """A truth-tick-vs-estimate-dot bar chart. Item spacing is `chart_w / len(items)`, not a
+    fixed pixel step, so it stays inside the panel regardless of how many items are passed —
+    the fixed 84px step this replaced silently ran items off the edge of the panel once a
+    fifth parameter (SIGMA_PROP) was added to what had been a hardcoded 3-item chart."""
+    panel(x, y, w, h, title, subtitle)
+    margin = 46
+    chart_x0 = x + margin
+    chart_w = w - 2 * margin
+    chart_y0 = y + 58
+    chart_h = h - 100
+    svg.append(
+        f'<line x1="{chart_x0}" y1="{chart_y0+chart_h}" x2="{chart_x0+chart_w}" y2="{chart_y0+chart_h}" stroke="#64748b"/>'
+    )
+    slot = chart_w / len(items)
+    for index, item in enumerate(items):
+        cx = chart_x0 + slot * (index + 0.5)
+        se = item.get(se_key, 0.0) if se_key else 0.0
+        top_value = max(item[truth_key], item[estimate_key] + se, 1e-12)
+        scale = chart_h / (1.25 * top_value)
+        truth_y = chart_y0 + chart_h - item[truth_key] * scale
+        estimate_y = chart_y0 + chart_h - item[estimate_key] * scale
+        svg.append(
+            f'<line x1="{cx-11:.1f}" y1="{truth_y:.1f}" x2="{cx+11:.1f}" y2="{truth_y:.1f}" stroke="#f8fafc" stroke-width="3"/>'
+        )
+        if se_key:
+            se_px = se * scale
+            svg.append(
+                f'<line x1="{cx:.1f}" y1="{estimate_y-se_px:.1f}" x2="{cx:.1f}" y2="{estimate_y+se_px:.1f}" stroke="#2dd4bf" stroke-width="2"/>'
+            )
+        svg.append(f'<circle cx="{cx:.1f}" cy="{estimate_y:.1f}" r="5" fill="#2dd4bf"/>')
+        svg.append(
+            f'<text x="{cx:.1f}" y="{chart_y0+chart_h+20}" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11">{item[label_key]}</text>'
+        )
+        if footer_key:
+            svg.append(
+                f'<text x="{cx:.1f}" y="{chart_y0+chart_h+37}" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">{footer_label} {item[footer_key]:.1f}%</text>'
+            )
+
+
+bar_recovery_panel(
+    815, 425, 350, 300, "Fixed-effect recovery", "Estimate ± SE; labels report RSE",
+    fixed_effect_recovery, "parameter", "truth", "estimate", "standard_error",
+    "relative_standard_error_percent", "RSE",
+)
+bar_recovery_panel(
+    35, 745, 555, 260, "Residual-error recovery", "Estimate ± SE; labels report RSE",
+    residual_recovery, "parameter", "truth", "estimate", "standard_error",
+    "relative_standard_error_percent", "RSE",
+)
+bar_recovery_panel(
+    610, 745, 555, 260, "Omega diagonal recovery",
+    "Truth vs. fitted IIV variance; no natural-scale SE yet (issue #20)",
+    omega_recovery, "eta", "truth", "estimate", None,
+    "relative_bias_percent", "bias",
+)
 
 svg.append('</svg>')
 assets = BASIC / "assets"

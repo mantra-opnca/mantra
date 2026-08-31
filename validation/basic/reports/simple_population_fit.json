@@ -1,12 +1,12 @@
 {
-  "optimizer": "damped_natural_gradient",
-  "metric": "individual_expected_fim_at_eta_zero + diagonal ridge; fixed-effect block only",
+  "optimizer": "damped_natural_gradient_product_manifold",
+  "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive); cross-block curvature approximated as zero",
   "model": {
     "id": "simple-population-initial",
     "parameters": [
       {
         "id": "CL",
-        "value": 4.140389335264953,
+        "value": 4.0721753911753975,
         "unit": {
           "symbol": "L/h"
         },
@@ -15,7 +15,7 @@
       },
       {
         "id": "V",
-        "value": 19.989841372410872,
+        "value": 18.106826554758463,
         "unit": {
           "symbol": "L"
         },
@@ -24,7 +24,7 @@
       },
       {
         "id": "Ka",
-        "value": 1.203662087412179,
+        "value": 1.0408225290543922,
         "unit": {
           "symbol": "1/h"
         },
@@ -33,7 +33,7 @@
       },
       {
         "id": "SIGMA_ADD",
-        "value": 0.03,
+        "value": 0.02576737334204585,
         "unit": {
           "symbol": "mg/L"
         },
@@ -42,7 +42,7 @@
       },
       {
         "id": "SIGMA_PROP",
-        "value": 0.06,
+        "value": 0.05159536583634515,
         "unit": {
           "symbol": "1"
         },
@@ -60,19 +60,19 @@
         ],
         "covariance": [
           [
-            0.04,
-            0.0,
-            0.0
+            0.013403814533571434,
+            0.00787308462313028,
+            0.0021165522840810814
           ],
           [
-            0.0,
-            0.04,
-            0.0
+            0.00787308462313028,
+            0.020611899455672083,
+            -0.010476520760087288
           ],
           [
-            0.0,
-            0.0,
-            0.06
+            0.0021165522840810814,
+            -0.010476520760087288,
+            0.07765047172864809
           ]
         ]
       }
@@ -168,288 +168,357 @@
       }
     ]
   },
-  "objective": -43.71796810126592,
+  "objective": -32.94042685456009,
   "converged": true,
   "iterations": [
     {
       "iteration": 0,
-      "objective": -42.87758558556655,
-      "gradient_norm": 17.064034745277937,
-      "step": 1.0
+      "objective": -26.76521537506512,
+      "gradient_norm": 22.483655188942265,
+      "step": 0.5
     },
     {
       "iteration": 1,
-      "objective": -43.1123384444569,
-      "gradient_norm": 15.18147109974114,
+      "objective": -31.36287118403863,
+      "gradient_norm": 16.064188650735897,
       "step": 1.0
     },
     {
       "iteration": 2,
-      "objective": -43.26496395725963,
-      "gradient_norm": 13.806892293534952,
+      "objective": -32.296288830782004,
+      "gradient_norm": 16.957045940910223,
       "step": 1.0
     },
     {
       "iteration": 3,
-      "objective": -43.36622061155632,
-      "gradient_norm": 12.798509578802927,
+      "objective": -32.45229622862616,
+      "gradient_norm": 15.36575311553831,
       "step": 1.0
     },
     {
       "iteration": 4,
-      "objective": -43.43492431126014,
-      "gradient_norm": 12.050249676671077,
+      "objective": -32.545108473905955,
+      "gradient_norm": 15.444210320081881,
       "step": 1.0
     },
     {
       "iteration": 5,
-      "objective": -43.482772911649334,
-      "gradient_norm": 11.484227330719396,
+      "objective": -32.60926995257713,
+      "gradient_norm": 15.07674738246751,
       "step": 1.0
     },
     {
       "iteration": 6,
-      "objective": -43.51712984162003,
-      "gradient_norm": 11.044449083324968,
+      "objective": -32.656808033408055,
+      "gradient_norm": 15.132477554724536,
       "step": 1.0
     },
     {
       "iteration": 7,
-      "objective": -43.54267404025438,
-      "gradient_norm": 10.6915132063157,
+      "objective": -32.69311009890006,
+      "gradient_norm": 14.829685059289025,
       "step": 1.0
     },
     {
       "iteration": 8,
-      "objective": -43.56240069950459,
-      "gradient_norm": 10.398070648753643,
+      "objective": -32.72197847485724,
+      "gradient_norm": 14.661197423824763,
       "step": 1.0
     },
     {
       "iteration": 9,
-      "objective": -43.57823882535939,
-      "gradient_norm": 10.1455983421759,
+      "objective": -32.74583325532142,
+      "gradient_norm": 14.36523932518229,
       "step": 1.0
     },
     {
       "iteration": 10,
-      "objective": -43.59143812950052,
-      "gradient_norm": 9.921674162083352,
+      "objective": -32.76611510339082,
+      "gradient_norm": 14.039631054049247,
       "step": 1.0
     },
     {
       "iteration": 11,
-      "objective": -43.60281199862743,
-      "gradient_norm": 9.717412427587666,
+      "objective": -32.78387200671243,
+      "gradient_norm": 13.69338523704208,
       "step": 1.0
     },
     {
       "iteration": 12,
-      "objective": -43.612892493170804,
-      "gradient_norm": 9.527722214419427,
+      "objective": -32.79965363887876,
+      "gradient_norm": 13.276598406759746,
       "step": 1.0
     },
     {
       "iteration": 13,
-      "objective": -43.62202994155374,
-      "gradient_norm": 9.348506066817077,
+      "objective": -32.81390001401008,
+      "gradient_norm": 12.877175113060202,
       "step": 1.0
     },
     {
       "iteration": 14,
-      "objective": -43.630456532324615,
-      "gradient_norm": 9.177302736574807,
+      "objective": -32.826884991094374,
+      "gradient_norm": 12.464551767559659,
       "step": 1.0
     },
     {
       "iteration": 15,
-      "objective": -43.638327561210204,
-      "gradient_norm": 9.012395669976483,
+      "objective": -32.83875066042324,
+      "gradient_norm": 12.015315097815158,
       "step": 1.0
     },
     {
       "iteration": 16,
-      "objective": -43.64574791999802,
-      "gradient_norm": 8.852841383098248,
+      "objective": -32.84965276945084,
+      "gradient_norm": 11.592404438724802,
       "step": 1.0
     },
     {
       "iteration": 17,
-      "objective": -43.65278977051671,
-      "gradient_norm": 8.697561369570563,
+      "objective": -32.85970211974679,
+      "gradient_norm": 11.175044483674446,
       "step": 1.0
     },
     {
       "iteration": 18,
-      "objective": -43.6595034248153,
-      "gradient_norm": 8.546295312106794,
+      "objective": -32.86895632261354,
+      "gradient_norm": 10.740766283688663,
       "step": 1.0
     },
     {
       "iteration": 19,
-      "objective": -43.665925111705825,
-      "gradient_norm": 8.398543552579358,
+      "objective": -32.877488199943976,
+      "gradient_norm": 10.328530989943161,
       "step": 1.0
     },
     {
       "iteration": 20,
-      "objective": -43.672081563106254,
-      "gradient_norm": 8.254104878005053,
+      "objective": -32.88535625640282,
+      "gradient_norm": 9.917723528104458,
       "step": 1.0
     },
     {
       "iteration": 21,
-      "objective": -43.67799316239871,
-      "gradient_norm": 8.11274871169271,
+      "objective": -32.892619101043344,
+      "gradient_norm": 9.52944147717018,
       "step": 1.0
     },
     {
       "iteration": 22,
-      "objective": -43.68367599748887,
-      "gradient_norm": 7.974273936322648,
+      "objective": -32.8993193477566,
+      "gradient_norm": 9.143575519048023,
       "step": 1.0
     },
     {
       "iteration": 23,
-      "objective": -43.689143313620555,
-      "gradient_norm": 7.83866720313398,
+      "objective": -32.9054991259586,
+      "gradient_norm": 8.773175853895713,
       "step": 1.0
     },
     {
       "iteration": 24,
-      "objective": -43.69440633081307,
-      "gradient_norm": 7.705756420710261,
+      "objective": -32.9111993408923,
+      "gradient_norm": 8.414227482790164,
       "step": 1.0
     },
     {
       "iteration": 25,
-      "objective": -43.699474844903506,
-      "gradient_norm": 7.575426107544091,
+      "objective": -32.91645528868147,
+      "gradient_norm": 8.065916371514694,
       "step": 1.0
     },
     {
       "iteration": 26,
-      "objective": -43.7043575470459,
-      "gradient_norm": 7.447747847030516,
+      "objective": -32.921301668651,
+      "gradient_norm": 7.732033729158607,
       "step": 1.0
     },
     {
       "iteration": 27,
-      "objective": -43.70906249347958,
-      "gradient_norm": 7.322547633589377,
+      "objective": -32.925770865582436,
+      "gradient_norm": 7.41071580673883,
       "step": 1.0
     },
     {
       "iteration": 28,
-      "objective": -43.71359703402261,
-      "gradient_norm": 7.19973226260237,
+      "objective": -32.929893332754055,
+      "gradient_norm": 7.104957518439112,
+      "step": 1.0
+    },
+    {
+      "iteration": 29,
+      "objective": -32.93369330241194,
+      "gradient_norm": 6.804750552291719,
+      "step": 1.0
+    },
+    {
+      "iteration": 30,
+      "objective": -32.93719644862797,
+      "gradient_norm": 6.520071175841368,
       "step": 1.0
     }
   ],
   "uncertainty": [
     {
       "parameter": "CL",
-      "estimate": 4.140389335264953,
-      "standard_error": 0.2978220499666663,
-      "relative_standard_error_percent": 7.193092867620576,
-      "chart": "observed Hessian in log-positive fixed-effect coordinates; delta method"
+      "estimate": 4.0721753911753975,
+      "standard_error": 0.17073011868801014,
+      "relative_standard_error_percent": 4.1926022896260955,
+      "chart": "dense observed Hessian in log-positive fixed-effect coordinates; delta method"
     },
     {
       "parameter": "V",
-      "estimate": 19.989841372410872,
-      "standard_error": 1.476669137783865,
-      "relative_standard_error_percent": 7.387097827709132,
-      "chart": "observed Hessian in log-positive fixed-effect coordinates; delta method"
+      "estimate": 18.106826554758463,
+      "standard_error": 0.9897519694785228,
+      "relative_standard_error_percent": 5.46618131280667,
+      "chart": "dense observed Hessian in log-positive fixed-effect coordinates; delta method"
     },
     {
       "parameter": "Ka",
-      "estimate": 1.203662087412179,
-      "standard_error": 0.11240060704133557,
-      "relative_standard_error_percent": 9.338219440224455,
-      "chart": "observed Hessian in log-positive fixed-effect coordinates; delta method"
+      "estimate": 1.0408225290543922,
+      "standard_error": 0.10749189412739837,
+      "relative_standard_error_percent": 10.327591027939881,
+      "chart": "dense observed Hessian in log-positive fixed-effect coordinates; delta method"
+    },
+    {
+      "parameter": "omega_cholesky_log_diag[ETA_CL]",
+      "estimate": 0.11577484413106084,
+      "standard_error": 0.027708921233944483,
+      "relative_standard_error_percent": 23.933455874556905,
+      "chart": "diagonal observed curvature (cross-coordinate terms in this block ignored); log-Cholesky diagonal chart on the Omega Cholesky factor; delta method"
+    },
+    {
+      "parameter": "omega_cholesky_offdiag[ETA_V,ETA_CL]",
+      "estimate": 0.06800341371410266,
+      "standard_error": 0.048945658021102484,
+      "relative_standard_error_percent": 71.97529557395153,
+      "chart": "diagonal observed curvature (cross-coordinate terms in this block ignored); identity chart on the Omega Cholesky factor off-diagonal entry"
+    },
+    {
+      "parameter": "omega_cholesky_log_diag[ETA_V]",
+      "estimate": 0.12644142983571752,
+      "standard_error": 0.037991743234827374,
+      "relative_standard_error_percent": 30.046910481943446,
+      "chart": "diagonal observed curvature (cross-coordinate terms in this block ignored); log-Cholesky diagonal chart on the Omega Cholesky factor; delta method"
+    },
+    {
+      "parameter": "omega_cholesky_offdiag[ETA_KA,ETA_CL]",
+      "estimate": 0.018281624993466424,
+      "standard_error": 0.10429439828739495,
+      "relative_standard_error_percent": 570.4875705779339,
+      "chart": "diagonal observed curvature (cross-coordinate terms in this block ignored); identity chart on the Omega Cholesky factor off-diagonal entry"
+    },
+    {
+      "parameter": "omega_cholesky_offdiag[ETA_KA,ETA_V]",
+      "estimate": -0.09268903145995144,
+      "standard_error": 0.10796376898137101,
+      "relative_standard_error_percent": 116.47955241394381,
+      "chart": "diagonal observed curvature (cross-coordinate terms in this block ignored); identity chart on the Omega Cholesky factor off-diagonal entry"
+    },
+    {
+      "parameter": "omega_cholesky_log_diag[ETA_KA]",
+      "estimate": 0.26215452954939095,
+      "standard_error": 0.07337456827659558,
+      "relative_standard_error_percent": 27.989052259641205,
+      "chart": "diagonal observed curvature (cross-coordinate terms in this block ignored); log-Cholesky diagonal chart on the Omega Cholesky factor; delta method"
+    },
+    {
+      "parameter": "SIGMA_ADD",
+      "estimate": 0.02576737334204585,
+      "standard_error": 0.006357038427412365,
+      "relative_standard_error_percent": 24.670882604240003,
+      "chart": "diagonal observed curvature (cross-coordinate terms in this block ignored); log-positive residual-scale chart; delta method"
+    },
+    {
+      "parameter": "SIGMA_PROP",
+      "estimate": 0.05159536583634515,
+      "standard_error": 0.0068918780769087066,
+      "relative_standard_error_percent": 13.357552495642707,
+      "chart": "diagonal observed curvature (cross-coordinate terms in this block ignored); log-positive residual-scale chart; delta method"
     }
   ],
-  "uncertainty_status": "available",
+  "uncertainty_status": "fixed_effects: available; omega: available; residual: available",
+  "boundary_diagnostics": [],
   "population_evaluation": {
     "objective_name": "LaplaceContinuous",
-    "objective": -43.71796810126592,
+    "objective": -32.94042685456009,
     "subjects": [
       {
         "subject": "simple-01",
         "eta": [
-          -0.2709002898993767,
-          0.12842418874794953,
-          -0.08751368509778161
+          0.056436619085940234,
+          0.23400989124815288,
+          -0.06511562102828958
         ],
-        "conditional_nll": -11.299224794672032,
-        "laplace_nll": -4.491336471380734,
-        "hessian_log_determinant": 19.129407845810633,
-        "iterations": 30,
+        "conditional_nll": -13.336947142533026,
+        "laplace_nll": -6.170461166323809,
+        "hessian_log_determinant": 19.84660315164647,
+        "iterations": 47,
         "converged": true,
-        "gradient_norm": 7.3256191361461206e-6,
+        "gradient_norm": 7.869998675336245e-6,
         "predictions": [
           {
             "subject": "simple-01",
             "time": 0.25,
             "source_row": 1,
-            "prediction": 1.0411059315769695,
-            "observation": 1.00985695,
+            "prediction": 0.9227889573393193,
+            "observation": 0.87918612,
             "lloq": null
           },
           {
             "subject": "simple-01",
             "time": 0.5,
             "source_row": 2,
-            "prediction": 1.7958066858025794,
-            "observation": 1.81018101,
+            "prediction": 1.6034907549262174,
+            "observation": 1.65906643,
             "lloq": null
           },
           {
             "subject": "simple-01",
             "time": 1.0,
             "source_row": 3,
-            "prediction": 2.709931401829643,
-            "observation": 2.79587229,
+            "prediction": 2.444103595873744,
+            "observation": 2.47995942,
             "lloq": null
           },
           {
             "subject": "simple-01",
             "time": 2.0,
             "source_row": 4,
-            "prediction": 3.257947788961817,
-            "observation": 3.26151839,
+            "prediction": 2.946305087663275,
+            "observation": 3.00818168,
             "lloq": null
           },
           {
             "subject": "simple-01",
             "time": 4.0,
             "source_row": 5,
-            "prediction": 2.8265339510462923,
-            "observation": 2.89150159,
+            "prediction": 2.440709076254268,
+            "observation": 2.28188875,
             "lloq": null
           },
           {
             "subject": "simple-01",
             "time": 8.0,
             "source_row": 6,
-            "prediction": 1.6557586806289284,
-            "observation": 1.61261381,
+            "prediction": 1.1985600746575833,
+            "observation": 1.18775728,
             "lloq": null
           },
           {
             "subject": "simple-01",
             "time": 12.0,
             "source_row": 7,
-            "prediction": 0.9502437716274305,
-            "observation": 0.96361197,
+            "prediction": 0.5653348465628675,
+            "observation": 0.5874012,
             "lloq": null
           },
           {
             "subject": "simple-01",
             "time": 24.0,
             "source_row": 8,
-            "prediction": 0.179383208273506,
-            "observation": 0.19360596,
+            "prediction": 0.059016724071795305,
+            "observation": 0.06690114,
             "lloq": null
           }
         ]
@@ -457,79 +526,79 @@
       {
         "subject": "simple-02",
         "eta": [
-          -0.19223708465092018,
-          -0.08293029012649833,
-          0.04843113297593128
+          -0.08724481464633362,
+          0.13077306914526557,
+          -0.44380287985864597
         ],
-        "conditional_nll": -11.310035336528514,
-        "laplace_nll": -4.442768992947126,
-        "hessian_log_determinant": 19.248163886390813,
-        "iterations": 34,
+        "conditional_nll": -13.201202863098507,
+        "laplace_nll": -6.057482197936919,
+        "hessian_log_determinant": 19.801072529551213,
+        "iterations": 54,
         "converged": true,
-        "gradient_norm": 8.504812353535457e-6,
+        "gradient_norm": 9.054191881687897e-6,
         "predictions": [
           {
             "subject": "simple-02",
             "time": 0.25,
             "source_row": 10,
-            "prediction": 1.4365879414508211,
-            "observation": 1.44326842,
+            "prediction": 0.7280113362891679,
+            "observation": 0.75324947,
             "lloq": null
           },
           {
             "subject": "simple-02",
             "time": 0.5,
             "source_row": 11,
-            "prediction": 2.4189436783194167,
-            "observation": 2.46945573,
+            "prediction": 1.3119067411953307,
+            "observation": 1.23255508,
             "lloq": null
           },
           {
             "subject": "simple-02",
             "time": 1.0,
             "source_row": 12,
-            "prediction": 3.4906073901845187,
-            "observation": 3.41941024,
+            "prediction": 2.137985178081593,
+            "observation": 2.14276631,
             "lloq": null
           },
           {
             "subject": "simple-02",
             "time": 2.0,
             "source_row": 13,
-            "prediction": 3.8858649542220314,
-            "observation": 3.94771461,
+            "prediction": 2.8807448700038814,
+            "observation": 2.97288698,
             "lloq": null
           },
           {
             "subject": "simple-02",
             "time": 4.0,
             "source_row": 14,
-            "prediction": 2.9910046427715264,
-            "observation": 3.09664425,
+            "prediction": 2.764106523034095,
+            "observation": 2.79604094,
             "lloq": null
           },
           {
             "subject": "simple-02",
             "time": 8.0,
             "source_row": 15,
-            "prediction": 1.4422870131328294,
-            "observation": 1.40628871,
+            "prediction": 1.5321130900438393,
+            "observation": 1.50446875,
             "lloq": null
           },
           {
             "subject": "simple-02",
             "time": 12.0,
             "source_row": 16,
-            "prediction": 0.6863934514964983,
-            "observation": 0.69589163,
+            "prediction": 0.7564772244101957,
+            "observation": 0.77224265,
             "lloq": null
           },
           {
             "subject": "simple-02",
             "time": 24.0,
             "source_row": 17,
-            "prediction": 0.07394467576108144,
-            "observation": 0.0872226,
+            "prediction": 0.08661380189206157,
+            "observation": 0.09965643,
             "lloq": null
           }
         ]
@@ -537,79 +606,79 @@
       {
         "subject": "simple-03",
         "eta": [
-          -0.10816947740828685,
-          0.158043433383589,
-          -0.05438859165868258
+          -0.07825399981954476,
+          -0.144511396166956,
+          0.46366959879010883
         ],
-        "conditional_nll": -12.62992889466723,
-        "laplace_nll": -5.88405384599872,
-        "hessian_log_determinant": 19.00538129656506,
-        "iterations": 37,
+        "conditional_nll": -7.310360758104398,
+        "laplace_nll": 0.10157040184431532,
+        "hessian_log_determinant": 20.337493519125463,
+        "iterations": 49,
         "converged": true,
-        "gradient_norm": 8.160258657911983e-6,
+        "gradient_norm": 7.658204318757161e-6,
         "predictions": [
           {
             "subject": "simple-03",
             "time": 0.25,
             "source_row": 19,
-            "prediction": 1.0374459157513203,
-            "observation": 1.04327307,
+            "prediction": 2.0940417721335027,
+            "observation": 2.14022115,
             "lloq": null
           },
           {
             "subject": "simple-03",
             "time": 0.5,
             "source_row": 20,
-            "prediction": 1.77727226275382,
-            "observation": 1.82891268,
+            "prediction": 3.356523340579008,
+            "observation": 3.23227207,
             "lloq": null
           },
           {
             "subject": "simple-03",
             "time": 1.0,
             "source_row": 21,
-            "prediction": 2.6468040945462326,
-            "observation": 2.55415279,
+            "prediction": 4.443937085133961,
+            "observation": 4.68336429,
             "lloq": null
           },
           {
             "subject": "simple-03",
             "time": 2.0,
             "source_row": 22,
-            "prediction": 3.104903384811082,
-            "observation": 3.0825248,
+            "prediction": 4.344035259861276,
+            "observation": 4.44109483,
             "lloq": null
           },
           {
             "subject": "simple-03",
             "time": 4.0,
             "source_row": 23,
-            "prediction": 2.578043470649856,
-            "observation": 2.6179809,
+            "prediction": 2.8450785672889163,
+            "observation": 2.63301861,
             "lloq": null
           },
           {
             "subject": "simple-03",
             "time": 8.0,
             "source_row": 24,
-            "prediction": 1.3933674523734585,
-            "observation": 1.38070331,
+            "prediction": 1.0918371806228522,
+            "observation": 1.16255734,
             "lloq": null
           },
           {
             "subject": "simple-03",
             "time": 12.0,
             "source_row": 25,
-            "prediction": 0.738781559593398,
-            "observation": 0.76144343,
+            "prediction": 0.4175552278482588,
+            "observation": 0.39359047,
             "lloq": null
           },
           {
             "subject": "simple-03",
             "time": 24.0,
             "source_row": 26,
-            "prediction": 0.10999491073650747,
-            "observation": 0.10235735,
+            "prediction": 0.02335426870365842,
+            "observation": 0.07709224,
             "lloq": null
           }
         ]
@@ -617,79 +686,79 @@
       {
         "subject": "simple-04",
         "eta": [
-          -0.055651132078101906,
-          -0.12656127766811937,
-          0.20283225048723477
+          -0.026324115458308622,
+          -0.056891828493166714,
+          0.28123125946215766
         ],
-        "conditional_nll": -11.616648259933138,
-        "laplace_nll": -4.709559861586721,
-        "hessian_log_determinant": 19.32780799592087,
-        "iterations": 44,
+        "conditional_nll": -10.944222196449335,
+        "laplace_nll": -3.5718106834855514,
+        "hessian_log_determinant": 20.258454225155603,
+        "iterations": 49,
         "converged": true,
-        "gradient_norm": 9.52774929201192e-6,
+        "gradient_norm": 8.322987984285445e-6,
         "predictions": [
           {
             "subject": "simple-04",
             "time": 0.25,
             "source_row": 28,
-            "prediction": 1.6996264428043752,
-            "observation": 1.70240098,
+            "prediction": 1.653352309288844,
+            "observation": 1.56282879,
             "lloq": null
           },
           {
             "subject": "simple-04",
             "time": 0.5,
             "source_row": 29,
-            "prediction": 2.783385142012331,
-            "observation": 2.85175319,
+            "prediction": 2.7315107941549983,
+            "observation": 2.94574949,
             "lloq": null
           },
           {
             "subject": "simple-04",
             "time": 1.0,
             "source_row": 30,
-            "prediction": 3.822294021104457,
-            "observation": 3.8043996,
+            "prediction": 3.8033464010642555,
+            "observation": 3.70773602,
             "lloq": null
           },
           {
             "subject": "simple-04",
             "time": 2.0,
             "source_row": 31,
-            "prediction": 3.9353266730168888,
-            "observation": 4.02088247,
+            "prediction": 3.9741677575230687,
+            "observation": 4.15154342,
             "lloq": null
           },
           {
             "subject": "simple-04",
             "time": 4.0,
             "source_row": 32,
-            "prediction": 2.728885558901871,
-            "observation": 2.68095274,
+            "prediction": 2.7515380374238685,
+            "observation": 2.57565596,
             "lloq": null
           },
           {
             "subject": "simple-04",
             "time": 8.0,
             "source_row": 33,
-            "prediction": 1.1288225701302825,
-            "observation": 1.1326142,
+            "prediction": 1.0994075107314463,
+            "observation": 1.13464019,
             "lloq": null
           },
           {
             "subject": "simple-04",
             "time": 12.0,
             "source_row": 34,
-            "prediction": 0.4638652336797831,
-            "observation": 0.47473019,
+            "prediction": 0.434900475829039,
+            "observation": 0.43081273,
             "lloq": null
           },
           {
             "subject": "simple-04",
             "time": 24.0,
             "source_row": 35,
-            "prediction": 0.032183445628401156,
-            "observation": 0.01855225,
+            "prediction": 0.02691227266555983,
+            "observation": 0.04446988,
             "lloq": null
           }
         ]
@@ -697,79 +766,79 @@
       {
         "subject": "simple-05",
         "eta": [
-          -0.00048667638045870096,
-          0.05126585744866899,
-          -0.16926593911588306
+          0.06980288757915001,
+          -0.059638248738994044,
+          -0.15817886830843622
         ],
-        "conditional_nll": -12.981508736495336,
-        "laplace_nll": -6.231968885159647,
-        "hessian_log_determinant": 19.012710901899414,
-        "iterations": 47,
+        "conditional_nll": -11.251641681125024,
+        "laplace_nll": -3.9699001449087468,
+        "hessian_log_determinant": 20.07711427166059,
+        "iterations": 58,
         "converged": true,
-        "gradient_norm": 8.928610459989115e-6,
+        "gradient_norm": 8.471938447514472e-6,
         "predictions": [
           {
             "subject": "simple-05",
             "time": 0.25,
             "source_row": 37,
-            "prediction": 1.039378668307055,
-            "observation": 1.04215039,
+            "prediction": 1.1297923755833765,
+            "observation": 1.05318477,
             "lloq": null
           },
           {
             "subject": "simple-05",
             "time": 0.5,
             "source_row": 38,
-            "prediction": 1.7956995337130122,
-            "observation": 1.73255074,
+            "prediction": 1.9645014916312873,
+            "observation": 1.87695321,
             "lloq": null
           },
           {
             "subject": "simple-05",
             "time": 1.0,
             "source_row": 39,
-            "prediction": 2.707859624310406,
-            "observation": 2.74942002,
+            "prediction": 2.9883088648092997,
+            "observation": 3.27411761,
             "lloq": null
           },
           {
             "subject": "simple-05",
             "time": 2.0,
             "source_row": 40,
-            "prediction": 3.2045104956449855,
-            "observation": 3.33703067,
+            "prediction": 3.542380627106243,
+            "observation": 3.59953181,
             "lloq": null
           },
           {
             "subject": "simple-05",
             "time": 4.0,
             "source_row": 41,
-            "prediction": 2.582195785825648,
-            "observation": 2.53214517,
+            "prediction": 2.722153397441203,
+            "observation": 2.76053526,
             "lloq": null
           },
           {
             "subject": "simple-05",
             "time": 8.0,
             "source_row": 42,
-            "prediction": 1.2200964740620264,
-            "observation": 1.21995484,
+            "prediction": 1.0556350579978906,
+            "observation": 1.02500039,
             "lloq": null
           },
           {
             "subject": "simple-05",
             "time": 12.0,
             "source_row": 43,
-            "prediction": 0.5563186340917762,
-            "observation": 0.56633632,
+            "prediction": 0.38140039113951185,
+            "observation": 0.37419501,
             "lloq": null
           },
           {
             "subject": "simple-05",
             "time": 24.0,
             "source_row": 44,
-            "prediction": 0.05252333944513321,
-            "observation": 0.04279777,
+            "prediction": 0.01768363107640054,
+            "observation": 0.04800579,
             "lloq": null
           }
         ]
@@ -777,79 +846,79 @@
       {
         "subject": "simple-06",
         "eta": [
-          0.0733488207158385,
-          -0.12429244580250352,
-          0.04409671738772404
+          0.012578356996146995,
+          0.03190927352376508,
+          0.163733214532127
         ],
-        "conditional_nll": -12.493671543251283,
-        "laplace_nll": -5.641931428811578,
-        "hessian_log_determinant": 19.217111428107447,
+        "conditional_nll": -12.973546478300245,
+        "laplace_nll": -5.645511666339262,
+        "hessian_log_determinant": 20.169700823150002,
         "iterations": 47,
         "converged": true,
-        "gradient_norm": 9.740417450073173e-6,
+        "gradient_norm": 7.706064143623803e-6,
         "predictions": [
           {
             "subject": "simple-06",
             "time": 0.25,
             "source_row": 46,
-            "prediction": 1.478830986766333,
-            "observation": 1.5282385,
+            "prediction": 1.3719470455878868,
+            "observation": 1.27961795,
             "lloq": null
           },
           {
             "subject": "simple-06",
             "time": 0.5,
             "source_row": 47,
-            "prediction": 2.4681982757172443,
-            "observation": 2.39297489,
+            "prediction": 2.3081177360555776,
+            "observation": 2.44403739,
             "lloq": null
           },
           {
             "subject": "simple-06",
             "time": 1.0,
             "source_row": 48,
-            "prediction": 3.4914848285026148,
-            "observation": 3.49317678,
+            "prediction": 3.3174497135023935,
+            "observation": 3.41894091,
             "lloq": null
           },
           {
             "subject": "simple-06",
             "time": 2.0,
             "source_row": 49,
-            "prediction": 3.705117807357062,
-            "observation": 3.78725207,
+            "prediction": 3.634308470797042,
+            "observation": 3.6125668,
             "lloq": null
           },
           {
             "subject": "simple-06",
             "time": 4.0,
             "source_row": 50,
-            "prediction": 2.53591699698647,
-            "observation": 2.51476998,
+            "prediction": 2.650859945205916,
+            "observation": 2.60354417,
             "lloq": null
           },
           {
             "subject": "simple-06",
             "time": 8.0,
             "source_row": 51,
-            "prediction": 0.9406016062363298,
-            "observation": 0.96319155,
+            "prediction": 1.116595116308643,
+            "observation": 1.07956842,
             "lloq": null
           },
           {
             "subject": "simple-06",
             "time": 12.0,
             "source_row": 52,
-            "prediction": 0.34284840351856577,
-            "observation": 0.33089721,
+            "prediction": 0.46219586324932554,
+            "observation": 0.48834844,
             "lloq": null
           },
           {
             "subject": "simple-06",
             "time": 24.0,
             "source_row": 53,
-            "prediction": 0.01658758568352537,
-            "observation": 0.02400262,
+            "prediction": 0.03274977874404456,
+            "observation": 0.0287132,
             "lloq": null
           }
         ]
@@ -857,79 +926,79 @@
       {
         "subject": "simple-07",
         "eta": [
-          0.11760959122104238,
-          0.12447748152406109,
-          0.09032285444538134
+          0.18865292157336117,
+          0.01732727672159077,
+          -0.007080444512808228
         ],
-        "conditional_nll": -12.818532755338667,
-        "laplace_nll": -6.1132251389780965,
-        "hessian_log_determinant": 18.92424643194918,
-        "iterations": 46,
+        "conditional_nll": -12.132111988710317,
+        "laplace_nll": -4.888263630356747,
+        "hessian_log_determinant": 20.00132791593518,
+        "iterations": 59,
         "converged": true,
-        "gradient_norm": 8.729494512275046e-6,
+        "gradient_norm": 7.948442005633516e-6,
         "predictions": [
           {
             "subject": "simple-07",
             "time": 0.25,
             "source_row": 55,
-            "prediction": 1.2064578156981234,
-            "observation": 1.25042821,
+            "prediction": 1.1938335080664966,
+            "observation": 1.22040625,
             "lloq": null
           },
           {
             "subject": "simple-07",
             "time": 0.5,
             "source_row": 56,
-            "prediction": 2.013888107720637,
-            "observation": 1.98969828,
+            "prediction": 2.0387764288565102,
+            "observation": 1.91332432,
             "lloq": null
           },
           {
             "subject": "simple-07",
             "time": 1.0,
             "source_row": 57,
-            "prediction": 2.8592621486516308,
-            "observation": 2.86100397,
+            "prediction": 3.0001048351728716,
+            "observation": 3.12437419,
             "lloq": null
           },
           {
             "subject": "simple-07",
             "time": 2.0,
             "source_row": 58,
-            "prediction": 3.093410588716362,
-            "observation": 2.96545618,
+            "prediction": 3.3646093299280264,
+            "observation": 3.36270565,
             "lloq": null
           },
           {
             "subject": "simple-07",
             "time": 4.0,
             "source_row": 59,
-            "prediction": 2.271923987017296,
-            "observation": 2.27316038,
+            "prediction": 2.3986734746283367,
+            "observation": 2.32413754,
             "lloq": null
           },
           {
             "subject": "simple-07",
             "time": 8.0,
             "source_row": 60,
-            "prediction": 1.0094899533510744,
-            "observation": 1.04999779,
+            "prediction": 0.8630854133380347,
+            "observation": 0.90566782,
             "lloq": null
           },
           {
             "subject": "simple-07",
             "time": 12.0,
             "source_row": 61,
-            "prediction": 0.44341581776036937,
-            "observation": 0.42542046,
+            "prediction": 0.29734244985278846,
+            "observation": 0.26199291,
             "lloq": null
           },
           {
             "subject": "simple-07",
             "time": 24.0,
             "source_row": 62,
-            "prediction": 0.03756321119272063,
-            "observation": 0.04146223,
+            "prediction": 0.012083982024916866,
+            "observation": 0.00126712,
             "lloq": null
           }
         ]
@@ -937,79 +1006,79 @@
       {
         "subject": "simple-08",
         "eta": [
-          0.17930006631753193,
-          -0.043027168241116166,
-          -0.09025843384159073
+          -0.20920858376219068,
+          -0.21321510642212396,
+          -0.1537070596218526
         ],
-        "conditional_nll": -12.954000934872688,
-        "laplace_nll": -6.203123476403292,
-        "hessian_log_determinant": 19.01538611616683,
-        "iterations": 50,
+        "conditional_nll": -10.168514966851863,
+        "laplace_nll": -2.7385677670533695,
+        "hessian_log_determinant": 20.373525598825022,
+        "iterations": 65,
         "converged": true,
-        "gradient_norm": 8.487940895490847e-6,
+        "gradient_norm": 9.748251849832693e-6,
         "predictions": [
           {
             "subject": "simple-08",
             "time": 0.25,
             "source_row": 64,
-            "prediction": 1.2138792697006815,
-            "observation": 1.170711,
+            "prediction": 1.3277321053519446,
+            "observation": 1.35368748,
             "lloq": null
           },
           {
             "subject": "simple-08",
             "time": 0.5,
             "source_row": 65,
-            "prediction": 2.0599376071796316,
-            "observation": 2.09408036,
+            "prediction": 2.3170553890234604,
+            "observation": 2.30510735,
             "lloq": null
           },
           {
             "subject": "simple-08",
             "time": 1.0,
             "source_row": 66,
-            "prediction": 2.998614140705611,
-            "observation": 3.11362319,
+            "prediction": 3.552635028878436,
+            "observation": 3.62705744,
             "lloq": null
           },
           {
             "subject": "simple-08",
             "time": 2.0,
             "source_row": 67,
-            "prediction": 3.3134779051753456,
-            "observation": 3.23502499,
+            "prediction": 4.2897922550226735,
+            "observation": 4.03912141,
             "lloq": null
           },
           {
             "subject": "simple-08",
             "time": 4.0,
             "source_row": 68,
-            "prediction": 2.3423859567541765,
-            "observation": 2.34378,
+            "prediction": 3.450690884267287,
+            "observation": 3.67461469,
             "lloq": null
           },
           {
             "subject": "simple-08",
             "time": 8.0,
             "source_row": 69,
-            "prediction": 0.8610453516963007,
-            "observation": 0.88053872,
+            "prediction": 1.4956090673514915,
+            "observation": 1.54345081,
             "lloq": null
           },
           {
             "subject": "simple-08",
             "time": 12.0,
             "source_row": 70,
-            "prediction": 0.30628753658564833,
-            "observation": 0.2926373,
+            "prediction": 0.6088611954040443,
+            "observation": 0.60149711,
             "lloq": null
           },
           {
             "subject": "simple-08",
             "time": 24.0,
             "source_row": 71,
-            "prediction": 0.0137388936881672,
-            "observation": 0.01498669,
+            "prediction": 0.04054142068525658,
+            "observation": 0.01782836,
             "lloq": null
           }
         ]
