@@ -7,7 +7,7 @@ use mantra_information::{
     InformationKind, InformationMatrix, RecordInformationContribution,
     SubjectInformationContribution,
 };
-use mantra_model::{ModelPackage, RuntimePolicy, ScientificModel};
+use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
 use mantra_types::{Diagnostic, MantraError, Provenance, Result, Status, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -507,45 +507,23 @@ fn record_geometry(
         .collect()
 }
 
-fn model_at_coordinates(model: &ScientificModel, coordinates: &[f64]) -> Result<ScientificModel> {
-    let expected = if model.parameters.ka.is_some() { 3 } else { 2 };
-    if coordinates.len() != expected {
-        return Err(MantraError::Validation(
-            "fixed-effect coordinate dimension mismatch".into(),
-        ));
-    }
-    let mut updated = model.clone();
-    updated.parameters.cl = coordinates[0].exp();
-    updated.parameters.v = coordinates[1].exp();
-    if expected == 3 {
-        updated.parameters.ka = Some(coordinates[2].exp());
-    }
-    updated.validate()?;
-    Ok(updated)
+fn model_at_coordinates(
+    model: &ExecutableModelPlan,
+    coordinates: &[f64],
+) -> Result<ExecutableModelPlan> {
+    model.with_fixed_log_coordinates(coordinates)
 }
 
-fn parameter_values(model: &ScientificModel) -> Vec<NamedValue> {
-    let mut values = vec![
-        NamedValue {
-            parameter: "CL".into(),
-            value: model.parameters.cl,
-        },
-        NamedValue {
-            parameter: "V".into(),
-            value: model.parameters.v,
-        },
-    ];
-    if let Some(ka) = model.parameters.ka {
-        values.push(NamedValue {
-            parameter: "Ka".into(),
-            value: ka,
-        });
-    }
-    values
+fn parameter_values(model: &ExecutableModelPlan) -> Vec<NamedValue> {
+    model
+        .fixed_parameter_values()
+        .into_iter()
+        .map(|(parameter, value)| NamedValue { parameter, value })
+        .collect()
 }
 
 fn eta_zero_predictions(
-    model: &ScientificModel,
+    model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
 ) -> Result<Vec<Prediction>> {
     let mut predictions = Vec::new();
@@ -553,7 +531,7 @@ fn eta_zero_predictions(
         predictions.extend(simulate_subject(
             model,
             subject,
-            &vec![0.0; model.parameters.eta_dimension()],
+            &vec![0.0; model.eta_dimension()],
         )?);
     }
     Ok(predictions)
@@ -567,7 +545,7 @@ fn probe_branch(
     baseline_coordinates: &[f64],
     baseline_predictions: &[Prediction],
     baseline_objective: f64,
-    model: &ScientificModel,
+    model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
 ) -> ProbeBranch {
@@ -580,7 +558,7 @@ fn probe_branch(
         .zip(&chart_delta)
         .map(|(coordinate, delta)| coordinate + delta)
         .collect();
-    let evaluated = (|| -> Result<(ScientificModel, f64, Vec<Prediction>)> {
+    let evaluated = (|| -> Result<(ExecutableModelPlan, f64, Vec<Prediction>)> {
         let updated = model_at_coordinates(model, &coordinates)?;
         let objective = evaluate_population(&updated, population, policy)?.objective;
         let predictions = eta_zero_predictions(&updated, population)?;
@@ -647,7 +625,7 @@ fn build_probe(
     baseline_coordinates: &[f64],
     baseline_predictions: &[Prediction],
     baseline_objective: f64,
-    model: &ScientificModel,
+    model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
 ) -> WeakDirectionProbe {
@@ -686,15 +664,12 @@ pub fn analyze_geometry(
 ) -> Result<GeometryReport> {
     package.validate()?;
     request.validate()?;
+    let model = package.compile()?;
     let InformationDecomposition {
         information,
         subjects,
         records,
-    } = expected_fim_eta_zero_decomposition(
-        &package.scientific_model,
-        population,
-        request.finite_difference_step,
-    )?;
+    } = expected_fim_eta_zero_decomposition(&model, population, request.finite_difference_step)?;
     let (spectral_summary, eigensystem, weak_indices) = spectrum(&information, request)?;
     let total_trace = trace(&information.values);
     let mut diagnostics = Vec::new();
@@ -757,10 +732,9 @@ pub fn analyze_geometry(
             context: Default::default(),
         });
     }
-    let baseline_coordinates = fixed_log_coordinates(&package.scientific_model);
-    let baseline_predictions = eta_zero_predictions(&package.scientific_model, population)?;
-    let baseline_objective =
-        evaluate_population(&package.scientific_model, population, policy)?.objective;
+    let baseline_coordinates = fixed_log_coordinates(&model);
+    let baseline_predictions = eta_zero_predictions(&model, population)?;
+    let baseline_objective = evaluate_population(&model, population, policy)?.objective;
     let mut weak_direction_probes = Vec::new();
     for index in &weak_indices {
         let eigenvalue = eigensystem.values[*index];
@@ -775,7 +749,7 @@ pub fn analyze_geometry(
             &baseline_coordinates,
             &baseline_predictions,
             baseline_objective,
-            &package.scientific_model,
+            &model,
             population,
             policy,
         ));
@@ -812,7 +786,7 @@ pub fn analyze_geometry(
             &baseline_coordinates,
             &baseline_predictions,
             baseline_objective,
-            &package.scientific_model,
+            &model,
             population,
             policy,
         ));

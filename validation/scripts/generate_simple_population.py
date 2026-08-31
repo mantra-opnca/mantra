@@ -31,18 +31,24 @@ NOISE = [-0.45, 0.20, 0.55, -0.30, 0.10, 0.35, -0.20, 0.05]
 
 def package(identifier, parameters):
     return {
-        "schema_version": "mantra.model-package/v1alpha1",
+        "schema_version": "mantra.model-package/v1alpha2",
         "scientific_model": {
             "id": identifier,
-            "route": "oral_first_order",
-            "parameters": {
-                **parameters,
-                "omega": OMEGA,
-                "residual": RESIDUAL,
-            },
-            "amount_unit": {"symbol": "mg"},
-            "time_unit": {"symbol": "h"},
-            "concentration_unit": {"symbol": "mg/L"},
+            "parameters": [
+                {"id": "CL", "value": parameters["cl"], "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                {"id": "V", "value": parameters["v"], "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                {"id": "Ka", "value": parameters["ka"], "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
+                {"id": "SIGMA_ADD", "value": RESIDUAL["sigma_add"], "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"},
+                {"id": "SIGMA_PROP", "value": RESIDUAL["sigma_prop"], "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"},
+            ],
+            "random_effects": [{"id": "IIV", "effects": ["ETA_CL", "ETA_V", "ETA_KA"], "covariance": OMEGA}],
+            "individual_parameters": [
+                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "CL"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}}]}},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "V"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_V"}}]}},
+                {"id": "Ka_i", "unit": {"symbol": "1/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "Ka"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_KA"}}]}},
+            ],
+            "components": [{"kind": "one_compartment_linear", "id": "PK", "administration": "oral_first_order", "clearance": "CL_i", "volume": "V_i", "absorption_rate": "Ka_i"}],
+            "endpoints": [{"id": "DV", "component": "PK", "prediction": "central_concentration", "likelihood": {"kind": "combined_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"}}],
         },
         "data_bindings": [],
         "capability_requirements": [

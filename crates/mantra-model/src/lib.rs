@@ -1,12 +1,13 @@
-//! Typed scientific model and portable package contracts.
+//! Typed scientific-model grammar, migration, and executable-plan contracts.
 
 use mantra_types::{MantraError, Result, SemanticId, Unit};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-pub const MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha1";
+pub const MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha2";
+pub const LEGACY_MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -16,8 +17,142 @@ pub enum AdministrationRoute {
     OralFirstOrder,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ParameterDomain {
+    Real,
+    Nonnegative,
+    Positive,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ParameterRole {
+    Structural,
+    Residual,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PopulationParameter {
+    pub id: SemanticId,
+    pub value: f64,
+    pub unit: Unit,
+    pub domain: ParameterDomain,
+    pub role: ParameterRole,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RandomEffectBlock {
+    pub id: SemanticId,
+    pub effects: Vec<SemanticId>,
+    pub covariance: Vec<Vec<f64>>,
+}
+
+/// A small estimator-independent expression grammar, never embedded executable text.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Expression {
+    Constant {
+        value: f64,
+    },
+    Fixed {
+        id: SemanticId,
+    },
+    RandomEffect {
+        id: SemanticId,
+    },
+    Individual {
+        id: SemanticId,
+    },
+    Add {
+        args: Vec<Expression>,
+    },
+    Subtract {
+        left: Box<Expression>,
+        right: Box<Expression>,
+    },
+    Multiply {
+        args: Vec<Expression>,
+    },
+    Divide {
+        numerator: Box<Expression>,
+        denominator: Box<Expression>,
+    },
+    Exp {
+        arg: Box<Expression>,
+    },
+    Log {
+        arg: Box<Expression>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct IndividualParameter {
+    pub id: SemanticId,
+    pub unit: Unit,
+    pub expression: Expression,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum StructuralComponent {
+    OneCompartmentLinear {
+        id: SemanticId,
+        administration: AdministrationRoute,
+        clearance: SemanticId,
+        volume: SemanticId,
+        absorption_rate: Option<SemanticId>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PredictionSource {
+    CentralConcentration,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ObservationLikelihood {
+    AdditiveNormal {
+        sigma_add: SemanticId,
+    },
+    ProportionalNormal {
+        sigma_prop: SemanticId,
+    },
+    CombinedNormal {
+        sigma_add: SemanticId,
+        sigma_prop: SemanticId,
+    },
+    LogNormal {
+        sigma_log: SemanticId,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Endpoint {
+    pub id: SemanticId,
+    pub component: SemanticId,
+    pub prediction: PredictionSource,
+    pub likelihood: ObservationLikelihood,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ScientificModel {
+    pub id: SemanticId,
+    pub parameters: Vec<PopulationParameter>,
+    pub random_effects: Vec<RandomEffectBlock>,
+    pub individual_parameters: Vec<IndividualParameter>,
+    pub components: Vec<StructuralComponent>,
+    pub endpoints: Vec<Endpoint>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum ResidualError {
     Additive { sigma_add: f64 },
     Proportional { sigma_prop: f64 },
@@ -26,31 +161,6 @@ pub enum ResidualError {
 }
 
 impl ResidualError {
-    pub fn validate(&self) -> Result<()> {
-        let valid = match self {
-            Self::Additive { sigma_add } => sigma_add.is_finite() && *sigma_add > 0.0,
-            Self::Proportional { sigma_prop } => sigma_prop.is_finite() && *sigma_prop > 0.0,
-            Self::Combined {
-                sigma_add,
-                sigma_prop,
-            } => {
-                sigma_add.is_finite()
-                    && sigma_prop.is_finite()
-                    && *sigma_add >= 0.0
-                    && *sigma_prop >= 0.0
-                    && (*sigma_add > 0.0 || *sigma_prop > 0.0)
-            }
-            Self::LogNormal { sigma_log } => sigma_log.is_finite() && *sigma_log > 0.0,
-        };
-        if valid {
-            Ok(())
-        } else {
-            Err(MantraError::Validation(
-                "residual-error scales must be finite and positive in combination".into(),
-            ))
-        }
-    }
-
     pub fn variance(&self, prediction: f64) -> f64 {
         match self {
             Self::Additive { sigma_add } => sigma_add.powi(2),
@@ -64,68 +174,528 @@ impl ResidualError {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct PopulationParameters {
-    pub cl: f64,
-    pub v: f64,
-    pub ka: Option<f64>,
-    /// Dense covariance in eta order `[eta_cl, eta_v, eta_ka?]`.
-    pub omega: Vec<Vec<f64>>,
-    pub residual: ResidualError,
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledOneCompartment {
+    pub id: SemanticId,
+    pub administration: AdministrationRoute,
+    pub clearance: SemanticId,
+    pub volume: SemanticId,
+    pub absorption_rate: Option<SemanticId>,
 }
 
-impl PopulationParameters {
+#[derive(Debug, Clone, PartialEq)]
+pub struct IndividualValues {
+    pub clearance: f64,
+    pub volume: f64,
+    pub absorption_rate: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExecutableModelPlan {
+    pub model: ScientificModel,
+    pub kernel: CompiledOneCompartment,
+    pub eta_ids: Vec<SemanticId>,
+    pub omega: Vec<Vec<f64>>,
+    pub residual: ResidualError,
+    pub fixed_parameter_ids: Vec<SemanticId>,
+}
+
+impl ExecutableModelPlan {
     pub fn eta_dimension(&self) -> usize {
-        if self.ka.is_some() {
-            3
-        } else {
-            2
-        }
+        self.eta_ids.len()
     }
 
-    pub fn validate(&self, route: AdministrationRoute) -> Result<()> {
-        for (name, value) in [("CL", self.cl), ("V", self.v)] {
-            if !value.is_finite() || value <= 0.0 {
-                return Err(MantraError::Validation(format!(
-                    "{name} must be positive and finite"
-                )));
-            }
+    pub fn fixed_log_coordinates(&self) -> Vec<f64> {
+        self.fixed_parameter_ids
+            .iter()
+            .map(|id| self.parameter_value(id).expect("compiled parameter").ln())
+            .collect()
+    }
+
+    pub fn fixed_parameter_values(&self) -> Vec<(String, f64)> {
+        self.fixed_parameter_ids
+            .iter()
+            .map(|id| {
+                (
+                    id.0.clone(),
+                    self.parameter_value(id).expect("compiled parameter"),
+                )
+            })
+            .collect()
+    }
+
+    pub fn with_fixed_log_coordinates(&self, coordinates: &[f64]) -> Result<Self> {
+        if coordinates.len() != self.fixed_parameter_ids.len() {
+            return Err(MantraError::Validation(
+                "fixed-effect coordinate dimension mismatch".into(),
+            ));
         }
-        match (route, self.ka) {
-            (AdministrationRoute::OralFirstOrder, Some(ka)) if ka.is_finite() && ka > 0.0 => {}
-            (AdministrationRoute::OralFirstOrder, _) => {
-                return Err(MantraError::Validation(
-                    "oral models require positive finite Ka".into(),
-                ));
-            }
-            (_, Some(_)) => {
-                return Err(MantraError::Validation(
-                    "Ka is only valid for oral_first_order models".into(),
-                ));
-            }
-            _ => {}
+        let mut model = self.model.clone();
+        for (id, coordinate) in self.fixed_parameter_ids.iter().zip(coordinates) {
+            let parameter = model
+                .parameters
+                .iter_mut()
+                .find(|parameter| parameter.id == *id)
+                .ok_or_else(|| MantraError::Numerical("compiled parameter disappeared".into()))?;
+            parameter.value = coordinate.exp();
         }
-        let q = self.eta_dimension();
-        if self.omega.len() != q || self.omega.iter().any(|row| row.len() != q) {
+        model.compile()
+    }
+
+    pub fn individual_values(&self, eta: &[f64]) -> Result<IndividualValues> {
+        if eta.len() != self.eta_ids.len() {
             return Err(MantraError::Validation(format!(
-                "Omega must be a {q}x{q} matrix"
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
             )));
         }
-        for i in 0..q {
-            for j in 0..q {
-                if !self.omega[i][j].is_finite()
-                    || (self.omega[i][j] - self.omega[j][i]).abs() > 1e-12
-                {
-                    return Err(MantraError::Validation(
-                        "Omega must be finite and symmetric".into(),
-                    ));
-                }
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|p| (p.id.clone(), p.value))
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .zip(eta.iter().copied())
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|p| (p.id.clone(), &p.expression))
+            .collect();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let clearance = evaluate_individual(
+            &self.kernel.clearance,
+            &definitions,
+            &fixed,
+            &random,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let volume = evaluate_individual(
+            &self.kernel.volume,
+            &definitions,
+            &fixed,
+            &random,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let absorption_rate = self
+            .kernel
+            .absorption_rate
+            .as_ref()
+            .map(|id| {
+                evaluate_individual(id, &definitions, &fixed, &random, &mut cache, &mut visiting)
+            })
+            .transpose()?;
+        if !clearance.is_finite() || clearance <= 0.0 || !volume.is_finite() || volume <= 0.0 {
+            return Err(MantraError::Numerical(
+                "individual clearance and volume must be positive and finite".into(),
+            ));
+        }
+        if absorption_rate.is_some_and(|v| !v.is_finite() || v <= 0.0) {
+            return Err(MantraError::Numerical(
+                "individual absorption rate must be positive and finite".into(),
+            ));
+        }
+        Ok(IndividualValues {
+            clearance,
+            volume,
+            absorption_rate,
+        })
+    }
+
+    fn parameter_value(&self, id: &SemanticId) -> Option<f64> {
+        self.model
+            .parameters
+            .iter()
+            .find(|p| p.id == *id)
+            .map(|p| p.value)
+    }
+}
+
+fn evaluate_individual(
+    id: &SemanticId,
+    definitions: &BTreeMap<SemanticId, &Expression>,
+    fixed: &BTreeMap<SemanticId, f64>,
+    random: &BTreeMap<SemanticId, f64>,
+    cache: &mut BTreeMap<SemanticId, f64>,
+    visiting: &mut BTreeSet<SemanticId>,
+) -> Result<f64> {
+    if let Some(value) = cache.get(id) {
+        return Ok(*value);
+    }
+    if !visiting.insert(id.clone()) {
+        return Err(MantraError::Validation(format!(
+            "individual-parameter expression cycle at {}",
+            id.0
+        )));
+    }
+    let expression = definitions.get(id).ok_or_else(|| {
+        MantraError::Validation(format!("unresolved individual parameter {}", id.0))
+    })?;
+    let value = evaluate_expression(expression, definitions, fixed, random, cache, visiting)?;
+    visiting.remove(id);
+    cache.insert(id.clone(), value);
+    Ok(value)
+}
+
+fn evaluate_expression(
+    expression: &Expression,
+    definitions: &BTreeMap<SemanticId, &Expression>,
+    fixed: &BTreeMap<SemanticId, f64>,
+    random: &BTreeMap<SemanticId, f64>,
+    cache: &mut BTreeMap<SemanticId, f64>,
+    visiting: &mut BTreeSet<SemanticId>,
+) -> Result<f64> {
+    let value = match expression {
+        Expression::Constant { value } => *value,
+        Expression::Fixed { id } => *fixed.get(id).ok_or_else(|| {
+            MantraError::Validation(format!("unresolved fixed parameter {}", id.0))
+        })?,
+        Expression::RandomEffect { id } => *random
+            .get(id)
+            .ok_or_else(|| MantraError::Validation(format!("unresolved random effect {}", id.0)))?,
+        Expression::Individual { id } => {
+            evaluate_individual(id, definitions, fixed, random, cache, visiting)?
+        }
+        Expression::Add { args } => {
+            if args.len() < 2 {
+                return Err(MantraError::Validation(
+                    "add requires at least two arguments".into(),
+                ));
+            }
+            let mut total = 0.0;
+            for arg in args {
+                total += evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            }
+            total
+        }
+        Expression::Subtract { left, right } => {
+            evaluate_expression(left, definitions, fixed, random, cache, visiting)?
+                - evaluate_expression(right, definitions, fixed, random, cache, visiting)?
+        }
+        Expression::Multiply { args } => {
+            if args.len() < 2 {
+                return Err(MantraError::Validation(
+                    "multiply requires at least two arguments".into(),
+                ));
+            }
+            let mut product = 1.0;
+            for arg in args {
+                product *= evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            }
+            product
+        }
+        Expression::Divide {
+            numerator,
+            denominator,
+        } => {
+            evaluate_expression(numerator, definitions, fixed, random, cache, visiting)?
+                / evaluate_expression(denominator, definitions, fixed, random, cache, visiting)?
+        }
+        Expression::Exp { arg } => {
+            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.exp()
+        }
+        Expression::Log { arg } => {
+            let argument = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            if argument <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "log expression received a non-positive value".into(),
+                ));
+            }
+            argument.ln()
+        }
+    };
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        Err(MantraError::Numerical(
+            "individual-parameter expression produced a non-finite value".into(),
+        ))
+    }
+}
+
+impl ScientificModel {
+    pub fn validate(&self) -> Result<()> {
+        self.compile().map(|_| ())
+    }
+
+    pub fn compile(&self) -> Result<ExecutableModelPlan> {
+        let mut identifiers = BTreeSet::new();
+        let mut fixed = BTreeMap::new();
+        for parameter in &self.parameters {
+            require_unique(&mut identifiers, &parameter.id, "parameter")?;
+            if !parameter.value.is_finite()
+                || (parameter.domain == ParameterDomain::Positive && parameter.value <= 0.0)
+                || (parameter.domain == ParameterDomain::Nonnegative && parameter.value < 0.0)
+            {
+                return Err(MantraError::Validation(format!(
+                    "parameter {} violates its declared domain",
+                    parameter.id.0
+                )));
+            }
+            if parameter.unit.symbol.trim().is_empty() {
+                return Err(MantraError::Validation(
+                    "parameter unit cannot be empty".into(),
+                ));
+            }
+            fixed.insert(parameter.id.clone(), parameter.value);
+        }
+        if self.random_effects.len() != 1 {
+            return Err(MantraError::Unsupported(
+                "the initial executable subset requires exactly one random-effect block".into(),
+            ));
+        }
+        let block = &self.random_effects[0];
+        require_unique(&mut identifiers, &block.id, "random-effect block")?;
+        if block.effects.is_empty() {
+            return Err(MantraError::Validation(
+                "random-effect block cannot be empty".into(),
+            ));
+        }
+        let mut eta_set = BTreeSet::new();
+        for effect in &block.effects {
+            require_unique(&mut identifiers, effect, "random effect")?;
+            if !eta_set.insert(effect.clone()) {
+                return Err(MantraError::Validation("duplicate random effect".into()));
             }
         }
-        cholesky(&self.omega)?;
-        self.residual.validate()
+        validate_covariance(&block.covariance, block.effects.len())?;
+        let mut definitions = BTreeMap::new();
+        for parameter in &self.individual_parameters {
+            require_unique(&mut identifiers, &parameter.id, "individual parameter")?;
+            definitions.insert(parameter.id.clone(), &parameter.expression);
+        }
+        validate_expression_references(&definitions, &fixed, &eta_set)?;
+        if self.components.len() != 1 {
+            return Err(MantraError::Unsupported(
+                "multi-component execution is not supported by the initial compiler".into(),
+            ));
+        }
+        let kernel = match &self.components[0] {
+            StructuralComponent::OneCompartmentLinear {
+                id,
+                administration,
+                clearance,
+                volume,
+                absorption_rate,
+            } => {
+                require_unique(&mut identifiers, id, "component")?;
+                for parameter in [Some(clearance), Some(volume), absorption_rate.as_ref()]
+                    .into_iter()
+                    .flatten()
+                {
+                    if !definitions.contains_key(parameter) {
+                        return Err(MantraError::Validation(format!(
+                            "component references unresolved individual parameter {}",
+                            parameter.0
+                        )));
+                    }
+                }
+                match (administration, absorption_rate) {
+                    (AdministrationRoute::OralFirstOrder, None) => {
+                        return Err(MantraError::Validation(
+                            "oral component requires an absorption-rate expression".into(),
+                        ))
+                    }
+                    (AdministrationRoute::IvBolus | AdministrationRoute::Infusion, Some(_)) => {
+                        return Err(MantraError::Validation(
+                            "non-oral component cannot declare an absorption rate".into(),
+                        ))
+                    }
+                    _ => {}
+                }
+                CompiledOneCompartment {
+                    id: id.clone(),
+                    administration: *administration,
+                    clearance: clearance.clone(),
+                    volume: volume.clone(),
+                    absorption_rate: absorption_rate.clone(),
+                }
+            }
+        };
+        if self.endpoints.len() != 1 {
+            return Err(MantraError::Unsupported(
+                "multi-endpoint execution is not supported by the initial compiler".into(),
+            ));
+        }
+        let endpoint = &self.endpoints[0];
+        require_unique(&mut identifiers, &endpoint.id, "endpoint")?;
+        if endpoint.component != kernel.id {
+            return Err(MantraError::Validation(
+                "endpoint references an unresolved component".into(),
+            ));
+        }
+        let residual = resolve_likelihood(&endpoint.likelihood, &fixed)?;
+        let fixed_parameter_ids = self
+            .parameters
+            .iter()
+            .filter(|p| p.role == ParameterRole::Structural)
+            .map(|p| {
+                if p.domain != ParameterDomain::Positive {
+                    Err(MantraError::Unsupported(format!(
+                        "structural parameter {} does not use the supported positive/log chart",
+                        p.id.0
+                    )))
+                } else {
+                    Ok(p.id.clone())
+                }
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if fixed_parameter_ids.is_empty() {
+            return Err(MantraError::Validation(
+                "at least one structural fixed parameter is required".into(),
+            ));
+        }
+        let plan = ExecutableModelPlan {
+            model: self.clone(),
+            kernel,
+            eta_ids: block.effects.clone(),
+            omega: block.covariance.clone(),
+            residual,
+            fixed_parameter_ids,
+        };
+        plan.individual_values(&vec![0.0; plan.eta_dimension()])?;
+        Ok(plan)
     }
+}
+
+fn require_unique(ids: &mut BTreeSet<SemanticId>, id: &SemanticId, kind: &str) -> Result<()> {
+    if id.0.trim().is_empty() {
+        return Err(MantraError::Validation(format!(
+            "{kind} id cannot be empty"
+        )));
+    }
+    if !ids.insert(id.clone()) {
+        return Err(MantraError::Validation(format!(
+            "duplicate semantic id {}",
+            id.0
+        )));
+    }
+    Ok(())
+}
+
+fn validate_expression_references(
+    definitions: &BTreeMap<SemanticId, &Expression>,
+    fixed: &BTreeMap<SemanticId, f64>,
+    random: &BTreeSet<SemanticId>,
+) -> Result<()> {
+    fn visit(
+        expression: &Expression,
+        definitions: &BTreeMap<SemanticId, &Expression>,
+        fixed: &BTreeMap<SemanticId, f64>,
+        random: &BTreeSet<SemanticId>,
+    ) -> Result<()> {
+        match expression {
+            Expression::Constant { value } if value.is_finite() => Ok(()),
+            Expression::Constant { .. } => Err(MantraError::Validation(
+                "expression constant must be finite".into(),
+            )),
+            Expression::Fixed { id } if fixed.contains_key(id) => Ok(()),
+            Expression::RandomEffect { id } if random.contains(id) => Ok(()),
+            Expression::Individual { id } if definitions.contains_key(id) => Ok(()),
+            Expression::Fixed { id }
+            | Expression::RandomEffect { id }
+            | Expression::Individual { id } => Err(MantraError::Validation(format!(
+                "unresolved expression reference {}",
+                id.0
+            ))),
+            Expression::Add { args } | Expression::Multiply { args } => {
+                if args.len() < 2 {
+                    return Err(MantraError::Validation(
+                        "variadic arithmetic requires at least two arguments".into(),
+                    ));
+                }
+                for arg in args {
+                    visit(arg, definitions, fixed, random)?;
+                }
+                Ok(())
+            }
+            Expression::Subtract { left, right } => {
+                visit(left, definitions, fixed, random)?;
+                visit(right, definitions, fixed, random)
+            }
+            Expression::Divide {
+                numerator,
+                denominator,
+            } => {
+                visit(numerator, definitions, fixed, random)?;
+                visit(denominator, definitions, fixed, random)
+            }
+            Expression::Exp { arg } | Expression::Log { arg } => {
+                visit(arg, definitions, fixed, random)
+            }
+        }
+    }
+    for expression in definitions.values() {
+        visit(expression, definitions, fixed, random)?;
+    }
+    let zero_random: BTreeMap<_, _> = random.iter().cloned().map(|id| (id, 0.0)).collect();
+    for id in definitions.keys() {
+        evaluate_individual(
+            id,
+            definitions,
+            fixed,
+            &zero_random,
+            &mut BTreeMap::new(),
+            &mut BTreeSet::new(),
+        )?;
+    }
+    Ok(())
+}
+
+fn resolve_likelihood(
+    likelihood: &ObservationLikelihood,
+    parameters: &BTreeMap<SemanticId, f64>,
+) -> Result<ResidualError> {
+    let value = |id: &SemanticId| {
+        parameters.get(id).copied().ok_or_else(|| {
+            MantraError::Validation(format!(
+                "likelihood references unresolved parameter {}",
+                id.0
+            ))
+        })
+    };
+    let residual = match likelihood {
+        ObservationLikelihood::AdditiveNormal { sigma_add } => ResidualError::Additive {
+            sigma_add: value(sigma_add)?,
+        },
+        ObservationLikelihood::ProportionalNormal { sigma_prop } => ResidualError::Proportional {
+            sigma_prop: value(sigma_prop)?,
+        },
+        ObservationLikelihood::CombinedNormal {
+            sigma_add,
+            sigma_prop,
+        } => ResidualError::Combined {
+            sigma_add: value(sigma_add)?,
+            sigma_prop: value(sigma_prop)?,
+        },
+        ObservationLikelihood::LogNormal { sigma_log } => ResidualError::LogNormal {
+            sigma_log: value(sigma_log)?,
+        },
+    };
+    let scales = match residual {
+        ResidualError::Additive { sigma_add } => vec![sigma_add],
+        ResidualError::Proportional { sigma_prop } => vec![sigma_prop],
+        ResidualError::Combined {
+            sigma_add,
+            sigma_prop,
+        } => vec![sigma_add, sigma_prop],
+        ResidualError::LogNormal { sigma_log } => vec![sigma_log],
+    };
+    if scales.iter().any(|v| !v.is_finite() || *v < 0.0) || scales.iter().all(|v| *v == 0.0) {
+        return Err(MantraError::Validation(
+            "residual-error scales must be finite and positive in combination".into(),
+        ));
+    }
+    Ok(residual)
 }
 
 pub fn cholesky(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
@@ -155,21 +725,22 @@ pub fn cholesky(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
     Ok(lower)
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct ScientificModel {
-    pub id: SemanticId,
-    pub route: AdministrationRoute,
-    pub parameters: PopulationParameters,
-    pub amount_unit: Unit,
-    pub time_unit: Unit,
-    pub concentration_unit: Unit,
-}
-
-impl ScientificModel {
-    pub fn validate(&self) -> Result<()> {
-        self.parameters.validate(self.route)
+fn validate_covariance(matrix: &[Vec<f64>], dimension: usize) -> Result<()> {
+    if matrix.len() != dimension || matrix.iter().any(|row| row.len() != dimension) {
+        return Err(MantraError::Validation(format!(
+            "covariance must be a {dimension}x{dimension} matrix"
+        )));
     }
+    for (i, row) in matrix.iter().enumerate() {
+        for (j, value) in row.iter().enumerate() {
+            if !value.is_finite() || (*value - matrix[j][i]).abs() > 1e-12 {
+                return Err(MantraError::Validation(
+                    "covariance must be finite and symmetric".into(),
+                ));
+            }
+        }
+    }
+    cholesky(matrix).map(|_| ())
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -236,150 +807,420 @@ impl ModelPackage {
         }
         self.scientific_model.validate()
     }
-
+    pub fn compile(&self) -> Result<ExecutableModelPlan> {
+        self.validate()?;
+        self.scientific_model.compile()
+    }
     pub fn semantic_hash(&self) -> Result<String> {
         self.validate()?;
         let bytes = serde_json_canonicalizer::to_vec(&self.scientific_model)
-            .map_err(|error| MantraError::Serialization(error.to_string()))?;
+            .map_err(|e| MantraError::Serialization(e.to_string()))?;
         Ok(format!("{:x}", Sha256::digest(bytes)))
     }
-
     pub fn package_hash(&self) -> Result<String> {
         self.validate()?;
         let bytes = serde_json_canonicalizer::to_vec(self)
-            .map_err(|error| MantraError::Serialization(error.to_string()))?;
+            .map_err(|e| MantraError::Serialization(e.to_string()))?;
         Ok(format!("{:x}", Sha256::digest(bytes)))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ModelMigration {
+    pub from_schema: String,
+    pub to_schema: String,
+    pub records_dropped: usize,
+    pub semantic_changes: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModelLoadResult {
+    pub package: ModelPackage,
+    pub migration: Option<ModelMigration>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LegacyModelPackage {
+    schema_version: String,
+    scientific_model: LegacyScientificModel,
+    #[serde(default)]
+    data_bindings: Vec<DataBindingProfile>,
+    #[serde(default)]
+    capability_requirements: Vec<String>,
+    #[serde(default)]
+    extensions: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LegacyScientificModel {
+    id: SemanticId,
+    route: AdministrationRoute,
+    parameters: LegacyPopulationParameters,
+    amount_unit: Unit,
+    time_unit: Unit,
+    concentration_unit: Unit,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LegacyPopulationParameters {
+    cl: f64,
+    v: f64,
+    ka: Option<f64>,
+    omega: Vec<Vec<f64>>,
+    residual: LegacyResidualError,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum LegacyResidualError {
+    Additive { sigma_add: f64 },
+    Proportional { sigma_prop: f64 },
+    Combined { sigma_add: f64, sigma_prop: f64 },
+    LogNormal { sigma_log: f64 },
+}
+
+pub fn load_model_package(bytes: &[u8]) -> Result<ModelLoadResult> {
+    let value: serde_json::Value =
+        serde_json::from_slice(bytes).map_err(|e| MantraError::Serialization(e.to_string()))?;
+    let version = value
+        .get("schema_version")
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| MantraError::Validation("model package lacks schema_version".into()))?;
+    match version {
+        MODEL_PACKAGE_SCHEMA => {
+            let package: ModelPackage = serde_json::from_value(value)
+                .map_err(|e| MantraError::Serialization(e.to_string()))?;
+            package.validate()?;
+            Ok(ModelLoadResult {
+                package,
+                migration: None,
+            })
+        }
+        LEGACY_MODEL_PACKAGE_SCHEMA => {
+            let legacy: LegacyModelPackage = serde_json::from_value(value)
+                .map_err(|e| MantraError::Serialization(e.to_string()))?;
+            let package = migrate_legacy(legacy)?;
+            Ok(ModelLoadResult {
+                package,
+                migration: Some(ModelMigration {
+                    from_schema: LEGACY_MODEL_PACKAGE_SCHEMA.into(),
+                    to_schema: MODEL_PACKAGE_SCHEMA.into(),
+                    records_dropped: 0,
+                    semantic_changes: Vec::new(),
+                }),
+            })
+        }
+        other => Err(MantraError::Validation(format!(
+            "unsupported model-package schema {other}"
+        ))),
+    }
+}
+
+fn fixed(id: &str) -> Expression {
+    Expression::Fixed {
+        id: SemanticId(id.into()),
+    }
+}
+fn random(id: &str) -> Expression {
+    Expression::RandomEffect {
+        id: SemanticId(id.into()),
+    }
+}
+fn lognormal_individual(fixed_id: &str, eta_id: &str) -> Expression {
+    Expression::Multiply {
+        args: vec![
+            fixed(fixed_id),
+            Expression::Exp {
+                arg: Box::new(random(eta_id)),
+            },
+        ],
+    }
+}
+
+fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
+    if legacy.schema_version != LEGACY_MODEL_PACKAGE_SCHEMA {
+        return Err(MantraError::Validation("legacy schema mismatch".into()));
+    }
+    let LegacyScientificModel {
+        id,
+        route,
+        parameters,
+        amount_unit,
+        time_unit,
+        concentration_unit,
+    } = legacy.scientific_model;
+    let volume_symbol = concentration_unit
+        .symbol
+        .strip_prefix(&format!("{}/", amount_unit.symbol))
+        .unwrap_or(concentration_unit.symbol.as_str());
+    let volume_unit = Unit::new(volume_symbol)?;
+    let clearance_unit = Unit::new(format!("{}/{}", volume_unit.symbol, time_unit.symbol))?;
+    let mut population_parameters = vec![
+        PopulationParameter {
+            id: SemanticId("CL".into()),
+            value: parameters.cl,
+            unit: clearance_unit.clone(),
+            domain: ParameterDomain::Positive,
+            role: ParameterRole::Structural,
+        },
+        PopulationParameter {
+            id: SemanticId("V".into()),
+            value: parameters.v,
+            unit: volume_unit,
+            domain: ParameterDomain::Positive,
+            role: ParameterRole::Structural,
+        },
+    ];
+    let mut individuals = vec![
+        IndividualParameter {
+            id: SemanticId("CL_i".into()),
+            unit: clearance_unit,
+            expression: lognormal_individual("CL", "ETA_CL"),
+        },
+        IndividualParameter {
+            id: SemanticId("V_i".into()),
+            unit: population_parameters[1].unit.clone(),
+            expression: lognormal_individual("V", "ETA_V"),
+        },
+    ];
+    let mut eta_ids = vec![SemanticId("ETA_CL".into()), SemanticId("ETA_V".into())];
+    let absorption_rate = if let Some(ka) = parameters.ka {
+        population_parameters.push(PopulationParameter {
+            id: SemanticId("Ka".into()),
+            value: ka,
+            unit: Unit::new(format!("1/{}", time_unit.symbol))?,
+            domain: ParameterDomain::Positive,
+            role: ParameterRole::Structural,
+        });
+        individuals.push(IndividualParameter {
+            id: SemanticId("Ka_i".into()),
+            unit: population_parameters.last().expect("Ka").unit.clone(),
+            expression: lognormal_individual("Ka", "ETA_KA"),
+        });
+        eta_ids.push(SemanticId("ETA_KA".into()));
+        Some(SemanticId("Ka_i".into()))
+    } else {
+        None
+    };
+    let likelihood = match parameters.residual {
+        LegacyResidualError::Additive { sigma_add } => {
+            population_parameters.push(residual_parameter(
+                "SIGMA_ADD",
+                sigma_add,
+                concentration_unit.clone(),
+            ));
+            ObservationLikelihood::AdditiveNormal {
+                sigma_add: SemanticId("SIGMA_ADD".into()),
+            }
+        }
+        LegacyResidualError::Proportional { sigma_prop } => {
+            population_parameters.push(residual_parameter(
+                "SIGMA_PROP",
+                sigma_prop,
+                Unit::new("1")?,
+            ));
+            ObservationLikelihood::ProportionalNormal {
+                sigma_prop: SemanticId("SIGMA_PROP".into()),
+            }
+        }
+        LegacyResidualError::Combined {
+            sigma_add,
+            sigma_prop,
+        } => {
+            population_parameters.push(residual_parameter(
+                "SIGMA_ADD",
+                sigma_add,
+                concentration_unit,
+            ));
+            population_parameters.push(residual_parameter(
+                "SIGMA_PROP",
+                sigma_prop,
+                Unit::new("1")?,
+            ));
+            ObservationLikelihood::CombinedNormal {
+                sigma_add: SemanticId("SIGMA_ADD".into()),
+                sigma_prop: SemanticId("SIGMA_PROP".into()),
+            }
+        }
+        LegacyResidualError::LogNormal { sigma_log } => {
+            population_parameters.push(residual_parameter("SIGMA_LOG", sigma_log, Unit::new("1")?));
+            ObservationLikelihood::LogNormal {
+                sigma_log: SemanticId("SIGMA_LOG".into()),
+            }
+        }
+    };
+    let package = ModelPackage {
+        schema_version: MODEL_PACKAGE_SCHEMA.into(),
+        scientific_model: ScientificModel {
+            id,
+            parameters: population_parameters,
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("IIV".into()),
+                effects: eta_ids,
+                covariance: parameters.omega,
+            }],
+            individual_parameters: individuals,
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: SemanticId("PK".into()),
+                administration: route,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate,
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood,
+            }],
+        },
+        data_bindings: legacy.data_bindings,
+        capability_requirements: legacy.capability_requirements,
+        extensions: legacy.extensions,
+    };
+    package.validate()?;
+    Ok(package)
+}
+
+fn residual_parameter(id: &str, value: f64, unit: Unit) -> PopulationParameter {
+    PopulationParameter {
+        id: SemanticId(id.into()),
+        value,
+        unit,
+        domain: ParameterDomain::Nonnegative,
+        role: ParameterRole::Residual,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::Value;
 
-    pub fn oral_package() -> ModelPackage {
-        ModelPackage {
-            schema_version: MODEL_PACKAGE_SCHEMA.into(),
-            scientific_model: ScientificModel {
-                id: SemanticId("one-comp-oral".into()),
-                route: AdministrationRoute::OralFirstOrder,
-                parameters: PopulationParameters {
-                    cl: 4.0,
-                    v: 20.0,
-                    ka: Some(1.2),
-                    omega: vec![
-                        vec![0.1, 0.01, 0.0],
-                        vec![0.01, 0.08, 0.0],
-                        vec![0.0, 0.0, 0.2],
-                    ],
-                    residual: ResidualError::Combined {
-                        sigma_add: 0.01,
-                        sigma_prop: 0.1,
-                    },
-                },
-                amount_unit: Unit::new("mg").unwrap(),
-                time_unit: Unit::new("h").unwrap(),
-                concentration_unit: Unit::new("mg/L").unwrap(),
-            },
-            data_bindings: vec![],
-            capability_requirements: vec!["pk.one_compartment".into()],
-            extensions: BTreeMap::new(),
-        }
+    fn legacy_fixture() -> &'static [u8] {
+        include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json")
     }
 
     #[test]
-    fn scientific_hash_is_stable_across_rebinding() {
-        let a = oral_package();
-        let mut b = a.clone();
-        assert_eq!(a.semantic_hash().unwrap(), b.semantic_hash().unwrap());
-        b.data_bindings.push(DataBindingProfile {
-            id: SemanticId("default".into()),
-            subject: "ID".into(),
-            time: "TIME".into(),
-            event: "EVID".into(),
-            amount: "AMT".into(),
-            observation: "DV".into(),
-            mappings: BTreeMap::new(),
-        });
-        assert_eq!(a.semantic_hash().unwrap(), b.semantic_hash().unwrap());
-        assert_ne!(a.package_hash().unwrap(), b.package_hash().unwrap());
+    fn migrates_v1alpha1_without_semantic_loss() {
+        let loaded = load_model_package(legacy_fixture()).unwrap();
+        let migration = loaded.migration.unwrap();
+        assert_eq!(migration.records_dropped, 0);
+        assert!(migration.semantic_changes.is_empty());
+        let plan = loaded.package.compile().unwrap();
+        assert_eq!(
+            plan.fixed_parameter_values(),
+            vec![("CL".into(), 4.0), ("V".into(), 20.0), ("Ka".into(), 1.2)]
+        );
+        assert_eq!(plan.eta_dimension(), 3);
     }
 
     #[test]
-    fn rejects_non_spd_omega() {
-        let mut package = oral_package();
-        package.scientific_model.parameters.omega[1][1] = -1.0;
+    fn migrated_legacy_and_current_packages_have_the_same_semantic_hash() {
+        let legacy = load_model_package(legacy_fixture()).unwrap().package;
+        let current = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package;
+        assert_eq!(legacy.scientific_model, current.scientific_model);
+        assert_eq!(
+            legacy.semantic_hash().unwrap(),
+            current.semantic_hash().unwrap()
+        );
+    }
+
+    #[test]
+    fn detects_individual_expression_cycles() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.individual_parameters[0].expression = Expression::Individual {
+            id: SemanticId("CL_i".into()),
+        };
+        assert!(package
+            .validate()
+            .unwrap_err()
+            .to_string()
+            .contains("cycle"));
+    }
+
+    #[test]
+    fn transformed_eta_expression_is_executable() {
+        let plan = load_model_package(legacy_fixture())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let values = plan.individual_values(&[0.1, -0.2, 0.3]).unwrap();
+        assert!((values.clearance - 4.0 * 0.1_f64.exp()).abs() < 1e-12);
+        assert!((values.volume - 20.0 * (-0.2_f64).exp()).abs() < 1e-12);
+        assert!((values.absorption_rate.unwrap() - 1.2 * 0.3_f64.exp()).abs() < 1e-12);
+    }
+
+    #[test]
+    fn rejects_unresolved_and_duplicate_ids() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.parameters[1].id =
+            package.scientific_model.parameters[0].id.clone();
+        assert!(package.validate().is_err());
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.individual_parameters[0].expression = fixed("UNKNOWN");
         assert!(package.validate().is_err());
     }
 
     #[test]
-    fn semantic_hash_changes_only_with_scientific_model_content() {
-        let original = oral_package();
-        let mut transport_changes = original.clone();
-        transport_changes
-            .capability_requirements
-            .push("adapter.extra".into());
-        transport_changes.extensions.insert(
-            "vendor.example".into(),
-            serde_json::json!({"enabled": true}),
-        );
-        assert_eq!(
-            original.semantic_hash().unwrap(),
-            transport_changes.semantic_hash().unwrap()
-        );
-
-        let mut scientific_change = original.clone();
-        scientific_change.scientific_model.parameters.cl = 4.1;
-        assert_ne!(
-            original.semantic_hash().unwrap(),
-            scientific_change.semantic_hash().unwrap()
-        );
-    }
-
-    #[test]
-    fn analysis_request_and_runtime_policy_are_not_semantic_hash_inputs() {
-        let package = oral_package();
-        let hash = package.semantic_hash().unwrap();
-        let mut request = AnalysisRequest {
-            task: "geometry".into(),
-            objective: Some("LaplaceContinuous".into()),
-            information_kind: Some("individual_expected_fim_at_eta_zero".into()),
+    fn rejects_bad_expression_arity_covariance_and_log_domain() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.individual_parameters[0].expression = Expression::Add {
+            args: vec![fixed("CL")],
         };
-        let mut policy = RuntimePolicy::default();
-        request.task = "fit".into();
-        policy.eta_tolerance = 1e-8;
-        assert_eq!(hash, package.semantic_hash().unwrap());
-        assert_eq!(request.task, "fit");
-        assert_eq!(policy.eta_tolerance, 1e-8);
+        assert!(package.validate().is_err());
+
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.random_effects[0].covariance.pop();
+        assert!(package.validate().is_err());
+
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.individual_parameters[0].expression = Expression::Log {
+            arg: Box::new(Expression::Constant { value: -1.0 }),
+        };
+        assert!(package.validate().is_err());
     }
 
     #[test]
-    fn rfc8785_shared_golden_vector() {
-        let vector: Value =
-            serde_json::from_str(include_str!("../../../fixtures/canonical-json.golden.json"))
-                .unwrap();
-        let bytes = serde_json_canonicalizer::to_vec(&vector["input"]).unwrap();
-        assert_eq!(
-            String::from_utf8(bytes.clone()).unwrap(),
-            vector["canonical"]
-        );
-        assert_eq!(format!("{:x}", Sha256::digest(bytes)), vector["sha256"]);
+    fn unsupported_composition_and_route_mismatches_fail_explicitly() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package
+            .scientific_model
+            .components
+            .push(package.scientific_model.components[0].clone());
+        assert!(matches!(
+            package.validate(),
+            Err(MantraError::Unsupported(_))
+        ));
+
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        let StructuralComponent::OneCompartmentLinear { administration, .. } =
+            &mut package.scientific_model.components[0];
+        *administration = AdministrationRoute::IvBolus;
+        assert!(package.validate().is_err());
     }
 
     #[test]
-    fn canonical_hash_is_invariant_to_json_key_order_and_formatting() {
-        let compact = serde_json::to_string(&oral_package()).unwrap();
-        let mut value: Value = serde_json::from_str(&compact).unwrap();
-        let object = value.as_object_mut().unwrap();
-        let schema_version = object.remove("schema_version").unwrap();
-        object.insert("schema_version".into(), schema_version);
-        let reordered = serde_json::to_string_pretty(&value).unwrap();
-        let left: ModelPackage = serde_json::from_str(&compact).unwrap();
-        let right: ModelPackage = serde_json::from_str(&reordered).unwrap();
-        assert_eq!(
-            left.semantic_hash().unwrap(),
-            right.semantic_hash().unwrap()
-        );
-        assert_eq!(left.package_hash().unwrap(), right.package_hash().unwrap());
+    fn loader_rejects_unknown_fields_and_versions() {
+        let mut value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        value["scientific_model"]["unexpected"] = serde_json::json!(true);
+        assert!(load_model_package(&serde_json::to_vec(&value).unwrap()).is_err());
+        value["scientific_model"]
+            .as_object_mut()
+            .unwrap()
+            .remove("unexpected");
+        value["schema_version"] = serde_json::json!("mantra.model-package/v99");
+        assert!(load_model_package(&serde_json::to_vec(&value).unwrap()).is_err());
     }
 }

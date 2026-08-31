@@ -2,8 +2,7 @@
 
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_model::{
-    cholesky, AdministrationRoute, PopulationParameters, ResidualError, RuntimePolicy,
-    ScientificModel,
+    cholesky, AdministrationRoute, ExecutableModelPlan, ResidualError, RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
@@ -48,20 +47,6 @@ struct State {
     time: f64,
 }
 
-fn individual_parameters(
-    pop: &PopulationParameters,
-    eta: &[f64],
-) -> Result<(f64, f64, Option<f64>)> {
-    if eta.len() != pop.eta_dimension() {
-        return Err(MantraError::Validation("eta dimension mismatch".into()));
-    }
-    Ok((
-        pop.cl * eta[0].exp(),
-        pop.v * eta[1].exp(),
-        pop.ka.map(|ka| ka * eta[2].exp()),
-    ))
-}
-
 fn propagate(state: &mut State, target: f64, cl: f64, v: f64, ka: Option<f64>) -> Result<()> {
     let dt = target - state.time;
     if dt < 0.0 {
@@ -97,12 +82,16 @@ fn propagate(state: &mut State, target: f64, cl: f64, v: f64, ka: Option<f64>) -
 }
 
 pub fn simulate_subject(
-    model: &ScientificModel,
+    model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<Vec<Prediction>> {
-    model.validate()?;
-    let (cl, v, ka) = individual_parameters(&model.parameters, eta)?;
+    let individual = model.individual_values(eta)?;
+    let (cl, v, ka) = (
+        individual.clearance,
+        individual.volume,
+        individual.absorption_rate,
+    );
     let mut state = State {
         gut: 0.0,
         central: 0.0,
@@ -114,7 +103,7 @@ pub fn simulate_subject(
         propagate(&mut state, record.time, cl, v, ka)?;
         match record.event {
             EventKind::BolusDose { amount } => {
-                if model.route == AdministrationRoute::OralFirstOrder {
+                if model.kernel.administration == AdministrationRoute::OralFirstOrder {
                     return Err(MantraError::Validation(
                         "bolus event used with oral model".into(),
                     ));
@@ -122,7 +111,7 @@ pub fn simulate_subject(
                 state.central += amount;
             }
             EventKind::OralDose { amount } => {
-                if model.route != AdministrationRoute::OralFirstOrder {
+                if model.kernel.administration != AdministrationRoute::OralFirstOrder {
                     return Err(MantraError::Validation(
                         "oral event used with non-oral model".into(),
                     ));
@@ -130,7 +119,7 @@ pub fn simulate_subject(
                 state.gut += amount;
             }
             EventKind::InfusionStart { rate } => {
-                if model.route != AdministrationRoute::Infusion {
+                if model.kernel.administration != AdministrationRoute::Infusion {
                     return Err(MantraError::Validation(
                         "infusion event used with non-infusion model".into(),
                     ));
@@ -268,13 +257,12 @@ fn eta_prior_nll(eta: &[f64], omega: &[Vec<f64>]) -> Result<f64> {
 }
 
 pub fn conditional_nll(
-    model: &ScientificModel,
+    model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<f64> {
     let predictions = simulate_subject(model, subject, eta)?;
-    Ok(observation_nll(&predictions, &model.parameters.residual)?
-        + eta_prior_nll(eta, &model.parameters.omega)?)
+    Ok(observation_nll(&predictions, &model.residual)? + eta_prior_nll(eta, &model.omega)?)
 }
 
 fn gradient_hessian<F>(x: &[f64], step: f64, f: &F) -> Result<(Vec<f64>, Vec<Vec<f64>>)>
@@ -318,11 +306,11 @@ where
 }
 
 pub fn evaluate_subject(
-    model: &ScientificModel,
+    model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
 ) -> Result<SubjectEvaluation> {
-    let q = model.parameters.eta_dimension();
+    let q = model.eta_dimension();
     let mut eta = vec![0.0; q];
     let objective = |value: &[f64]| conditional_nll(model, subject, value);
     let mut converged = false;
@@ -409,7 +397,7 @@ pub fn evaluate_subject(
 }
 
 pub fn evaluate_population(
-    model: &ScientificModel,
+    model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
 ) -> Result<PopulationEvaluation> {
@@ -447,33 +435,36 @@ pub fn evaluate_population(
 mod tests {
     use super::*;
     use mantra_data::{compile_events, EventRecord};
-    use mantra_model::{PopulationParameters, ResidualError};
-    use mantra_types::{SemanticId, Unit};
+    use mantra_model::{load_model_package, ResidualError, StructuralComponent};
 
-    fn model(route: AdministrationRoute) -> ScientificModel {
-        let oral = route == AdministrationRoute::OralFirstOrder;
-        ScientificModel {
-            id: SemanticId("fixture".into()),
-            route,
-            parameters: PopulationParameters {
-                cl: 4.0,
-                v: 20.0,
-                ka: oral.then_some(1.2),
-                omega: if oral {
-                    vec![
-                        vec![0.1, 0.0, 0.0],
-                        vec![0.0, 0.1, 0.0],
-                        vec![0.0, 0.0, 0.1],
-                    ]
-                } else {
-                    vec![vec![0.1, 0.0], vec![0.0, 0.1]]
-                },
-                residual: ResidualError::Additive { sigma_add: 0.1 },
-            },
-            amount_unit: Unit::new("mg").unwrap(),
-            time_unit: Unit::new("h").unwrap(),
-            concentration_unit: Unit::new("mg/L").unwrap(),
+    fn model(route: AdministrationRoute) -> ExecutableModelPlan {
+        let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json");
+        let mut package = load_model_package(bytes).unwrap().package;
+        if route != AdministrationRoute::OralFirstOrder {
+            package
+                .scientific_model
+                .parameters
+                .retain(|parameter| parameter.id.0 != "Ka");
+            package
+                .scientific_model
+                .individual_parameters
+                .retain(|parameter| parameter.id.0 != "Ka_i");
+            package.scientific_model.random_effects[0].effects.pop();
+            package.scientific_model.random_effects[0].covariance.pop();
+            for row in &mut package.scientific_model.random_effects[0].covariance {
+                row.pop();
+            }
         }
+        let StructuralComponent::OneCompartmentLinear {
+            administration,
+            absorption_rate,
+            ..
+        } = &mut package.scientific_model.components[0];
+        *administration = route;
+        if route != AdministrationRoute::OralFirstOrder {
+            *absorption_rate = None;
+        }
+        package.compile().unwrap()
     }
 
     fn record(row: usize, time: f64, order: Option<i32>, event: EventKind) -> EventRecord {

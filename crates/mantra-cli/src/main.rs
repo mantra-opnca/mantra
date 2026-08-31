@@ -273,8 +273,10 @@ fn load(
     model_path: &Path,
     events_path: &Path,
 ) -> Result<(model::ModelPackage, data::SegmentedPopulation)> {
-    let package: model::ModelPackage = read_json(model_path)?;
-    package.validate().map_err(anyhow::Error::msg)?;
+    let bytes = fs::read(model_path).with_context(|| format!("read {}", model_path.display()))?;
+    let package = model::load_model_package(&bytes)
+        .map_err(anyhow::Error::msg)?
+        .package;
     let events = load_events(events_path)?;
     let population = data::compile_events(&events.document.records).map_err(anyhow::Error::msg)?;
     Ok((package, population))
@@ -293,9 +295,11 @@ fn main() -> Result<()> {
             model: source,
             output,
         } => {
-            let package: model::ModelPackage = read_json(&source)?;
-            package.validate().map_err(anyhow::Error::msg)?;
-            let report = json!({"schema_version":package.schema_version,"scientific_model":package.scientific_model.id,"semantic_hash":package.semantic_hash().map_err(anyhow::Error::msg)?,"capability_requirements":package.capability_requirements});
+            let bytes = fs::read(&source).with_context(|| format!("read {}", source.display()))?;
+            let loaded = model::load_model_package(&bytes).map_err(anyhow::Error::msg)?;
+            let migration = loaded.migration;
+            let package = loaded.package;
+            let report = json!({"schema_version":package.schema_version,"scientific_model":package.scientific_model.id,"semantic_hash":package.semantic_hash().map_err(anyhow::Error::msg)?,"capability_requirements":package.capability_requirements,"migration":migration});
             write_json(&report, output.as_deref())?;
         }
         Command::Simulate {
@@ -304,15 +308,12 @@ fn main() -> Result<()> {
             output,
         } => {
             let (package, population) = load(&source, &events)?;
+            let plan = package.compile().map_err(anyhow::Error::msg)?;
             let mut rows = Vec::new();
             for subject in &population.subjects {
                 rows.extend(
-                    engine::simulate_subject(
-                        &package.scientific_model,
-                        subject,
-                        &vec![0.0; package.scientific_model.parameters.eta_dimension()],
-                    )
-                    .map_err(anyhow::Error::msg)?,
+                    engine::simulate_subject(&plan, subject, &vec![0.0; plan.eta_dimension()])
+                        .map_err(anyhow::Error::msg)?,
                 );
             }
             write_json(&rows, output.as_deref())?;
@@ -323,12 +324,10 @@ fn main() -> Result<()> {
             output,
         } => {
             let (package, population) = load(&source, &events)?;
-            let result = engine::evaluate_population(
-                &package.scientific_model,
-                &population,
-                &model::RuntimePolicy::default(),
-            )
-            .map_err(anyhow::Error::msg)?;
+            let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let result =
+                engine::evaluate_population(&plan, &population, &model::RuntimePolicy::default())
+                    .map_err(anyhow::Error::msg)?;
             write_json(&result, output.as_deref())?;
         }
         Command::Information {
@@ -337,9 +336,9 @@ fn main() -> Result<()> {
             output,
         } => {
             let (package, population) = load(&source, &events)?;
-            let result =
-                information::expected_fim_eta_zero(&package.scientific_model, &population, 1e-5)
-                    .map_err(anyhow::Error::msg)?;
+            let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let result = information::expected_fim_eta_zero(&plan, &population, 1e-5)
+                .map_err(anyhow::Error::msg)?;
             write_json(&result, output.as_deref())?;
         }
         Command::Geometry {
@@ -369,12 +368,13 @@ fn main() -> Result<()> {
             output,
         } => {
             let (package, population) = load(&source, &events)?;
+            let plan = package.compile().map_err(anyhow::Error::msg)?;
             let config = fit::FitConfig {
                 max_iterations,
                 ..fit::FitConfig::default()
             };
             let result = fit::fit_natural_gradient(
-                &package.scientific_model,
+                &plan,
                 &population,
                 &model::RuntimePolicy::default(),
                 &config,
@@ -430,7 +430,7 @@ mod tests {
         valid["unexpected"] = json!(true);
         assert!(!validator.is_valid(&valid));
         valid.as_object_mut().unwrap().remove("unexpected");
-        valid["scientific_model"]["route"] = json!("magic_route");
+        valid["scientific_model"]["components"][0]["administration"] = json!("magic_route");
         assert!(!validator.is_valid(&valid));
     }
 

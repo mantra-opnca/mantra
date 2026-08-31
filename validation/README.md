@@ -6,6 +6,7 @@ scientific invariants.
 
 | Layer | Evidence | Commit gate |
 |---|---|---|
+| [`model/`](model/) | Typed model grammar, lossless v1alpha migration, and explicit unsupported composition | Every commit |
 | [`basic/`](basic/) | End-to-end one-compartment profiles, DV/IPRED/PRED diagnostics, parameter recovery and RSE | Every commit |
 | `analytical/` | Closed-form IV/oral predictions and independent reference formulas | Every commit |
 | `events/` | Simultaneous-event, infusion, missing, and censoring semantics | Every commit |

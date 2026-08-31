@@ -12,7 +12,7 @@
   "provenance": {
     "engine": "mantra",
     "engine_version": "0.1.0",
-    "model_hash": "5f0f0aedb90ef7387cf7e3aaf0276bb98cd377f2ee4a28306ba472802dcbaf07",
+    "model_hash": "2d670d829da9d7bbe879086d1409308d9c431a676c9ba4e84365fe8e255cccb5",
     "objective": "LaplaceContinuous",
     "information_kind": "individual_expected_fim_at_eta_zero",
     "coordinate_chart": "log-positive",

@@ -47,59 +47,251 @@
       ],
       "type": "object"
     },
-    "PopulationParameters": {
+    "Endpoint": {
       "additionalProperties": false,
       "properties": {
-        "cl": {
-          "format": "double",
-          "type": "number"
+        "component": {
+          "type": "string"
         },
-        "ka": {
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
+        "id": {
+          "type": "string"
         },
-        "omega": {
-          "description": "Dense covariance in eta order `[eta_cl, eta_v, eta_ka?]`.",
-          "items": {
-            "items": {
-              "format": "double",
-              "type": "number"
-            },
-            "type": "array"
-          },
-          "type": "array"
+        "likelihood": {
+          "$ref": "#/$defs/ObservationLikelihood"
         },
-        "residual": {
-          "$ref": "#/$defs/ResidualError"
-        },
-        "v": {
-          "format": "double",
-          "type": "number"
+        "prediction": {
+          "$ref": "#/$defs/PredictionSource"
         }
       },
       "required": [
-        "cl",
-        "v",
-        "omega",
-        "residual"
+        "id",
+        "component",
+        "prediction",
+        "likelihood"
       ],
       "type": "object"
     },
-    "ResidualError": {
+    "Expression": {
+      "description": "A small estimator-independent expression grammar, never embedded executable text.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "constant",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "op",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "fixed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "random_effect",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "individual",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "add",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "left": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "subtract",
+              "type": "string"
+            },
+            "right": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "left",
+            "right"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "multiply",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "denominator": {
+              "$ref": "#/$defs/Expression"
+            },
+            "numerator": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "divide",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "numerator",
+            "denominator"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "exp",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "log",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IndividualParameter": {
+      "additionalProperties": false,
+      "properties": {
+        "expression": {
+          "$ref": "#/$defs/Expression"
+        },
+        "id": {
+          "type": "string"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit"
+        }
+      },
+      "required": [
+        "id",
+        "unit",
+        "expression"
+      ],
+      "type": "object"
+    },
+    "ObservationLikelihood": {
       "oneOf": [
         {
           "additionalProperties": false,
           "properties": {
             "kind": {
-              "const": "additive",
+              "const": "additive_normal",
               "type": "string"
             },
             "sigma_add": {
-              "format": "double",
-              "type": "number"
+              "type": "string"
             }
           },
           "required": [
@@ -112,12 +304,11 @@
           "additionalProperties": false,
           "properties": {
             "kind": {
-              "const": "proportional",
+              "const": "proportional_normal",
               "type": "string"
             },
             "sigma_prop": {
-              "format": "double",
-              "type": "number"
+              "type": "string"
             }
           },
           "required": [
@@ -130,16 +321,14 @@
           "additionalProperties": false,
           "properties": {
             "kind": {
-              "const": "combined",
+              "const": "combined_normal",
               "type": "string"
             },
             "sigma_add": {
-              "format": "double",
-              "type": "number"
+              "type": "string"
             },
             "sigma_prop": {
-              "format": "double",
-              "type": "number"
+              "type": "string"
             }
           },
           "required": [
@@ -157,8 +346,7 @@
               "type": "string"
             },
             "sigma_log": {
-              "format": "double",
-              "type": "number"
+              "type": "string"
             }
           },
           "required": [
@@ -169,37 +357,171 @@
         }
       ]
     },
-    "ScientificModel": {
+    "ParameterDomain": {
+      "enum": [
+        "real",
+        "nonnegative",
+        "positive"
+      ],
+      "type": "string"
+    },
+    "ParameterRole": {
+      "enum": [
+        "structural",
+        "residual"
+      ],
+      "type": "string"
+    },
+    "PopulationParameter": {
       "additionalProperties": false,
       "properties": {
-        "amount_unit": {
-          "$ref": "#/$defs/Unit"
-        },
-        "concentration_unit": {
-          "$ref": "#/$defs/Unit"
+        "domain": {
+          "$ref": "#/$defs/ParameterDomain"
         },
         "id": {
           "type": "string"
         },
-        "parameters": {
-          "$ref": "#/$defs/PopulationParameters"
+        "role": {
+          "$ref": "#/$defs/ParameterRole"
         },
-        "route": {
-          "$ref": "#/$defs/AdministrationRoute"
-        },
-        "time_unit": {
+        "unit": {
           "$ref": "#/$defs/Unit"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
         }
       },
       "required": [
         "id",
-        "route",
-        "parameters",
-        "amount_unit",
-        "time_unit",
-        "concentration_unit"
+        "value",
+        "unit",
+        "domain",
+        "role"
       ],
       "type": "object"
+    },
+    "PredictionSource": {
+      "enum": [
+        "central_concentration"
+      ],
+      "type": "string"
+    },
+    "RandomEffectBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "covariance": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "effects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "effects",
+        "covariance"
+      ],
+      "type": "object"
+    },
+    "ScientificModel": {
+      "additionalProperties": false,
+      "properties": {
+        "components": {
+          "items": {
+            "$ref": "#/$defs/StructuralComponent"
+          },
+          "type": "array"
+        },
+        "endpoints": {
+          "items": {
+            "$ref": "#/$defs/Endpoint"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "individual_parameters": {
+          "items": {
+            "$ref": "#/$defs/IndividualParameter"
+          },
+          "type": "array"
+        },
+        "parameters": {
+          "items": {
+            "$ref": "#/$defs/PopulationParameter"
+          },
+          "type": "array"
+        },
+        "random_effects": {
+          "items": {
+            "$ref": "#/$defs/RandomEffectBlock"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "parameters",
+        "random_effects",
+        "individual_parameters",
+        "components",
+        "endpoints"
+      ],
+      "type": "object"
+    },
+    "StructuralComponent": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "absorption_rate": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "administration": {
+              "$ref": "#/$defs/AdministrationRoute"
+            },
+            "clearance": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "one_compartment_linear",
+              "type": "string"
+            },
+            "volume": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "administration",
+            "clearance",
+            "volume"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Unit": {
       "additionalProperties": false,
@@ -214,7 +536,7 @@
       "type": "object"
     }
   },
-  "$id": "mantra.model-package/v1alpha1",
+  "$id": "mantra.model-package/v1alpha2",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -238,7 +560,7 @@
       "type": "object"
     },
     "schema_version": {
-      "const": "mantra.model-package/v1alpha1"
+      "const": "mantra.model-package/v1alpha2"
     },
     "scientific_model": {
       "$ref": "#/$defs/ScientificModel"

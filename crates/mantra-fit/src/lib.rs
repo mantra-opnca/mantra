@@ -3,7 +3,7 @@
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{evaluate_population, solve_cholesky, PopulationEvaluation};
 use mantra_information::{expected_fim_eta_zero, fixed_log_coordinates};
-use mantra_model::{cholesky, RuntimePolicy, ScientificModel};
+use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy, ScientificModel};
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
@@ -60,19 +60,12 @@ pub struct ParameterUncertainty {
     pub chart: String,
 }
 
-fn update_model(model: &ScientificModel, coordinates: &[f64]) -> Result<ScientificModel> {
-    let mut updated = model.clone();
-    updated.parameters.cl = coordinates[0].exp();
-    updated.parameters.v = coordinates[1].exp();
-    if coordinates.len() == 3 {
-        updated.parameters.ka = Some(coordinates[2].exp());
-    }
-    updated.validate()?;
-    Ok(updated)
+fn update_model(model: &ExecutableModelPlan, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
+    model.with_fixed_log_coordinates(coordinates)
 }
 
 fn objective(
-    model: &ScientificModel,
+    model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
 ) -> Result<f64> {
@@ -80,7 +73,7 @@ fn objective(
 }
 
 fn gradient(
-    model: &ScientificModel,
+    model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     step: f64,
@@ -100,7 +93,7 @@ fn gradient(
 }
 
 fn observed_hessian(
-    model: &ScientificModel,
+    model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     step: f64,
@@ -144,7 +137,7 @@ fn observed_hessian(
 }
 
 fn observed_uncertainty(
-    model: &ScientificModel,
+    model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     step: f64,
@@ -153,18 +146,8 @@ fn observed_uncertainty(
     let lower = cholesky(&hessian).map_err(|_| {
         MantraError::Numerical("observed fixed-effect Hessian is not positive definite".into())
     })?;
-    let estimates = {
-        let mut values = vec![model.parameters.cl, model.parameters.v];
-        if let Some(ka) = model.parameters.ka {
-            values.push(ka);
-        }
-        values
-    };
-    let names = if estimates.len() == 3 {
-        vec!["CL", "V", "Ka"]
-    } else {
-        vec!["CL", "V"]
-    };
+    let named_estimates = model.fixed_parameter_values();
+    let estimates: Vec<_> = named_estimates.iter().map(|(_, value)| *value).collect();
     let mut result = Vec::with_capacity(estimates.len());
     for i in 0..estimates.len() {
         let mut basis = vec![0.0; estimates.len()];
@@ -177,7 +160,7 @@ fn observed_uncertainty(
         }
         let relative_se = variance_log.sqrt();
         result.push(ParameterUncertainty {
-            parameter: names[i].into(),
+            parameter: named_estimates[i].0.clone(),
             estimate: estimates[i],
             standard_error: estimates[i] * relative_se,
             relative_standard_error_percent: 100.0 * relative_se,
@@ -189,7 +172,7 @@ fn observed_uncertainty(
 
 fn finalize_result(
     method: (&str, &str),
-    model: ScientificModel,
+    model: ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     config: &FitConfig,
@@ -206,7 +189,7 @@ fn finalize_result(
         optimizer: method.0.into(),
         metric: method.1.into(),
         objective: population_evaluation.objective,
-        model,
+        model: model.model,
         converged,
         iterations,
         uncertainty,
@@ -216,7 +199,7 @@ fn finalize_result(
 }
 
 pub fn fit_natural_gradient(
-    initial: &ScientificModel,
+    initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     config: &FitConfig,
@@ -296,7 +279,7 @@ pub fn fit_natural_gradient(
 
 /// Euclidean steepest-descent comparator over the identical log-fixed-effect chart.
 pub fn fit_euclidean(
-    initial: &ScientificModel,
+    initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     config: &FitConfig,

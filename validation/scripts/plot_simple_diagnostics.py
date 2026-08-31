@@ -11,8 +11,8 @@ ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 BASIC = ROOT / "validation" / "basic"
 FIT = json.loads((BASIC / "reports" / "simple_population_fit.json").read_text())
 TRUTH = json.loads((BASIC / "fixtures" / "simple_truth.model.json").read_text())
-truth = TRUTH["scientific_model"]["parameters"]
-estimate = FIT["model"]["parameters"]
+truth = {item["id"].lower(): item["value"] for item in TRUTH["scientific_model"]["parameters"]}
+estimate = {item["id"].lower(): item["value"] for item in FIT["model"]["parameters"]}
 subjects = FIT["population_evaluation"]["subjects"]
 
 

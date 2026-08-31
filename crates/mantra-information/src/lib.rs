@@ -2,7 +2,7 @@
 
 use mantra_data::{EventKind, SegmentedPopulation};
 use mantra_engine::simulate_subject;
-use mantra_model::{ResidualError, ScientificModel};
+use mantra_model::{ExecutableModelPlan, ResidualError};
 use mantra_types::{MantraError, Result, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -58,29 +58,12 @@ pub struct InformationDecomposition {
     pub records: Vec<RecordInformationContribution>,
 }
 
-fn with_log_fixed(model: &ScientificModel, coordinates: &[f64]) -> Result<ScientificModel> {
-    let expected = if model.parameters.ka.is_some() { 3 } else { 2 };
-    if coordinates.len() != expected {
-        return Err(MantraError::Validation(
-            "fixed-effect coordinate dimension mismatch".into(),
-        ));
-    }
-    let mut updated = model.clone();
-    updated.parameters.cl = coordinates[0].exp();
-    updated.parameters.v = coordinates[1].exp();
-    if expected == 3 {
-        updated.parameters.ka = Some(coordinates[2].exp());
-    }
-    updated.validate()?;
-    Ok(updated)
+fn with_log_fixed(model: &ExecutableModelPlan, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
+    model.with_fixed_log_coordinates(coordinates)
 }
 
-pub fn fixed_log_coordinates(model: &ScientificModel) -> Vec<f64> {
-    let mut values = vec![model.parameters.cl.ln(), model.parameters.v.ln()];
-    if let Some(ka) = model.parameters.ka {
-        values.push(ka.ln());
-    }
-    values
+pub fn fixed_log_coordinates(model: &ExecutableModelPlan) -> Vec<f64> {
+    model.fixed_log_coordinates()
 }
 
 fn fisher_weight(error: &ResidualError, prediction: f64) -> f64 {
@@ -113,7 +96,7 @@ fn observation_model_name(error: &ResidualError) -> &'static str {
 }
 
 pub fn expected_fim_eta_zero(
-    model: &ScientificModel,
+    model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     step: f64,
 ) -> Result<InformationMatrix> {
@@ -133,7 +116,7 @@ fn add_matrix(target: &mut [Vec<f64>], contribution: &[Vec<f64>]) {
 }
 
 pub fn expected_fim_eta_zero_decomposition(
-    model: &ScientificModel,
+    model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     step: f64,
 ) -> Result<InformationDecomposition> {
@@ -148,7 +131,7 @@ pub fn expected_fim_eta_zero_decomposition(
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
     for subject in &population.subjects {
-        let base = simulate_subject(model, subject, &vec![0.0; model.parameters.eta_dimension()])?;
+        let base = simulate_subject(model, subject, &vec![0.0; model.eta_dimension()])?;
         let mut jacobian = vec![vec![0.0; p]; base.len()];
         for parameter in 0..p {
             let mut plus = coordinates.clone();
@@ -157,16 +140,10 @@ pub fn expected_fim_eta_zero_decomposition(
             minus[parameter] -= step;
             let plus_model = with_log_fixed(model, &plus)?;
             let minus_model = with_log_fixed(model, &minus)?;
-            let plus_predictions = simulate_subject(
-                &plus_model,
-                subject,
-                &vec![0.0; model.parameters.eta_dimension()],
-            )?;
-            let minus_predictions = simulate_subject(
-                &minus_model,
-                subject,
-                &vec![0.0; model.parameters.eta_dimension()],
-            )?;
+            let plus_predictions =
+                simulate_subject(&plus_model, subject, &vec![0.0; model.eta_dimension()])?;
+            let minus_predictions =
+                simulate_subject(&minus_model, subject, &vec![0.0; model.eta_dimension()])?;
             for row in 0..base.len() {
                 jacobian[row][parameter] = (plus_predictions[row].prediction
                     - minus_predictions[row].prediction)
@@ -221,7 +198,7 @@ pub fn expected_fim_eta_zero_decomposition(
                             record.source_row
                         ))
                     })?;
-                let weight = fisher_weight(&model.parameters.residual, base[row].prediction);
+                let weight = fisher_weight(&model.residual, base[row].prediction);
                 for i in 0..p {
                     for j in 0..p {
                         record_values[i][j] = weight * jacobian[row][i] * jacobian[row][j];
@@ -258,7 +235,7 @@ pub fn expected_fim_eta_zero_decomposition(
             chart: "log-positive".into(),
             expectation: "continuous observation model at eta=0".into(),
             random_effect_treatment: "conditional point eta=0; no marginalization".into(),
-            observation_model: observation_model_name(&model.parameters.residual).into(),
+            observation_model: observation_model_name(&model.residual).into(),
             censoring_treatment:
                 "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation"
                     .into(),
@@ -275,25 +252,50 @@ pub fn expected_fim_eta_zero_decomposition(
 mod tests {
     use super::*;
     use mantra_data::{compile_events, EventKind, EventRecord};
-    use mantra_model::{AdministrationRoute, PopulationParameters};
-    use mantra_types::{SemanticId, SubjectId, Unit};
+    use mantra_model::{
+        load_model_package, AdministrationRoute, ObservationLikelihood, StructuralComponent,
+    };
+    use mantra_types::{SemanticId, SubjectId};
+
+    fn iv_model(sigma_add: f64) -> ExecutableModelPlan {
+        let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json");
+        let mut package = load_model_package(bytes).unwrap().package;
+        package
+            .scientific_model
+            .parameters
+            .retain(|parameter| parameter.id.0 != "Ka");
+        package
+            .scientific_model
+            .individual_parameters
+            .retain(|parameter| parameter.id.0 != "Ka_i");
+        package.scientific_model.random_effects[0].effects.pop();
+        package.scientific_model.random_effects[0].covariance.pop();
+        for row in &mut package.scientific_model.random_effects[0].covariance {
+            row.pop();
+        }
+        let StructuralComponent::OneCompartmentLinear {
+            administration,
+            absorption_rate,
+            ..
+        } = &mut package.scientific_model.components[0];
+        *administration = AdministrationRoute::IvBolus;
+        *absorption_rate = None;
+        package
+            .scientific_model
+            .parameters
+            .iter_mut()
+            .find(|parameter| parameter.id.0 == "SIGMA_ADD")
+            .unwrap()
+            .value = sigma_add;
+        package.scientific_model.endpoints[0].likelihood = ObservationLikelihood::AdditiveNormal {
+            sigma_add: SemanticId("SIGMA_ADD".into()),
+        };
+        package.compile().unwrap()
+    }
 
     #[test]
     fn expected_information_is_symmetric_nonnegative() {
-        let model = ScientificModel {
-            id: SemanticId("iv".into()),
-            route: AdministrationRoute::IvBolus,
-            parameters: PopulationParameters {
-                cl: 4.0,
-                v: 20.0,
-                ka: None,
-                omega: vec![vec![0.1, 0.0], vec![0.0, 0.1]],
-                residual: ResidualError::Additive { sigma_add: 0.1 },
-            },
-            amount_unit: Unit::new("mg").unwrap(),
-            time_unit: Unit::new("h").unwrap(),
-            concentration_unit: Unit::new("mg/L").unwrap(),
-        };
+        let model = iv_model(0.1);
         let mut records = vec![EventRecord {
             subject: SubjectId("s".into()),
             time: 0.0,
@@ -319,20 +321,7 @@ mod tests {
 
     #[test]
     fn decomposition_accounts_for_distinct_record_states_and_recomposes() {
-        let model = ScientificModel {
-            id: SemanticId("iv-decomposition".into()),
-            route: AdministrationRoute::IvBolus,
-            parameters: PopulationParameters {
-                cl: 4.0,
-                v: 20.0,
-                ka: None,
-                omega: vec![vec![0.1, 0.0], vec![0.0, 0.1]],
-                residual: ResidualError::Additive { sigma_add: 0.2 },
-            },
-            amount_unit: Unit::new("mg").unwrap(),
-            time_unit: Unit::new("h").unwrap(),
-            concentration_unit: Unit::new("mg/L").unwrap(),
-        };
+        let model = iv_model(0.2);
         let records = vec![
             EventRecord {
                 subject: SubjectId("s".into()),

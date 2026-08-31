@@ -14,9 +14,25 @@ from typing import Any
 import rfc8785
 
 SCHEMA = "mantra.pharmpy-envelope/v1alpha1"
-MODEL_SCHEMA = "mantra.model-package/v1alpha1"
+MODEL_SCHEMA = "mantra.model-package/v1alpha2"
 SUPPORTED_ROUTES = {"iv_bolus", "infusion", "oral_first_order"}
-SUPPORTED_ERRORS = {"additive", "proportional", "combined", "log_normal"}
+SUPPORTED_ERRORS = {
+    "additive_normal",
+    "proportional_normal",
+    "combined_normal",
+    "log_normal",
+}
+
+
+def _is_log_normal_individual(expression: dict[str, Any]) -> bool:
+    if expression.get("op") != "multiply" or len(expression.get("args", [])) != 2:
+        return False
+    fixed, exponential = expression["args"]
+    return (
+        fixed.get("op") == "fixed"
+        and exponential.get("op") == "exp"
+        and exponential.get("arg", {}).get("op") == "random_effect"
+    )
 
 
 def canonical_hash(value: dict[str, Any]) -> str:
@@ -30,13 +46,27 @@ def canonical_bytes(value: dict[str, Any]) -> bytes:
 
 def _entries(package: dict[str, Any]) -> list[dict[str, str]]:
     model = package["scientific_model"]
-    route = model["route"]
-    error = model["parameters"]["residual"]["kind"]
+    components = model.get("components", [])
+    endpoints = model.get("endpoints", [])
+    component = components[0] if len(components) == 1 else {}
+    endpoint = endpoints[0] if len(endpoints) == 1 else {}
+    route = component.get("administration", "unsupported")
+    error = endpoint.get("likelihood", {}).get("kind", "unsupported")
+    supported_structure = component.get("kind") == "one_compartment_linear"
+    supported_individuals = all(
+        _is_log_normal_individual(parameter.get("expression", {}))
+        for parameter in model.get("individual_parameters", [])
+    )
     entries = [
         {
             "construct": "one_compartment_linear_pk",
-            "class": "exact",
+            "class": "exact" if supported_structure and len(endpoints) == 1 else "unsupported",
             "explanation": "bounded MANTRA/PharmPy structural subset",
+        },
+        {
+            "construct": "individual_parameter_expressions",
+            "class": "equivalent_rewrite" if supported_individuals else "unsupported",
+            "explanation": "bounded fixed-effect times exp(random-effect) mapping",
         },
         {
             "construct": f"route.{route}",
