@@ -39,7 +39,8 @@
     "deterministic": true,
     "eta_tolerance": 0.00001,
     "eta_max_iterations": 200,
-    "finite_difference_step": 0.0001
+    "finite_difference_step": 0.0001,
+    "eta_optimizer": "damped_newton"
   },
   "evaluation_coordinates": [
     {

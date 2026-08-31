@@ -172,6 +172,30 @@ impl ResidualError {
             Self::LogNormal { sigma_log } => sigma_log.powi(2),
         }
     }
+
+    /// Fisher (expected) weight of a single continuous observation at `prediction`: the
+    /// curvature a Gauss-Newton/Fisher-scoring step uses in place of the observed second
+    /// derivative of the negative log-likelihood. For the heteroscedastic error models
+    /// (`Proportional`/`Combined`) this includes the expected second-order term from the
+    /// prediction-dependent variance itself, not just the leading `1/variance` term, so it
+    /// matches the true expected information rather than a Gauss-Newton approximation that
+    /// drops it.
+    pub fn fisher_weight(&self, prediction: f64) -> f64 {
+        match self {
+            Self::LogNormal { sigma_log } => 1.0 / (sigma_log * prediction.max(1e-12)).powi(2),
+            Self::Additive { .. } => 1.0 / self.variance(prediction),
+            Self::Proportional { sigma_prop } => {
+                let variance = self.variance(prediction).max(1e-24);
+                let derivative = 2.0 * sigma_prop.powi(2) * prediction;
+                1.0 / variance + 0.5 * (derivative / variance).powi(2)
+            }
+            Self::Combined { sigma_prop, .. } => {
+                let variance = self.variance(prediction).max(1e-24);
+                let derivative = 2.0 * sigma_prop.powi(2) * prediction;
+                1.0 / variance + 0.5 * (derivative / variance).powi(2)
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -838,6 +862,22 @@ pub struct AnalysisRequest {
     pub information_kind: Option<String>,
 }
 
+/// Which curvature the per-subject conditional-mode (EBE) search preconditions its Newton-like
+/// step with. `DampedNewton` (the original, still-default behavior) uses the full observed
+/// finite-difference Hessian of the subject's own conditional objective. `FisherScoring` uses
+/// the expected (Fisher) information instead — a Gauss-Newton Jacobian-outer-product term for
+/// the observation model plus the exact `Omega^-1` prior curvature — matching the rigor already
+/// applied to the fixed-effect natural-gradient block. Either mode searches for the same
+/// conditional mode of the same objective; only the path taken differs, and the post-convergence
+/// Laplace log-determinant is always computed from the true observed Hessian regardless of mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum EtaOptimizerMode {
+    #[default]
+    DampedNewton,
+    FisherScoring,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RuntimePolicy {
@@ -845,6 +885,8 @@ pub struct RuntimePolicy {
     pub eta_tolerance: f64,
     pub eta_max_iterations: usize,
     pub finite_difference_step: f64,
+    #[serde(default)]
+    pub eta_optimizer: EtaOptimizerMode,
 }
 
 impl Default for RuntimePolicy {
@@ -861,6 +903,7 @@ impl Default for RuntimePolicy {
             // jointly estimate Omega and the residual scales, not just the fixed effects).
             eta_max_iterations: 200,
             finite_difference_step: 1e-4,
+            eta_optimizer: EtaOptimizerMode::DampedNewton,
         }
     }
 }

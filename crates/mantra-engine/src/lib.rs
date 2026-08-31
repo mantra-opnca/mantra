@@ -2,7 +2,8 @@
 
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_model::{
-    cholesky, AdministrationRoute, ExecutableModelPlan, ResidualError, RuntimePolicy,
+    cholesky, AdministrationRoute, EtaOptimizerMode, ExecutableModelPlan, ResidualError,
+    RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
@@ -305,6 +306,77 @@ where
     Ok((gradient, hessian))
 }
 
+fn gradient_only<F>(x: &[f64], step: f64, f: &F) -> Result<Vec<f64>>
+where
+    F: Fn(&[f64]) -> Result<f64>,
+{
+    let n = x.len();
+    let mut gradient = vec![0.0; n];
+    for i in 0..n {
+        let h = step * x[i].abs().max(1.0);
+        let mut plus = x.to_vec();
+        let mut minus = x.to_vec();
+        plus[i] += h;
+        minus[i] -= h;
+        gradient[i] = (f(&plus)? - f(&minus)?) / (2.0 * h);
+    }
+    Ok(gradient)
+}
+
+/// Expected (Fisher) information for the conditional mode search: a Gauss-Newton
+/// Jacobian-outer-product term for the observation model (finite-difference Jacobian of
+/// predictions w.r.t. eta, weighted by `ResidualError::fisher_weight` at each included
+/// observed/censored row — the same continuous-outcome approximation
+/// `mantra-information::expected_fim_eta_zero_decomposition` already applies to censored rows)
+/// plus the exact `Omega^-1` prior curvature (the Gaussian eta prior's Hessian is exactly
+/// `Omega^-1`, so no finite differencing is needed for that term). SPD by construction whenever
+/// the weights are non-negative and Omega is SPD.
+fn eta_fisher_information(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    step: f64,
+) -> Result<Vec<Vec<f64>>> {
+    let q = eta.len();
+    let base = simulate_subject(model, subject, eta)?;
+    let mut jacobian = vec![vec![0.0; q]; base.len()];
+    for j in 0..q {
+        let h = step * eta[j].abs().max(1.0);
+        let mut plus = eta.to_vec();
+        let mut minus = eta.to_vec();
+        plus[j] += h;
+        minus[j] -= h;
+        let predictions_plus = simulate_subject(model, subject, &plus)?;
+        let predictions_minus = simulate_subject(model, subject, &minus)?;
+        for row in 0..base.len() {
+            jacobian[row][j] =
+                (predictions_plus[row].prediction - predictions_minus[row].prediction) / (2.0 * h);
+        }
+    }
+    let mut information = vec![vec![0.0; q]; q];
+    for (row, prediction) in base.iter().enumerate() {
+        if prediction.observation.is_none() && prediction.lloq.is_none() {
+            continue;
+        }
+        let weight = model.residual.fisher_weight(prediction.prediction);
+        for a in 0..q {
+            for b in 0..q {
+                information[a][b] += weight * jacobian[row][a] * jacobian[row][b];
+            }
+        }
+    }
+    let omega_lower = cholesky(&model.omega)?;
+    for a in 0..q {
+        let mut basis = vec![0.0; q];
+        basis[a] = 1.0;
+        let column = solve_cholesky(&omega_lower, &basis)?;
+        for (b, value) in column.into_iter().enumerate() {
+            information[b][a] += value;
+        }
+    }
+    Ok(information)
+}
+
 pub fn evaluate_subject(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -317,14 +389,23 @@ pub fn evaluate_subject(
     let mut iterations = 0;
     for iteration in 0..policy.eta_max_iterations {
         iterations = iteration + 1;
-        let (gradient, hessian) =
-            gradient_hessian(&eta, policy.finite_difference_step, &objective)?;
+        let (gradient, curvature) = match policy.eta_optimizer {
+            EtaOptimizerMode::DampedNewton => {
+                gradient_hessian(&eta, policy.finite_difference_step, &objective)?
+            }
+            EtaOptimizerMode::FisherScoring => {
+                let gradient = gradient_only(&eta, policy.finite_difference_step, &objective)?;
+                let information =
+                    eta_fisher_information(model, subject, &eta, policy.finite_difference_step)?;
+                (gradient, information)
+            }
+        };
         let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
         if gradient_norm <= policy.eta_tolerance {
             converged = true;
             break;
         }
-        let lower_bound = hessian
+        let lower_bound = curvature
             .iter()
             .enumerate()
             .map(|(i, row)| {
@@ -340,7 +421,7 @@ pub fn evaluate_subject(
         let mut lower = None;
         let mut damping = (-lower_bound).max(0.0) + 1e-8;
         for _ in 0..16 {
-            let mut regularized = hessian.clone();
+            let mut regularized = curvature.clone();
             for (i, row) in regularized.iter_mut().enumerate() {
                 row[i] += damping;
             }
@@ -703,5 +784,55 @@ mod tests {
             .map(|subject| subject.subject.0.as_str())
             .collect();
         assert_eq!(ids, vec!["s1", "s2", "s3"]);
+    }
+
+    #[test]
+    fn fisher_scoring_and_damped_newton_reach_the_same_conditional_mode() {
+        // Observations deliberately offset from the eta=0 trajectory so the conditional mode is
+        // pulled away from zero for both etas (CL and V) — a test at eta=0 could not distinguish
+        // "found the right mode" from "never moved".
+        let records = vec![
+            record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
+            record(1, 0.5, None, EventKind::Observation { value: 6.5 }),
+            record(2, 1.0, None, EventKind::Observation { value: 5.0 }),
+            record(3, 2.0, None, EventKind::Observation { value: 3.2 }),
+            record(4, 4.0, None, EventKind::Observation { value: 1.6 }),
+            record(5, 8.0, None, EventKind::Observation { value: 0.5 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let plan = model(AdministrationRoute::IvBolus);
+
+        let damped_policy = RuntimePolicy {
+            eta_optimizer: mantra_model::EtaOptimizerMode::DampedNewton,
+            ..RuntimePolicy::default()
+        };
+        let fisher_policy = RuntimePolicy {
+            eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+
+        let damped = evaluate_subject(&plan, &population.subjects[0], &damped_policy).unwrap();
+        let fisher = evaluate_subject(&plan, &population.subjects[0], &fisher_policy).unwrap();
+
+        assert!(
+            damped.converged,
+            "damped Newton should converge on informative data"
+        );
+        assert!(
+            fisher.converged,
+            "Fisher scoring should converge on informative data"
+        );
+        for (a, b) in damped.eta.iter().zip(&fisher.eta) {
+            assert!(
+                (a - b).abs() < 1e-4,
+                "eta mismatch between optimizer modes: damped {a}, fisher {b}"
+            );
+        }
+        assert!(
+            (damped.laplace_nll - fisher.laplace_nll).abs() < 1e-6,
+            "both modes should find the same conditional mode of the same objective: damped {}, fisher {}",
+            damped.laplace_nll,
+            fisher.laplace_nll
+        );
     }
 }

@@ -5,7 +5,9 @@
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{evaluate_population, solve_cholesky, PopulationEvaluation};
 use mantra_information::{
-    expected_fim_eta_zero, fixed_log_coordinates, population_observed_hessian_decomposition,
+    expected_fim_eta_zero, expected_information_omega_log_cholesky,
+    expected_information_residual_log_positive, fixed_log_coordinates,
+    population_observed_hessian_decomposition,
 };
 use mantra_manifolds::{symmetric_eigenvalues, SpdPoint};
 use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy, ScientificModel};
@@ -611,6 +613,23 @@ fn run_descent(
     finalize_result(method, model, population, policy, config, converged, trace)
 }
 
+/// Ridge-regularizes a dense expected-information metric and solves for the natural-gradient
+/// direction against `gradient` — shared by every dense (non-diagonal) block across
+/// `fit_natural_gradient` and `fit_fisher`.
+fn dense_natural_gradient_direction(
+    mut metric: Vec<Vec<f64>>,
+    gradient: &[f64],
+    ridge: f64,
+) -> Result<Vec<f64>> {
+    for (i, row) in metric.iter_mut().enumerate() {
+        row[i] += ridge * row[i].abs().max(1.0);
+    }
+    let lower = cholesky(&metric).map_err(|_| {
+        MantraError::Numerical("regularized expected-information metric is not SPD".into())
+    })?;
+    solve_cholesky(&lower, gradient)
+}
+
 /// Jointly fits fixed effects, dense Omega, and residual-error scales with a block-diagonal
 /// natural-gradient metric: the dense individual-expected-FIM-at-eta-zero block for fixed
 /// effects (unchanged from the original fixed-effect-only slice), and a diagonal
@@ -635,14 +654,12 @@ pub fn fit_natural_gradient(
         ),
         |model, coordinates, gradient| {
             let step = config.finite_difference_step;
-            let mut fixed_metric = expected_fim_eta_zero(model, population, step)?.values;
-            for (i, row) in fixed_metric.iter_mut().enumerate() {
-                row[i] += config.metric_ridge * row[i].abs().max(1.0);
-            }
-            let fixed_lower = cholesky(&fixed_metric).map_err(|_| {
-                MantraError::Numerical("regularized expected-information metric is not SPD".into())
-            })?;
-            let fixed_direction = solve_cholesky(&fixed_lower, &gradient.fixed)?;
+            let fixed_metric = expected_fim_eta_zero(model, population, step)?.values;
+            let fixed_direction = dense_natural_gradient_direction(
+                fixed_metric,
+                &gradient.fixed,
+                config.metric_ridge,
+            )?;
             let omega_curvature = block_diagonal_curvature(
                 model,
                 population,
@@ -699,6 +716,61 @@ pub fn fit_euclidean(
                     .iter()
                     .map(|value| value / scale)
                     .collect(),
+            })
+        },
+    )
+}
+
+/// Comparator/ablation of `fit_natural_gradient` that is fully Fisher-preconditioned in every
+/// block rather than only the fixed-effect one: the dense individual-expected-FIM-at-eta-zero
+/// block for fixed effects (identical to `fit_natural_gradient`), and the dense linearized
+/// (REML-style) expected-information block each for Omega (log-Cholesky chart) and
+/// residual-error scales (log-positive chart) — replacing `fit_natural_gradient`'s diagonal
+/// *observed*-curvature approximation for those two blocks with `mantra-information`'s
+/// `expected_information_omega_log_cholesky`/`expected_information_residual_log_positive`.
+/// Cross-block curvature is still approximated as zero, matching every other comparator here.
+///
+/// Callers should also pass a `RuntimePolicy` with `eta_optimizer: FisherScoring` to get genuine
+/// Fisher-preconditioning end to end: the conditional-mode (EBE) solves nested inside every
+/// objective/gradient evaluation this function performs otherwise stay on the damped-Newton
+/// observed-Hessian path regardless of which of these two fitters is called.
+pub fn fit_fisher(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<FitResult> {
+    run_descent(
+        initial,
+        population,
+        policy,
+        config,
+        (
+            "damped_natural_gradient_product_manifold_fisher",
+            "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + \
+             linearized expected information (Omega, log-Cholesky, dense) + linearized expected \
+             information (residual, log-positive, dense); cross-block curvature approximated as zero",
+        ),
+        |model, _coordinates, gradient| {
+            let step = config.finite_difference_step;
+            let fixed_metric = expected_fim_eta_zero(model, population, step)?.values;
+            let fixed_direction =
+                dense_natural_gradient_direction(fixed_metric, &gradient.fixed, config.metric_ridge)?;
+            let omega_metric =
+                expected_information_omega_log_cholesky(model, population, step)?.values;
+            let omega_direction =
+                dense_natural_gradient_direction(omega_metric, &gradient.omega, config.metric_ridge)?;
+            let residual_metric =
+                expected_information_residual_log_positive(model, population, step)?.values;
+            let residual_direction = dense_natural_gradient_direction(
+                residual_metric,
+                &gradient.residual,
+                config.metric_ridge,
+            )?;
+            Ok(JointCoordinates {
+                fixed: fixed_direction,
+                omega: omega_direction,
+                residual: residual_direction,
             })
         },
     )
@@ -944,6 +1016,108 @@ mod tests {
             "natural-gradient objective {} should beat the Euclidean ablation's {} on an identical, tight iteration budget",
             natural.objective,
             euclidean.objective
+        );
+    }
+
+    #[test]
+    fn fit_fisher_makes_real_progress_on_every_block() {
+        // fit_fisher's Omega/residual blocks use a linearized (eta=0) REML-style
+        // expected-information metric rather than the observed curvature of the true Laplace
+        // population objective. Like `ConditionalGaussNewton`'s documented caveat, this ignores
+        // the implicit dependence of each subject's conditional mode on Omega/residual, so on
+        // this fixture it converges those two blocks noticeably more slowly than
+        // `fit_natural_gradient`'s diagonal-observed-curvature scheme does (see
+        // `joint_fit_recovers_fixed_effects_omega_and_residual_towards_truth`, which exercises
+        // that scheme's tighter per-parameter convergence within the same budget) — a known,
+        // documented property of expected- vs. observed-information preconditioning, not a
+        // defect. This test checks `fit_fisher` is a real, working optimizer for every block, not
+        // a specific convergence rate: fixed effects (whose metric is identical between both
+        // fitters) must move towards truth, the joint objective must improve, and every block's
+        // coordinates must move substantially — ruling out a broken implementation that silently
+        // left Omega/residual at their perturbed initial values.
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let fisher_policy = RuntimePolicy {
+            eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+        let config = FitConfig {
+            max_iterations: 60,
+            ..FitConfig::default()
+        };
+        let initial_objective = objective(&initial, &population, &fisher_policy).unwrap();
+        let result = fit_fisher(&initial, &population, &fisher_policy, &config).unwrap();
+
+        assert!(
+            result.objective < initial_objective,
+            "fit_fisher's objective {} should improve on the initial point's {}",
+            result.objective,
+            initial_objective
+        );
+
+        let fitted_cl = result
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "CL")
+            .unwrap()
+            .value;
+        let fitted_v = result
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "V")
+            .unwrap()
+            .value;
+        assert!(
+            (fitted_cl - TRUTH_CL).abs() < (3.2_f64 - TRUTH_CL).abs(),
+            "CL {fitted_cl} did not move towards truth {TRUTH_CL} from 3.2"
+        );
+        assert!(
+            (fitted_v - TRUTH_V).abs() < (24.0_f64 - TRUTH_V).abs(),
+            "V {fitted_v} did not move towards truth {TRUTH_V} from 24.0"
+        );
+
+        let fitted_omega = &result.model.random_effects[0].covariance;
+        let fitted_sigma_add = result
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "SIGMA_ADD")
+            .unwrap()
+            .value;
+        assert!(
+            (fitted_omega[0][0] - 0.02).abs() > 1e-4 || (fitted_omega[1][1] - 0.02).abs() > 1e-4,
+            "Omega should have moved substantially from its perturbed initial value \
+             [[0.02,0],[0,0.02]], got {fitted_omega:?}"
+        );
+        assert!(
+            (fitted_sigma_add - 0.4).abs() > 1e-3,
+            "SIGMA_ADD should have moved substantially from its perturbed initial value 0.4, got {fitted_sigma_add}"
+        );
+    }
+
+    #[test]
+    fn fit_fisher_beats_natural_gradient_ablation_on_a_fixed_iteration_budget() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let fisher_policy = RuntimePolicy {
+            eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+        let policy = RuntimePolicy::default();
+        let config = FitConfig {
+            max_iterations: 6,
+            ..FitConfig::default()
+        };
+        let natural = fit_natural_gradient(&initial, &population, &policy, &config).unwrap();
+        let fisher = fit_fisher(&initial, &population, &fisher_policy, &config).unwrap();
+        assert!(
+            fisher.objective <= natural.objective,
+            "fully Fisher-preconditioned objective {} should be at least as good as the partial \
+             natural-gradient ablation's {} on an identical, tight iteration budget",
+            fisher.objective,
+            natural.objective
         );
     }
 

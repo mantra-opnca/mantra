@@ -360,6 +360,12 @@ fn information_kind_label(kind: InformationKind) -> &'static str {
         InformationKind::ConditionalGaussNewton => "conditional_gauss_newton",
         InformationKind::PopulationObservedHessian => "population_observed_hessian",
         InformationKind::SubjectScoreOuterProduct => "subject_score_outer_product",
+        InformationKind::OmegaExpectedInformationLogCholesky => {
+            "omega_expected_information_log_cholesky"
+        }
+        InformationKind::ResidualExpectedInformationLogPositive => {
+            "residual_expected_information_log_positive"
+        }
     }
 }
 
