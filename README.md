@@ -85,7 +85,7 @@ publication/             Private mantra-pub submodule / manuscript scaffold
 ```
 
 See the [architecture note](docs/architecture.md), [validation index](validation/README.md),
-and full [scientific development specification](fim_riemannian_nlme_engine_scientific_development_spec.md).
+and full [scientific development specification](docs/fim_riemannian_nlme_engine_scientific_development_spec.md).
 
 > MANTRA is research software. It is not validated for clinical, regulatory, or
 > production decision-making, and it does not claim NONMEM or FOCEI compatibility.
