@@ -1,7 +1,9 @@
 //! Explicitly typed information operators.
 
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
-use mantra_engine::{evaluate_subject, simulate_subject, solve_cholesky, PredictionRecordState};
+use mantra_engine::{
+    evaluate_subject, simulate_subject_with_sensitivities, solve_cholesky, PredictionRecordState,
+};
 use mantra_manifolds::SpdPoint;
 use mantra_model::{cholesky, ExecutableModelPlan, ResidualError, RuntimePolicy};
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
@@ -166,30 +168,17 @@ where
     F: Fn(&SubjectEvents) -> Result<Vec<f64>>,
 {
     validate_step(step)?;
-    let coordinates = fixed_log_coordinates(model);
-    let p = coordinates.len();
+    let p = model.fixed_parameter_ids.len();
     let mut values = zero_matrix(p);
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
     for subject in &population.subjects {
         let eta = eta_at(subject)?;
-        let base = simulate_subject(model, subject, &eta)?;
-        let mut jacobian = vec![vec![0.0; p]; base.len()];
-        for parameter in 0..p {
-            let mut plus = coordinates.clone();
-            let mut minus = coordinates.clone();
-            plus[parameter] += step;
-            minus[parameter] -= step;
-            let plus_model = with_log_fixed(model, &plus)?;
-            let minus_model = with_log_fixed(model, &minus)?;
-            let plus_predictions = simulate_subject(&plus_model, subject, &eta)?;
-            let minus_predictions = simulate_subject(&minus_model, subject, &eta)?;
-            for row in 0..base.len() {
-                jacobian[row][parameter] = (plus_predictions[row].prediction
-                    - minus_predictions[row].prediction)
-                    / (2.0 * step);
-            }
-        }
+        let sensitivities = simulate_subject_with_sensitivities(model, subject, &eta)?;
+        let base: Vec<_> = sensitivities
+            .iter()
+            .map(|sensitivity| &sensitivity.prediction)
+            .collect();
         let mut subject_values = zero_matrix(p);
         for record in &subject.events {
             let mut record_values = zero_matrix(p);
@@ -214,9 +203,15 @@ where
                         ))
                     })?;
                 let weight = fisher_weight(&model.residual, base[row].prediction);
-                for i in 0..p {
-                    for j in 0..p {
-                        record_values[i][j] = weight * jacobian[row][i] * jacobian[row][j];
+                for (values_row, left) in record_values
+                    .iter_mut()
+                    .zip(&sensitivities[row].fixed_log_derivatives)
+                {
+                    for (cell, right) in values_row
+                        .iter_mut()
+                        .zip(&sensitivities[row].fixed_log_derivatives)
+                    {
+                        *cell = weight * left * right;
                     }
                 }
                 add_matrix(&mut subject_values, &record_values);
@@ -596,8 +591,9 @@ fn omega_coordinate_names(eta_ids: &[SemanticId]) -> Vec<String> {
 /// Per-subject linearization shared by the Omega and residual-error expected-information
 /// operators below: at eta=0 (matching `IndividualExpectedFimAtEtaZero`'s "no marginalization"
 /// convention), the marginal covariance of a subject's *included* (observed/censored)
-/// predictions is approximated as `V = J * Omega * J^T + R`, where `J` is the finite-difference
-/// Jacobian of predictions w.r.t. eta and `R` is diagonal, built from `ResidualError::fisher_weight`.
+/// predictions is approximated as `V = J * Omega * J^T + R`, where `J` is the exact forward
+/// sensitivity of predictions w.r.t. eta and `R` is diagonal, built from
+/// `ResidualError::fisher_weight`.
 struct SubjectLinearization {
     included_predictions: Vec<f64>,
     jacobian: Vec<Vec<f64>>,
@@ -607,25 +603,14 @@ struct SubjectLinearization {
 fn subject_linearization(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
-    step: f64,
 ) -> Result<SubjectLinearization> {
     let q = model.eta_dimension();
     let zero_eta = vec![0.0; q];
-    let base = simulate_subject(model, subject, &zero_eta)?;
-    let mut jacobian_full = vec![vec![0.0; q]; base.len()];
-    for j in 0..q {
-        let mut plus = zero_eta.clone();
-        let mut minus = zero_eta.clone();
-        plus[j] += step;
-        minus[j] -= step;
-        let predictions_plus = simulate_subject(model, subject, &plus)?;
-        let predictions_minus = simulate_subject(model, subject, &minus)?;
-        for row in 0..base.len() {
-            jacobian_full[row][j] = (predictions_plus[row].prediction
-                - predictions_minus[row].prediction)
-                / (2.0 * step);
-        }
-    }
+    let sensitivities = simulate_subject_with_sensitivities(model, subject, &zero_eta)?;
+    let base: Vec<_> = sensitivities
+        .iter()
+        .map(|sensitivity| &sensitivity.prediction)
+        .collect();
     let included: Vec<usize> = base
         .iter()
         .enumerate()
@@ -640,7 +625,7 @@ fn subject_linearization(
     let included_predictions: Vec<f64> = included.iter().map(|&row| base[row].prediction).collect();
     let jacobian: Vec<Vec<f64>> = included
         .iter()
-        .map(|&row| jacobian_full[row].clone())
+        .map(|&row| sensitivities[row].eta_derivatives.clone())
         .collect();
     let m = included.len();
     let mut covariance = vec![vec![0.0; m]; m];
@@ -708,10 +693,8 @@ fn variance_component_information_contribution(
 /// The standard linearized (REML-style) expected Fisher information for Omega's log-Cholesky
 /// coordinates: at each subject's eta=0 linearization (`SubjectLinearization`), the marginal
 /// covariance `V = J*Omega*J^T + R` varies with Omega through `J*(dOmega/dtheta)*J^T`, where
-/// `dOmega/dtheta` is obtained by finite-differencing the log-Cholesky chart itself
-/// (`SpdPoint::from_coordinates`) — there is no analytic Jacobian for this chart anywhere in the
-/// codebase, so this stays consistent with every other derivative in `mantra-fit`/
-/// `mantra-information`. Subject-additive; record-level attribution is not defined for a
+/// `dOmega/dtheta` is the exact log-Cholesky-to-natural-scale Jacobian. Subject-additive;
+/// record-level attribution is not defined for a
 /// trace-of-matrix-product quantity (mirrors `PopulationObservedHessian`).
 ///
 /// Like `ConditionalGaussNewton`, this ignores the implicit dependence of each subject's
@@ -728,20 +711,18 @@ pub fn expected_information_omega_log_cholesky_decomposition(
 ) -> Result<InformationDecomposition> {
     validate_step(step)?;
     let q = model.eta_dimension();
-    let coordinates = SpdPoint::new(model.omega.clone())?.coordinates()?;
-    let dimension = coordinates.len();
+    let point = SpdPoint::new(model.omega.clone())?;
+    let dimension = q * (q + 1) / 2;
+    let (_, natural_jacobian) = point.natural_lower_triangle_and_coordinate_jacobian()?;
     let mut omega_derivatives = Vec::with_capacity(dimension);
     for a in 0..dimension {
-        let mut plus = coordinates.clone();
-        let mut minus = coordinates.clone();
-        plus[a] += step;
-        minus[a] -= step;
-        let omega_plus = SpdPoint::from_coordinates(q, &plus)?.matrix;
-        let omega_minus = SpdPoint::from_coordinates(q, &minus)?.matrix;
         let mut derivative = vec![vec![0.0; q]; q];
+        let mut row = 0;
         for i in 0..q {
-            for j in 0..q {
-                derivative[i][j] = (omega_plus[i][j] - omega_minus[i][j]) / (2.0 * step);
+            for j in 0..=i {
+                derivative[i][j] = natural_jacobian[row][a];
+                derivative[j][i] = natural_jacobian[row][a];
+                row += 1;
             }
         }
         omega_derivatives.push(derivative);
@@ -750,7 +731,7 @@ pub fn expected_information_omega_log_cholesky_decomposition(
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
     for subject in &population.subjects {
-        let linearization = subject_linearization(model, subject, step)?;
+        let linearization = subject_linearization(model, subject)?;
         let m = linearization.jacobian.len();
         let mut derivatives = Vec::with_capacity(dimension);
         for domega in &omega_derivatives {
@@ -835,7 +816,7 @@ pub fn expected_information_residual_log_positive_decomposition(
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
     for subject in &population.subjects {
-        let linearization = subject_linearization(model, subject, step)?;
+        let linearization = subject_linearization(model, subject)?;
         let m = linearization.included_predictions.len();
         let mut derivatives = Vec::with_capacity(dimension);
         for b in 0..dimension {
@@ -1029,6 +1010,21 @@ mod tests {
         assert!(fim.values[0][0] > 0.0 && fim.values[1][1] > 0.0);
         assert!(fim.values[0][0] * fim.values[1][1] - fim.values[0][1].powi(2) > 0.0);
         assert_eq!(fim.factorization_status, "spd_cholesky");
+    }
+
+    #[test]
+    fn sensitivity_based_information_is_independent_of_legacy_step_argument() {
+        let model = iv_model(0.1);
+        let population = richly_observed_population();
+        let coarse = expected_fim_eta_zero(&model, &population, 1e-2).unwrap();
+        let fine = expected_fim_eta_zero(&model, &population, 1e-8).unwrap();
+        assert_eq!(coarse.values, fine.values);
+
+        let coarse_omega =
+            expected_information_omega_log_cholesky(&model, &population, 1e-2).unwrap();
+        let fine_omega =
+            expected_information_omega_log_cholesky(&model, &population, 1e-8).unwrap();
+        assert_eq!(coarse_omega.values, fine_omega.values);
     }
 
     #[test]

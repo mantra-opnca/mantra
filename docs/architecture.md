@@ -18,3 +18,10 @@ The portable model boundary is the typed
 [`mantra.model-package/v1alpha2` grammar](model-ir.md). Scientific graphs compile to
 resolved executable plans before reaching production simulation, likelihood,
 information, fitting, or geometry algorithms.
+
+The executable one-compartment component exposes prediction values and exact forward
+sensitivities through one event-propagation path. Fixed-effect derivatives follow the compiled
+plan's log-positive coordinate order and random-effect derivatives follow its declared eta order;
+information operators consume those derivatives without rebuilding or finite-differencing the
+source graph. This is a component contract, not a claim of arbitrary-ODE support: future
+component executors must produce the same coordinate-declared sensitivity result.

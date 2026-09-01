@@ -30,6 +30,16 @@ pub struct Prediction {
     pub exclusion_reason: Option<String>,
 }
 
+/// A prediction and its exact forward sensitivities in the compiled plan's coordinate orders.
+/// `fixed_log_derivatives` follows `ExecutableModelPlan::fixed_parameter_ids`; eta derivatives
+/// follow `ExecutableModelPlan::eta_ids`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PredictionSensitivity {
+    pub prediction: Prediction,
+    pub fixed_log_derivatives: Vec<f64>,
+    pub eta_derivatives: Vec<f64>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SubjectEvaluation {
     pub subject: SubjectId,
@@ -51,15 +61,130 @@ pub struct PopulationEvaluation {
     pub failed_subjects: usize,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
+struct ForwardValue {
+    value: f64,
+    derivatives: Vec<f64>,
+}
+
+impl ForwardValue {
+    fn constant(value: f64, dimension: usize) -> Self {
+        Self {
+            value,
+            derivatives: vec![0.0; dimension],
+        }
+    }
+
+    fn add(&self, other: &Self) -> Self {
+        Self {
+            value: self.value + other.value,
+            derivatives: self
+                .derivatives
+                .iter()
+                .zip(&other.derivatives)
+                .map(|(left, right)| left + right)
+                .collect(),
+        }
+    }
+
+    fn subtract(&self, other: &Self) -> Self {
+        Self {
+            value: self.value - other.value,
+            derivatives: self
+                .derivatives
+                .iter()
+                .zip(&other.derivatives)
+                .map(|(left, right)| left - right)
+                .collect(),
+        }
+    }
+
+    fn multiply(&self, other: &Self) -> Self {
+        Self {
+            value: self.value * other.value,
+            derivatives: self
+                .derivatives
+                .iter()
+                .zip(&other.derivatives)
+                .map(|(left, right)| left * other.value + self.value * right)
+                .collect(),
+        }
+    }
+
+    fn divide(&self, other: &Self) -> Self {
+        Self {
+            value: self.value / other.value,
+            derivatives: self
+                .derivatives
+                .iter()
+                .zip(&other.derivatives)
+                .map(|(left, right)| {
+                    (left * other.value - self.value * right) / other.value.powi(2)
+                })
+                .collect(),
+        }
+    }
+
+    fn scale(&self, factor: f64) -> Self {
+        Self {
+            value: self.value * factor,
+            derivatives: self
+                .derivatives
+                .iter()
+                .map(|derivative| derivative * factor)
+                .collect(),
+        }
+    }
+
+    fn exp(&self) -> Self {
+        let value = self.value.exp();
+        Self {
+            value,
+            derivatives: self
+                .derivatives
+                .iter()
+                .map(|derivative| value * derivative)
+                .collect(),
+        }
+    }
+}
+
+/// Stable `phi(x) = (1 - exp(-x)) / x`, including its derivative at zero. The series branch
+/// avoids both value cancellation and the incorrect coordinate derivatives produced by treating
+/// the `Ka == k` limiting value as if `Ka` and `k` moved together.
+fn one_minus_exp_neg_over(value: &ForwardValue) -> ForwardValue {
+    if value.value.abs() <= 1e-4 {
+        let dimension = value.derivatives.len();
+        let one = ForwardValue::constant(1.0, dimension);
+        let square = value.multiply(value);
+        let cube = square.multiply(value);
+        let fourth = cube.multiply(value);
+        one.add(&value.scale(-0.5))
+            .add(&square.scale(1.0 / 6.0))
+            .add(&cube.scale(-1.0 / 24.0))
+            .add(&fourth.scale(1.0 / 120.0))
+    } else {
+        ForwardValue::constant(1.0, value.derivatives.len())
+            .subtract(&value.scale(-1.0).exp())
+            .divide(value)
+    }
+}
+
+#[derive(Debug, Clone)]
 struct State {
-    gut: f64,
-    central: f64,
-    infusion_rate: f64,
+    gut: ForwardValue,
+    central: ForwardValue,
+    infusion_rate: ForwardValue,
     time: f64,
 }
 
-fn propagate(state: &mut State, target: f64, cl: f64, v: f64, ka: Option<f64>) -> Result<()> {
+fn propagate(
+    state: &mut State,
+    target: f64,
+    cl: &ForwardValue,
+    v: &ForwardValue,
+    ka: Option<&ForwardValue>,
+) -> Result<()> {
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -69,25 +194,42 @@ fn propagate(state: &mut State, target: f64, cl: f64, v: f64, ka: Option<f64>) -
     if dt == 0.0 {
         return Ok(());
     }
-    let k = cl / v;
-    let exp_k = (-k * dt).exp();
-    let infusion = if k > 0.0 {
-        state.infusion_rate / k * (1.0 - exp_k)
+    let dimension = cl.derivatives.len();
+    let one = ForwardValue::constant(1.0, dimension);
+    let k = cl.divide(v);
+    let exp_k = k.scale(-dt).exp();
+    let infusion = if k.value > 0.0 {
+        state
+            .infusion_rate
+            .divide(&k)
+            .multiply(&one.subtract(&exp_k))
     } else {
-        state.infusion_rate * dt
+        state.infusion_rate.scale(dt)
     };
     let absorption = if let Some(ka) = ka {
-        if (ka - k).abs() <= 1e-8 * ka.max(k).max(1.0) {
-            ka * state.gut * dt * exp_k
+        let scaled_rate_difference = ka.subtract(&k).scale(dt);
+        if scaled_rate_difference.value.abs() <= 1e-4 {
+            ka.multiply(&state.gut)
+                .multiply(&exp_k)
+                .scale(dt)
+                .multiply(&one_minus_exp_neg_over(&scaled_rate_difference))
         } else {
-            ka * state.gut * (exp_k - (-ka * dt).exp()) / (ka - k)
+            // Preserve the established analytical evaluation order away from the cancellation
+            // boundary; forward arithmetic still differentiates this expression exactly.
+            ka.multiply(&state.gut)
+                .multiply(&exp_k.subtract(&ka.scale(-dt).exp()))
+                .divide(&ka.subtract(&k))
         }
     } else {
-        0.0
+        ForwardValue::constant(0.0, dimension)
     };
-    state.central = state.central * exp_k + infusion + absorption;
+    state.central = state
+        .central
+        .multiply(&exp_k)
+        .add(&infusion)
+        .add(&absorption);
     if let Some(ka) = ka {
-        state.gut *= (-ka * dt).exp();
+        state.gut = state.gut.multiply(&ka.scale(-dt).exp());
     }
     state.time = target;
     Ok(())
@@ -99,20 +241,60 @@ pub fn simulate_subject(
     eta: &[f64],
 ) -> Result<Vec<Prediction>> {
     let individual = model.individual_values(eta)?;
-    let (cl, v, ka) = (
-        individual.clearance,
-        individual.volume,
-        individual.absorption_rate,
-    );
+    Ok(simulate_subject_forward(
+        model,
+        subject,
+        ForwardValue::constant(individual.clearance, 0),
+        ForwardValue::constant(individual.volume, 0),
+        individual
+            .absorption_rate
+            .map(|value| ForwardValue::constant(value, 0)),
+        0,
+    )?
+    .into_iter()
+    .map(|sensitivity| sensitivity.prediction)
+    .collect())
+}
+
+pub fn simulate_subject_with_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<Vec<PredictionSensitivity>> {
+    let individual = model.differentiated_individual_values(eta)?;
+    let p = model.fixed_parameter_ids.len();
+    let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
+        value: value.value,
+        derivatives: value
+            .fixed_log_derivatives
+            .into_iter()
+            .chain(value.eta_derivatives)
+            .collect(),
+    };
+    let cl = join(individual.clearance);
+    let v = join(individual.volume);
+    let ka = individual.absorption_rate.map(join);
+    simulate_subject_forward(model, subject, cl, v, ka, p)
+}
+
+fn simulate_subject_forward(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    cl: ForwardValue,
+    v: ForwardValue,
+    ka: Option<ForwardValue>,
+    fixed_dimension: usize,
+) -> Result<Vec<PredictionSensitivity>> {
+    let dimension = cl.derivatives.len();
     let mut state = State {
-        gut: 0.0,
-        central: 0.0,
-        infusion_rate: 0.0,
+        gut: ForwardValue::constant(0.0, dimension),
+        central: ForwardValue::constant(0.0, dimension),
+        infusion_rate: ForwardValue::constant(0.0, dimension),
         time: 0.0,
     };
     let mut predictions = Vec::new();
     for record in &subject.events {
-        propagate(&mut state, record.time, cl, v, ka)?;
+        propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
         match record.event {
             EventKind::BolusDose { amount } => {
                 if model.kernel.administration == AdministrationRoute::OralFirstOrder {
@@ -120,7 +302,7 @@ pub fn simulate_subject(
                         "bolus event used with oral model".into(),
                     ));
                 }
-                state.central += amount;
+                state.central.value += amount;
             }
             EventKind::OralDose { amount } => {
                 if model.kernel.administration != AdministrationRoute::OralFirstOrder {
@@ -128,7 +310,7 @@ pub fn simulate_subject(
                         "oral event used with non-oral model".into(),
                     ));
                 }
-                state.gut += amount;
+                state.gut.value += amount;
             }
             EventKind::InfusionStart { rate } => {
                 if model.kernel.administration != AdministrationRoute::Infusion {
@@ -136,59 +318,89 @@ pub fn simulate_subject(
                         "infusion event used with non-infusion model".into(),
                     ));
                 }
-                state.infusion_rate += rate;
+                state.infusion_rate.value += rate;
             }
             EventKind::InfusionStop { rate } => {
-                if state.infusion_rate + 1e-12 < rate {
+                if state.infusion_rate.value + 1e-12 < rate {
                     return Err(MantraError::Validation(
                         "infusion stop exceeds active rate".into(),
                     ));
                 }
-                state.infusion_rate = (state.infusion_rate - rate).max(0.0);
+                state.infusion_rate.value = (state.infusion_rate.value - rate).max(0.0);
             }
-            EventKind::Observation { value } => predictions.push(Prediction {
-                subject: subject.subject.clone(),
-                time: record.time,
-                source_row: record.source_row,
-                prediction: state.central / v,
-                record_state: PredictionRecordState::Observed,
-                observation: Some(value),
-                lloq: None,
-                exclusion_reason: None,
-            }),
-            EventKind::CensoredObservation { lloq } => predictions.push(Prediction {
-                subject: subject.subject.clone(),
-                time: record.time,
-                source_row: record.source_row,
-                prediction: state.central / v,
-                record_state: PredictionRecordState::Censored,
-                observation: None,
-                lloq: Some(lloq),
-                exclusion_reason: None,
-            }),
-            EventKind::MissingObservation => predictions.push(Prediction {
-                subject: subject.subject.clone(),
-                time: record.time,
-                source_row: record.source_row,
-                prediction: state.central / v,
-                record_state: PredictionRecordState::Missing,
-                observation: None,
-                lloq: None,
-                exclusion_reason: None,
-            }),
-            EventKind::ExcludedObservation { value, ref reason } => predictions.push(Prediction {
-                subject: subject.subject.clone(),
-                time: record.time,
-                source_row: record.source_row,
-                prediction: state.central / v,
-                record_state: PredictionRecordState::Excluded,
-                observation: value,
-                lloq: None,
-                exclusion_reason: Some(reason.clone()),
-            }),
+            EventKind::Observation { value } => predictions.push(sensitivity_prediction(
+                Prediction {
+                    subject: subject.subject.clone(),
+                    time: record.time,
+                    source_row: record.source_row,
+                    prediction: state.central.value / v.value,
+                    record_state: PredictionRecordState::Observed,
+                    observation: Some(value),
+                    lloq: None,
+                    exclusion_reason: None,
+                },
+                &state.central.divide(&v),
+                fixed_dimension,
+            )),
+            EventKind::CensoredObservation { lloq } => predictions.push(sensitivity_prediction(
+                Prediction {
+                    subject: subject.subject.clone(),
+                    time: record.time,
+                    source_row: record.source_row,
+                    prediction: state.central.value / v.value,
+                    record_state: PredictionRecordState::Censored,
+                    observation: None,
+                    lloq: Some(lloq),
+                    exclusion_reason: None,
+                },
+                &state.central.divide(&v),
+                fixed_dimension,
+            )),
+            EventKind::MissingObservation => predictions.push(sensitivity_prediction(
+                Prediction {
+                    subject: subject.subject.clone(),
+                    time: record.time,
+                    source_row: record.source_row,
+                    prediction: state.central.value / v.value,
+                    record_state: PredictionRecordState::Missing,
+                    observation: None,
+                    lloq: None,
+                    exclusion_reason: None,
+                },
+                &state.central.divide(&v),
+                fixed_dimension,
+            )),
+            EventKind::ExcludedObservation { value, ref reason } => {
+                predictions.push(sensitivity_prediction(
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: state.central.value / v.value,
+                        record_state: PredictionRecordState::Excluded,
+                        observation: value,
+                        lloq: None,
+                        exclusion_reason: Some(reason.clone()),
+                    },
+                    &state.central.divide(&v),
+                    fixed_dimension,
+                ))
+            }
         }
     }
     Ok(predictions)
+}
+
+fn sensitivity_prediction(
+    prediction: Prediction,
+    value: &ForwardValue,
+    fixed_dimension: usize,
+) -> PredictionSensitivity {
+    PredictionSensitivity {
+        prediction,
+        fixed_log_derivatives: value.derivatives[..fixed_dimension].to_vec(),
+        eta_derivatives: value.derivatives[fixed_dimension..].to_vec(),
+    }
 }
 
 fn normal_cdf(z: f64) -> f64 {
@@ -356,7 +568,7 @@ where
 }
 
 /// Expected (Fisher) information for the conditional mode search: a Gauss-Newton
-/// Jacobian-outer-product term for the observation model (finite-difference Jacobian of
+/// Jacobian-outer-product term for the observation model (exact forward sensitivity of
 /// predictions w.r.t. eta, weighted by `ResidualError::fisher_weight` at each included
 /// observed/censored row — the same continuous-outcome approximation
 /// `mantra-information::expected_fim_eta_zero_decomposition` already applies to censored rows)
@@ -367,26 +579,12 @@ fn eta_fisher_information(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
-    step: f64,
 ) -> Result<Vec<Vec<f64>>> {
     let q = eta.len();
-    let base = simulate_subject(model, subject, eta)?;
-    let mut jacobian = vec![vec![0.0; q]; base.len()];
-    for j in 0..q {
-        let h = step * eta[j].abs().max(1.0);
-        let mut plus = eta.to_vec();
-        let mut minus = eta.to_vec();
-        plus[j] += h;
-        minus[j] -= h;
-        let predictions_plus = simulate_subject(model, subject, &plus)?;
-        let predictions_minus = simulate_subject(model, subject, &minus)?;
-        for row in 0..base.len() {
-            jacobian[row][j] =
-                (predictions_plus[row].prediction - predictions_minus[row].prediction) / (2.0 * h);
-        }
-    }
+    let sensitivities = simulate_subject_with_sensitivities(model, subject, eta)?;
     let mut information = vec![vec![0.0; q]; q];
-    for (row, prediction) in base.iter().enumerate() {
+    for sensitivity in &sensitivities {
+        let prediction = &sensitivity.prediction;
         if matches!(
             prediction.record_state,
             PredictionRecordState::Missing | PredictionRecordState::Excluded
@@ -394,9 +592,9 @@ fn eta_fisher_information(
             continue;
         }
         let weight = model.residual.fisher_weight(prediction.prediction);
-        for a in 0..q {
-            for b in 0..q {
-                information[a][b] += weight * jacobian[row][a] * jacobian[row][b];
+        for (row, left) in information.iter_mut().zip(&sensitivity.eta_derivatives) {
+            for (cell, right) in row.iter_mut().zip(&sensitivity.eta_derivatives) {
+                *cell += weight * left * right;
             }
         }
     }
@@ -430,8 +628,7 @@ pub fn evaluate_subject(
             }
             EtaOptimizerMode::FisherScoring => {
                 let gradient = gradient_only(&eta, policy.finite_difference_step, &objective)?;
-                let information =
-                    eta_fisher_information(model, subject, &eta, policy.finite_difference_step)?;
+                let information = eta_fisher_information(model, subject, &eta)?;
                 (gradient, information)
             }
         };
@@ -619,6 +816,100 @@ mod tests {
             .prediction;
         let expected = 5.0_f64 * (-0.4_f64).exp();
         assert!((prediction - expected).abs() < 1e-12);
+    }
+
+    #[test]
+    fn iv_bolus_sensitivities_match_closed_form_in_both_coordinate_blocks() {
+        let records = vec![
+            record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
+            record(1, 2.0, None, EventKind::Observation { value: 0.0 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let eta = [0.1, -0.2];
+        let sensitivity = simulate_subject_with_sensitivities(
+            &model(AdministrationRoute::IvBolus),
+            &population.subjects[0],
+            &eta,
+        )
+        .unwrap()
+        .remove(0);
+        let clearance = 4.0 * eta[0].exp();
+        let volume = 20.0 * eta[1].exp();
+        let prediction = 100.0 / volume * (-clearance / volume * 2.0).exp();
+        let kt = clearance / volume * 2.0;
+        let expected = [prediction * -kt, prediction * (-1.0 + kt)];
+        assert!((sensitivity.prediction.prediction - prediction).abs() < 1e-12);
+        for (actual, expected) in sensitivity.fixed_log_derivatives.iter().zip(expected) {
+            assert!((actual - expected).abs() < 1e-11);
+        }
+        for (actual, expected) in sensitivity.eta_derivatives.iter().zip(expected) {
+            assert!((actual - expected).abs() < 1e-11);
+        }
+    }
+
+    #[test]
+    fn infusion_sensitivities_match_closed_form_at_the_stop_boundary() {
+        let records = vec![
+            record(0, 0.0, None, EventKind::InfusionStart { rate: 10.0 }),
+            record(1, 2.0, Some(0), EventKind::Observation { value: 0.0 }),
+            record(2, 2.0, Some(1), EventKind::InfusionStop { rate: 10.0 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let sensitivity = simulate_subject_with_sensitivities(
+            &model(AdministrationRoute::Infusion),
+            &population.subjects[0],
+            &[0.0, 0.0],
+        )
+        .unwrap()
+        .remove(0);
+        let kt = 0.4_f64;
+        let decay = (-kt).exp();
+        let prediction = 10.0 / 4.0 * (1.0 - decay);
+        let transient_ratio = kt * decay / (1.0 - decay);
+        let expected = [
+            prediction * (-1.0 + transient_ratio),
+            prediction * -transient_ratio,
+        ];
+        assert!((sensitivity.prediction.prediction - prediction).abs() < 1e-12);
+        for (actual, expected) in sensitivity.fixed_log_derivatives.iter().zip(expected) {
+            assert!((actual - expected).abs() < 1e-11);
+        }
+    }
+
+    #[test]
+    fn oral_equal_rate_limit_has_coordinate_correct_sensitivities() {
+        let mut plan = model(AdministrationRoute::OralFirstOrder);
+        let ka = plan
+            .model
+            .parameters
+            .iter_mut()
+            .find(|parameter| parameter.id.0 == "Ka")
+            .unwrap();
+        ka.value = 0.2;
+        plan = plan.model.compile().unwrap();
+        let records = vec![
+            record(0, 0.0, None, EventKind::OralDose { amount: 100.0 }),
+            record(1, 2.0, None, EventKind::Observation { value: 0.0 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let sensitivity =
+            simulate_subject_with_sensitivities(&plan, &population.subjects[0], &[0.0, 0.0, 0.0])
+                .unwrap()
+                .remove(0);
+        let kt = 0.4_f64;
+        let prediction = 100.0 / 20.0 * 0.2 * 2.0 * (-kt).exp();
+        let expected = [
+            prediction * -kt / 2.0,
+            prediction * (-1.0 + kt / 2.0),
+            prediction * (1.0 - kt / 2.0),
+        ];
+        assert!((sensitivity.prediction.prediction - prediction).abs() < 1e-12);
+        for (actual, expected) in sensitivity.fixed_log_derivatives.iter().zip(expected) {
+            assert!((actual - expected).abs() < 1e-11);
+        }
+        for (actual, expected) in sensitivity.eta_derivatives.iter().zip(expected) {
+            assert!((actual - expected).abs() < 1e-11);
+        }
     }
 
     #[test]

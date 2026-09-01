@@ -214,6 +214,23 @@ pub struct IndividualValues {
     pub absorption_rate: Option<f64>,
 }
 
+/// One compiled individual parameter together with exact forward derivatives in the
+/// executable plan's declared coordinate orders. Fixed-effect derivatives are with respect
+/// to `fixed_log_coordinates()`; random-effect derivatives are with respect to `eta_ids`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DifferentiatedValue {
+    pub value: f64,
+    pub fixed_log_derivatives: Vec<f64>,
+    pub eta_derivatives: Vec<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DifferentiatedIndividualValues {
+    pub clearance: DifferentiatedValue,
+    pub volume: DifferentiatedValue,
+    pub absorption_rate: Option<DifferentiatedValue>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExecutableModelPlan {
     pub model: ScientificModel,
@@ -352,7 +369,7 @@ impl ExecutableModelPlan {
             .model
             .parameters
             .iter()
-            .map(|p| (p.id.clone(), p.value))
+            .map(|parameter| (parameter.id.clone(), parameter.value))
             .collect();
         let random: BTreeMap<_, _> = self
             .eta_ids
@@ -364,7 +381,7 @@ impl ExecutableModelPlan {
             .model
             .individual_parameters
             .iter()
-            .map(|p| (p.id.clone(), &p.expression))
+            .map(|parameter| (parameter.id.clone(), &parameter.expression))
             .collect();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
@@ -397,7 +414,7 @@ impl ExecutableModelPlan {
                 "individual clearance and volume must be positive and finite".into(),
             ));
         }
-        if absorption_rate.is_some_and(|v| !v.is_finite() || v <= 0.0) {
+        if absorption_rate.is_some_and(|value| !value.is_finite() || value <= 0.0) {
             return Err(MantraError::Numerical(
                 "individual absorption rate must be positive and finite".into(),
             ));
@@ -409,12 +426,296 @@ impl ExecutableModelPlan {
         })
     }
 
+    /// Evaluates the compiled expression graph once with vector forward-mode derivatives.
+    /// This keeps sensitivities tied to semantic ids and the compiled plan instead of assuming
+    /// that `CL`, `V`, or `Ka` are direct source fields or use lognormal expressions.
+    pub fn differentiated_individual_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<DifferentiatedIndividualValues> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let mut derivatives = vec![0.0; dimension];
+                if let Some(index) = self
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    // Coordinate is log(parameter), hence d parameter / d log(parameter).
+                    derivatives[index] = parameter.value;
+                }
+                (
+                    parameter.id.clone(),
+                    ForwardValue {
+                        value: parameter.value,
+                        derivatives,
+                    },
+                )
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut derivatives = vec![0.0; dimension];
+                derivatives[self.fixed_parameter_ids.len() + index] = 1.0;
+                (
+                    id,
+                    ForwardValue {
+                        value: eta[index],
+                        derivatives,
+                    },
+                )
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|p| (p.id.clone(), &p.expression))
+            .collect();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let clearance = evaluate_individual_forward(
+            &self.kernel.clearance,
+            &definitions,
+            &fixed,
+            &random,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let volume = evaluate_individual_forward(
+            &self.kernel.volume,
+            &definitions,
+            &fixed,
+            &random,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let absorption_rate = self
+            .kernel
+            .absorption_rate
+            .as_ref()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .transpose()?;
+        if !clearance.value.is_finite()
+            || clearance.value <= 0.0
+            || !volume.value.is_finite()
+            || volume.value <= 0.0
+        {
+            return Err(MantraError::Numerical(
+                "individual clearance and volume must be positive and finite".into(),
+            ));
+        }
+        if absorption_rate
+            .as_ref()
+            .is_some_and(|v| !v.value.is_finite() || v.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "individual absorption rate must be positive and finite".into(),
+            ));
+        }
+        let split = |value: ForwardValue| DifferentiatedValue {
+            value: value.value,
+            fixed_log_derivatives: value.derivatives[..self.fixed_parameter_ids.len()].to_vec(),
+            eta_derivatives: value.derivatives[self.fixed_parameter_ids.len()..].to_vec(),
+        };
+        Ok(DifferentiatedIndividualValues {
+            clearance: split(clearance),
+            volume: split(volume),
+            absorption_rate: absorption_rate.map(split),
+        })
+    }
+
     fn parameter_value(&self, id: &SemanticId) -> Option<f64> {
         self.model
             .parameters
             .iter()
             .find(|p| p.id == *id)
             .map(|p| p.value)
+    }
+}
+
+#[derive(Debug, Clone)]
+struct ForwardValue {
+    value: f64,
+    derivatives: Vec<f64>,
+}
+
+fn evaluate_individual_forward(
+    id: &SemanticId,
+    definitions: &BTreeMap<SemanticId, &Expression>,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    cache: &mut BTreeMap<SemanticId, ForwardValue>,
+    visiting: &mut BTreeSet<SemanticId>,
+) -> Result<ForwardValue> {
+    if let Some(value) = cache.get(id) {
+        return Ok(value.clone());
+    }
+    if !visiting.insert(id.clone()) {
+        return Err(MantraError::Validation(format!(
+            "individual-parameter expression cycle at {}",
+            id.0
+        )));
+    }
+    let expression = definitions.get(id).ok_or_else(|| {
+        MantraError::Validation(format!("unresolved individual parameter {}", id.0))
+    })?;
+    let value =
+        evaluate_expression_forward(expression, definitions, fixed, random, cache, visiting)?;
+    visiting.remove(id);
+    cache.insert(id.clone(), value.clone());
+    Ok(value)
+}
+
+fn evaluate_expression_forward(
+    expression: &Expression,
+    definitions: &BTreeMap<SemanticId, &Expression>,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    cache: &mut BTreeMap<SemanticId, ForwardValue>,
+    visiting: &mut BTreeSet<SemanticId>,
+) -> Result<ForwardValue> {
+    let dimension = fixed
+        .values()
+        .next()
+        .or_else(|| random.values().next())
+        .map_or(0, |value| value.derivatives.len());
+    let constant = |value| ForwardValue {
+        value,
+        derivatives: vec![0.0; dimension],
+    };
+    let evaluate = |arg: &Expression,
+                    cache: &mut BTreeMap<SemanticId, ForwardValue>,
+                    visiting: &mut BTreeSet<SemanticId>| {
+        evaluate_expression_forward(arg, definitions, fixed, random, cache, visiting)
+    };
+    let result = match expression {
+        Expression::Constant { value } => constant(*value),
+        Expression::Fixed { id } => fixed.get(id).cloned().ok_or_else(|| {
+            MantraError::Validation(format!("unresolved fixed parameter {}", id.0))
+        })?,
+        Expression::RandomEffect { id } => random
+            .get(id)
+            .cloned()
+            .ok_or_else(|| MantraError::Validation(format!("unresolved random effect {}", id.0)))?,
+        Expression::Individual { id } => {
+            evaluate_individual_forward(id, definitions, fixed, random, cache, visiting)?
+        }
+        Expression::Add { args } => {
+            let mut total = constant(0.0);
+            for arg in args {
+                let value = evaluate(arg, cache, visiting)?;
+                total.value += value.value;
+                for (target, derivative) in total.derivatives.iter_mut().zip(value.derivatives) {
+                    *target += derivative;
+                }
+            }
+            total
+        }
+        Expression::Subtract { left, right } => {
+            let left = evaluate(left, cache, visiting)?;
+            let right = evaluate(right, cache, visiting)?;
+            ForwardValue {
+                value: left.value - right.value,
+                derivatives: left
+                    .derivatives
+                    .iter()
+                    .zip(&right.derivatives)
+                    .map(|(left, right)| left - right)
+                    .collect(),
+            }
+        }
+        Expression::Multiply { args } => {
+            let mut product = constant(1.0);
+            for arg in args {
+                let factor = evaluate(arg, cache, visiting)?;
+                let old_value = product.value;
+                for (derivative, factor_derivative) in
+                    product.derivatives.iter_mut().zip(&factor.derivatives)
+                {
+                    *derivative = *derivative * factor.value + old_value * factor_derivative;
+                }
+                product.value *= factor.value;
+            }
+            product
+        }
+        Expression::Divide {
+            numerator,
+            denominator,
+        } => {
+            let numerator = evaluate(numerator, cache, visiting)?;
+            let denominator = evaluate(denominator, cache, visiting)?;
+            ForwardValue {
+                value: numerator.value / denominator.value,
+                derivatives: numerator
+                    .derivatives
+                    .iter()
+                    .zip(&denominator.derivatives)
+                    .map(|(dn, dd)| {
+                        (dn * denominator.value - numerator.value * dd) / denominator.value.powi(2)
+                    })
+                    .collect(),
+            }
+        }
+        Expression::Exp { arg } => {
+            let argument = evaluate(arg, cache, visiting)?;
+            let value = argument.value.exp();
+            ForwardValue {
+                value,
+                derivatives: argument
+                    .derivatives
+                    .iter()
+                    .map(|derivative| value * derivative)
+                    .collect(),
+            }
+        }
+        Expression::Log { arg } => {
+            let argument = evaluate(arg, cache, visiting)?;
+            if argument.value <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "log expression received a non-positive value".into(),
+                ));
+            }
+            ForwardValue {
+                value: argument.value.ln(),
+                derivatives: argument
+                    .derivatives
+                    .iter()
+                    .map(|derivative| derivative / argument.value)
+                    .collect(),
+            }
+        }
+    };
+    if result.value.is_finite() && result.derivatives.iter().all(|value| value.is_finite()) {
+        Ok(result)
+    } else {
+        Err(MantraError::Numerical(
+            "individual-parameter expression or derivative produced a non-finite value".into(),
+        ))
     }
 }
 
@@ -1287,6 +1588,51 @@ mod tests {
         assert!((values.clearance - 4.0 * 0.1_f64.exp()).abs() < 1e-12);
         assert!((values.volume - 20.0 * (-0.2_f64).exp()).abs() < 1e-12);
         assert!((values.absorption_rate.unwrap() - 1.2 * 0.3_f64.exp()).abs() < 1e-12);
+    }
+
+    #[test]
+    fn compiled_expression_sensitivities_follow_semantic_coordinate_orders() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.individual_parameters[0].expression = Expression::Exp {
+            arg: Box::new(Expression::Add {
+                args: vec![
+                    Expression::Log {
+                        arg: Box::new(fixed("CL")),
+                    },
+                    random("ETA_CL"),
+                ],
+            }),
+        };
+        package.scientific_model.individual_parameters[1].expression = Expression::Subtract {
+            left: Box::new(Expression::Add {
+                args: vec![
+                    fixed("V"),
+                    Expression::Divide {
+                        numerator: Box::new(Expression::Individual {
+                            id: SemanticId("CL_i".into()),
+                        }),
+                        denominator: Box::new(Expression::Constant { value: 2.0 }),
+                    },
+                ],
+            }),
+            right: Box::new(Expression::Constant { value: 1.0 }),
+        };
+        let plan = package.compile().unwrap();
+        let values = plan
+            .differentiated_individual_values(&[0.1, -0.2, 0.3])
+            .unwrap();
+        let clearance = 4.0 * 0.1_f64.exp();
+        assert!((values.clearance.value - clearance).abs() < 1e-12);
+        assert_eq!(values.clearance.fixed_log_derivatives.len(), 3);
+        assert!((values.clearance.fixed_log_derivatives[0] - clearance).abs() < 1e-12);
+        assert_eq!(values.clearance.fixed_log_derivatives[1], 0.0);
+        assert!((values.clearance.eta_derivatives[0] - clearance).abs() < 1e-12);
+
+        assert!((values.volume.value - (19.0 + clearance / 2.0)).abs() < 1e-12);
+        assert!((values.volume.fixed_log_derivatives[0] - clearance / 2.0).abs() < 1e-12);
+        assert!((values.volume.fixed_log_derivatives[1] - 20.0).abs() < 1e-12);
+        assert!((values.volume.eta_derivatives[0] - clearance / 2.0).abs() < 1e-12);
+        assert_eq!(values.volume.eta_derivatives[1], 0.0);
     }
 
     #[test]
