@@ -16,3 +16,75 @@ map, testing philosophy). This file is the tool-agnostic list of invariants.
   production algorithms consume compiled `ExecutableModelPlan`s, not source graphs
   or hard-coded fields directly.
 
+## G0 scope and exit criteria
+
+**Roadmap G0 is the only G0.** Its authoritative definition is the G0 tier in
+section 6 of
+[`docs/fim_riemannian_nlme_engine_scientific_development_spec.md`](docs/fim_riemannian_nlme_engine_scientific_development_spec.md),
+not the narrower one-compartment vertical slice described elsewhere in the
+repository. The current v1alpha2 implementation is partial G0 progress; it must
+not be presented as a complete G0 release.
+
+At commit `ad091cf`, implemented progress includes the v1alpha2 model compiler and
+lossless v1alpha1 migration, executable CSV binding with lineage and semantic
+fingerprints, deterministic event execution, exact state sensitivities for the
+supported analytical component, continuous and BLQ likelihood kernels,
+`LaplaceContinuous`, distinct expected/observed/score/Gauss-Newton information
+reports, dense-Omega fitting, analytical/adversarial fixtures, CLI/API surfaces,
+and a bounded semantic PharmPy envelope. These are evidence of progress, not G0
+exit evidence.
+
+Do not call G0 complete until all roadmap-G0 deliverables have an implemented
+contract, production path, independent reference or analytical oracle, adversarial
+tests, machine-readable validation artifact, and user-facing documentation. The
+remaining work includes:
+
+1. **Derivative closure (#2):** replace production finite differences for the
+   conditional-mode objective and population fixed/Omega/residual gradients with a
+   validated sensitivity/AD plan. Keep an algorithmically independent
+   finite-difference oracle and publish step-size error grids; do not replace one
+   unchecked derivative path with another.
+2. **Full model/event execution (#4 and the model-grammar follow-ups):** add the
+   roadmap's two- and three-compartment analytical models and arbitrary ODE
+   execution with event landing, dense output, time-varying covariates, repeated
+   dosing, and derivative contracts. The current one-component closed-form path is
+   only one G0 fixture, not the G0 solver surface.
+3. **Reproducible simulation/runtime (#11):** add native stochastic population and
+   residual simulation with run/subject/occasion/replicate-keyed streams,
+   deterministic subject scheduling and reductions, and explicit seed/scheduler/
+   numerical-mode provenance. The current `simulate` command is a deterministic
+   eta-zero prediction path, not simulation with uncertainty.
+4. **Likelihood and information closure:** complete the continuous/censored
+   likelihood registry and subject reference evaluator; add Hessian-vector products,
+   analytic/sensitivity and Monte Carlo expected-information providers, and
+   matrix-free information/operator APIs required by the roadmap. Keep information
+   kinds and their expectation, chart, random-effect treatment, approximation, and
+   provenance distinct.
+5. **Portable result artifacts (#6 and #12):** define and generate atomic,
+   schema-validated run bundles containing the model, binding, analysis request,
+   runtime policy, estimates, named information results, subject statuses,
+   warnings/failures, environment, and hashes. Add interrupted-write tests and a
+   validation manifest. Model/event/request/report schema work already landed; the
+   run-bundle portion remains.
+6. **Commutability (#7):** replace the semantic-only PharmPy envelope with
+   construction and parsing of actual model objects, capability negotiation,
+   source maps, exact/equivalent/unsupported certificates, semantic fixed points,
+   and cross-runtime prediction/likelihood fingerprints. This is not a request for
+   broad PharmPy or NONMEM parity.
+7. **Manifold and optimizer coverage:** add bounded/fractional, ordered-simplex,
+   and product-manifold factors; vector transports and boundary diagnostics;
+   natural-gradient line search, trust-region, Euclidean/BFGS, and Fisher-scoring
+   comparators; plus coordinate/unit reparameterization and geometric-initialization
+   evidence.
+8. **Information, design, and diagnostics:** add analytic/sensitivity and Monte
+   Carlo expected information, observed Hessian and score products with distinct
+   provenance, ordered sampling/allocation optimization, eigenspectrum/rank/
+   contribution/boundary/curvature reports, and simulation-estimation verification.
+9. **Automated gates (#13):** run Rust formatting/Clippy/tests, schema and validation
+   drift checks, adapter tests, R checks, and authenticated private-submodule checks
+   in CI. Until then, record local `just check`, `just schemas-check`, and
+   `just validation` execution rather than implying an automated gate exists.
+
+Custom scripting (#19), user-defined likelihoods (#15), DDE/PDE/SDE research (#22),
+SAEM, and estimator parity remain outside G0 as later research or compatibility
+work. An open issue title or a finite/no-panic test is not completion evidence.
