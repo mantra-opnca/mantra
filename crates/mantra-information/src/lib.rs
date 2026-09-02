@@ -571,10 +571,9 @@ fn omega_coordinate_names(eta_ids: &[SemanticId]) -> Vec<String> {
 }
 
 /// Per-subject linearization shared by the Omega and residual-error expected-information
-/// operators below: at eta=0 (matching `IndividualExpectedFimAtEtaZero`'s "no marginalization"
-/// convention), the marginal covariance of a subject's *included* (observed/censored)
-/// predictions is approximated as `V = J * Omega * J^T + R`, where `J` is the exact forward
-/// sensitivity of predictions w.r.t. eta and `R` is diagonal, built from
+/// operators below: at the given `eta`, the marginal covariance of a subject's *included*
+/// (observed/censored) predictions is approximated as `V = J * Omega * J^T + R`, where `J` is
+/// the exact forward sensitivity of predictions w.r.t. eta and `R` is diagonal, built from
 /// `ResidualError::fisher_weight`.
 struct SubjectLinearization {
     included_predictions: Vec<f64>,
@@ -585,10 +584,10 @@ struct SubjectLinearization {
 fn subject_linearization(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
+    eta: &[f64],
 ) -> Result<SubjectLinearization> {
     let q = model.eta_dimension();
-    let zero_eta = vec![0.0; q];
-    let sensitivities = simulate_subject_with_sensitivities(model, subject, &zero_eta)?;
+    let sensitivities = simulate_subject_with_sensitivities(model, subject, eta)?;
     let base: Vec<_> = sensitivities
         .iter()
         .map(|sensitivity| &sensitivity.prediction)
@@ -632,6 +631,18 @@ fn subject_linearization(
     })
 }
 
+/// `subject_linearization` at the subject's own conditional mode (`eta_hat`, via
+/// `evaluate_subject`) rather than an arbitrary fixed point — the linearization the Omega and
+/// residual-error expected-information operators below actually use in production.
+fn subject_linearization_at_conditional_mode(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+) -> Result<SubjectLinearization> {
+    let eta_hat = evaluate_subject(model, subject, policy)?.eta;
+    subject_linearization(model, subject, &eta_hat)
+}
+
 /// Given a subject's linearized marginal covariance `covariance` and a list of its derivatives
 /// with respect to a block's coordinates, returns that subject's contribution to the block's
 /// expected (Fisher) information: the standard linearized/REML-style formula
@@ -673,22 +684,24 @@ fn variance_component_information_contribution(
 }
 
 /// The standard linearized (REML-style) expected Fisher information for Omega's log-Cholesky
-/// coordinates: at each subject's eta=0 linearization (`SubjectLinearization`), the marginal
-/// covariance `V = J*Omega*J^T + R` varies with Omega through `J*(dOmega/dtheta)*J^T`, where
+/// coordinates: at each subject's own conditional-mode linearization
+/// (`subject_linearization_at_conditional_mode`), the marginal covariance
+/// `V = J*Omega*J^T + R` varies with Omega through `J*(dOmega/dtheta)*J^T`, where
 /// `dOmega/dtheta` is the exact log-Cholesky-to-natural-scale Jacobian. Subject-additive;
 /// record-level attribution is not defined for a
 /// trace-of-matrix-product quantity (mirrors `PopulationObservedHessian`).
 ///
 /// Like `ConditionalGaussNewton`, this ignores the implicit dependence of each subject's
-/// conditional mode on Omega itself (the linearization is fixed at eta=0, not re-optimized per
-/// perturbation) and the Laplace log-determinant correction term — so away from the true optimum
-/// it can disagree with the population's actual observed curvature by a substantial factor, not
-/// just a rounding-level one. It is an expected-information approximation, not a numerically
-/// equivalent alternative to `PopulationObservedHessian`.
+/// conditional mode on Omega itself (the linearization point is fixed at `eta_hat`, not
+/// re-optimized per perturbation) and the Laplace log-determinant correction term — so away from
+/// the true optimum it can still disagree with the population's actual observed curvature. It is
+/// an expected-information approximation, not a numerically equivalent alternative to
+/// `PopulationObservedHessian`.
 #[allow(clippy::needless_range_loop)]
 pub fn expected_information_omega_log_cholesky_decomposition(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
     step: f64,
 ) -> Result<InformationDecomposition> {
     validate_step(step)?;
@@ -713,7 +726,7 @@ pub fn expected_information_omega_log_cholesky_decomposition(
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
     for subject in &population.subjects {
-        let linearization = subject_linearization(model, subject)?;
+        let linearization = subject_linearization_at_conditional_mode(model, subject, policy)?;
         let m = linearization.jacobian.len();
         let mut derivatives = Vec::with_capacity(dimension);
         for domega in &omega_derivatives {
@@ -752,8 +765,8 @@ pub fn expected_information_omega_log_cholesky_decomposition(
             kind: InformationKind::OmegaExpectedInformationLogCholesky,
             parameters: omega_coordinate_names(&model.eta_ids),
             chart: "log-cholesky".into(),
-            expectation: "linearized (REML-style) expected information at eta=0".into(),
-            random_effect_treatment: "conditional point eta=0; no marginalization".into(),
+            expectation: "linearized (REML-style) expected information at each subject's conditional mode".into(),
+            random_effect_treatment: "conditional point at subject-specific MAP eta estimate; no marginalization".into(),
             observation_model: observation_model_name(&model.residual).into(),
             censoring_treatment:
                 "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation"
@@ -771,24 +784,29 @@ pub fn expected_information_omega_log_cholesky_decomposition(
 pub fn expected_information_omega_log_cholesky(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
     step: f64,
 ) -> Result<InformationMatrix> {
-    Ok(expected_information_omega_log_cholesky_decomposition(model, population, step)?.information)
+    Ok(
+        expected_information_omega_log_cholesky_decomposition(model, population, policy, step)?
+            .information,
+    )
 }
 
 /// The analogous expected Fisher information for the residual-error log-positive coordinates:
-/// at the same eta=0 linearization, `V = J*Omega*J^T + R` varies with the residual parameters
-/// only through `R`'s diagonal (each entry is `1/fisher_weight`, evaluated at the row's fixed
-/// eta=0 prediction — the residual parameters do not affect the mean prediction itself, only its
-/// weighting).
+/// at the same conditional-mode linearization, `V = J*Omega*J^T + R` varies with the residual
+/// parameters only through `R`'s diagonal (each entry is `1/fisher_weight`, evaluated at the
+/// row's prediction at `eta_hat` — the residual parameters do not affect the mean prediction
+/// itself, only its weighting).
 ///
 /// Carries the same caveat as `expected_information_omega_log_cholesky_decomposition`: this is
-/// an expected-information approximation at a fixed eta=0 linearization, not a numerically
-/// equivalent alternative to the population's actual observed curvature, and can disagree with
-/// it substantially away from the optimum.
+/// an expected-information approximation at a fixed (per-subject `eta_hat`) linearization, not a
+/// numerically equivalent alternative to the population's actual observed curvature, and can
+/// still disagree with it away from the optimum.
 pub fn expected_information_residual_log_positive_decomposition(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
     step: f64,
 ) -> Result<InformationDecomposition> {
     validate_step(step)?;
@@ -798,7 +816,7 @@ pub fn expected_information_residual_log_positive_decomposition(
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
     for subject in &population.subjects {
-        let linearization = subject_linearization(model, subject)?;
+        let linearization = subject_linearization_at_conditional_mode(model, subject, policy)?;
         let m = linearization.included_predictions.len();
         let mut derivatives = Vec::with_capacity(dimension);
         for b in 0..dimension {
@@ -839,8 +857,8 @@ pub fn expected_information_residual_log_positive_decomposition(
                 .map(|id| id.0)
                 .collect(),
             chart: "log-positive".into(),
-            expectation: "linearized (REML-style) expected information at eta=0".into(),
-            random_effect_treatment: "conditional point eta=0; no marginalization".into(),
+            expectation: "linearized (REML-style) expected information at each subject's conditional mode".into(),
+            random_effect_treatment: "conditional point at subject-specific MAP eta estimate; no marginalization".into(),
             observation_model: observation_model_name(&model.residual).into(),
             censoring_treatment:
                 "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation"
@@ -858,10 +876,11 @@ pub fn expected_information_residual_log_positive_decomposition(
 pub fn expected_information_residual_log_positive(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
     step: f64,
 ) -> Result<InformationMatrix> {
     Ok(
-        expected_information_residual_log_positive_decomposition(model, population, step)?
+        expected_information_residual_log_positive_decomposition(model, population, policy, step)?
             .information,
     )
 }
@@ -889,10 +908,12 @@ pub fn information_decomposition(
             subject_score_outer_product_decomposition(model, population, policy, step)
         }
         InformationKind::OmegaExpectedInformationLogCholesky => {
-            expected_information_omega_log_cholesky_decomposition(model, population, step)
+            expected_information_omega_log_cholesky_decomposition(model, population, policy, step)
         }
         InformationKind::ResidualExpectedInformationLogPositive => {
-            expected_information_residual_log_positive_decomposition(model, population, step)
+            expected_information_residual_log_positive_decomposition(
+                model, population, policy, step,
+            )
         }
         InformationKind::PopulationConditionalNllObservedHessian => {
             // Exact (no finite-difference step involved); `step` is accepted only to keep this
@@ -1049,14 +1070,15 @@ mod tests {
     fn sensitivity_based_information_is_independent_of_legacy_step_argument() {
         let model = iv_model(0.1);
         let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
         let coarse = expected_fim_eta_zero(&model, &population, 1e-2).unwrap();
         let fine = expected_fim_eta_zero(&model, &population, 1e-8).unwrap();
         assert_eq!(coarse.values, fine.values);
 
         let coarse_omega =
-            expected_information_omega_log_cholesky(&model, &population, 1e-2).unwrap();
+            expected_information_omega_log_cholesky(&model, &population, &policy, 1e-2).unwrap();
         let fine_omega =
-            expected_information_omega_log_cholesky(&model, &population, 1e-8).unwrap();
+            expected_information_omega_log_cholesky(&model, &population, &policy, 1e-8).unwrap();
         assert_eq!(coarse_omega.values, fine_omega.values);
     }
 
@@ -1317,9 +1339,14 @@ mod tests {
     fn omega_expected_information_is_symmetric_spd_and_subject_additive() {
         let model = iv_model(0.1);
         let population = multi_subject_population(6);
-        let decomposition =
-            expected_information_omega_log_cholesky_decomposition(&model, &population, 1e-4)
-                .unwrap();
+        let policy = RuntimePolicy::default();
+        let decomposition = expected_information_omega_log_cholesky_decomposition(
+            &model,
+            &population,
+            &policy,
+            1e-4,
+        )
+        .unwrap();
         let info = &decomposition.information;
         assert_eq!(
             info.kind,
@@ -1361,7 +1388,9 @@ mod tests {
     fn residual_expected_information_is_symmetric_and_spd() {
         let model = iv_model(0.1);
         let population = multi_subject_population(6);
-        let info = expected_information_residual_log_positive(&model, &population, 1e-4).unwrap();
+        let policy = RuntimePolicy::default();
+        let info =
+            expected_information_residual_log_positive(&model, &population, &policy, 1e-4).unwrap();
         assert_eq!(
             info.kind,
             InformationKind::ResidualExpectedInformationLogPositive
@@ -1369,6 +1398,312 @@ mod tests {
         assert_eq!(info.values.len(), 1); // single additive-normal residual scale
         assert!(info.values[0][0] > 0.0);
         assert_eq!(info.factorization_status, "spd_cholesky");
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn omega_and_residual_expected_information_at_eta_hat_tracks_observed_curvature_more_closely_than_eta_zero(
+    ) {
+        let model = iv_model(0.1);
+        let population = multi_subject_population(6);
+        let policy = RuntimePolicy::default();
+        let step = 1e-4;
+        let q = model.eta_dimension();
+        let zero_eta = |_subject: &SubjectEvents| vec![0.0; q];
+        let eta_hat =
+            |subject: &SubjectEvents| evaluate_subject(&model, subject, &policy).unwrap().eta;
+
+        let omega_oracle =
+            omega_observed_curvature_via_population_objective(&model, &population, &policy, step);
+        let omega_at_zero = omega_expected_information_values_at(&model, &population, zero_eta);
+        let omega_at_hat = omega_expected_information_values_at(&model, &population, eta_hat);
+        let omega_zero_distance = frobenius_distance(&omega_at_zero, &omega_oracle);
+        let omega_hat_distance = frobenius_distance(&omega_at_hat, &omega_oracle);
+        assert!(
+            omega_hat_distance < omega_zero_distance,
+            "Omega expected information at eta_hat ({omega_hat_distance}) should track the \
+             population's observed curvature more closely than the eta=0 linearization \
+             ({omega_zero_distance})"
+        );
+
+        let residual_oracle = residual_observed_curvature_via_population_objective(
+            &model,
+            &population,
+            &policy,
+            step,
+        );
+        let residual_at_zero =
+            residual_expected_information_values_at(&model, &population, step, zero_eta);
+        let residual_at_hat =
+            residual_expected_information_values_at(&model, &population, step, eta_hat);
+        let residual_zero_distance = frobenius_distance(&residual_at_zero, &residual_oracle);
+        let residual_hat_distance = frobenius_distance(&residual_at_hat, &residual_oracle);
+        assert!(
+            residual_hat_distance < residual_zero_distance,
+            "residual expected information at eta_hat ({residual_hat_distance}) should track the \
+             population's observed curvature more closely than the eta=0 linearization \
+             ({residual_zero_distance})"
+        );
+
+        // Production actually linearizes at eta_hat, matching the reconstruction above.
+        let production_omega = expected_information_omega_log_cholesky_decomposition(
+            &model,
+            &population,
+            &policy,
+            step,
+        )
+        .unwrap();
+        for i in 0..omega_at_hat.len() {
+            for j in 0..omega_at_hat.len() {
+                assert!(
+                    (production_omega.information.values[i][j] - omega_at_hat[i][j]).abs() < 1e-8
+                );
+            }
+        }
+        let production_residual = expected_information_residual_log_positive_decomposition(
+            &model,
+            &population,
+            &policy,
+            step,
+        )
+        .unwrap();
+        for i in 0..residual_at_hat.len() {
+            for j in 0..residual_at_hat.len() {
+                assert!(
+                    (production_residual.information.values[i][j] - residual_at_hat[i][j]).abs()
+                        < 1e-8
+                );
+            }
+        }
+    }
+
+    fn frobenius_distance(a: &[Vec<f64>], b: &[Vec<f64>]) -> f64 {
+        a.iter()
+            .zip(b)
+            .flat_map(|(row_a, row_b)| row_a.iter().zip(row_b))
+            .map(|(x, y)| (x - y).powi(2))
+            .sum::<f64>()
+            .sqrt()
+    }
+
+    /// Reconstructs the Omega expected-information matrix at an arbitrary per-subject eta (via
+    /// the now-generalized `subject_linearization`), mirroring
+    /// `expected_information_omega_log_cholesky_decomposition`'s own aggregation — used only to
+    /// rebuild the pre-#26 eta=0 baseline for the comparator test above, since production no
+    /// longer exposes that fixed-point behavior directly.
+    #[allow(clippy::needless_range_loop)]
+    fn omega_expected_information_values_at(
+        model: &ExecutableModelPlan,
+        population: &mantra_data::SegmentedPopulation,
+        eta_of: impl Fn(&SubjectEvents) -> Vec<f64>,
+    ) -> Vec<Vec<f64>> {
+        let q = model.eta_dimension();
+        let point = SpdPoint::new(model.omega.clone()).unwrap();
+        let dimension = q * (q + 1) / 2;
+        let (_, natural_jacobian) = point
+            .natural_lower_triangle_and_coordinate_jacobian()
+            .unwrap();
+        let mut omega_derivatives = Vec::with_capacity(dimension);
+        for a in 0..dimension {
+            let mut derivative = vec![vec![0.0; q]; q];
+            let mut row = 0;
+            for i in 0..q {
+                for j in 0..=i {
+                    derivative[i][j] = natural_jacobian[row][a];
+                    derivative[j][i] = natural_jacobian[row][a];
+                    row += 1;
+                }
+            }
+            omega_derivatives.push(derivative);
+        }
+        let mut values = zero_matrix(dimension);
+        for subject in &population.subjects {
+            let eta = eta_of(subject);
+            let linearization = subject_linearization(model, subject, &eta).unwrap();
+            let m = linearization.jacobian.len();
+            let mut derivatives = Vec::with_capacity(dimension);
+            for domega in &omega_derivatives {
+                let mut derivative = vec![vec![0.0; m]; m];
+                for r in 0..m {
+                    for c in 0..m {
+                        let mut value = 0.0;
+                        for k in 0..q {
+                            for l in 0..q {
+                                value += linearization.jacobian[r][k]
+                                    * domega[k][l]
+                                    * linearization.jacobian[c][l];
+                            }
+                        }
+                        derivative[r][c] = value;
+                    }
+                }
+                derivatives.push(derivative);
+            }
+            let subject_values = variance_component_information_contribution(
+                &linearization.covariance,
+                &derivatives,
+            )
+            .unwrap();
+            add_matrix(&mut values, &subject_values);
+        }
+        values
+    }
+
+    /// Residual analogue of `omega_expected_information_values_at`, above.
+    fn residual_expected_information_values_at(
+        model: &ExecutableModelPlan,
+        population: &mantra_data::SegmentedPopulation,
+        step: f64,
+        eta_of: impl Fn(&SubjectEvents) -> Vec<f64>,
+    ) -> Vec<Vec<f64>> {
+        let coordinates = model.residual_log_coordinates();
+        let dimension = coordinates.len();
+        let mut values = zero_matrix(dimension);
+        for subject in &population.subjects {
+            let eta = eta_of(subject);
+            let linearization = subject_linearization(model, subject, &eta).unwrap();
+            let m = linearization.included_predictions.len();
+            let mut derivatives = Vec::with_capacity(dimension);
+            for b in 0..dimension {
+                let mut plus = coordinates.clone();
+                let mut minus = coordinates.clone();
+                plus[b] += step;
+                minus[b] -= step;
+                let residual_plus = model.with_residual_log_coordinates(&plus).unwrap().residual;
+                let residual_minus = model
+                    .with_residual_log_coordinates(&minus)
+                    .unwrap()
+                    .residual;
+                let mut derivative = vec![vec![0.0; m]; m];
+                for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
+                    let r_plus = 1.0 / fisher_weight(&residual_plus, prediction);
+                    let r_minus = 1.0 / fisher_weight(&residual_minus, prediction);
+                    derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
+                }
+                derivatives.push(derivative);
+            }
+            let subject_values = variance_component_information_contribution(
+                &linearization.covariance,
+                &derivatives,
+            )
+            .unwrap();
+            add_matrix(&mut values, &subject_values);
+        }
+        values
+    }
+
+    /// Independent finite-difference oracle for the population objective's curvature with
+    /// respect to Omega's log-Cholesky coordinates — the direct analogue, for the Omega block, of
+    /// what `subject_laplace_hessian_via_population_objective` already provides for the
+    /// fixed-effect block. Used only to check that linearizing at each subject's conditional mode
+    /// tracks the population's actual observed curvature more closely than a fixed eta=0
+    /// linearization does.
+    #[allow(clippy::needless_range_loop)]
+    fn omega_observed_curvature_via_population_objective(
+        model: &ExecutableModelPlan,
+        population: &mantra_data::SegmentedPopulation,
+        policy: &RuntimePolicy,
+        step: f64,
+    ) -> Vec<Vec<f64>> {
+        let d = model.eta_dimension();
+        let coordinates = SpdPoint::new(model.omega.clone())
+            .unwrap()
+            .coordinates()
+            .unwrap();
+        let n = coordinates.len();
+        let objective = |candidate: &ExecutableModelPlan| -> f64 {
+            mantra_engine::evaluate_population(candidate, population, policy)
+                .unwrap()
+                .objective
+        };
+        let with_omega_coordinates = |coordinates: &[f64]| -> ExecutableModelPlan {
+            let matrix = SpdPoint::from_coordinates(d, coordinates).unwrap().matrix;
+            model.with_omega(&matrix).unwrap()
+        };
+        let center = objective(model);
+        let mut hessian = vec![vec![0.0; n]; n];
+        for i in 0..n {
+            let mut plus = coordinates.clone();
+            let mut minus = coordinates.clone();
+            plus[i] += step;
+            minus[i] -= step;
+            hessian[i][i] = (objective(&with_omega_coordinates(&plus)) - 2.0 * center
+                + objective(&with_omega_coordinates(&minus)))
+                / step.powi(2);
+            for j in 0..i {
+                let mut pp = coordinates.clone();
+                let mut pm = coordinates.clone();
+                let mut mp = coordinates.clone();
+                let mut mm = coordinates.clone();
+                pp[i] += step;
+                pp[j] += step;
+                pm[i] += step;
+                pm[j] -= step;
+                mp[i] -= step;
+                mp[j] += step;
+                mm[i] -= step;
+                mm[j] -= step;
+                let value = (objective(&with_omega_coordinates(&pp))
+                    - objective(&with_omega_coordinates(&pm))
+                    - objective(&with_omega_coordinates(&mp))
+                    + objective(&with_omega_coordinates(&mm)))
+                    / (4.0 * step.powi(2));
+                hessian[i][j] = value;
+                hessian[j][i] = value;
+            }
+        }
+        hessian
+    }
+
+    /// Residual analogue of `omega_observed_curvature_via_population_objective`, above.
+    #[allow(clippy::needless_range_loop)]
+    fn residual_observed_curvature_via_population_objective(
+        model: &ExecutableModelPlan,
+        population: &mantra_data::SegmentedPopulation,
+        policy: &RuntimePolicy,
+        step: f64,
+    ) -> Vec<Vec<f64>> {
+        let coordinates = model.residual_log_coordinates();
+        let n = coordinates.len();
+        let objective = |candidate: &ExecutableModelPlan| -> f64 {
+            mantra_engine::evaluate_population(candidate, population, policy)
+                .unwrap()
+                .objective
+        };
+        let center = objective(model);
+        let mut hessian = vec![vec![0.0; n]; n];
+        for i in 0..n {
+            let mut plus = coordinates.clone();
+            let mut minus = coordinates.clone();
+            plus[i] += step;
+            minus[i] -= step;
+            hessian[i][i] = (objective(&model.with_residual_log_coordinates(&plus).unwrap())
+                - 2.0 * center
+                + objective(&model.with_residual_log_coordinates(&minus).unwrap()))
+                / step.powi(2);
+            for j in 0..i {
+                let mut pp = coordinates.clone();
+                let mut pm = coordinates.clone();
+                let mut mp = coordinates.clone();
+                let mut mm = coordinates.clone();
+                pp[i] += step;
+                pp[j] += step;
+                pm[i] += step;
+                pm[j] -= step;
+                mp[i] -= step;
+                mp[j] += step;
+                mm[i] -= step;
+                mm[j] -= step;
+                let value = (objective(&model.with_residual_log_coordinates(&pp).unwrap())
+                    - objective(&model.with_residual_log_coordinates(&pm).unwrap())
+                    - objective(&model.with_residual_log_coordinates(&mp).unwrap())
+                    + objective(&model.with_residual_log_coordinates(&mm).unwrap()))
+                    / (4.0 * step.powi(2));
+                hessian[i][j] = value;
+                hessian[j][i] = value;
+            }
+        }
+        hessian
     }
 
     /// Rebuilds a model at `theta = [fixed_log; residual_log; omega_log_cholesky]`, the same

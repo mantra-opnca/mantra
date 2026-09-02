@@ -21,8 +21,8 @@ underlying algorithms change enough to move the numbers.
 
 | optimizer | mean wall time per subject | mean Newton iterations per subject |
 |---|---|---|
-| `damped_newton` (exact observed Hessian) | 55.93 us | 4.83 |
-| `fisher_scoring` (expected information) | 40.11 us | 5.33 |
+| `damped_newton` (exact observed Hessian) | 57.12 us | 4.83 |
+| `fisher_scoring` (expected information) | 38.39 us | 5.33 |
 
 Both the gradient and Hessian `damped_newton` uses are now exact second-order forward-mode AD
 (`conditional_nll_gradient_hessian`), not finite differences — see `docs/architecture.md` and
@@ -44,8 +44,8 @@ observed curvature) vs. `fit_fisher` (all three blocks Fisher-preconditioned; ru
 
 | fitter | wall time | objective after 60 iterations |
 |---|---|---|
-| `fit_natural_gradient` | 0.243 s | -19.4831 |
-| `fit_fisher` | 0.159 s | -19.7254 |
+| `fit_natural_gradient` | 9.611 s | -19.4831 |
+| `fit_fisher` | 4.959 s | -19.7211 |
 
 `fit_fisher` is both faster per iteration and further along after the same iteration budget on
 this fixture. The per-iteration speedup has the same root cause as the per-subject case above,
@@ -54,26 +54,29 @@ finite-differences the *whole population objective*, which re-optimizes every su
 conditional mode via damped Newton (now with an exact inner gradient/Hessian, not finite
 differences — see `validation/derivatives/`) at every perturbed point;
 `expected_information_omega_log_cholesky`/`expected_information_residual_log_positive` (used by
-`fit_fisher`) build their linearization from cheap `simulate_subject` calls at a fixed eta=0
-point, with no nested Newton solve at all. `fit_natural_gradient`'s final objective also improved
-noticeably from its pre-exact-derivative number (previously -18.6965 at this same budget): the
-inner conditional-mode solves no longer spend part of the iteration budget on finite-difference
-noise, so the *outer* population-level finite-difference gradient/curvature this fitter still
-uses (`mantra-fit`'s own remaining FD, tracked as the population-level half of derivative
-closure) is being evaluated against a more precise, less noisy population objective at every
-perturbed point.
+`fit_fisher`) build their linearization from one conditional-mode solve per subject (`eta_hat`,
+via `evaluate_subject`, issue #26) rather than re-solving at every perturbed Omega/residual
+coordinate — cheaper than `block_diagonal_curvature`'s per-coordinate re-optimization, but no
+longer the free (no-Newton-solve) eta=0 linearization this fitter used before #26 closed that
+gap. `fit_natural_gradient`'s final objective also improved noticeably from its
+pre-exact-derivative number (previously -18.6965 at this same budget): the inner conditional-mode
+solves no longer spend part of the iteration budget on finite-difference noise, so the *outer*
+population-level finite-difference gradient/curvature this fitter still uses (`mantra-fit`'s own
+remaining FD, tracked as the population-level half of derivative closure) is being evaluated
+against a more precise, less noisy population objective at every perturbed point.
 
 **Caveat — this is not evidence Fisher scoring finds a *better-converged* answer, only a
-cheaper-per-step one on this budget.** As documented on
-`expected_information_omega_log_cholesky_decomposition`/`expected_information_residual_log_positive_decomposition`
-in `mantra-information`, the Omega/residual expected-information blocks are a fixed eta=0
-linearization that ignores the implicit dependence of each subject's conditional mode on
-Omega/residual — away from the true optimum this can disagree with the population's actual
-observed curvature by a large factor (observed on this fixture: within ~1.6x for Omega, but
-~11x for the residual-error scale at the perturbed initial point). In practice this means
-`fit_fisher`'s Omega/residual coordinates can take a visibly different, non-monotonic path
-towards the optimum compared to `fit_natural_gradient`'s diagonal-observed-curvature scheme —
-see the comment on `fit_fisher_makes_real_progress_on_every_block` in
-`crates/mantra-fit/src/lib.rs` for the specific behavior this ruled out testing for
-(parameter-by-parameter monotonic convergence within a fixed budget, which does not reliably
-hold for the fully Fisher-preconditioned comparator the way it does for the diagonal one).
+cheaper-per-step one on this budget.** `expected_information_omega_log_cholesky_decomposition`/
+`expected_information_residual_log_positive_decomposition` in `mantra-information` linearize at
+each subject's own conditional mode (`eta_hat`) as of issue #26, closing the earlier fixed-eta=0
+gap this caveat used to describe — but the linearization still ignores the implicit dependence of
+each subject's conditional mode on Omega/residual itself (the point is not re-optimized per
+perturbation) and the Laplace log-determinant correction term, so it remains an
+expected-information approximation, not the population's actual observed curvature. In practice
+this means `fit_fisher`'s Omega/residual coordinates can still take a visibly different,
+non-monotonic path towards the optimum compared to `fit_natural_gradient`'s
+diagonal-observed-curvature scheme — see the comment on
+`fit_fisher_makes_real_progress_on_every_block` in `crates/mantra-fit/src/lib.rs` for the specific
+behavior this ruled out testing for (parameter-by-parameter monotonic convergence within a fixed
+budget, which does not reliably hold for the fully Fisher-preconditioned comparator the way it
+does for the diagonal one).

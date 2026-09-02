@@ -52,10 +52,12 @@ remaining work includes:
    `block_diagonal_curvature` and `mantra-information`'s
    `PopulationObservedHessian`/`SubjectScoreOuterProduct`) — each with an
    algorithmically independent finite-difference/re-optimization oracle and
-   published step-size error grids under `validation/derivatives/`. A smaller,
-   separable eta=0-vs-eta_hat linearization gap remains in the Omega/residual
-   *expected*-information operators, tracked in #26. Do not replace one unchecked
-   derivative path with another.
+   published step-size error grids under `validation/derivatives/`. The
+   Omega/residual *expected*-information operators
+   (`OmegaExpectedInformationLogCholesky`/`ResidualExpectedInformationLogPositive`)
+   now linearize at each subject's own conditional mode (`eta_hat`, via
+   `evaluate_subject`) rather than a fixed eta=0, closing the gap tracked in
+   #26. Do not replace one unchecked derivative path with another.
 2. **Full model/event execution (#4 and the model-grammar follow-ups):** add the
    roadmap's two- and three-compartment analytical models and arbitrary ODE
    execution with event landing, dense output, time-varying covariates, repeated

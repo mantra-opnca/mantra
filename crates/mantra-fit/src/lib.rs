@@ -772,11 +772,12 @@ pub fn fit_fisher(
             let fixed_direction =
                 dense_natural_gradient_direction(fixed_metric, &gradient.fixed, config.metric_ridge)?;
             let omega_metric =
-                expected_information_omega_log_cholesky(model, population, step)?.values;
+                expected_information_omega_log_cholesky(model, population, policy, step)?.values;
             let omega_direction =
                 dense_natural_gradient_direction(omega_metric, &gradient.omega, config.metric_ridge)?;
             let residual_metric =
-                expected_information_residual_log_positive(model, population, step)?.values;
+                expected_information_residual_log_positive(model, population, policy, step)?
+                    .values;
             let residual_direction = dense_natural_gradient_direction(
                 residual_metric,
                 &gradient.residual,
