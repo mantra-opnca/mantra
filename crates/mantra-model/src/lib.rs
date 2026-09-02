@@ -249,6 +249,24 @@ pub struct SecondOrderIndividualValues {
     pub absorption_rate: Option<SecondOrderIndividualValue>,
 }
 
+/// One compiled individual parameter together with its exact gradient and Hessian in the *joint*
+/// `[fixed_log; eta]` coordinate (`fixed_parameter_ids` order, then `eta_ids` order — the same
+/// convention `DifferentiatedValue`'s split uses) — the population-level (issue #25) extension of
+/// `SecondOrderIndividualValue`, which treats fixed effects as constants.
+#[derive(Debug, Clone, PartialEq)]
+pub struct JointSecondOrderIndividualValue {
+    pub value: f64,
+    pub gradient: Vec<f64>,
+    pub hessian: Vec<Vec<f64>>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct JointSecondOrderIndividualValues {
+    pub clearance: JointSecondOrderIndividualValue,
+    pub volume: JointSecondOrderIndividualValue,
+    pub absorption_rate: Option<JointSecondOrderIndividualValue>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExecutableModelPlan {
     pub model: ScientificModel,
@@ -674,6 +692,140 @@ impl ExecutableModelPlan {
             eta_hessian: value.hessian,
         };
         Ok(SecondOrderIndividualValues {
+            clearance: split(clearance),
+            volume: split(volume),
+            absorption_rate: absorption_rate.map(split),
+        })
+    }
+
+    /// Exact gradient and Hessian of each compiled individual parameter in the *joint*
+    /// `[fixed_log; eta]` coordinate, via the same generic forward-mode evaluator as
+    /// `second_order_individual_values`, instantiated at the wider `p + q` dimension. Fixed
+    /// effects are seeded with the log-positive chart's exact first- *and* second-order
+    /// derivatives (`d(exp(theta))/d(theta) = d²(exp(theta))/d(theta)² = parameter`, since both
+    /// orders of the exponential map coincide) at their own coordinate slot — the population-level
+    /// (issue #25) extension of `second_order_individual_values`, which holds fixed effects
+    /// constant. This is purely a new call site into the unchanged generic evaluator: no change to
+    /// `evaluate_expression_forward`, `evaluate_individual_forward`, or `SecondOrderDual` itself.
+    pub fn joint_second_order_individual_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<JointSecondOrderIndividualValues> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let p = self.fixed_parameter_ids.len();
+        let dimension = p + self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let mut gradient = vec![0.0; dimension];
+                let mut hessian = vec![vec![0.0; dimension]; dimension];
+                if let Some(index) = self
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    // Coordinate is log(parameter): d/d(theta) = d²/d(theta)² = parameter.
+                    gradient[index] = parameter.value;
+                    hessian[index][index] = parameter.value;
+                }
+                (
+                    parameter.id.clone(),
+                    SecondOrderDual {
+                        value: parameter.value,
+                        gradient,
+                        hessian,
+                    },
+                )
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut gradient = vec![0.0; dimension];
+                gradient[p + index] = 1.0;
+                (
+                    id,
+                    SecondOrderDual {
+                        value: eta[index],
+                        gradient,
+                        hessian: vec![vec![0.0; dimension]; dimension],
+                    },
+                )
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|p| (p.id.clone(), &p.expression))
+            .collect();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let clearance = evaluate_individual_forward(
+            &self.kernel.clearance,
+            &definitions,
+            &fixed,
+            &random,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let volume = evaluate_individual_forward(
+            &self.kernel.volume,
+            &definitions,
+            &fixed,
+            &random,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let absorption_rate = self
+            .kernel
+            .absorption_rate
+            .as_ref()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .transpose()?;
+        if !clearance.value.is_finite()
+            || clearance.value <= 0.0
+            || !volume.value.is_finite()
+            || volume.value <= 0.0
+        {
+            return Err(MantraError::Numerical(
+                "individual clearance and volume must be positive and finite".into(),
+            ));
+        }
+        if absorption_rate
+            .as_ref()
+            .is_some_and(|v| !v.value.is_finite() || v.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "individual absorption rate must be positive and finite".into(),
+            ));
+        }
+        let split = |value: SecondOrderDual| JointSecondOrderIndividualValue {
+            value: value.value,
+            gradient: value.gradient,
+            hessian: value.hessian,
+        };
+        Ok(JointSecondOrderIndividualValues {
             clearance: split(clearance),
             volume: split(volume),
             absorption_rate: absorption_rate.map(split),
@@ -1921,6 +2073,51 @@ mod tests {
         include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json")
     }
 
+    /// Local central-difference gradient/Hessian oracle, mirroring
+    /// `mantra_reference::finite_difference_gradient_hessian`'s stencil exactly — duplicated
+    /// (rather than depended on) because `mantra-reference` depends on `mantra-model`, so the
+    /// reverse dependency isn't available even as a dev-dependency.
+    fn finite_difference_gradient_hessian(
+        x: &[f64],
+        step: f64,
+        f: &dyn Fn(&[f64]) -> f64,
+    ) -> (Vec<f64>, Vec<Vec<f64>>) {
+        let n = x.len();
+        let center = f(x);
+        let mut gradient = vec![0.0; n];
+        let mut hessian = vec![vec![0.0; n]; n];
+        for i in 0..n {
+            let h = step * x[i].abs().max(1.0);
+            let mut plus = x.to_vec();
+            let mut minus = x.to_vec();
+            plus[i] += h;
+            minus[i] -= h;
+            let fp = f(&plus);
+            let fm = f(&minus);
+            gradient[i] = (fp - fm) / (2.0 * h);
+            hessian[i][i] = (fp - 2.0 * center + fm) / (h * h);
+            for j in 0..i {
+                let hj = step * x[j].abs().max(1.0);
+                let mut pp = x.to_vec();
+                let mut pm = x.to_vec();
+                let mut mp = x.to_vec();
+                let mut mm = x.to_vec();
+                pp[i] += h;
+                pp[j] += hj;
+                pm[i] += h;
+                pm[j] -= hj;
+                mp[i] -= h;
+                mp[j] += hj;
+                mm[i] -= h;
+                mm[j] -= hj;
+                let value = (f(&pp) - f(&pm) - f(&mp) + f(&mm)) / (4.0 * h * hj);
+                hessian[i][j] = value;
+                hessian[j][i] = value;
+            }
+        }
+        (gradient, hessian)
+    }
+
     #[test]
     fn migrates_v1alpha1_without_semantic_loss() {
         let loaded = load_model_package(legacy_fixture()).unwrap();
@@ -2087,6 +2284,163 @@ mod tests {
                     (values.volume.eta_hessian[i][j] - expected).abs() < 1e-12,
                     "volume hessian[{i}][{j}] = {}, expected {expected}",
                     values.volume.eta_hessian[i][j]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn joint_second_order_individual_values_decomposes_into_first_and_eta_only_second_order() {
+        // Same escalated fixture as `second_order_individual_sensitivities_match_hand_derived_eta_hessian`:
+        // CL_i = CL * exp(eta_CL), V_i = V + CL_i/2 - 1. Rather than re-deriving a closed form for
+        // the joint [fixed_log; eta] Hessian by hand, this cross-checks the joint evaluator against
+        // the two narrower, already-validated evaluators it must agree with by construction: its
+        // value and first-order slices must match `differentiated_individual_values`, and its
+        // eta-eta Hessian block must match `second_order_individual_values`'s eta-only Hessian.
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.individual_parameters[0].expression = Expression::Exp {
+            arg: Box::new(Expression::Add {
+                args: vec![
+                    Expression::Log {
+                        arg: Box::new(fixed("CL")),
+                    },
+                    random("ETA_CL"),
+                ],
+            }),
+        };
+        package.scientific_model.individual_parameters[1].expression = Expression::Subtract {
+            left: Box::new(Expression::Add {
+                args: vec![
+                    fixed("V"),
+                    Expression::Divide {
+                        numerator: Box::new(Expression::Individual {
+                            id: SemanticId("CL_i".into()),
+                        }),
+                        denominator: Box::new(Expression::Constant { value: 2.0 }),
+                    },
+                ],
+            }),
+            right: Box::new(Expression::Constant { value: 1.0 }),
+        };
+        let plan = package.compile().unwrap();
+        let eta = [0.1, -0.2, 0.3];
+        let p = plan.fixed_parameter_ids.len();
+        let q = eta.len();
+
+        let differentiated = plan.differentiated_individual_values(&eta).unwrap();
+        let second_order = plan.second_order_individual_values(&eta).unwrap();
+        let joint = plan.joint_second_order_individual_values(&eta).unwrap();
+
+        let check = |joint_value: &JointSecondOrderIndividualValue,
+                     differentiated_value: &DifferentiatedValue,
+                     second_order_value: &SecondOrderIndividualValue,
+                     name: &str| {
+            assert!(
+                (joint_value.value - differentiated_value.value).abs() < 1e-12,
+                "{name}: value mismatch"
+            );
+            assert_eq!(joint_value.gradient.len(), p + q);
+            for i in 0..p {
+                assert!(
+                    (joint_value.gradient[i] - differentiated_value.fixed_log_derivatives[i]).abs()
+                        < 1e-10,
+                    "{name}: fixed gradient[{i}] = {}, differentiated = {}",
+                    joint_value.gradient[i],
+                    differentiated_value.fixed_log_derivatives[i]
+                );
+            }
+            for k in 0..q {
+                assert!(
+                    (joint_value.gradient[p + k] - differentiated_value.eta_derivatives[k]).abs()
+                        < 1e-10,
+                    "{name}: eta gradient[{k}] mismatch vs differentiated"
+                );
+                assert!(
+                    (joint_value.gradient[p + k] - second_order_value.eta_gradient[k]).abs()
+                        < 1e-10,
+                    "{name}: eta gradient[{k}] mismatch vs second_order"
+                );
+                for l in 0..q {
+                    assert!(
+                        (joint_value.hessian[p + k][p + l] - second_order_value.eta_hessian[k][l])
+                            .abs()
+                            < 1e-10,
+                        "{name}: eta-eta hessian[{k}][{l}] = {}, second_order = {}",
+                        joint_value.hessian[p + k][p + l],
+                        second_order_value.eta_hessian[k][l]
+                    );
+                }
+            }
+        };
+        check(
+            &joint.clearance,
+            &differentiated.clearance,
+            &second_order.clearance,
+            "clearance",
+        );
+        check(
+            &joint.volume,
+            &differentiated.volume,
+            &second_order.volume,
+            "volume",
+        );
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn joint_second_order_individual_values_matches_finite_differences() {
+        // Independent FD oracle over the full joint [fixed_log; eta] coordinate, complementing
+        // the structural decomposition check above (which only pins down the fixed-only and
+        // eta-only sub-blocks, not the fixed/eta cross Hessian).
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.individual_parameters[0].expression = Expression::Exp {
+            arg: Box::new(Expression::Add {
+                args: vec![
+                    Expression::Log {
+                        arg: Box::new(fixed("CL")),
+                    },
+                    random("ETA_CL"),
+                ],
+            }),
+        };
+        let plan = package.compile().unwrap();
+        let p = plan.fixed_parameter_ids.len();
+        let eta = [0.1, -0.2, 0.3];
+        let q = eta.len();
+        let n = p + q;
+
+        let fixed_log0: Vec<f64> = plan.fixed_log_coordinates();
+        let objective = |x: &[f64]| -> f64 {
+            let (fixed_log, eta) = x.split_at(p);
+            let perturbed = plan.with_fixed_log_coordinates(fixed_log).unwrap();
+            perturbed
+                .joint_second_order_individual_values(eta)
+                .unwrap()
+                .clearance
+                .value
+        };
+        let mut x0 = fixed_log0.clone();
+        x0.extend_from_slice(&eta);
+        let (fd_gradient, fd_hessian) = finite_difference_gradient_hessian(&x0, 1e-4, &objective);
+
+        let joint = plan
+            .joint_second_order_individual_values(&eta)
+            .unwrap()
+            .clearance;
+        for i in 0..n {
+            assert!(
+                (joint.gradient[i] - fd_gradient[i]).abs() < 1e-5 * fd_gradient[i].abs().max(1.0),
+                "gradient[{i}] = {}, fd = {}",
+                joint.gradient[i],
+                fd_gradient[i]
+            );
+            for j in 0..n {
+                assert!(
+                    (joint.hessian[i][j] - fd_hessian[i][j]).abs()
+                        < 1e-3 * fd_hessian[i][j].abs().max(1.0),
+                    "hessian[{i}][{j}] = {}, fd = {}",
+                    joint.hessian[i][j],
+                    fd_hessian[i][j]
                 );
             }
         }

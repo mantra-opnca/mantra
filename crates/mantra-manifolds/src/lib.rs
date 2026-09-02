@@ -92,6 +92,70 @@ impl SpdPoint {
         Ok((values, jacobian))
     }
 
+    /// Second derivative of each natural-scale lower-triangle entry `Omega[a][b]` with respect to
+    /// two log-Cholesky coordinates — extends `natural_lower_triangle_and_coordinate_jacobian`'s
+    /// first derivative one order further. Needed to exactly chain-rule a *Hessian* (not just a
+    /// gradient) through the log-Cholesky reparametrization: `H_theta = J^T H_natural J +
+    /// sum_row (df/d(natural_row)) * (this row's coordinate Hessian)`, the standard second-order
+    /// chain rule under a nonlinear change of coordinates. Used by issue #25's exact population-
+    /// level Omega curvature.
+    ///
+    /// Returns `(values, hessians)`: `values` matches
+    /// `natural_lower_triangle_and_coordinate_jacobian`'s row order (`(0,0), (1,0), (1,1), ...`);
+    /// `hessians[row]` is the `coordinate_count x coordinate_count` matrix
+    /// `d²(values[row])/d(theta_c)/d(theta_e)` in the same column order as
+    /// [`Self::coordinates`].
+    #[allow(clippy::type_complexity)]
+    pub fn natural_lower_triangle_second_coordinate_derivatives(
+        &self,
+    ) -> Result<(Vec<f64>, Vec<Vec<Vec<f64>>>)> {
+        let dimension = self.matrix.len();
+        let lower = cholesky(&self.matrix)?;
+        let mut coordinate_entries = Vec::new();
+        for i in 0..dimension {
+            for j in 0..=i {
+                coordinate_entries.push((i, j));
+            }
+        }
+        let coordinate_count = coordinate_entries.len();
+
+        let mut values = Vec::with_capacity(coordinate_count);
+        let mut hessians = Vec::with_capacity(coordinate_count);
+        for a in 0..dimension {
+            for b in 0..=a {
+                values.push(self.matrix[a][b]);
+                let mut hessian = vec![vec![0.0; coordinate_count]; coordinate_count];
+                for (c, &(i, j)) in coordinate_entries.iter().enumerate() {
+                    // d(Omega[a][b])/d(theta_ij), reused from the first-derivative formula.
+                    let multiplier_ij = if i == j { lower[i][i] } else { 1.0 };
+                    for (e, &(k, l)) in coordinate_entries.iter().enumerate() {
+                        let multiplier_kl = if k == l { lower[k][k] } else { 1.0 };
+                        // d(multiplier_ij)/d(theta_kl): nonzero only when theta_ij is a diagonal
+                        // (logarithmic) coordinate and theta_kl is that exact same coordinate —
+                        // d(L[i][i])/d(theta_ii) = L[i][i].
+                        let d_multiplier_ij = if i == j && k == i && l == i {
+                            lower[i][i]
+                        } else {
+                            0.0
+                        };
+                        // d(L[b][j])/d(theta_kl) (resp. d(L[a][j])/d(theta_kl)) is nonzero only
+                        // when theta_kl is exactly that entry's own coordinate.
+                        let d_l_bj = if b == k && j == l { multiplier_kl } else { 0.0 };
+                        let d_l_aj = if a == k && j == l { multiplier_kl } else { 0.0 };
+                        hessian[c][e] = d_multiplier_ij
+                            * ((if a == i { lower[b][j] } else { 0.0 })
+                                + (if b == i { lower[a][j] } else { 0.0 }))
+                            + multiplier_ij
+                                * ((if a == i { d_l_bj } else { 0.0 })
+                                    + (if b == i { d_l_aj } else { 0.0 }));
+                    }
+                }
+                hessians.push(hessian);
+            }
+        }
+        Ok((values, hessians))
+    }
+
     pub fn retract_coordinates(&self, tangent: &[f64], step: f64) -> Result<Self> {
         let current = self.coordinates()?;
         if current.len() != tangent.len() || !step.is_finite() {
@@ -169,6 +233,17 @@ pub fn symmetric_eigenvalues(matrix: &[Vec<f64>]) -> Result<Vec<f64>> {
     Ok((0..n).map(|i| a[i][i]).collect())
 }
 
+/// Jacobian of the log-positive chart (`parameter = exp(log_coordinate)`) for a vector of
+/// independent positive scalars, e.g. fixed effects or residual-error parameters: since
+/// `d(exp(theta))/d(theta) = exp(theta) = parameter`, the Jacobian is diagonal with each entry
+/// equal to that parameter's own natural-scale value. Makes explicit, and gives a single reusable
+/// definition for, an identity `differentiated_individual_values` (mantra-model) already bakes
+/// into its dual-number seeding and `expected_information_residual_log_positive_decomposition`
+/// (mantra-information) currently leaves implicit inside a finite-difference stencil.
+pub fn log_positive_coordinate_jacobian(values: &[f64]) -> Vec<f64> {
+    values.to_vec()
+}
+
 pub fn log_retract(point: &[f64], tangent: &[f64], step: f64) -> Result<Vec<f64>> {
     if point.len() != tangent.len() || point.iter().any(|x| !x.is_finite() || *x <= 0.0) {
         return Err(MantraError::Validation(
@@ -244,6 +319,103 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn natural_lower_triangle_second_coordinate_derivatives_is_symmetric_and_matches_finite_differences(
+    ) {
+        let dimension = 3;
+        let coordinates = vec![0.2_f64.ln(), 0.07, 0.8_f64.ln(), -0.03, 0.11, 1.4_f64.ln()];
+        let point = SpdPoint::from_coordinates(dimension, &coordinates).unwrap();
+        let (values, hessians) = point
+            .natural_lower_triangle_second_coordinate_derivatives()
+            .unwrap();
+        let mut rows = Vec::new();
+        for a in 0..dimension {
+            for b in 0..=a {
+                rows.push((a, b));
+            }
+        }
+        assert_eq!(rows.len(), values.len());
+        let n = coordinates.len();
+
+        let entry_value = |row: usize, coords: &[f64]| -> f64 {
+            let (a, b) = rows[row];
+            SpdPoint::from_coordinates(dimension, coords)
+                .unwrap()
+                .matrix[a][b]
+        };
+
+        for (row, hessian) in hessians.iter().enumerate() {
+            // Symmetry (Clairaut) is a strong independent check on the derivation itself.
+            for c in 0..n {
+                for e in 0..n {
+                    assert!(
+                        (hessian[c][e] - hessian[e][c]).abs() < 1e-10,
+                        "row {row}: hessian[{c}][{e}]={} != hessian[{e}][{c}]={}",
+                        hessian[c][e],
+                        hessian[e][c]
+                    );
+                }
+            }
+            for c in 0..n {
+                let h = 1e-4;
+                let mut plus = coordinates.clone();
+                let mut minus = coordinates.clone();
+                plus[c] += h;
+                minus[c] -= h;
+                let fd = (entry_value(row, &plus) - 2.0 * entry_value(row, &coordinates)
+                    + entry_value(row, &minus))
+                    / (h * h);
+                assert!(
+                    (hessian[c][c] - fd).abs() < 1e-3 * fd.abs().max(1.0),
+                    "row {row} diag[{c}]: analytic={}, fd={fd}",
+                    hessian[c][c]
+                );
+                for e in 0..c {
+                    let he = 1e-4;
+                    let mut pp = coordinates.clone();
+                    let mut pm = coordinates.clone();
+                    let mut mp = coordinates.clone();
+                    let mut mm = coordinates.clone();
+                    pp[c] += h;
+                    pp[e] += he;
+                    pm[c] += h;
+                    pm[e] -= he;
+                    mp[c] -= h;
+                    mp[e] += he;
+                    mm[c] -= h;
+                    mm[e] -= he;
+                    let fd_mixed =
+                        (entry_value(row, &pp) - entry_value(row, &pm) - entry_value(row, &mp)
+                            + entry_value(row, &mm))
+                            / (4.0 * h * he);
+                    assert!(
+                        (hessian[c][e] - fd_mixed).abs() < 1e-3 * fd_mixed.abs().max(1.0),
+                        "row {row} mixed[{c}][{e}]: analytic={}, fd={fd_mixed}",
+                        hessian[c][e]
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn log_positive_coordinate_jacobian_matches_finite_differences() {
+        let values = vec![0.3_f64, 1.7, 0.05];
+        let log_coordinates: Vec<f64> = values.iter().map(|v| v.ln()).collect();
+        let jacobian = log_positive_coordinate_jacobian(&values);
+        assert_eq!(jacobian, values);
+        for i in 0..values.len() {
+            let h = 1e-6;
+            let mut plus = log_coordinates.clone();
+            let mut minus = log_coordinates.clone();
+            plus[i] += h;
+            minus[i] -= h;
+            let fd = (plus[i].exp() - minus[i].exp()) / (2.0 * h);
+            assert!((jacobian[i] - fd).abs() < 1e-6, "index {i}");
         }
     }
 

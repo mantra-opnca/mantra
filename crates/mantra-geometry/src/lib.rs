@@ -366,6 +366,9 @@ fn information_kind_label(kind: InformationKind) -> &'static str {
         InformationKind::ResidualExpectedInformationLogPositive => {
             "residual_expected_information_log_positive"
         }
+        InformationKind::PopulationConditionalNllObservedHessian => {
+            "population_conditional_nll_observed_hessian"
+        }
     }
 }
 

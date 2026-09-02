@@ -66,6 +66,71 @@ Production (`conditional_nll_gradient_hessian`, `likelihood_derivatives.rs`) and
 algorithm — the oracle is a generic closure-based central-difference routine, unaware of any
 MANTRA model/engine type.
 
+## Population-level implicit-function-theorem closure (issue #25, Phase 1)
+
+Issue #2's exact eta-gradient/eta-Hessian above is the *inner* half of the Laplace population
+objective's derivative closure. The *outer*, population-level half — differentiating through each
+subject's conditional mode `eta_hat(theta)`, `theta = [fixed_log; residual_log;
+omega_log_cholesky]` — needs the implicit function theorem: `d(eta_hat)/d(theta) = -H_i^-1 *
+d(grad_eta Q_i)/d(theta)`. `population_conditional_nll_implicit_function_theorem_closure`
+(`crates/mantra-information/src/population_conditional_nll_closure.rs`) computes this, plus the
+resulting exact gradient (envelope theorem) and curvature (chain rule) of the `conditional_nll`
+term, exactly — no finite differencing anywhere in the chain, reusing `conditional_nll_gradient_hessian`'s
+own eta-eta block, `SpdPoint`'s log-Cholesky chart Jacobian (and its new second-derivative
+extension, `SpdPoint::natural_lower_triangle_second_coordinate_derivatives`), and closed-form
+Omega-prior/residual-parameter derivatives.
+
+**Deliberately excludes the Laplace log-determinant term** (`0.5*logdet(H_i(eta_hat(theta)))`),
+which needs third-order derivatives of the conditional objective — a materially larger, separate
+piece of machinery. This closure is therefore **not** wired into `mantra-fit`'s `block_gradient`/
+`block_diagonal_curvature` or this crate's `PopulationObservedHessian`/`SubjectScoreOuterProduct`,
+all four of which target the *full* Laplace objective; those keep using their existing
+finite-difference paths until a follow-up closes the log-determinant term. Every value this
+closure produces states this exclusion explicitly in its `random_effect_treatment` field.
+
+### `d(eta_hat)/d(theta)` against an independent re-optimization oracle
+
+`subject_implicit_eta_theta_sensitivity_matches_finite_differences`
+(`crates/mantra-information/src/lib.rs`) perturbs each `theta` coordinate, re-runs
+`evaluate_subject`'s full conditional-mode optimization, and central-differences the resulting
+`eta_hat` — independent of the implicit-function-theorem algebra entirely, since it never touches
+`H_i` or the cross-Hessian block the production path solves against.
+
+### Step-size error grid
+
+`reports/population_conditional_nll_closure_step_size_grid.json` (regenerate with
+`cargo run --release -p mantra-information --example population_conditional_nll_closure_step_size_grid`,
+wired into `just validation`) compares the exact population-level gradient/Hessian against an
+independent oracle that re-optimizes every subject's conditional mode at each perturbed `theta`
+and sums `conditional_nll` (not `laplace_nll`), on `fixtures/one_compartment_oral.model.json`:
+
+| step | gradient max abs error | Hessian max abs error |
+|---:|---:|---:|
+| 1e-2 | 2.299e-4 | 1.561e-3 |
+| 1e-3 | 2.245e-6 | 1.370e-5 |
+| 1e-4 | 7.707e-7 | 2.236e-6 |
+| 1e-5 | 7.706e-7 | 9.998e-6 |
+| 1e-6 | 7.704e-7 | 1.311e-3 |
+
+The same U-shape as the conditional-mode grid above: truncation error falls until floating-point
+rounding takes over (here around `1e-4`), then the second-difference Hessian stencil degrades
+sharply as the step shrinks further, while the exact result — which has no step parameter — sits
+at the floor throughout.
+
+### Structural decomposition: the eta-eta block is an exact identity, not an approximation
+
+`joint_hessian_eta_eta_block_matches_conditional_nll_gradient_hessian`
+(`crates/mantra-engine/src/lib.rs`) checks that `conditional_nll_joint_gradient_hessian`'s eta-eta
+block — the foundation this closure's implicit-function-theorem solve is built on — is
+bit-identical (`< 1e-9` absolute) to `conditional_nll_gradient_hessian`'s already-validated `H_i`,
+guarding against the joint `[fixed_log; residual_log; eta]` extension silently perturbing the
+already-shipped eta-only path. `eta_prior_omega_natural_derivatives_matches_finite_differences`
+and `eta_prior_omega_natural_hessian_is_symmetric_and_matches_finite_differences`
+(same file) independently validate the closed-form Omega-prior gradient/Hessian (no AD — pure
+matrix calculus from `Omega^-1`) against their own FD oracle and a Clairaut symmetry check.
+`natural_lower_triangle_second_coordinate_derivatives_is_symmetric_and_matches_finite_differences`
+(`crates/mantra-manifolds/src/lib.rs`) does the same for the new chart-Hessian extension.
+
 ## Migration record: does the fitter still converge the same place?
 
 ![fit_natural_gradient exact vs finite-difference convergence, with an inset zoomed on the tail](assets/exact-vs-fd-convergence.png)

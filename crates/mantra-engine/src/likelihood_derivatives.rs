@@ -130,6 +130,223 @@ pub(crate) fn censored_nll_derivatives(
     }
 }
 
+/// `(v(pred), dv/dx, d²v/dx²)` in the *joint* `[pred, sigma_1, .., sigma_r]` local coordinate
+/// (index 0 is `pred`, the rest follow `ExecutableModelPlan::residual_parameter_ids`'s order —
+/// see `residual_parameter_ids_follow_the_endpoint_likelihood_field_order` in `mantra-model`),
+/// for the additive-family kernels whose variance is a closed-form polynomial in `(pred, sigma)`.
+/// `LogNormal` is handled separately by its callers since its likelihood isn't built from `V`.
+fn variance_joint_derivatives(
+    residual: &ResidualError,
+    prediction: f64,
+) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
+    match residual {
+        ResidualError::Additive { sigma_add } => {
+            let v = residual.variance(prediction);
+            let dv = vec![0.0, 2.0 * sigma_add];
+            let d2v = vec![vec![0.0, 0.0], vec![0.0, 2.0]];
+            (v, dv, d2v)
+        }
+        ResidualError::Proportional { sigma_prop } => {
+            let v = residual.variance(prediction);
+            let dv = vec![
+                2.0 * sigma_prop.powi(2) * prediction,
+                2.0 * sigma_prop * prediction.powi(2),
+            ];
+            let d2v = vec![
+                vec![2.0 * sigma_prop.powi(2), 4.0 * sigma_prop * prediction],
+                vec![4.0 * sigma_prop * prediction, 2.0 * prediction.powi(2)],
+            ];
+            (v, dv, d2v)
+        }
+        ResidualError::Combined {
+            sigma_add,
+            sigma_prop,
+        } => {
+            let v = residual.variance(prediction);
+            // Joint order matches `residual_parameter_ids`: [pred, sigma_add, sigma_prop].
+            let dv = vec![
+                2.0 * sigma_prop.powi(2) * prediction,
+                2.0 * sigma_add,
+                2.0 * sigma_prop * prediction.powi(2),
+            ];
+            let d2v = vec![
+                vec![2.0 * sigma_prop.powi(2), 0.0, 4.0 * sigma_prop * prediction],
+                vec![0.0, 2.0, 0.0],
+                vec![4.0 * sigma_prop * prediction, 0.0, 2.0 * prediction.powi(2)],
+            ];
+            (v, dv, d2v)
+        }
+        ResidualError::LogNormal { .. } => {
+            unreachable!("log-normal variance is handled directly by its callers")
+        }
+    }
+}
+
+/// Generic closed-form `(nll, gradient, hessian)`, over an arbitrary joint set of directions, of
+/// `nll = 0.5*(ln(2*pi*v) + r*r/v)`, given each direction's first/second partials of `r` and `v`.
+/// Reused for both the additive-family observed branch (`r = obs - pred` is exactly linear, so
+/// `d2r` is the zero matrix) and the log-normal observed branch (`r = ln(obs) - ln(pred)`,
+/// `v = sigma_log^2`, where `d2r/dpred^2` is nonzero) — same closed form, different `(r, v)`
+/// sensitivities. Matches `gaussian_nll_derivatives`'s formulas exactly at the single `pred`
+/// direction (cross-checked by `joint_gaussian_reduces_to_scalar_gaussian_derivatives`).
+fn gaussian_style_nll_sensitivities(
+    r: f64,
+    v: f64,
+    dr: &[f64],
+    dv: &[f64],
+    d2r: &[Vec<f64>],
+    d2v: &[Vec<f64>],
+) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
+    let n = dr.len();
+    let nll = 0.5 * ((2.0 * PI * v).ln() + r * r / v);
+    let n_r = r / v;
+    let n_v = 0.5 / v - 0.5 * r * r / (v * v);
+    let n_rr = 1.0 / v;
+    let n_rv = -r / (v * v);
+    let n_vv = -0.5 / (v * v) + r * r / (v * v * v);
+    let mut gradient = vec![0.0; n];
+    let mut hessian = vec![vec![0.0; n]; n];
+    for i in 0..n {
+        gradient[i] = n_r * dr[i] + n_v * dv[i];
+        for j in 0..n {
+            hessian[i][j] = n_rr * dr[i] * dr[j]
+                + n_rv * (dr[i] * dv[j] + dr[j] * dv[i])
+                + n_vv * dv[i] * dv[j]
+                + n_r * d2r[i][j]
+                + n_v * d2v[i][j];
+        }
+    }
+    (nll, gradient, hessian)
+}
+
+/// `(nll, nll'(z), nll''(z))` for the censored link `nll = -ln(Phi(z))`, factored out of
+/// `censored_from_z` so both the scalar (`pred`-only) and joint chain-rule paths share the exact
+/// same closed form (see the module doc on `censored_from_z` for why `Phi' = phi` is used exactly
+/// rather than differentiating `normal_cdf`'s rational approximation).
+fn censored_link_derivatives(z: f64) -> (f64, f64, f64) {
+    let phi = (-0.5 * z * z).exp() / (2.0 * PI).sqrt();
+    let capital_phi = normal_cdf(z).max(1e-300);
+    let lambda = phi / capital_phi;
+    let nll = -capital_phi.ln();
+    (nll, -lambda, lambda * (z + lambda))
+}
+
+/// Generic closed-form `(nll, gradient, hessian)` for the censored branch `nll = -ln(Phi(w/sqrt(v)))`
+/// given `w`'s and `v`'s first/second partials over an arbitrary joint set of directions. Reused by
+/// both the additive-family (`w = lloq - pred`) and log-normal (`w = ln(lloq) - ln(pred)`,
+/// `v = sigma_log^2`) censored branches. Reduces to `censored_from_z`'s scalar formulas at the
+/// single `pred` direction (cross-checked by `joint_censored_reduces_to_scalar_censored_derivatives`).
+fn censored_style_nll_sensitivities(
+    w: f64,
+    v: f64,
+    dw: &[f64],
+    dv: &[f64],
+    d2w: &[Vec<f64>],
+    d2v: &[Vec<f64>],
+) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
+    let n = dw.len();
+    let s = v.sqrt();
+    let ds: Vec<f64> = dv.iter().map(|vi| vi / (2.0 * s)).collect();
+    let z = w / s;
+    let dz: Vec<f64> = (0..n).map(|i| (dw[i] - z * ds[i]) / s).collect();
+    let mut d2s = vec![vec![0.0; n]; n];
+    let mut d2z = vec![vec![0.0; n]; n];
+    for i in 0..n {
+        for j in 0..n {
+            d2s[i][j] = (d2v[i][j] * s - dv[i] * ds[j]) / (2.0 * s * s);
+            d2z[i][j] = (d2w[i][j] - dz[i] * ds[j] - dz[j] * ds[i] - z * d2s[i][j]) / s;
+        }
+    }
+    let (nll, link1, link2) = censored_link_derivatives(z);
+    let mut gradient = vec![0.0; n];
+    let mut hessian = vec![vec![0.0; n]; n];
+    for i in 0..n {
+        gradient[i] = link1 * dz[i];
+        for j in 0..n {
+            hessian[i][j] = link2 * dz[i] * dz[j] + link1 * d2z[i][j];
+        }
+    }
+    (nll, gradient, hessian)
+}
+
+/// `(nll_contribution, gradient, hessian)` for an observed (continuous) record, over the joint
+/// `[pred, sigma_1, .., sigma_r]` local coordinate (see `variance_joint_derivatives`'s doc for the
+/// ordering convention). This is the residual-parameter extension of `observed_nll_derivatives`:
+/// index 0 of the returned gradient/hessian is exactly `observed_nll_derivatives`'s `(d1, d2)`.
+pub(crate) fn observed_nll_joint_derivatives(
+    observation: f64,
+    prediction: f64,
+    residual: &ResidualError,
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    match residual {
+        ResidualError::LogNormal { sigma_log } => {
+            if observation <= 0.0 || prediction <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "lognormal observations and predictions must be positive".into(),
+                ));
+            }
+            let variance = sigma_log.powi(2);
+            let u = observation.ln() - prediction.ln();
+            let dr = vec![-1.0 / prediction, 0.0];
+            let d2r = vec![vec![1.0 / prediction.powi(2), 0.0], vec![0.0, 0.0]];
+            let dv = vec![0.0, 2.0 * sigma_log];
+            let d2v = vec![vec![0.0, 0.0], vec![0.0, 2.0]];
+            let (nll, gradient, hessian) =
+                gaussian_style_nll_sensitivities(u, variance, &dr, &dv, &d2r, &d2v);
+            Ok((nll + observation.ln(), gradient, hessian))
+        }
+        _ => {
+            let (v, dv, d2v) = variance_joint_derivatives(residual, prediction);
+            let variance = v.max(1e-24);
+            let r = observation - prediction;
+            let n = dv.len();
+            let mut dr = vec![0.0; n];
+            dr[0] = -1.0;
+            let d2r = vec![vec![0.0; n]; n];
+            Ok(gaussian_style_nll_sensitivities(
+                r, variance, &dr, &dv, &d2r, &d2v,
+            ))
+        }
+    }
+}
+
+/// `(nll_contribution, gradient, hessian)` for a censored (BLQ) record, over the same joint
+/// `[pred, sigma_1, .., sigma_r]` local coordinate as `observed_nll_joint_derivatives`. Index 0 of
+/// the returned gradient/hessian is exactly `censored_nll_derivatives`'s `(d1, d2)`.
+pub(crate) fn censored_nll_joint_derivatives(
+    lloq: f64,
+    prediction: f64,
+    residual: &ResidualError,
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    match residual {
+        ResidualError::LogNormal { sigma_log } => {
+            if prediction <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "lognormal prediction must be positive".into(),
+                ));
+            }
+            let variance = sigma_log.powi(2);
+            let w = lloq.ln() - prediction.ln();
+            let dw = vec![-1.0 / prediction, 0.0];
+            let d2w = vec![vec![1.0 / prediction.powi(2), 0.0], vec![0.0, 0.0]];
+            let dv = vec![0.0, 2.0 * sigma_log];
+            let d2v = vec![vec![0.0, 0.0], vec![0.0, 2.0]];
+            Ok(censored_style_nll_sensitivities(
+                w, variance, &dw, &dv, &d2w, &d2v,
+            ))
+        }
+        _ => {
+            let (v, dv, d2v) = variance_joint_derivatives(residual, prediction);
+            let n = dv.len();
+            let w = lloq - prediction;
+            let mut dw = vec![0.0; n];
+            dw[0] = -1.0;
+            let d2w = vec![vec![0.0; n]; n];
+            Ok(censored_style_nll_sensitivities(w, v, &dw, &dv, &d2w, &d2v))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -140,6 +357,41 @@ mod tests {
 
     fn scalar_fd2(f: impl Fn(f64) -> f64, x: f64, h: f64) -> f64 {
         (f(x + h) - 2.0 * f(x) + f(x - h)) / (h * h)
+    }
+
+    /// Sigma parameter values in `residual_parameter_ids` order (index 1.. of the joint
+    /// `[pred, sigma_1, ..]` coordinate the `_joint_derivatives` functions use).
+    fn sigma_values(residual: &ResidualError) -> Vec<f64> {
+        match residual {
+            ResidualError::Additive { sigma_add } => vec![*sigma_add],
+            ResidualError::Proportional { sigma_prop } => vec![*sigma_prop],
+            ResidualError::Combined {
+                sigma_add,
+                sigma_prop,
+            } => vec![*sigma_add, *sigma_prop],
+            ResidualError::LogNormal { sigma_log } => vec![*sigma_log],
+        }
+    }
+
+    /// Rebuilds a `ResidualError` with sigma parameter `index` (same ordering as
+    /// `sigma_values`/`residual_parameter_ids`) replaced by `value`.
+    fn with_sigma(residual: &ResidualError, index: usize, value: f64) -> ResidualError {
+        match (residual, index) {
+            (ResidualError::Additive { .. }, 0) => ResidualError::Additive { sigma_add: value },
+            (ResidualError::Proportional { .. }, 0) => {
+                ResidualError::Proportional { sigma_prop: value }
+            }
+            (ResidualError::Combined { sigma_prop, .. }, 0) => ResidualError::Combined {
+                sigma_add: value,
+                sigma_prop: *sigma_prop,
+            },
+            (ResidualError::Combined { sigma_add, .. }, 1) => ResidualError::Combined {
+                sigma_add: *sigma_add,
+                sigma_prop: value,
+            },
+            (ResidualError::LogNormal { .. }, 0) => ResidualError::LogNormal { sigma_log: value },
+            _ => panic!("sigma index {index} out of range for {residual:?}"),
+        }
     }
 
     fn residual_variants() -> Vec<ResidualError> {
@@ -203,6 +455,168 @@ mod tests {
         for prediction in [0.5, 1.0, 2.0, 5.0, 10.0] {
             let (_, _, d2) = censored_nll_derivatives(3.0, prediction, &residual).unwrap();
             assert!(d2 >= 0.0, "prediction={prediction}: d2={d2}");
+        }
+    }
+
+    #[test]
+    fn joint_observed_derivatives_reduce_to_scalar_prediction_derivatives() {
+        for residual in residual_variants() {
+            let observation = 5.0;
+            let prediction = 6.0;
+            let (nll, d1, d2) =
+                observed_nll_derivatives(observation, prediction, &residual).unwrap();
+            let (joint_nll, gradient, hessian) =
+                observed_nll_joint_derivatives(observation, prediction, &residual).unwrap();
+            assert!(
+                (nll - joint_nll).abs() < 1e-10,
+                "{residual:?}: value mismatch"
+            );
+            assert!(
+                (d1 - gradient[0]).abs() < 1e-9 * d1.abs().max(1.0),
+                "{residual:?}: d1={d1}, joint={}",
+                gradient[0]
+            );
+            assert!(
+                (d2 - hessian[0][0]).abs() < 1e-9 * d2.abs().max(1.0),
+                "{residual:?}: d2={d2}, joint={}",
+                hessian[0][0]
+            );
+        }
+    }
+
+    #[test]
+    fn joint_censored_derivatives_reduce_to_scalar_prediction_derivatives() {
+        for residual in residual_variants() {
+            let lloq = 2.5;
+            let prediction = 3.0;
+            let (nll, d1, d2) = censored_nll_derivatives(lloq, prediction, &residual).unwrap();
+            let (joint_nll, gradient, hessian) =
+                censored_nll_joint_derivatives(lloq, prediction, &residual).unwrap();
+            assert!(
+                (nll - joint_nll).abs() < 1e-10,
+                "{residual:?}: value mismatch"
+            );
+            assert!(
+                (d1 - gradient[0]).abs() < 1e-8 * d1.abs().max(1.0),
+                "{residual:?}: d1={d1}, joint={}",
+                gradient[0]
+            );
+            assert!(
+                (d2 - hessian[0][0]).abs() < 1e-8 * d2.abs().max(1.0),
+                "{residual:?}: d2={d2}, joint={}",
+                hessian[0][0]
+            );
+        }
+    }
+
+    #[test]
+    fn observed_joint_derivatives_match_finite_differences() {
+        for residual in residual_variants() {
+            let observation = 5.0;
+            let prediction = 6.0;
+            let sigmas = sigma_values(&residual);
+            let n = 1 + sigmas.len();
+            let value = |p: f64, s: &[f64]| -> f64 {
+                let mut perturbed = residual.clone();
+                for (index, sigma) in s.iter().enumerate() {
+                    perturbed = with_sigma(&perturbed, index, *sigma);
+                }
+                observed_nll_joint_derivatives(observation, p, &perturbed)
+                    .unwrap()
+                    .0
+            };
+            let (_, gradient, hessian) =
+                observed_nll_joint_derivatives(observation, prediction, &residual).unwrap();
+            for i in 0..n {
+                let f = |x: f64| {
+                    let mut p = prediction;
+                    let mut s = sigmas.clone();
+                    if i == 0 {
+                        p = x;
+                    } else {
+                        s[i - 1] = x;
+                    }
+                    value(p, &s)
+                };
+                let x0 = if i == 0 { prediction } else { sigmas[i - 1] };
+                let fd1 = scalar_fd(f, x0, 1e-4);
+                let fd2 = scalar_fd2(f, x0, 1e-3);
+                assert!(
+                    (gradient[i] - fd1).abs() < 1e-5 * fd1.abs().max(1.0),
+                    "{residual:?} dir {i}: gradient={}, fd={fd1}",
+                    gradient[i]
+                );
+                assert!(
+                    (hessian[i][i] - fd2).abs() < 1e-3 * fd2.abs().max(1.0),
+                    "{residual:?} dir {i}: hessian={}, fd={fd2}",
+                    hessian[i][i]
+                );
+            }
+            // Mixed partial d(pred)d(sigma_a) via a mixed finite-difference stencil.
+            for a in 0..sigmas.len() {
+                let h_p = 1e-3;
+                let h_s = 1e-3;
+                let mut s_plus = sigmas.clone();
+                s_plus[a] += h_s;
+                let mut s_minus = sigmas.clone();
+                s_minus[a] -= h_s;
+                let mixed = (value(prediction + h_p, &s_plus)
+                    - value(prediction + h_p, &s_minus)
+                    - value(prediction - h_p, &s_plus)
+                    + value(prediction - h_p, &s_minus))
+                    / (4.0 * h_p * h_s);
+                assert!(
+                    (hessian[0][a + 1] - mixed).abs() < 1e-2 * mixed.abs().max(1.0),
+                    "{residual:?} mixed pred/sigma[{a}]: hessian={}, fd={mixed}",
+                    hessian[0][a + 1]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn censored_joint_derivatives_match_finite_differences() {
+        for residual in residual_variants() {
+            let lloq = 2.5;
+            let prediction = 3.0;
+            let sigmas = sigma_values(&residual);
+            let n = 1 + sigmas.len();
+            let value = |p: f64, s: &[f64]| -> f64 {
+                let mut perturbed = residual.clone();
+                for (index, sigma) in s.iter().enumerate() {
+                    perturbed = with_sigma(&perturbed, index, *sigma);
+                }
+                censored_nll_joint_derivatives(lloq, p, &perturbed)
+                    .unwrap()
+                    .0
+            };
+            let (_, gradient, hessian) =
+                censored_nll_joint_derivatives(lloq, prediction, &residual).unwrap();
+            for i in 0..n {
+                let f = |x: f64| {
+                    let mut p = prediction;
+                    let mut s = sigmas.clone();
+                    if i == 0 {
+                        p = x;
+                    } else {
+                        s[i - 1] = x;
+                    }
+                    value(p, &s)
+                };
+                let x0 = if i == 0 { prediction } else { sigmas[i - 1] };
+                let fd1 = scalar_fd(f, x0, 1e-4);
+                let fd2 = scalar_fd2(f, x0, 1e-3);
+                assert!(
+                    (gradient[i] - fd1).abs() < 1e-4 * fd1.abs().max(1.0),
+                    "{residual:?} dir {i}: gradient={}, fd={fd1}",
+                    gradient[i]
+                );
+                assert!(
+                    (hessian[i][i] - fd2).abs() < 1e-2 * fd2.abs().max(1.0),
+                    "{residual:?} dir {i}: hessian={}, fd={fd2}",
+                    hessian[i][i]
+                );
+            }
         }
     }
 }

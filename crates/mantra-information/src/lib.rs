@@ -1,5 +1,13 @@
 //! Explicitly typed information operators.
 
+mod population_conditional_nll_closure;
+pub use population_conditional_nll_closure::{
+    population_conditional_nll_implicit_function_theorem_closure,
+    subject_implicit_eta_theta_sensitivity, subject_implicit_function_theorem_closure,
+    PopulationGradientDecomposition, PopulationGradientKind, PopulationGradientVector,
+    SubjectGradientContribution, SubjectImplicitFunctionTheoremClosure,
+};
+
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
     evaluate_subject, simulate_subject_with_sensitivities, solve_cholesky, PredictionRecordState,
@@ -19,6 +27,12 @@ pub enum InformationKind {
     SubjectScoreOuterProduct,
     OmegaExpectedInformationLogCholesky,
     ResidualExpectedInformationLogPositive,
+    /// Exact `conditional_nll`-only curvature via the implicit function theorem (issue #25,
+    /// Phase 1) — *not* a drop-in replacement for `PopulationObservedHessian`: it deliberately
+    /// excludes the Laplace log-determinant's `theta`-sensitivity (see
+    /// `population_conditional_nll_closure`'s module doc). Its `random_effect_treatment` states
+    /// this exclusion explicitly on every value this crate produces.
+    PopulationConditionalNllObservedHessian,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -76,7 +90,7 @@ fn fisher_weight(error: &ResidualError, prediction: f64) -> f64 {
     error.fisher_weight(prediction)
 }
 
-fn observation_model_name(error: &ResidualError) -> &'static str {
+pub(crate) fn observation_model_name(error: &ResidualError) -> &'static str {
     match error {
         ResidualError::Additive { .. } => "continuous_additive_normal",
         ResidualError::Proportional { .. } => "continuous_proportional_normal",
@@ -87,18 +101,18 @@ fn observation_model_name(error: &ResidualError) -> &'static str {
 
 /// Attempts a Cholesky factorization of a symmetric matrix and reports the outcome as an
 /// auditable status string rather than silently treating every operator as if it were SPD.
-fn factorization_status(values: &[Vec<f64>]) -> String {
+pub(crate) fn factorization_status(values: &[Vec<f64>]) -> String {
     match cholesky(values) {
         Ok(_) => "spd_cholesky".into(),
         Err(error) => format!("not_positive_definite: {error}"),
     }
 }
 
-fn zero_matrix(dimension: usize) -> Vec<Vec<f64>> {
+pub(crate) fn zero_matrix(dimension: usize) -> Vec<Vec<f64>> {
     vec![vec![0.0; dimension]; dimension]
 }
 
-fn add_matrix(target: &mut [Vec<f64>], contribution: &[Vec<f64>]) {
+pub(crate) fn add_matrix(target: &mut [Vec<f64>], contribution: &[Vec<f64>]) {
     for (target_row, contribution_row) in target.iter_mut().zip(contribution) {
         for (target_value, contribution_value) in target_row.iter_mut().zip(contribution_row) {
             *target_value += contribution_value;
@@ -339,7 +353,7 @@ pub fn conditional_gauss_newton(
 /// profiled objective is not separable into independent per-record terms in closed form).
 /// Every record is still enumerated and classified so no source record is silently dropped
 /// (AGENTS.md invariant 3); only its numeric contribution is left unattributed.
-fn subject_only_record_contributions(
+pub(crate) fn subject_only_record_contributions(
     subject: &SubjectEvents,
     dimension: usize,
     treatment: &'static str,
@@ -912,6 +926,16 @@ pub fn information_decomposition(
         InformationKind::ResidualExpectedInformationLogPositive => {
             expected_information_residual_log_positive_decomposition(model, population, step)
         }
+        InformationKind::PopulationConditionalNllObservedHessian => {
+            // Exact (no finite-difference step involved); `step` is accepted only to keep this
+            // dispatcher's uniform signature for `mantra-geometry`/`mantra-cli` callers.
+            Ok(
+                population_conditional_nll_implicit_function_theorem_closure(
+                    model, population, policy,
+                )?
+                .1,
+            )
+        }
     }
 }
 
@@ -957,6 +981,37 @@ mod tests {
         package.scientific_model.endpoints[0].likelihood = ObservationLikelihood::AdditiveNormal {
             sigma_add: SemanticId("SIGMA_ADD".into()),
         };
+        package.compile().unwrap()
+    }
+
+    /// Same route/eta-dimension trim as `iv_model`, but keeps the fixture's default
+    /// `CombinedNormal` (SIGMA_ADD + SIGMA_PROP) likelihood — a two-parameter residual block,
+    /// exercising the (residual, residual) and (residual, eta) cross blocks
+    /// `conditional_nll_joint_gradient_hessian`'s assembly builds, which `iv_model`'s
+    /// single-parameter `AdditiveNormal` override never touches.
+    fn iv_model_combined_residual() -> ExecutableModelPlan {
+        let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json");
+        let mut package = load_model_package(bytes).unwrap().package;
+        package
+            .scientific_model
+            .parameters
+            .retain(|parameter| parameter.id.0 != "Ka");
+        package
+            .scientific_model
+            .individual_parameters
+            .retain(|parameter| parameter.id.0 != "Ka_i");
+        package.scientific_model.random_effects[0].effects.pop();
+        package.scientific_model.random_effects[0].covariance.pop();
+        for row in &mut package.scientific_model.random_effects[0].covariance {
+            row.pop();
+        }
+        let StructuralComponent::OneCompartmentLinear {
+            administration,
+            absorption_rate,
+            ..
+        } = &mut package.scientific_model.components[0];
+        *administration = AdministrationRoute::IvBolus;
+        *absorption_rate = None;
         package.compile().unwrap()
     }
 
@@ -1335,5 +1390,201 @@ mod tests {
         assert_eq!(info.values.len(), 1); // single additive-normal residual scale
         assert!(info.values[0][0] > 0.0);
         assert_eq!(info.factorization_status, "spd_cholesky");
+    }
+
+    /// Rebuilds a model at `theta = [fixed_log; residual_log; omega_log_cholesky]`, the same
+    /// coordinate `population_conditional_nll_implicit_function_theorem_closure` uses — shared by
+    /// the implicit-function-theorem tests below so each one's FD oracle perturbs exactly the
+    /// coordinate the production code differentiates with respect to.
+    fn apply_theta(model: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
+        let p = model.fixed_parameter_ids.len();
+        let r = model.residual_parameter_ids().len();
+        let d = model.eta_dimension();
+        let (fixed_log, rest) = theta.split_at(p);
+        let (residual_log, omega_coordinates) = rest.split_at(r);
+        let updated = model
+            .with_fixed_log_coordinates(fixed_log)
+            .unwrap()
+            .with_residual_log_coordinates(residual_log)
+            .unwrap();
+        let omega = SpdPoint::from_coordinates(d, omega_coordinates)
+            .unwrap()
+            .matrix;
+        updated.with_omega(&omega).unwrap()
+    }
+
+    fn theta_coordinates(model: &ExecutableModelPlan) -> Vec<f64> {
+        let mut theta = model.fixed_log_coordinates();
+        theta.extend(model.residual_log_coordinates());
+        theta.extend(
+            SpdPoint::new(model.omega.clone())
+                .unwrap()
+                .coordinates()
+                .unwrap(),
+        );
+        theta
+    }
+
+    #[test]
+    fn subject_implicit_eta_theta_sensitivity_matches_finite_differences() {
+        let model = iv_model(0.4);
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        let subject = &population.subjects[0];
+
+        let (eta_hat, sensitivity) =
+            subject_implicit_eta_theta_sensitivity(&model, subject, &policy).unwrap();
+        let theta0 = theta_coordinates(&model);
+        assert_eq!(sensitivity.len(), eta_hat.len());
+        for row in &sensitivity {
+            assert_eq!(row.len(), theta0.len());
+        }
+
+        let h = 1e-4;
+        for c in 0..theta0.len() {
+            let mut plus = theta0.clone();
+            let mut minus = theta0.clone();
+            plus[c] += h;
+            minus[c] -= h;
+            let eta_plus = evaluate_subject(&apply_theta(&model, &plus), subject, &policy)
+                .unwrap()
+                .eta;
+            let eta_minus = evaluate_subject(&apply_theta(&model, &minus), subject, &policy)
+                .unwrap()
+                .eta;
+            for k in 0..eta_hat.len() {
+                let fd = (eta_plus[k] - eta_minus[k]) / (2.0 * h);
+                assert!(
+                    (sensitivity[k][c] - fd).abs() < 1e-3 * fd.abs().max(1.0),
+                    "k={k} c={c}: analytic={}, fd={fd}",
+                    sensitivity[k][c]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn population_conditional_nll_gradient_and_curvature_match_finite_difference_oracle() {
+        // Independent oracle: re-optimizes each subject's conditional mode at every perturbed
+        // theta and sums *only* `conditional_nll` (not `laplace_nll`, which is what
+        // `PopulationObservedHessian`'s own FD oracle sums) — the same re-optimization idiom as
+        // `subject_laplace_hessian`, restricted to the term this module actually closes exactly.
+        let model = iv_model(0.4);
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+
+        let (gradient_decomposition, hessian_decomposition) =
+            population_conditional_nll_implicit_function_theorem_closure(
+                &model,
+                &population,
+                &policy,
+            )
+            .unwrap();
+        assert_eq!(
+            hessian_decomposition.information.kind,
+            InformationKind::PopulationConditionalNllObservedHessian
+        );
+        assert!(hessian_decomposition
+            .information
+            .random_effect_treatment
+            .contains("excludes the Laplace log-determinant"));
+
+        let theta0 = theta_coordinates(&model);
+        let population_conditional_nll = |plan: &ExecutableModelPlan| -> f64 {
+            population
+                .subjects
+                .iter()
+                .map(|subject| {
+                    evaluate_subject(plan, subject, &policy)
+                        .unwrap()
+                        .conditional_nll
+                })
+                .sum()
+        };
+
+        let h = 1e-4;
+        let center = population_conditional_nll(&model);
+        for c in 0..theta0.len() {
+            let mut plus = theta0.clone();
+            let mut minus = theta0.clone();
+            plus[c] += h;
+            minus[c] -= h;
+            let value_plus = population_conditional_nll(&apply_theta(&model, &plus));
+            let value_minus = population_conditional_nll(&apply_theta(&model, &minus));
+            let fd_gradient = (value_plus - value_minus) / (2.0 * h);
+            let analytic_gradient = gradient_decomposition.gradient.values[c];
+            assert!(
+                (analytic_gradient - fd_gradient).abs() < 5e-3 * fd_gradient.abs().max(1.0),
+                "gradient c={c}: analytic={analytic_gradient}, fd={fd_gradient}"
+            );
+            let fd_curvature = (value_plus - 2.0 * center + value_minus) / (h * h);
+            let analytic_curvature = hessian_decomposition.information.values[c][c];
+            assert!(
+                (analytic_curvature - fd_curvature).abs() < 1e-1 * fd_curvature.abs().max(1.0),
+                "curvature diag c={c}: analytic={analytic_curvature}, fd={fd_curvature}"
+            );
+        }
+
+        let n = theta0.len();
+        for i in 0..n {
+            for j in 0..n {
+                assert!(
+                    (hessian_decomposition.information.values[i][j]
+                        - hessian_decomposition.information.values[j][i])
+                        .abs()
+                        < 1e-8,
+                    "hessian not symmetric at [{i}][{j}]"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn population_conditional_nll_gradient_matches_finite_differences_with_two_residual_parameters()
+    {
+        // Same FD-oracle check as
+        // `population_conditional_nll_gradient_and_curvature_match_finite_difference_oracle`, but
+        // against `iv_model_combined_residual` (r=2) so the (residual, residual) and
+        // (residual, eta) cross blocks are genuinely exercised, not just a single-parameter
+        // residual block.
+        let model = iv_model_combined_residual();
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        assert_eq!(model.residual_parameter_ids().len(), 2);
+
+        let (gradient_decomposition, _) =
+            population_conditional_nll_implicit_function_theorem_closure(
+                &model,
+                &population,
+                &policy,
+            )
+            .unwrap();
+        let theta0 = theta_coordinates(&model);
+        let population_conditional_nll = |plan: &ExecutableModelPlan| -> f64 {
+            population
+                .subjects
+                .iter()
+                .map(|subject| {
+                    evaluate_subject(plan, subject, &policy)
+                        .unwrap()
+                        .conditional_nll
+                })
+                .sum()
+        };
+        let h = 1e-4;
+        for c in 0..theta0.len() {
+            let mut plus = theta0.clone();
+            let mut minus = theta0.clone();
+            plus[c] += h;
+            minus[c] -= h;
+            let fd = (population_conditional_nll(&apply_theta(&model, &plus))
+                - population_conditional_nll(&apply_theta(&model, &minus)))
+                / (2.0 * h);
+            let analytic = gradient_decomposition.gradient.values[c];
+            assert!(
+                (analytic - fd).abs() < 5e-3 * fd.abs().max(1.0),
+                "c={c}: analytic={analytic}, fd={fd}"
+            );
+        }
     }
 }
