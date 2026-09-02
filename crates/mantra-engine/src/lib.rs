@@ -1,4 +1,12 @@
-//! Analytical one-compartment execution and the transparent population objective.
+pub mod rng;
+pub mod simulate;
+
+pub use rng::{derive_stream_seed, KeyedRng};
+pub use simulate::{
+    sample_eta, sample_observation_noise, simulate_population_stochastic,
+    simulate_subject_stochastic, SimulatedRecord, SimulationConfig, SimulationProvenance,
+    SimulationReport, SIMULATION_REPORT_SCHEMA,
+};
 
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_model::{
@@ -6,10 +14,12 @@ use mantra_model::{
     RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SubjectId};
+use rayon::prelude::*;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::f64::consts::PI;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PredictionRecordState {
     Observed,
@@ -714,28 +724,41 @@ pub fn evaluate_population(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
 ) -> Result<PopulationEvaluation> {
-    let mut subjects = Vec::with_capacity(population.subjects.len());
-    let mut objective = 0.0;
-    let mut failed = 0;
     let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
     ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
-    for subject in ordered_subjects {
-        match evaluate_subject(model, subject, policy) {
-            Ok(value) => {
-                objective += value.laplace_nll;
-                if !value.converged {
-                    failed += 1;
-                }
-                subjects.push(value);
-            }
-            Err(error) => {
-                return Err(MantraError::Numerical(format!(
-                    "subject {} failed: {error}",
-                    subject.subject.0
-                )))
-            }
+
+    let evaluate_all = || -> Result<Vec<SubjectEvaluation>> {
+        ordered_subjects
+            .par_iter()
+            .map(|subject| {
+                evaluate_subject(model, subject, policy).map_err(|error| {
+                    MantraError::Numerical(format!("subject {} failed: {error}", subject.subject.0))
+                })
+            })
+            .collect()
+    };
+
+    let subjects = if let Some(threads) = policy.num_threads {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .map_err(|e| {
+                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+            })?;
+        pool.install(evaluate_all)?
+    } else {
+        evaluate_all()?
+    };
+
+    let mut objective = 0.0;
+    let mut failed = 0;
+    for value in &subjects {
+        objective += value.laplace_nll;
+        if !value.converged {
+            failed += 1;
         }
     }
+
     Ok(PopulationEvaluation {
         objective_name: "LaplaceContinuous".into(),
         objective,
@@ -1199,5 +1222,56 @@ mod tests {
             damped.laplace_nll,
             fisher.laplace_nll
         );
+    }
+
+    #[test]
+    fn evaluate_population_is_bitwise_identical_across_thread_counts() {
+        let mut records = Vec::new();
+        for id in 1..=8 {
+            let s = format!("ID{id:03}");
+            records.push(record_for_subject(
+                &s,
+                (id - 1) * 3,
+                0.0,
+                None,
+                EventKind::BolusDose { amount: 100.0 },
+            ));
+            records.push(record_for_subject(
+                &s,
+                (id - 1) * 3 + 1,
+                1.0,
+                None,
+                EventKind::Observation {
+                    value: 4.5 + id as f64 * 0.1,
+                },
+            ));
+            records.push(record_for_subject(
+                &s,
+                (id - 1) * 3 + 2,
+                4.0,
+                None,
+                EventKind::Observation {
+                    value: 1.5 + id as f64 * 0.05,
+                },
+            ));
+        }
+        let population = compile_events(&records).unwrap();
+        let plan = model(AdministrationRoute::IvBolus);
+
+        let policy_1 = RuntimePolicy {
+            num_threads: Some(1),
+            ..RuntimePolicy::default()
+        };
+        let policy_4 = RuntimePolicy {
+            num_threads: Some(4),
+            ..RuntimePolicy::default()
+        };
+
+        let eval_1 = evaluate_population(&plan, &population, &policy_1).unwrap();
+        let eval_4 = evaluate_population(&plan, &population, &policy_4).unwrap();
+
+        assert_eq!(eval_1.objective, eval_4.objective);
+        assert_eq!(eval_1.subjects, eval_4.subjects);
+        assert_eq!(eval_1.failed_subjects, eval_4.failed_subjects);
     }
 }

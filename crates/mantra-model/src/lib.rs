@@ -1188,6 +1188,8 @@ pub struct RuntimePolicy {
     pub finite_difference_step: f64,
     #[serde(default)]
     pub eta_optimizer: EtaOptimizerMode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub num_threads: Option<usize>,
 }
 
 impl Default for RuntimePolicy {
@@ -1205,6 +1207,7 @@ impl Default for RuntimePolicy {
             eta_max_iterations: 200,
             finite_difference_step: 1e-4,
             eta_optimizer: EtaOptimizerMode::DampedNewton,
+            num_threads: None,
         }
     }
 }

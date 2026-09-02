@@ -1,0 +1,151 @@
+{
+  "$defs": {
+    "PredictionRecordState": {
+      "enum": [
+        "observed",
+        "censored",
+        "missing",
+        "excluded"
+      ],
+      "type": "string"
+    },
+    "SimulatedRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "eta": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "lloq": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "prediction": {
+          "format": "double",
+          "type": "number"
+        },
+        "record_state": {
+          "$ref": "#/$defs/PredictionRecordState"
+        },
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "simulated_observation": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "replicate",
+        "subject",
+        "time",
+        "source_row",
+        "prediction",
+        "record_state",
+        "eta"
+      ],
+      "type": "object"
+    },
+    "SimulationProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "deterministic": {
+          "type": "boolean"
+        },
+        "replicates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rng_algorithm": {
+          "type": "string"
+        },
+        "scheduler": {
+          "type": "string"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "threads": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "with_random_effects": {
+          "type": "boolean"
+        },
+        "with_residual_noise": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "rng_algorithm",
+        "seed",
+        "replicates",
+        "with_random_effects",
+        "with_residual_noise",
+        "deterministic",
+        "scheduler",
+        "threads"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.simulation-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "model_hash": {
+      "type": "string"
+    },
+    "model_id": {
+      "type": "string"
+    },
+    "provenance": {
+      "$ref": "#/$defs/SimulationProvenance"
+    },
+    "records": {
+      "items": {
+        "$ref": "#/$defs/SimulatedRecord"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.simulation-report/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version",
+    "model_id",
+    "model_hash",
+    "provenance",
+    "records"
+  ],
+  "title": "MANTRA simulation report with keyed RNG provenance",
+  "type": "object"
+}

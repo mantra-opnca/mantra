@@ -1,0 +1,514 @@
+//! Stochastic population and residual simulation with keyed RNG streams and explicit provenance.
+
+use crate::rng::KeyedRng;
+use crate::{simulate_subject, PredictionRecordState};
+use mantra_data::{SegmentedPopulation, SubjectEvents};
+use mantra_model::{cholesky, ExecutableModelPlan, ResidualError, RuntimePolicy};
+use mantra_types::{MantraError, Result, SemanticId, SubjectId};
+use rayon::prelude::*;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+pub const SIMULATION_REPORT_SCHEMA: &str = "mantra.simulation-report/v1alpha1";
+
+fn default_replicates() -> usize {
+    1
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SimulationConfig {
+    pub seed: u64,
+    #[serde(default = "default_replicates")]
+    pub replicates: usize,
+    #[serde(default = "default_true")]
+    pub with_random_effects: bool,
+    #[serde(default = "default_true")]
+    pub with_residual_noise: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_id: Option<String>,
+}
+
+impl Default for SimulationConfig {
+    fn default() -> Self {
+        Self {
+            seed: 20260901,
+            replicates: 1,
+            with_random_effects: true,
+            with_residual_noise: true,
+            run_id: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SimulatedRecord {
+    pub replicate: usize,
+    pub subject: SubjectId,
+    pub time: f64,
+    pub source_row: usize,
+    pub prediction: f64,
+    pub simulated_observation: Option<f64>,
+    pub record_state: PredictionRecordState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lloq: Option<f64>,
+    pub eta: Vec<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SimulationProvenance {
+    pub rng_algorithm: String,
+    pub seed: u64,
+    pub replicates: usize,
+    pub with_random_effects: bool,
+    pub with_residual_noise: bool,
+    pub deterministic: bool,
+    pub scheduler: String,
+    pub threads: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SimulationReport {
+    pub schema_version: String,
+    pub model_id: SemanticId,
+    pub model_hash: String,
+    pub provenance: SimulationProvenance,
+    pub records: Vec<SimulatedRecord>,
+}
+
+/// Samples $\eta \sim \mathcal{N}(0, \Omega)$ using the lower Cholesky factor $L$: $\eta = L z$.
+pub fn sample_eta(omega_lower: &[Vec<f64>], rng: &mut KeyedRng) -> Vec<f64> {
+    let q = omega_lower.len();
+    let z = rng.sample_standard_normal_vector(q);
+    let mut eta = vec![0.0; q];
+    for i in 0..q {
+        eta[i] = (0..=i).map(|j| omega_lower[i][j] * z[j]).sum();
+    }
+    eta
+}
+
+/// Samples observation noise for a given prediction according to the declared error model.
+pub fn sample_observation_noise(
+    residual: &ResidualError,
+    prediction: f64,
+    rng: &mut KeyedRng,
+) -> Result<f64> {
+    match residual {
+        ResidualError::Additive { sigma_add } => {
+            let z = rng.sample_standard_normal();
+            Ok(prediction + sigma_add * z)
+        }
+        ResidualError::Proportional { sigma_prop } => {
+            let z = rng.sample_standard_normal();
+            Ok(prediction * (1.0 + sigma_prop * z))
+        }
+        ResidualError::Combined {
+            sigma_add,
+            sigma_prop,
+        } => {
+            let z_prop = rng.sample_standard_normal();
+            let z_add = rng.sample_standard_normal();
+            Ok(prediction * (1.0 + sigma_prop * z_prop) + sigma_add * z_add)
+        }
+        ResidualError::LogNormal { sigma_log } => {
+            if prediction <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "lognormal residual error requires strictly positive prediction".into(),
+                ));
+            }
+            let z = rng.sample_standard_normal();
+            Ok((prediction.ln() + sigma_log * z).exp())
+        }
+    }
+}
+
+/// Simulates a single subject for a single replicate under the specified simulation config.
+pub fn simulate_subject_stochastic(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    replicate: usize,
+    config: &SimulationConfig,
+) -> Result<Vec<SimulatedRecord>> {
+    let eta = if config.with_random_effects && model.eta_dimension() > 0 {
+        let mut eta_rng = KeyedRng::new(
+            config.seed,
+            config.run_id.as_deref(),
+            replicate,
+            &subject.subject.0,
+            "random_effects",
+        );
+        let lower = cholesky(&model.omega)?;
+        sample_eta(&lower, &mut eta_rng)
+    } else {
+        vec![0.0; model.eta_dimension()]
+    };
+
+    let predictions = simulate_subject(model, subject, &eta)?;
+    let mut residual_rng = if config.with_residual_noise {
+        Some(KeyedRng::new(
+            config.seed,
+            config.run_id.as_deref(),
+            replicate,
+            &subject.subject.0,
+            "residual_error",
+        ))
+    } else {
+        None
+    };
+
+    let mut records = Vec::with_capacity(predictions.len());
+    for pred in predictions {
+        let (simulated_observation, record_state) = match pred.record_state {
+            PredictionRecordState::Observed | PredictionRecordState::Censored => {
+                if let Some(rng) = residual_rng.as_mut() {
+                    let noisy = sample_observation_noise(&model.residual, pred.prediction, rng)?;
+                    if let Some(lloq) = pred.lloq {
+                        if noisy < lloq {
+                            (Some(noisy), PredictionRecordState::Censored)
+                        } else {
+                            (Some(noisy), PredictionRecordState::Observed)
+                        }
+                    } else {
+                        (Some(noisy), PredictionRecordState::Observed)
+                    }
+                } else {
+                    (Some(pred.prediction), pred.record_state)
+                }
+            }
+            PredictionRecordState::Missing => (None, PredictionRecordState::Missing),
+            PredictionRecordState::Excluded => (None, PredictionRecordState::Excluded),
+        };
+
+        records.push(SimulatedRecord {
+            replicate,
+            subject: subject.subject.clone(),
+            time: pred.time,
+            source_row: pred.source_row,
+            prediction: pred.prediction,
+            simulated_observation,
+            record_state,
+            lloq: pred.lloq,
+            eta: eta.clone(),
+        });
+    }
+
+    Ok(records)
+}
+
+/// Executes stochastic population simulation across all replicates and subjects with
+/// deterministic parallel Rayon scheduling and canonical reduction ordering.
+pub fn simulate_population_stochastic(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    config: &SimulationConfig,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+) -> Result<SimulationReport> {
+    let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
+    ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
+
+    let num_replicates = config.replicates.max(1);
+    let mut tasks = Vec::with_capacity(num_replicates * ordered_subjects.len());
+    for replicate in 0..num_replicates {
+        for (subj_idx, subject) in ordered_subjects.iter().enumerate() {
+            tasks.push((replicate, subj_idx, *subject));
+        }
+    }
+
+    let execute_simulation = || -> Result<Vec<Vec<SimulatedRecord>>> {
+        tasks
+            .par_iter()
+            .map(|(replicate, _subj_idx, subject)| {
+                simulate_subject_stochastic(model, subject, *replicate, config)
+            })
+            .collect()
+    };
+
+    let results = if let Some(threads) = policy.num_threads {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .map_err(|e| {
+                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+            })?;
+        pool.install(execute_simulation)?
+    } else {
+        execute_simulation()?
+    };
+
+    let threads = policy
+        .num_threads
+        .unwrap_or_else(rayon::current_num_threads);
+    let mut all_records = Vec::with_capacity(results.iter().map(|r| r.len()).sum());
+    for record_group in results {
+        all_records.extend(record_group);
+    }
+
+    Ok(SimulationReport {
+        schema_version: SIMULATION_REPORT_SCHEMA.into(),
+        model_id: model.model.id.clone(),
+        model_hash: model_hash.into(),
+        provenance: SimulationProvenance {
+            rng_algorithm: "ChaCha8".into(),
+            seed: config.seed,
+            replicates: num_replicates,
+            with_random_effects: config.with_random_effects,
+            with_residual_noise: config.with_residual_noise,
+            deterministic: policy.deterministic,
+            scheduler: "rayon_canonical_reduction".into(),
+            threads,
+        },
+        records: all_records,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_data::{compile_events, EventKind, EventRecord};
+    use mantra_model::{
+        AdministrationRoute, Endpoint, IndividualParameter, ObservationLikelihood, ParameterDomain,
+        ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock, ScientificModel,
+        StructuralComponent,
+    };
+    use mantra_types::Unit;
+
+    fn test_model() -> ExecutableModelPlan {
+        let model = ScientificModel {
+            id: SemanticId("one_cpt".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 10.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 50.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("sigma_add".into()),
+                    value: 0.5,
+                    unit: Unit::new("mg/L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("omega".into()),
+                effects: vec![SemanticId("eta_CL".into()), SemanticId("eta_V".into())],
+                covariance: vec![vec![0.09, 0.0], vec![0.0, 0.16]],
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_ind".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: mantra_model::Expression::Multiply {
+                        args: vec![
+                            mantra_model::Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            mantra_model::Expression::Exp {
+                                arg: Box::new(mantra_model::Expression::RandomEffect {
+                                    id: SemanticId("eta_CL".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_ind".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: mantra_model::Expression::Multiply {
+                        args: vec![
+                            mantra_model::Expression::Fixed {
+                                id: SemanticId("V".into()),
+                            },
+                            mantra_model::Expression::Exp {
+                                arg: Box::new(mantra_model::Expression::RandomEffect {
+                                    id: SemanticId("eta_V".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: SemanticId("central".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_ind".into()),
+                volume: SemanticId("V_ind".into()),
+                absorption_rate: None,
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("cp".into()),
+                component: SemanticId("central".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("sigma_add".into()),
+                },
+            }],
+        };
+        let package = mantra_model::ModelPackage {
+            schema_version: mantra_model::MODEL_PACKAGE_SCHEMA.into(),
+            capability_requirements: vec![],
+            scientific_model: model,
+            data_bindings: vec![],
+            extensions: std::collections::BTreeMap::new(),
+        };
+        package.compile().unwrap()
+    }
+
+    fn test_population() -> SegmentedPopulation {
+        let records = vec![
+            EventRecord {
+                subject: SubjectId("ID001".into()),
+                time: 0.0,
+                order: None,
+                source_row: 0,
+                event: EventKind::BolusDose { amount: 100.0 },
+            },
+            EventRecord {
+                subject: SubjectId("ID001".into()),
+                time: 1.0,
+                order: None,
+                source_row: 1,
+                event: EventKind::Observation { value: 1.5 },
+            },
+            EventRecord {
+                subject: SubjectId("ID001".into()),
+                time: 2.0,
+                order: None,
+                source_row: 2,
+                event: EventKind::Observation { value: 1.2 },
+            },
+            EventRecord {
+                subject: SubjectId("ID002".into()),
+                time: 0.0,
+                order: None,
+                source_row: 3,
+                event: EventKind::BolusDose { amount: 100.0 },
+            },
+            EventRecord {
+                subject: SubjectId("ID002".into()),
+                time: 1.0,
+                order: None,
+                source_row: 4,
+                event: EventKind::Observation { value: 1.6 },
+            },
+        ];
+        compile_events(&records).unwrap()
+    }
+
+    #[test]
+    fn stochastic_simulation_recovers_moments() {
+        let omega = vec![vec![0.09, 0.03], vec![0.03, 0.16]];
+        let lower = cholesky(&omega).unwrap();
+        let mut rng = KeyedRng::new(42, None, 0, "test", "eta");
+        let n = 30_000;
+        let mut sum = [0.0, 0.0];
+        let mut cov = [[0.0, 0.0], [0.0, 0.0]];
+        for _ in 0..n {
+            let eta = sample_eta(&lower, &mut rng);
+            sum[0] += eta[0];
+            sum[1] += eta[1];
+            cov[0][0] += eta[0] * eta[0];
+            cov[0][1] += eta[0] * eta[1];
+            cov[1][0] += eta[1] * eta[0];
+            cov[1][1] += eta[1] * eta[1];
+        }
+        let mean = [sum[0] / n as f64, sum[1] / n as f64];
+        let s00 = cov[0][0] / n as f64 - mean[0] * mean[0];
+        let s01 = cov[0][1] / n as f64 - mean[0] * mean[1];
+        let s11 = cov[1][1] / n as f64 - mean[1] * mean[1];
+
+        assert!(mean[0].abs() < 0.015);
+        assert!(mean[1].abs() < 0.015);
+        assert!((s00 - 0.09).abs() < 0.015);
+        assert!((s01 - 0.03).abs() < 0.015);
+        assert!((s11 - 0.16).abs() < 0.015);
+    }
+
+    #[test]
+    fn subject_stream_isolation_holds() {
+        let plan = test_model();
+        let pop = test_population();
+        let config = SimulationConfig {
+            seed: 999,
+            replicates: 2,
+            with_random_effects: true,
+            with_residual_noise: true,
+            run_id: None,
+        };
+        let policy = RuntimePolicy::default();
+
+        let report_full =
+            simulate_population_stochastic(&plan, &pop, &config, &policy, "test_hash").unwrap();
+
+        // Simulate only subject ID002 directly
+        let id002_subj = pop
+            .subjects
+            .iter()
+            .find(|s| s.subject.0 == "ID002")
+            .unwrap();
+        let direct_rep0 = simulate_subject_stochastic(&plan, id002_subj, 0, &config).unwrap();
+        let direct_rep1 = simulate_subject_stochastic(&plan, id002_subj, 1, &config).unwrap();
+
+        let full_id002_rep0: Vec<_> = report_full
+            .records
+            .iter()
+            .filter(|r| r.subject.0 == "ID002" && r.replicate == 0)
+            .cloned()
+            .collect();
+        let full_id002_rep1: Vec<_> = report_full
+            .records
+            .iter()
+            .filter(|r| r.subject.0 == "ID002" && r.replicate == 1)
+            .cloned()
+            .collect();
+
+        assert_eq!(direct_rep0, full_id002_rep0);
+        assert_eq!(direct_rep1, full_id002_rep1);
+    }
+
+    #[test]
+    fn parallel_simulation_is_bitwise_identical_across_thread_counts() {
+        let plan = test_model();
+        let pop = test_population();
+        let config = SimulationConfig {
+            seed: 777,
+            replicates: 5,
+            with_random_effects: true,
+            with_residual_noise: true,
+            run_id: None,
+        };
+
+        let policy_1 = RuntimePolicy {
+            num_threads: Some(1),
+            ..RuntimePolicy::default()
+        };
+        let policy_4 = RuntimePolicy {
+            num_threads: Some(4),
+            ..RuntimePolicy::default()
+        };
+
+        let report_1 =
+            simulate_population_stochastic(&plan, &pop, &config, &policy_1, "hash").unwrap();
+        let report_4 =
+            simulate_population_stochastic(&plan, &pop, &config, &policy_4, "hash").unwrap();
+
+        assert_eq!(report_1.records, report_4.records);
+    }
+}

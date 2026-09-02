@@ -42,6 +42,18 @@ enum Command {
     Simulate {
         model: PathBuf,
         events: PathBuf,
+        #[arg(long, default_value_t = 1)]
+        replicates: usize,
+        #[arg(long)]
+        seed: Option<u64>,
+        #[arg(long)]
+        with_variability: bool,
+        #[arg(long)]
+        no_random_effects: bool,
+        #[arg(long)]
+        no_residual_noise: bool,
+        #[arg(long)]
+        threads: Option<usize>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -203,6 +215,13 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
                 "MANTRA declared information geometry report",
             )?,
         ),
+        (
+            "simulation-report.schema.json",
+            contract_schema::<engine::SimulationReport>(
+                engine::SIMULATION_REPORT_SCHEMA,
+                "MANTRA simulation report with keyed RNG provenance",
+            )?,
+        ),
     ])
 }
 
@@ -248,7 +267,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 6] = [
+        let cases: [(&str, &[&str]); 7] = [
             (
                 "model-package.schema.json",
                 &[
@@ -289,6 +308,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/geometry/reports/oral_geometry_report.population_observed_hessian.json",
                     "validation/geometry/reports/oral_geometry_report.subject_score_outer_product.json",
                 ],
+            ),
+            (
+                "simulation-report.schema.json",
+                &["validation/simulation/reports/oral_simulation_replicates.json"],
             ),
         ];
         for (schema_name, paths) in cases {
@@ -368,18 +391,48 @@ fn main() -> Result<()> {
         Command::Simulate {
             model: source,
             events,
+            replicates,
+            seed,
+            with_variability,
+            no_random_effects,
+            no_residual_noise,
+            threads,
             output,
         } => {
             let (package, population) = load(&source, &events)?;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
-            let mut rows = Vec::new();
-            for subject in &population.subjects {
-                rows.extend(
-                    engine::simulate_subject(&plan, subject, &vec![0.0; plan.eta_dimension()])
-                        .map_err(anyhow::Error::msg)?,
-                );
+            let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+            if with_variability || seed.is_some() || replicates > 1 {
+                let config = engine::SimulationConfig {
+                    seed: seed.unwrap_or(20260901),
+                    replicates,
+                    with_random_effects: !no_random_effects,
+                    with_residual_noise: !no_residual_noise,
+                    run_id: None,
+                };
+                let policy = model::RuntimePolicy {
+                    num_threads: threads,
+                    ..model::RuntimePolicy::default()
+                };
+                let report = engine::simulate_population_stochastic(
+                    &plan,
+                    &population,
+                    &config,
+                    &policy,
+                    &model_hash,
+                )
+                .map_err(anyhow::Error::msg)?;
+                write_json(&report, output.as_deref())?;
+            } else {
+                let mut rows = Vec::new();
+                for subject in &population.subjects {
+                    rows.extend(
+                        engine::simulate_subject(&plan, subject, &vec![0.0; plan.eta_dimension()])
+                            .map_err(anyhow::Error::msg)?,
+                    );
+                }
+                write_json(&rows, output.as_deref())?;
             }
-            write_json(&rows, output.as_deref())?;
         }
         Command::EvaluatePopulation {
             model: source,
@@ -559,5 +612,34 @@ mod tests {
         assert!(!validator.is_valid(&json!({
             "schema_version": geometry::GEOMETRY_REQUEST_SCHEMA
         })));
+    }
+
+    #[test]
+    fn simulation_report_schema_rejects_missing_and_unknown_fields() {
+        let schema = schema("simulation-report.schema.json");
+        let validator = jsonschema::draft202012::new(&schema).unwrap();
+        assert!(!validator.is_valid(&json!({
+            "schema_version": engine::SIMULATION_REPORT_SCHEMA
+        })));
+        let valid = json!({
+            "schema_version": engine::SIMULATION_REPORT_SCHEMA,
+            "model_id": "test_model",
+            "model_hash": "abcd1234",
+            "provenance": {
+                "rng_algorithm": "ChaCha8",
+                "seed": 42,
+                "replicates": 1,
+                "with_random_effects": true,
+                "with_residual_noise": true,
+                "deterministic": true,
+                "scheduler": "rayon_canonical_reduction",
+                "threads": 4
+            },
+            "records": []
+        });
+        assert!(validator.is_valid(&valid));
+        let mut unknown = valid.clone();
+        unknown["unexpected"] = json!(true);
+        assert!(!validator.is_valid(&unknown));
     }
 }

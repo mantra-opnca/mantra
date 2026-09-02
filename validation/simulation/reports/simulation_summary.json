@@ -1,0 +1,55 @@
+{
+  "schema_version": "mantra.simulation-summary/v1alpha1",
+  "replicates": 10,
+  "unique_subject_replicates": 20,
+  "seed": 20260901,
+  "rng_algorithm": "ChaCha8",
+  "theoretical_omega": [
+    [
+      0.09,
+      0.01,
+      0.0
+    ],
+    [
+      0.01,
+      0.09,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.16
+    ]
+  ],
+  "empirical_omega": [
+    [
+      0.10819390507355994,
+      0.04844131546662651,
+      0.02518596961880493
+    ],
+    [
+      0.04844131546662651,
+      0.12211654492052508,
+      0.014177198696297875
+    ],
+    [
+      0.02518596961880493,
+      0.014177198696297875,
+      0.17840557449644773
+    ]
+  ],
+  "theoretical_mean_eta": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "empirical_mean_eta": [
+    -0.04544491375833531,
+    -0.09312505591514378,
+    -0.03978130731157566
+  ],
+  "standardized_residual_count": 110,
+  "standardized_residual_mean": 0.0019639342999279875,
+  "standardized_residual_variance": 1.0678931887955445,
+  "moments_recovered": true
+}

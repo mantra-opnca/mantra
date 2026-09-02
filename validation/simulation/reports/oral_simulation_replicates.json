@@ -1,0 +1,1707 @@
+{
+  "schema_version": "mantra.simulation-report/v1alpha1",
+  "model_id": "oral-one-compartment",
+  "model_hash": "2d670d829da9d7bbe879086d1409308d9c431a676c9ba4e84365fe8e255cccb5",
+  "provenance": {
+    "rng_algorithm": "ChaCha8",
+    "seed": 20260901,
+    "replicates": 10,
+    "with_random_effects": true,
+    "with_residual_noise": true,
+    "deterministic": true,
+    "scheduler": "rayon_canonical_reduction",
+    "threads": 14
+  },
+  "records": [
+    {
+      "replicate": 0,
+      "subject": "subject-1",
+      "time": 0.5,
+      "source_row": 1,
+      "prediction": 3.955801817431777,
+      "simulated_observation": 3.384004215150858,
+      "record_state": "observed",
+      "eta": [
+        -0.16024468780372972,
+        -0.5059070520045799,
+        0.1898545202181913
+      ]
+    },
+    {
+      "replicate": 0,
+      "subject": "subject-1",
+      "time": 1.0,
+      "source_row": 2,
+      "prediction": 5.34960780877238,
+      "simulated_observation": 5.907932149540172,
+      "record_state": "observed",
+      "eta": [
+        -0.16024468780372972,
+        -0.5059070520045799,
+        0.1898545202181913
+      ]
+    },
+    {
+      "replicate": 0,
+      "subject": "subject-1",
+      "time": 2.0,
+      "source_row": 3,
+      "prediction": 5.286452869492696,
+      "simulated_observation": 4.192523098892336,
+      "record_state": "observed",
+      "eta": [
+        -0.16024468780372972,
+        -0.5059070520045799,
+        0.1898545202181913
+      ]
+    },
+    {
+      "replicate": 0,
+      "subject": "subject-1",
+      "time": 4.0,
+      "source_row": 4,
+      "prediction": 3.2944590819348134,
+      "simulated_observation": 3.2470270383321287,
+      "record_state": "observed",
+      "eta": [
+        -0.16024468780372972,
+        -0.5059070520045799,
+        0.1898545202181913
+      ]
+    },
+    {
+      "replicate": 0,
+      "subject": "subject-1",
+      "time": 8.0,
+      "source_row": 5,
+      "prediction": 1.0737964356323086,
+      "simulated_observation": 1.2278464248588712,
+      "record_state": "observed",
+      "eta": [
+        -0.16024468780372972,
+        -0.5059070520045799,
+        0.1898545202181913
+      ]
+    },
+    {
+      "replicate": 0,
+      "subject": "subject-1",
+      "time": 24.0,
+      "source_row": 6,
+      "prediction": 0.011677704899602966,
+      "simulated_observation": 0.05725375264579418,
+      "record_state": "censored",
+      "lloq": 0.1,
+      "eta": [
+        -0.16024468780372972,
+        -0.5059070520045799,
+        0.1898545202181913
+      ]
+    },
+    {
+      "replicate": 0,
+      "subject": "subject-2",
+      "time": 0.5,
+      "source_row": 8,
+      "prediction": 3.740617015185234,
+      "simulated_observation": 3.872902905133191,
+      "record_state": "observed",
+      "eta": [
+        -0.04456223708043266,
+        -0.42163285980056636,
+        0.23615766429685162
+      ]
+    },
+    {
+      "replicate": 0,
+      "subject": "subject-2",
+      "time": 1.0,
+      "source_row": 9,
+      "prediction": 4.982795472609377,
+      "simulated_observation": 4.732451505602181,
+      "record_state": "observed",
+      "eta": [
+        -0.04456223708043266,
+        -0.42163285980056636,
+        0.23615766429685162
+      ]
+    },
+    {
+      "replicate": 0,
+      "subject": "subject-2",
+      "time": 2.0,
+      "source_row": 10,
+      "prediction": 4.812657621159544,
+      "simulated_observation": 4.360345322223636,
+      "record_state": "observed",
+      "eta": [
+        -0.04456223708043266,
+        -0.42163285980056636,
+        0.23615766429685162
+      ]
+    },
+    {
+      "replicate": 0,
+      "subject": "subject-2",
+      "time": 4.0,
+      "source_row": 11,
+      "prediction": 2.9163571179550782,
+      "simulated_observation": 3.285646778221919,
+      "record_state": "observed",
+      "eta": [
+        -0.04456223708043266,
+        -0.42163285980056636,
+        0.23615766429685162
+      ]
+    },
+    {
+      "replicate": 0,
+      "subject": "subject-2",
+      "time": 8.0,
+      "source_row": 12,
+      "prediction": 0.9150824540923882,
+      "simulated_observation": 0.9330012546456203,
+      "record_state": "observed",
+      "eta": [
+        -0.04456223708043266,
+        -0.42163285980056636,
+        0.23615766429685162
+      ]
+    },
+    {
+      "replicate": 0,
+      "subject": "subject-2",
+      "time": 24.0,
+      "source_row": 13,
+      "prediction": 0.008614484366568045,
+      "simulated_observation": null,
+      "record_state": "missing",
+      "eta": [
+        -0.04456223708043266,
+        -0.42163285980056636,
+        0.23615766429685162
+      ]
+    },
+    {
+      "replicate": 1,
+      "subject": "subject-1",
+      "time": 0.5,
+      "source_row": 1,
+      "prediction": 3.9286959194118096,
+      "simulated_observation": 4.078094394012371,
+      "record_state": "observed",
+      "eta": [
+        0.2260300808304539,
+        -0.6340340143258412,
+        0.06811628791665804
+      ]
+    },
+    {
+      "replicate": 1,
+      "subject": "subject-1",
+      "time": 1.0,
+      "source_row": 2,
+      "prediction": 5.168605700698238,
+      "simulated_observation": 4.719195073377255,
+      "record_state": "observed",
+      "eta": [
+        0.2260300808304539,
+        -0.6340340143258412,
+        0.06811628791665804
+      ]
+    },
+    {
+      "replicate": 1,
+      "subject": "subject-1",
+      "time": 2.0,
+      "source_row": 3,
+      "prediction": 4.652288417681627,
+      "simulated_observation": 4.414266005146755,
+      "record_state": "observed",
+      "eta": [
+        0.2260300808304539,
+        -0.6340340143258412,
+        0.06811628791665804
+      ]
+    },
+    {
+      "replicate": 1,
+      "subject": "subject-1",
+      "time": 4.0,
+      "source_row": 4,
+      "prediction": 2.1640212551595743,
+      "simulated_observation": 2.4111684463899765,
+      "record_state": "observed",
+      "eta": [
+        0.2260300808304539,
+        -0.6340340143258412,
+        0.06811628791665804
+      ]
+    },
+    {
+      "replicate": 1,
+      "subject": "subject-1",
+      "time": 8.0,
+      "source_row": 5,
+      "prediction": 0.3394073477179286,
+      "simulated_observation": 0.4654883266751216,
+      "record_state": "observed",
+      "eta": [
+        0.2260300808304539,
+        -0.6340340143258412,
+        0.06811628791665804
+      ]
+    },
+    {
+      "replicate": 1,
+      "subject": "subject-1",
+      "time": 24.0,
+      "source_row": 6,
+      "prediction": 0.00017659674489202377,
+      "simulated_observation": -0.04515786960954699,
+      "record_state": "censored",
+      "lloq": 0.1,
+      "eta": [
+        0.2260300808304539,
+        -0.6340340143258412,
+        0.06811628791665804
+      ]
+    },
+    {
+      "replicate": 1,
+      "subject": "subject-2",
+      "time": 0.5,
+      "source_row": 8,
+      "prediction": 3.732668176806386,
+      "simulated_observation": 4.303952409922854,
+      "record_state": "observed",
+      "eta": [
+        -0.10851967612055193,
+        -0.44693536645734416,
+        0.19037825981359868
+      ]
+    },
+    {
+      "replicate": 1,
+      "subject": "subject-2",
+      "time": 1.0,
+      "source_row": 9,
+      "prediction": 5.050475572662657,
+      "simulated_observation": 5.525711720450884,
+      "record_state": "observed",
+      "eta": [
+        -0.10851967612055193,
+        -0.44693536645734416,
+        0.19037825981359868
+      ]
+    },
+    {
+      "replicate": 1,
+      "subject": "subject-2",
+      "time": 2.0,
+      "source_row": 10,
+      "prediction": 4.997728887494457,
+      "simulated_observation": 5.5948160100906845,
+      "record_state": "observed",
+      "eta": [
+        -0.10851967612055193,
+        -0.44693536645734416,
+        0.19037825981359868
+      ]
+    },
+    {
+      "replicate": 1,
+      "subject": "subject-2",
+      "time": 4.0,
+      "source_row": 11,
+      "prediction": 3.1257257680026513,
+      "simulated_observation": 2.8459309587151265,
+      "record_state": "observed",
+      "eta": [
+        -0.10851967612055193,
+        -0.44693536645734416,
+        0.19037825981359868
+      ]
+    },
+    {
+      "replicate": 1,
+      "subject": "subject-2",
+      "time": 8.0,
+      "source_row": 12,
+      "prediction": 1.0270426323282689,
+      "simulated_observation": 1.1499714228591214,
+      "record_state": "observed",
+      "eta": [
+        -0.10851967612055193,
+        -0.44693536645734416,
+        0.19037825981359868
+      ]
+    },
+    {
+      "replicate": 1,
+      "subject": "subject-2",
+      "time": 24.0,
+      "source_row": 13,
+      "prediction": 0.011539880765229342,
+      "simulated_observation": null,
+      "record_state": "missing",
+      "eta": [
+        -0.10851967612055193,
+        -0.44693536645734416,
+        0.19037825981359868
+      ]
+    },
+    {
+      "replicate": 2,
+      "subject": "subject-1",
+      "time": 0.5,
+      "source_row": 1,
+      "prediction": 3.663909672554441,
+      "simulated_observation": 3.076946065529179,
+      "record_state": "observed",
+      "eta": [
+        -0.010154469391292687,
+        -0.375359273868879,
+        0.27382533893755484
+      ]
+    },
+    {
+      "replicate": 2,
+      "subject": "subject-1",
+      "time": 1.0,
+      "source_row": 2,
+      "prediction": 4.836802716725559,
+      "simulated_observation": 5.754393247914036,
+      "record_state": "observed",
+      "eta": [
+        -0.010154469391292687,
+        -0.375359273868879,
+        0.27382533893755484
+      ]
+    },
+    {
+      "replicate": 2,
+      "subject": "subject-1",
+      "time": 2.0,
+      "source_row": 3,
+      "prediction": 4.624135421904141,
+      "simulated_observation": 4.747250242388879,
+      "record_state": "observed",
+      "eta": [
+        -0.010154469391292687,
+        -0.375359273868879,
+        0.27382533893755484
+      ]
+    },
+    {
+      "replicate": 2,
+      "subject": "subject-1",
+      "time": 4.0,
+      "source_row": 4,
+      "prediction": 2.795557405638716,
+      "simulated_observation": 3.160888180882689,
+      "record_state": "observed",
+      "eta": [
+        -0.010154469391292687,
+        -0.375359273868879,
+        0.27382533893755484
+      ]
+    },
+    {
+      "replicate": 2,
+      "subject": "subject-1",
+      "time": 8.0,
+      "source_row": 5,
+      "prediction": 0.8879087061132545,
+      "simulated_observation": 0.9154548081826678,
+      "record_state": "observed",
+      "eta": [
+        -0.010154469391292687,
+        -0.375359273868879,
+        0.27382533893755484
+      ]
+    },
+    {
+      "replicate": 2,
+      "subject": "subject-1",
+      "time": 24.0,
+      "source_row": 6,
+      "prediction": 0.00883139464159914,
+      "simulated_observation": 0.049998512181573466,
+      "record_state": "censored",
+      "lloq": 0.1,
+      "eta": [
+        -0.010154469391292687,
+        -0.375359273868879,
+        0.27382533893755484
+      ]
+    },
+    {
+      "replicate": 2,
+      "subject": "subject-2",
+      "time": 0.5,
+      "source_row": 8,
+      "prediction": 1.5492918814082446,
+      "simulated_observation": 1.4612246681141385,
+      "record_state": "observed",
+      "eta": [
+        0.07996549203719286,
+        0.011931786573817603,
+        -0.39739482876353077
+      ]
+    },
+    {
+      "replicate": 2,
+      "subject": "subject-2",
+      "time": 1.0,
+      "source_row": 9,
+      "prediction": 2.427183482462509,
+      "simulated_observation": 2.2292777962832333,
+      "record_state": "observed",
+      "eta": [
+        0.07996549203719286,
+        0.011931786573817603,
+        -0.39739482876353077
+      ]
+    },
+    {
+      "replicate": 2,
+      "subject": "subject-2",
+      "time": 2.0,
+      "source_row": 10,
+      "prediction": 3.0429823947648704,
+      "simulated_observation": 2.851025646810075,
+      "record_state": "observed",
+      "eta": [
+        0.07996549203719286,
+        0.011931786573817603,
+        -0.39739482876353077
+      ]
+    },
+    {
+      "replicate": 2,
+      "subject": "subject-2",
+      "time": 4.0,
+      "source_row": 11,
+      "prediction": 2.589586108024973,
+      "simulated_observation": 2.5630913856611772,
+      "record_state": "observed",
+      "eta": [
+        0.07996549203719286,
+        0.011931786573817603,
+        -0.39739482876353077
+      ]
+    },
+    {
+      "replicate": 2,
+      "subject": "subject-2",
+      "time": 8.0,
+      "source_row": 12,
+      "prediction": 1.2027088404030335,
+      "simulated_observation": 1.0244147525759506,
+      "record_state": "observed",
+      "eta": [
+        0.07996549203719286,
+        0.011931786573817603,
+        -0.39739482876353077
+      ]
+    },
+    {
+      "replicate": 2,
+      "subject": "subject-2",
+      "time": 24.0,
+      "source_row": 13,
+      "prediction": 0.039481433181247645,
+      "simulated_observation": null,
+      "record_state": "missing",
+      "eta": [
+        0.07996549203719286,
+        0.011931786573817603,
+        -0.39739482876353077
+      ]
+    },
+    {
+      "replicate": 3,
+      "subject": "subject-1",
+      "time": 0.5,
+      "source_row": 1,
+      "prediction": 1.6091038624960783,
+      "simulated_observation": 1.319692763138487,
+      "record_state": "observed",
+      "eta": [
+        0.6611549910220508,
+        0.5709597783579521,
+        0.4409164104880244
+      ]
+    },
+    {
+      "replicate": 3,
+      "subject": "subject-1",
+      "time": 1.0,
+      "source_row": 2,
+      "prediction": 2.07560569295168,
+      "simulated_observation": 2.1775324805191456,
+      "record_state": "observed",
+      "eta": [
+        0.6611549910220508,
+        0.5709597783579521,
+        0.4409164104880244
+      ]
+    },
+    {
+      "replicate": 3,
+      "subject": "subject-1",
+      "time": 2.0,
+      "source_row": 3,
+      "prediction": 1.9891005616455057,
+      "simulated_observation": 1.8643551764696906,
+      "record_state": "observed",
+      "eta": [
+        0.6611549910220508,
+        0.5709597783579521,
+        0.4409164104880244
+      ]
+    },
+    {
+      "replicate": 3,
+      "subject": "subject-1",
+      "time": 4.0,
+      "source_row": 4,
+      "prediction": 1.331660468871117,
+      "simulated_observation": 1.4443045106617136,
+      "record_state": "observed",
+      "eta": [
+        0.6611549910220508,
+        0.5709597783579521,
+        0.4409164104880244
+      ]
+    },
+    {
+      "replicate": 3,
+      "subject": "subject-1",
+      "time": 8.0,
+      "source_row": 5,
+      "prediction": 0.555602166740747,
+      "simulated_observation": 0.5549136426099356,
+      "record_state": "observed",
+      "eta": [
+        0.6611549910220508,
+        0.5709597783579521,
+        0.4409164104880244
+      ]
+    },
+    {
+      "replicate": 3,
+      "subject": "subject-1",
+      "time": 24.0,
+      "source_row": 6,
+      "prediction": 0.016743550449316226,
+      "simulated_observation": -0.04481052592929645,
+      "record_state": "censored",
+      "lloq": 0.1,
+      "eta": [
+        0.6611549910220508,
+        0.5709597783579521,
+        0.4409164104880244
+      ]
+    },
+    {
+      "replicate": 3,
+      "subject": "subject-2",
+      "time": 0.5,
+      "source_row": 8,
+      "prediction": 2.149582916798889,
+      "simulated_observation": 2.187201567233855,
+      "record_state": "observed",
+      "eta": [
+        0.29085916938911727,
+        0.31984478481816275,
+        0.4943897590807148
+      ]
+    },
+    {
+      "replicate": 3,
+      "subject": "subject-2",
+      "time": 1.0,
+      "source_row": 9,
+      "prediction": 2.7543719008799847,
+      "simulated_observation": 2.6270661827842834,
+      "record_state": "observed",
+      "eta": [
+        0.29085916938911727,
+        0.31984478481816275,
+        0.4943897590807148
+      ]
+    },
+    {
+      "replicate": 3,
+      "subject": "subject-2",
+      "time": 2.0,
+      "source_row": 10,
+      "prediction": 2.653128472681464,
+      "simulated_observation": 2.5949667882354244,
+      "record_state": "observed",
+      "eta": [
+        0.29085916938911727,
+        0.31984478481816275,
+        0.4943897590807148
+      ]
+    },
+    {
+      "replicate": 3,
+      "subject": "subject-2",
+      "time": 4.0,
+      "source_row": 11,
+      "prediction": 1.8507534738488662,
+      "simulated_observation": 1.9733581458089686,
+      "record_state": "observed",
+      "eta": [
+        0.29085916938911727,
+        0.31984478481816275,
+        0.4943897590807148
+      ]
+    },
+    {
+      "replicate": 3,
+      "subject": "subject-2",
+      "time": 8.0,
+      "source_row": 12,
+      "prediction": 0.851530046542695,
+      "simulated_observation": 0.6934443040909591,
+      "record_state": "observed",
+      "eta": [
+        0.29085916938911727,
+        0.31984478481816275,
+        0.4943897590807148
+      ]
+    },
+    {
+      "replicate": 3,
+      "subject": "subject-2",
+      "time": 24.0,
+      "source_row": 13,
+      "prediction": 0.03803314725667089,
+      "simulated_observation": null,
+      "record_state": "missing",
+      "eta": [
+        0.29085916938911727,
+        0.31984478481816275,
+        0.4943897590807148
+      ]
+    },
+    {
+      "replicate": 4,
+      "subject": "subject-1",
+      "time": 0.5,
+      "source_row": 1,
+      "prediction": 1.126819330506779,
+      "simulated_observation": 1.0699295955347696,
+      "record_state": "observed",
+      "eta": [
+        0.08811553522658701,
+        0.3175556520942463,
+        -0.43095443871255645
+      ]
+    },
+    {
+      "replicate": 4,
+      "subject": "subject-1",
+      "time": 1.0,
+      "source_row": 2,
+      "prediction": 1.8036796021054877,
+      "simulated_observation": 1.652102882024125,
+      "record_state": "observed",
+      "eta": [
+        0.08811553522658701,
+        0.3175556520942463,
+        -0.43095443871255645
+      ]
+    },
+    {
+      "replicate": 4,
+      "subject": "subject-1",
+      "time": 2.0,
+      "source_row": 3,
+      "prediction": 2.365466914537592,
+      "simulated_observation": 2.3741790240752048,
+      "record_state": "observed",
+      "eta": [
+        0.08811553522658701,
+        0.3175556520942463,
+        -0.43095443871255645
+      ]
+    },
+    {
+      "replicate": 4,
+      "subject": "subject-1",
+      "time": 4.0,
+      "source_row": 4,
+      "prediction": 2.21833800833876,
+      "simulated_observation": 2.3645764710822856,
+      "record_state": "observed",
+      "eta": [
+        0.08811553522658701,
+        0.3175556520942463,
+        -0.43095443871255645
+      ]
+    },
+    {
+      "replicate": 4,
+      "subject": "subject-1",
+      "time": 8.0,
+      "source_row": 5,
+      "prediction": 1.2724291340587628,
+      "simulated_observation": 1.21865719594586,
+      "record_state": "observed",
+      "eta": [
+        0.08811553522658701,
+        0.3175556520942463,
+        -0.43095443871255645
+      ]
+    },
+    {
+      "replicate": 4,
+      "subject": "subject-1",
+      "time": 24.0,
+      "source_row": 6,
+      "prediction": 0.10065913496649158,
+      "simulated_observation": 0.15736518806136512,
+      "record_state": "observed",
+      "lloq": 0.1,
+      "eta": [
+        0.08811553522658701,
+        0.3175556520942463,
+        -0.43095443871255645
+      ]
+    },
+    {
+      "replicate": 4,
+      "subject": "subject-2",
+      "time": 0.5,
+      "source_row": 8,
+      "prediction": 1.304831377420627,
+      "simulated_observation": 1.4245722220972015,
+      "record_state": "observed",
+      "eta": [
+        -0.49577710853365076,
+        0.126941235349818,
+        -0.5009930471774194
+      ]
+    },
+    {
+      "replicate": 4,
+      "subject": "subject-2",
+      "time": 1.0,
+      "source_row": 9,
+      "prediction": 2.1437912948115994,
+      "simulated_observation": 1.5736357116920625,
+      "record_state": "observed",
+      "eta": [
+        -0.49577710853365076,
+        0.126941235349818,
+        -0.5009930471774194
+      ]
+    },
+    {
+      "replicate": 4,
+      "subject": "subject-2",
+      "time": 2.0,
+      "source_row": 10,
+      "prediction": 2.961777627553591,
+      "simulated_observation": 2.973161200255316,
+      "record_state": "observed",
+      "eta": [
+        -0.49577710853365076,
+        0.126941235349818,
+        -0.5009930471774194
+      ]
+    },
+    {
+      "replicate": 4,
+      "subject": "subject-2",
+      "time": 4.0,
+      "source_row": 11,
+      "prediction": 3.0815806292269365,
+      "simulated_observation": 3.2954857759860565,
+      "record_state": "observed",
+      "eta": [
+        -0.49577710853365076,
+        0.126941235349818,
+        -0.5009930471774194
+      ]
+    },
+    {
+      "replicate": 4,
+      "subject": "subject-2",
+      "time": 8.0,
+      "source_row": 12,
+      "prediction": 2.1743565503610705,
+      "simulated_observation": 2.0732607149914664,
+      "record_state": "observed",
+      "eta": [
+        -0.49577710853365076,
+        0.126941235349818,
+        -0.5009930471774194
+      ]
+    },
+    {
+      "replicate": 4,
+      "subject": "subject-2",
+      "time": 24.0,
+      "source_row": 13,
+      "prediction": 0.3933841152432647,
+      "simulated_observation": null,
+      "record_state": "missing",
+      "eta": [
+        -0.49577710853365076,
+        0.126941235349818,
+        -0.5009930471774194
+      ]
+    },
+    {
+      "replicate": 5,
+      "subject": "subject-1",
+      "time": 0.5,
+      "source_row": 1,
+      "prediction": 2.437854957166695,
+      "simulated_observation": 2.366982529376831,
+      "record_state": "observed",
+      "eta": [
+        0.09990192394312912,
+        0.0463477180043499,
+        0.2629084406931015
+      ]
+    },
+    {
+      "replicate": 5,
+      "subject": "subject-1",
+      "time": 1.0,
+      "source_row": 2,
+      "prediction": 3.310813329942002,
+      "simulated_observation": 2.6047407404970087,
+      "record_state": "observed",
+      "eta": [
+        0.09990192394312912,
+        0.0463477180043499,
+        0.2629084406931015
+      ]
+    },
+    {
+      "replicate": 5,
+      "subject": "subject-1",
+      "time": 2.0,
+      "source_row": 3,
+      "prediction": 3.376133959942716,
+      "simulated_observation": 3.5461720930190435,
+      "record_state": "observed",
+      "eta": [
+        0.09990192394312912,
+        0.0463477180043499,
+        0.2629084406931015
+      ]
+    },
+    {
+      "replicate": 5,
+      "subject": "subject-1",
+      "time": 4.0,
+      "source_row": 4,
+      "prediction": 2.3626609522521975,
+      "simulated_observation": 2.2977380019656612,
+      "record_state": "observed",
+      "eta": [
+        0.09990192394312912,
+        0.0463477180043499,
+        0.2629084406931015
+      ]
+    },
+    {
+      "replicate": 5,
+      "subject": "subject-1",
+      "time": 8.0,
+      "source_row": 5,
+      "prediction": 1.0204935064797382,
+      "simulated_observation": 1.0794995414640205,
+      "record_state": "observed",
+      "eta": [
+        0.09990192394312912,
+        0.0463477180043499,
+        0.2629084406931015
+      ]
+    },
+    {
+      "replicate": 5,
+      "subject": "subject-1",
+      "time": 24.0,
+      "source_row": 6,
+      "prediction": 0.034883595424395925,
+      "simulated_observation": 0.05055977197540115,
+      "record_state": "censored",
+      "lloq": 0.1,
+      "eta": [
+        0.09990192394312912,
+        0.0463477180043499,
+        0.2629084406931015
+      ]
+    },
+    {
+      "replicate": 5,
+      "subject": "subject-2",
+      "time": 0.5,
+      "source_row": 8,
+      "prediction": 1.346188371037665,
+      "simulated_observation": 1.3418300503812821,
+      "record_state": "observed",
+      "eta": [
+        -0.20473418000301621,
+        -0.622609161288675,
+        -1.2631962533990402
+      ]
+    },
+    {
+      "replicate": 5,
+      "subject": "subject-2",
+      "time": 1.0,
+      "source_row": 9,
+      "prediction": 2.2926369388131764,
+      "simulated_observation": 2.2520798072827564,
+      "record_state": "observed",
+      "eta": [
+        -0.20473418000301621,
+        -0.622609161288675,
+        -1.2631962533990402
+      ]
+    },
+    {
+      "replicate": 5,
+      "subject": "subject-2",
+      "time": 2.0,
+      "source_row": 10,
+      "prediction": 3.3250524240499693,
+      "simulated_observation": 3.439604476803011,
+      "record_state": "observed",
+      "eta": [
+        -0.20473418000301621,
+        -0.622609161288675,
+        -1.2631962533990402
+      ]
+    },
+    {
+      "replicate": 5,
+      "subject": "subject-2",
+      "time": 4.0,
+      "source_row": 11,
+      "prediction": 3.4980990961031058,
+      "simulated_observation": 3.2235550780893694,
+      "record_state": "observed",
+      "eta": [
+        -0.20473418000301621,
+        -0.622609161288675,
+        -1.2631962533990402
+      ]
+    },
+    {
+      "replicate": 5,
+      "subject": "subject-2",
+      "time": 8.0,
+      "source_row": 12,
+      "prediction": 1.9382842426020244,
+      "simulated_observation": 1.9350971348674253,
+      "record_state": "observed",
+      "eta": [
+        -0.20473418000301621,
+        -0.622609161288675,
+        -1.2631962533990402
+      ]
+    },
+    {
+      "replicate": 5,
+      "subject": "subject-2",
+      "time": 24.0,
+      "source_row": 13,
+      "prediction": 0.034834132747944134,
+      "simulated_observation": null,
+      "record_state": "missing",
+      "eta": [
+        -0.20473418000301621,
+        -0.622609161288675,
+        -1.2631962533990402
+      ]
+    },
+    {
+      "replicate": 6,
+      "subject": "subject-1",
+      "time": 0.5,
+      "source_row": 1,
+      "prediction": 2.113855716318947,
+      "simulated_observation": 2.0708844213943367,
+      "record_state": "observed",
+      "eta": [
+        -0.5224625770086885,
+        0.0359879484697417,
+        0.003093920194520502
+      ]
+    },
+    {
+      "replicate": 6,
+      "subject": "subject-1",
+      "time": 1.0,
+      "source_row": 2,
+      "prediction": 3.1542710489992687,
+      "simulated_observation": 2.683225992056738,
+      "record_state": "observed",
+      "eta": [
+        -0.5224625770086885,
+        0.0359879484697417,
+        0.003093920194520502
+      ]
+    },
+    {
+      "replicate": 6,
+      "subject": "subject-1",
+      "time": 2.0,
+      "source_row": 3,
+      "prediction": 3.7597665739005652,
+      "simulated_observation": 3.0615144586713354,
+      "record_state": "observed",
+      "eta": [
+        -0.5224625770086885,
+        0.0359879484697417,
+        0.003093920194520502
+      ]
+    },
+    {
+      "replicate": 6,
+      "subject": "subject-1",
+      "time": 4.0,
+      "source_row": 4,
+      "prediction": 3.3292854753652144,
+      "simulated_observation": 4.165992986847348,
+      "record_state": "observed",
+      "eta": [
+        -0.5224625770086885,
+        0.0359879484697417,
+        0.003093920194520502
+      ]
+    },
+    {
+      "replicate": 6,
+      "subject": "subject-1",
+      "time": 8.0,
+      "source_row": 5,
+      "prediction": 2.1336085170434034,
+      "simulated_observation": 2.0682606105211563,
+      "record_state": "observed",
+      "eta": [
+        -0.5224625770086885,
+        0.0359879484697417,
+        0.003093920194520502
+      ]
+    },
+    {
+      "replicate": 6,
+      "subject": "subject-1",
+      "time": 24.0,
+      "source_row": 6,
+      "prediction": 0.34207525164194297,
+      "simulated_observation": 0.4274772519316813,
+      "record_state": "observed",
+      "lloq": 0.1,
+      "eta": [
+        -0.5224625770086885,
+        0.0359879484697417,
+        0.003093920194520502
+      ]
+    },
+    {
+      "replicate": 6,
+      "subject": "subject-2",
+      "time": 0.5,
+      "source_row": 8,
+      "prediction": 2.5780674795078964,
+      "simulated_observation": 2.345529900910969,
+      "record_state": "observed",
+      "eta": [
+        -0.5963251545975995,
+        -0.08211596765060604,
+        0.1180802717829655
+      ]
+    },
+    {
+      "replicate": 6,
+      "subject": "subject-2",
+      "time": 1.0,
+      "source_row": 9,
+      "prediction": 3.740800874684661,
+      "simulated_observation": 3.5062889564354762,
+      "record_state": "observed",
+      "eta": [
+        -0.5963251545975995,
+        -0.08211596765060604,
+        0.1180802717829655
+      ]
+    },
+    {
+      "replicate": 6,
+      "subject": "subject-2",
+      "time": 2.0,
+      "source_row": 10,
+      "prediction": 4.288514934089402,
+      "simulated_observation": 3.811305206454382,
+      "record_state": "observed",
+      "eta": [
+        -0.5963251545975995,
+        -0.08211596765060604,
+        0.1180802717829655
+      ]
+    },
+    {
+      "replicate": 6,
+      "subject": "subject-2",
+      "time": 4.0,
+      "source_row": 11,
+      "prediction": 3.6641818518643423,
+      "simulated_observation": 4.480807501710436,
+      "record_state": "observed",
+      "eta": [
+        -0.5963251545975995,
+        -0.08211596765060604,
+        0.1180802717829655
+      ]
+    },
+    {
+      "replicate": 6,
+      "subject": "subject-2",
+      "time": 8.0,
+      "source_row": 12,
+      "prediction": 2.2875370634811425,
+      "simulated_observation": 2.1096921939811244,
+      "record_state": "observed",
+      "eta": [
+        -0.5963251545975995,
+        -0.08211596765060604,
+        0.1180802717829655
+      ]
+    },
+    {
+      "replicate": 6,
+      "subject": "subject-2",
+      "time": 24.0,
+      "source_row": 13,
+      "prediction": 0.33756881936905564,
+      "simulated_observation": null,
+      "record_state": "missing",
+      "eta": [
+        -0.5963251545975995,
+        -0.08211596765060604,
+        0.1180802717829655
+      ]
+    },
+    {
+      "replicate": 7,
+      "subject": "subject-1",
+      "time": 0.5,
+      "source_row": 1,
+      "prediction": 2.870174883741967,
+      "simulated_observation": 2.999551923076401,
+      "record_state": "observed",
+      "eta": [
+        -0.24211336721392523,
+        -0.2633967524454163,
+        0.0460785616903453
+      ]
+    },
+    {
+      "replicate": 7,
+      "subject": "subject-1",
+      "time": 1.0,
+      "source_row": 2,
+      "prediction": 4.122702686612431,
+      "simulated_observation": 4.285065385935445,
+      "record_state": "observed",
+      "eta": [
+        -0.24211336721392523,
+        -0.2633967524454163,
+        0.0460785616903453
+      ]
+    },
+    {
+      "replicate": 7,
+      "subject": "subject-1",
+      "time": 2.0,
+      "source_row": 3,
+      "prediction": 4.5343108491204385,
+      "simulated_observation": 4.234770442073053,
+      "record_state": "observed",
+      "eta": [
+        -0.24211336721392523,
+        -0.2633967524454163,
+        0.0460785616903453
+      ]
+    },
+    {
+      "replicate": 7,
+      "subject": "subject-1",
+      "time": 4.0,
+      "source_row": 4,
+      "prediction": 3.380725470113464,
+      "simulated_observation": 2.8943203120906027,
+      "record_state": "observed",
+      "eta": [
+        -0.24211336721392523,
+        -0.2633967524454163,
+        0.0460785616903453
+      ]
+    },
+    {
+      "replicate": 7,
+      "subject": "subject-1",
+      "time": 8.0,
+      "source_row": 5,
+      "prediction": 1.5153264793725645,
+      "simulated_observation": 1.7769487185459314,
+      "record_state": "observed",
+      "eta": [
+        -0.24211336721392523,
+        -0.2633967524454163,
+        0.0460785616903453
+      ]
+    },
+    {
+      "replicate": 7,
+      "subject": "subject-1",
+      "time": 24.0,
+      "source_row": 6,
+      "prediction": 0.05767191053363273,
+      "simulated_observation": 0.05020471740374294,
+      "record_state": "censored",
+      "lloq": 0.1,
+      "eta": [
+        -0.24211336721392523,
+        -0.2633967524454163,
+        0.0460785616903453
+      ]
+    },
+    {
+      "replicate": 7,
+      "subject": "subject-2",
+      "time": 0.5,
+      "source_row": 8,
+      "prediction": 1.2155340186379284,
+      "simulated_observation": 1.5219243317967792,
+      "record_state": "observed",
+      "eta": [
+        0.5396887524590468,
+        0.38201754898026646,
+        -0.22986540203348405
+      ]
+    },
+    {
+      "replicate": 7,
+      "subject": "subject-2",
+      "time": 1.0,
+      "source_row": 9,
+      "prediction": 1.8358114254724915,
+      "simulated_observation": 1.7968516813646809,
+      "record_state": "observed",
+      "eta": [
+        0.5396887524590468,
+        0.38201754898026646,
+        -0.22986540203348405
+      ]
+    },
+    {
+      "replicate": 7,
+      "subject": "subject-2",
+      "time": 2.0,
+      "source_row": 10,
+      "prediction": 2.160018515130273,
+      "simulated_observation": 1.9380459986618883,
+      "record_state": "observed",
+      "eta": [
+        0.5396887524590468,
+        0.38201754898026646,
+        -0.22986540203348405
+      ]
+    },
+    {
+      "replicate": 7,
+      "subject": "subject-2",
+      "time": 4.0,
+      "source_row": 11,
+      "prediction": 1.6730699172988905,
+      "simulated_observation": 1.6185883184067749,
+      "record_state": "observed",
+      "eta": [
+        0.5396887524590468,
+        0.38201754898026646,
+        -0.22986540203348405
+      ]
+    },
+    {
+      "replicate": 7,
+      "subject": "subject-2",
+      "time": 8.0,
+      "source_row": 12,
+      "prediction": 0.6926545561844525,
+      "simulated_observation": 0.6342005210291051,
+      "record_state": "observed",
+      "eta": [
+        0.5396887524590468,
+        0.38201754898026646,
+        -0.22986540203348405
+      ]
+    },
+    {
+      "replicate": 7,
+      "subject": "subject-2",
+      "time": 24.0,
+      "source_row": 13,
+      "prediction": 0.01639870820297466,
+      "simulated_observation": null,
+      "record_state": "missing",
+      "eta": [
+        0.5396887524590468,
+        0.38201754898026646,
+        -0.22986540203348405
+      ]
+    },
+    {
+      "replicate": 8,
+      "subject": "subject-1",
+      "time": 0.5,
+      "source_row": 1,
+      "prediction": 1.5893060942058495,
+      "simulated_observation": 1.306635774531949,
+      "record_state": "observed",
+      "eta": [
+        0.057318445207824455,
+        -0.08393068176921359,
+        -0.4784870941464652
+      ]
+    },
+    {
+      "replicate": 8,
+      "subject": "subject-1",
+      "time": 1.0,
+      "source_row": 2,
+      "prediction": 2.5121900025389117,
+      "simulated_observation": 2.383117215699081,
+      "record_state": "observed",
+      "eta": [
+        0.057318445207824455,
+        -0.08393068176921359,
+        -0.4784870941464652
+      ]
+    },
+    {
+      "replicate": 8,
+      "subject": "subject-1",
+      "time": 2.0,
+      "source_row": 3,
+      "prediction": 3.189553035042152,
+      "simulated_observation": 3.442007013756191,
+      "record_state": "observed",
+      "eta": [
+        0.057318445207824455,
+        -0.08393068176921359,
+        -0.4784870941464652
+      ]
+    },
+    {
+      "replicate": 8,
+      "subject": "subject-1",
+      "time": 4.0,
+      "source_row": 4,
+      "prediction": 2.7328955496089335,
+      "simulated_observation": 2.810322903377297,
+      "record_state": "observed",
+      "eta": [
+        0.057318445207824455,
+        -0.08393068176921359,
+        -0.4784870941464652
+      ]
+    },
+    {
+      "replicate": 8,
+      "subject": "subject-1",
+      "time": 8.0,
+      "source_row": 5,
+      "prediction": 1.2271758223242153,
+      "simulated_observation": 1.4052805039816085,
+      "record_state": "observed",
+      "eta": [
+        0.057318445207824455,
+        -0.08393068176921359,
+        -0.4784870941464652
+      ]
+    },
+    {
+      "replicate": 8,
+      "subject": "subject-1",
+      "time": 24.0,
+      "source_row": 6,
+      "prediction": 0.03129913445679727,
+      "simulated_observation": 0.10071759715554612,
+      "record_state": "observed",
+      "lloq": 0.1,
+      "eta": [
+        0.057318445207824455,
+        -0.08393068176921359,
+        -0.4784870941464652
+      ]
+    },
+    {
+      "replicate": 8,
+      "subject": "subject-2",
+      "time": 0.5,
+      "source_row": 8,
+      "prediction": 3.4998266436822165,
+      "simulated_observation": 3.7156525668302995,
+      "record_state": "observed",
+      "eta": [
+        -0.42540942663745784,
+        -0.32167699546564665,
+        0.24014069349023612
+      ]
+    },
+    {
+      "replicate": 8,
+      "subject": "subject-2",
+      "time": 1.0,
+      "source_row": 9,
+      "prediction": 4.83021388588439,
+      "simulated_observation": 4.385856139798336,
+      "record_state": "observed",
+      "eta": [
+        -0.42540942663745784,
+        -0.32167699546564665,
+        0.24014069349023612
+      ]
+    },
+    {
+      "replicate": 8,
+      "subject": "subject-2",
+      "time": 2.0,
+      "source_row": 10,
+      "prediction": 5.08375703177646,
+      "simulated_observation": 4.9072844567162575,
+      "record_state": "observed",
+      "eta": [
+        -0.42540942663745784,
+        -0.32167699546564665,
+        0.24014069349023612
+      ]
+    },
+    {
+      "replicate": 8,
+      "subject": "subject-2",
+      "time": 4.0,
+      "source_row": 11,
+      "prediction": 3.785154903454635,
+      "simulated_observation": 3.8870354257009905,
+      "record_state": "observed",
+      "eta": [
+        -0.42540942663745784,
+        -0.32167699546564665,
+        0.24014069349023612
+      ]
+    },
+    {
+      "replicate": 8,
+      "subject": "subject-2",
+      "time": 8.0,
+      "source_row": 12,
+      "prediction": 1.8487378615704304,
+      "simulated_observation": 2.0101140955442762,
+      "record_state": "observed",
+      "eta": [
+        -0.42540942663745784,
+        -0.32167699546564665,
+        0.24014069349023612
+      ]
+    },
+    {
+      "replicate": 8,
+      "subject": "subject-2",
+      "time": 24.0,
+      "source_row": 13,
+      "prediction": 0.10329478665889501,
+      "simulated_observation": null,
+      "record_state": "missing",
+      "eta": [
+        -0.42540942663745784,
+        -0.32167699546564665,
+        0.24014069349023612
+      ]
+    },
+    {
+      "replicate": 9,
+      "subject": "subject-1",
+      "time": 0.5,
+      "source_row": 1,
+      "prediction": 1.4100546353307142,
+      "simulated_observation": 1.2107502324551846,
+      "record_state": "observed",
+      "eta": [
+        -0.06641933622542417,
+        0.1913443406045621,
+        -0.3105603857961521
+      ]
+    },
+    {
+      "replicate": 9,
+      "subject": "subject-1",
+      "time": 1.0,
+      "source_row": 2,
+      "prediction": 2.2134812018543246,
+      "simulated_observation": 2.402429924516032,
+      "record_state": "observed",
+      "eta": [
+        -0.06641933622542417,
+        0.1913443406045621,
+        -0.3105603857961521
+      ]
+    },
+    {
+      "replicate": 9,
+      "subject": "subject-1",
+      "time": 2.0,
+      "source_row": 3,
+      "prediction": 2.8149433320391424,
+      "simulated_observation": 2.8877391857498464,
+      "record_state": "observed",
+      "eta": [
+        -0.06641933622542417,
+        0.1913443406045621,
+        -0.3105603857961521
+      ]
+    },
+    {
+      "replicate": 9,
+      "subject": "subject-1",
+      "time": 4.0,
+      "source_row": 4,
+      "prediction": 2.5510897890466553,
+      "simulated_observation": 2.8234483489493454,
+      "record_state": "observed",
+      "eta": [
+        -0.06641933622542417,
+        0.1913443406045621,
+        -0.3105603857961521
+      ]
+    },
+    {
+      "replicate": 9,
+      "subject": "subject-1",
+      "time": 8.0,
+      "source_row": 5,
+      "prediction": 1.4504050332659821,
+      "simulated_observation": 1.4113912945524678,
+      "record_state": "observed",
+      "eta": [
+        -0.06641933622542417,
+        0.1913443406045621,
+        -0.3105603857961521
+      ]
+    },
+    {
+      "replicate": 9,
+      "subject": "subject-1",
+      "time": 24.0,
+      "source_row": 6,
+      "prediction": 0.12269959420376705,
+      "simulated_observation": 0.17530770772462834,
+      "record_state": "observed",
+      "lloq": 0.1,
+      "eta": [
+        -0.06641933622542417,
+        0.1913443406045621,
+        -0.3105603857961521
+      ]
+    },
+    {
+      "replicate": 9,
+      "subject": "subject-2",
+      "time": 0.5,
+      "source_row": 8,
+      "prediction": 2.8272182201743523,
+      "simulated_observation": 2.5348542014809876,
+      "record_state": "observed",
+      "eta": [
+        -0.07521044466633921,
+        -0.10783378647902411,
+        0.25188517519437204
+      ]
+    },
+    {
+      "replicate": 9,
+      "subject": "subject-2",
+      "time": 1.0,
+      "source_row": 9,
+      "prediction": 3.856298336898942,
+      "simulated_observation": 3.6623617771665,
+      "record_state": "observed",
+      "eta": [
+        -0.07521044466633921,
+        -0.10783378647902411,
+        0.25188517519437204
+      ]
+    },
+    {
+      "replicate": 9,
+      "subject": "subject-2",
+      "time": 2.0,
+      "source_row": 10,
+      "prediction": 3.9600324847076185,
+      "simulated_observation": 4.529162792098362,
+      "record_state": "observed",
+      "eta": [
+        -0.07521044466633921,
+        -0.10783378647902411,
+        0.25188517519437204
+      ]
+    },
+    {
+      "replicate": 9,
+      "subject": "subject-2",
+      "time": 4.0,
+      "source_row": 11,
+      "prediction": 2.8001557096267935,
+      "simulated_observation": 2.718569998833435,
+      "record_state": "observed",
+      "eta": [
+        -0.07521044466633921,
+        -0.10783378647902411,
+        0.25188517519437204
+      ]
+    },
+    {
+      "replicate": 9,
+      "subject": "subject-2",
+      "time": 8.0,
+      "source_row": 12,
+      "prediction": 1.2310781688954042,
+      "simulated_observation": 1.2534058283868668,
+      "record_state": "observed",
+      "eta": [
+        -0.07521044466633921,
+        -0.10783378647902411,
+        0.25188517519437204
+      ]
+    },
+    {
+      "replicate": 9,
+      "subject": "subject-2",
+      "time": 24.0,
+      "source_row": 13,
+      "prediction": 0.045130217156599726,
+      "simulated_observation": null,
+      "record_state": "missing",
+      "eta": [
+        -0.07521044466633921,
+        -0.10783378647902411,
+        0.25188517519437204
+      ]
+    }
+  ]
+}
