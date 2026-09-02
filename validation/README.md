@@ -9,6 +9,7 @@ scientific invariants.
 | [`model/`](model/) | Typed model grammar, lossless v1alpha migration, and explicit unsupported composition | Every commit |
 | [`basic/`](basic/) | End-to-end one-compartment profiles, DV/IPRED/PRED diagnostics, parameter recovery and RSE | Every commit |
 | `analytical/` | Closed-form IV/oral predictions and independent reference formulas | Every commit |
+| [`derivatives/`](derivatives/) | Exact conditional-mode gradient/Hessian vs. independent finite-difference oracle step-size error grid and Gauss-Newton decomposition identities | Every commit |
 | `events/` | Simultaneous-event, infusion, missing, and censoring semantics | Every commit |
 | `likelihood/` | Continuous densities, BLQ CDF contributions, eta prior normalization | Every commit |
 | `population/` | Eta modes, Hessian status, Laplace decomposition, reduction invariance | Every commit/nightly |

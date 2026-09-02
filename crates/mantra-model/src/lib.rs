@@ -231,6 +231,24 @@ pub struct DifferentiatedIndividualValues {
     pub absorption_rate: Option<DifferentiatedValue>,
 }
 
+/// One compiled individual parameter together with its exact eta-gradient and eta-Hessian
+/// (`eta_ids` order). Unlike `DifferentiatedValue`, fixed effects are treated as constants here
+/// (zero gradient/Hessian contribution) — this is scoped to the conditional-mode objective's
+/// eta-only second-order closure; see `ExecutableModelPlan::second_order_individual_values`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SecondOrderIndividualValue {
+    pub value: f64,
+    pub eta_gradient: Vec<f64>,
+    pub eta_hessian: Vec<Vec<f64>>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SecondOrderIndividualValues {
+    pub clearance: SecondOrderIndividualValue,
+    pub volume: SecondOrderIndividualValue,
+    pub absorption_rate: Option<SecondOrderIndividualValue>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExecutableModelPlan {
     pub model: ScientificModel,
@@ -549,6 +567,119 @@ impl ExecutableModelPlan {
         })
     }
 
+    /// Exact eta-gradient and eta-Hessian of each compiled individual parameter, via the same
+    /// generic forward-mode evaluator as `differentiated_individual_values`, instantiated at
+    /// `SecondOrderDual` and eta-only dimension. Fixed effects are held as constants (this
+    /// push's scope is the conditional-mode objective, not the population-level closure).
+    pub fn second_order_individual_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<SecondOrderIndividualValues> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let dimension = self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                (
+                    parameter.id.clone(),
+                    SecondOrderDual::constant(parameter.value, dimension),
+                )
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut gradient = vec![0.0; dimension];
+                gradient[index] = 1.0;
+                (
+                    id,
+                    SecondOrderDual {
+                        value: eta[index],
+                        gradient,
+                        hessian: vec![vec![0.0; dimension]; dimension],
+                    },
+                )
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|p| (p.id.clone(), &p.expression))
+            .collect();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let clearance = evaluate_individual_forward(
+            &self.kernel.clearance,
+            &definitions,
+            &fixed,
+            &random,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let volume = evaluate_individual_forward(
+            &self.kernel.volume,
+            &definitions,
+            &fixed,
+            &random,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let absorption_rate = self
+            .kernel
+            .absorption_rate
+            .as_ref()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .transpose()?;
+        if !clearance.value.is_finite()
+            || clearance.value <= 0.0
+            || !volume.value.is_finite()
+            || volume.value <= 0.0
+        {
+            return Err(MantraError::Numerical(
+                "individual clearance and volume must be positive and finite".into(),
+            ));
+        }
+        if absorption_rate
+            .as_ref()
+            .is_some_and(|v| !v.value.is_finite() || v.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "individual absorption rate must be positive and finite".into(),
+            ));
+        }
+        let split = |value: SecondOrderDual| SecondOrderIndividualValue {
+            value: value.value,
+            eta_gradient: value.gradient,
+            eta_hessian: value.hessian,
+        };
+        Ok(SecondOrderIndividualValues {
+            clearance: split(clearance),
+            volume: split(volume),
+            absorption_rate: absorption_rate.map(split),
+        })
+    }
+
     fn parameter_value(&self, id: &SemanticId) -> Option<f64> {
         self.model
             .parameters
@@ -558,20 +689,330 @@ impl ExecutableModelPlan {
     }
 }
 
-#[derive(Debug, Clone)]
-struct ForwardValue {
-    value: f64,
-    derivatives: Vec<f64>,
+/// A coordinate-declared component contract: any type that can carry a value plus enough
+/// derivative information through the small arithmetic/transcendental primitive set the
+/// executable expression grammar (`Expression`) and the analytical event-propagation kernels are
+/// built from (`+ - * / scale exp log`). `ForwardValue` (first order) and `SecondOrderDual`
+/// (second order) are the two implementors today; a future closed-form multi-compartment kernel
+/// could implement this trait the same way. This is *not* the seam a future arbitrary-ODE
+/// executor (#4) would use directly — such an executor would almost certainly integrate
+/// forward-sensitivity or adjoint equations rather than propagate dual numbers through a solver.
+/// What must generalize instead is the *output shape* downstream code consumes (a value, its
+/// gradient, and — where second order is needed — its Hessian, in the plan's declared
+/// coordinate order): whatever mechanism a future component executor uses internally, it only
+/// needs to produce that shape for `mantra-engine`'s objective-assembly code to consume it
+/// unchanged.
+pub trait DualNumber: Clone {
+    fn constant(value: f64, dimension: usize) -> Self;
+    fn value(&self) -> f64;
+    fn dimension(&self) -> usize;
+    fn add(&self, other: &Self) -> Self;
+    fn subtract(&self, other: &Self) -> Self;
+    fn multiply(&self, other: &Self) -> Self;
+    fn divide(&self, other: &Self) -> Self;
+    fn scale(&self, factor: f64) -> Self;
+    fn exp(&self) -> Self;
+    fn log(&self) -> Result<Self>;
+    fn is_finite(&self) -> bool;
 }
 
-fn evaluate_individual_forward(
+/// First-order forward-mode dual number: `value` plus its exact gradient with respect to a
+/// declared coordinate vector (the joint `fixed_log_coordinates() ⊕ eta_ids` order for
+/// individual-parameter expressions; the eta-only order for the closed-form kernel's own use).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ForwardValue {
+    pub value: f64,
+    pub derivatives: Vec<f64>,
+}
+
+impl DualNumber for ForwardValue {
+    fn constant(value: f64, dimension: usize) -> Self {
+        Self {
+            value,
+            derivatives: vec![0.0; dimension],
+        }
+    }
+
+    fn value(&self) -> f64 {
+        self.value
+    }
+
+    fn dimension(&self) -> usize {
+        self.derivatives.len()
+    }
+
+    fn add(&self, other: &Self) -> Self {
+        Self {
+            value: self.value + other.value,
+            derivatives: self
+                .derivatives
+                .iter()
+                .zip(&other.derivatives)
+                .map(|(left, right)| left + right)
+                .collect(),
+        }
+    }
+
+    fn subtract(&self, other: &Self) -> Self {
+        Self {
+            value: self.value - other.value,
+            derivatives: self
+                .derivatives
+                .iter()
+                .zip(&other.derivatives)
+                .map(|(left, right)| left - right)
+                .collect(),
+        }
+    }
+
+    fn multiply(&self, other: &Self) -> Self {
+        Self {
+            value: self.value * other.value,
+            derivatives: self
+                .derivatives
+                .iter()
+                .zip(&other.derivatives)
+                .map(|(left, right)| left * other.value + self.value * right)
+                .collect(),
+        }
+    }
+
+    fn divide(&self, other: &Self) -> Self {
+        Self {
+            value: self.value / other.value,
+            derivatives: self
+                .derivatives
+                .iter()
+                .zip(&other.derivatives)
+                .map(|(left, right)| {
+                    (left * other.value - self.value * right) / other.value.powi(2)
+                })
+                .collect(),
+        }
+    }
+
+    fn scale(&self, factor: f64) -> Self {
+        Self {
+            value: self.value * factor,
+            derivatives: self.derivatives.iter().map(|d| d * factor).collect(),
+        }
+    }
+
+    fn exp(&self) -> Self {
+        let value = self.value.exp();
+        Self {
+            value,
+            derivatives: self.derivatives.iter().map(|d| value * d).collect(),
+        }
+    }
+
+    fn log(&self) -> Result<Self> {
+        if self.value <= 0.0 {
+            return Err(MantraError::Numerical(
+                "log expression received a non-positive value".into(),
+            ));
+        }
+        Ok(Self {
+            value: self.value.ln(),
+            derivatives: self.derivatives.iter().map(|d| d / self.value).collect(),
+        })
+    }
+
+    fn is_finite(&self) -> bool {
+        self.value.is_finite() && self.derivatives.iter().all(|d| d.is_finite())
+    }
+}
+
+/// Second-order forward-mode dual number ("hyper-dual number"): `value` plus its exact gradient
+/// and Hessian with respect to a declared coordinate vector. Propagation rules are the standard
+/// multivariate second-derivative chain/product/quotient rules; see `docs/architecture.md` for
+/// the derivations. Scoped to the eta coordinate today (see
+/// `ExecutableModelPlan::second_order_individual_values`) — nothing here is dimension-semantics
+/// aware, so extending to a joint fixed/eta coordinate later is a call-site change, not a
+/// redesign of this type or the generic evaluator below.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SecondOrderDual {
+    pub value: f64,
+    pub gradient: Vec<f64>,
+    pub hessian: Vec<Vec<f64>>,
+}
+
+// The Hessian propagation rules below index three separate `dimension x dimension` matrices
+// (`self.hessian`, `other.hessian`, the output) by the same `(i, j)` pair; `enumerate()` only
+// helps when a single container is walked, so the range loop is the clearer form here (same
+// precedent as `mantra-information`/`mantra-manifolds`/`mantra-geometry`'s matrix code).
+#[allow(clippy::needless_range_loop)]
+impl DualNumber for SecondOrderDual {
+    fn constant(value: f64, dimension: usize) -> Self {
+        Self {
+            value,
+            gradient: vec![0.0; dimension],
+            hessian: vec![vec![0.0; dimension]; dimension],
+        }
+    }
+
+    fn value(&self) -> f64 {
+        self.value
+    }
+
+    fn dimension(&self) -> usize {
+        self.gradient.len()
+    }
+
+    fn add(&self, other: &Self) -> Self {
+        let dimension = self.dimension();
+        let mut hessian = vec![vec![0.0; dimension]; dimension];
+        for i in 0..dimension {
+            for j in 0..dimension {
+                hessian[i][j] = self.hessian[i][j] + other.hessian[i][j];
+            }
+        }
+        Self {
+            value: self.value + other.value,
+            gradient: self
+                .gradient
+                .iter()
+                .zip(&other.gradient)
+                .map(|(left, right)| left + right)
+                .collect(),
+            hessian,
+        }
+    }
+
+    fn subtract(&self, other: &Self) -> Self {
+        let dimension = self.dimension();
+        let mut hessian = vec![vec![0.0; dimension]; dimension];
+        for i in 0..dimension {
+            for j in 0..dimension {
+                hessian[i][j] = self.hessian[i][j] - other.hessian[i][j];
+            }
+        }
+        Self {
+            value: self.value - other.value,
+            gradient: self
+                .gradient
+                .iter()
+                .zip(&other.gradient)
+                .map(|(left, right)| left - right)
+                .collect(),
+            hessian,
+        }
+    }
+
+    fn multiply(&self, other: &Self) -> Self {
+        let dimension = self.dimension();
+        let value = self.value * other.value;
+        let gradient: Vec<f64> = (0..dimension)
+            .map(|i| self.value * other.gradient[i] + other.value * self.gradient[i])
+            .collect();
+        let mut hessian = vec![vec![0.0; dimension]; dimension];
+        for i in 0..dimension {
+            for j in 0..dimension {
+                hessian[i][j] = self.value * other.hessian[i][j]
+                    + other.value * self.hessian[i][j]
+                    + self.gradient[i] * other.gradient[j]
+                    + other.gradient[i] * self.gradient[j];
+            }
+        }
+        Self {
+            value,
+            gradient,
+            hessian,
+        }
+    }
+
+    fn divide(&self, other: &Self) -> Self {
+        let dimension = self.dimension();
+        let value = self.value / other.value;
+        let gradient: Vec<f64> = (0..dimension)
+            .map(|i| (self.gradient[i] - value * other.gradient[i]) / other.value)
+            .collect();
+        let mut hessian = vec![vec![0.0; dimension]; dimension];
+        for i in 0..dimension {
+            for j in 0..dimension {
+                hessian[i][j] = (self.hessian[i][j]
+                    - gradient[i] * other.gradient[j]
+                    - gradient[j] * other.gradient[i]
+                    - value * other.hessian[i][j])
+                    / other.value;
+            }
+        }
+        Self {
+            value,
+            gradient,
+            hessian,
+        }
+    }
+
+    fn scale(&self, factor: f64) -> Self {
+        Self {
+            value: self.value * factor,
+            gradient: self.gradient.iter().map(|g| g * factor).collect(),
+            hessian: self
+                .hessian
+                .iter()
+                .map(|row| row.iter().map(|h| h * factor).collect())
+                .collect(),
+        }
+    }
+
+    fn exp(&self) -> Self {
+        let value = self.value.exp();
+        let dimension = self.dimension();
+        let gradient: Vec<f64> = self.gradient.iter().map(|g| value * g).collect();
+        let mut hessian = vec![vec![0.0; dimension]; dimension];
+        for i in 0..dimension {
+            for j in 0..dimension {
+                hessian[i][j] = value * (self.hessian[i][j] + self.gradient[i] * self.gradient[j]);
+            }
+        }
+        Self {
+            value,
+            gradient,
+            hessian,
+        }
+    }
+
+    fn log(&self) -> Result<Self> {
+        if self.value <= 0.0 {
+            return Err(MantraError::Numerical(
+                "log expression received a non-positive value".into(),
+            ));
+        }
+        let dimension = self.dimension();
+        let gradient: Vec<f64> = self.gradient.iter().map(|g| g / self.value).collect();
+        let mut hessian = vec![vec![0.0; dimension]; dimension];
+        for i in 0..dimension {
+            for j in 0..dimension {
+                hessian[i][j] = self.hessian[i][j] / self.value
+                    - self.gradient[i] * self.gradient[j] / (self.value * self.value);
+            }
+        }
+        Ok(Self {
+            value: self.value.ln(),
+            gradient,
+            hessian,
+        })
+    }
+
+    fn is_finite(&self) -> bool {
+        self.value.is_finite()
+            && self.gradient.iter().all(|g| g.is_finite())
+            && self
+                .hessian
+                .iter()
+                .all(|row| row.iter().all(|h| h.is_finite()))
+    }
+}
+
+fn evaluate_individual_forward<T: DualNumber>(
     id: &SemanticId,
     definitions: &BTreeMap<SemanticId, &Expression>,
-    fixed: &BTreeMap<SemanticId, ForwardValue>,
-    random: &BTreeMap<SemanticId, ForwardValue>,
-    cache: &mut BTreeMap<SemanticId, ForwardValue>,
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+    cache: &mut BTreeMap<SemanticId, T>,
     visiting: &mut BTreeSet<SemanticId>,
-) -> Result<ForwardValue> {
+) -> Result<T> {
     if let Some(value) = cache.get(id) {
         return Ok(value.clone());
     }
@@ -591,30 +1032,26 @@ fn evaluate_individual_forward(
     Ok(value)
 }
 
-fn evaluate_expression_forward(
+fn evaluate_expression_forward<T: DualNumber>(
     expression: &Expression,
     definitions: &BTreeMap<SemanticId, &Expression>,
-    fixed: &BTreeMap<SemanticId, ForwardValue>,
-    random: &BTreeMap<SemanticId, ForwardValue>,
-    cache: &mut BTreeMap<SemanticId, ForwardValue>,
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+    cache: &mut BTreeMap<SemanticId, T>,
     visiting: &mut BTreeSet<SemanticId>,
-) -> Result<ForwardValue> {
+) -> Result<T> {
     let dimension = fixed
         .values()
         .next()
         .or_else(|| random.values().next())
-        .map_or(0, |value| value.derivatives.len());
-    let constant = |value| ForwardValue {
-        value,
-        derivatives: vec![0.0; dimension],
-    };
+        .map_or(0, |value| value.dimension());
     let evaluate = |arg: &Expression,
-                    cache: &mut BTreeMap<SemanticId, ForwardValue>,
+                    cache: &mut BTreeMap<SemanticId, T>,
                     visiting: &mut BTreeSet<SemanticId>| {
         evaluate_expression_forward(arg, definitions, fixed, random, cache, visiting)
     };
     let result = match expression {
-        Expression::Constant { value } => constant(*value),
+        Expression::Constant { value } => T::constant(*value, dimension),
         Expression::Fixed { id } => fixed.get(id).cloned().ok_or_else(|| {
             MantraError::Validation(format!("unresolved fixed parameter {}", id.0))
         })?,
@@ -626,40 +1063,23 @@ fn evaluate_expression_forward(
             evaluate_individual_forward(id, definitions, fixed, random, cache, visiting)?
         }
         Expression::Add { args } => {
-            let mut total = constant(0.0);
+            let mut total = T::constant(0.0, dimension);
             for arg in args {
                 let value = evaluate(arg, cache, visiting)?;
-                total.value += value.value;
-                for (target, derivative) in total.derivatives.iter_mut().zip(value.derivatives) {
-                    *target += derivative;
-                }
+                total = total.add(&value);
             }
             total
         }
         Expression::Subtract { left, right } => {
             let left = evaluate(left, cache, visiting)?;
             let right = evaluate(right, cache, visiting)?;
-            ForwardValue {
-                value: left.value - right.value,
-                derivatives: left
-                    .derivatives
-                    .iter()
-                    .zip(&right.derivatives)
-                    .map(|(left, right)| left - right)
-                    .collect(),
-            }
+            left.subtract(&right)
         }
         Expression::Multiply { args } => {
-            let mut product = constant(1.0);
+            let mut product = T::constant(1.0, dimension);
             for arg in args {
                 let factor = evaluate(arg, cache, visiting)?;
-                let old_value = product.value;
-                for (derivative, factor_derivative) in
-                    product.derivatives.iter_mut().zip(&factor.derivatives)
-                {
-                    *derivative = *derivative * factor.value + old_value * factor_derivative;
-                }
-                product.value *= factor.value;
+                product = product.multiply(&factor);
             }
             product
         }
@@ -669,48 +1089,12 @@ fn evaluate_expression_forward(
         } => {
             let numerator = evaluate(numerator, cache, visiting)?;
             let denominator = evaluate(denominator, cache, visiting)?;
-            ForwardValue {
-                value: numerator.value / denominator.value,
-                derivatives: numerator
-                    .derivatives
-                    .iter()
-                    .zip(&denominator.derivatives)
-                    .map(|(dn, dd)| {
-                        (dn * denominator.value - numerator.value * dd) / denominator.value.powi(2)
-                    })
-                    .collect(),
-            }
+            numerator.divide(&denominator)
         }
-        Expression::Exp { arg } => {
-            let argument = evaluate(arg, cache, visiting)?;
-            let value = argument.value.exp();
-            ForwardValue {
-                value,
-                derivatives: argument
-                    .derivatives
-                    .iter()
-                    .map(|derivative| value * derivative)
-                    .collect(),
-            }
-        }
-        Expression::Log { arg } => {
-            let argument = evaluate(arg, cache, visiting)?;
-            if argument.value <= 0.0 {
-                return Err(MantraError::Numerical(
-                    "log expression received a non-positive value".into(),
-                ));
-            }
-            ForwardValue {
-                value: argument.value.ln(),
-                derivatives: argument
-                    .derivatives
-                    .iter()
-                    .map(|derivative| derivative / argument.value)
-                    .collect(),
-            }
-        }
+        Expression::Exp { arg } => evaluate(arg, cache, visiting)?.exp(),
+        Expression::Log { arg } => evaluate(arg, cache, visiting)?.log()?,
     };
-    if result.value.is_finite() && result.derivatives.iter().all(|value| value.is_finite()) {
+    if result.is_finite() {
         Ok(result)
     } else {
         Err(MantraError::Numerical(
@@ -1164,13 +1548,14 @@ pub struct AnalysisRequest {
 }
 
 /// Which curvature the per-subject conditional-mode (EBE) search preconditions its Newton-like
-/// step with. `DampedNewton` (the original, still-default behavior) uses the full observed
-/// finite-difference Hessian of the subject's own conditional objective. `FisherScoring` uses
-/// the expected (Fisher) information instead — a Gauss-Newton Jacobian-outer-product term for
-/// the observation model plus the exact `Omega^-1` prior curvature — matching the rigor already
-/// applied to the fixed-effect natural-gradient block. Either mode searches for the same
-/// conditional mode of the same objective; only the path taken differs, and the post-convergence
-/// Laplace log-determinant is always computed from the true observed Hessian regardless of mode.
+/// step with. `DampedNewton` (the original, still-default behavior) uses the full exact observed
+/// Hessian of the subject's own conditional objective (second-order forward-mode AD, no finite
+/// differencing). `FisherScoring` uses the expected (Fisher) information instead — a Gauss-Newton
+/// Jacobian-outer-product term for the observation model plus the exact `Omega^-1` prior
+/// curvature — matching the rigor already applied to the fixed-effect natural-gradient block.
+/// Either mode searches for the same conditional mode of the same objective; only the path taken
+/// differs, and the post-convergence Laplace log-determinant is always computed from the true
+/// exact observed Hessian regardless of mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum EtaOptimizerMode {
@@ -1185,7 +1570,6 @@ pub struct RuntimePolicy {
     pub deterministic: bool,
     pub eta_tolerance: f64,
     pub eta_max_iterations: usize,
-    pub finite_difference_step: f64,
     #[serde(default)]
     pub eta_optimizer: EtaOptimizerMode,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1205,7 +1589,6 @@ impl Default for RuntimePolicy {
             // at floating-point precision (observed while validating population fits that
             // jointly estimate Omega and the residual scales, not just the fixed effects).
             eta_max_iterations: 200,
-            finite_difference_step: 1e-4,
             eta_optimizer: EtaOptimizerMode::DampedNewton,
             num_threads: None,
         }
@@ -1636,6 +2019,77 @@ mod tests {
         assert!((values.volume.fixed_log_derivatives[1] - 20.0).abs() < 1e-12);
         assert!((values.volume.eta_derivatives[0] - clearance / 2.0).abs() < 1e-12);
         assert_eq!(values.volume.eta_derivatives[1], 0.0);
+    }
+
+    #[test]
+    fn second_order_individual_sensitivities_match_hand_derived_eta_hessian() {
+        // Same fixture as `compiled_expression_sensitivities_follow_semantic_coordinate_orders`:
+        // CL_i = CL * exp(eta_CL) (only depends on eta[0]), V_i = V + CL_i/2 - 1.
+        // Both are elementary enough to hand-differentiate twice as a closed-form oracle,
+        // independent of the generic `SecondOrderDual` evaluator under test.
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.individual_parameters[0].expression = Expression::Exp {
+            arg: Box::new(Expression::Add {
+                args: vec![
+                    Expression::Log {
+                        arg: Box::new(fixed("CL")),
+                    },
+                    random("ETA_CL"),
+                ],
+            }),
+        };
+        package.scientific_model.individual_parameters[1].expression = Expression::Subtract {
+            left: Box::new(Expression::Add {
+                args: vec![
+                    fixed("V"),
+                    Expression::Divide {
+                        numerator: Box::new(Expression::Individual {
+                            id: SemanticId("CL_i".into()),
+                        }),
+                        denominator: Box::new(Expression::Constant { value: 2.0 }),
+                    },
+                ],
+            }),
+            right: Box::new(Expression::Constant { value: 1.0 }),
+        };
+        let plan = package.compile().unwrap();
+        let eta = [0.1, -0.2, 0.3];
+        let values = plan.second_order_individual_values(&eta).unwrap();
+
+        let clearance = 4.0 * eta[0].exp();
+        assert!((values.clearance.value - clearance).abs() < 1e-12);
+        assert_eq!(values.clearance.eta_gradient.len(), 3);
+        assert!((values.clearance.eta_gradient[0] - clearance).abs() < 1e-12);
+        assert_eq!(values.clearance.eta_gradient[1], 0.0);
+        assert_eq!(values.clearance.eta_gradient[2], 0.0);
+        // d^2(CL*exp(eta0))/d(eta0)^2 = CL*exp(eta0) = clearance; every cross/other term is zero.
+        for i in 0..3 {
+            for j in 0..3 {
+                let expected = if i == 0 && j == 0 { clearance } else { 0.0 };
+                assert!(
+                    (values.clearance.eta_hessian[i][j] - expected).abs() < 1e-12,
+                    "clearance hessian[{i}][{j}] = {}, expected {expected}",
+                    values.clearance.eta_hessian[i][j]
+                );
+            }
+        }
+
+        assert!((values.volume.value - (19.0 + clearance / 2.0)).abs() < 1e-12);
+        assert!((values.volume.eta_gradient[0] - clearance / 2.0).abs() < 1e-12);
+        for i in 0..3 {
+            for j in 0..3 {
+                let expected = if i == 0 && j == 0 {
+                    clearance / 2.0
+                } else {
+                    0.0
+                };
+                assert!(
+                    (values.volume.eta_hessian[i][j] - expected).abs() < 1e-12,
+                    "volume hessian[{i}][{j}] = {}, expected {expected}",
+                    values.volume.eta_hessian[i][j]
+                );
+            }
+        }
     }
 
     #[test]

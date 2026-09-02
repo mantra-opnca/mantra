@@ -20,6 +20,8 @@ validation:
     cargo run -q --release -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output validation/basic/reports/oral_predictions.json
     cargo run -q --release -p mantra-cli -- evaluate-population fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output validation/basic/reports/oral_laplace_objective.json
     cargo run -q --release -p mantra-cli -- information fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output validation/basic/reports/oral_expected_information.json
+    cargo run -q --release -p mantra-engine --example derivative_step_size_grid
+    python3 validation/scripts/plot_derivative_diagnostics.py .
     cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.json --output validation/geometry/reports/oral_geometry_report.json
     cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.conditional-gauss-newton.json --output validation/geometry/reports/oral_geometry_report.conditional_gauss_newton.json
     cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.population-observed-hessian.json --output validation/geometry/reports/oral_geometry_report.population_observed_hessian.json

@@ -85,7 +85,7 @@
       "type": "object"
     },
     "EtaOptimizerMode": {
-      "description": "Which curvature the per-subject conditional-mode (EBE) search preconditions its Newton-like\nstep with. `DampedNewton` (the original, still-default behavior) uses the full observed\nfinite-difference Hessian of the subject's own conditional objective. `FisherScoring` uses\nthe expected (Fisher) information instead — a Gauss-Newton Jacobian-outer-product term for\nthe observation model plus the exact `Omega^-1` prior curvature — matching the rigor already\napplied to the fixed-effect natural-gradient block. Either mode searches for the same\nconditional mode of the same objective; only the path taken differs, and the post-convergence\nLaplace log-determinant is always computed from the true observed Hessian regardless of mode.",
+      "description": "Which curvature the per-subject conditional-mode (EBE) search preconditions its Newton-like\nstep with. `DampedNewton` (the original, still-default behavior) uses the full exact observed\nHessian of the subject's own conditional objective (second-order forward-mode AD, no finite\ndifferencing). `FisherScoring` uses the expected (Fisher) information instead — a Gauss-Newton\nJacobian-outer-product term for the observation model plus the exact `Omega^-1` prior\ncurvature — matching the rigor already applied to the fixed-effect natural-gradient block.\nEither mode searches for the same conditional mode of the same objective; only the path taken\ndiffers, and the post-convergence Laplace log-determinant is always computed from the true\nexact observed Hessian regardless of mode.",
       "enum": [
         "damped_newton",
         "fisher_scoring"
@@ -487,10 +487,6 @@
           "format": "double",
           "type": "number"
         },
-        "finite_difference_step": {
-          "format": "double",
-          "type": "number"
-        },
         "num_threads": {
           "format": "uint",
           "minimum": 0,
@@ -503,8 +499,7 @@
       "required": [
         "deterministic",
         "eta_tolerance",
-        "eta_max_iterations",
-        "finite_difference_step"
+        "eta_max_iterations"
       ],
       "type": "object"
     },

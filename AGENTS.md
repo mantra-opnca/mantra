@@ -39,11 +39,17 @@ contract, production path, independent reference or analytical oracle, adversari
 tests, machine-readable validation artifact, and user-facing documentation. The
 remaining work includes:
 
-1. **Derivative closure (#2):** replace production finite differences for the
-   conditional-mode objective and population fixed/Omega/residual gradients with a
-   validated sensitivity/AD plan. Keep an algorithmically independent
-   finite-difference oracle and publish step-size error grids; do not replace one
-   unchecked derivative path with another.
+1. **Derivative closure (#2):** the conditional-mode objective's gradient/Hessian
+   now use a validated exact second-order forward-mode AD plan
+   (`mantra_engine::conditional_nll_gradient_hessian`,
+   `crates/mantra-engine/src/likelihood_derivatives.rs`) instead of finite
+   differences, with an algorithmically independent finite-difference oracle and
+   published step-size error grids under `validation/derivatives/`. The population
+   fixed/Omega/residual gradient closure remains open — a qualitatively harder
+   implicit-function-theorem problem, tracked in #25 (and a smaller, separable
+   eta=0-vs-eta_hat linearization gap in the Omega/residual expected-information
+   operators, tracked in #26). Do not replace one unchecked derivative path with
+   another.
 2. **Full model/event execution (#4 and the model-grammar follow-ups):** add the
    roadmap's two- and three-compartment analytical models and arbitrary ODE
    execution with event landing, dense output, time-varying covariates, repeated

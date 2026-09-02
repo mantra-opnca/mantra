@@ -611,12 +611,14 @@ version = "0.1.0"
 dependencies = [
  "mantra-data",
  "mantra-model",
+ "mantra-reference",
  "mantra-types",
  "rand",
  "rand_chacha",
  "rayon",
  "schemars",
  "serde",
+ "serde_json",
  "sha2",
 ]
 

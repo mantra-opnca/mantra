@@ -1,0 +1,46 @@
+{
+  "description": "Step-size error grid: exact conditional-mode gradient/Hessian (conditional_nll_gradient_hessian, step-independent) vs. the independent central-difference oracle (mantra_reference::finite_difference_gradient_hessian) at each step, for fixtures/one_compartment_oral.model.json's first subject at its converged conditional mode.",
+  "eta": [
+    0.07520690051953866,
+    0.0841638027321908,
+    -0.08731043063287298
+  ],
+  "fixture": "fixtures/one_compartment_oral.model.json + fixtures/one_compartment_oral.events.json",
+  "rows": [
+    {
+      "gradient_max_abs_error": 0.016753191364323072,
+      "hessian_max_abs_error": 0.0822391466211485,
+      "step": 0.01
+    },
+    {
+      "gradient_max_abs_error": 0.00016941686947369305,
+      "hessian_max_abs_error": 0.0007989629776155027,
+      "step": 0.001
+    },
+    {
+      "gradient_max_abs_error": 3.582572290383723e-6,
+      "hessian_max_abs_error": 0.00002620858910518109,
+      "step": 0.0001
+    },
+    {
+      "gradient_max_abs_error": 1.924249922069521e-6,
+      "hessian_max_abs_error": 0.0000243106938433435,
+      "step": 0.00001
+    },
+    {
+      "gradient_max_abs_error": 1.907752007923591e-6,
+      "hessian_max_abs_error": 0.0004172254015344379,
+      "step": 1e-6
+    },
+    {
+      "gradient_max_abs_error": 1.9110826769974665e-6,
+      "hessian_max_abs_error": 0.03215228660201319,
+      "step": 1e-7
+    },
+    {
+      "gradient_max_abs_error": 1.913303123046717e-6,
+      "hessian_max_abs_error": 5.20456859099022,
+      "step": 1e-8
+    }
+  ]
+}

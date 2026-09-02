@@ -20,6 +20,80 @@ pub fn symmetric_2x2_eigenvalues(a: f64, b: f64, d: f64) -> [f64; 2] {
     [center + radius, center - radius]
 }
 
+/// Independent central-difference gradient and Hessian oracle for an arbitrary scalar objective,
+/// supplied as a closure so this crate never needs to depend on `mantra-engine`/`mantra-model`
+/// types (per this crate's "only types, not algorithms" contract) — a caller (e.g.
+/// `mantra-engine`'s own tests) supplies `|eta| conditional_nll(model, subject, eta)` or similar.
+/// Used to validate exact analytic-derivative production paths (e.g.
+/// `mantra_engine::conditional_nll_gradient_hessian`) against an algorithmically independent
+/// oracle — central differences vs. chain-rule assembly are different algorithms from the start.
+pub fn finite_difference_gradient_hessian<F>(
+    x: &[f64],
+    step: f64,
+    f: &F,
+) -> std::result::Result<(Vec<f64>, Vec<Vec<f64>>), String>
+where
+    F: Fn(&[f64]) -> std::result::Result<f64, String>,
+{
+    let n = x.len();
+    let center = f(x)?;
+    let mut gradient = vec![0.0; n];
+    let mut hessian = vec![vec![0.0; n]; n];
+    for i in 0..n {
+        let h = step * x[i].abs().max(1.0);
+        let mut plus = x.to_vec();
+        let mut minus = x.to_vec();
+        plus[i] += h;
+        minus[i] -= h;
+        let fp = f(&plus)?;
+        let fm = f(&minus)?;
+        gradient[i] = (fp - fm) / (2.0 * h);
+        hessian[i][i] = (fp - 2.0 * center + fm) / (h * h);
+        for j in 0..i {
+            let hj = step * x[j].abs().max(1.0);
+            let mut pp = x.to_vec();
+            let mut pm = x.to_vec();
+            let mut mp = x.to_vec();
+            let mut mm = x.to_vec();
+            pp[i] += h;
+            pp[j] += hj;
+            pm[i] += h;
+            pm[j] -= hj;
+            mp[i] -= h;
+            mp[j] += hj;
+            mm[i] -= h;
+            mm[j] -= hj;
+            let value = (f(&pp)? - f(&pm)? - f(&mp)? + f(&mm)?) / (4.0 * h * hj);
+            hessian[i][j] = value;
+            hessian[j][i] = value;
+        }
+    }
+    Ok((gradient, hessian))
+}
+
+/// Independent central-difference gradient-only oracle, matching `finite_difference_gradient_hessian`'s
+/// closure/error contract.
+pub fn finite_difference_gradient<F>(
+    x: &[f64],
+    step: f64,
+    f: &F,
+) -> std::result::Result<Vec<f64>, String>
+where
+    F: Fn(&[f64]) -> std::result::Result<f64, String>,
+{
+    let n = x.len();
+    let mut gradient = vec![0.0; n];
+    for i in 0..n {
+        let h = step * x[i].abs().max(1.0);
+        let mut plus = x.to_vec();
+        let mut minus = x.to_vec();
+        plus[i] += h;
+        minus[i] -= h;
+        gradient[i] = (f(&plus)? - f(&minus)?) / (2.0 * h);
+    }
+    Ok(gradient)
+}
+
 /// Independent finite-difference reference for the Jacobian from row-major log-Cholesky
 /// coordinates to the row-major natural lower triangle of `Omega = L L^T`.
 ///

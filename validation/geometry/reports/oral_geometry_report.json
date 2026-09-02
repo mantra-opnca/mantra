@@ -33,7 +33,6 @@
     "deterministic": true,
     "eta_tolerance": 0.00001,
     "eta_max_iterations": 200,
-    "finite_difference_step": 0.0001,
     "eta_optimizer": "damped_newton"
   },
   "evaluation_coordinates": [
@@ -748,8 +747,8 @@
               "value": 1.0987535513473614
             }
           ],
-          "population_objective": 2.461195278467749,
-          "objective_change": 0.07621739675969907,
+          "population_objective": 2.4611956179256835,
+          "objective_change": 0.07621744008454145,
           "predictions": [
             {
               "subject": "subject-1",
@@ -872,8 +871,8 @@
               "value": 1.3105759687731435
             }
           ],
-          "population_objective": 2.4003774528864255,
-          "objective_change": 0.015399571178375648,
+          "population_objective": 2.4003776393558334,
+          "objective_change": 0.015399461514691293,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1007,8 +1006,8 @@
               "value": 1.0218437996865952
             }
           ],
-          "population_objective": 2.591036276274767,
-          "objective_change": 0.20605839456671715,
+          "population_objective": 2.5910366267871536,
+          "objective_change": 0.20605844894601155,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1131,8 +1130,8 @@
               "value": 1.4092173387377358
             }
           ],
-          "population_objective": 2.4832025829325985,
-          "objective_change": 0.09822470122454874,
+          "population_objective": 2.4832026319360025,
+          "objective_change": 0.09822445409486047,
           "predictions": [
             {
               "subject": "subject-1",

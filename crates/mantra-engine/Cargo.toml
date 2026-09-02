@@ -18,4 +18,6 @@ schemars.workspace = true
 serde.workspace = true
 sha2.workspace = true
 
-
+[dev-dependencies]
+mantra-reference = { path = "../mantra-reference" }
+serde_json.workspace = true

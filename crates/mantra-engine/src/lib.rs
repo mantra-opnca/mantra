@@ -8,10 +8,12 @@ pub use simulate::{
     SimulationReport, SIMULATION_REPORT_SCHEMA,
 };
 
+mod likelihood_derivatives;
+
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_model::{
-    cholesky, AdministrationRoute, EtaOptimizerMode, ExecutableModelPlan, ResidualError,
-    RuntimePolicy,
+    cholesky, AdministrationRoute, DualNumber, EtaOptimizerMode, ExecutableModelPlan, ForwardValue,
+    ResidualError, RuntimePolicy, SecondOrderDual,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
@@ -71,101 +73,16 @@ pub struct PopulationEvaluation {
     pub failed_subjects: usize,
 }
 
-#[derive(Debug, Clone)]
-struct ForwardValue {
-    value: f64,
-    derivatives: Vec<f64>,
-}
-
-impl ForwardValue {
-    fn constant(value: f64, dimension: usize) -> Self {
-        Self {
-            value,
-            derivatives: vec![0.0; dimension],
-        }
-    }
-
-    fn add(&self, other: &Self) -> Self {
-        Self {
-            value: self.value + other.value,
-            derivatives: self
-                .derivatives
-                .iter()
-                .zip(&other.derivatives)
-                .map(|(left, right)| left + right)
-                .collect(),
-        }
-    }
-
-    fn subtract(&self, other: &Self) -> Self {
-        Self {
-            value: self.value - other.value,
-            derivatives: self
-                .derivatives
-                .iter()
-                .zip(&other.derivatives)
-                .map(|(left, right)| left - right)
-                .collect(),
-        }
-    }
-
-    fn multiply(&self, other: &Self) -> Self {
-        Self {
-            value: self.value * other.value,
-            derivatives: self
-                .derivatives
-                .iter()
-                .zip(&other.derivatives)
-                .map(|(left, right)| left * other.value + self.value * right)
-                .collect(),
-        }
-    }
-
-    fn divide(&self, other: &Self) -> Self {
-        Self {
-            value: self.value / other.value,
-            derivatives: self
-                .derivatives
-                .iter()
-                .zip(&other.derivatives)
-                .map(|(left, right)| {
-                    (left * other.value - self.value * right) / other.value.powi(2)
-                })
-                .collect(),
-        }
-    }
-
-    fn scale(&self, factor: f64) -> Self {
-        Self {
-            value: self.value * factor,
-            derivatives: self
-                .derivatives
-                .iter()
-                .map(|derivative| derivative * factor)
-                .collect(),
-        }
-    }
-
-    fn exp(&self) -> Self {
-        let value = self.value.exp();
-        Self {
-            value,
-            derivatives: self
-                .derivatives
-                .iter()
-                .map(|derivative| value * derivative)
-                .collect(),
-        }
-    }
-}
-
 /// Stable `phi(x) = (1 - exp(-x)) / x`, including its derivative at zero. The series branch
 /// avoids both value cancellation and the incorrect coordinate derivatives produced by treating
-/// the `Ka == k` limiting value as if `Ka` and `k` moved together.
-fn one_minus_exp_neg_over(value: &ForwardValue) -> ForwardValue {
-    if value.value.abs() <= 1e-4 {
-        let dimension = value.derivatives.len();
-        let one = ForwardValue::constant(1.0, dimension);
+/// the `Ka == k` limiting value as if `Ka` and `k` moved together. Generic over the dual-number
+/// order (`DualNumber`, `mantra-model`): first order for prediction-level sensitivities, second
+/// order for the conditional-mode objective's exact gradient/Hessian — one propagation kernel,
+/// not a duplicate per order.
+fn one_minus_exp_neg_over<T: DualNumber>(value: &T) -> T {
+    if value.value().abs() <= 1e-4 {
+        let dimension = value.dimension();
+        let one = T::constant(1.0, dimension);
         let square = value.multiply(value);
         let cube = square.multiply(value);
         let fourth = cube.multiply(value);
@@ -174,26 +91,26 @@ fn one_minus_exp_neg_over(value: &ForwardValue) -> ForwardValue {
             .add(&cube.scale(-1.0 / 24.0))
             .add(&fourth.scale(1.0 / 120.0))
     } else {
-        ForwardValue::constant(1.0, value.derivatives.len())
+        T::constant(1.0, value.dimension())
             .subtract(&value.scale(-1.0).exp())
             .divide(value)
     }
 }
 
 #[derive(Debug, Clone)]
-struct State {
-    gut: ForwardValue,
-    central: ForwardValue,
-    infusion_rate: ForwardValue,
+struct State<T: DualNumber> {
+    gut: T,
+    central: T,
+    infusion_rate: T,
     time: f64,
 }
 
-fn propagate(
-    state: &mut State,
+fn propagate<T: DualNumber>(
+    state: &mut State<T>,
     target: f64,
-    cl: &ForwardValue,
-    v: &ForwardValue,
-    ka: Option<&ForwardValue>,
+    cl: &T,
+    v: &T,
+    ka: Option<&T>,
 ) -> Result<()> {
     let dt = target - state.time;
     if dt < 0.0 {
@@ -204,11 +121,11 @@ fn propagate(
     if dt == 0.0 {
         return Ok(());
     }
-    let dimension = cl.derivatives.len();
-    let one = ForwardValue::constant(1.0, dimension);
+    let dimension = cl.dimension();
+    let one = T::constant(1.0, dimension);
     let k = cl.divide(v);
     let exp_k = k.scale(-dt).exp();
-    let infusion = if k.value > 0.0 {
+    let infusion = if k.value() > 0.0 {
         state
             .infusion_rate
             .divide(&k)
@@ -218,7 +135,7 @@ fn propagate(
     };
     let absorption = if let Some(ka) = ka {
         let scaled_rate_difference = ka.subtract(&k).scale(dt);
-        if scaled_rate_difference.value.abs() <= 1e-4 {
+        if scaled_rate_difference.value().abs() <= 1e-4 {
             ka.multiply(&state.gut)
                 .multiply(&exp_k)
                 .scale(dt)
@@ -231,7 +148,7 @@ fn propagate(
                 .divide(&ka.subtract(&k))
         }
     } else {
-        ForwardValue::constant(0.0, dimension)
+        T::constant(0.0, dimension)
     };
     state.central = state
         .central
@@ -259,10 +176,9 @@ pub fn simulate_subject(
         individual
             .absorption_rate
             .map(|value| ForwardValue::constant(value, 0)),
-        0,
     )?
     .into_iter()
-    .map(|sensitivity| sensitivity.prediction)
+    .map(|(prediction, _)| prediction)
     .collect())
 }
 
@@ -284,22 +200,61 @@ pub fn simulate_subject_with_sensitivities(
     let cl = join(individual.clearance);
     let v = join(individual.volume);
     let ka = individual.absorption_rate.map(join);
-    simulate_subject_forward(model, subject, cl, v, ka, p)
+    Ok(simulate_subject_forward(model, subject, cl, v, ka)?
+        .into_iter()
+        .map(|(prediction, value)| PredictionSensitivity {
+            prediction,
+            fixed_log_derivatives: value.derivatives[..p].to_vec(),
+            eta_derivatives: value.derivatives[p..].to_vec(),
+        })
+        .collect())
 }
 
-fn simulate_subject_forward(
+/// A prediction and its exact eta-gradient/eta-Hessian, from second-order forward-mode AD
+/// through the same event-propagation kernel `simulate_subject_with_sensitivities` uses.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PredictionSecondOrderSensitivity {
+    pub prediction: Prediction,
+    pub eta_gradient: Vec<f64>,
+    pub eta_hessian: Vec<Vec<f64>>,
+}
+
+pub fn simulate_subject_with_second_order_sensitivities(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
-    cl: ForwardValue,
-    v: ForwardValue,
-    ka: Option<ForwardValue>,
-    fixed_dimension: usize,
-) -> Result<Vec<PredictionSensitivity>> {
-    let dimension = cl.derivatives.len();
+    eta: &[f64],
+) -> Result<Vec<PredictionSecondOrderSensitivity>> {
+    let individual = model.second_order_individual_values(eta)?;
+    let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
+        value: value.value,
+        gradient: value.eta_gradient,
+        hessian: value.eta_hessian,
+    };
+    let cl = join(individual.clearance);
+    let v = join(individual.volume);
+    let ka = individual.absorption_rate.map(join);
+    Ok(simulate_subject_forward(model, subject, cl, v, ka)?
+        .into_iter()
+        .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+            prediction,
+            eta_gradient: value.gradient,
+            eta_hessian: value.hessian,
+        })
+        .collect())
+}
+
+fn simulate_subject_forward<T: DualNumber>(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    cl: T,
+    v: T,
+    ka: Option<T>,
+) -> Result<Vec<(Prediction, T)>> {
+    let dimension = cl.dimension();
     let mut state = State {
-        gut: ForwardValue::constant(0.0, dimension),
-        central: ForwardValue::constant(0.0, dimension),
-        infusion_rate: ForwardValue::constant(0.0, dimension),
+        gut: T::constant(0.0, dimension),
+        central: T::constant(0.0, dimension),
+        infusion_rate: T::constant(0.0, dimension),
         time: 0.0,
     };
     let mut predictions = Vec::new();
@@ -312,7 +267,7 @@ fn simulate_subject_forward(
                         "bolus event used with oral model".into(),
                     ));
                 }
-                state.central.value += amount;
+                state.central = state.central.add(&T::constant(amount, dimension));
             }
             EventKind::OralDose { amount } => {
                 if model.kernel.administration != AdministrationRoute::OralFirstOrder {
@@ -320,7 +275,7 @@ fn simulate_subject_forward(
                         "oral event used with non-oral model".into(),
                     ));
                 }
-                state.gut.value += amount;
+                state.gut = state.gut.add(&T::constant(amount, dimension));
             }
             EventKind::InfusionStart { rate } => {
                 if model.kernel.administration != AdministrationRoute::Infusion {
@@ -328,89 +283,84 @@ fn simulate_subject_forward(
                         "infusion event used with non-infusion model".into(),
                     ));
                 }
-                state.infusion_rate.value += rate;
+                state.infusion_rate = state.infusion_rate.add(&T::constant(rate, dimension));
             }
             EventKind::InfusionStop { rate } => {
-                if state.infusion_rate.value + 1e-12 < rate {
+                if state.infusion_rate.value() + 1e-12 < rate {
                     return Err(MantraError::Validation(
                         "infusion stop exceeds active rate".into(),
                     ));
                 }
-                state.infusion_rate.value = (state.infusion_rate.value - rate).max(0.0);
+                state.infusion_rate =
+                    T::constant((state.infusion_rate.value() - rate).max(0.0), dimension);
             }
-            EventKind::Observation { value } => predictions.push(sensitivity_prediction(
-                Prediction {
-                    subject: subject.subject.clone(),
-                    time: record.time,
-                    source_row: record.source_row,
-                    prediction: state.central.value / v.value,
-                    record_state: PredictionRecordState::Observed,
-                    observation: Some(value),
-                    lloq: None,
-                    exclusion_reason: None,
-                },
-                &state.central.divide(&v),
-                fixed_dimension,
-            )),
-            EventKind::CensoredObservation { lloq } => predictions.push(sensitivity_prediction(
-                Prediction {
-                    subject: subject.subject.clone(),
-                    time: record.time,
-                    source_row: record.source_row,
-                    prediction: state.central.value / v.value,
-                    record_state: PredictionRecordState::Censored,
-                    observation: None,
-                    lloq: Some(lloq),
-                    exclusion_reason: None,
-                },
-                &state.central.divide(&v),
-                fixed_dimension,
-            )),
-            EventKind::MissingObservation => predictions.push(sensitivity_prediction(
-                Prediction {
-                    subject: subject.subject.clone(),
-                    time: record.time,
-                    source_row: record.source_row,
-                    prediction: state.central.value / v.value,
-                    record_state: PredictionRecordState::Missing,
-                    observation: None,
-                    lloq: None,
-                    exclusion_reason: None,
-                },
-                &state.central.divide(&v),
-                fixed_dimension,
-            )),
-            EventKind::ExcludedObservation { value, ref reason } => {
-                predictions.push(sensitivity_prediction(
+            EventKind::Observation { value } => {
+                let ratio = state.central.divide(&v);
+                predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
-                        prediction: state.central.value / v.value,
+                        prediction: ratio.value(),
+                        record_state: PredictionRecordState::Observed,
+                        observation: Some(value),
+                        lloq: None,
+                        exclusion_reason: None,
+                    },
+                    ratio,
+                ));
+            }
+            EventKind::CensoredObservation { lloq } => {
+                let ratio = state.central.divide(&v);
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: ratio.value(),
+                        record_state: PredictionRecordState::Censored,
+                        observation: None,
+                        lloq: Some(lloq),
+                        exclusion_reason: None,
+                    },
+                    ratio,
+                ));
+            }
+            EventKind::MissingObservation => {
+                let ratio = state.central.divide(&v);
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: ratio.value(),
+                        record_state: PredictionRecordState::Missing,
+                        observation: None,
+                        lloq: None,
+                        exclusion_reason: None,
+                    },
+                    ratio,
+                ));
+            }
+            EventKind::ExcludedObservation { value, ref reason } => {
+                let ratio = state.central.divide(&v);
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: ratio.value(),
                         record_state: PredictionRecordState::Excluded,
                         observation: value,
                         lloq: None,
                         exclusion_reason: Some(reason.clone()),
                     },
-                    &state.central.divide(&v),
-                    fixed_dimension,
-                ))
+                    ratio,
+                ));
             }
         }
     }
     Ok(predictions)
-}
-
-fn sensitivity_prediction(
-    prediction: Prediction,
-    value: &ForwardValue,
-    fixed_dimension: usize,
-) -> PredictionSensitivity {
-    PredictionSensitivity {
-        prediction,
-        fixed_log_derivatives: value.derivatives[..fixed_dimension].to_vec(),
-        eta_derivatives: value.derivatives[fixed_dimension..].to_vec(),
-    }
 }
 
 fn normal_cdf(z: f64) -> f64 {
@@ -520,61 +470,117 @@ pub fn conditional_nll(
     Ok(observation_nll(&predictions, &model.residual)? + eta_prior_nll(eta, &model.omega)?)
 }
 
-fn gradient_hessian<F>(x: &[f64], step: f64, f: &F) -> Result<(Vec<f64>, Vec<Vec<f64>>)>
-where
-    F: Fn(&[f64]) -> Result<f64>,
-{
-    let n = x.len();
-    let center = f(x)?;
-    let mut gradient = vec![0.0; n];
-    let mut hessian = vec![vec![0.0; n]; n];
-    for i in 0..n {
-        let h = step * x[i].abs().max(1.0);
-        let mut plus = x.to_vec();
-        let mut minus = x.to_vec();
-        plus[i] += h;
-        minus[i] -= h;
-        let fp = f(&plus)?;
-        let fm = f(&minus)?;
-        gradient[i] = (fp - fm) / (2.0 * h);
-        hessian[i][i] = (fp - 2.0 * center + fm) / (h * h);
-        for j in 0..i {
-            let hj = step * x[j].abs().max(1.0);
-            let mut pp = x.to_vec();
-            let mut pm = x.to_vec();
-            let mut mp = x.to_vec();
-            let mut mm = x.to_vec();
-            pp[i] += h;
-            pp[j] += hj;
-            pm[i] += h;
-            pm[j] -= hj;
-            mp[i] -= h;
-            mp[j] += hj;
-            mm[i] -= h;
-            mm[j] -= hj;
-            let value = (f(&pp)? - f(&pm)? - f(&mp)? + f(&mm)?) / (4.0 * h * hj);
-            hessian[i][j] = value;
-            hessian[j][i] = value;
-        }
+/// Per-record `(d(nll)/d(pred), or None if the record doesn't contribute)`, shared by
+/// `conditional_nll_gradient_hessian` and `conditional_nll_gradient` so the two stay consistent
+/// about which records contribute — mirrors `observation_nll`'s own exclusion logic exactly
+/// (skip `Excluded`/`Missing`; branch on `observation` vs `lloq`).
+fn record_nll_derivatives(
+    prediction: &Prediction,
+    residual: &ResidualError,
+) -> Result<Option<(f64, f64, f64)>> {
+    if matches!(
+        prediction.record_state,
+        PredictionRecordState::Excluded | PredictionRecordState::Missing
+    ) {
+        return Ok(None);
     }
-    Ok((gradient, hessian))
+    if let Some(value) = prediction.observation {
+        Ok(Some(likelihood_derivatives::observed_nll_derivatives(
+            value,
+            prediction.prediction,
+            residual,
+        )?))
+    } else if let Some(lloq) = prediction.lloq {
+        Ok(Some(likelihood_derivatives::censored_nll_derivatives(
+            lloq,
+            prediction.prediction,
+            residual,
+        )?))
+    } else {
+        Ok(None)
+    }
 }
 
-fn gradient_only<F>(x: &[f64], step: f64, f: &F) -> Result<Vec<f64>>
-where
-    F: Fn(&[f64]) -> Result<f64>,
-{
-    let n = x.len();
-    let mut gradient = vec![0.0; n];
-    for i in 0..n {
-        let h = step * x[i].abs().max(1.0);
-        let mut plus = x.to_vec();
-        let mut minus = x.to_vec();
-        plus[i] += h;
-        minus[i] -= h;
-        gradient[i] = (f(&plus)? - f(&minus)?) / (2.0 * h);
+/// Exact gradient and Hessian of the per-subject conditional-mode objective (`conditional_nll`)
+/// with respect to `eta`, assembled via the chain rule from
+/// `simulate_subject_with_second_order_sensitivities`'s exact second-order prediction
+/// sensitivities and `likelihood_derivatives`'s closed-form per-record NLL derivatives, plus the
+/// eta prior's exact `Omega^-1` gradient/Hessian (the same Cholesky machinery
+/// `eta_fisher_information` already uses for its prior term). No finite differencing anywhere in
+/// this chain. The returned value is obtained from `conditional_nll` directly, not re-derived
+/// from the second-order pass, so it is bit-identical to `conditional_nll(model, subject, eta)`
+/// — asserted by a regression test.
+// Assembles two `q x q` matrices (`hessian`, and per-record `sensitivity.eta_hessian`) by the
+// same `(i, j)` pair; see `SecondOrderDual`'s `impl DualNumber` in `mantra-model` for the same
+// precedent on this lint.
+#[allow(clippy::needless_range_loop)]
+pub fn conditional_nll_gradient_hessian(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    let nll = conditional_nll(model, subject, eta)?;
+    let q = eta.len();
+    let sensitivities = simulate_subject_with_second_order_sensitivities(model, subject, eta)?;
+    let mut gradient = vec![0.0; q];
+    let mut hessian = vec![vec![0.0; q]; q];
+    for sensitivity in &sensitivities {
+        let Some((_, d1, d2)) = record_nll_derivatives(&sensitivity.prediction, &model.residual)?
+        else {
+            continue;
+        };
+        for i in 0..q {
+            gradient[i] += d1 * sensitivity.eta_gradient[i];
+            for j in 0..q {
+                hessian[i][j] += d2 * sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j]
+                    + d1 * sensitivity.eta_hessian[i][j];
+            }
+        }
     }
-    Ok(gradient)
+    let omega_lower = cholesky(&model.omega)?;
+    let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    for (g, o) in gradient.iter_mut().zip(&omega_inv_eta) {
+        *g += o;
+    }
+    for a in 0..q {
+        let mut basis = vec![0.0; q];
+        basis[a] = 1.0;
+        let column = solve_cholesky(&omega_lower, &basis)?;
+        for (b, value) in column.into_iter().enumerate() {
+            hessian[b][a] += value;
+        }
+    }
+    Ok((nll, gradient, hessian))
+}
+
+/// Exact gradient of the conditional-mode objective (first-order sensitivities only, no
+/// Hessian) — backs `EtaOptimizerMode::FisherScoring`'s gradient step, which pairs it with the
+/// exact Gauss-Newton `eta_fisher_information` for curvature, keeping Fisher scoring's
+/// documented cheaper-per-iteration character relative to `DampedNewton`.
+pub fn conditional_nll_gradient(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<(f64, Vec<f64>)> {
+    let nll = conditional_nll(model, subject, eta)?;
+    let q = eta.len();
+    let sensitivities = simulate_subject_with_sensitivities(model, subject, eta)?;
+    let mut gradient = vec![0.0; q];
+    for sensitivity in &sensitivities {
+        let Some((_, d1, _)) = record_nll_derivatives(&sensitivity.prediction, &model.residual)?
+        else {
+            continue;
+        };
+        for (g, d) in gradient.iter_mut().zip(&sensitivity.eta_derivatives) {
+            *g += d1 * d;
+        }
+    }
+    let omega_lower = cholesky(&model.omega)?;
+    let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    for (g, o) in gradient.iter_mut().zip(&omega_inv_eta) {
+        *g += o;
+    }
+    Ok((nll, gradient))
 }
 
 /// Expected (Fisher) information for the conditional mode search: a Gauss-Newton
@@ -634,10 +640,12 @@ pub fn evaluate_subject(
         iterations = iteration + 1;
         let (gradient, curvature) = match policy.eta_optimizer {
             EtaOptimizerMode::DampedNewton => {
-                gradient_hessian(&eta, policy.finite_difference_step, &objective)?
+                let (_, gradient, hessian) =
+                    conditional_nll_gradient_hessian(model, subject, &eta)?;
+                (gradient, hessian)
             }
             EtaOptimizerMode::FisherScoring => {
-                let gradient = gradient_only(&eta, policy.finite_difference_step, &objective)?;
+                let (_, gradient) = conditional_nll_gradient(model, subject, &eta)?;
                 let information = eta_fisher_information(model, subject, &eta)?;
                 (gradient, information)
             }
@@ -699,8 +707,7 @@ pub fn evaluate_subject(
             break;
         }
     }
-    let conditional = objective(&eta)?;
-    let (gradient, hessian) = gradient_hessian(&eta, policy.finite_difference_step, &objective)?;
+    let (conditional, gradient, hessian) = conditional_nll_gradient_hessian(model, subject, &eta)?;
     let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
     let lower = cholesky(&hessian)?;
     let logdet = logdet_from_cholesky(&lower);
@@ -1222,6 +1229,221 @@ mod tests {
             damped.laplace_nll,
             fisher.laplace_nll
         );
+    }
+
+    #[test]
+    fn conditional_nll_gradient_hessian_value_matches_conditional_nll() {
+        let records = vec![
+            record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
+            record(1, 0.5, None, EventKind::Observation { value: 6.5 }),
+            record(2, 1.0, None, EventKind::CensoredObservation { lloq: 3.8 }),
+            record(3, 2.0, None, EventKind::Observation { value: 3.2 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let plan = model(AdministrationRoute::IvBolus);
+        let eta = [0.08, -0.05];
+        let (value, _, _) =
+            conditional_nll_gradient_hessian(&plan, &population.subjects[0], &eta).unwrap();
+        let expected = conditional_nll(&plan, &population.subjects[0], &eta).unwrap();
+        assert_eq!(value.to_bits(), expected.to_bits());
+    }
+
+    #[test]
+    fn conditional_nll_gradient_hessian_matches_finite_difference_oracle() {
+        let records = vec![
+            record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
+            record(1, 0.5, None, EventKind::Observation { value: 6.5 }),
+            record(2, 1.0, None, EventKind::CensoredObservation { lloq: 3.8 }),
+            record(3, 2.0, None, EventKind::Observation { value: 3.2 }),
+            record(4, 4.0, None, EventKind::Observation { value: 1.6 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let plan = model(AdministrationRoute::IvBolus);
+        let eta = [0.08, -0.05];
+        let (_, gradient, hessian) =
+            conditional_nll_gradient_hessian(&plan, &population.subjects[0], &eta).unwrap();
+        let objective = |value: &[f64]| {
+            conditional_nll(&plan, &population.subjects[0], value).map_err(|e| e.to_string())
+        };
+        let (fd_gradient, fd_hessian) =
+            mantra_reference::finite_difference_gradient_hessian(&eta, 1e-4, &objective).unwrap();
+        // FD truncation error at step=1e-4 scales with the objective's third-derivative
+        // magnitude and the value's own scale, not a fixed absolute constant; a relative-plus-
+        // absolute tolerance avoids being tighter than the oracle's own accuracy at this step.
+        for (a, b) in gradient.iter().zip(&fd_gradient) {
+            assert!(
+                (a - b).abs() < 1e-4 * a.abs().max(1.0),
+                "gradient mismatch: {a} vs {b}"
+            );
+        }
+        for (row_a, row_b) in hessian.iter().zip(&fd_hessian) {
+            for (a, b) in row_a.iter().zip(row_b) {
+                assert!(
+                    (a - b).abs() < 1e-3 * a.abs().max(1.0),
+                    "hessian mismatch: {a} vs {b}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn conditional_nll_gradient_hessian_matches_finite_difference_oracle_near_ka_equals_k() {
+        // Ka is set exactly equal to CL/V (the analytic cancellation boundary the closed-form
+        // kernel handles with a separate series branch, `one_minus_exp_neg_over`); eta then
+        // perturbs around that boundary in both directions, exercising second-order sensitivity
+        // continuity through the branch switch the same way the first-order sensitivity test
+        // (`oral_equal_rate_limit_has_coordinate_correct_sensitivities`) exercises it for first
+        // derivatives.
+        let mut plan = model(AdministrationRoute::OralFirstOrder);
+        let ka = plan
+            .model
+            .parameters
+            .iter_mut()
+            .find(|parameter| parameter.id.0 == "Ka")
+            .unwrap();
+        ka.value = 0.2;
+        let plan = plan.model.compile().unwrap();
+        let records = vec![
+            record(0, 0.0, None, EventKind::OralDose { amount: 100.0 }),
+            record(1, 1.0, None, EventKind::Observation { value: 2.0 }),
+            record(2, 3.0, None, EventKind::Observation { value: 1.0 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let eta = [0.02, -0.01, 0.03];
+        let (_, gradient, hessian) =
+            conditional_nll_gradient_hessian(&plan, &population.subjects[0], &eta).unwrap();
+        let objective = |value: &[f64]| {
+            conditional_nll(&plan, &population.subjects[0], value).map_err(|e| e.to_string())
+        };
+        let (fd_gradient, fd_hessian) =
+            mantra_reference::finite_difference_gradient_hessian(&eta, 1e-4, &objective).unwrap();
+        for (a, b) in gradient.iter().zip(&fd_gradient) {
+            assert!(
+                (a - b).abs() < 1e-5,
+                "gradient mismatch near Ka=k: {a} vs {b}"
+            );
+        }
+        for (row_a, row_b) in hessian.iter().zip(&fd_hessian) {
+            for (a, b) in row_a.iter().zip(row_b) {
+                assert!(
+                    (a - b).abs() < 1e-3,
+                    "hessian mismatch near Ka=k: {a} vs {b}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn conditional_mode_hessian_decomposes_exactly_for_additive_residual() {
+        // For Additive residual, `ResidualError::variance` doesn't depend on `pred`, so the
+        // observed per-record curvature equals `fisher_weight` *pointwise*, not just in
+        // expectation — the curvature-mismatch term (see the general decomposition test below)
+        // is identically zero and `H_i = GN_i + NL_i` is an exact two-term identity. `GN_i` here
+        // comes from `eta_fisher_information`, an algorithm entirely independent of
+        // `conditional_nll_gradient_hessian` (built from `fisher_weight` and first-order
+        // sensitivities, not `likelihood_derivatives`'s `d2` and second-order sensitivities) —
+        // this is the strongest test in the suite: it validates the new machinery's mathematical
+        // structure against an already-independently-exact production quantity via an honest
+        // algebraic identity, not an FD tolerance.
+        let mut plan = model(AdministrationRoute::IvBolus);
+        plan.residual = ResidualError::Additive { sigma_add: 0.5 };
+        let records = vec![
+            record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
+            record(1, 0.5, None, EventKind::Observation { value: 6.5 }),
+            record(2, 1.0, None, EventKind::Observation { value: 5.0 }),
+            record(3, 2.0, None, EventKind::Observation { value: 3.2 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let eta = [0.08, -0.05];
+        let (_, _, hessian) =
+            conditional_nll_gradient_hessian(&plan, &population.subjects[0], &eta).unwrap();
+        let gauss_newton = eta_fisher_information(&plan, &population.subjects[0], &eta).unwrap();
+        let sensitivities =
+            simulate_subject_with_second_order_sensitivities(&plan, &population.subjects[0], &eta)
+                .unwrap();
+        let q = eta.len();
+        let mut nonlinearity = vec![vec![0.0; q]; q];
+        for sensitivity in &sensitivities {
+            let Some((_, d1, _)) =
+                record_nll_derivatives(&sensitivity.prediction, &plan.residual).unwrap()
+            else {
+                continue;
+            };
+            for i in 0..q {
+                for j in 0..q {
+                    nonlinearity[i][j] += d1 * sensitivity.eta_hessian[i][j];
+                }
+            }
+        }
+        for i in 0..q {
+            for j in 0..q {
+                let expected = gauss_newton[i][j] + nonlinearity[i][j];
+                assert!(
+                    (hessian[i][j] - expected).abs() < 1e-9 * expected.abs().max(1.0),
+                    "H[{i}][{j}]={}, GN+NL={}",
+                    hessian[i][j],
+                    expected
+                );
+            }
+        }
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn conditional_mode_hessian_decomposes_into_gauss_newton_plus_mismatch_plus_nonlinearity() {
+        // General residual (the default fixture is `Combined`): `fisher_weight` is only the
+        // *expectation* of the observed curvature under the residual distribution, so the honest
+        // decomposition needs a third "curvature-mismatch" term alongside the Gauss-Newton and
+        // nonlinearity terms. This documents and checks that three-term algebraic identity holds
+        // exactly (see `conditional_nll_gradient_hessian`'s doc comment).
+        let plan = model(AdministrationRoute::IvBolus);
+        let records = vec![
+            record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
+            record(1, 0.5, None, EventKind::Observation { value: 6.5 }),
+            record(2, 1.0, None, EventKind::Observation { value: 5.0 }),
+            record(3, 2.0, None, EventKind::Observation { value: 3.2 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let eta = [0.08, -0.05];
+        let (_, _, hessian) =
+            conditional_nll_gradient_hessian(&plan, &population.subjects[0], &eta).unwrap();
+        let gauss_newton = eta_fisher_information(&plan, &population.subjects[0], &eta).unwrap();
+        let sensitivities =
+            simulate_subject_with_second_order_sensitivities(&plan, &population.subjects[0], &eta)
+                .unwrap();
+        let q = eta.len();
+        let mut mismatch = vec![vec![0.0; q]; q];
+        let mut nonlinearity = vec![vec![0.0; q]; q];
+        for sensitivity in &sensitivities {
+            let Some((_, d1, d2)) =
+                record_nll_derivatives(&sensitivity.prediction, &plan.residual).unwrap()
+            else {
+                continue;
+            };
+            let fisher_weight = plan
+                .residual
+                .fisher_weight(sensitivity.prediction.prediction);
+            for i in 0..q {
+                for j in 0..q {
+                    mismatch[i][j] += (d2 - fisher_weight)
+                        * sensitivity.eta_gradient[i]
+                        * sensitivity.eta_gradient[j];
+                    nonlinearity[i][j] += d1 * sensitivity.eta_hessian[i][j];
+                }
+            }
+        }
+        for i in 0..q {
+            for j in 0..q {
+                let expected = gauss_newton[i][j] + mismatch[i][j] + nonlinearity[i][j];
+                assert!(
+                    (hessian[i][j] - expected).abs() < 1e-9 * expected.abs().max(1.0),
+                    "H[{i}][{j}]={}, GN+mismatch+NL={}",
+                    hessian[i][j],
+                    expected
+                );
+            }
+        }
     }
 
     #[test]
