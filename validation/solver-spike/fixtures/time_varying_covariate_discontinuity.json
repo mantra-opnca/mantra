@@ -1,0 +1,62 @@
+{
+  "description": "CL steps from CL_a to CL_b at t=12h; state carries through continuously, only the matrix changes.",
+  "event_boundary_times": [
+    12.0
+  ],
+  "failure_probe": false,
+  "id": "time_varying_covariate_discontinuity",
+  "kind": "stress",
+  "n_segments": 2,
+  "n_state": 2,
+  "observation_times": [
+    1.0,
+    4.0,
+    8.0,
+    11.999999,
+    12.0,
+    12.000001,
+    16.0,
+    24.0
+  ],
+  "observed_state_index": 0,
+  "p0": [
+    3.5,
+    10.5,
+    20.0,
+    2.0,
+    50.0,
+    500.0
+  ],
+  "param_names": [
+    "CL_a",
+    "CL_b",
+    "V1",
+    "Q",
+    "V2",
+    "Dose"
+  ],
+  "segment_boundaries": [
+    {
+      "t_end": 12.0,
+      "t_start": 0.0
+    },
+    {
+      "t_end": 24.0,
+      "t_start": 12.0
+    }
+  ],
+  "state_names": [
+    "central",
+    "peripheral"
+  ],
+  "tolerance_grid": [
+    0.001,
+    0.0001,
+    0.00001,
+    1e-6,
+    1e-7,
+    1e-8,
+    1e-9,
+    1e-10
+  ]
+}

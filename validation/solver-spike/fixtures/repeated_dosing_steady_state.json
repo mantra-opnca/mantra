@@ -1,0 +1,89 @@
+{
+  "description": "8 doses at tau=12h superposed via repeated Add boundaries.",
+  "event_boundary_times": [
+    0.0,
+    12.0,
+    24.0,
+    36.0,
+    48.0,
+    60.0,
+    72.0,
+    84.0
+  ],
+  "failure_probe": false,
+  "id": "repeated_dosing_steady_state",
+  "kind": "analytical",
+  "n_segments": 8,
+  "n_state": 1,
+  "observation_times": [
+    11.999999,
+    23.999999,
+    35.999999,
+    47.999999,
+    59.999999,
+    71.999999,
+    83.999999,
+    95.999999,
+    85.0,
+    90.0,
+    95.999999
+  ],
+  "observed_state_index": 0,
+  "p0": [
+    3.5,
+    35.0,
+    500.0
+  ],
+  "param_names": [
+    "CL",
+    "V",
+    "Dose"
+  ],
+  "segment_boundaries": [
+    {
+      "t_end": 12.0,
+      "t_start": 0.0
+    },
+    {
+      "t_end": 24.0,
+      "t_start": 12.0
+    },
+    {
+      "t_end": 36.0,
+      "t_start": 24.0
+    },
+    {
+      "t_end": 48.0,
+      "t_start": 36.0
+    },
+    {
+      "t_end": 60.0,
+      "t_start": 48.0
+    },
+    {
+      "t_end": 72.0,
+      "t_start": 60.0
+    },
+    {
+      "t_end": 84.0,
+      "t_start": 72.0
+    },
+    {
+      "t_end": 96.0,
+      "t_start": 84.0
+    }
+  ],
+  "state_names": [
+    "central"
+  ],
+  "tolerance_grid": [
+    0.001,
+    0.0001,
+    0.00001,
+    1e-6,
+    1e-7,
+    1e-8,
+    1e-9,
+    1e-10
+  ]
+}

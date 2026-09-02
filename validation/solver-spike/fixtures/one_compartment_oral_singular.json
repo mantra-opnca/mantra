@@ -1,0 +1,54 @@
+{
+  "description": "Bateman-form oral absorption: gut -> central, dA_gut/dt = -Ka*A_gut.",
+  "event_boundary_times": [
+    0.0
+  ],
+  "failure_probe": false,
+  "id": "one_compartment_oral_singular",
+  "kind": "analytical",
+  "n_segments": 1,
+  "n_state": 2,
+  "observation_times": [
+    0.25,
+    0.5,
+    1.0,
+    2.0,
+    4.0,
+    8.0,
+    12.0,
+    24.0
+  ],
+  "observed_state_index": 1,
+  "p0": [
+    3.5,
+    35.0,
+    0.1,
+    500.0
+  ],
+  "param_names": [
+    "CL",
+    "V",
+    "Ka",
+    "Dose"
+  ],
+  "segment_boundaries": [
+    {
+      "t_end": 24.0,
+      "t_start": 0.0
+    }
+  ],
+  "state_names": [
+    "gut",
+    "central"
+  ],
+  "tolerance_grid": [
+    0.001,
+    0.0001,
+    0.00001,
+    1e-6,
+    1e-7,
+    1e-8,
+    1e-9,
+    1e-10
+  ]
+}

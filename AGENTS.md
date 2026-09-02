@@ -62,7 +62,16 @@ remaining work includes:
    roadmap's two- and three-compartment analytical models and arbitrary ODE
    execution with event landing, dense output, time-varying covariates, repeated
    dosing, and derivative contracts. The current one-component closed-form path is
-   only one G0 fixture, not the G0 solver surface.
+   only one G0 fixture, not the G0 solver surface. Issue #4's time-boxed spike is
+   resolved: `diffsol` (MIT) is the production ODE-solver candidate, validated
+   against an independent closed-form oracle across all 14 spec §7.5 fixtures
+   (state, forward sensitivity, event/root-finding, adjoint sensitivity, tolerance
+   convergence); `pharmsol` is rejected as an embedded dependency on license
+   grounds (GPL-3.0) and has no sensitivity API of its own — see
+   `validation/solver-spike/README.md` for the full decision record. This spike
+   does **not** implement production ODE execution; the grammar extension,
+   `ExecutableModelPlan` ODE-component variant, and second-order (Hessian)
+   eta-sensitivity design for `DampedNewton` mode remain open follow-up work.
 3. **Reproducible simulation/runtime (#11):** add native stochastic population and
    residual simulation with run/subject/occasion/replicate-keyed streams,
    deterministic subject scheduling and reductions, and explicit seed/scheduler/

@@ -1,0 +1,102 @@
+[
+  {
+    "fixture": "one_compartment_iv_bolus",
+    "kind": "analytical",
+    "report": "diffsol_one_compartment_iv_bolus.json"
+  },
+  {
+    "fixture": "one_compartment_infusion_with_stop",
+    "kind": "analytical",
+    "report": "diffsol_one_compartment_infusion_with_stop.json"
+  },
+  {
+    "fixture": "one_compartment_oral",
+    "kind": "analytical",
+    "report": "diffsol_one_compartment_oral.json"
+  },
+  {
+    "fixture": "one_compartment_oral_singular",
+    "kind": "analytical",
+    "report": "diffsol_one_compartment_oral_singular.json"
+  },
+  {
+    "fixture": "repeated_dosing_steady_state",
+    "kind": "analytical",
+    "report": "diffsol_repeated_dosing_steady_state.json"
+  },
+  {
+    "fixture": "two_compartment_iv_bolus",
+    "kind": "analytical",
+    "report": "diffsol_two_compartment_iv_bolus.json"
+  },
+  {
+    "fixture": "two_compartment_oral",
+    "kind": "analytical",
+    "report": "diffsol_two_compartment_oral.json"
+  },
+  {
+    "fixture": "two_compartment_mass_conservation",
+    "kind": "analytical",
+    "report": "diffsol_two_compartment_mass_conservation.json"
+  },
+  {
+    "fixture": "state_reset",
+    "kind": "analytical",
+    "report": "diffsol_state_reset.json"
+  },
+  {
+    "fixture": "simultaneous_inputs",
+    "kind": "analytical",
+    "report": "diffsol_simultaneous_inputs.json"
+  },
+  {
+    "fixture": "stiff_linear_turnover",
+    "kind": "stress",
+    "report": "diffsol_stiff_linear_turnover.json"
+  },
+  {
+    "fixture": "two_compartment_scale_small",
+    "kind": "analytical",
+    "report": "diffsol_two_compartment_scale_small.json"
+  },
+  {
+    "fixture": "two_compartment_scale_nominal",
+    "kind": "analytical",
+    "report": "diffsol_two_compartment_scale_nominal.json"
+  },
+  {
+    "fixture": "two_compartment_scale_large",
+    "kind": "analytical",
+    "report": "diffsol_two_compartment_scale_large.json"
+  },
+  {
+    "fixture": "short_infusion_closely_spaced_events",
+    "kind": "stress",
+    "report": "diffsol_short_infusion_closely_spaced_events.json"
+  },
+  {
+    "fixture": "long_followup_near_zero",
+    "kind": "analytical",
+    "report": "diffsol_long_followup_near_zero.json"
+  },
+  {
+    "fixture": "time_varying_covariate_discontinuity",
+    "kind": "stress",
+    "report": "diffsol_time_varying_covariate_discontinuity.json"
+  },
+  {
+    "fixture": "observation_adjacent_to_dose",
+    "kind": "stress",
+    "report": "diffsol_observation_adjacent_to_dose.json"
+  },
+  {
+    "fixture": "failure_probe_impossible_tolerance",
+    "kind": "stress",
+    "report": "diffsol_failure_probe_impossible_tolerance.json"
+  },
+  {
+    "fixture": "failure_probe_degenerate_parameter",
+    "kind": "stress",
+    "report": "diffsol_failure_probe_degenerate_parameter.json"
+  }
+]

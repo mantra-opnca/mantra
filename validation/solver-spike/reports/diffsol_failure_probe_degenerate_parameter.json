@@ -1,0 +1,21 @@
+{
+  "candidate": "diffsol",
+  "candidate_version": "0.16.2",
+  "description": "V=0 (degenerate volume of distribution) makes k=CL/V infinite; probes whether construction/solve surfaces a typed error, NaN, or a panic.",
+  "failure_probe": {
+    "attempted": true,
+    "detail": "timed_out: solver did not return within 15s (rtol=0.000001, atol=0.000001)",
+    "signal": "timed_out"
+  },
+  "fixture": "failure_probe_degenerate_parameter",
+  "fixture_kind": "stress",
+  "parameters": {
+    "CL": 3.5,
+    "Dose": 500.0,
+    "V": 0.0
+  },
+  "reformat_invariance": {
+    "attempted": false,
+    "reason": "not a representative fixture for this dimension in this time-boxed spike"
+  }
+}

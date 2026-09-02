@@ -1,0 +1,114 @@
+{
+  "candidate": "diffsol",
+  "candidate_version": "0.16.2",
+  "description": "Same bolus decay extended to 300h (~30 half-lives, well below 1e-6 relative).",
+  "fixture": "long_followup_near_zero",
+  "fixture_kind": "analytical",
+  "parameters": {
+    "CL": 3.5,
+    "Dose": 500.0,
+    "V": 35.0
+  },
+  "reformat_invariance": {
+    "attempted": false,
+    "reason": "not a representative fixture for this dimension in this time-boxed spike"
+  },
+  "tolerance_grid": [
+    {
+      "atol": 0.001,
+      "error": null,
+      "rtol": 0.001,
+      "sensitivity_max_abs_error": {
+        "CL": 0.03006694128560028,
+        "Dose": 0.000040877683747372884,
+        "V": 0.003006694128560472
+      },
+      "state_max_abs_error": 0.020438841870742408,
+      "wall_time_ms": 0.180083
+    },
+    {
+      "atol": 0.0001,
+      "error": null,
+      "rtol": 0.0001,
+      "sensitivity_max_abs_error": {
+        "CL": 0.005110538827565847,
+        "Dose": 6.989393849576864e-6,
+        "V": 0.0005110538827457489
+      },
+      "state_max_abs_error": 0.003494696924768448,
+      "wall_time_ms": 0.20987499999999998
+    },
+    {
+      "atol": 0.00001,
+      "error": null,
+      "rtol": 0.00001,
+      "sensitivity_max_abs_error": {
+        "CL": 0.0005613871785783431,
+        "Dose": 8.506381130035656e-7,
+        "V": 0.00005613871786103175
+      },
+      "state_max_abs_error": 0.0004253190559566633,
+      "wall_time_ms": 0.28175
+    },
+    {
+      "atol": 1e-6,
+      "error": null,
+      "rtol": 1e-6,
+      "sensitivity_max_abs_error": {
+        "CL": 0.000055646523691166294,
+        "Dose": 9.187477746641637e-8,
+        "V": 5.564652363787559e-6
+      },
+      "state_max_abs_error": 0.00004593738731983876,
+      "wall_time_ms": 0.386291
+    },
+    {
+      "atol": 1e-7,
+      "error": null,
+      "rtol": 1e-7,
+      "sensitivity_max_abs_error": {
+        "CL": 5.500974435079797e-6,
+        "Dose": 9.622988211832606e-9,
+        "V": 5.500974395999947e-7
+      },
+      "state_max_abs_error": 4.8114943425048295e-6,
+      "wall_time_ms": 0.5102089999999999
+    },
+    {
+      "atol": 1e-8,
+      "error": null,
+      "rtol": 1e-8,
+      "sensitivity_max_abs_error": {
+        "CL": 5.443002599747615e-7,
+        "Dose": 1.8624995686347678e-9,
+        "V": 5.443002448757284e-8
+      },
+      "state_max_abs_error": 9.312500499625287e-7,
+      "wall_time_ms": 0.68875
+    },
+    {
+      "atol": 1e-9,
+      "error": null,
+      "rtol": 1e-9,
+      "sensitivity_max_abs_error": {
+        "CL": 5.421714632802832e-8,
+        "Dose": 2.5948355530241995e-10,
+        "V": 5.421713744624412e-9
+      },
+      "state_max_abs_error": 1.2974188745573656e-7,
+      "wall_time_ms": 0.9644159999999999
+    },
+    {
+      "atol": 1e-10,
+      "error": null,
+      "rtol": 1e-10,
+      "sensitivity_max_abs_error": {
+        "CL": 3.1932078314866885e-8,
+        "Dose": 5.913157463677265e-11,
+        "V": 3.193206143947691e-9
+      },
+      "state_max_abs_error": 2.95677224926294e-8,
+      "wall_time_ms": 1.370041
+    }
+  ]
+}

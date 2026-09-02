@@ -1,0 +1,114 @@
+{
+  "candidate": "diffsol",
+  "candidate_version": "0.16.2",
+  "description": "8 doses at tau=12h superposed via repeated Add boundaries.",
+  "fixture": "repeated_dosing_steady_state",
+  "fixture_kind": "analytical",
+  "parameters": {
+    "CL": 3.5,
+    "Dose": 500.0,
+    "V": 35.0
+  },
+  "reformat_invariance": {
+    "attempted": false,
+    "reason": "not a representative fixture for this dimension in this time-boxed spike"
+  },
+  "tolerance_grid": [
+    {
+      "atol": 0.001,
+      "error": null,
+      "rtol": 0.001,
+      "sensitivity_max_abs_error": {
+        "CL": 0.25757306984205286,
+        "Dose": 0.0035072958768003204,
+        "V": 0.02574632588989978
+      },
+      "state_max_abs_error": 0.06558101798611915,
+      "wall_time_ms": 0.52583
+    },
+    {
+      "atol": 0.0001,
+      "error": null,
+      "rtol": 0.0001,
+      "sensitivity_max_abs_error": {
+        "CL": 0.07004507507869562,
+        "Dose": 0.0010181666153972202,
+        "V": 0.007003426339723617
+      },
+      "state_max_abs_error": 0.0041795148326286835,
+      "wall_time_ms": 0.6997509999999999
+    },
+    {
+      "atol": 0.00001,
+      "error": null,
+      "rtol": 0.00001,
+      "sensitivity_max_abs_error": {
+        "CL": 0.0011898015202831402,
+        "Dose": 1.6138532385467919e-6,
+        "V": 0.00011898015205069612
+      },
+      "state_max_abs_error": 0.0008085488259439444,
+      "wall_time_ms": 0.8637499999999999
+    },
+    {
+      "atol": 1e-6,
+      "error": null,
+      "rtol": 1e-6,
+      "sensitivity_max_abs_error": {
+        "CL": 0.00011424057028364132,
+        "Dose": 1.6557800441852066e-7,
+        "V": 0.000011424057053233128
+      },
+      "state_max_abs_error": 0.00008281540385723929,
+      "wall_time_ms": 1.0493769999999998
+    },
+    {
+      "atol": 1e-7,
+      "error": null,
+      "rtol": 1e-7,
+      "sensitivity_max_abs_error": {
+        "CL": 0.000012841913658689919,
+        "Dose": 1.9466694811676177e-8,
+        "V": 1.2841914660555176e-6
+      },
+      "state_max_abs_error": 9.736844106100762e-6,
+      "wall_time_ms": 1.233293
+    },
+    {
+      "atol": 1e-8,
+      "error": null,
+      "rtol": 1e-8,
+      "sensitivity_max_abs_error": {
+        "CL": 1.3792276263302483e-6,
+        "Dose": 2.1529676930143182e-9,
+        "V": 1.37922754106512e-7
+      },
+      "state_max_abs_error": 1.0767243452391995e-6,
+      "wall_time_ms": 1.503708
+    },
+    {
+      "atol": 1e-9,
+      "error": null,
+      "rtol": 1e-9,
+      "sensitivity_max_abs_error": {
+        "CL": 1.43151567044697e-7,
+        "Dose": 2.2800505927733639e-10,
+        "V": 1.4315226337657805e-8
+      },
+      "state_max_abs_error": 1.1401522215237492e-7,
+      "wall_time_ms": 1.919668
+    },
+    {
+      "atol": 1e-10,
+      "error": null,
+      "rtol": 1e-10,
+      "sensitivity_max_abs_error": {
+        "CL": 1.4693640082441561e-8,
+        "Dose": 2.369959783976583e-11,
+        "V": 1.4694290229044782e-9
+      },
+      "state_max_abs_error": 1.1849863312818343e-8,
+      "wall_time_ms": 2.510458
+    }
+  ]
+}

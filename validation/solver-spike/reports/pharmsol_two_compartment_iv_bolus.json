@@ -1,0 +1,29 @@
+{
+  "adjoint_supported": false,
+  "candidate": "pharmsol",
+  "candidate_version": "0.29.0",
+  "fixture": "two_compartment_iv_bolus",
+  "forward_sensitivity_supported": false,
+  "method": "analytical! (two_compartments_cl structure)",
+  "observation_times": [
+    0.25,
+    0.5,
+    1.0,
+    2.0,
+    4.0,
+    8.0,
+    12.0,
+    24.0,
+    48.0
+  ],
+  "parameters": {
+    "CL": 3.5,
+    "Dose": 500.0,
+    "Q": 2.0,
+    "V1": 20.0,
+    "V2": 50.0
+  },
+  "state_max_abs_error": 5.684341886080802e-14,
+  "state_max_rel_error": 3.2677705513948096e-16,
+  "tolerance_sweep_applicable": false
+}

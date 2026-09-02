@@ -1,0 +1,51 @@
+{
+  "adjoint_supported": false,
+  "candidate": "pharmsol",
+  "candidate_version": "0.29.0",
+  "fixture": "one_compartment_infusion_with_stop",
+  "forward_sensitivity_supported": false,
+  "method": "ode! (custom diffeq, diffsol-backed BDF underneath)",
+  "observation_times": [
+    0.5,
+    1.0,
+    1.999999,
+    2.0,
+    2.000001,
+    3.0,
+    4.0,
+    8.0,
+    12.0
+  ],
+  "parameters": {
+    "CL": 3.5,
+    "Rate": 100.0,
+    "V": 35.0
+  },
+  "tolerance_grid": [
+    {
+      "atol": 0.001,
+      "rtol": 0.001,
+      "state_max_abs_error": 3.384382062154856e-6,
+      "state_max_rel_error": 1.3796671953481056e-6
+    },
+    {
+      "atol": 0.00001,
+      "rtol": 0.00001,
+      "state_max_abs_error": 1.8760400699591173e-7,
+      "state_max_rel_error": 6.499038296673838e-8
+    },
+    {
+      "atol": 1e-7,
+      "rtol": 1e-7,
+      "state_max_abs_error": 9.825043201239225e-8,
+      "state_max_rel_error": 5.156711851533804e-8
+    },
+    {
+      "atol": 1e-9,
+      "rtol": 1e-9,
+      "state_max_abs_error": 3.43479134023994e-9,
+      "state_max_rel_error": 1.8027634941622392e-9
+    }
+  ],
+  "tolerance_sweep_applicable": true
+}

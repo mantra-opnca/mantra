@@ -1,0 +1,26 @@
+{
+  "adjoint_supported": false,
+  "candidate": "pharmsol",
+  "candidate_version": "0.29.0",
+  "fixture": "one_compartment_iv_bolus",
+  "forward_sensitivity_supported": false,
+  "method": "analytical! (one_compartment_cl structure; closed-form, no ODE solve)",
+  "notes": "analytical! bypasses ODE solving entirely (same closed form as the oracle), so a tolerance sweep does not apply here.",
+  "observation_times": [
+    0.5,
+    1.0,
+    2.0,
+    4.0,
+    8.0,
+    12.0,
+    24.0
+  ],
+  "parameters": {
+    "CL": 3.5,
+    "Dose": 500.0,
+    "V": 35.0
+  },
+  "state_max_abs_error": 2.842170943040401e-14,
+  "state_max_rel_error": 1.8872679690597058e-16,
+  "tolerance_sweep_applicable": false
+}

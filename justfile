@@ -33,3 +33,12 @@ validation:
     cargo run -q --release -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --replicates 10 --seed 20260901 --with-variability --output validation/simulation/reports/oral_simulation_replicates.json
     python3 validation/scripts/plot_simulation_diagnostics.py .
 
+# Regenerates validation/solver-spike/assets/*.png from the checked-in JSON
+# only (issue #4's diffsol/pharmsol spike is a one-time decision record, not
+# a continuously-regenerated gate — see validation/solver-spike/README.md).
+# Deliberately not part of `validation`: the diffsol harness that produced
+# half the JSON lives outside the root workspace (spikes/diffsol-solver-spike),
+# and the pharmsol harness that produced the other half was never committed.
+validation-solver-spike-plots:
+    python3 validation/scripts/plot_solver_spike_diagnostics.py .
+

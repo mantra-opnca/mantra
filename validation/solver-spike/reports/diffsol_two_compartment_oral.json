@@ -1,0 +1,141 @@
+{
+  "candidate": "diffsol",
+  "candidate_version": "0.16.2",
+  "description": "Gut -> central/peripheral two-compartment oral absorption (3-state).",
+  "fixture": "two_compartment_oral",
+  "fixture_kind": "analytical",
+  "parameters": {
+    "CL": 3.5,
+    "Dose": 500.0,
+    "Ka": 1.0,
+    "Q": 2.0,
+    "V1": 20.0,
+    "V2": 50.0
+  },
+  "reformat_invariance": {
+    "attempted": false,
+    "reason": "not a representative fixture for this dimension in this time-boxed spike"
+  },
+  "tolerance_grid": [
+    {
+      "atol": 0.001,
+      "error": null,
+      "rtol": 0.001,
+      "sensitivity_max_abs_error": {
+        "CL": 0.0008363434112501622,
+        "Dose": 0.000019029962947170187,
+        "Ka": 0.018549312752952574,
+        "Q": 0.0017272364930838169,
+        "V1": 0.0002092154541245561,
+        "V2": 0.000010942208804598508
+      },
+      "state_max_abs_error": 0.009514981474836759,
+      "wall_time_ms": 0.762042
+    },
+    {
+      "atol": 0.0001,
+      "error": null,
+      "rtol": 0.0001,
+      "sensitivity_max_abs_error": {
+        "CL": 0.00017755602750124666,
+        "Dose": 1.3861551094729307e-6,
+        "Ka": 0.002117235983959631,
+        "Q": 0.00022142188051699208,
+        "V1": 0.00005160381264590619,
+        "V2": 9.052095109041147e-7
+      },
+      "state_max_abs_error": 0.0006930775529383482,
+      "wall_time_ms": 1.0654169999999998
+    },
+    {
+      "atol": 0.00001,
+      "error": null,
+      "rtol": 0.00001,
+      "sensitivity_max_abs_error": {
+        "CL": 0.000032456838138017474,
+        "Dose": 3.7448787204574785e-7,
+        "Ka": 0.0004247903955416632,
+        "Q": 0.000037407169941161555,
+        "V1": 8.821034933603755e-6,
+        "V2": 2.543428316847951e-7
+      },
+      "state_max_abs_error": 0.00018724393200386658,
+      "wall_time_ms": 1.348125
+    },
+    {
+      "atol": 1e-6,
+      "error": null,
+      "rtol": 1e-6,
+      "sensitivity_max_abs_error": {
+        "CL": 8.983602487688813e-6,
+        "Dose": 1.796238995321886e-7,
+        "Ka": 0.0003714203154459028,
+        "Q": 9.537694026562349e-6,
+        "V1": 2.489508237779603e-6,
+        "V2": 1.547270747116747e-8
+      },
+      "state_max_abs_error": 0.00008981194906709788,
+      "wall_time_ms": 1.790459
+    },
+    {
+      "atol": 1e-7,
+      "error": null,
+      "rtol": 1e-7,
+      "sensitivity_max_abs_error": {
+        "CL": 1.1619925999184488e-6,
+        "Dose": 2.497263118517168e-8,
+        "Ka": 0.00004922488965064531,
+        "Q": 1.2333466905545265e-6,
+        "V1": 3.2200359623146824e-7,
+        "V2": 2.237698713825065e-9
+      },
+      "state_max_abs_error": 0.000012486315313253726,
+      "wall_time_ms": 2.2876670000000003
+    },
+    {
+      "atol": 1e-8,
+      "error": null,
+      "rtol": 1e-8,
+      "sensitivity_max_abs_error": {
+        "CL": 1.2698940921040958e-7,
+        "Dose": 2.9693786318674142e-9,
+        "Ka": 5.661941344214938e-6,
+        "Q": 1.3506235774229935e-7,
+        "V1": 3.521994074162649e-8,
+        "V2": 3.8828160131565426e-10
+      },
+      "state_max_abs_error": 1.4846931435386068e-6,
+      "wall_time_ms": 3.26225
+    },
+    {
+      "atol": 1e-9,
+      "error": null,
+      "rtol": 1e-9,
+      "sensitivity_max_abs_error": {
+        "CL": 1.3112870789200315e-8,
+        "Dose": 3.288290750802503e-10,
+        "Ka": 7.071913330491952e-7,
+        "Q": 1.3986017677325435e-8,
+        "V1": 3.6408671633125778e-9,
+        "V2": 5.230138544476404e-11
+      },
+      "state_max_abs_error": 1.64414359460352e-7,
+      "wall_time_ms": 4.518583
+    },
+    {
+      "atol": 1e-10,
+      "error": null,
+      "rtol": 1e-10,
+      "sensitivity_max_abs_error": {
+        "CL": 1.351740941402113e-9,
+        "Dose": 3.6666891745085195e-11,
+        "Ka": 8.620850167062599e-8,
+        "Q": 1.4569083717219655e-9,
+        "V1": 3.766240652680608e-10,
+        "V2": 1.2529727255738976e-11
+      },
+      "state_max_abs_error": 1.8343826013733633e-8,
+      "wall_time_ms": 6.483708
+    }
+  ]
+}

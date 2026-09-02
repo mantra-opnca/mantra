@@ -1,0 +1,114 @@
+{
+  "candidate": "diffsol",
+  "candidate_version": "0.16.2",
+  "description": "Constant-rate infusion on [0, T_inf], then decay; boundary check at T_inf.",
+  "fixture": "one_compartment_infusion_with_stop",
+  "fixture_kind": "analytical",
+  "parameters": {
+    "CL": 3.5,
+    "Rate": 100.0,
+    "V": 35.0
+  },
+  "reformat_invariance": {
+    "attempted": false,
+    "reason": "not a representative fixture for this dimension in this time-boxed spike"
+  },
+  "tolerance_grid": [
+    {
+      "atol": 0.001,
+      "error": null,
+      "rtol": 0.001,
+      "sensitivity_max_abs_error": {
+        "CL": 0.0005245892957645992,
+        "Rate": 0.0007842604489096683,
+        "V": 0.00005245892957406184
+      },
+      "state_max_abs_error": 0.00030172354121305034,
+      "wall_time_ms": 0.138457
+    },
+    {
+      "atol": 0.0001,
+      "error": null,
+      "rtol": 0.0001,
+      "sensitivity_max_abs_error": {
+        "CL": 0.00006457408058579972,
+        "Rate": 0.00024780744686508926,
+        "V": 6.457408060267511e-6
+      },
+      "state_max_abs_error": 0.000045566691298404294,
+      "wall_time_ms": 0.33683399999999997
+    },
+    {
+      "atol": 0.00001,
+      "error": null,
+      "rtol": 0.00001,
+      "sensitivity_max_abs_error": {
+        "CL": 0.00011740239357038718,
+        "Rate": 0.00007337683873920309,
+        "V": 0.00001174023936023616
+      },
+      "state_max_abs_error": 0.00007569476601076985,
+      "wall_time_ms": 0.412875
+    },
+    {
+      "atol": 1e-6,
+      "error": null,
+      "rtol": 1e-6,
+      "sensitivity_max_abs_error": {
+        "CL": 0.00002667759847696516,
+        "Rate": 1.7073482916352134e-7,
+        "V": 2.6677598410351777e-6
+      },
+      "state_max_abs_error": 0.000017087394354575736,
+      "wall_time_ms": 0.35883299999999996
+    },
+    {
+      "atol": 1e-7,
+      "error": null,
+      "rtol": 1e-7,
+      "sensitivity_max_abs_error": {
+        "CL": 3.4356455209660908e-6,
+        "Rate": 2.2783428810235762e-8,
+        "V": 3.4356454969852734e-7
+      },
+      "state_max_abs_error": 2.2806400608033073e-6,
+      "wall_time_ms": 0.516124
+    },
+    {
+      "atol": 1e-8,
+      "error": null,
+      "rtol": 1e-8,
+      "sensitivity_max_abs_error": {
+        "CL": 3.8590982853747846e-7,
+        "Rate": 2.628961381923034e-9,
+        "V": 3.8590983297837056e-8
+      },
+      "state_max_abs_error": 2.6298690158910176e-7,
+      "wall_time_ms": 0.601499
+    },
+    {
+      "atol": 1e-9,
+      "error": null,
+      "rtol": 1e-9,
+      "sensitivity_max_abs_error": {
+        "CL": 4.125896069240298e-8,
+        "Rate": 2.8608515556527436e-10,
+        "V": 4.1258942928834585e-9
+      },
+      "state_max_abs_error": 2.8610358526748314e-8,
+      "wall_time_ms": 0.646917
+    },
+    {
+      "atol": 1e-10,
+      "error": null,
+      "rtol": 1e-10,
+      "sensitivity_max_abs_error": {
+        "CL": 4.313477575124125e-9,
+        "Rate": 3.0268565431867955e-11,
+        "V": 4.3134873450867417e-10
+      },
+      "state_max_abs_error": 3.0259741379268235e-9,
+      "wall_time_ms": 0.7573749999999999
+    }
+  ]
+}

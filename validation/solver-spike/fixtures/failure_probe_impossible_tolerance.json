@@ -1,0 +1,43 @@
+{
+  "description": "Stiff turnover system probed at rtol=1e-16 (below f64 precision) to observe failure signaling.",
+  "event_boundary_times": [
+    0.0
+  ],
+  "failure_probe": true,
+  "id": "failure_probe_impossible_tolerance",
+  "kind": "stress",
+  "n_segments": 1,
+  "n_state": 2,
+  "observation_times": [
+    0.0001,
+    0.001,
+    0.01,
+    0.1,
+    1.0,
+    10.0,
+    50.0,
+    100.0
+  ],
+  "observed_state_index": 1,
+  "p0": [
+    10000.0,
+    0.1
+  ],
+  "param_names": [
+    "k_fast",
+    "k_slow"
+  ],
+  "segment_boundaries": [
+    {
+      "t_end": 100.0,
+      "t_start": 0.0
+    }
+  ],
+  "state_names": [
+    "fast_aux",
+    "response"
+  ],
+  "tolerance_grid": [
+    1e-16
+  ]
+}

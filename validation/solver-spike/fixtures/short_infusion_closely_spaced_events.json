@@ -1,0 +1,61 @@
+{
+  "description": "1e-3h infusion followed by a second bolus 1e-6h after infusion stop.",
+  "event_boundary_times": [
+    0.001,
+    0.001001
+  ],
+  "failure_probe": false,
+  "id": "short_infusion_closely_spaced_events",
+  "kind": "stress",
+  "n_segments": 3,
+  "n_state": 1,
+  "observation_times": [
+    0.0005,
+    0.001,
+    0.001001,
+    0.0010019999999999999,
+    1.0,
+    4.0,
+    12.0
+  ],
+  "observed_state_index": 0,
+  "p0": [
+    3.5,
+    35.0,
+    100.0,
+    50.0
+  ],
+  "param_names": [
+    "CL",
+    "V",
+    "Rate",
+    "SecondDose"
+  ],
+  "segment_boundaries": [
+    {
+      "t_end": 0.001,
+      "t_start": 0.0
+    },
+    {
+      "t_end": 0.001001,
+      "t_start": 0.001
+    },
+    {
+      "t_end": 12.0,
+      "t_start": 0.001001
+    }
+  ],
+  "state_names": [
+    "central"
+  ],
+  "tolerance_grid": [
+    0.001,
+    0.0001,
+    0.00001,
+    1e-6,
+    1e-7,
+    1e-8,
+    1e-9,
+    1e-10
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "description": "Linear turnover system engineered for a 1e5 fast/slow eigenvalue ratio. NOT nonlinear TMDD: a nonlinear system has no closed-form oracle without importing a third numerical tool as ground truth, which this spike's independent-oracle discipline rules out; filed as an explicit follow-up.",
+  "event_boundary_times": [
+    0.0
+  ],
+  "failure_probe": false,
+  "id": "stiff_linear_turnover",
+  "kind": "stress",
+  "n_segments": 1,
+  "n_state": 2,
+  "observation_times": [
+    0.0001,
+    0.001,
+    0.01,
+    0.1,
+    1.0,
+    10.0,
+    50.0,
+    100.0
+  ],
+  "observed_state_index": 1,
+  "p0": [
+    10000.0,
+    0.1
+  ],
+  "param_names": [
+    "k_fast",
+    "k_slow"
+  ],
+  "segment_boundaries": [
+    {
+      "t_end": 100.0,
+      "t_start": 0.0
+    }
+  ],
+  "state_names": [
+    "fast_aux",
+    "response"
+  ],
+  "tolerance_grid": [
+    0.001,
+    0.0001,
+    0.00001,
+    1e-6,
+    1e-7,
+    1e-8,
+    1e-9,
+    1e-10
+  ]
+}

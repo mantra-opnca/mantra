@@ -1,0 +1,20 @@
+{
+  "candidate": "diffsol",
+  "candidate_version": "0.16.2",
+  "description": "Stiff turnover system probed at rtol=1e-16 (below f64 precision) to observe failure signaling.",
+  "failure_probe": {
+    "attempted": true,
+    "detail": "segment 0: solve_dense_sensitivities failed: ODE solver error: Step size is too small at time = 0",
+    "signal": "typed_error"
+  },
+  "fixture": "failure_probe_impossible_tolerance",
+  "fixture_kind": "stress",
+  "parameters": {
+    "k_fast": 10000.0,
+    "k_slow": 0.1
+  },
+  "reformat_invariance": {
+    "attempted": false,
+    "reason": "not a representative fixture for this dimension in this time-boxed spike"
+  }
+}

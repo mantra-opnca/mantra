@@ -1,0 +1,27 @@
+{
+  "adjoint_supported": false,
+  "candidate": "pharmsol",
+  "candidate_version": "0.29.0",
+  "fixture": "one_compartment_oral",
+  "forward_sensitivity_supported": false,
+  "method": "analytical! (one_compartment_cl_with_absorption structure)",
+  "observation_times": [
+    0.25,
+    0.5,
+    1.0,
+    2.0,
+    4.0,
+    8.0,
+    12.0,
+    24.0
+  ],
+  "parameters": {
+    "CL": 3.5,
+    "Dose": 500.0,
+    "Ka": 1.0,
+    "V": 35.0
+  },
+  "state_max_abs_error": 368.8166027715325,
+  "state_max_rel_error": 34.00000000000001,
+  "tolerance_sweep_applicable": false
+}

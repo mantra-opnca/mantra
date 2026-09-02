@@ -1,0 +1,151 @@
+{
+  "candidate": "diffsol",
+  "candidate_version": "0.16.2",
+  "description": "Two independent, non-conflicting simultaneous boluses (central + peripheral) at t=6; exact superposition.",
+  "fixture": "simultaneous_inputs",
+  "fixture_kind": "analytical",
+  "parameters": {
+    "CL": 3.5,
+    "Dose": 500.0,
+    "Q": 2.0,
+    "SecondDoseCentral": 200.0,
+    "SecondDosePeripheral": 300.0,
+    "V1": 20.0,
+    "V2": 50.0
+  },
+  "reformat_invariance": {
+    "attempted": true,
+    "max_abs_diff": 1.0089976854033011e-8,
+    "method": "single segment split at its midpoint into two abutting segments with a no-op boundary"
+  },
+  "tolerance_grid": [
+    {
+      "atol": 0.001,
+      "error": null,
+      "rtol": 0.001,
+      "sensitivity_max_abs_error": {
+        "CL": 0.08215652474201818,
+        "Dose": 0.0005539905518560928,
+        "Q": 0.052170216384055834,
+        "SecondDoseCentral": 0.003068232659940384,
+        "SecondDosePeripheral": 0.0006142427626187885,
+        "V1": 0.01982389511634075,
+        "V2": 0.004906807821303816
+      },
+      "state_max_abs_error": 0.01758055418957838,
+      "wall_time_ms": 0.507501
+    },
+    {
+      "atol": 0.0001,
+      "error": null,
+      "rtol": 0.0001,
+      "sensitivity_max_abs_error": {
+        "CL": 0.0017924085322462702,
+        "Dose": 1.7294890731905932e-6,
+        "Q": 0.0018075394733108041,
+        "SecondDoseCentral": 9.911566122122739e-6,
+        "SecondDosePeripheral": 1.5814860245128015e-6,
+        "V1": 0.000500462331340934,
+        "V2": 4.284244310426288e-6
+      },
+      "state_max_abs_error": 0.002375916642037623,
+      "wall_time_ms": 0.676458
+    },
+    {
+      "atol": 0.00001,
+      "error": null,
+      "rtol": 0.00001,
+      "sensitivity_max_abs_error": {
+        "CL": 0.00040810015408254685,
+        "Dose": 9.250150876938257e-7,
+        "Q": 0.0005039039634873177,
+        "SecondDoseCentral": 9.127500239514141e-7,
+        "SecondDosePeripheral": 1.454224058256015e-7,
+        "V1": 0.00011626118304697286,
+        "V2": 2.2186961134429417e-6
+      },
+      "state_max_abs_error": 0.00046373386631159974,
+      "wall_time_ms": 0.778418
+    },
+    {
+      "atol": 1e-6,
+      "error": null,
+      "rtol": 1e-6,
+      "sensitivity_max_abs_error": {
+        "CL": 0.00006217086540516448,
+        "Dose": 1.4943708112613585e-7,
+        "Q": 0.00007662306722977519,
+        "SecondDoseCentral": 1.426164951690012e-7,
+        "SecondDosePeripheral": 2.2726054607624668e-8,
+        "V1": 0.000017711887894122924,
+        "V2": 3.321281103474405e-7
+      },
+      "state_max_abs_error": 0.00007472511738626508,
+      "wall_time_ms": 0.947416
+    },
+    {
+      "atol": 1e-7,
+      "error": null,
+      "rtol": 1e-7,
+      "sensitivity_max_abs_error": {
+        "CL": 7.087230031288527e-6,
+        "Dose": 1.7942375640789265e-8,
+        "Q": 8.74377796478143e-6,
+        "SecondDoseCentral": 1.7444504396557647e-8,
+        "SecondDosePeripheral": 2.779952684717202e-9,
+        "V1": 2.0212198768021494e-6,
+        "V2": 3.7369263100606176e-8
+      },
+      "state_max_abs_error": 8.978960707395345e-6,
+      "wall_time_ms": 1.189916
+    },
+    {
+      "atol": 1e-8,
+      "error": null,
+      "rtol": 1e-8,
+      "sensitivity_max_abs_error": {
+        "CL": 7.712609040311236e-7,
+        "Dose": 2.0277126644430155e-9,
+        "Q": 9.539476444331285e-7,
+        "SecondDoseCentral": 1.8793061273836287e-9,
+        "SecondDosePeripheral": 2.99492333710738e-10,
+        "V1": 2.2027775070654343e-7,
+        "V2": 4.035060924278966e-9
+      },
+      "state_max_abs_error": 1.0139265356201577e-6,
+      "wall_time_ms": 1.509833
+    },
+    {
+      "atol": 1e-9,
+      "error": null,
+      "rtol": 1e-9,
+      "sensitivity_max_abs_error": {
+        "CL": 8.575266718935382e-8,
+        "Dose": 2.2196242066563343e-10,
+        "Q": 1.0802739680570994e-7,
+        "SecondDoseCentral": 1.941965199758755e-10,
+        "SecondDosePeripheral": 3.094605127706984e-11,
+        "V1": 2.461483106230844e-8,
+        "V2": 4.778452078468831e-10
+      },
+      "state_max_abs_error": 1.1099074015419319e-7,
+      "wall_time_ms": 1.9500000000000002
+    },
+    {
+      "atol": 1e-10,
+      "error": null,
+      "rtol": 1e-10,
+      "sensitivity_max_abs_error": {
+        "CL": 1.0411795869913476e-8,
+        "Dose": 2.4115653918244107e-11,
+        "Q": 1.3124871856007303e-8,
+        "SecondDoseCentral": 1.991751208407777e-11,
+        "SecondDosePeripheral": 3.1749741724595992e-12,
+        "V1": 2.989841263456583e-9,
+        "V2": 5.7889873450456264e-11
+      },
+      "state_max_abs_error": 1.2057824960720609e-8,
+      "wall_time_ms": 2.5023739999999997
+    }
+  ]
+}

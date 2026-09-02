@@ -1,0 +1,52 @@
+{
+  "description": "A second (additive) dose at t=6h with observations at t=6 +/- 1e-9h.",
+  "event_boundary_times": [
+    6.0
+  ],
+  "failure_probe": false,
+  "id": "observation_adjacent_to_dose",
+  "kind": "stress",
+  "n_segments": 2,
+  "n_state": 1,
+  "observation_times": [
+    5.999999999,
+    6.0,
+    6.000000001,
+    6.001,
+    12.0
+  ],
+  "observed_state_index": 0,
+  "p0": [
+    3.5,
+    35.0,
+    500.0
+  ],
+  "param_names": [
+    "CL",
+    "V",
+    "Dose"
+  ],
+  "segment_boundaries": [
+    {
+      "t_end": 6.0,
+      "t_start": 0.0
+    },
+    {
+      "t_end": 12.0,
+      "t_start": 6.0
+    }
+  ],
+  "state_names": [
+    "central"
+  ],
+  "tolerance_grid": [
+    0.001,
+    0.0001,
+    0.00001,
+    1e-6,
+    1e-7,
+    1e-8,
+    1e-9,
+    1e-10
+  ]
+}

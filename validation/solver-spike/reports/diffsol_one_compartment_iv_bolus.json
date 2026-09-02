@@ -1,0 +1,143 @@
+{
+  "adjoint_vs_forward_vs_finite_difference": {
+    "adjoint_gradient": {
+      "CL": 5221.713281679955,
+      "Dose": -157.20306941674073,
+      "V": -522.1713281679957
+    },
+    "attempted": true,
+    "cost_value": 1965.0383596529625,
+    "error": null,
+    "finite_difference_gradient": {
+      "CL": 5221.7192311445615,
+      "Dose": -157.20306971616083,
+      "V": -522.1719228984512
+    },
+    "forward_chain_rule_gradient": {
+      "CL": 5221.719230887717,
+      "Dose": -157.2030699799945,
+      "V": -522.1719230887716
+    }
+  },
+  "candidate": "diffsol",
+  "candidate_version": "0.16.2",
+  "description": "dA/dt = -k*A, k=CL/V; single bolus dose at t=0.",
+  "fixture": "one_compartment_iv_bolus",
+  "fixture_kind": "analytical",
+  "native_root_finding": {
+    "abs_error": 9.406573298065268e-10,
+    "attempted": true,
+    "diffsol_last_internal_time": 6.9314718065401095,
+    "diffsol_root_time": 6.9314718065401095,
+    "oracle_root_time": 6.931471805599452,
+    "root_index": 0
+  },
+  "parameters": {
+    "CL": 3.5,
+    "Dose": 500.0,
+    "V": 35.0
+  },
+  "reformat_invariance": {
+    "attempted": true,
+    "max_abs_diff": 4.112372664621944e-9,
+    "method": "single segment split at its midpoint into two abutting segments with a no-op boundary"
+  },
+  "tolerance_grid": [
+    {
+      "atol": 0.001,
+      "error": null,
+      "rtol": 0.001,
+      "sensitivity_max_abs_error": {
+        "CL": 0.018265186922356236,
+        "Dose": 0.00002340633882801091,
+        "V": 0.0018265186922370447
+      },
+      "state_max_abs_error": 0.012493375122929251,
+      "wall_time_ms": 0.532167
+    },
+    {
+      "atol": 0.0001,
+      "error": null,
+      "rtol": 0.0001,
+      "sensitivity_max_abs_error": {
+        "CL": 0.004676346895859496,
+        "Dose": 6.26945907403198e-6,
+        "V": 0.00046763468957644605
+      },
+      "state_max_abs_error": 0.003165794269804678,
+      "wall_time_ms": 0.28037500000000004
+    },
+    {
+      "atol": 0.00001,
+      "error": null,
+      "rtol": 0.00001,
+      "sensitivity_max_abs_error": {
+        "CL": 0.000593180132838711,
+        "Dose": 8.497902444504213e-7,
+        "V": 0.000059318013288844895
+      },
+      "state_max_abs_error": 0.0004248951216823116,
+      "wall_time_ms": 0.339209
+    },
+    {
+      "atol": 1e-6,
+      "error": null,
+      "rtol": 1e-6,
+      "sensitivity_max_abs_error": {
+        "CL": 0.000086665279631859,
+        "Dose": 1.1233160523982377e-7,
+        "V": 8.666527947731595e-6
+      },
+      "state_max_abs_error": 0.000056165797900575853,
+      "wall_time_ms": 0.430417
+    },
+    {
+      "atol": 1e-7,
+      "error": null,
+      "rtol": 1e-7,
+      "sensitivity_max_abs_error": {
+        "CL": 0.000010035183187540042,
+        "Dose": 1.3538061005569091e-8,
+        "V": 1.003518326214703e-6
+      },
+      "state_max_abs_error": 6.769031386966162e-6,
+      "wall_time_ms": 0.5764589999999999
+    },
+    {
+      "atol": 1e-8,
+      "error": null,
+      "rtol": 1e-8,
+      "sensitivity_max_abs_error": {
+        "CL": 1.0734503774756377e-6,
+        "Dose": 1.4886378241207865e-9,
+        "V": 1.073450395239206e-7
+      },
+      "state_max_abs_error": 7.443307765697682e-7,
+      "wall_time_ms": 0.739666
+    },
+    {
+      "atol": 1e-9,
+      "error": null,
+      "rtol": 1e-9,
+      "sensitivity_max_abs_error": {
+        "CL": 1.1279949063691674e-7,
+        "Dose": 1.5830459165755428e-10,
+        "V": 1.1279950307141462e-8
+      },
+      "state_max_abs_error": 7.915579658401839e-8,
+      "wall_time_ms": 0.5649160000000001
+    },
+    {
+      "atol": 1e-10,
+      "error": null,
+      "rtol": 1e-10,
+      "sensitivity_max_abs_error": {
+        "CL": 3.111534141453376e-8,
+        "Dose": 5.758814258793876e-11,
+        "V": 3.1115319210073267e-9
+      },
+      "state_max_abs_error": 2.8806461216390744e-8,
+      "wall_time_ms": 1.1068339999999999
+    }
+  ]
+}
