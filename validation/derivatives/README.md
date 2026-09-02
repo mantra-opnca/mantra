@@ -266,3 +266,80 @@ generative-truth direction on its way to the same fixed point the exact engine r
 The test now checks material movement away from the perturbed initial value instead (see the
 test's own comment for the full reasoning); `CL`/`V` do reliably converge close to the generative
 truth on this fixture and keep the stronger "moved towards truth" assertion.
+
+## Expanded expression grammar (issue #28)
+
+Issue #27's closure above closed the derivative *mechanism* (`HigherOrderDual`, fourth-order
+`compose_scalar`/Leibniz propagation) for the operators the grammar already had (`exp`, `log`,
+arithmetic). Issue #28 adds 24 new operators — trigonometric, hyperbolic, their inverses,
+`logit`/`expit`, the log-gamma family, `sqrt`, `abs`, `negate`, `pow`, `softplus`, `relu`, and
+binary `min`/`max` — to that same mechanism, rather than building a new one. Because
+`evaluate_expression_forward<T: DualNumber>` (`crates/mantra-model/src/lib.rs`) is generic over the
+dual type, an operator implemented by *composing* already-validated `DualNumber` methods (`exp`,
+`log`, `sqrt`, `asin`, `max`, arithmetic) is correct and FD-validated for `ForwardValue`,
+`SecondOrderDual`, and `HigherOrderDual` simultaneously with one implementation — no new closed
+form, no new `compose_scalar` array. Only 10 of the 24 needed genuinely new calculus; the other 14
+are pure compositions.
+
+**New numerical machinery**: `crates/mantra-model/src/special_functions.rs` — a from-scratch
+Lanczos `ln_gamma` and a Bernoulli-asymptotic-series `polygamma` (generalizing digamma/trigamma/
+etc. to arbitrary order), needed because `lgamma`/`digamma` require polygamma values up to fourth
+order and no dependency in the workspace previously provided them. Cross-checked against known
+closed forms (`ln_gamma(0.5) = 0.5 ln(pi)`, `psi(1) = -gamma_E`, `psi(0.5) = -gamma_E - 2 ln 2`,
+`psi_1(1) = pi^2/6`, `psi_1(0.5) = pi^2/2`) and a self-consistency check on the shift recurrence,
+in the module's own test suite — independent evidence the derivative machinery built on top of it
+(below) isn't just internally self-consistent but numerically correct against textbook values.
+
+**Domain-error convention**: an operator errors only where the order-0 *value* is undefined (the
+existing `log`-at-`x<=0` precedent), never merely because a derivative is singular at an
+otherwise-defined boundary (`asin(1)`'s value is fine; its infinite derivative is caught downstream
+by the existing generic `is_finite` check only when a derivative is actually requested, not
+treated as a domain error). `abs`/`min`/`max`/`relu` use a documented subgradient convention (zero
+derivative at `abs`'s kink; elementwise average of both operands at an exact `min`/`max` tie) —
+see `docs/model-ir.md` for the full domain table.
+
+| op | mechanism | domain rule | evidence |
+|---|---|---|---|
+| `sin` | new closed form (`compose1`/`compose_scalar`) | none | `higher_order_dual::tests::sin_matches_finite_differences_and_is_symmetric`; `tests::sin_cos_tan_match_finite_differences` |
+| `cos` | new closed form | none | `higher_order_dual::tests::cos_matches_finite_differences_and_is_symmetric`; `tests::sin_cos_tan_match_finite_differences` |
+| `tan` | composition (`sin`/`cos`/`divide`) | none (blow-up at `cos(x)=0` caught by generic `is_finite`) | `tests::sin_cos_tan_match_finite_differences` |
+| `asin` | new closed form | `\|x\| > 1` | `higher_order_dual::tests::asin_matches_finite_differences_and_is_symmetric`, `::asin_domain_errors_only_beyond_the_boundary`; `tests::asin_acos_match_finite_differences_and_respect_the_boundary` |
+| `acos` | composition (`pi/2 - asin`) | inherited from `asin` | `tests::asin_acos_match_finite_differences_and_respect_the_boundary` |
+| `atan` | new closed form | none | `higher_order_dual::tests::atan_matches_finite_differences_and_is_symmetric`; `tests::atan_matches_finite_differences` |
+| `sinh` | composition (`exp`/`negate`) | none | `tests::sinh_cosh_tanh_match_finite_differences` |
+| `cosh` | composition (`exp`/`negate`) | none | `tests::sinh_cosh_tanh_match_finite_differences` |
+| `tanh` | composition (`exp`/`negate`/`divide`) | none | `tests::sinh_cosh_tanh_match_finite_differences` |
+| `asinh` | composition (`sqrt`/`log`) | none | `tests::asinh_matches_finite_differences` |
+| `acosh` | composition (`sqrt`/`log`) | `x < 1` (inherited from `sqrt`) | `tests::acosh_matches_finite_differences_and_respects_the_boundary` |
+| `atanh` | composition (`log`/`divide`) | `\|x\| >= 1` (inherited from `log`/`divide`) | `tests::atanh_matches_finite_differences_and_respects_the_boundary` |
+| `logit` | composition (`log`/`divide`) | `x <= 0` or `x >= 1` (inherited) | `tests::logit_matches_finite_differences_and_respects_the_boundary` |
+| `expit` | composition (`exp`/`negate`/`divide`) | none | `tests::expit_matches_finite_differences` |
+| `lgamma` | new closed form (`special_functions::ln_gamma`/`polygamma`) | `x <= 0` | `higher_order_dual::tests::lgamma_matches_finite_differences_and_known_value`, `::lgamma_domain_error_for_non_positive_values`; `tests::lgamma_digamma_match_finite_differences_and_respect_the_boundary` |
+| `digamma` | new closed form (`special_functions::polygamma`) | `x <= 0` | `higher_order_dual::tests::digamma_matches_finite_differences_of_lgamma`, `::digamma_domain_error_for_non_positive_values`; `tests::lgamma_digamma_match_finite_differences_and_respect_the_boundary` |
+| `sqrt` | new closed form (promoted from a pre-existing `HigherOrderDual`-only inherent method) | `x < 0` (was `<= 0`; `x = 0` now allowed) | `higher_order_dual::tests::sqrt_matches_finite_differences_and_is_symmetric`, `::sqrt_allows_zero_and_rejects_negative`; `tests::sqrt_matches_finite_differences_and_allows_zero` |
+| `abs` | new closed form (subgradient convention) | none; kink convention at `x=0` | `higher_order_dual::tests::abs_matches_finite_differences_away_from_the_kink_and_is_zero_beyond_first_order`, `::abs_kink_convention_is_zero_derivative_at_zero`; `tests::abs_relu_match_finite_differences_away_from_the_kink` |
+| `negate` | composition (`0 - x`) | none | `tests::negate_matches_finite_differences` |
+| `pow` | composition (`exp(exponent * log(base))`) | `base <= 0` | `tests::pow_matches_finite_differences_and_respects_the_base_boundary` |
+| `softplus` | composition (`log(1 + exp(x))`) | none (overflows before the true value would, see `docs/model-ir.md`) | `tests::softplus_matches_finite_differences` |
+| `relu` | composition (`max(x, 0)`) | none; kink convention inherited from `max` | `tests::abs_relu_match_finite_differences_away_from_the_kink` |
+| `min` | new closed form (branch selection / tie average, via `add`+`scale`) | none; tie convention | `higher_order_dual::tests::min_max_select_the_correct_branch_and_average_at_an_exact_tie`; `tests::min_max_match_finite_differences_away_from_the_tie`, `::min_max_use_the_documented_tie_convention_at_the_grammar_level` |
+| `max` | new closed form (branch selection / tie average) | none; tie convention | `higher_order_dual::tests::min_max_select_the_correct_branch_and_average_at_an_exact_tie`; `tests::min_max_match_finite_differences_away_from_the_tie` |
+
+Cross-op interaction is covered separately from the per-op table above:
+`tests::composite_expression_chaining_several_new_operators_matches_finite_differences`
+(`exp(sin(cos(...) + tanh(...)))`) and `tests::composite_pow_softplus_expit_matches_finite_differences`
+(`pow(softplus(...), expit(...))`) chain several new operators together through the compiled model
+path, catching interaction bugs a single-op test can't (e.g. an outer op reading a composed inner
+op's coordinate dimension wrong).
+
+All grammar-level tests above are `crates/mantra-model/src/lib.rs`'s `tests` module unless prefixed
+`higher_order_dual::tests::`, and follow the same pattern as the pre-existing
+`joint_second_order_individual_values_matches_finite_differences`/
+`joint_higher_order_individual_values_third_derivative_matches_finite_differences`: overwrite
+`individual_parameters[0]`'s expression, compile, and check the resulting `clearance` component's
+gradient/Hessian (over the joint `[fixed_log; eta]` coordinate) against the same local
+finite-difference oracle those tests use, plus a structural cross-check that `HigherOrderDual`'s
+`d1`/`d2` exactly reproduce `SecondOrderDual`'s FD-validated gradient/Hessian — one FD computation
+validating both dual types the generic evaluator instantiates. No new machine-readable artifact or
+step-size grid was needed for this issue: it adds *operators* to an already-validated derivative
+*mechanism*, not a new mechanism.

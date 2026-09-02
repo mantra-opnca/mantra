@@ -16,9 +16,15 @@
 //!    point is known in closed form, `dh/dx_{i0} = phi'(f) * df/dx_{i0}` lets every higher mixed
 //!    partial of `h` be written as a Leibniz product of `phi'(f)` (itself composed recursively,
 //!    one order shallower) and a "shifted" copy of `f`'s own tensor. [`compose_scalar`]
-//!    implements this once, generically; `exp`, `log`, and (as inherent methods, not part of the
-//!    `DualNumber` trait since the expression grammar doesn't use them) `sqrt` and
-//!    `standard_normal_cdf` are each just a 5-element derivative-sequence closed form fed into it.
+//!    implements this once, generically; `exp`, `log`, `sin`, `cos`, `asin`, `atan`, `sqrt`,
+//!    `abs`, `lgamma`, and `digamma` are each just a 5-element derivative-sequence closed form fed
+//!    into it (the `sin_outer`/`cos_outer`/etc. functions in `crate::lib`, shared with
+//!    `ForwardValue`/`SecondOrderDual` so each closed form is derived once, not per type). The
+//!    grammar's other new operators (`tan`, hyperbolic/inverse-hyperbolic, `logit`, `expit`,
+//!    `pow`, `softplus`, `relu`, `negate`) are pure compositions of these plus arithmetic and need
+//!    no new closed form at all — see `docs/model-ir.md`. `standard_normal_cdf` remains an
+//!    inherent method, not part of the `DualNumber` trait, since the expression grammar has no use
+//!    for it.
 //!
 //! `reciprocal` (needed for `divide` and for `sqrt`'s use inside the censored-likelihood
 //! composition) is its own small recursion: differentiating `r*g = 1` (a constant, so all
@@ -36,7 +42,10 @@
 
 use mantra_types::{MantraError, Result};
 
-use crate::DualNumber;
+use crate::{
+    abs_outer, asin_outer, atan_outer, cos_outer, digamma_outer, lgamma_outer, sin_outer,
+    sqrt_outer, DualNumber,
+};
 
 /// A value together with its exact derivative tensors up to fourth order with respect to a
 /// declared coordinate vector. `d1[i]` is `d(value)/dx_i`; `d2[i][j]` is `d²(value)/dx_i/dx_j`;
@@ -246,29 +255,6 @@ impl HigherOrderDual {
         r
     }
 
-    /// `sqrt(self)`, via [`compose_scalar`] with `sqrt`'s own closed-form derivative sequence
-    /// `x0^0.5, 0.5*x0^-0.5, -0.25*x0^-1.5, 0.375*x0^-2.5, -0.9375*x0^-3.5` (the standard
-    /// generalized-power-rule derivatives of `x^0.5`). Not part of the `DualNumber` trait (the
-    /// expression grammar has no square root); used by the censored-likelihood composition's
-    /// `z = w/sqrt(v)` link, mirroring `mantra_engine::likelihood_derivatives`'s existing
-    /// `v.sqrt()` use.
-    pub fn sqrt(&self) -> Result<Self> {
-        if self.value <= 0.0 {
-            return Err(MantraError::Numerical(
-                "sqrt expression received a non-positive value".into(),
-            ));
-        }
-        let x0 = self.value;
-        let outer = [
-            x0.sqrt(),
-            0.5 * x0.powf(-0.5),
-            -0.25 * x0.powf(-1.5),
-            0.375 * x0.powf(-2.5),
-            -0.9375 * x0.powf(-3.5),
-        ];
-        Ok(compose_scalar(self, &outer))
-    }
-
     /// The standard normal CDF `Phi(self)`, order-0 value from `mantra_engine::normal_cdf`'s own
     /// rational approximation (kept bit-identical to what production already uses for the
     /// *value*), but derivatives *exactly* `phi`'s (via `Phi' = phi`, `Phi'' = phi'`, ...) rather
@@ -423,6 +409,58 @@ impl DualNumber for HigherOrderDual {
             -6.0 / (x0 * x0 * x0 * x0),
         ];
         Ok(compose_scalar(self, &outer))
+    }
+
+    fn sin(&self) -> Self {
+        compose_scalar(self, &sin_outer(self.value))
+    }
+
+    fn cos(&self) -> Self {
+        compose_scalar(self, &cos_outer(self.value))
+    }
+
+    fn asin(&self) -> Result<Self> {
+        Ok(compose_scalar(self, &asin_outer(self.value)?))
+    }
+
+    fn atan(&self) -> Self {
+        compose_scalar(self, &atan_outer(self.value))
+    }
+
+    fn sqrt(&self) -> Result<Self> {
+        Ok(compose_scalar(self, &sqrt_outer(self.value)?))
+    }
+
+    fn abs(&self) -> Self {
+        compose_scalar(self, &abs_outer(self.value))
+    }
+
+    fn lgamma(&self) -> Result<Self> {
+        Ok(compose_scalar(self, &lgamma_outer(self.value)?))
+    }
+
+    fn digamma(&self) -> Result<Self> {
+        Ok(compose_scalar(self, &digamma_outer(self.value)?))
+    }
+
+    fn min(&self, other: &Self) -> Self {
+        if self.value < other.value {
+            self.clone()
+        } else if other.value < self.value {
+            other.clone()
+        } else {
+            self.add(other).scale(0.5)
+        }
+    }
+
+    fn max(&self, other: &Self) -> Self {
+        if self.value > other.value {
+            self.clone()
+        } else if other.value > self.value {
+            other.clone()
+        } else {
+            self.add(other).scale(0.5)
+        }
     }
 
     fn is_finite(&self) -> bool {
@@ -638,16 +676,260 @@ mod tests {
     }
 
     #[test]
-    fn sqrt_matches_finite_differences() {
-        let n = 1;
-        let x = seeded(n, 0, 4.0);
+    fn sqrt_matches_finite_differences_and_is_symmetric() {
+        let n = 2;
+        let x = seeded(n, 0, 4.0).add(&seeded(n, 1, 0.6).scale(2.0));
         let s = x.sqrt().unwrap();
-        assert!((s.value - 2.0).abs() < 1e-12);
-        let f = |v: &[f64]| v[0].sqrt();
-        let fd1 = fd_partial(f, &[4.0], &[0], 1e-4);
-        let fd2 = fd_partial(f, &[4.0], &[0, 0], 1e-3);
-        assert!((s.d1[0] - fd1).abs() < 1e-5);
-        assert!((s.d2[0][0] - fd2).abs() < 1e-3);
+        assert_symmetric(&s, 1e-4);
+        let f = |v: &[f64]| (v[0] + 2.0 * v[1]).sqrt();
+        let x0 = [4.0, 0.6];
+        for i in 0..n {
+            let fd1 = fd_partial(f, &x0, &[i], 1e-4);
+            assert!(
+                (s.d1[i] - fd1).abs() < 1e-5,
+                "d1[{i}]={}, fd={fd1}",
+                s.d1[i]
+            );
+            for j in 0..n {
+                let fd2 = fd_partial(f, &x0, &[i, j], 1e-3);
+                assert!(
+                    (s.d2[i][j] - fd2).abs() < 1e-3,
+                    "d2[{i}][{j}]={}, fd={fd2}",
+                    s.d2[i][j]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn sqrt_allows_zero_and_rejects_negative() {
+        let zero = HigherOrderDual::constant(0.0, 1).sqrt();
+        assert!(
+            zero.is_ok(),
+            "sqrt(0) should be a defined value, not a domain error"
+        );
+        let negative = HigherOrderDual::constant(-1.0, 1).sqrt();
+        assert!(
+            negative.is_err(),
+            "sqrt of a negative value should be a domain error"
+        );
+    }
+
+    #[test]
+    fn sin_matches_finite_differences_and_is_symmetric() {
+        let n = 2;
+        let x = seeded(n, 0, 0.7).add(&seeded(n, 1, -0.3).scale(1.5));
+        let h = x.sin();
+        assert_symmetric(&h, 1e-4);
+        let f = |v: &[f64]| (v[0] + 1.5 * v[1]).sin();
+        let x0 = [0.7, -0.3];
+        for i in 0..n {
+            let fd1 = fd_partial(f, &x0, &[i], 1e-4);
+            assert!(
+                (h.d1[i] - fd1).abs() < 1e-5,
+                "d1[{i}]={}, fd={fd1}",
+                h.d1[i]
+            );
+            for j in 0..n {
+                let fd2 = fd_partial(f, &x0, &[i, j], 1e-3);
+                assert!(
+                    (h.d2[i][j] - fd2).abs() < 1e-3,
+                    "d2[{i}][{j}]={}, fd={fd2}",
+                    h.d2[i][j]
+                );
+            }
+        }
+        // sin is its own fourth derivative along a pure direction.
+        assert!((h.d4[0][0][0][0] - x.value.sin()).abs() < 1e-6);
+    }
+
+    #[test]
+    fn cos_matches_finite_differences_and_is_symmetric() {
+        let n = 2;
+        let x = seeded(n, 0, 0.7).add(&seeded(n, 1, -0.3).scale(1.5));
+        let h = x.cos();
+        assert_symmetric(&h, 1e-4);
+        let f = |v: &[f64]| (v[0] + 1.5 * v[1]).cos();
+        let x0 = [0.7, -0.3];
+        for i in 0..n {
+            let fd1 = fd_partial(f, &x0, &[i], 1e-4);
+            assert!(
+                (h.d1[i] - fd1).abs() < 1e-5,
+                "d1[{i}]={}, fd={fd1}",
+                h.d1[i]
+            );
+            for j in 0..n {
+                let fd2 = fd_partial(f, &x0, &[i, j], 1e-3);
+                assert!(
+                    (h.d2[i][j] - fd2).abs() < 1e-3,
+                    "d2[{i}][{j}]={}, fd={fd2}",
+                    h.d2[i][j]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn asin_matches_finite_differences_and_is_symmetric() {
+        let n = 2;
+        let x = seeded(n, 0, 0.2).add(&seeded(n, 1, 0.1).scale(0.5));
+        let h = x.asin().unwrap();
+        assert_symmetric(&h, 1e-4);
+        let f = |v: &[f64]| (v[0] + 0.5 * v[1]).asin();
+        let x0 = [0.2, 0.1];
+        for i in 0..n {
+            let fd1 = fd_partial(f, &x0, &[i], 1e-5);
+            assert!(
+                (h.d1[i] - fd1).abs() < 1e-5,
+                "d1[{i}]={}, fd={fd1}",
+                h.d1[i]
+            );
+            for j in 0..n {
+                let fd2 = fd_partial(f, &x0, &[i, j], 1e-3);
+                assert!(
+                    (h.d2[i][j] - fd2).abs() < 1e-3,
+                    "d2[{i}][{j}]={}, fd={fd2}",
+                    h.d2[i][j]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn asin_domain_errors_only_beyond_the_boundary() {
+        assert!(
+            HigherOrderDual::constant(1.5, 1).asin().is_err(),
+            "asin(1.5) should be a domain error"
+        );
+        assert!(
+            HigherOrderDual::constant(1.0, 1).asin().is_ok(),
+            "asin(1.0) is a defined value; its singular derivative is not a domain error"
+        );
+    }
+
+    #[test]
+    fn atan_matches_finite_differences_and_is_symmetric() {
+        let n = 2;
+        let x = seeded(n, 0, 1.3).add(&seeded(n, 1, -0.8).scale(0.7));
+        let h = x.atan();
+        assert_symmetric(&h, 1e-4);
+        let f = |v: &[f64]| (v[0] + 0.7 * v[1]).atan();
+        let x0 = [1.3, -0.8];
+        for i in 0..n {
+            let fd1 = fd_partial(f, &x0, &[i], 1e-4);
+            assert!(
+                (h.d1[i] - fd1).abs() < 1e-5,
+                "d1[{i}]={}, fd={fd1}",
+                h.d1[i]
+            );
+            for j in 0..n {
+                let fd2 = fd_partial(f, &x0, &[i, j], 1e-3);
+                assert!(
+                    (h.d2[i][j] - fd2).abs() < 1e-3,
+                    "d2[{i}][{j}]={}, fd={fd2}",
+                    h.d2[i][j]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn abs_matches_finite_differences_away_from_the_kink_and_is_zero_beyond_first_order() {
+        let n = 1;
+        let x = seeded(n, 0, 2.5);
+        let h = x.abs();
+        let f = |v: &[f64]| v[0].abs();
+        let fd1 = fd_partial(f, &[2.5], &[0], 1e-4);
+        assert!((h.d1[0] - fd1).abs() < 1e-6);
+        assert!((h.d2[0][0]).abs() < 1e-12);
+        assert!((h.d3[0][0][0]).abs() < 1e-12);
+        assert!((h.d4[0][0][0][0]).abs() < 1e-12);
+    }
+
+    #[test]
+    fn abs_kink_convention_is_zero_derivative_at_zero() {
+        let h = HigherOrderDual::constant(0.0, 1).abs();
+        assert_eq!(h.value, 0.0);
+        assert_eq!(h.d1[0], 0.0);
+    }
+
+    #[test]
+    fn lgamma_matches_finite_differences_and_known_value() {
+        let n = 1;
+        let x = seeded(n, 0, 5.0);
+        let h = x.lgamma().unwrap();
+        assert!(
+            (h.value - 24.0_f64.ln()).abs() < 1e-9,
+            "lgamma(5) should be ln(4!)"
+        );
+        let f = |v: &[f64]| crate::special_functions::ln_gamma(v[0]);
+        let fd1 = fd_partial(f, &[5.0], &[0], 1e-4);
+        let fd2 = fd_partial(f, &[5.0], &[0, 0], 1e-3);
+        assert!((h.d1[0] - fd1).abs() < 1e-5);
+        assert!((h.d2[0][0] - fd2).abs() < 1e-3);
+    }
+
+    #[test]
+    fn lgamma_domain_error_for_non_positive_values() {
+        assert!(HigherOrderDual::constant(0.0, 1).lgamma().is_err());
+        assert!(HigherOrderDual::constant(-1.0, 1).lgamma().is_err());
+    }
+
+    #[test]
+    fn digamma_matches_finite_differences_of_lgamma() {
+        let n = 1;
+        let x = seeded(n, 0, 3.0);
+        let h = x.digamma().unwrap();
+        // digamma is lgamma's own first derivative — cross-check against the same FD oracle
+        // applied one order down, independent of both closed forms agreeing internally.
+        let lgamma_f = |v: &[f64]| crate::special_functions::ln_gamma(v[0]);
+        let fd_value = fd_partial(lgamma_f, &[3.0], &[0], 1e-5);
+        assert!(
+            (h.value - fd_value).abs() < 1e-4,
+            "digamma(3)={}, fd={fd_value}",
+            h.value
+        );
+
+        let f = |v: &[f64]| crate::special_functions::polygamma(0, v[0]);
+        let fd1 = fd_partial(f, &[3.0], &[0], 1e-4);
+        assert!((h.d1[0] - fd1).abs() < 1e-5);
+    }
+
+    #[test]
+    fn digamma_domain_error_for_non_positive_values() {
+        assert!(HigherOrderDual::constant(0.0, 1).digamma().is_err());
+        assert!(HigherOrderDual::constant(-2.0, 1).digamma().is_err());
+    }
+
+    #[test]
+    fn min_max_select_the_correct_branch_and_average_at_an_exact_tie() {
+        let n = 1;
+        let mut small = seeded(n, 0, 1.0);
+        small.d1[0] = 2.0;
+        let mut large = HigherOrderDual::constant(3.0, n);
+        large.d1[0] = 5.0;
+
+        let minimum = small.min(&large);
+        assert_eq!(minimum.value, 1.0);
+        assert_eq!(minimum.d1[0], 2.0);
+        let maximum = small.max(&large);
+        assert_eq!(maximum.value, 3.0);
+        assert_eq!(maximum.d1[0], 5.0);
+
+        // Exact tie: both operands share a value but differ in derivative — the documented
+        // convention averages every derivative order, not just the first.
+        let mut tie_a = HigherOrderDual::constant(2.0, n);
+        tie_a.d1[0] = 1.0;
+        let mut tie_b = HigherOrderDual::constant(2.0, n);
+        tie_b.d1[0] = 7.0;
+        let tie_min = tie_a.min(&tie_b);
+        assert_eq!(tie_min.value, 2.0);
+        assert_eq!(
+            tie_min.d1[0], 4.0,
+            "tie should average both operands' derivatives"
+        );
+        let tie_max = tie_a.max(&tie_b);
+        assert_eq!(tie_max.d1[0], 4.0);
     }
 
     #[test]

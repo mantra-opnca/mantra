@@ -1,6 +1,7 @@
 //! Typed scientific-model grammar, migration, and executable-plan contracts.
 
 mod higher_order_dual;
+mod special_functions;
 
 pub use higher_order_dual::HigherOrderDual;
 
@@ -89,6 +90,81 @@ pub enum Expression {
     },
     Log {
         arg: Box<Expression>,
+    },
+    Sin {
+        arg: Box<Expression>,
+    },
+    Cos {
+        arg: Box<Expression>,
+    },
+    Tan {
+        arg: Box<Expression>,
+    },
+    Asin {
+        arg: Box<Expression>,
+    },
+    Acos {
+        arg: Box<Expression>,
+    },
+    Atan {
+        arg: Box<Expression>,
+    },
+    Sinh {
+        arg: Box<Expression>,
+    },
+    Cosh {
+        arg: Box<Expression>,
+    },
+    Tanh {
+        arg: Box<Expression>,
+    },
+    Asinh {
+        arg: Box<Expression>,
+    },
+    Acosh {
+        arg: Box<Expression>,
+    },
+    Atanh {
+        arg: Box<Expression>,
+    },
+    Logit {
+        arg: Box<Expression>,
+    },
+    Expit {
+        arg: Box<Expression>,
+    },
+    Lgamma {
+        arg: Box<Expression>,
+    },
+    Digamma {
+        arg: Box<Expression>,
+    },
+    Sqrt {
+        arg: Box<Expression>,
+    },
+    Abs {
+        arg: Box<Expression>,
+    },
+    Negate {
+        arg: Box<Expression>,
+    },
+    Softplus {
+        arg: Box<Expression>,
+    },
+    Relu {
+        arg: Box<Expression>,
+    },
+    Pow {
+        base: Box<Expression>,
+        exponent: Box<Expression>,
+    },
+    Min {
+        left: Box<Expression>,
+        right: Box<Expression>,
+    },
+    Max {
+        left: Box<Expression>,
+        right: Box<Expression>,
     },
 }
 
@@ -995,7 +1071,132 @@ pub trait DualNumber: Clone {
     fn scale(&self, factor: f64) -> Self;
     fn exp(&self) -> Self;
     fn log(&self) -> Result<Self>;
+    fn sin(&self) -> Self;
+    fn cos(&self) -> Self;
+    fn asin(&self) -> Result<Self>;
+    fn atan(&self) -> Self;
+    fn sqrt(&self) -> Result<Self>;
+    fn abs(&self) -> Self;
+    fn lgamma(&self) -> Result<Self>;
+    fn digamma(&self) -> Result<Self>;
+    fn min(&self, other: &Self) -> Self;
+    fn max(&self, other: &Self) -> Self;
     fn is_finite(&self) -> bool;
+}
+
+/// Closed-form derivative sequences `[phi(x0), phi'(x0), phi''(x0), phi'''(x0), phi''''(x0)]` for
+/// the `DualNumber` primitives that need genuinely new calculus (as opposed to the grammar's other
+/// new operators, which are pure compositions of these plus `exp`/`log`/arithmetic — see
+/// `docs/model-ir.md`). Each closed form is derived once here (verified against `sympy`/known
+/// closed-form values in this module's tests and in `special_functions`'s own tests) and consumed
+/// by every implementor's own composition mechanism — `ForwardValue`/`SecondOrderDual`'s
+/// `compose1`, `HigherOrderDual`'s `compose_scalar` — rather than re-derived per type, so an
+/// algebra slip can only happen once, not up to three times.
+pub(crate) fn sin_outer(x0: f64) -> [f64; 5] {
+    let (s, c) = (x0.sin(), x0.cos());
+    [s, c, -s, -c, s]
+}
+
+pub(crate) fn cos_outer(x0: f64) -> [f64; 5] {
+    let (s, c) = (x0.sin(), x0.cos());
+    [c, -s, -c, s, c]
+}
+
+/// Errors only when the *value* `asin(x0)` is undefined (`|x0| > 1`); the derivative singularity
+/// at the defined boundary `x0 = ±1` is allowed to propagate as `±∞`, caught downstream by the
+/// trait's `is_finite` check, matching this grammar's domain-error convention (see
+/// `docs/model-ir.md`).
+pub(crate) fn asin_outer(x0: f64) -> Result<[f64; 5]> {
+    if x0.abs() > 1.0 {
+        return Err(MantraError::Numerical(
+            "asin expression received a value outside [-1, 1]".into(),
+        ));
+    }
+    let base = 1.0 - x0 * x0;
+    Ok([
+        x0.asin(),
+        base.powf(-0.5),
+        x0 * base.powf(-1.5),
+        (2.0 * x0 * x0 + 1.0) * base.powf(-2.5),
+        3.0 * x0 * (2.0 * x0 * x0 + 3.0) * base.powf(-3.5),
+    ])
+}
+
+pub(crate) fn atan_outer(x0: f64) -> [f64; 5] {
+    let x2 = x0 * x0;
+    let base = 1.0 + x2;
+    [
+        x0.atan(),
+        base.powi(-1),
+        -2.0 * x0 * base.powi(-2),
+        2.0 * (3.0 * x2 - 1.0) * base.powi(-3),
+        24.0 * x0 * (1.0 - x2) * base.powi(-4),
+    ]
+}
+
+/// Errors only for `x0 < 0.0` (the value `sqrt(x0)` is undefined there); `x0 = 0.0` is allowed —
+/// the derivative is `+∞`, a singular-but-defined-value case, not a domain error.
+pub(crate) fn sqrt_outer(x0: f64) -> Result<[f64; 5]> {
+    if x0 < 0.0 {
+        return Err(MantraError::Numerical(
+            "sqrt expression received a negative value".into(),
+        ));
+    }
+    Ok([
+        x0.sqrt(),
+        0.5 * x0.powf(-0.5),
+        -0.25 * x0.powf(-1.5),
+        0.375 * x0.powf(-2.5),
+        -0.9375 * x0.powf(-3.5),
+    ])
+}
+
+/// `abs`'s subgradient convention: the derivative at the kink `x0 = 0` is `0` (not `±1`, not
+/// undefined), and every order-2-and-above derivative is `0` everywhere, including at the kink —
+/// a documented, auditable choice (see `docs/model-ir.md`), not an approximation.
+pub(crate) fn abs_outer(x0: f64) -> [f64; 5] {
+    let sign = if x0 > 0.0 {
+        1.0
+    } else if x0 < 0.0 {
+        -1.0
+    } else {
+        0.0
+    };
+    [x0.abs(), sign, 0.0, 0.0, 0.0]
+}
+
+/// Errors only for `x0 <= 0.0`. Raw `gamma` is intentionally absent from the grammar (see
+/// `docs/model-ir.md`); this is `lgamma`'s closed form, `[ln_gamma, digamma, trigamma, ...]` via
+/// `special_functions::polygamma`.
+pub(crate) fn lgamma_outer(x0: f64) -> Result<[f64; 5]> {
+    if x0 <= 0.0 {
+        return Err(MantraError::Numerical(
+            "lgamma expression received a non-positive value".into(),
+        ));
+    }
+    Ok([
+        special_functions::ln_gamma(x0),
+        special_functions::polygamma(0, x0),
+        special_functions::polygamma(1, x0),
+        special_functions::polygamma(2, x0),
+        special_functions::polygamma(3, x0),
+    ])
+}
+
+/// Errors only for `x0 <= 0.0`.
+pub(crate) fn digamma_outer(x0: f64) -> Result<[f64; 5]> {
+    if x0 <= 0.0 {
+        return Err(MantraError::Numerical(
+            "digamma expression received a non-positive value".into(),
+        ));
+    }
+    Ok([
+        special_functions::polygamma(0, x0),
+        special_functions::polygamma(1, x0),
+        special_functions::polygamma(2, x0),
+        special_functions::polygamma(3, x0),
+        special_functions::polygamma(4, x0),
+    ])
 }
 
 /// First-order forward-mode dual number: `value` plus its exact gradient with respect to a
@@ -1005,6 +1206,20 @@ pub trait DualNumber: Clone {
 pub struct ForwardValue {
     pub value: f64,
     pub derivatives: Vec<f64>,
+}
+
+impl ForwardValue {
+    /// Composes a scalar function `phi` with `self`, given `phi`'s value and first derivative at
+    /// `self.value` — the standard single-variable chain rule. Shared by every new primitive that
+    /// needs genuinely new calculus (`sin`, `cos`, `asin`, `atan`, `sqrt`, `abs`, `lgamma`,
+    /// `digamma`), so the closed form lives once (in `*_outer` above), not once per `DualNumber`
+    /// implementor. `exp`/`log` predate this helper and are left as they are, unrefactored.
+    fn compose1(&self, phi0: f64, phi1: f64) -> Self {
+        Self {
+            value: phi0,
+            derivatives: self.derivatives.iter().map(|d| phi1 * d).collect(),
+        }
+    }
 }
 
 impl DualNumber for ForwardValue {
@@ -1100,6 +1315,66 @@ impl DualNumber for ForwardValue {
         })
     }
 
+    fn sin(&self) -> Self {
+        let outer = sin_outer(self.value);
+        self.compose1(outer[0], outer[1])
+    }
+
+    fn cos(&self) -> Self {
+        let outer = cos_outer(self.value);
+        self.compose1(outer[0], outer[1])
+    }
+
+    fn asin(&self) -> Result<Self> {
+        let outer = asin_outer(self.value)?;
+        Ok(self.compose1(outer[0], outer[1]))
+    }
+
+    fn atan(&self) -> Self {
+        let outer = atan_outer(self.value);
+        self.compose1(outer[0], outer[1])
+    }
+
+    fn sqrt(&self) -> Result<Self> {
+        let outer = sqrt_outer(self.value)?;
+        Ok(self.compose1(outer[0], outer[1]))
+    }
+
+    fn abs(&self) -> Self {
+        let outer = abs_outer(self.value);
+        self.compose1(outer[0], outer[1])
+    }
+
+    fn lgamma(&self) -> Result<Self> {
+        let outer = lgamma_outer(self.value)?;
+        Ok(self.compose1(outer[0], outer[1]))
+    }
+
+    fn digamma(&self) -> Result<Self> {
+        let outer = digamma_outer(self.value)?;
+        Ok(self.compose1(outer[0], outer[1]))
+    }
+
+    fn min(&self, other: &Self) -> Self {
+        if self.value < other.value {
+            self.clone()
+        } else if other.value < self.value {
+            other.clone()
+        } else {
+            self.add(other).scale(0.5)
+        }
+    }
+
+    fn max(&self, other: &Self) -> Self {
+        if self.value > other.value {
+            self.clone()
+        } else if other.value > self.value {
+            other.clone()
+        } else {
+            self.add(other).scale(0.5)
+        }
+    }
+
     fn is_finite(&self) -> bool {
         self.value.is_finite() && self.derivatives.iter().all(|d| d.is_finite())
     }
@@ -1123,6 +1398,33 @@ pub struct SecondOrderDual {
 // (`self.hessian`, `other.hessian`, the output) by the same `(i, j)` pair; `enumerate()` only
 // helps when a single container is walked, so the range loop is the clearer form here (same
 // precedent as `mantra-information`/`mantra-manifolds`/`mantra-geometry`'s matrix code).
+impl SecondOrderDual {
+    /// Composes a scalar function `phi` with `self`, given `phi`'s value and first two
+    /// derivatives at `self.value` — the standard second-order chain rule
+    /// (`hessian[i][j] = phi1 * self.hessian[i][j] + phi2 * gradient[i] * gradient[j]`). Shared by
+    /// every new primitive that needs genuinely new calculus, mirroring `ForwardValue::compose1`;
+    /// `exp`/`log` predate it and are left unrefactored.
+    fn compose1(&self, phi0: f64, phi1: f64, phi2: f64) -> Self {
+        let gradient: Vec<f64> = self.gradient.iter().map(|g| phi1 * g).collect();
+        let hessian: Vec<Vec<f64>> = self
+            .hessian
+            .iter()
+            .zip(&self.gradient)
+            .map(|(row, gi)| {
+                row.iter()
+                    .zip(&self.gradient)
+                    .map(|(h, gj)| phi1 * h + phi2 * gi * gj)
+                    .collect()
+            })
+            .collect();
+        Self {
+            value: phi0,
+            gradient,
+            hessian,
+        }
+    }
+}
+
 #[allow(clippy::needless_range_loop)]
 impl DualNumber for SecondOrderDual {
     fn constant(value: f64, dimension: usize) -> Self {
@@ -1277,6 +1579,66 @@ impl DualNumber for SecondOrderDual {
         })
     }
 
+    fn sin(&self) -> Self {
+        let outer = sin_outer(self.value);
+        self.compose1(outer[0], outer[1], outer[2])
+    }
+
+    fn cos(&self) -> Self {
+        let outer = cos_outer(self.value);
+        self.compose1(outer[0], outer[1], outer[2])
+    }
+
+    fn asin(&self) -> Result<Self> {
+        let outer = asin_outer(self.value)?;
+        Ok(self.compose1(outer[0], outer[1], outer[2]))
+    }
+
+    fn atan(&self) -> Self {
+        let outer = atan_outer(self.value);
+        self.compose1(outer[0], outer[1], outer[2])
+    }
+
+    fn sqrt(&self) -> Result<Self> {
+        let outer = sqrt_outer(self.value)?;
+        Ok(self.compose1(outer[0], outer[1], outer[2]))
+    }
+
+    fn abs(&self) -> Self {
+        let outer = abs_outer(self.value);
+        self.compose1(outer[0], outer[1], outer[2])
+    }
+
+    fn lgamma(&self) -> Result<Self> {
+        let outer = lgamma_outer(self.value)?;
+        Ok(self.compose1(outer[0], outer[1], outer[2]))
+    }
+
+    fn digamma(&self) -> Result<Self> {
+        let outer = digamma_outer(self.value)?;
+        Ok(self.compose1(outer[0], outer[1], outer[2]))
+    }
+
+    fn min(&self, other: &Self) -> Self {
+        if self.value < other.value {
+            self.clone()
+        } else if other.value < self.value {
+            other.clone()
+        } else {
+            self.add(other).scale(0.5)
+        }
+    }
+
+    fn max(&self, other: &Self) -> Self {
+        if self.value > other.value {
+            self.clone()
+        } else if other.value > self.value {
+            other.clone()
+        } else {
+            self.add(other).scale(0.5)
+        }
+    }
+
     fn is_finite(&self) -> bool {
         self.value.is_finite()
             && self.gradient.iter().all(|g| g.is_finite())
@@ -1312,6 +1674,13 @@ fn evaluate_individual_forward<T: DualNumber>(
     visiting.remove(id);
     cache.insert(id.clone(), value.clone());
     Ok(value)
+}
+
+/// `0 - x`, shared by the `Negate` arm itself and the internal `Sinh`/`Cosh`/`Tanh`/`Expit`
+/// compositions below, which all need unary negation and have no `DualNumber` trait method for it
+/// (there's no need for one — this one-liner is all any of them require).
+fn negate<T: DualNumber>(x: &T, dimension: usize) -> T {
+    T::constant(0.0, dimension).subtract(x)
 }
 
 fn evaluate_expression_forward<T: DualNumber>(
@@ -1375,6 +1744,91 @@ fn evaluate_expression_forward<T: DualNumber>(
         }
         Expression::Exp { arg } => evaluate(arg, cache, visiting)?.exp(),
         Expression::Log { arg } => evaluate(arg, cache, visiting)?.log()?,
+        Expression::Sin { arg } => evaluate(arg, cache, visiting)?.sin(),
+        Expression::Cos { arg } => evaluate(arg, cache, visiting)?.cos(),
+        Expression::Tan { arg } => {
+            let x = evaluate(arg, cache, visiting)?;
+            x.sin().divide(&x.cos())
+        }
+        Expression::Asin { arg } => evaluate(arg, cache, visiting)?.asin()?,
+        Expression::Acos { arg } => {
+            let x = evaluate(arg, cache, visiting)?.asin()?;
+            T::constant(std::f64::consts::FRAC_PI_2, dimension).subtract(&x)
+        }
+        Expression::Atan { arg } => evaluate(arg, cache, visiting)?.atan(),
+        Expression::Sinh { arg } => {
+            let x = evaluate(arg, cache, visiting)?;
+            let neg_x = negate(&x, dimension);
+            x.exp().subtract(&neg_x.exp()).scale(0.5)
+        }
+        Expression::Cosh { arg } => {
+            let x = evaluate(arg, cache, visiting)?;
+            let neg_x = negate(&x, dimension);
+            x.exp().add(&neg_x.exp()).scale(0.5)
+        }
+        Expression::Tanh { arg } => {
+            let x = evaluate(arg, cache, visiting)?;
+            let neg_x = negate(&x, dimension);
+            let (e_pos, e_neg) = (x.exp(), neg_x.exp());
+            e_pos.subtract(&e_neg).divide(&e_pos.add(&e_neg))
+        }
+        Expression::Asinh { arg } => {
+            let x = evaluate(arg, cache, visiting)?;
+            let inner = x.multiply(&x).add(&T::constant(1.0, dimension)).sqrt()?;
+            x.add(&inner).log()?
+        }
+        Expression::Acosh { arg } => {
+            let x = evaluate(arg, cache, visiting)?;
+            let inner = x
+                .multiply(&x)
+                .subtract(&T::constant(1.0, dimension))
+                .sqrt()?;
+            x.add(&inner).log()?
+        }
+        Expression::Atanh { arg } => {
+            let x = evaluate(arg, cache, visiting)?;
+            let numerator = T::constant(1.0, dimension).add(&x);
+            let denominator = T::constant(1.0, dimension).subtract(&x);
+            numerator.divide(&denominator).log()?.scale(0.5)
+        }
+        Expression::Logit { arg } => {
+            let x = evaluate(arg, cache, visiting)?;
+            let denominator = T::constant(1.0, dimension).subtract(&x);
+            x.divide(&denominator).log()?
+        }
+        Expression::Expit { arg } => {
+            let x = evaluate(arg, cache, visiting)?;
+            let neg_x = negate(&x, dimension);
+            T::constant(1.0, dimension).divide(&T::constant(1.0, dimension).add(&neg_x.exp()))
+        }
+        Expression::Lgamma { arg } => evaluate(arg, cache, visiting)?.lgamma()?,
+        Expression::Digamma { arg } => evaluate(arg, cache, visiting)?.digamma()?,
+        Expression::Sqrt { arg } => evaluate(arg, cache, visiting)?.sqrt()?,
+        Expression::Abs { arg } => evaluate(arg, cache, visiting)?.abs(),
+        Expression::Negate { arg } => negate(&evaluate(arg, cache, visiting)?, dimension),
+        Expression::Pow { base, exponent } => {
+            let base = evaluate(base, cache, visiting)?;
+            if base.value() <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "pow expression received a non-positive base".into(),
+                ));
+            }
+            let exponent = evaluate(exponent, cache, visiting)?;
+            exponent.multiply(&base.log()?).exp()
+        }
+        Expression::Softplus { arg } => {
+            let x = evaluate(arg, cache, visiting)?;
+            T::constant(1.0, dimension).add(&x.exp()).log()?
+        }
+        Expression::Relu { arg } => {
+            evaluate(arg, cache, visiting)?.max(&T::constant(0.0, dimension))
+        }
+        Expression::Min { left, right } => {
+            evaluate(left, cache, visiting)?.min(&evaluate(right, cache, visiting)?)
+        }
+        Expression::Max { left, right } => {
+            evaluate(left, cache, visiting)?.max(&evaluate(right, cache, visiting)?)
+        }
     };
     if result.is_finite() {
         Ok(result)
@@ -1476,6 +1930,139 @@ fn evaluate_expression(
                 ));
             }
             argument.ln()
+        }
+        Expression::Sin { arg } => {
+            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.sin()
+        }
+        Expression::Cos { arg } => {
+            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.cos()
+        }
+        Expression::Tan { arg } => {
+            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.tan()
+        }
+        Expression::Asin { arg } => {
+            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            if v.abs() > 1.0 {
+                return Err(MantraError::Numerical(
+                    "asin expression received a value outside [-1, 1]".into(),
+                ));
+            }
+            v.asin()
+        }
+        Expression::Acos { arg } => {
+            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            if v.abs() > 1.0 {
+                return Err(MantraError::Numerical(
+                    "acos expression received a value outside [-1, 1]".into(),
+                ));
+            }
+            v.acos()
+        }
+        Expression::Atan { arg } => {
+            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.atan()
+        }
+        Expression::Sinh { arg } => {
+            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.sinh()
+        }
+        Expression::Cosh { arg } => {
+            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.cosh()
+        }
+        Expression::Tanh { arg } => {
+            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.tanh()
+        }
+        Expression::Asinh { arg } => {
+            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.asinh()
+        }
+        Expression::Acosh { arg } => {
+            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            if v < 1.0 {
+                return Err(MantraError::Numerical(
+                    "acosh expression received a value below 1".into(),
+                ));
+            }
+            v.acosh()
+        }
+        Expression::Atanh { arg } => {
+            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            if v.abs() >= 1.0 {
+                return Err(MantraError::Numerical(
+                    "atanh expression received a value outside (-1, 1)".into(),
+                ));
+            }
+            v.atanh()
+        }
+        Expression::Logit { arg } => {
+            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            if v <= 0.0 || v >= 1.0 {
+                return Err(MantraError::Numerical(
+                    "logit expression received a value outside (0, 1)".into(),
+                ));
+            }
+            (v / (1.0 - v)).ln()
+        }
+        Expression::Expit { arg } => {
+            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            1.0 / (1.0 + (-v).exp())
+        }
+        Expression::Lgamma { arg } => {
+            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            if v <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "lgamma expression received a non-positive value".into(),
+                ));
+            }
+            special_functions::ln_gamma(v)
+        }
+        Expression::Digamma { arg } => {
+            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            if v <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "digamma expression received a non-positive value".into(),
+                ));
+            }
+            special_functions::polygamma(0, v)
+        }
+        Expression::Sqrt { arg } => {
+            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            if v < 0.0 {
+                return Err(MantraError::Numerical(
+                    "sqrt expression received a negative value".into(),
+                ));
+            }
+            v.sqrt()
+        }
+        Expression::Abs { arg } => {
+            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.abs()
+        }
+        Expression::Negate { arg } => {
+            -evaluate_expression(arg, definitions, fixed, random, cache, visiting)?
+        }
+        Expression::Pow { base, exponent } => {
+            let b = evaluate_expression(base, definitions, fixed, random, cache, visiting)?;
+            if b <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "pow expression received a non-positive base".into(),
+                ));
+            }
+            let e = evaluate_expression(exponent, definitions, fixed, random, cache, visiting)?;
+            b.powf(e)
+        }
+        Expression::Softplus { arg } => {
+            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            (1.0 + v.exp()).ln()
+        }
+        Expression::Relu { arg } => {
+            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.max(0.0)
+        }
+        Expression::Min { left, right } => {
+            let l = evaluate_expression(left, definitions, fixed, random, cache, visiting)?;
+            let r = evaluate_expression(right, definitions, fixed, random, cache, visiting)?;
+            l.min(r)
+        }
+        Expression::Max { left, right } => {
+            let l = evaluate_expression(left, definitions, fixed, random, cache, visiting)?;
+            let r = evaluate_expression(right, definitions, fixed, random, cache, visiting)?;
+            l.max(r)
         }
     };
     if value.is_finite() {
@@ -1694,8 +2281,36 @@ fn validate_expression_references(
                 visit(numerator, definitions, fixed, random)?;
                 visit(denominator, definitions, fixed, random)
             }
-            Expression::Exp { arg } | Expression::Log { arg } => {
-                visit(arg, definitions, fixed, random)
+            Expression::Exp { arg }
+            | Expression::Log { arg }
+            | Expression::Sin { arg }
+            | Expression::Cos { arg }
+            | Expression::Tan { arg }
+            | Expression::Asin { arg }
+            | Expression::Acos { arg }
+            | Expression::Atan { arg }
+            | Expression::Sinh { arg }
+            | Expression::Cosh { arg }
+            | Expression::Tanh { arg }
+            | Expression::Asinh { arg }
+            | Expression::Acosh { arg }
+            | Expression::Atanh { arg }
+            | Expression::Logit { arg }
+            | Expression::Expit { arg }
+            | Expression::Lgamma { arg }
+            | Expression::Digamma { arg }
+            | Expression::Sqrt { arg }
+            | Expression::Abs { arg }
+            | Expression::Negate { arg }
+            | Expression::Softplus { arg }
+            | Expression::Relu { arg } => visit(arg, definitions, fixed, random),
+            Expression::Min { left, right } | Expression::Max { left, right } => {
+                visit(left, definitions, fixed, random)?;
+                visit(right, definitions, fixed, random)
+            }
+            Expression::Pow { base, exponent } => {
+                visit(base, definitions, fixed, random)?;
+                visit(exponent, definitions, fixed, random)
             }
         }
     }
@@ -2705,6 +3320,394 @@ mod tests {
                 higher.d3[i][j][k]
             );
         }
+    }
+
+    // --- issue #28: grammar-level Tier-A validation for every new operator ---
+    //
+    // Each new operator (primitive or pure composition, see `docs/model-ir.md`) gets its own
+    // test here, exercised through the *compiled* model path (not raw dual-number arithmetic —
+    // that's already covered per-primitive in `higher_order_dual`'s own test module) and checked
+    // against an independent finite-difference oracle over the full joint `[fixed_log; eta]`
+    // coordinate, complementing `HigherOrderDual`'s d1/d2 structurally reducing to
+    // `SecondOrderDual`'s already-FD-validated gradient/Hessian for the same expression — so one
+    // FD computation validates both dual types used by the generic evaluator. A composed
+    // operator's correctness is a design argument about the primitives it's built from, not a
+    // substitute for its own test — see issue #28's plan.
+
+    fn scale_expr(factor: f64, e: Expression) -> Expression {
+        Expression::Multiply {
+            args: vec![Expression::Constant { value: factor }, e],
+        }
+    }
+    fn add_expr(a: Expression, b: Expression) -> Expression {
+        Expression::Add { args: vec![a, b] }
+    }
+    fn const_expr(v: f64) -> Expression {
+        Expression::Constant { value: v }
+    }
+
+    /// Overwrites `individual_parameters[0]`'s expression, compiles, and checks the resulting
+    /// `clearance` component's gradient/Hessian (joint `[fixed_log; eta]` coordinate, `eta =
+    /// [0.11, -0.07, 0.05]`) against a finite-difference oracle, then cross-checks that
+    /// `HigherOrderDual`'s d1/d2 exactly reproduce the FD-validated gradient/Hessian. Returns the
+    /// full `JointHigherOrderIndividualValues` so a caller needing a third-order check, a domain
+    /// boundary check, or a non-smoothness convention check can build on the same compiled plan.
+    #[allow(clippy::needless_range_loop)]
+    fn assert_new_operator_matches_finite_differences(
+        expression: Expression,
+    ) -> JointHigherOrderIndividualValues {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.individual_parameters[0].expression = expression;
+        let plan = package.compile().unwrap();
+        let p = plan.fixed_parameter_ids.len();
+        let eta = [0.11, -0.07, 0.05];
+        let q = eta.len();
+        let n = p + q;
+
+        let fixed_log0: Vec<f64> = plan.fixed_log_coordinates();
+        let objective = |x: &[f64]| -> f64 {
+            let (fixed_log, eta) = x.split_at(p);
+            let perturbed = plan.with_fixed_log_coordinates(fixed_log).unwrap();
+            perturbed
+                .joint_second_order_individual_values(eta)
+                .unwrap()
+                .clearance
+                .value
+        };
+        let mut x0 = fixed_log0.clone();
+        x0.extend_from_slice(&eta);
+        let (fd_gradient, fd_hessian) = finite_difference_gradient_hessian(&x0, 1e-4, &objective);
+
+        let second_order = plan
+            .joint_second_order_individual_values(&eta)
+            .unwrap()
+            .clearance;
+        for i in 0..n {
+            assert!(
+                (second_order.gradient[i] - fd_gradient[i]).abs()
+                    < 1e-4 * fd_gradient[i].abs().max(1.0),
+                "gradient[{i}] = {}, fd = {}",
+                second_order.gradient[i],
+                fd_gradient[i]
+            );
+            for j in 0..n {
+                assert!(
+                    (second_order.hessian[i][j] - fd_hessian[i][j]).abs()
+                        < 5e-3 * fd_hessian[i][j].abs().max(1.0),
+                    "hessian[{i}][{j}] = {}, fd = {}",
+                    second_order.hessian[i][j],
+                    fd_hessian[i][j]
+                );
+            }
+        }
+
+        let higher = plan.joint_higher_order_individual_values(&eta).unwrap();
+        for i in 0..n {
+            assert!((higher.clearance.d1[i] - second_order.gradient[i]).abs() < 1e-9);
+            for j in 0..n {
+                assert!((higher.clearance.d2[i][j] - second_order.hessian[i][j]).abs() < 1e-9);
+            }
+        }
+        higher
+    }
+
+    /// Asserts compiling and evaluating `individual_parameters[0]` with the given expression at
+    /// the nominal fixed/eta point fails — used for domain-boundary coverage at the grammar
+    /// level (`compile()` itself runs a live evaluation pass, see `validate_expression_references`).
+    fn assert_expression_is_a_domain_error(expression: Expression) {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.individual_parameters[0].expression = expression;
+        assert!(
+            package.compile().is_err(),
+            "expected a domain error at compile time"
+        );
+    }
+
+    #[test]
+    fn sin_cos_tan_match_finite_differences() {
+        let arg = || add_expr(scale_expr(0.3, fixed("CL")), random("ETA_CL"));
+        assert_new_operator_matches_finite_differences(Expression::Sin {
+            arg: Box::new(arg()),
+        });
+        assert_new_operator_matches_finite_differences(Expression::Cos {
+            arg: Box::new(arg()),
+        });
+        assert_new_operator_matches_finite_differences(Expression::Tan {
+            arg: Box::new(arg()),
+        });
+    }
+
+    #[test]
+    fn asin_acos_match_finite_differences_and_respect_the_boundary() {
+        // fixed("CL") = 4.0 nominal; scaled to land near 0.8, safely inside [-1, 1].
+        let arg = || {
+            add_expr(
+                scale_expr(0.2, fixed("CL")),
+                scale_expr(0.02, random("ETA_CL")),
+            )
+        };
+        assert_new_operator_matches_finite_differences(Expression::Asin {
+            arg: Box::new(arg()),
+        });
+        assert_new_operator_matches_finite_differences(Expression::Acos {
+            arg: Box::new(arg()),
+        });
+        assert_expression_is_a_domain_error(Expression::Asin {
+            arg: Box::new(const_expr(1.5)),
+        });
+        assert_expression_is_a_domain_error(Expression::Acos {
+            arg: Box::new(const_expr(-1.5)),
+        });
+    }
+
+    #[test]
+    fn atan_matches_finite_differences() {
+        let arg = add_expr(scale_expr(0.3, fixed("CL")), random("ETA_CL"));
+        assert_new_operator_matches_finite_differences(Expression::Atan { arg: Box::new(arg) });
+    }
+
+    #[test]
+    fn sinh_cosh_tanh_match_finite_differences() {
+        let arg = || {
+            add_expr(
+                scale_expr(0.2, fixed("CL")),
+                scale_expr(0.1, random("ETA_CL")),
+            )
+        };
+        assert_new_operator_matches_finite_differences(Expression::Sinh {
+            arg: Box::new(arg()),
+        });
+        assert_new_operator_matches_finite_differences(Expression::Cosh {
+            arg: Box::new(arg()),
+        });
+        assert_new_operator_matches_finite_differences(Expression::Tanh {
+            arg: Box::new(arg()),
+        });
+    }
+
+    #[test]
+    fn asinh_matches_finite_differences() {
+        let arg = add_expr(scale_expr(0.2, fixed("CL")), random("ETA_CL"));
+        assert_new_operator_matches_finite_differences(Expression::Asinh { arg: Box::new(arg) });
+    }
+
+    #[test]
+    fn acosh_matches_finite_differences_and_respects_the_boundary() {
+        // fixed("CL") = 4.0 nominal, comfortably above the x >= 1 boundary.
+        let arg = add_expr(
+            scale_expr(0.5, fixed("CL")),
+            scale_expr(0.1, random("ETA_CL")),
+        );
+        assert_new_operator_matches_finite_differences(Expression::Acosh { arg: Box::new(arg) });
+        assert_expression_is_a_domain_error(Expression::Acosh {
+            arg: Box::new(const_expr(0.5)),
+        });
+    }
+
+    #[test]
+    fn atanh_matches_finite_differences_and_respects_the_boundary() {
+        let arg = add_expr(
+            scale_expr(0.2, fixed("CL")),
+            scale_expr(0.02, random("ETA_CL")),
+        );
+        assert_new_operator_matches_finite_differences(Expression::Atanh { arg: Box::new(arg) });
+        assert_expression_is_a_domain_error(Expression::Atanh {
+            arg: Box::new(const_expr(1.5)),
+        });
+        assert_expression_is_a_domain_error(Expression::Atanh {
+            arg: Box::new(const_expr(1.0)),
+        });
+    }
+
+    #[test]
+    fn logit_matches_finite_differences_and_respects_the_boundary() {
+        let arg = add_expr(
+            scale_expr(0.15, fixed("CL")),
+            scale_expr(0.02, random("ETA_CL")),
+        );
+        assert_new_operator_matches_finite_differences(Expression::Logit { arg: Box::new(arg) });
+        assert_expression_is_a_domain_error(Expression::Logit {
+            arg: Box::new(const_expr(-0.5)),
+        });
+        assert_expression_is_a_domain_error(Expression::Logit {
+            arg: Box::new(const_expr(1.5)),
+        });
+    }
+
+    #[test]
+    fn expit_matches_finite_differences() {
+        let arg = add_expr(scale_expr(0.3, fixed("CL")), random("ETA_CL"));
+        assert_new_operator_matches_finite_differences(Expression::Expit { arg: Box::new(arg) });
+    }
+
+    #[test]
+    fn lgamma_digamma_match_finite_differences_and_respect_the_boundary() {
+        let arg = || add_expr(fixed("CL"), scale_expr(0.1, random("ETA_CL")));
+        assert_new_operator_matches_finite_differences(Expression::Lgamma {
+            arg: Box::new(arg()),
+        });
+        assert_new_operator_matches_finite_differences(Expression::Digamma {
+            arg: Box::new(arg()),
+        });
+        assert_expression_is_a_domain_error(Expression::Lgamma {
+            arg: Box::new(const_expr(0.0)),
+        });
+        assert_expression_is_a_domain_error(Expression::Digamma {
+            arg: Box::new(const_expr(-1.0)),
+        });
+    }
+
+    #[test]
+    fn sqrt_matches_finite_differences_and_allows_zero() {
+        let arg = add_expr(fixed("CL"), scale_expr(0.1, random("ETA_CL")));
+        assert_new_operator_matches_finite_differences(Expression::Sqrt { arg: Box::new(arg) });
+        assert_expression_is_a_domain_error(Expression::Sqrt {
+            arg: Box::new(const_expr(-1.0)),
+        });
+        // sqrt(0) is a defined *value* (not a domain error) — checked directly against the
+        // plain-f64 evaluator, the layer that actually owns this rule, rather than through the
+        // full compiled model (whose `clearance > 0` physical constraint would reject an
+        // exactly-zero value for an unrelated reason before this rule is even reached).
+        let empty_defs = BTreeMap::new();
+        let empty_fixed = BTreeMap::new();
+        let empty_random = BTreeMap::new();
+        let zero = evaluate_expression(
+            &Expression::Sqrt {
+                arg: Box::new(const_expr(0.0)),
+            },
+            &empty_defs,
+            &empty_fixed,
+            &empty_random,
+            &mut BTreeMap::new(),
+            &mut BTreeSet::new(),
+        );
+        assert_eq!(zero.unwrap(), 0.0, "sqrt(0) should be a defined value");
+    }
+
+    #[test]
+    fn negate_matches_finite_differences() {
+        // `clearance` must stay strictly positive, so `negate` can't be the top-level op here —
+        // wrap it in `exp` (as the `sinh`/`cosh`/`tanh`/`expit` compositions already do
+        // internally) to exercise its sign-flipping derivative inside a positive result.
+        let arg = scale_expr(0.2, add_expr(fixed("CL"), random("ETA_CL")));
+        assert_new_operator_matches_finite_differences(Expression::Exp {
+            arg: Box::new(Expression::Negate { arg: Box::new(arg) }),
+        });
+    }
+
+    #[test]
+    fn pow_matches_finite_differences_and_respects_the_base_boundary() {
+        let expr = Expression::Pow {
+            base: Box::new(fixed("CL")),
+            exponent: Box::new(add_expr(
+                const_expr(1.3),
+                scale_expr(0.05, random("ETA_CL")),
+            )),
+        };
+        assert_new_operator_matches_finite_differences(expr);
+        assert_expression_is_a_domain_error(Expression::Pow {
+            base: Box::new(const_expr(-1.0)),
+            exponent: Box::new(const_expr(2.0)),
+        });
+    }
+
+    #[test]
+    fn softplus_matches_finite_differences() {
+        let arg = add_expr(scale_expr(0.2, fixed("CL")), random("ETA_CL"));
+        assert_new_operator_matches_finite_differences(Expression::Softplus { arg: Box::new(arg) });
+    }
+
+    #[test]
+    fn abs_relu_match_finite_differences_away_from_the_kink() {
+        // fixed("CL") - 2.0 = 2.0 nominal: positive (clearance must stay > 0) and well away from
+        // the kink at zero, so both abs and relu take their identity branch here.
+        let arg = || {
+            add_expr(
+                add_expr(fixed("CL"), const_expr(-2.0)),
+                scale_expr(0.05, random("ETA_CL")),
+            )
+        };
+        assert_new_operator_matches_finite_differences(Expression::Abs {
+            arg: Box::new(arg()),
+        });
+        assert_new_operator_matches_finite_differences(Expression::Relu {
+            arg: Box::new(arg()),
+        });
+    }
+
+    #[test]
+    fn min_max_use_the_documented_tie_convention_at_the_grammar_level() {
+        // At an exact tie, FD is unreliable — assert the documented averaging convention by
+        // direct value comparison instead (see `docs/model-ir.md`). `abs`'s kink-at-zero
+        // convention is covered directly on `HigherOrderDual` in
+        // `higher_order_dual::tests::abs_kink_convention_is_zero_derivative_at_zero` — clearance
+        // must stay strictly positive, so driving it to exactly the kink isn't possible through
+        // this compiled model.
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.individual_parameters[0].expression = Expression::Min {
+            left: Box::new(fixed("CL")),
+            right: Box::new(add_expr(fixed("CL"), const_expr(0.0))),
+        };
+        let plan = package.compile().unwrap();
+        let higher = plan
+            .joint_higher_order_individual_values(&[0.0, 0.0, 0.0])
+            .unwrap();
+        // Both operands are literally the same expression, so they tie everywhere; the averaged
+        // derivative must equal that shared derivative — `d(CL)/d(log CL) = CL` (fixed effects
+        // are seeded on the log chart, see `joint_higher_order_individual_values`), a
+        // self-consistency check on the convention rather than a hand-picked number.
+        assert_eq!(higher.clearance.d1[0], 4.0);
+    }
+
+    #[test]
+    fn min_max_match_finite_differences_away_from_the_tie() {
+        let expr = |op: fn(Box<Expression>, Box<Expression>) -> Expression| {
+            op(
+                Box::new(fixed("CL")),
+                Box::new(add_expr(const_expr(3.0), random("ETA_CL"))),
+            )
+        };
+        assert_new_operator_matches_finite_differences(expr(|left, right| Expression::Min {
+            left,
+            right,
+        }));
+        assert_new_operator_matches_finite_differences(expr(|left, right| Expression::Max {
+            left,
+            right,
+        }));
+    }
+
+    #[test]
+    fn composite_expression_chaining_several_new_operators_matches_finite_differences() {
+        // exp(sin(cos(0.1*CL) + tanh(0.2*eta))) — catches cross-op interaction bugs a single-op
+        // test cannot (e.g. an outer op reading a composed inner op's dimension/coordinate wrong).
+        let inner = add_expr(
+            Expression::Cos {
+                arg: Box::new(scale_expr(0.1, fixed("CL"))),
+            },
+            Expression::Tanh {
+                arg: Box::new(scale_expr(0.2, random("ETA_CL"))),
+            },
+        );
+        let expr = Expression::Exp {
+            arg: Box::new(Expression::Sin {
+                arg: Box::new(inner),
+            }),
+        };
+        assert_new_operator_matches_finite_differences(expr);
+    }
+
+    #[test]
+    fn composite_pow_softplus_expit_matches_finite_differences() {
+        let expr = Expression::Pow {
+            base: Box::new(Expression::Softplus {
+                arg: Box::new(scale_expr(0.2, fixed("CL"))),
+            }),
+            exponent: Box::new(Expression::Expit {
+                arg: Box::new(random("ETA_CL")),
+            }),
+        };
+        assert_new_operator_matches_finite_differences(expr);
     }
 
     #[test]
