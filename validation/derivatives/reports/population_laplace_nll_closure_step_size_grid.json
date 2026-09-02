@@ -1,0 +1,57 @@
+{
+  "description": "Step-size error grid: exact population-level full laplace_nll gradient/Hessian (population_laplace_nll_implicit_function_theorem_closure, step-independent) vs. an independent finite-difference oracle that re-optimizes every subject's conditional mode at each perturbed theta = [fixed_log; residual_log; omega_log_cholesky] and sums laplace_nll (conditional_nll plus the log-determinant term).",
+  "fixture": "fixtures/one_compartment_oral.model.json + fixtures/one_compartment_oral.events.json",
+  "rows": [
+    {
+      "gradient_max_abs_error": 0.0002868423070316872,
+      "hessian_max_abs_error": 0.001590090535076083,
+      "step": 0.01
+    },
+    {
+      "gradient_max_abs_error": 2.8526095050551703e-6,
+      "hessian_max_abs_error": 0.006065694906105423,
+      "step": 0.001
+    },
+    {
+      "gradient_max_abs_error": 2.646279372131577e-6,
+      "hessian_max_abs_error": 0.000033305728276644686,
+      "step": 0.0001
+    },
+    {
+      "gradient_max_abs_error": 2.646794515615003e-6,
+      "hessian_max_abs_error": 0.00004766317361482031,
+      "step": 0.00001
+    },
+    {
+      "gradient_max_abs_error": 2.646572471010078e-6,
+      "hessian_max_abs_error": 0.004804507508961109,
+      "step": 1e-6
+    }
+  ],
+  "theta": [
+    1.3862943611198906,
+    2.995732273553991,
+    0.1823215567939546,
+    -2.995732273553991,
+    -2.3025850929940455,
+    -1.2039728043259361,
+    0.03333333333333333,
+    -1.2101840643252146,
+    0.0,
+    0.0,
+    -0.916290731874155
+  ],
+  "theta_parameters": [
+    "log_CL",
+    "log_V",
+    "log_Ka",
+    "log_SIGMA_ADD",
+    "log_SIGMA_PROP",
+    "omega_log_cholesky_0_0",
+    "omega_log_cholesky_1_0",
+    "omega_log_cholesky_1_1",
+    "omega_log_cholesky_2_0",
+    "omega_log_cholesky_2_1",
+    "omega_log_cholesky_2_2"
+  ]
+}

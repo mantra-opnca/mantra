@@ -3,9 +3,11 @@
 mod population_conditional_nll_closure;
 pub use population_conditional_nll_closure::{
     population_conditional_nll_implicit_function_theorem_closure,
+    population_laplace_nll_implicit_function_theorem_closure,
     subject_implicit_eta_theta_sensitivity, subject_implicit_function_theorem_closure,
-    PopulationGradientDecomposition, PopulationGradientKind, PopulationGradientVector,
-    SubjectGradientContribution, SubjectImplicitFunctionTheoremClosure,
+    subject_laplace_implicit_function_theorem_closure, PopulationGradientDecomposition,
+    PopulationGradientKind, PopulationGradientVector, SubjectGradientContribution,
+    SubjectImplicitFunctionTheoremClosure, SubjectLaplaceImplicitFunctionTheoremClosure,
 };
 
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
@@ -33,6 +35,11 @@ pub enum InformationKind {
     /// `population_conditional_nll_closure`'s module doc). Its `random_effect_treatment` states
     /// this exclusion explicitly on every value this crate produces.
     PopulationConditionalNllObservedHessian,
+    /// Exact **full** `laplace_nll` curvature (`conditional_nll` plus the log-determinant term)
+    /// via the implicit function theorem (issue #27) — the exact closed-form replacement for
+    /// `PopulationObservedHessian`'s finite-difference implementation, produced by
+    /// `population_laplace_nll_implicit_function_theorem_closure`.
+    PopulationLaplaceNllObservedHessian,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -76,10 +83,6 @@ pub struct InformationDecomposition {
     pub information: InformationMatrix,
     pub subjects: Vec<SubjectInformationContribution>,
     pub records: Vec<RecordInformationContribution>,
-}
-
-fn with_log_fixed(model: &ExecutableModelPlan, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
-    model.with_fixed_log_coordinates(coordinates)
 }
 
 pub fn fixed_log_coordinates(model: &ExecutableModelPlan) -> Vec<f64> {
@@ -385,66 +388,38 @@ pub(crate) fn subject_only_record_contributions(
         .collect()
 }
 
+/// The fixed-effect `p x p` sub-block of `subject_laplace_implicit_function_theorem_closure`'s
+/// exact `theta = [fixed_log; residual_log; omega_log_cholesky]`-dimensional Hessian — issue #27's
+/// exact replacement for this function's former finite-difference body. `step` is accepted only to
+/// keep this crate's established signature (kept so `mantra-fit`/`mantra-cli`/other callers don't
+/// need to change); it no longer does anything, since this is now exact.
 fn subject_laplace_hessian(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
-    step: f64,
+    _step: f64,
 ) -> Result<Vec<Vec<f64>>> {
-    let coordinates = fixed_log_coordinates(model);
-    let n = coordinates.len();
-    let subject_objective = |candidate: &ExecutableModelPlan| -> Result<f64> {
-        Ok(evaluate_subject(candidate, subject, policy)?.laplace_nll)
-    };
-    let center = subject_objective(model)?;
-    let mut hessian = vec![vec![0.0; n]; n];
-    for i in 0..n {
-        let mut plus = coordinates.clone();
-        let mut minus = coordinates.clone();
-        plus[i] += step;
-        minus[i] -= step;
-        hessian[i][i] = (subject_objective(&with_log_fixed(model, &plus)?)? - 2.0 * center
-            + subject_objective(&with_log_fixed(model, &minus)?)?)
-            / step.powi(2);
-        for j in 0..i {
-            let mut pp = coordinates.clone();
-            let mut pm = coordinates.clone();
-            let mut mp = coordinates.clone();
-            let mut mm = coordinates.clone();
-            pp[i] += step;
-            pp[j] += step;
-            pm[i] += step;
-            pm[j] -= step;
-            mp[i] -= step;
-            mp[j] += step;
-            mm[i] -= step;
-            mm[j] -= step;
-            let value = (subject_objective(&with_log_fixed(model, &pp)?)?
-                - subject_objective(&with_log_fixed(model, &pm)?)?
-                - subject_objective(&with_log_fixed(model, &mp)?)?
-                + subject_objective(&with_log_fixed(model, &mm)?)?)
-                / (4.0 * step.powi(2));
-            hessian[i][j] = value;
-            hessian[j][i] = value;
-        }
-    }
-    Ok(hessian)
+    let p = fixed_log_coordinates(model).len();
+    let closure = subject_laplace_implicit_function_theorem_closure(model, subject, policy)?;
+    Ok(closure.hessian[..p]
+        .iter()
+        .map(|row| row[..p].to_vec())
+        .collect())
 }
 
-/// Observed information: the finite-difference Hessian of the population `LaplaceContinuous`
-/// objective with respect to the fixed effects, re-optimizing each subject's conditional
-/// mode at every perturbed fixed-effect point. Because the population objective is
-/// additively separable across subjects, applying the identical central-difference stencil
-/// to each subject's own Laplace NLL and summing gives the population Hessian exactly
-/// (to floating-point summation order) while yielding an honest subject decomposition for
-/// free — this is tested against a direct population-level computation.
+/// Observed information: the exact Hessian (issue #27) of the population `LaplaceContinuous`
+/// objective with respect to the fixed effects, via `subject_laplace_implicit_function_theorem_closure`
+/// (implicit-function-theorem differentiation through each subject's conditional mode — no finite
+/// differencing). Because the population objective is additively separable across subjects,
+/// summing each subject's own exact fixed-effect Hessian sub-block gives the population Hessian
+/// exactly while yielding an honest subject decomposition for free.
 pub fn population_observed_hessian_decomposition(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     step: f64,
 ) -> Result<InformationDecomposition> {
-    validate_step(step)?;
+    let _ = step;
     let p = fixed_log_coordinates(model).len();
     let mut values = zero_matrix(p);
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
@@ -469,7 +444,7 @@ pub fn population_observed_hessian_decomposition(
             chart: "log-positive".into(),
             expectation: "none - observed information at the realized data and current fixed-effect point".into(),
             random_effect_treatment:
-                "marginalized via Laplace approximation; conditional mode re-optimized at each perturbed fixed-effect evaluation".into(),
+                "marginalized via Laplace approximation; conditional mode differentiated exactly via the implicit function theorem (issue #27), including the log-determinant term's exact theta-sensitivity - no finite differencing anywhere in this quantity".into(),
             observation_model: observation_model_name(&model.residual).into(),
             censoring_treatment:
                 "BLQ/M3 likelihood contribution included via the declared conditional likelihood; not separately decomposed by record for this operator".into(),
@@ -493,26 +468,19 @@ pub fn population_observed_hessian(
     Ok(population_observed_hessian_decomposition(model, population, policy, step)?.information)
 }
 
+/// The fixed-effect prefix of `subject_laplace_implicit_function_theorem_closure`'s exact
+/// `theta`-dimensional gradient — issue #27's exact replacement for this function's former
+/// finite-difference body. `step` is accepted only to keep this crate's established signature; it
+/// no longer does anything, since this is now exact.
 fn subject_laplace_score(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
-    step: f64,
+    _step: f64,
 ) -> Result<Vec<f64>> {
-    let coordinates = fixed_log_coordinates(model);
-    let mut score = vec![0.0; coordinates.len()];
-    for i in 0..coordinates.len() {
-        let mut plus = coordinates.clone();
-        let mut minus = coordinates.clone();
-        plus[i] += step;
-        minus[i] -= step;
-        let plus_value =
-            evaluate_subject(&with_log_fixed(model, &plus)?, subject, policy)?.laplace_nll;
-        let minus_value =
-            evaluate_subject(&with_log_fixed(model, &minus)?, subject, policy)?.laplace_nll;
-        score[i] = (plus_value - minus_value) / (2.0 * step);
-    }
-    Ok(score)
+    let p = fixed_log_coordinates(model).len();
+    let closure = subject_laplace_implicit_function_theorem_closure(model, subject, policy)?;
+    Ok(closure.gradient[..p].to_vec())
 }
 
 /// The outer-product-of-gradients (sandwich/OPG) estimator: the sum, over subjects, of the
@@ -526,7 +494,7 @@ pub fn subject_score_outer_product_decomposition(
     policy: &RuntimePolicy,
     step: f64,
 ) -> Result<InformationDecomposition> {
-    validate_step(step)?;
+    let _ = step;
     let p = fixed_log_coordinates(model).len();
     let mut values = zero_matrix(p);
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
@@ -557,7 +525,7 @@ pub fn subject_score_outer_product_decomposition(
             chart: "log-positive".into(),
             expectation: "none - empirical outer-product-of-gradients (sandwich/OPG) estimator at the realized data".into(),
             random_effect_treatment:
-                "marginalized via Laplace approximation; conditional mode re-optimized at each perturbed fixed-effect evaluation (same total-derivative treatment as the observed Hessian)".into(),
+                "marginalized via Laplace approximation; conditional mode differentiated exactly via the implicit function theorem (issue #27), including the log-determinant term's exact theta-sensitivity (same total-derivative treatment as the observed Hessian) - no finite differencing anywhere in this quantity".into(),
             observation_model: observation_model_name(&model.residual).into(),
             censoring_treatment:
                 "BLQ/M3 likelihood contribution included via the declared conditional likelihood; not separately decomposed by record for this operator".into(),
@@ -936,6 +904,16 @@ pub fn information_decomposition(
                 .1,
             )
         }
+        InformationKind::PopulationLaplaceNllObservedHessian => {
+            // Exact (no finite-difference step involved); `step` is accepted only to keep this
+            // dispatcher's uniform signature for `mantra-geometry`/`mantra-cli` callers.
+            Ok(
+                population_laplace_nll_implicit_function_theorem_closure(
+                    model, population, policy,
+                )?
+                .1,
+            )
+        }
     }
 }
 
@@ -1235,8 +1213,9 @@ mod tests {
             let mut minus = coordinates.clone();
             plus[i] += step;
             minus[i] -= step;
-            hessian[i][i] = (objective(&with_log_fixed(model, &plus).unwrap()) - 2.0 * center
-                + objective(&with_log_fixed(model, &minus).unwrap()))
+            hessian[i][i] = (objective(&model.with_fixed_log_coordinates(&plus).unwrap())
+                - 2.0 * center
+                + objective(&model.with_fixed_log_coordinates(&minus).unwrap()))
                 / step.powi(2);
             for j in 0..i {
                 let mut pp = coordinates.clone();
@@ -1251,10 +1230,10 @@ mod tests {
                 mp[j] += step;
                 mm[i] -= step;
                 mm[j] -= step;
-                let value = (objective(&with_log_fixed(model, &pp).unwrap())
-                    - objective(&with_log_fixed(model, &pm).unwrap())
-                    - objective(&with_log_fixed(model, &mp).unwrap())
-                    + objective(&with_log_fixed(model, &mm).unwrap()))
+                let value = (objective(&model.with_fixed_log_coordinates(&pp).unwrap())
+                    - objective(&model.with_fixed_log_coordinates(&pm).unwrap())
+                    - objective(&model.with_fixed_log_coordinates(&mp).unwrap())
+                    + objective(&model.with_fixed_log_coordinates(&mm).unwrap()))
                     / (4.0 * step.powi(2));
                 hessian[i][j] = value;
                 hessian[j][i] = value;
@@ -1583,6 +1562,156 @@ mod tests {
             let analytic = gradient_decomposition.gradient.values[c];
             assert!(
                 (analytic - fd).abs() < 5e-3 * fd.abs().max(1.0),
+                "c={c}: analytic={analytic}, fd={fd}"
+            );
+        }
+    }
+
+    #[test]
+    fn subject_laplace_gradient_matches_finite_difference_oracle_on_laplace_nll() {
+        // Independent oracle: re-optimizes the subject's conditional mode at every perturbed
+        // theta and reads `laplace_nll` (the FULL objective, logdet included) directly from
+        // `evaluate_subject` — never touches this module's own H_i/third/fourth-order machinery,
+        // so any bug in the new closed-form assembly shows up as a mismatch here.
+        let model = iv_model(0.4);
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        let subject = &population.subjects[0];
+
+        let closure =
+            subject_laplace_implicit_function_theorem_closure(&model, subject, &policy).unwrap();
+        let theta0 = theta_coordinates(&model);
+        let laplace_nll = |plan: &ExecutableModelPlan| -> f64 {
+            evaluate_subject(plan, subject, &policy)
+                .unwrap()
+                .laplace_nll
+        };
+
+        let h = 1e-4;
+        for c in 0..theta0.len() {
+            let mut plus = theta0.clone();
+            let mut minus = theta0.clone();
+            plus[c] += h;
+            minus[c] -= h;
+            let fd = (laplace_nll(&apply_theta(&model, &plus))
+                - laplace_nll(&apply_theta(&model, &minus)))
+                / (2.0 * h);
+            let analytic = closure.gradient[c];
+            assert!(
+                (analytic - fd).abs() < 1e-2 * fd.abs().max(1.0),
+                "c={c}: analytic={analytic}, fd={fd}"
+            );
+        }
+    }
+
+    #[test]
+    fn subject_laplace_hessian_matches_finite_difference_oracle_on_laplace_nll() {
+        let model = iv_model(0.4);
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        let subject = &population.subjects[0];
+
+        let closure =
+            subject_laplace_implicit_function_theorem_closure(&model, subject, &policy).unwrap();
+        let theta0 = theta_coordinates(&model);
+        let laplace_nll = |plan: &ExecutableModelPlan| -> f64 {
+            evaluate_subject(plan, subject, &policy)
+                .unwrap()
+                .laplace_nll
+        };
+
+        let h = 1e-3;
+        let center = laplace_nll(&model);
+        for c in 0..theta0.len() {
+            let mut plus = theta0.clone();
+            let mut minus = theta0.clone();
+            plus[c] += h;
+            minus[c] -= h;
+            let fd = (laplace_nll(&apply_theta(&model, &plus)) - 2.0 * center
+                + laplace_nll(&apply_theta(&model, &minus)))
+                / (h * h);
+            let analytic = closure.hessian[c][c];
+            assert!(
+                (analytic - fd).abs() < 3e-1 * fd.abs().max(1.0),
+                "diag c={c}: analytic={analytic}, fd={fd}"
+            );
+        }
+
+        // A representative off-diagonal mixed partial (fixed-effect vs. Omega) via a mixed
+        // central-difference stencil.
+        let p = model.fixed_parameter_ids.len();
+        let r = model.residual_parameter_ids().len();
+        let (a, b) = (0usize, p + r);
+        let h2 = 2e-3;
+        let mixed = {
+            let mut pp = theta0.clone();
+            let mut pm = theta0.clone();
+            let mut mp = theta0.clone();
+            let mut mm = theta0.clone();
+            pp[a] += h2;
+            pp[b] += h2;
+            pm[a] += h2;
+            pm[b] -= h2;
+            mp[a] -= h2;
+            mp[b] += h2;
+            mm[a] -= h2;
+            mm[b] -= h2;
+            (laplace_nll(&apply_theta(&model, &pp))
+                - laplace_nll(&apply_theta(&model, &pm))
+                - laplace_nll(&apply_theta(&model, &mp))
+                + laplace_nll(&apply_theta(&model, &mm)))
+                / (4.0 * h2 * h2)
+        };
+        assert!(
+            (closure.hessian[a][b] - mixed).abs() < 3e-1 * mixed.abs().max(1.0),
+            "mixed ({a},{b}): analytic={}, fd={mixed}",
+            closure.hessian[a][b]
+        );
+
+        let n = theta0.len();
+        for i in 0..n {
+            for j in 0..n {
+                assert!(
+                    (closure.hessian[i][j] - closure.hessian[j][i]).abs() < 1e-8,
+                    "hessian not symmetric at [{i}][{j}]"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn subject_laplace_gradient_matches_finite_differences_with_two_residual_parameters() {
+        // Same FD-oracle check as `subject_laplace_gradient_matches_finite_difference_oracle_on_laplace_nll`,
+        // but against `iv_model_combined_residual` (r=2) so the (residual, residual) fourth-order
+        // sub-block (routed entirely through the closed-form likelihood composition, not
+        // structural AD) is genuinely exercised.
+        let model = iv_model_combined_residual();
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        let subject = &population.subjects[0];
+        assert_eq!(model.residual_parameter_ids().len(), 2);
+
+        let closure =
+            subject_laplace_implicit_function_theorem_closure(&model, subject, &policy).unwrap();
+        let theta0 = theta_coordinates(&model);
+        let laplace_nll = |plan: &ExecutableModelPlan| -> f64 {
+            evaluate_subject(plan, subject, &policy)
+                .unwrap()
+                .laplace_nll
+        };
+
+        let h = 1e-4;
+        for c in 0..theta0.len() {
+            let mut plus = theta0.clone();
+            let mut minus = theta0.clone();
+            plus[c] += h;
+            minus[c] -= h;
+            let fd = (laplace_nll(&apply_theta(&model, &plus))
+                - laplace_nll(&apply_theta(&model, &minus)))
+                / (2.0 * h);
+            let analytic = closure.gradient[c];
+            assert!(
+                (analytic - fd).abs() < 1e-2 * fd.abs().max(1.0),
                 "c={c}: analytic={analytic}, fd={fd}"
             );
         }

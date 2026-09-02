@@ -38,6 +38,12 @@ multi-compartment and ODE-based component executors must eventually produce the 
 value/gradient/Hessian result, however they compute it internally (an ODE executor would more
 plausibly integrate forward-sensitivity equations than propagate dual numbers through a solver).
 An algorithmically independent finite-difference oracle and published step-size error grids
-(`validation/derivatives/`) validate the exact path; the population-level fixed-effect/Omega/
-residual gradient closure remains open (a qualitatively harder implicit-function-theorem problem,
-tracked separately) and those code paths still finite-difference.
+(`validation/derivatives/`) validate the exact path. The population-level fixed-effect/Omega/
+residual gradient/Hessian closure, including the Laplace \(\tfrac12\log|H_i|\) term's exact
+`theta`-sensitivity, is exact end to end via the implicit function theorem
+(`mantra_information::population_laplace_nll_implicit_function_theorem_closure`), extending the
+same `DualNumber` contract to a fourth-order type (`mantra_model::HigherOrderDual`) for the
+log-determinant's third/fourth-order sensitivity — wired into `mantra-fit`'s
+`block_gradient`/`block_diagonal_curvature` and `mantra-information`'s
+`PopulationObservedHessian`/`SubjectScoreOuterProduct`, replacing their former finite-difference
+implementations. No finite differencing remains anywhere in this chain.

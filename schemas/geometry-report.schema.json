@@ -161,6 +161,11 @@
           "const": "population_conditional_nll_observed_hessian",
           "description": "Exact `conditional_nll`-only curvature via the implicit function theorem (issue #25,\nPhase 1) — *not* a drop-in replacement for `PopulationObservedHessian`: it deliberately\nexcludes the Laplace log-determinant's `theta`-sensitivity (see\n`population_conditional_nll_closure`'s module doc). Its `random_effect_treatment` states\nthis exclusion explicitly on every value this crate produces.",
           "type": "string"
+        },
+        {
+          "const": "population_laplace_nll_observed_hessian",
+          "description": "Exact **full** `laplace_nll` curvature (`conditional_nll` plus the log-determinant term)\nvia the implicit function theorem (issue #27) — the exact closed-form replacement for\n`PopulationObservedHessian`'s finite-difference implementation, produced by\n`population_laplace_nll_implicit_function_theorem_closure`.",
+          "type": "string"
         }
       ]
     },

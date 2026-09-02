@@ -8,12 +8,13 @@ pub use simulate::{
     SimulationReport, SIMULATION_REPORT_SCHEMA,
 };
 
+mod higher_order_likelihood;
 mod likelihood_derivatives;
 
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_model::{
     cholesky, AdministrationRoute, DualNumber, EtaOptimizerMode, ExecutableModelPlan, ForwardValue,
-    ResidualError, RuntimePolicy, SecondOrderDual,
+    HigherOrderDual, ResidualError, RuntimePolicy, SecondOrderDual,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
@@ -280,6 +281,37 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
             },
         )
         .collect())
+}
+
+/// A prediction and its full `HigherOrderDual` (value plus gradient/Hessian/third-/fourth-order
+/// tensors) in the joint `[fixed_log; eta]` coordinate — the issue #27 extension of
+/// `PredictionJointSecondOrderSensitivity`, from the *same* event-propagation kernel
+/// (`propagate`/`simulate_subject_forward`, generic over `DualNumber`, reused unchanged) just
+/// instantiated at `HigherOrderDual` instead of `SecondOrderDual`. The one-compartment analytical
+/// PK closed form is never hand-differentiated for this or any other order — see
+/// `mantra_model::HigherOrderDual`'s module doc and `docs/architecture.md`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PredictionJointHigherOrderSensitivity {
+    pub prediction: Prediction,
+    pub dual: HigherOrderDual,
+}
+
+pub fn simulate_subject_with_joint_higher_order_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
+    let individual = model.joint_higher_order_individual_values(eta)?;
+    Ok(simulate_subject_forward(
+        model,
+        subject,
+        individual.clearance,
+        individual.volume,
+        individual.absorption_rate,
+    )?
+    .into_iter()
+    .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
+    .collect())
 }
 
 fn simulate_subject_forward<T: DualNumber>(
@@ -731,6 +763,101 @@ pub fn eta_prior_omega_natural_hessian(eta: &[f64], omega: &[Vec<f64>]) -> Resul
     Ok(hessian)
 }
 
+/// `d(Omega^-1[k][l])/d(omega_natural[a][b])` for every entry `(k,l)` and each independent
+/// natural-scale lower-triangle direction `(a,b)`, `a >= b` (same row order as
+/// `eta_prior_omega_natural_derivatives`'s gradient) — the standard matrix-inverse derivative
+/// identity `d(M^-1) = -M^-1 dM M^-1`, summed over the (1 or 2) unconstrained index combinations
+/// each independent symmetric parameter maps to, the same "sum over the ways the parameter
+/// appears" pattern `eta_prior_omega_natural_hessian` already uses. Needed because `H_i`'s
+/// eta-eta block is exactly `(data Hessian) + Omega^-1` — the eta-prior's Hessian in eta is
+/// `Omega^-1` itself, independent of eta — so this is exactly `d(H_i)/d(omega)`'s closed-form
+/// piece, chained by the caller through `SpdPoint`'s log-Cholesky chart Jacobian (issue #27).
+#[allow(clippy::needless_range_loop)]
+pub fn omega_inverse_natural_derivatives(omega: &[Vec<f64>]) -> Result<Vec<Vec<Vec<f64>>>> {
+    let d = omega.len();
+    let inverse = omega_inverse(omega)?;
+    let mut rows = Vec::new();
+    for a in 0..d {
+        for b in 0..=a {
+            rows.push((a, b));
+        }
+    }
+    let unconstrained =
+        |k: usize, l: usize, i: usize, j: usize| -> f64 { -inverse[k][i] * inverse[j][l] };
+    let mut result = Vec::with_capacity(rows.len());
+    for &(a, b) in &rows {
+        let s_ab: Vec<(usize, usize)> = if a == b {
+            vec![(a, b)]
+        } else {
+            vec![(a, b), (b, a)]
+        };
+        let mut derivative = vec![vec![0.0; d]; d];
+        for k in 0..d {
+            for l in 0..d {
+                derivative[k][l] = s_ab.iter().map(|&(i, j)| unconstrained(k, l, i, j)).sum();
+            }
+        }
+        result.push(derivative);
+    }
+    Ok(result)
+}
+
+/// `d²(Omega^-1[m][n])/d(omega_natural[a][b])/d(omega_natural[c][e])` for every entry `(m,n)` and
+/// every pair of independent natural-scale lower-triangle directions (same row order as
+/// `omega_inverse_natural_derivatives`) — the second-order extension of the same matrix-inverse
+/// identity, `d²(M^-1[m][n])/dM_ij/dM_kl = M^-1[m][k]M^-1[l][i]M^-1[j][n] +
+/// M^-1[m][i]M^-1[j][k]M^-1[l][n]` (obtained by differentiating `d(M^-1) = -M^-1 dM M^-1` once
+/// more), summed over unconstrained index combinations exactly as
+/// `eta_prior_omega_natural_hessian`/`omega_inverse_natural_derivatives` already do. Needed for
+/// the direct (non-implicit) `theta_omega`-`theta_omega` second derivative of `H_i` — the one
+/// piece of the Laplace log-determinant's exact curvature that's closed-form rather than a
+/// genuine fourth-order `Q_i` derivative (issue #27; see `docs/architecture.md`).
+#[allow(clippy::needless_range_loop)]
+pub fn omega_inverse_natural_second_derivatives(
+    omega: &[Vec<f64>],
+) -> Result<Vec<Vec<Vec<Vec<f64>>>>> {
+    let d = omega.len();
+    let inverse = omega_inverse(omega)?;
+    let mut rows = Vec::new();
+    for a in 0..d {
+        for b in 0..=a {
+            rows.push((a, b));
+        }
+    }
+    let unconstrained = |m: usize, n: usize, i: usize, j: usize, k: usize, l: usize| -> f64 {
+        inverse[m][k] * inverse[l][i] * inverse[j][n]
+            + inverse[m][i] * inverse[j][k] * inverse[l][n]
+    };
+    let n_rows = rows.len();
+    let mut result = vec![vec![vec![vec![0.0; d]; d]; n_rows]; n_rows];
+    for (row_c, &(a, b)) in rows.iter().enumerate() {
+        let s_ab: Vec<(usize, usize)> = if a == b {
+            vec![(a, b)]
+        } else {
+            vec![(a, b), (b, a)]
+        };
+        for (row_e, &(c, e)) in rows.iter().enumerate() {
+            let s_ce: Vec<(usize, usize)> = if c == e {
+                vec![(c, e)]
+            } else {
+                vec![(c, e), (e, c)]
+            };
+            for m in 0..d {
+                for n in 0..d {
+                    let mut total = 0.0;
+                    for &(i, j) in &s_ab {
+                        for &(k, l) in &s_ce {
+                            total += unconstrained(m, n, i, j, k, l);
+                        }
+                    }
+                    result[row_c][row_e][m][n] = total;
+                }
+            }
+        }
+    }
+    Ok(result)
+}
+
 /// Exact gradient and Hessian of the per-subject conditional-mode objective (`conditional_nll`)
 /// with respect to the joint `[fixed_log; residual_log; eta]` coordinate — the population-level
 /// (issue #25) closure's core, extending `conditional_nll_gradient_hessian` (eta-only) up the
@@ -824,6 +951,145 @@ pub fn conditional_nll_joint_gradient_hessian(
         }
     }
     Ok((nll, gradient, hessian))
+}
+
+/// Widens a `p+q`-dimensional `[fixed_log; eta]` `HigherOrderDual` into the `n = p+r+q`-dimensional
+/// joint `[fixed_log; residual_log; eta]` coordinate, zero-padding the residual-parameter block —
+/// correct because structural predictions never depend on residual parameters at all (`pred`'s
+/// residual-direction derivatives are exactly zero, not merely unmodeled). Mirrors
+/// `conditional_nll_joint_gradient_hessian`'s `struct_index` remapping, generalized to every order.
+#[allow(clippy::needless_range_loop)]
+fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> HigherOrderDual {
+    let n = p + r + q;
+    let struct_index = |k: usize| if k < p { k } else { p + r + (k - p) };
+    let mut out = HigherOrderDual::constant(dual.value, n);
+    let m = p + q;
+    for i in 0..m {
+        let si = struct_index(i);
+        out.d1[si] = dual.d1[i];
+        for j in 0..m {
+            let sj = struct_index(j);
+            out.d2[si][sj] = dual.d2[i][j];
+            for k in 0..m {
+                let sk = struct_index(k);
+                out.d3[si][sj][sk] = dual.d3[i][j][k];
+                for l in 0..m {
+                    let sl = struct_index(l);
+                    out.d4[si][sj][sk][sl] = dual.d4[i][j][k][l];
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Seeds one residual-parameter direction (`position` in the `n`-dimensional joint coordinate) as
+/// a `HigherOrderDual` carrying the log-positive chart's exact derivative at *every* order
+/// (`d^k(sigma)/d(log sigma)^k = sigma` for all `k`, the same fixed-point identity
+/// `joint_higher_order_individual_values` uses for fixed effects) — residual parameters never flow
+/// through the AD kernel, so this seeding is applied directly rather than via the generic evaluator.
+fn seed_residual_log_positive(n: usize, position: usize, value: f64) -> HigherOrderDual {
+    let mut d = HigherOrderDual::constant(value, n);
+    d.d1[position] = value;
+    d.d2[position][position] = value;
+    d.d3[position][position][position] = value;
+    d.d4[position][position][position][position] = value;
+    d
+}
+
+/// Per-record `nll` as a full `HigherOrderDual` over the joint `[fixed_log; residual_log; eta]`
+/// coordinate, or `None` if the record doesn't contribute — the `HigherOrderDual` sibling of
+/// `record_nll_joint_derivatives`, sharing the same exclusion logic and dispatch.
+fn record_nll_dual(
+    prediction: &Prediction,
+    residual: &ResidualError,
+    pred: &HigherOrderDual,
+    sigma_duals: &[HigherOrderDual],
+) -> Result<Option<HigherOrderDual>> {
+    if matches!(
+        prediction.record_state,
+        PredictionRecordState::Excluded | PredictionRecordState::Missing
+    ) {
+        return Ok(None);
+    }
+    if let Some(value) = prediction.observation {
+        Ok(Some(higher_order_likelihood::observed_nll_dual(
+            value,
+            pred,
+            residual,
+            sigma_duals,
+        )?))
+    } else if let Some(lloq) = prediction.lloq {
+        Ok(Some(higher_order_likelihood::censored_nll_dual(
+            lloq,
+            pred,
+            residual,
+            sigma_duals,
+        )?))
+    } else {
+        Ok(None)
+    }
+}
+
+/// Exact third- and fourth-order derivative tensors of the per-subject conditional objective's
+/// **data term** (`sum` over records of the per-record `nll`) with respect to the joint
+/// `[fixed_log; residual_log; eta]` coordinate — the issue #27 extension of
+/// `conditional_nll_joint_gradient_hessian` past second order, needed for the Laplace
+/// log-determinant's exact `theta`-sensitivity (`d(logdet H_i)/d(theta)`,
+/// `crates/mantra-information/src/population_conditional_nll_closure.rs`).
+///
+/// Returns the **full data-term `HigherOrderDual`** (value/gradient/Hessian/third/fourth tensors,
+/// all dimension `n = p+r+q`) rather than just the third-order tensor and a fourth-order
+/// sub-block: computing the full dense fourth-order tensor is no more complex to implement than a
+/// restricted slice (this crate's coordinate dimension is small enough that the extra entries cost
+/// nothing material), and callers needing only specific slices (e.g. the `(eta,eta,A,A)` sub-block
+/// `d(logdet H_i)/d(theta)`'s curvature term needs) can index into the returned tensors directly.
+///
+/// Does **not** add the eta-prior term `conditional_nll_joint_gradient_hessian` adds after its own
+/// record loop: the eta-prior is exactly quadratic in `eta` with `Omega^-1` coefficients, so its
+/// third/fourth-order eta-derivatives (and all derivatives touching `theta`, since the eta-prior
+/// never depends on fixed/residual parameters) are exactly zero — this function's `d3`/`d4` are
+/// therefore already the **full** `Q_i`'s third/fourth-order tensors, not just the data term's;
+/// only `value`/`d1`/`d2` differ from `conditional_nll_joint_gradient_hessian`'s result (by exactly
+/// the eta-prior's own value/gradient/Hessian), which
+/// `conditional_nll_joint_higher_order_derivatives_data_term_matches_joint_gradient_hessian_after_removing_eta_prior`
+/// checks directly.
+pub fn conditional_nll_joint_higher_order_derivatives(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<HigherOrderDual> {
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
+    let q = eta.len();
+    let n = p + r + q;
+    let sigma: Vec<f64> = model
+        .residual_parameter_values()
+        .into_iter()
+        .map(|(_, value)| value)
+        .collect();
+    let sigma_duals: Vec<HigherOrderDual> = sigma
+        .iter()
+        .enumerate()
+        .map(|(a, &value)| seed_residual_log_positive(n, p + a, value))
+        .collect();
+    let sensitivities =
+        simulate_subject_with_joint_higher_order_sensitivities(model, subject, eta)?;
+    let mut total = HigherOrderDual::constant(0.0, n);
+    for sensitivity in &sensitivities {
+        let pred = widen_structural(&sensitivity.dual, p, r, q);
+        let Some(local) = record_nll_dual(
+            &sensitivity.prediction,
+            &model.residual,
+            &pred,
+            &sigma_duals,
+        )?
+        else {
+            continue;
+        };
+        total = total.add(&local);
+    }
+    Ok(total)
 }
 
 /// Exact gradient of the conditional-mode objective (first-order sensitivities only, no
@@ -1867,6 +2133,156 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn conditional_nll_joint_higher_order_derivatives_data_term_matches_joint_gradient_hessian_after_removing_eta_prior(
+    ) {
+        // The eta-prior term is exactly quadratic in eta (Omega^-1 coefficients), so it
+        // contributes nothing beyond order 2 — `conditional_nll_joint_higher_order_derivatives`
+        // therefore omits it entirely (see that function's own doc comment) and its value/d1/d2
+        // must equal `conditional_nll_joint_gradient_hessian`'s result *minus* the eta-prior's own
+        // value/gradient/Hessian, added back in here from first principles (not reusing any of
+        // this crate's own eta-prior helpers beyond `eta_prior_nll` for the value) as an
+        // independent check.
+        let records = vec![
+            record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
+            record(1, 0.5, None, EventKind::Observation { value: 6.5 }),
+            record(2, 1.0, None, EventKind::CensoredObservation { lloq: 3.8 }),
+            record(3, 2.0, None, EventKind::Observation { value: 3.2 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let plan = model(AdministrationRoute::IvBolus);
+        let eta = [0.08, -0.05];
+        let p = plan.fixed_parameter_ids.len();
+        let r = plan.residual_parameter_ids().len();
+        let q = eta.len();
+        let n = p + r + q;
+
+        let (nll, gradient, hessian) =
+            conditional_nll_joint_gradient_hessian(&plan, &population.subjects[0], &eta).unwrap();
+        let higher =
+            conditional_nll_joint_higher_order_derivatives(&plan, &population.subjects[0], &eta)
+                .unwrap();
+
+        let eta_prior_value = eta_prior_nll(&eta, &plan.omega).unwrap();
+        let omega_lower = cholesky(&plan.omega).unwrap();
+        let omega_inv_eta = solve_cholesky(&omega_lower, &eta).unwrap();
+        let mut omega_inverse_matrix = vec![vec![0.0; q]; q];
+        for a in 0..q {
+            let mut basis = vec![0.0; q];
+            basis[a] = 1.0;
+            let column = solve_cholesky(&omega_lower, &basis).unwrap();
+            for (b, value) in column.into_iter().enumerate() {
+                omega_inverse_matrix[b][a] = value;
+            }
+        }
+
+        assert!(
+            (higher.value - (nll - eta_prior_value)).abs() < 1e-9,
+            "value mismatch: higher={}, data-only expected={}",
+            higher.value,
+            nll - eta_prior_value
+        );
+        for i in 0..n {
+            let mut expected = gradient[i];
+            if i >= p + r {
+                expected -= omega_inv_eta[i - p - r];
+            }
+            assert!(
+                (higher.d1[i] - expected).abs() < 1e-9,
+                "d1[{i}]={}, expected={expected}",
+                higher.d1[i]
+            );
+            for j in 0..n {
+                let mut expected = hessian[i][j];
+                if i >= p + r && j >= p + r {
+                    expected -= omega_inverse_matrix[i - p - r][j - p - r];
+                }
+                assert!(
+                    (higher.d2[i][j] - expected).abs() < 1e-8,
+                    "d2[{i}][{j}]={}, expected={expected}",
+                    higher.d2[i][j]
+                );
+            }
+        }
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn conditional_nll_joint_higher_order_derivatives_third_derivative_matches_finite_differences()
+    {
+        let records = vec![
+            record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
+            record(1, 0.5, None, EventKind::Observation { value: 6.5 }),
+            record(2, 1.0, None, EventKind::CensoredObservation { lloq: 3.8 }),
+            record(3, 2.0, None, EventKind::Observation { value: 3.2 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let plan = model(AdministrationRoute::IvBolus);
+        let eta = [0.08, -0.05];
+        let p = plan.fixed_parameter_ids.len();
+        let r = plan.residual_parameter_ids().len();
+        let q = eta.len();
+        let n = p + r + q;
+
+        let mut x0 = plan.fixed_log_coordinates();
+        x0.extend_from_slice(&plan.residual_log_coordinates());
+        x0.extend_from_slice(&eta);
+
+        // Data-term-only objective (`conditional_nll` minus the eta-prior), matching what
+        // `conditional_nll_joint_higher_order_derivatives` actually differentiates.
+        let value_at = |x: &[f64]| -> f64 {
+            let (fixed_log, rest) = x.split_at(p);
+            let (residual_log, eta) = rest.split_at(r);
+            let perturbed = plan
+                .with_fixed_log_coordinates(fixed_log)
+                .unwrap()
+                .with_residual_log_coordinates(residual_log)
+                .unwrap();
+            let nll = conditional_nll(&perturbed, &population.subjects[0], eta).unwrap();
+            let eta_prior = eta_prior_nll(eta, &perturbed.omega).unwrap();
+            nll - eta_prior
+        };
+
+        let higher =
+            conditional_nll_joint_higher_order_derivatives(&plan, &population.subjects[0], &eta)
+                .unwrap();
+
+        let h = 3e-3;
+        let third_fd = |i: usize, j: usize, k: usize| -> f64 {
+            let mut total = 0.0;
+            for si in [-1.0, 1.0] {
+                for sj in [-1.0, 1.0] {
+                    for sk in [-1.0, 1.0] {
+                        let mut x = x0.clone();
+                        x[i] += si * h;
+                        x[j] += sj * h;
+                        x[k] += sk * h;
+                        total += si * sj * sk * value_at(&x);
+                    }
+                }
+            }
+            total / (8.0 * h * h * h)
+        };
+        for &(i, j, k) in &[
+            (0, 0, 0),
+            (p + r, p + r, p + r),
+            (0, p + r, p + r),
+            (p, p, p),
+            (0, p, p + r),
+        ] {
+            if i >= n || j >= n || k >= n {
+                continue;
+            }
+            let fd = third_fd(i, j, k);
+            assert!(
+                (higher.d3[i][j][k] - fd).abs() < 5e-2 * fd.abs().max(1.0),
+                "d3[{i}][{j}][{k}]={}, fd={fd}",
+                higher.d3[i][j][k]
+            );
+        }
+    }
+
+    #[test]
     fn eta_prior_omega_natural_derivatives_matches_finite_differences() {
         let omega = vec![vec![0.09, 0.02], vec![0.02, 0.16]];
         let eta = [0.15_f64, -0.08];
@@ -1978,6 +2394,129 @@ mod tests {
                     "({a},{b}) x ({c},{d}): analytic={}, fd={fd}",
                     hessian[row_c][row_e]
                 );
+            }
+        }
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn omega_inverse_natural_derivatives_matches_finite_differences() {
+        let omega = vec![
+            vec![0.09, 0.015, -0.01],
+            vec![0.015, 0.16, 0.02],
+            vec![-0.01, 0.02, 0.25],
+        ];
+        let d = omega.len();
+        let derivatives = omega_inverse_natural_derivatives(&omega).unwrap();
+
+        let mut rows = Vec::new();
+        for a in 0..d {
+            for b in 0..=a {
+                rows.push((a, b));
+            }
+        }
+        assert_eq!(rows.len(), derivatives.len());
+
+        let perturb = |a: usize, b: usize, delta: f64| -> Vec<Vec<f64>> {
+            let mut m = omega.clone();
+            m[a][b] += delta;
+            if a != b {
+                m[b][a] += delta;
+            }
+            m
+        };
+        let h = 1e-5;
+        for (row, &(a, b)) in rows.iter().enumerate() {
+            let plus = omega_inverse(&perturb(a, b, h)).unwrap();
+            let minus = omega_inverse(&perturb(a, b, -h)).unwrap();
+            for k in 0..d {
+                for l in 0..d {
+                    let fd = (plus[k][l] - minus[k][l]) / (2.0 * h);
+                    assert!(
+                        (derivatives[row][k][l] - fd).abs() < 1e-4 * fd.abs().max(1.0),
+                        "row {row} ({a},{b}) entry ({k},{l}): analytic={}, fd={fd}",
+                        derivatives[row][k][l]
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn omega_inverse_natural_second_derivatives_is_symmetric_and_matches_finite_differences() {
+        let omega = vec![
+            vec![0.09, 0.015, -0.01],
+            vec![0.015, 0.16, 0.02],
+            vec![-0.01, 0.02, 0.25],
+        ];
+        let d = omega.len();
+        let second = omega_inverse_natural_second_derivatives(&omega).unwrap();
+
+        let mut rows = Vec::new();
+        for a in 0..d {
+            for b in 0..=a {
+                rows.push((a, b));
+            }
+        }
+        let n_rows = rows.len();
+        assert_eq!(second.len(), n_rows);
+
+        // Clairaut symmetry: swapping the two natural-scale directions must not change the
+        // result (a strong independent check on the derivation itself).
+        for row_c in 0..n_rows {
+            for row_e in 0..n_rows {
+                for k in 0..d {
+                    for l in 0..d {
+                        assert!(
+                            (second[row_c][row_e][k][l] - second[row_e][row_c][k][l]).abs() < 1e-9,
+                            "({row_c},{row_e}) entry ({k},{l}) asymmetric"
+                        );
+                    }
+                }
+            }
+        }
+
+        let perturb = |a: usize, b: usize, delta: f64| -> Vec<Vec<f64>> {
+            let mut m = omega.clone();
+            m[a][b] += delta;
+            if a != b {
+                m[b][a] += delta;
+            }
+            m
+        };
+        let h = 1e-4;
+        for (row_c, &(a, b)) in rows.iter().enumerate() {
+            for (row_e, &(c, e)) in rows.iter().enumerate() {
+                let f = |delta_ab: f64, delta_ce: f64| -> Vec<Vec<f64>> {
+                    let mut m = perturb(a, b, delta_ab);
+                    m[c][e] += delta_ce;
+                    if c != e {
+                        m[e][c] += delta_ce;
+                    }
+                    omega_inverse(&m).unwrap()
+                };
+                for k in 0..d {
+                    for l in 0..d {
+                        let fd = if row_c == row_e {
+                            let plus = f(h, 0.0)[k][l];
+                            let zero = f(0.0, 0.0)[k][l];
+                            let minus = f(-h, 0.0)[k][l];
+                            (plus - 2.0 * zero + minus) / (h * h)
+                        } else {
+                            let pp = f(h, h)[k][l];
+                            let pm = f(h, -h)[k][l];
+                            let mp = f(-h, h)[k][l];
+                            let mm = f(-h, -h)[k][l];
+                            (pp - pm - mp + mm) / (4.0 * h * h)
+                        };
+                        assert!(
+                            (second[row_c][row_e][k][l] - fd).abs() < 5e-2 * fd.abs().max(1.0),
+                            "({a},{b}) x ({c},{e}) entry ({k},{l}): analytic={}, fd={fd}",
+                            second[row_c][row_e][k][l]
+                        );
+                    }
+                }
             }
         }
     }

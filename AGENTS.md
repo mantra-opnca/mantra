@@ -39,17 +39,23 @@ contract, production path, independent reference or analytical oracle, adversari
 tests, machine-readable validation artifact, and user-facing documentation. The
 remaining work includes:
 
-1. **Derivative closure (#2):** the conditional-mode objective's gradient/Hessian
-   now use a validated exact second-order forward-mode AD plan
-   (`mantra_engine::conditional_nll_gradient_hessian`,
-   `crates/mantra-engine/src/likelihood_derivatives.rs`) instead of finite
-   differences, with an algorithmically independent finite-difference oracle and
-   published step-size error grids under `validation/derivatives/`. The population
-   fixed/Omega/residual gradient closure remains open — a qualitatively harder
-   implicit-function-theorem problem, tracked in #25 (and a smaller, separable
-   eta=0-vs-eta_hat linearization gap in the Omega/residual expected-information
-   operators, tracked in #26). Do not replace one unchecked derivative path with
-   another.
+1. **Derivative closure (#2, #25, #27):** the conditional-mode objective's
+   gradient/Hessian and the full population `laplace_nll` gradient/Hessian
+   (including the Laplace log-determinant term) now use validated exact
+   forward-mode AD/implicit-function-theorem plans instead of finite differences
+   end to end — `mantra_engine::conditional_nll_gradient_hessian` (eta-only,
+   second order), `mantra_engine::conditional_nll_joint_gradient_hessian`/
+   `conditional_nll_joint_higher_order_derivatives` (joint `[fixed_log;
+   residual_log; eta]`, second/third/fourth order, `mantra_model::HigherOrderDual`),
+   and `mantra_information::population_laplace_nll_implicit_function_theorem_closure`
+   (the full closure, wired into `mantra-fit`'s `block_gradient`/
+   `block_diagonal_curvature` and `mantra-information`'s
+   `PopulationObservedHessian`/`SubjectScoreOuterProduct`) — each with an
+   algorithmically independent finite-difference/re-optimization oracle and
+   published step-size error grids under `validation/derivatives/`. A smaller,
+   separable eta=0-vs-eta_hat linearization gap remains in the Omega/residual
+   *expected*-information operators, tracked in #26. Do not replace one unchecked
+   derivative path with another.
 2. **Full model/event execution (#4 and the model-grammar follow-ups):** add the
    roadmap's two- and three-compartment analytical models and arbitrary ODE
    execution with event landing, dense output, time-varying covariates, repeated

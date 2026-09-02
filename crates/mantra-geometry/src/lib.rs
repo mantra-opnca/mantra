@@ -369,6 +369,9 @@ fn information_kind_label(kind: InformationKind) -> &'static str {
         InformationKind::PopulationConditionalNllObservedHessian => {
             "population_conditional_nll_observed_hessian"
         }
+        InformationKind::PopulationLaplaceNllObservedHessian => {
+            "population_laplace_nll_observed_hessian"
+        }
     }
 }
 

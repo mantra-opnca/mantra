@@ -131,6 +131,102 @@ matrix calculus from `Omega^-1`) against their own FD oracle and a Clairaut symm
 `natural_lower_triangle_second_coordinate_derivatives_is_symmetric_and_matches_finite_differences`
 (`crates/mantra-manifolds/src/lib.rs`) does the same for the new chart-Hessian extension.
 
+## Full Laplace log-determinant closure (issue #27)
+
+Issue #25's closure above deliberately excludes `laplace_nll`'s log-determinant term
+(`0.5*logdet(H_i(eta_hat(theta)))`). Issue #27 closes it exactly:
+`d(logdet H_i)/d(theta) = tr(H_i^-1 * dH_i/d(theta))`, and its own further `theta`-derivative for
+the curvature — both assembled in
+`mantra_information::subject_laplace_implicit_function_theorem_closure`
+(`crates/mantra-information/src/population_conditional_nll_closure.rs`) and summed across subjects
+by `population_laplace_nll_implicit_function_theorem_closure`, replacing `population_conditional_nll_implicit_function_theorem_closure`'s "excludes the log-determinant" caveat with a genuinely exact,
+full `laplace_nll` gradient/Hessian.
+
+**New derivative machinery, reused rather than re-derived where possible:**
+
+- `mantra_model::HigherOrderDual` (`crates/mantra-model/src/higher_order_dual.rs`) — a fourth-order
+  forward-mode dual number extending `SecondOrderDual`. Rather than hand-deriving one closed-form
+  propagation rule per operator per order (rapidly error-prone past second order), every rule is an
+  instance of two well-known combinatorial identities: the generalized (multivariate) Leibniz
+  product rule, and Faà di Bruno composition via a first-derivative recursion (`dh/dx =
+  phi'(f)*df/dx`, applied recursively). `exp`, `log`, `sqrt`, and the standard normal CDF (`Phi`,
+  using the exact `Phi' = phi` identity via the closed-form Hermite-polynomial density-derivative
+  formula, not the derivative of `normal_cdf`'s rational approximation — the same convention
+  `mantra_engine::likelihood_derivatives::censored_from_z` already uses) are each just a five-element
+  derivative-sequence closed form fed into the shared composition mechanism.
+- `mantra_engine::conditional_nll_joint_higher_order_derivatives` — the third/fourth-order extension
+  of `conditional_nll_joint_gradient_hessian`, reusing the *same* generic event-propagation kernel
+  (`propagate`/`simulate_subject_forward`) instantiated at `HigherOrderDual` instead of
+  `SecondOrderDual` — the one-compartment PK closed form is never hand-differentiated at any order.
+  `crates/mantra-engine/src/higher_order_likelihood.rs` composes the closed-form
+  residual/likelihood layer (`v(pred,sigma)`, the Gaussian/censored links) the same way, via
+  `HigherOrderDual` arithmetic rather than a hand-derived Faà di Bruno expansion — cross-checked
+  bit-for-bit against `likelihood_derivatives`'s already-shipped order-0/1/2 functions.
+- `mantra_engine::omega_inverse_natural_derivatives`/`omega_inverse_natural_second_derivatives` —
+  closed-form first/second derivatives of `Omega^-1` with respect to its own natural-scale entries
+  (standard matrix-inverse-derivative identities), needed because `H_i`'s Omega-direction
+  sensitivity is exactly closed-form (the eta-prior is exactly quadratic in eta with `Omega^-1`
+  coefficients) rather than requiring the fourth-order machinery at all — a real scope reduction
+  discovered while implementing, not assumed in advance.
+
+**Independent oracle**: `subject_laplace_gradient_matches_finite_difference_oracle_on_laplace_nll`
+and `subject_laplace_hessian_matches_finite_difference_oracle_on_laplace_nll`
+(`crates/mantra-information/src/lib.rs`) central-difference `evaluate_subject(...).laplace_nll`
+directly — full re-optimization at every perturbed `theta`, never touching this closure's own
+algebra — across every `theta` coordinate (fixed/residual/Omega), a representative
+fixed-effect/Omega mixed partial, and a full symmetry check.
+`subject_laplace_gradient_matches_finite_differences_with_two_residual_parameters` repeats the
+gradient check against a `Combined`-residual (`r=2`) fixture so the `(residual, residual)`
+closed-form-likelihood-routed piece is genuinely exercised.
+
+**Structural regression check**:
+`conditional_nll_joint_higher_order_derivatives_data_term_matches_joint_gradient_hessian_after_removing_eta_prior`
+(`crates/mantra-engine/src/lib.rs`) checks that the new third/fourth-order data-term tensor's
+value/gradient/Hessian slices equal `conditional_nll_joint_gradient_hessian`'s already-shipped
+result minus the eta-prior's own closed-form contribution — an exact algebraic identity, not an FD
+comparison, guarding the new machinery against silently perturbing #25's shipped result.
+`omega_inverse_natural_derivatives_matches_finite_differences` and
+`omega_inverse_natural_second_derivatives_is_symmetric_and_matches_finite_differences` independently
+validate the new closed-form Omega machinery (FD oracle plus a Clairaut symmetry check).
+`crates/mantra-model/src/higher_order_dual.rs`'s own test module validates the arithmetic core in
+isolation (FD oracle and index-symmetry checks on synthetic expressions) before any engine-level
+use, and `joint_higher_order_individual_values_third_derivative_matches_finite_differences`
+(`crates/mantra-model/src/lib.rs`) repeats this through the real model expression grammar.
+
+### Step-size error grid
+
+`reports/population_laplace_nll_closure_step_size_grid.json` (regenerate with `cargo run --release
+-p mantra-information --example population_laplace_nll_closure_step_size_grid`, wired into `just
+validation`) compares the exact population-level **full** `laplace_nll` gradient/Hessian against an
+independent oracle that re-optimizes every subject's conditional mode at each perturbed `theta` and
+sums `laplace_nll` (log-determinant included, unlike the issue #25 grid above), on
+`fixtures/one_compartment_oral.model.json`:
+
+| step | gradient max abs error | Hessian max abs error |
+|---:|---:|---:|
+| 1e-2 | 2.868e-4 | 1.590e-3 |
+| 1e-3 | 2.853e-6 | 6.066e-3 |
+| 1e-4 | 2.646e-6 | 3.331e-5 |
+| 1e-5 | 2.647e-6 | 4.766e-5 |
+| 1e-6 | 2.647e-6 | 4.805e-3 |
+
+The gradient error floors around `2.6e-6` from `1e-4` onward, the classic FD floating-point floor.
+The Hessian error is noisier (a second-difference stencil on a re-optimization oracle compounds
+truncation error from both the FD stencil and each perturbed subject's own conditional-mode
+convergence tolerance), but the exact result — which has no step parameter at all — sits at or below
+every FD point across the whole grid, the same qualitative evidence the issue #25 grid above gives.
+
+### Production wiring
+
+`mantra-fit`'s `block_gradient`/`block_diagonal_curvature` and `mantra-information`'s
+`population_observed_hessian_decomposition`/`subject_score_outer_product_decomposition` (backing
+the `PopulationObservedHessian`/`SubjectScoreOuterProduct` information kinds) now call
+`population_laplace_nll_implicit_function_theorem_closure` directly instead of central-differencing
+`laplace_nll`; `population_observed_hessian_subject_decomposition_matches_direct_population_computation`
+(`crates/mantra-information/src/lib.rs`) continues to pass with its independent FD-oracle
+cross-check, now comparing the exact result against finite differences rather than finite
+differences against themselves at a different granularity.
+
 ## Migration record: does the fitter still converge the same place?
 
 ![fit_natural_gradient exact vs finite-difference convergence, with an inset zoomed on the tail](assets/exact-vs-fd-convergence.png)

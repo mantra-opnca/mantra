@@ -1,5 +1,9 @@
 //! Typed scientific-model grammar, migration, and executable-plan contracts.
 
+mod higher_order_dual;
+
+pub use higher_order_dual::HigherOrderDual;
+
 use mantra_types::{MantraError, Result, SemanticId, Unit};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -265,6 +269,17 @@ pub struct JointSecondOrderIndividualValues {
     pub clearance: JointSecondOrderIndividualValue,
     pub volume: JointSecondOrderIndividualValue,
     pub absorption_rate: Option<JointSecondOrderIndividualValue>,
+}
+
+/// One compiled individual parameter's full `HigherOrderDual` (value plus gradient/Hessian/third-
+/// /fourth-order tensors) in the same joint `[fixed_log; eta]` coordinate as
+/// `JointSecondOrderIndividualValue` — the issue #27 extension of that type to third and fourth
+/// order, needed for the Laplace log-determinant term's exact `theta`-sensitivity.
+#[derive(Debug, Clone, PartialEq)]
+pub struct JointHigherOrderIndividualValues {
+    pub clearance: HigherOrderDual,
+    pub volume: HigherOrderDual,
+    pub absorption_rate: Option<HigherOrderDual>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -829,6 +844,121 @@ impl ExecutableModelPlan {
             clearance: split(clearance),
             volume: split(volume),
             absorption_rate: absorption_rate.map(split),
+        })
+    }
+
+    /// Exact gradient/Hessian/third-order/fourth-order tensors of each compiled individual
+    /// parameter in the joint `[fixed_log; eta]` coordinate — the issue #27 extension of
+    /// `joint_second_order_individual_values` to `HigherOrderDual`, via the *same* generic
+    /// forward-mode evaluator (`evaluate_expression_forward`/`evaluate_individual_forward`
+    /// remain unchanged; this is purely a new call site, per that function's own doc comment).
+    /// Fixed effects are seeded with the log-positive chart's exact derivative at *every* order
+    /// (`d^n(exp(theta))/d(theta)^n = parameter` for all `n`, since the exponential map is its own
+    /// fixed point under differentiation — the same identity `joint_second_order_individual_values`
+    /// already uses at orders 1-2, extended without new derivation).
+    pub fn joint_higher_order_individual_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<JointHigherOrderIndividualValues> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let p = self.fixed_parameter_ids.len();
+        let dimension = p + self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let mut dual = HigherOrderDual::constant(parameter.value, dimension);
+                if let Some(index) = self
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    dual.d1[index] = parameter.value;
+                    dual.d2[index][index] = parameter.value;
+                    dual.d3[index][index][index] = parameter.value;
+                    dual.d4[index][index][index][index] = parameter.value;
+                }
+                (parameter.id.clone(), dual)
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut dual = HigherOrderDual::constant(eta[index], dimension);
+                dual.d1[p + index] = 1.0;
+                (id, dual)
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|p| (p.id.clone(), &p.expression))
+            .collect();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let clearance = evaluate_individual_forward(
+            &self.kernel.clearance,
+            &definitions,
+            &fixed,
+            &random,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let volume = evaluate_individual_forward(
+            &self.kernel.volume,
+            &definitions,
+            &fixed,
+            &random,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let absorption_rate = self
+            .kernel
+            .absorption_rate
+            .as_ref()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .transpose()?;
+        if !clearance.value.is_finite()
+            || clearance.value <= 0.0
+            || !volume.value.is_finite()
+            || volume.value <= 0.0
+        {
+            return Err(MantraError::Numerical(
+                "individual clearance and volume must be positive and finite".into(),
+            ));
+        }
+        if absorption_rate
+            .as_ref()
+            .is_some_and(|v| !v.value.is_finite() || v.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "individual absorption rate must be positive and finite".into(),
+            ));
+        }
+        Ok(JointHigherOrderIndividualValues {
+            clearance,
+            volume,
+            absorption_rate,
         })
     }
 
@@ -2443,6 +2573,137 @@ mod tests {
                     fd_hessian[i][j]
                 );
             }
+        }
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn joint_higher_order_individual_values_matches_second_order_at_orders_zero_one_two() {
+        // Regression/structural check (mirrors `joint_second_order_individual_values_decomposes_into_first_and_eta_only_second_order`):
+        // `HigherOrderDual`'s value/gradient/Hessian must agree bit-for-bit with the already-shipped,
+        // already-validated `SecondOrderDual` result — the new fourth-order machinery must not
+        // silently perturb the orders `#25` already closed.
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.individual_parameters[0].expression = Expression::Exp {
+            arg: Box::new(Expression::Add {
+                args: vec![
+                    Expression::Log {
+                        arg: Box::new(fixed("CL")),
+                    },
+                    random("ETA_CL"),
+                ],
+            }),
+        };
+        let plan = package.compile().unwrap();
+        let eta = [0.1, -0.2, 0.3];
+        let p = plan.fixed_parameter_ids.len();
+        let q = eta.len();
+        let n = p + q;
+
+        let joint2 = plan.joint_second_order_individual_values(&eta).unwrap();
+        let higher = plan.joint_higher_order_individual_values(&eta).unwrap();
+
+        let check = |higher_value: &HigherOrderDual,
+                     joint2_value: &JointSecondOrderIndividualValue| {
+            assert!((higher_value.value - joint2_value.value).abs() < 1e-12);
+            for i in 0..n {
+                assert!(
+                    (higher_value.d1[i] - joint2_value.gradient[i]).abs() < 1e-10,
+                    "d1[{i}]={}, second_order gradient={}",
+                    higher_value.d1[i],
+                    joint2_value.gradient[i]
+                );
+                for j in 0..n {
+                    assert!(
+                        (higher_value.d2[i][j] - joint2_value.hessian[i][j]).abs() < 1e-10,
+                        "d2[{i}][{j}]={}, second_order hessian={}",
+                        higher_value.d2[i][j],
+                        joint2_value.hessian[i][j]
+                    );
+                }
+            }
+        };
+        check(&higher.clearance, &joint2.clearance);
+        check(&higher.volume, &joint2.volume);
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn joint_higher_order_individual_values_third_derivative_matches_finite_differences() {
+        // Independent FD oracle on the *third*-order tensor, complementing the order-0/1/2
+        // regression check above. Uses the same nonlinear (non-quadratic-in-log) expression as
+        // `joint_second_order_individual_values_matches_finite_differences` so the third
+        // derivative is genuinely nonzero, not a trivial identity.
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.individual_parameters[0].expression = Expression::Exp {
+            arg: Box::new(Expression::Add {
+                args: vec![
+                    Expression::Log {
+                        arg: Box::new(fixed("CL")),
+                    },
+                    random("ETA_CL"),
+                ],
+            }),
+        };
+        let plan = package.compile().unwrap();
+        let p = plan.fixed_parameter_ids.len();
+        let eta = [0.1, -0.2, 0.3];
+        let q = eta.len();
+        let n = p + q;
+
+        let fixed_log0: Vec<f64> = plan.fixed_log_coordinates();
+        let value_at = |x: &[f64]| -> f64 {
+            let (fixed_log, eta) = x.split_at(p);
+            let perturbed = plan.with_fixed_log_coordinates(fixed_log).unwrap();
+            perturbed
+                .joint_higher_order_individual_values(eta)
+                .unwrap()
+                .clearance
+                .value
+        };
+        let mut x0 = fixed_log0.clone();
+        x0.extend_from_slice(&eta);
+
+        let higher = plan
+            .joint_higher_order_individual_values(&eta)
+            .unwrap()
+            .clearance;
+
+        // Third mixed partial via an 8-point central-difference stencil, for a spread of index
+        // triples (full n^3 would be redundant given the Clairaut symmetry already validated at
+        // the arithmetic-core level in `higher_order_dual`).
+        let h = 2e-3;
+        let third_fd = |i: usize, j: usize, k: usize| -> f64 {
+            let mut total = 0.0;
+            for si in [-1.0, 1.0] {
+                for sj in [-1.0, 1.0] {
+                    for sk in [-1.0, 1.0] {
+                        let mut x = x0.clone();
+                        x[i] += si * h;
+                        x[j] += sj * h;
+                        x[k] += sk * h;
+                        total += si * sj * sk * value_at(&x);
+                    }
+                }
+            }
+            total / (8.0 * h * h * h)
+        };
+        for &(i, j, k) in &[
+            (0, 0, 0),
+            (0, p, p),
+            (p, p, p),
+            (0, p, p + 1),
+            (p, p + 1, p + 2),
+        ] {
+            if i >= n || j >= n || k >= n {
+                continue;
+            }
+            let fd = third_fd(i, j, k);
+            assert!(
+                (higher.d3[i][j][k] - fd).abs() < 1e-2 * fd.abs().max(1.0),
+                "d3[{i}][{j}][{k}]={}, fd={fd}",
+                higher.d3[i][j][k]
+            );
         }
     }
 

@@ -6,7 +6,7 @@
     "parameters": [
       {
         "id": "CL",
-        "value": 4.07176974198602,
+        "value": 4.071769881250941,
         "unit": {
           "symbol": "L/h"
         },
@@ -15,7 +15,7 @@
       },
       {
         "id": "V",
-        "value": 18.10587764258176,
+        "value": 18.10587840017767,
         "unit": {
           "symbol": "L"
         },
@@ -24,7 +24,7 @@
       },
       {
         "id": "Ka",
-        "value": 1.0408218570502905,
+        "value": 1.0408219113976362,
         "unit": {
           "symbol": "1/h"
         },
@@ -33,7 +33,7 @@
       },
       {
         "id": "SIGMA_ADD",
-        "value": 0.025767203792232414,
+        "value": 0.025767202964841366,
         "unit": {
           "symbol": "mg/L"
         },
@@ -42,7 +42,7 @@
       },
       {
         "id": "SIGMA_PROP",
-        "value": 0.05159528443762038,
+        "value": 0.051595288360805465,
         "unit": {
           "symbol": "1"
         },
@@ -60,19 +60,19 @@
         ],
         "covariance": [
           [
-            0.013398103550522641,
-            0.007869786117418344,
-            0.002117071418165849
+            0.01339810335664789,
+            0.007869783787290117,
+            0.0021170657336766424
           ],
           [
-            0.007869786117418344,
-            0.02061075339917831,
-            -0.010476388085887257
+            0.007869783787290117,
+            0.020610749969994322,
+            -0.010476400044196336
           ],
           [
-            0.002117071418165849,
-            -0.010476388085887257,
-            0.07764964503058737
+            0.0021170657336766424,
+            -0.010476400044196336,
+            0.07764961243884602
           ]
         ]
       }
@@ -168,358 +168,358 @@
       }
     ]
   },
-  "objective": -32.941076158607835,
+  "objective": -32.94107597301842,
   "converged": true,
   "iterations": [
     {
       "iteration": 0,
       "objective": -26.765215245260034,
-      "gradient_norm": 22.48365654307561,
+      "gradient_norm": 22.483656649459657,
       "step": 0.5
     },
     {
       "iteration": 1,
-      "objective": -31.379569618256664,
-      "gradient_norm": 18.31315736463166,
+      "objective": -31.37957007016792,
+      "gradient_norm": 18.31314893612267,
       "step": 1.0
     },
     {
       "iteration": 2,
-      "objective": -32.32469158286831,
-      "gradient_norm": 16.52146842496131,
+      "objective": -32.32469167326427,
+      "gradient_norm": 16.521460342896265,
       "step": 1.0
     },
     {
       "iteration": 3,
-      "objective": -32.47205953259872,
-      "gradient_norm": 15.616801878095568,
+      "objective": -32.47205942632183,
+      "gradient_norm": 15.616795748938424,
       "step": 1.0
     },
     {
       "iteration": 4,
-      "objective": -32.55748238245637,
-      "gradient_norm": 15.448714879704703,
+      "objective": -32.557482271656035,
+      "gradient_norm": 15.448713637557965,
       "step": 1.0
     },
     {
       "iteration": 5,
-      "objective": -32.61837928672409,
-      "gradient_norm": 15.143294791490199,
+      "objective": -32.618373800396604,
+      "gradient_norm": 15.143342436630569,
       "step": 1.0
     },
     {
       "iteration": 6,
-      "objective": -32.66393747745837,
-      "gradient_norm": 15.04013242528202,
+      "objective": -32.66393376059322,
+      "gradient_norm": 15.03953326834803,
       "step": 1.0
     },
     {
       "iteration": 7,
-      "objective": -32.69898528656527,
-      "gradient_norm": 14.79326939828476,
+      "objective": -32.698982557649636,
+      "gradient_norm": 14.793356006112393,
       "step": 1.0
     },
     {
       "iteration": 8,
-      "objective": -32.72698182242161,
-      "gradient_norm": 14.576861438136065,
+      "objective": -32.72697976808153,
+      "gradient_norm": 14.57669133774425,
       "step": 1.0
     },
     {
       "iteration": 9,
-      "objective": -32.75015913991048,
-      "gradient_norm": 14.27165938339564,
+      "objective": -32.750157549543445,
+      "gradient_norm": 14.27169194563566,
       "step": 1.0
     },
     {
       "iteration": 10,
-      "objective": -32.76996383024091,
-      "gradient_norm": 13.947392639307514,
+      "objective": -32.76996255200188,
+      "gradient_norm": 13.947345001470028,
       "step": 1.0
     },
     {
       "iteration": 11,
-      "objective": -32.78731115372873,
-      "gradient_norm": 13.576003008049694,
+      "objective": -32.7873100912128,
+      "gradient_norm": 13.576013222332193,
       "step": 1.0
     },
     {
       "iteration": 12,
-      "objective": -32.80278548513503,
-      "gradient_norm": 13.185027558443236,
+      "objective": -32.80278457128218,
+      "gradient_norm": 13.185018213555221,
       "step": 1.0
     },
     {
       "iteration": 13,
-      "objective": -32.81676395992358,
-      "gradient_norm": 12.772502601011889,
+      "objective": -32.816763160688076,
+      "gradient_norm": 12.772510966245095,
       "step": 1.0
     },
     {
       "iteration": 14,
-      "objective": -32.82949730478238,
-      "gradient_norm": 12.350480990897813,
+      "objective": -32.82949658790395,
+      "gradient_norm": 12.350486368013415,
       "step": 1.0
     },
     {
       "iteration": 15,
-      "objective": -32.84115869065328,
-      "gradient_norm": 11.922151183047387,
+      "objective": -32.84115804274075,
+      "gradient_norm": 11.922162681644533,
       "step": 1.0
     },
     {
       "iteration": 16,
-      "objective": -32.851873832506385,
-      "gradient_norm": 11.493484554628148,
+      "objective": -32.8518732412955,
+      "gradient_norm": 11.493495577176011,
       "step": 1.0
     },
     {
       "iteration": 17,
-      "objective": -32.86173898189503,
-      "gradient_norm": 11.067520664994257,
+      "objective": -32.861738439135436,
+      "gradient_norm": 11.067533699419041,
       "step": 1.0
     },
     {
       "iteration": 18,
-      "objective": -32.870831743133095,
-      "gradient_norm": 10.647436624563538,
+      "objective": -32.87083124287262,
+      "gradient_norm": 10.64744976661282,
       "step": 1.0
     },
     {
       "iteration": 19,
-      "objective": -32.87921748904214,
-      "gradient_norm": 10.2352442004079,
+      "objective": -32.87921702680507,
+      "gradient_norm": 10.235257889800975,
       "step": 1.0
     },
     {
       "iteration": 20,
-      "objective": -32.886953201288634,
-      "gradient_norm": 9.832633570269047,
+      "objective": -32.8869527735029,
+      "gradient_norm": 9.832647203114057,
       "step": 1.0
     },
     {
       "iteration": 21,
-      "objective": -32.89408976219224,
-      "gradient_norm": 9.44073392019093,
+      "objective": -32.89408936590447,
+      "gradient_norm": 9.440747519935233,
       "step": 1.0
     },
     {
       "iteration": 22,
-      "objective": -32.90067334675841,
-      "gradient_norm": 9.060376767010057,
+      "objective": -32.900672979426965,
+      "gradient_norm": 9.060390116554796,
       "step": 1.0
     },
     {
       "iteration": 23,
-      "objective": -32.90674628342792,
-      "gradient_norm": 8.69208801454874,
+      "objective": -32.906745942818425,
+      "gradient_norm": 8.692101078116027,
       "step": 1.0
     },
     {
       "iteration": 24,
-      "objective": -32.91234760789326,
-      "gradient_norm": 8.336189130387302,
+      "objective": -32.912347292005535,
+      "gradient_norm": 8.336201829176236,
       "step": 1.0
     },
     {
       "iteration": 25,
-      "objective": -32.91751343781979,
-      "gradient_norm": 7.992826205191315,
+      "objective": -32.917513144837415,
+      "gradient_norm": 7.992838507787451,
       "step": 1.0
     },
     {
       "iteration": 26,
-      "objective": -32.92227724418223,
-      "gradient_norm": 7.662017930733638,
+      "objective": -32.92227697245186,
+      "gradient_norm": 7.662029818702066,
       "step": 1.0
     },
     {
       "iteration": 27,
-      "objective": -32.926670062188826,
-      "gradient_norm": 7.343681604285067,
+      "objective": -32.92666981019503,
+      "gradient_norm": 7.34369307158107,
       "step": 1.0
     },
     {
       "iteration": 28,
-      "objective": -32.930720666526256,
-      "gradient_norm": 7.0376592845697745,
+      "objective": -32.93072043287565,
+      "gradient_norm": 7.037670332833916,
       "step": 1.0
     },
     {
       "iteration": 29,
-      "objective": -32.93445572476635,
-      "gradient_norm": 6.743735624966151,
+      "objective": -32.934455508173315,
+      "gradient_norm": 6.743746260024835,
       "step": 1.0
     },
     {
       "iteration": 30,
-      "objective": -32.93789993189777,
-      "gradient_norm": 6.461653082763046,
+      "objective": -32.937899731178085,
+      "gradient_norm": 6.461663742130488,
       "step": 1.0
     }
   ],
   "uncertainty": [
     {
       "parameter": "CL",
-      "estimate": 4.07176974198602,
-      "standard_error": 0.17061189256604425,
-      "relative_standard_error_percent": 4.190116420552497,
+      "estimate": 4.071769881250941,
+      "standard_error": 0.1706118981531128,
+      "relative_standard_error_percent": 4.190116414454565,
       "provenance": {
         "information_kind": "population observed Hessian",
         "objective": "LaplaceContinuous",
         "source_chart": "log-positive fixed-effect coordinates",
         "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "dense fixed-effect block; curvature evaluated by central finite differences",
+        "approximation": "dense fixed-effect block; exact curvature via the implicit function theorem (issue #27)",
         "report_scale": "natural fixed-effect parameter",
         "transformation": "first-order delta method"
       }
     },
     {
       "parameter": "V",
-      "estimate": 18.10587764258176,
-      "standard_error": 0.9889241389519591,
-      "relative_standard_error_percent": 5.461895625684489,
+      "estimate": 18.10587840017767,
+      "standard_error": 0.9889241238071141,
+      "relative_standard_error_percent": 5.461895313498903,
       "provenance": {
         "information_kind": "population observed Hessian",
         "objective": "LaplaceContinuous",
         "source_chart": "log-positive fixed-effect coordinates",
         "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "dense fixed-effect block; curvature evaluated by central finite differences",
+        "approximation": "dense fixed-effect block; exact curvature via the implicit function theorem (issue #27)",
         "report_scale": "natural fixed-effect parameter",
         "transformation": "first-order delta method"
       }
     },
     {
       "parameter": "Ka",
-      "estimate": 1.0408218570502905,
-      "standard_error": 0.10738922514679601,
-      "relative_standard_error_percent": 10.317733473731918,
+      "estimate": 1.0408219113976362,
+      "standard_error": 0.1073892106012883,
+      "relative_standard_error_percent": 10.317731537481176,
       "provenance": {
         "information_kind": "population observed Hessian",
         "objective": "LaplaceContinuous",
         "source_chart": "log-positive fixed-effect coordinates",
         "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "dense fixed-effect block; curvature evaluated by central finite differences",
+        "approximation": "dense fixed-effect block; exact curvature via the implicit function theorem (issue #27)",
         "report_scale": "natural fixed-effect parameter",
         "transformation": "first-order delta method"
       }
     },
     {
       "parameter": "omega_variance[ETA_CL]",
-      "estimate": 0.013398103550522641,
-      "standard_error": 0.006498794318738735,
-      "relative_standard_error_percent": 48.50532983442441,
+      "estimate": 0.01339810335664789,
+      "standard_error": 0.006498795374214976,
+      "relative_standard_error_percent": 48.50533841411512,
       "provenance": {
         "information_kind": "population observed Hessian",
         "objective": "LaplaceContinuous",
         "source_chart": "row-major log-Cholesky Omega coordinates",
         "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "diagonal Omega-coordinate block (cross-coordinate observed curvature omitted)",
+        "approximation": "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
         "report_scale": "natural Omega variance/covariance entry",
         "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
       }
     },
     {
       "parameter": "omega_covariance[ETA_V,ETA_CL]",
-      "estimate": 0.007869786117418344,
-      "standard_error": 0.005987271182111732,
-      "relative_standard_error_percent": 76.07921095669923,
+      "estimate": 0.007869783787290117,
+      "standard_error": 0.005987270822505366,
+      "relative_standard_error_percent": 76.07922891318752,
       "provenance": {
         "information_kind": "population observed Hessian",
         "objective": "LaplaceContinuous",
         "source_chart": "row-major log-Cholesky Omega coordinates",
         "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "diagonal Omega-coordinate block (cross-coordinate observed curvature omitted)",
+        "approximation": "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
         "report_scale": "natural Omega variance/covariance entry",
         "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
       }
     },
     {
       "parameter": "omega_variance[ETA_V]",
-      "estimate": 0.02061075339917831,
-      "standard_error": 0.011720289065797949,
-      "relative_standard_error_percent": 56.86492307586001,
+      "estimate": 0.020610749969994322,
+      "standard_error": 0.01172028968935314,
+      "relative_standard_error_percent": 56.864935562344165,
       "provenance": {
         "information_kind": "population observed Hessian",
         "objective": "LaplaceContinuous",
         "source_chart": "row-major log-Cholesky Omega coordinates",
         "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "diagonal Omega-coordinate block (cross-coordinate observed curvature omitted)",
+        "approximation": "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
         "report_scale": "natural Omega variance/covariance entry",
         "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
       }
     },
     {
       "parameter": "omega_covariance[ETA_KA,ETA_CL]",
-      "estimate": 0.002117071418165849,
-      "standard_error": 0.011941852277365597,
-      "relative_standard_error_percent": 564.0741344338571,
+      "estimate": 0.0021170657336766424,
+      "standard_error": 0.011941849702476042,
+      "relative_standard_error_percent": 564.0755273921988,
       "provenance": {
         "information_kind": "population observed Hessian",
         "objective": "LaplaceContinuous",
         "source_chart": "row-major log-Cholesky Omega coordinates",
         "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "diagonal Omega-coordinate block (cross-coordinate observed curvature omitted)",
+        "approximation": "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
         "report_scale": "natural Omega variance/covariance entry",
         "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
       }
     },
     {
       "parameter": "omega_covariance[ETA_KA,ETA_V]",
-      "estimate": -0.010476388085887257,
-      "standard_error": 0.01568699239322459,
-      "relative_standard_error_percent": 149.73664840038273,
+      "estimate": -0.010476400044196336,
+      "standard_error": 0.0156869907921544,
+      "relative_standard_error_percent": 149.7364622005304,
       "provenance": {
         "information_kind": "population observed Hessian",
         "objective": "LaplaceContinuous",
         "source_chart": "row-major log-Cholesky Omega coordinates",
         "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "diagonal Omega-coordinate block (cross-coordinate observed curvature omitted)",
+        "approximation": "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
         "report_scale": "natural Omega variance/covariance entry",
         "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
       }
     },
     {
       "parameter": "omega_variance[ETA_KA]",
-      "estimate": 0.07764964503058737,
-      "standard_error": 0.045304674682421504,
-      "relative_standard_error_percent": 58.344986206408684,
+      "estimate": 0.07764961243884602,
+      "standard_error": 0.045304677327631424,
+      "relative_standard_error_percent": 58.34501410204941,
       "provenance": {
         "information_kind": "population observed Hessian",
         "objective": "LaplaceContinuous",
         "source_chart": "row-major log-Cholesky Omega coordinates",
         "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "diagonal Omega-coordinate block (cross-coordinate observed curvature omitted)",
+        "approximation": "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
         "report_scale": "natural Omega variance/covariance entry",
         "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
       }
     },
     {
       "parameter": "SIGMA_ADD",
-      "estimate": 0.025767203792232414,
-      "standard_error": 0.006246752710057353,
-      "relative_standard_error_percent": 24.243036848027923,
+      "estimate": 0.025767202964841366,
+      "standard_error": 0.0062467532032703535,
+      "relative_standard_error_percent": 24.243039540589155,
       "provenance": {
         "information_kind": "population observed Hessian",
         "objective": "LaplaceContinuous",
         "source_chart": "log-positive residual-scale coordinates",
         "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "diagonal residual-coordinate block (cross-coordinate observed curvature omitted)",
+        "approximation": "exact diagonal residual-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
         "report_scale": "natural residual-scale parameter",
         "transformation": "first-order delta method"
       }
     },
     {
       "parameter": "SIGMA_PROP",
-      "estimate": 0.05159528443762038,
-      "standard_error": 0.006974329130971259,
-      "relative_standard_error_percent": 13.517377037437106,
+      "estimate": 0.051595288360805465,
+      "standard_error": 0.0069743305418412125,
+      "relative_standard_error_percent": 13.51737874410115,
       "provenance": {
         "information_kind": "population observed Hessian",
         "objective": "LaplaceContinuous",
         "source_chart": "log-positive residual-scale coordinates",
         "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "diagonal residual-coordinate block (cross-coordinate observed curvature omitted)",
+        "approximation": "exact diagonal residual-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
         "report_scale": "natural residual-scale parameter",
         "transformation": "first-order delta method"
       }
@@ -529,27 +529,27 @@
   "boundary_diagnostics": [],
   "population_evaluation": {
     "objective_name": "LaplaceContinuous",
-    "objective": -32.941076158607835,
+    "objective": -32.94107597301842,
     "subjects": [
       {
         "subject": "simple-01",
         "eta": [
-          0.05653035013623636,
-          0.23406285848933,
-          -0.06511231600758724
+          0.05653031413832691,
+          0.234062803360395,
+          -0.06511239003955255
         ],
-        "conditional_nll": -13.33685951998521,
-        "laplace_nll": -6.170373780781132,
-        "hessian_log_determinant": 19.84660267763619,
+        "conditional_nll": -13.336859799205715,
+        "laplace_nll": -6.17037410748566,
+        "hessian_log_determinant": 19.846602582668147,
         "iterations": 47,
         "converged": true,
-        "gradient_norm": 7.871402166302635e-6,
+        "gradient_norm": 7.871371527110051e-6,
         "predictions": [
           {
             "subject": "simple-01",
             "time": 0.25,
             "source_row": 1,
-            "prediction": 0.9227907503421124,
+            "prediction": 0.9227907445868224,
             "record_state": "observed",
             "observation": 0.87918612,
             "lloq": null,
@@ -559,7 +559,7 @@
             "subject": "simple-01",
             "time": 0.5,
             "source_row": 2,
-            "prediction": 1.603493668939594,
+            "prediction": 1.6034936623088962,
             "record_state": "observed",
             "observation": 1.65906643,
             "lloq": null,
@@ -569,7 +569,7 @@
             "subject": "simple-01",
             "time": 1.0,
             "source_row": 3,
-            "prediction": 2.444107646694661,
+            "prediction": 2.4441076454838395,
             "record_state": "observed",
             "observation": 2.47995942,
             "lloq": null,
@@ -579,7 +579,7 @@
             "subject": "simple-01",
             "time": 2.0,
             "source_row": 4,
-            "prediction": 2.9463100388193637,
+            "prediction": 2.9463100525884567,
             "record_state": "observed",
             "observation": 3.00818168,
             "lloq": null,
@@ -589,7 +589,7 @@
             "subject": "simple-01",
             "time": 4.0,
             "source_row": 5,
-            "prediction": 2.4407159141641666,
+            "prediction": 2.4407159346502563,
             "record_state": "observed",
             "observation": 2.28188875,
             "lloq": null,
@@ -599,7 +599,7 @@
             "subject": "simple-01",
             "time": 8.0,
             "source_row": 6,
-            "prediction": 1.1985685021718617,
+            "prediction": 1.1985685064861864,
             "record_state": "observed",
             "observation": 1.18775728,
             "lloq": null,
@@ -609,7 +609,7 @@
             "subject": "simple-01",
             "time": 12.0,
             "source_row": 7,
-            "prediction": 0.5653415377236284,
+            "prediction": 0.5653415350487688,
             "record_state": "observed",
             "observation": 0.5874012,
             "lloq": null,
@@ -619,7 +619,7 @@
             "subject": "simple-01",
             "time": 24.0,
             "source_row": 8,
-            "prediction": 0.05901828231843888,
+            "prediction": 0.05901828050805431,
             "record_state": "observed",
             "observation": 0.06690114,
             "lloq": null,
@@ -630,22 +630,22 @@
       {
         "subject": "simple-02",
         "eta": [
-          -0.08714862129680118,
-          0.13082785114949075,
-          -0.44379811680025766
+          -0.08714865321613162,
+          0.13082784038516096,
+          -0.44379812674974695
         ],
-        "conditional_nll": -13.201985972168782,
-        "laplace_nll": -6.058256580471646,
-        "hessian_log_determinant": 19.801089982622308,
+        "conditional_nll": -13.201985733034958,
+        "laplace_nll": -6.058256331908176,
+        "hessian_log_determinant": 19.8010900014816,
         "iterations": 54,
         "converged": true,
-        "gradient_norm": 9.049669034018514e-6,
+        "gradient_norm": 9.049620692445836e-6,
         "predictions": [
           {
             "subject": "simple-02",
             "time": 0.25,
             "source_row": 10,
-            "prediction": 0.7280124575499263,
+            "prediction": 0.7280124636620838,
             "record_state": "observed",
             "observation": 0.75324947,
             "lloq": null,
@@ -655,7 +655,7 @@
             "subject": "simple-02",
             "time": 0.5,
             "source_row": 11,
-            "prediction": 1.311908520757276,
+            "prediction": 1.3119085283303225,
             "record_state": "observed",
             "observation": 1.23255508,
             "lloq": null,
@@ -665,7 +665,7 @@
             "subject": "simple-02",
             "time": 1.0,
             "source_row": 12,
-            "prediction": 2.1379874152206053,
+            "prediction": 2.1379874174240996,
             "record_state": "observed",
             "observation": 2.14276631,
             "lloq": null,
@@ -675,7 +675,7 @@
             "subject": "simple-02",
             "time": 2.0,
             "source_row": 13,
-            "prediction": 2.8807467413729033,
+            "prediction": 2.8807467226861423,
             "record_state": "observed",
             "observation": 2.97288698,
             "lloq": null,
@@ -685,7 +685,7 @@
             "subject": "simple-02",
             "time": 4.0,
             "source_row": 14,
-            "prediction": 2.764108361816387,
+            "prediction": 2.7641083220131026,
             "record_state": "observed",
             "observation": 2.79604094,
             "lloq": null,
@@ -695,7 +695,7 @@
             "subject": "simple-02",
             "time": 8.0,
             "source_row": 15,
-            "prediction": 1.5321176329797395,
+            "prediction": 1.5321176172609414,
             "record_state": "observed",
             "observation": 1.50446875,
             "lloq": null,
@@ -705,7 +705,7 @@
             "subject": "simple-02",
             "time": 12.0,
             "source_row": 16,
-            "prediction": 0.7564822648968715,
+            "prediction": 0.7564822695760467,
             "record_state": "observed",
             "observation": 0.77224265,
             "lloq": null,
@@ -715,7 +715,7 @@
             "subject": "simple-02",
             "time": 24.0,
             "source_row": 17,
-            "prediction": 0.08661545792930785,
+            "prediction": 0.08661546377702774,
             "record_state": "observed",
             "observation": 0.09965643,
             "lloq": null,
@@ -726,22 +726,22 @@
       {
         "subject": "simple-03",
         "eta": [
-          -0.07815676019204007,
-          -0.14446077773855334,
-          0.4636684884450867
+          -0.07815679470191707,
+          -0.14446082514661113,
+          0.46366842304752226
         ],
-        "conditional_nll": -7.311035709117046,
-        "laplace_nll": 0.10090088751893278,
-        "hessian_log_determinant": 20.337504392499994,
+        "conditional_nll": -7.3110356439383715,
+        "laplace_nll": 0.10090086971679257,
+        "hessian_log_determinant": 20.337504226538364,
         "iterations": 49,
         "converged": true,
-        "gradient_norm": 7.659023029340261e-6,
+        "gradient_norm": 7.65900003347495e-6,
         "predictions": [
           {
             "subject": "simple-03",
             "time": 0.25,
             "source_row": 19,
-            "prediction": 2.09404259704417,
+            "prediction": 2.094042586119124,
             "record_state": "observed",
             "observation": 2.14022115,
             "lloq": null,
@@ -751,7 +751,7 @@
             "subject": "simple-03",
             "time": 0.5,
             "source_row": 20,
-            "prediction": 3.356525738660363,
+            "prediction": 3.3565257280762855,
             "record_state": "observed",
             "observation": 3.23227207,
             "lloq": null,
@@ -761,7 +761,7 @@
             "subject": "simple-03",
             "time": 1.0,
             "source_row": 21,
-            "prediction": 4.443942603486388,
+            "prediction": 4.4439426035974305,
             "record_state": "observed",
             "observation": 4.68336429,
             "lloq": null,
@@ -771,7 +771,7 @@
             "subject": "simple-03",
             "time": 2.0,
             "source_row": 22,
-            "prediction": 4.344043618528483,
+            "prediction": 4.344043632748827,
             "record_state": "observed",
             "observation": 4.44109483,
             "lloq": null,
@@ -781,7 +781,7 @@
             "subject": "simple-03",
             "time": 4.0,
             "source_row": 23,
-            "prediction": 2.8450857269104866,
+            "prediction": 2.8450857363582567,
             "record_state": "observed",
             "observation": 2.63301861,
             "lloq": null,
@@ -791,7 +791,7 @@
             "subject": "simple-03",
             "time": 8.0,
             "source_row": 24,
-            "prediction": 1.0918405903731108,
+            "prediction": 1.091840588830869,
             "record_state": "observed",
             "observation": 1.16255734,
             "lloq": null,
@@ -801,7 +801,7 @@
             "subject": "simple-03",
             "time": 12.0,
             "source_row": 25,
-            "prediction": 0.41755676913905154,
+            "prediction": 0.41755676643974854,
             "record_state": "observed",
             "observation": 0.39359047,
             "lloq": null,
@@ -811,7 +811,7 @@
             "subject": "simple-03",
             "time": 24.0,
             "source_row": 26,
-            "prediction": 0.02335439470605532,
+            "prediction": 0.023354394200964673,
             "record_state": "observed",
             "observation": 0.07709224,
             "lloq": null,
@@ -822,22 +822,22 @@
       {
         "subject": "simple-04",
         "eta": [
-          -0.026227975610375348,
-          -0.05684150277151728,
-          0.2812302998876669
+          -0.02622800972938845,
+          -0.05684154827693831,
+          0.2812302389970595
         ],
-        "conditional_nll": -10.944649854744947,
-        "laplace_nll": -3.572235638791319,
-        "hessian_log_determinant": 20.258459631135292,
+        "conditional_nll": -10.944650149997956,
+        "laplace_nll": -3.5722360067230556,
+        "hessian_log_determinant": 20.258459485777838,
         "iterations": 49,
         "converged": true,
-        "gradient_norm": 8.323979046790513e-6,
+        "gradient_norm": 8.323952605267253e-6,
         "predictions": [
           {
             "subject": "simple-04",
             "time": 0.25,
             "source_row": 28,
-            "prediction": 1.6533536033184182,
+            "prediction": 1.653353597197853,
             "record_state": "observed",
             "observation": 1.56282879,
             "lloq": null,
@@ -847,7 +847,7 @@
             "subject": "simple-04",
             "time": 0.5,
             "source_row": 29,
-            "prediction": 2.7315137065808983,
+            "prediction": 2.731513699632696,
             "record_state": "observed",
             "observation": 2.94574949,
             "lloq": null,
@@ -857,7 +857,7 @@
             "subject": "simple-04",
             "time": 1.0,
             "source_row": 30,
-            "prediction": 3.8033523676703993,
+            "prediction": 3.803352365137697,
             "record_state": "observed",
             "observation": 3.70773602,
             "lloq": null,
@@ -867,7 +867,7 @@
             "subject": "simple-04",
             "time": 2.0,
             "source_row": 31,
-            "prediction": 3.9741770901451323,
+            "prediction": 3.9741770963366903,
             "record_state": "observed",
             "observation": 4.15154342,
             "lloq": null,
@@ -877,7 +877,7 @@
             "subject": "simple-04",
             "time": 4.0,
             "source_row": 32,
-            "prediction": 2.7515472354218122,
+            "prediction": 2.751547241397259,
             "record_state": "observed",
             "observation": 2.57565596,
             "lloq": null,
@@ -887,7 +887,7 @@
             "subject": "simple-04",
             "time": 8.0,
             "source_row": 33,
-            "prediction": 1.0994126951403596,
+            "prediction": 1.0994126942759226,
             "record_state": "observed",
             "observation": 1.13464019,
             "lloq": null,
@@ -897,7 +897,7 @@
             "subject": "simple-04",
             "time": 12.0,
             "source_row": 34,
-            "prediction": 0.43490309125530496,
+            "prediction": 0.4349030894066832,
             "record_state": "observed",
             "observation": 0.43081273,
             "lloq": null,
@@ -907,7 +907,7 @@
             "subject": "simple-04",
             "time": 24.0,
             "source_row": 35,
-            "prediction": 0.026912539201872532,
+            "prediction": 0.02691253880693031,
             "record_state": "observed",
             "observation": 0.04446988,
             "lloq": null,
@@ -918,22 +918,22 @@
       {
         "subject": "simple-05",
         "eta": [
-          0.06989666069426441,
-          -0.059589243485712026,
-          -0.15818018626271257
+          0.06989663300406618,
+          -0.05958925328180843,
+          -0.15818019422759144
         ],
-        "conditional_nll": -11.25112463807292,
-        "laplace_nll": -3.96938587383274,
-        "hessian_log_determinant": 20.077108727708396,
+        "conditional_nll": -11.25112450694198,
+        "laplace_nll": -3.9693857670066754,
+        "hessian_log_determinant": 20.077108679098647,
         "iterations": 58,
         "converged": true,
-        "gradient_norm": 8.468112920897333e-6,
+        "gradient_norm": 8.46807605253446e-6,
         "predictions": [
           {
             "subject": "simple-05",
             "time": 0.25,
             "source_row": 37,
-            "prediction": 1.1297943317727202,
+            "prediction": 1.129794341102148,
             "record_state": "observed",
             "observation": 1.05318477,
             "lloq": null,
@@ -943,7 +943,7 @@
             "subject": "simple-05",
             "time": 0.5,
             "source_row": 38,
-            "prediction": 1.964505453490322,
+            "prediction": 1.964505462550744,
             "record_state": "observed",
             "observation": 1.87695321,
             "lloq": null,
@@ -953,7 +953,7 @@
             "subject": "simple-05",
             "time": 1.0,
             "source_row": 39,
-            "prediction": 2.9883165311782265,
+            "prediction": 2.9883165258419746,
             "record_state": "observed",
             "observation": 3.27411761,
             "lloq": null,
@@ -963,7 +963,7 @@
             "subject": "simple-05",
             "time": 2.0,
             "source_row": 40,
-            "prediction": 3.542393306596898,
+            "prediction": 3.54239326707085,
             "record_state": "observed",
             "observation": 3.59953181,
             "lloq": null,
@@ -973,7 +973,7 @@
             "subject": "simple-05",
             "time": 4.0,
             "source_row": 41,
-            "prediction": 2.7221678883371445,
+            "prediction": 2.722167838602282,
             "record_state": "observed",
             "observation": 2.76053526,
             "lloq": null,
@@ -983,7 +983,7 @@
             "subject": "simple-05",
             "time": 8.0,
             "source_row": 42,
-            "prediction": 1.0556436679873307,
+            "prediction": 1.0556436620171974,
             "record_state": "observed",
             "observation": 1.02500039,
             "lloq": null,
@@ -993,7 +993,7 @@
             "subject": "simple-05",
             "time": 12.0,
             "source_row": 43,
-            "prediction": 0.3814044756670266,
+            "prediction": 0.38140448269466015,
             "record_state": "observed",
             "observation": 0.37419501,
             "lloq": null,
@@ -1003,7 +1003,7 @@
             "subject": "simple-05",
             "time": 24.0,
             "source_row": 44,
-            "prediction": 0.01768395334751168,
+            "prediction": 0.017683955055448383,
             "record_state": "observed",
             "observation": 0.04800579,
             "lloq": null,
@@ -1014,22 +1014,22 @@
       {
         "subject": "simple-06",
         "eta": [
-          0.012673562648810118,
-          0.03195982049557324,
-          0.16373290063079368
+          0.012673527734953392,
+          0.03195977389637779,
+          0.16373283833487196
         ],
-        "conditional_nll": -12.973722535549097,
-        "laplace_nll": -5.645686400707945,
-        "hessian_log_determinant": 20.169703468910342,
+        "conditional_nll": -12.973722754659988,
+        "laplace_nll": -5.645686683449187,
+        "hessian_log_determinant": 20.16970334164964,
         "iterations": 47,
         "converged": true,
-        "gradient_norm": 7.706903980012841e-6,
+        "gradient_norm": 7.70687831809602e-6,
         "predictions": [
           {
             "subject": "simple-06",
             "time": 0.25,
             "source_row": 46,
-            "prediction": 1.3719485758923773,
+            "prediction": 1.3719485704600545,
             "record_state": "observed",
             "observation": 1.27961795,
             "lloq": null,
@@ -1039,7 +1039,7 @@
             "subject": "simple-06",
             "time": 0.5,
             "source_row": 47,
-            "prediction": 2.30812079039181,
+            "prediction": 2.308120784082745,
             "record_state": "observed",
             "observation": 2.44403739,
             "lloq": null,
@@ -1049,7 +1049,7 @@
             "subject": "simple-06",
             "time": 1.0,
             "source_row": 48,
-            "prediction": 3.3174554211142135,
+            "prediction": 3.3174554188500105,
             "record_state": "observed",
             "observation": 3.41894091,
             "lloq": null,
@@ -1059,7 +1059,7 @@
             "subject": "simple-06",
             "time": 2.0,
             "source_row": 49,
-            "prediction": 3.6343173675716187,
+            "prediction": 3.6343173747482296,
             "record_state": "observed",
             "observation": 3.6125668,
             "lloq": null,
@@ -1069,7 +1069,7 @@
             "subject": "simple-06",
             "time": 4.0,
             "source_row": 50,
-            "prediction": 2.6508698046188135,
+            "prediction": 2.65086981341715,
             "record_state": "observed",
             "observation": 2.60354417,
             "lloq": null,
@@ -1079,7 +1079,7 @@
             "subject": "simple-06",
             "time": 8.0,
             "source_row": 51,
-            "prediction": 1.116601833294623,
+            "prediction": 1.1166018340571282,
             "record_state": "observed",
             "observation": 1.07956842,
             "lloq": null,
@@ -1089,7 +1089,7 @@
             "subject": "simple-06",
             "time": 12.0,
             "source_row": 52,
-            "prediction": 0.4621996857108406,
+            "prediction": 0.46219968439198217,
             "record_state": "observed",
             "observation": 0.48834844,
             "lloq": null,
@@ -1099,7 +1099,7 @@
             "subject": "simple-06",
             "time": 24.0,
             "source_row": 53,
-            "prediction": 0.032750270958828126,
+            "prediction": 0.03275027051470364,
             "record_state": "observed",
             "observation": 0.0287132,
             "lloq": null,
@@ -1110,22 +1110,22 @@
       {
         "subject": "simple-07",
         "eta": [
-          0.18874448118120307,
-          0.017374146432824065,
-          -0.007083556965300862
+          0.18874445095349596,
+          0.01737411253735769,
+          -0.007083597381648441
         ],
-        "conditional_nll": -12.130261953327826,
-        "laplace_nll": -4.8864205248207355,
-        "hessian_log_determinant": 20.00131405624222,
+        "conditional_nll": -12.130262570714079,
+        "laplace_nll": -4.88642116981768,
+        "hessian_log_determinant": 20.001314001020834,
         "iterations": 59,
         "converged": true,
-        "gradient_norm": 7.961053535472307e-6,
+        "gradient_norm": 7.96102062747248e-6,
         "predictions": [
           {
             "subject": "simple-07",
             "time": 0.25,
             "source_row": 55,
-            "prediction": 1.1938362977218773,
+            "prediction": 1.1938363007225794,
             "record_state": "observed",
             "observation": 1.22040625,
             "lloq": null,
@@ -1135,7 +1135,7 @@
             "subject": "simple-07",
             "time": 0.5,
             "source_row": 56,
-            "prediction": 2.0387822761256302,
+            "prediction": 2.0387822787352694,
             "record_state": "observed",
             "observation": 1.91332432,
             "lloq": null,
@@ -1145,7 +1145,7 @@
             "subject": "simple-07",
             "time": 1.0,
             "source_row": 57,
-            "prediction": 3.000116401644281,
+            "prediction": 3.000116399015655,
             "record_state": "observed",
             "observation": 3.12437419,
             "lloq": null,
@@ -1155,7 +1155,7 @@
             "subject": "simple-07",
             "time": 2.0,
             "source_row": 58,
-            "prediction": 3.3646279938021504,
+            "prediction": 3.3646279802742263,
             "record_state": "observed",
             "observation": 3.36270565,
             "lloq": null,
@@ -1165,7 +1165,7 @@
             "subject": "simple-07",
             "time": 4.0,
             "source_row": 59,
-            "prediction": 2.3986927447742805,
+            "prediction": 2.3986927289271787,
             "record_state": "observed",
             "observation": 2.32413754,
             "lloq": null,
@@ -1175,7 +1175,7 @@
             "subject": "simple-07",
             "time": 8.0,
             "source_row": 60,
-            "prediction": 0.8630951648905315,
+            "prediction": 0.8630951608115591,
             "record_state": "observed",
             "observation": 0.90566782,
             "lloq": null,
@@ -1185,7 +1185,7 @@
             "subject": "simple-07",
             "time": 12.0,
             "source_row": 61,
-            "prediction": 0.29734662558029473,
+            "prediction": 0.29734662537230344,
             "record_state": "observed",
             "observation": 0.26199291,
             "lloq": null,
@@ -1195,7 +1195,7 @@
             "subject": "simple-07",
             "time": 24.0,
             "source_row": 62,
-            "prediction": 0.012084249401198677,
+            "prediction": 0.012084249546304488,
             "record_state": "observed",
             "observation": 0.00126712,
             "lloq": null,
@@ -1206,22 +1206,22 @@
       {
         "subject": "simple-08",
         "eta": [
-          -0.20910960260282774,
-          -0.21316368502541733,
-          -0.15370751889662523
+          -0.20910962788081514,
+          -0.21316368689663007,
+          -0.15370751446857447
         ],
-        "conditional_nll": -10.169574341507904,
-        "laplace_nll": -2.739618246721253,
-        "hessian_log_determinant": 20.373543388801338,
+        "conditional_nll": -10.16957283055267,
+        "laplace_nll": -2.7396167763447834,
+        "hessian_log_determinant": 20.37354330764381,
         "iterations": 65,
         "converged": true,
-        "gradient_norm": 9.747375060531466e-6,
+        "gradient_norm": 9.747327004734136e-6,
         "predictions": [
           {
             "subject": "simple-08",
             "time": 0.25,
             "source_row": 64,
-            "prediction": 1.327732093589008,
+            "prediction": 1.327732108763788,
             "record_state": "observed",
             "observation": 1.35368748,
             "lloq": null,
@@ -1231,7 +1231,7 @@
             "subject": "simple-08",
             "time": 0.5,
             "source_row": 65,
-            "prediction": 2.3170556057486436,
+            "prediction": 2.3170556210045667,
             "record_state": "observed",
             "observation": 2.30510735,
             "lloq": null,
@@ -1241,7 +1241,7 @@
             "subject": "simple-08",
             "time": 1.0,
             "source_row": 66,
-            "prediction": 3.5526360111661286,
+            "prediction": 3.552636004325787,
             "record_state": "observed",
             "observation": 3.62705744,
             "lloq": null,
@@ -1251,7 +1251,7 @@
             "subject": "simple-08",
             "time": 2.0,
             "source_row": 67,
-            "prediction": 4.289794653736517,
+            "prediction": 4.289794591777407,
             "record_state": "observed",
             "observation": 4.03912141,
             "lloq": null,
@@ -1261,7 +1261,7 @@
             "subject": "simple-08",
             "time": 4.0,
             "source_row": 68,
-            "prediction": 3.450693804696152,
+            "prediction": 3.4506937203678367,
             "record_state": "observed",
             "observation": 3.67461469,
             "lloq": null,
@@ -1271,7 +1271,7 @@
             "subject": "simple-08",
             "time": 8.0,
             "source_row": 69,
-            "prediction": 1.4956102772504591,
+            "prediction": 1.4956102602702124,
             "record_state": "observed",
             "observation": 1.54345081,
             "lloq": null,
@@ -1281,7 +1281,7 @@
             "subject": "simple-08",
             "time": 12.0,
             "source_row": 70,
-            "prediction": 0.6088615193184113,
+            "prediction": 0.6088615282605175,
             "record_state": "observed",
             "observation": 0.60149711,
             "lloq": null,
@@ -1291,7 +1291,7 @@
             "subject": "simple-08",
             "time": 24.0,
             "source_row": 71,
-            "prediction": 0.040541404238920796,
+            "prediction": 0.0405414082354717,
             "record_state": "observed",
             "observation": 0.01782836,
             "lloq": null,

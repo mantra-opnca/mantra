@@ -7,6 +7,7 @@ use mantra_engine::{evaluate_population, solve_cholesky, PopulationEvaluation};
 use mantra_information::{
     expected_fim_eta_zero, expected_information_omega_log_cholesky,
     expected_information_residual_log_positive, fixed_log_coordinates,
+    population_laplace_nll_implicit_function_theorem_closure,
     population_observed_hessian_decomposition,
 };
 use mantra_manifolds::{symmetric_eigenvalues, SpdPoint};
@@ -117,9 +118,11 @@ struct JointCoordinates {
     residual: Vec<f64>,
 }
 
+/// The two blocks `block_diagonal_curvature` is still called with directly (`Fixed` now goes
+/// through `population_observed_hessian_decomposition` instead, since `fixed_effect_uncertainty`
+/// never needed the diagonal-only restriction the other two blocks use).
 #[derive(Debug, Clone, Copy)]
 enum Block {
-    Fixed,
     Omega,
     Residual,
 }
@@ -127,17 +130,8 @@ enum Block {
 impl JointCoordinates {
     fn block(&self, block: Block) -> &[f64] {
         match block {
-            Block::Fixed => &self.fixed,
             Block::Omega => &self.omega,
             Block::Residual => &self.residual,
-        }
-    }
-
-    fn block_mut(&mut self, block: Block) -> &mut Vec<f64> {
-        match block {
-            Block::Fixed => &mut self.fixed,
-            Block::Omega => &mut self.omega,
-            Block::Residual => &mut self.residual,
         }
     }
 }
@@ -164,12 +158,6 @@ fn apply_coordinates(
         })?;
     let with_omega = with_fixed.with_omega(&omega_point.matrix)?;
     with_omega.with_residual_log_coordinates(&coordinates.residual)
-}
-
-fn perturb(base: &JointCoordinates, block: Block, index: usize, delta: f64) -> JointCoordinates {
-    let mut candidate = base.clone();
-    candidate.block_mut(block)[index] += delta;
-    candidate
 }
 
 fn axpy(base: &[f64], direction: &[f64], alpha: f64) -> Vec<f64> {
@@ -202,64 +190,91 @@ fn joint_norm(coordinates: &JointCoordinates) -> f64 {
         .sqrt()
 }
 
-/// Central-difference gradient of the population objective restricted to one block, holding
-/// the other two blocks' coordinates fixed at `base`.
-fn block_gradient(
-    model: &ExecutableModelPlan,
-    population: &SegmentedPopulation,
-    policy: &RuntimePolicy,
-    base: &JointCoordinates,
-    block: Block,
-    step: f64,
-) -> Result<Vec<f64>> {
-    let dimension = base.block(block).len();
-    let mut gradient = vec![0.0; dimension];
-    for (i, entry) in gradient.iter_mut().enumerate() {
-        let plus = apply_coordinates(model, &perturb(base, block, i, step))?;
-        let minus = apply_coordinates(model, &perturb(base, block, i, -step))?;
-        *entry = (objective(&plus, population, policy)? - objective(&minus, population, policy)?)
-            / (2.0 * step);
-    }
-    Ok(gradient)
+/// `(p, r)`: the fixed-effect and residual-parameter block sizes, needed to slice
+/// `theta = [fixed_log; residual_log; omega_log_cholesky]`-ordered exact closure output into this
+/// module's `[fixed; omega; residual]`-ordered `JointCoordinates` blocks.
+fn block_offsets(model: &ExecutableModelPlan) -> (usize, usize) {
+    (
+        fixed_log_coordinates(model).len(),
+        model.residual_parameter_ids().len(),
+    )
 }
 
+/// Exact gradient of the population `laplace_nll` objective, split into `JointCoordinates`'s three
+/// blocks, via a *single* `population_laplace_nll_implicit_function_theorem_closure` call (issue
+/// #27) — the exact closed-form replacement for this function's former finite-difference body
+/// (which separately central-differenced each block). `base` is applied to `model` first since the
+/// closure evaluates at a single point, not perturbations of it.
 fn full_gradient(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     base: &JointCoordinates,
-    step: f64,
 ) -> Result<JointCoordinates> {
+    let candidate = apply_coordinates(model, base)?;
+    let (p, r) = block_offsets(&candidate);
+    let (gradient_decomposition, _) =
+        population_laplace_nll_implicit_function_theorem_closure(&candidate, population, policy)?;
+    let theta = &gradient_decomposition.gradient.values;
     Ok(JointCoordinates {
-        fixed: block_gradient(model, population, policy, base, Block::Fixed, step)?,
-        omega: block_gradient(model, population, policy, base, Block::Omega, step)?,
-        residual: block_gradient(model, population, policy, base, Block::Residual, step)?,
+        fixed: theta[..p].to_vec(),
+        residual: theta[p..p + r].to_vec(),
+        omega: theta[p + r..].to_vec(),
     })
 }
 
-/// Diagonal (cross-coordinate terms within the block ignored) central-difference curvature of
-/// the population objective restricted to one block. Used both as the natural-gradient
-/// preconditioner for the Omega/residual blocks and, inverted, as their observed-information
-/// standard errors, so the optimizer and the reported uncertainty never diverge.
+/// Diagonal (cross-coordinate terms within the block ignored) of the exact population `laplace_nll`
+/// Hessian, restricted to one block, via `population_laplace_nll_implicit_function_theorem_closure`
+/// (issue #27) — the exact closed-form replacement for this function's former finite-difference
+/// body. Used both as the natural-gradient preconditioner for the Omega/residual blocks and,
+/// inverted, as their observed-information standard errors, so the optimizer and the reported
+/// uncertainty never diverge. Only the diagonal is *used*; the full exact off-diagonal curvature is
+/// available from the same closure call should a future block-dense metric want it.
 fn block_diagonal_curvature(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     base: &JointCoordinates,
     block: Block,
-    step: f64,
 ) -> Result<Vec<f64>> {
+    let candidate = apply_coordinates(model, base)?;
+    let (p, r) = block_offsets(&candidate);
+    let (_, hessian_decomposition) =
+        population_laplace_nll_implicit_function_theorem_closure(&candidate, population, policy)?;
+    let hessian = &hessian_decomposition.information.values;
+    let offset = match block {
+        Block::Residual => p,
+        Block::Omega => p + r,
+    };
     let dimension = base.block(block).len();
-    let center = objective(&apply_coordinates(model, base)?, population, policy)?;
-    let mut curvature = vec![0.0; dimension];
-    for (i, entry) in curvature.iter_mut().enumerate() {
-        let plus = apply_coordinates(model, &perturb(base, block, i, step))?;
-        let minus = apply_coordinates(model, &perturb(base, block, i, -step))?;
-        *entry = (objective(&plus, population, policy)? - 2.0 * center
-            + objective(&minus, population, policy)?)
-            / step.powi(2);
-    }
-    Ok(curvature)
+    Ok((0..dimension)
+        .map(|i| hessian[offset + i][offset + i])
+        .collect())
+}
+
+/// The Omega and residual diagonal curvature blocks together, via a *single*
+/// `population_laplace_nll_implicit_function_theorem_closure` call — used by
+/// `fit_natural_gradient`'s per-iteration direction computation instead of two separate
+/// `block_diagonal_curvature` calls, halving the number of exact-closure evaluations in that hot
+/// loop (the closure itself does third/fourth-order tensor work per subject, so avoiding redundant
+/// calls materially matters for fit performance, unlike the one-off uncertainty-reporting callers
+/// of `block_diagonal_curvature`, which stay as separate calls for clarity).
+fn omega_and_residual_diagonal_curvature(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    base: &JointCoordinates,
+) -> Result<(Vec<f64>, Vec<f64>)> {
+    let candidate = apply_coordinates(model, base)?;
+    let (p, r) = block_offsets(&candidate);
+    let (_, hessian_decomposition) =
+        population_laplace_nll_implicit_function_theorem_closure(&candidate, population, policy)?;
+    let hessian = &hessian_decomposition.information.values;
+    let residual = (0..r).map(|i| hessian[p + i][p + i]).collect();
+    let omega = (0..base.omega.len())
+        .map(|i| hessian[p + r + i][p + r + i])
+        .collect();
+    Ok((omega, residual))
 }
 
 /// Regularized Newton-like step for a diagonal metric: the curvature magnitude is floored and
@@ -285,8 +300,8 @@ fn fixed_effect_uncertainty(
     step: f64,
 ) -> Result<Vec<ParameterUncertainty>> {
     // The observed Hessian is the typed `PopulationObservedHessian` information operator;
-    // fitting and information analysis share this one algorithm rather than each keeping
-    // their own finite-difference implementation.
+    // fitting and information analysis share this one exact algorithm (issue #27) rather than
+    // each keeping their own derivative implementation.
     let hessian = population_observed_hessian_decomposition(model, population, policy, step)?
         .information
         .values;
@@ -313,7 +328,7 @@ fn fixed_effect_uncertainty(
             relative_standard_error_percent: Some(100.0 * relative_se),
             provenance: observed_uncertainty_provenance(
                 "log-positive fixed-effect coordinates",
-                "dense fixed-effect block; curvature evaluated by central finite differences",
+                "dense fixed-effect block; exact curvature via the implicit function theorem (issue #27)",
                 "natural fixed-effect parameter",
                 "first-order delta method",
             ),
@@ -350,11 +365,10 @@ fn omega_uncertainty(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
-    step: f64,
 ) -> Result<Vec<ParameterUncertainty>> {
     let coordinates = read_coordinates(model)?;
     let curvature =
-        block_diagonal_curvature(model, population, policy, &coordinates, Block::Omega, step)?;
+        block_diagonal_curvature(model, population, policy, &coordinates, Block::Omega)?;
     let mut coordinate_variances = Vec::with_capacity(curvature.len());
     for (index, value) in curvature.iter().enumerate() {
         let variance = 1.0 / value;
@@ -393,7 +407,7 @@ fn omega_uncertainty(
             },
             provenance: observed_uncertainty_provenance(
                 "row-major log-Cholesky Omega coordinates",
-                "diagonal Omega-coordinate block (cross-coordinate observed curvature omitted)",
+                "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
                 "natural Omega variance/covariance entry",
                 "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian",
             ),
@@ -406,17 +420,10 @@ fn residual_uncertainty(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
-    step: f64,
 ) -> Result<Vec<ParameterUncertainty>> {
     let coordinates = read_coordinates(model)?;
-    let curvature = block_diagonal_curvature(
-        model,
-        population,
-        policy,
-        &coordinates,
-        Block::Residual,
-        step,
-    )?;
+    let curvature =
+        block_diagonal_curvature(model, population, policy, &coordinates, Block::Residual)?;
     let ids = model.residual_parameter_ids();
     let mut result = Vec::with_capacity(ids.len());
     for (i, id) in ids.into_iter().enumerate() {
@@ -436,7 +443,7 @@ fn residual_uncertainty(
             relative_standard_error_percent: Some(100.0 * relative_se),
             provenance: observed_uncertainty_provenance(
                 "log-positive residual-scale coordinates",
-                "diagonal residual-coordinate block (cross-coordinate observed curvature omitted)",
+                "exact diagonal residual-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
                 "natural residual-scale parameter",
                 "first-order delta method",
             ),
@@ -458,11 +465,8 @@ fn observed_uncertainty(
             "fixed_effects",
             fixed_effect_uncertainty(model, population, policy, step),
         ),
-        ("omega", omega_uncertainty(model, population, policy, step)),
-        (
-            "residual",
-            residual_uncertainty(model, population, policy, step),
-        ),
+        ("omega", omega_uncertainty(model, population, policy)),
+        ("residual", residual_uncertainty(model, population, policy)),
     ] {
         match block {
             Ok(values) => {
@@ -594,13 +598,7 @@ fn run_descent(
     for iteration in 0..config.max_iterations {
         let current = objective(&model, population, policy)?;
         let coordinates = read_coordinates(&model)?;
-        let gradient = full_gradient(
-            &model,
-            population,
-            policy,
-            &coordinates,
-            config.finite_difference_step,
-        )?;
+        let gradient = full_gradient(&model, population, policy, &coordinates)?;
         let norm = joint_norm(&gradient);
         if norm < config.gradient_tolerance {
             converged = true;
@@ -691,24 +689,10 @@ pub fn fit_natural_gradient(
                 &gradient.fixed,
                 config.metric_ridge,
             )?;
-            let omega_curvature = block_diagonal_curvature(
-                model,
-                population,
-                policy,
-                coordinates,
-                Block::Omega,
-                step,
-            )?;
+            let (omega_curvature, residual_curvature) =
+                omega_and_residual_diagonal_curvature(model, population, policy, coordinates)?;
             let omega_direction =
                 diagonal_direction(&gradient.omega, &omega_curvature, config.metric_ridge);
-            let residual_curvature = block_diagonal_curvature(
-                model,
-                population,
-                policy,
-                coordinates,
-                Block::Residual,
-                step,
-            )?;
             let residual_direction =
                 diagonal_direction(&gradient.residual, &residual_curvature, config.metric_ridge);
             Ok(JointCoordinates {
@@ -1046,13 +1030,8 @@ mod tests {
     fn omega_uncertainty_is_reported_on_the_natural_variance_covariance_scale() {
         let model = perturbed_initial_model();
         let population = truth_population();
-        let uncertainty = omega_uncertainty(
-            &model,
-            &population,
-            &RuntimePolicy::default(),
-            FitConfig::default().finite_difference_step,
-        )
-        .unwrap();
+        let uncertainty =
+            omega_uncertainty(&model, &population, &RuntimePolicy::default()).unwrap();
         assert_eq!(uncertainty.len(), 3);
         assert_eq!(uncertainty[0].parameter, "omega_variance[ETA_CL]");
         assert_eq!(uncertainty[1].parameter, "omega_covariance[ETA_V,ETA_CL]");
