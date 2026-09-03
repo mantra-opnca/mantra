@@ -1,4 +1,5 @@
 mod mammillary;
+mod michaelis_menten;
 pub mod ode;
 pub mod rng;
 pub mod simulate;
@@ -222,6 +223,21 @@ pub fn simulate_subject(
             .map(|(prediction, _)| prediction)
             .collect())
         }
+        CompiledComponent::OneCompartmentMichaelisMenten(_) => {
+            let values = model.michaelis_menten_values(eta)?;
+            let (vmax, km, volume) = michaelis_menten::unpack(
+                values
+                    .into_iter()
+                    .map(|value| ForwardValue::constant(value, 0))
+                    .collect(),
+            );
+            Ok(
+                michaelis_menten::simulate_subject_forward(model, subject, vmax, km, volume)?
+                    .into_iter()
+                    .map(|(prediction, _)| prediction)
+                    .collect(),
+            )
+        }
     }
 }
 
@@ -296,6 +312,30 @@ pub fn simulate_subject_with_sensitivities(
                 eta_derivatives: value.derivatives[p..].to_vec(),
             })
             .collect())
+        }
+        CompiledComponent::OneCompartmentMichaelisMenten(_) => {
+            let p = model.fixed_parameter_ids.len();
+            let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
+                value: value.value,
+                derivatives: value
+                    .fixed_log_derivatives
+                    .into_iter()
+                    .chain(value.eta_derivatives)
+                    .collect(),
+            };
+            let values = model.differentiated_michaelis_menten_values(eta)?;
+            let (vmax, km, volume) =
+                michaelis_menten::unpack(values.into_iter().map(join).collect());
+            Ok(
+                michaelis_menten::simulate_subject_forward(model, subject, vmax, km, volume)?
+                    .into_iter()
+                    .map(|(prediction, value)| PredictionSensitivity {
+                        prediction,
+                        fixed_log_derivatives: value.derivatives[..p].to_vec(),
+                        eta_derivatives: value.derivatives[p..].to_vec(),
+                    })
+                    .collect(),
+            )
         }
     }
 }
@@ -377,6 +417,26 @@ pub fn simulate_subject_with_second_order_sensitivities(
                 eta_hessian: value.hessian,
             })
             .collect())
+        }
+        CompiledComponent::OneCompartmentMichaelisMenten(_) => {
+            let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
+                value: value.value,
+                gradient: value.eta_gradient,
+                hessian: value.eta_hessian,
+            };
+            let values = model.second_order_michaelis_menten_values(eta)?;
+            let (vmax, km, volume) =
+                michaelis_menten::unpack(values.into_iter().map(join).collect());
+            Ok(
+                michaelis_menten::simulate_subject_forward(model, subject, vmax, km, volume)?
+                    .into_iter()
+                    .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+                        prediction,
+                        eta_gradient: value.gradient,
+                        eta_hessian: value.hessian,
+                    })
+                    .collect(),
+            )
         }
     }
 }
@@ -468,6 +528,28 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
             )
             .collect())
         }
+        CompiledComponent::OneCompartmentMichaelisMenten(_) => {
+            let join = |value: mantra_model::JointSecondOrderIndividualValue| SecondOrderDual {
+                value: value.value,
+                gradient: value.gradient,
+                hessian: value.hessian,
+            };
+            let values = model.joint_second_order_michaelis_menten_values(eta)?;
+            let (vmax, km, volume) =
+                michaelis_menten::unpack(values.into_iter().map(join).collect());
+            Ok(
+                michaelis_menten::simulate_subject_forward(model, subject, vmax, km, volume)?
+                    .into_iter()
+                    .map(
+                        |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                            prediction,
+                            gradient: value.gradient,
+                            hessian: value.hessian,
+                        },
+                    )
+                    .collect(),
+            )
+        }
     }
 }
 
@@ -536,6 +618,19 @@ pub fn simulate_subject_with_joint_higher_order_sensitivities(
             .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
             .collect())
         }
+        CompiledComponent::OneCompartmentMichaelisMenten(_) => {
+            let values = model.joint_higher_order_michaelis_menten_values(eta)?;
+            let (vmax, km, volume) = michaelis_menten::unpack(values);
+            Ok(
+                michaelis_menten::simulate_subject_forward(model, subject, vmax, km, volume)?
+                    .into_iter()
+                    .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
+                        prediction,
+                        dual,
+                    })
+                    .collect(),
+            )
+        }
     }
 }
 
@@ -548,7 +643,9 @@ fn simulate_subject_forward<T: DualNumber>(
 ) -> Result<Vec<(Prediction, T)>> {
     let administration = match &model.kernel {
         CompiledComponent::OneCompartmentLinear(kernel) => kernel.administration,
-        CompiledComponent::GenericOde(_) | CompiledComponent::MammillaryLinear(_) => {
+        CompiledComponent::GenericOde(_)
+        | CompiledComponent::MammillaryLinear(_)
+        | CompiledComponent::OneCompartmentMichaelisMenten(_) => {
             return Err(MantraError::Unsupported(
                 "simulate_subject_forward requires a one_compartment_linear component".into(),
             ))

@@ -156,9 +156,11 @@ pub(crate) fn seed_fixed_and_random(
 fn generic_ode_kernel(model: &ExecutableModelPlan) -> Result<&CompiledOdeComponent> {
     match &model.kernel {
         CompiledComponent::GenericOde(ode) => Ok(ode),
-        CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::MammillaryLinear(_) => Err(
-            MantraError::Unsupported("this function requires a generic_ode component".into()),
-        ),
+        CompiledComponent::OneCompartmentLinear(_)
+        | CompiledComponent::MammillaryLinear(_)
+        | CompiledComponent::OneCompartmentMichaelisMenten(_) => Err(MantraError::Unsupported(
+            "this function requires a generic_ode component".into(),
+        )),
     }
 }
 

@@ -290,6 +290,22 @@ pub enum StructuralComponent {
         peripherals: Vec<PeripheralCompartment>,
         depots: Vec<DepotCompartment>,
     },
+    /// A single compartment eliminating by genuinely nonlinear Michaelis-Menten kinetics,
+    /// `dA/dt = -Vmax*A/(Km+A)`, solved in closed form via the Lambert W function (`A(t) =
+    /// Km*W0(z)`, `z = (A0/Km)*exp((A0-Vmax*t)/Km)` — see `crates/mantra-engine/src/
+    /// michaelis_menten.rs`'s module doc comment for the derivation, promoted from the
+    /// `mantra-reference::nonlinear_ode` oracle that validated this kinetics as a `generic_ode`
+    /// fixture in issue #31). IV-bolus dosing only: unlike the linear components, there is no
+    /// `administration`/absorption or infusion support here — a zero-order forcing term breaks
+    /// separability and has no known general closed form (documented capability boundary,
+    /// `generic_ode` covers it numerically). Arbitrary multi-dose bolus sequences are supported by
+    /// reseeding `A0` at each dose boundary, since the kinetics are autonomous.
+    OneCompartmentMichaelisMenten {
+        id: SemanticId,
+        vmax: SemanticId,
+        km: SemanticId,
+        volume: SemanticId,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -441,6 +457,7 @@ pub enum CompiledComponent {
     OneCompartmentLinear(CompiledOneCompartment),
     GenericOde(CompiledOdeComponent),
     MammillaryLinear(CompiledMammillaryLinear),
+    OneCompartmentMichaelisMenten(CompiledOneCompartmentMichaelisMenten),
 }
 
 impl CompiledComponent {
@@ -449,8 +466,18 @@ impl CompiledComponent {
             Self::OneCompartmentLinear(kernel) => &kernel.id,
             Self::GenericOde(kernel) => &kernel.id,
             Self::MammillaryLinear(kernel) => &kernel.id,
+            Self::OneCompartmentMichaelisMenten(kernel) => &kernel.id,
         }
     }
+}
+
+/// The compiled form of `StructuralComponent::OneCompartmentMichaelisMenten`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledOneCompartmentMichaelisMenten {
+    pub id: SemanticId,
+    pub vmax: SemanticId,
+    pub km: SemanticId,
+    pub volume: SemanticId,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1648,6 +1675,447 @@ dose fractions must be positive and finite"
         Ok(values)
     }
 
+    /// The semantic ids of a `one_compartment_michaelis_menten` kernel's individual parameters,
+    /// in the fixed order every `*_michaelis_menten_values` method returns values in: `Vmax`,
+    /// `Km`, `volume`.
+    fn michaelis_menten_component_ids(
+        kernel: &CompiledOneCompartmentMichaelisMenten,
+    ) -> Vec<SemanticId> {
+        vec![
+            kernel.vmax.clone(),
+            kernel.km.clone(),
+            kernel.volume.clone(),
+        ]
+    }
+
+    /// The compiled `one_compartment_michaelis_menten` kernel's individual Vmax, Km, and volume —
+    /// value only, no derivatives — in `Self::michaelis_menten_component_ids`'s fixed order. The
+    /// `one_compartment_michaelis_menten` analogue of `individual_values`.
+    pub fn michaelis_menten_values(&self, eta: &[f64]) -> Result<Vec<f64>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.michaelis_menten_kernel()?;
+        let ids = Self::michaelis_menten_component_ids(kernel);
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| (parameter.id.clone(), parameter.value))
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .zip(eta.iter().copied())
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|parameter| (parameter.id.clone(), &parameter.expression))
+            .collect();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let values = ids
+            .iter()
+            .map(|id| {
+                evaluate_individual(id, &definitions, &fixed, &random, &mut cache, &mut visiting)
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if values
+            .iter()
+            .any(|value| !value.is_finite() || *value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "one_compartment_michaelis_menten individual Vmax, Km, and volume must be \
+positive and finite"
+                    .into(),
+            ));
+        }
+        Ok(values)
+    }
+
+    /// The `one_compartment_michaelis_menten` analogue of `differentiated_individual_values`:
+    /// exact forward-mode `[fixed_log; eta]` derivatives of each value `michaelis_menten_values`
+    /// returns, in the same fixed order.
+    pub fn differentiated_michaelis_menten_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<Vec<DifferentiatedValue>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.michaelis_menten_kernel()?;
+        let ids = Self::michaelis_menten_component_ids(kernel);
+        let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let mut derivatives = vec![0.0; dimension];
+                if let Some(index) = self
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    derivatives[index] = parameter.value;
+                }
+                (
+                    parameter.id.clone(),
+                    ForwardValue {
+                        value: parameter.value,
+                        derivatives,
+                    },
+                )
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut derivatives = vec![0.0; dimension];
+                derivatives[self.fixed_parameter_ids.len() + index] = 1.0;
+                (
+                    id,
+                    ForwardValue {
+                        value: eta[index],
+                        derivatives,
+                    },
+                )
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|p| (p.id.clone(), &p.expression))
+            .collect();
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let values = ids
+            .iter()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if values
+            .iter()
+            .any(|value| !value.value.is_finite() || value.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "one_compartment_michaelis_menten individual Vmax, Km, and volume must be \
+positive and finite"
+                    .into(),
+            ));
+        }
+        Ok(values
+            .into_iter()
+            .map(|value| DifferentiatedValue {
+                value: value.value,
+                fixed_log_derivatives: value.derivatives[..self.fixed_parameter_ids.len()].to_vec(),
+                eta_derivatives: value.derivatives[self.fixed_parameter_ids.len()..].to_vec(),
+            })
+            .collect())
+    }
+
+    /// The `one_compartment_michaelis_menten` analogue of `second_order_individual_values`: exact
+    /// eta-gradient and eta-Hessian of each value `michaelis_menten_values` returns, in the same
+    /// fixed order.
+    pub fn second_order_michaelis_menten_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<Vec<SecondOrderIndividualValue>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.michaelis_menten_kernel()?;
+        let ids = Self::michaelis_menten_component_ids(kernel);
+        let dimension = self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                (
+                    parameter.id.clone(),
+                    SecondOrderDual::constant(parameter.value, dimension),
+                )
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut gradient = vec![0.0; dimension];
+                gradient[index] = 1.0;
+                (
+                    id,
+                    SecondOrderDual {
+                        value: eta[index],
+                        gradient,
+                        hessian: vec![vec![0.0; dimension]; dimension],
+                    },
+                )
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|p| (p.id.clone(), &p.expression))
+            .collect();
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let values = ids
+            .iter()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if values
+            .iter()
+            .any(|value| !value.value.is_finite() || value.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "one_compartment_michaelis_menten individual Vmax, Km, and volume must be \
+positive and finite"
+                    .into(),
+            ));
+        }
+        Ok(values
+            .into_iter()
+            .map(|value| SecondOrderIndividualValue {
+                value: value.value,
+                eta_gradient: value.gradient,
+                eta_hessian: value.hessian,
+            })
+            .collect())
+    }
+
+    /// The `one_compartment_michaelis_menten` analogue of `joint_second_order_individual_values`:
+    /// exact gradient and Hessian in the joint `[fixed_log; eta]` coordinate of each value
+    /// `michaelis_menten_values` returns, in the same fixed order.
+    pub fn joint_second_order_michaelis_menten_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<Vec<JointSecondOrderIndividualValue>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.michaelis_menten_kernel()?;
+        let ids = Self::michaelis_menten_component_ids(kernel);
+        let p = self.fixed_parameter_ids.len();
+        let dimension = p + self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let mut gradient = vec![0.0; dimension];
+                let mut hessian = vec![vec![0.0; dimension]; dimension];
+                if let Some(index) = self
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    gradient[index] = parameter.value;
+                    hessian[index][index] = parameter.value;
+                }
+                (
+                    parameter.id.clone(),
+                    SecondOrderDual {
+                        value: parameter.value,
+                        gradient,
+                        hessian,
+                    },
+                )
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut gradient = vec![0.0; dimension];
+                gradient[p + index] = 1.0;
+                (
+                    id,
+                    SecondOrderDual {
+                        value: eta[index],
+                        gradient,
+                        hessian: vec![vec![0.0; dimension]; dimension],
+                    },
+                )
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|p| (p.id.clone(), &p.expression))
+            .collect();
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let values = ids
+            .iter()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if values
+            .iter()
+            .any(|value| !value.value.is_finite() || value.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "one_compartment_michaelis_menten individual Vmax, Km, and volume must be \
+positive and finite"
+                    .into(),
+            ));
+        }
+        Ok(values
+            .into_iter()
+            .map(|value| JointSecondOrderIndividualValue {
+                value: value.value,
+                gradient: value.gradient,
+                hessian: value.hessian,
+            })
+            .collect())
+    }
+
+    /// The `one_compartment_michaelis_menten` analogue of `joint_higher_order_individual_values`:
+    /// each value `michaelis_menten_values` returns, as a full `HigherOrderDual` in the joint
+    /// `[fixed_log; eta]` coordinate, in the same fixed order.
+    pub fn joint_higher_order_michaelis_menten_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<Vec<HigherOrderDual>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.michaelis_menten_kernel()?;
+        let ids = Self::michaelis_menten_component_ids(kernel);
+        let p = self.fixed_parameter_ids.len();
+        let dimension = p + self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let mut dual = HigherOrderDual::constant(parameter.value, dimension);
+                if let Some(index) = self
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    dual.d1[index] = parameter.value;
+                    dual.d2[index][index] = parameter.value;
+                    dual.d3[index][index][index] = parameter.value;
+                    dual.d4[index][index][index][index] = parameter.value;
+                }
+                (parameter.id.clone(), dual)
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut dual = HigherOrderDual::constant(eta[index], dimension);
+                dual.d1[p + index] = 1.0;
+                (id, dual)
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|p| (p.id.clone(), &p.expression))
+            .collect();
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let values = ids
+            .iter()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if values
+            .iter()
+            .any(|value| !value.value.is_finite() || value.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "one_compartment_michaelis_menten individual Vmax, Km, and volume must be \
+positive and finite"
+                    .into(),
+            ));
+        }
+        Ok(values)
+    }
+
     fn parameter_value(&self, id: &SemanticId) -> Option<f64> {
         self.model
             .parameters
@@ -1682,6 +2150,15 @@ joint_second_order_mammillary_values/joint_higher_order_mammillary_values family
 (see issue #32)"
                     .into(),
             )),
+            CompiledComponent::OneCompartmentMichaelisMenten(_) => Err(MantraError::Unsupported(
+                "one_compartment_michaelis_menten components do not support individual_values, \
+differentiated_individual_values, second_order_individual_values, \
+joint_second_order_individual_values, or joint_higher_order_individual_values; use the \
+michaelis_menten_values/differentiated_michaelis_menten_values/\
+second_order_michaelis_menten_values/joint_second_order_michaelis_menten_values/\
+joint_higher_order_michaelis_menten_values family instead (see issue #32)"
+                    .into(),
+            )),
         }
     }
 
@@ -1690,11 +2167,24 @@ joint_second_order_mammillary_values/joint_higher_order_mammillary_values family
     fn mammillary_kernel(&self) -> Result<&CompiledMammillaryLinear> {
         match &self.kernel {
             CompiledComponent::MammillaryLinear(kernel) => Ok(kernel),
-            CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::GenericOde(_) => {
-                Err(MantraError::Unsupported(
-                    "this function requires a mammillary_linear component".into(),
-                ))
-            }
+            CompiledComponent::OneCompartmentLinear(_)
+            | CompiledComponent::GenericOde(_)
+            | CompiledComponent::OneCompartmentMichaelisMenten(_) => Err(MantraError::Unsupported(
+                "this function requires a mammillary_linear component".into(),
+            )),
+        }
+    }
+
+    /// The compiled `one_compartment_michaelis_menten` kernel, or an explicit `Unsupported` error
+    /// otherwise. The `one_compartment_michaelis_menten` analogue of `analytical_kernel`.
+    fn michaelis_menten_kernel(&self) -> Result<&CompiledOneCompartmentMichaelisMenten> {
+        match &self.kernel {
+            CompiledComponent::OneCompartmentMichaelisMenten(kernel) => Ok(kernel),
+            CompiledComponent::OneCompartmentLinear(_)
+            | CompiledComponent::GenericOde(_)
+            | CompiledComponent::MammillaryLinear(_) => Err(MantraError::Unsupported(
+                "this function requires a one_compartment_michaelis_menten component".into(),
+            )),
         }
     }
 
@@ -1737,7 +2227,9 @@ joint_second_order_mammillary_values/joint_higher_order_mammillary_values family
     ) -> Result<T> {
         let kernel = match &self.kernel {
             CompiledComponent::GenericOde(kernel) => kernel,
-            CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::MammillaryLinear(_) => {
+            CompiledComponent::OneCompartmentLinear(_)
+            | CompiledComponent::MammillaryLinear(_)
+            | CompiledComponent::OneCompartmentMichaelisMenten(_) => {
                 return Err(MantraError::Unsupported(
                     "ode_derivative_forward requires a generic_ode component".into(),
                 ))
@@ -3053,6 +3545,30 @@ each needs an explicit dose_fraction to split the dose between them",
                         .collect(),
                 })
             }
+            StructuralComponent::OneCompartmentMichaelisMenten {
+                id,
+                vmax,
+                km,
+                volume,
+            } => {
+                require_unique(&mut identifiers, id, "component")?;
+                for parameter in [vmax, km, volume] {
+                    if !definitions.contains_key(parameter) {
+                        return Err(MantraError::Validation(format!(
+                            "component references unresolved individual parameter {}",
+                            parameter.0
+                        )));
+                    }
+                }
+                CompiledComponent::OneCompartmentMichaelisMenten(
+                    CompiledOneCompartmentMichaelisMenten {
+                        id: id.clone(),
+                        vmax: vmax.clone(),
+                        km: km.clone(),
+                        volume: volume.clone(),
+                    },
+                )
+            }
         };
         if self.endpoints.len() != 1 {
             return Err(MantraError::Unsupported(
@@ -3069,7 +3585,9 @@ each needs an explicit dose_fraction to split the dose between them",
         match (&endpoint.prediction, &kernel) {
             (
                 PredictionSource::CentralConcentration,
-                CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::MammillaryLinear(_),
+                CompiledComponent::OneCompartmentLinear(_)
+                | CompiledComponent::MammillaryLinear(_)
+                | CompiledComponent::OneCompartmentMichaelisMenten(_),
             ) => {}
             (PredictionSource::Compartment { id }, CompiledComponent::GenericOde(ode)) => {
                 if !ode.compartments.contains(id) {
@@ -3081,14 +3599,16 @@ each needs an explicit dose_fraction to split the dose between them",
             }
             (PredictionSource::CentralConcentration, CompiledComponent::GenericOde(_)) => {
                 return Err(MantraError::Validation(
-                    "central_concentration prediction requires a one_compartment_linear or \
-mammillary_linear component"
+                    "central_concentration prediction requires a one_compartment_linear, \
+mammillary_linear, or one_compartment_michaelis_menten component"
                         .into(),
                 ));
             }
             (
                 PredictionSource::Compartment { .. },
-                CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::MammillaryLinear(_),
+                CompiledComponent::OneCompartmentLinear(_)
+                | CompiledComponent::MammillaryLinear(_)
+                | CompiledComponent::OneCompartmentMichaelisMenten(_),
             ) => {
                 return Err(MantraError::Validation(
                     "compartment prediction requires a generic_ode component".into(),
@@ -3133,6 +3653,9 @@ mammillary_linear component"
             }
             CompiledComponent::MammillaryLinear(_) => {
                 plan.mammillary_values(&vec![0.0; plan.eta_dimension()])?;
+            }
+            CompiledComponent::OneCompartmentMichaelisMenten(_) => {
+                plan.michaelis_menten_values(&vec![0.0; plan.eta_dimension()])?;
             }
             CompiledComponent::GenericOde(ode) => {
                 let fixed: BTreeMap<_, _> = plan

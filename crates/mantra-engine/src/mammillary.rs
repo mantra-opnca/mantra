@@ -520,7 +520,9 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
 ) -> Result<Vec<(Prediction, T)>> {
     let administration = match &model.kernel {
         CompiledComponent::MammillaryLinear(kernel) => kernel.administration,
-        CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::GenericOde(_) => {
+        CompiledComponent::OneCompartmentLinear(_)
+        | CompiledComponent::GenericOde(_)
+        | CompiledComponent::OneCompartmentMichaelisMenten(_) => {
             return Err(MantraError::Unsupported(
                 "mammillary::simulate_subject_forward requires a mammillary_linear component"
                     .into(),

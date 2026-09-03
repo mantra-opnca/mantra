@@ -1120,6 +1120,36 @@
             "depots"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A single compartment eliminating by genuinely nonlinear Michaelis-Menten kinetics,\n`dA/dt = -Vmax*A/(Km+A)`, solved in closed form via the Lambert W function (`A(t) =\nKm*W0(z)`, `z = (A0/Km)*exp((A0-Vmax*t)/Km)` — see `crates/mantra-engine/src/\nmichaelis_menten.rs`'s module doc comment for the derivation, promoted from the\n`mantra-reference::nonlinear_ode` oracle that validated this kinetics as a `generic_ode`\nfixture in issue #31). IV-bolus dosing only: unlike the linear components, there is no\n`administration`/absorption or infusion support here — a zero-order forcing term breaks\nseparability and has no known general closed form (documented capability boundary,\n`generic_ode` covers it numerically). Arbitrary multi-dose bolus sequences are supported by\nreseeding `A0` at each dose boundary, since the kinetics are autonomous.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "one_compartment_michaelis_menten",
+              "type": "string"
+            },
+            "km": {
+              "type": "string"
+            },
+            "vmax": {
+              "type": "string"
+            },
+            "volume": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "vmax",
+            "km",
+            "volume"
+          ],
+          "type": "object"
         }
       ]
     },

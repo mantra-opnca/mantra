@@ -1,0 +1,69 @@
+{
+  "description": "one_compartment_michaelis_menten production state across a two-dose event sequence + first-order [log Vmax, log Km, log V, eta_Vmax] sensitivities on the first dosing segment, vs. mantra_reference::nonlinear_ode's independent Lambert-W oracle.",
+  "fixture": "fixtures/one_compartment_michaelis_menten_multi_dose.model.json + fixtures/one_compartment_michaelis_menten_multi_dose.events.json",
+  "parameters": {
+    "KM": 80.0,
+    "V": 50.0,
+    "VMAX": 40.0
+  },
+  "rows": [
+    {
+      "oracle_state": 1.5785871290819304,
+      "production_state": 1.5785871290819304,
+      "sensitivity_max_abs_error": 1.6653345369377348e-16,
+      "state_abs_error": 0.0,
+      "time": 1.0
+    },
+    {
+      "oracle_state": 1.2074363973919402,
+      "production_state": 1.2074363973919402,
+      "sensitivity_max_abs_error": 2.220446049250313e-16,
+      "state_abs_error": 0.0,
+      "time": 2.0
+    },
+    {
+      "oracle_state": 0.6351829718969086,
+      "production_state": 0.6351829718969086,
+      "sensitivity_max_abs_error": 3.3306690738754696e-16,
+      "state_abs_error": 0.0,
+      "time": 4.0
+    },
+    {
+      "oracle_state": 0.28994391621302956,
+      "production_state": 0.28994391621302956,
+      "sensitivity_max_abs_error": 3.3306690738754696e-16,
+      "state_abs_error": 0.0,
+      "time": 6.0
+    },
+    {
+      "oracle_state": 0.9852074364324096,
+      "production_state": 0.9852074364324096,
+      "sensitivity_max_abs_error": null,
+      "state_abs_error": 0.0,
+      "time": 9.0
+    },
+    {
+      "oracle_state": 0.4929897068980636,
+      "production_state": 0.4929897068980636,
+      "sensitivity_max_abs_error": null,
+      "state_abs_error": 0.0,
+      "time": 11.0
+    },
+    {
+      "oracle_state": 0.05326689610808034,
+      "production_state": 0.05326689610808032,
+      "sensitivity_max_abs_error": null,
+      "state_abs_error": 2.0816681711721685e-17,
+      "time": 16.0
+    },
+    {
+      "oracle_state": 0.0010080087565452125,
+      "production_state": 0.0010080087565452125,
+      "sensitivity_max_abs_error": null,
+      "state_abs_error": 0.0,
+      "time": 24.0
+    }
+  ],
+  "sensitivity_max_abs_error": 3.3306690738754696e-16,
+  "state_max_abs_error": 2.0816681711721685e-17
+}

@@ -1,0 +1,35 @@
+{
+  "schema_version": "mantra.model-package/v1alpha2",
+  "scientific_model": {
+    "id": "one-compartment-michaelis-menten-multi-dose",
+    "parameters": [
+      {"id": "VMAX", "value": 40.0, "unit": {"symbol": "mg/h"}, "domain": "positive", "role": "structural"},
+      {"id": "KM", "value": 80.0, "unit": {"symbol": "mg"}, "domain": "positive", "role": "structural"},
+      {"id": "V", "value": 50.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+      {"id": "SIGMA_ADD", "value": 0.05, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
+    ],
+    "random_effects": [
+      {"id": "IIV", "effects": ["ETA_VMAX"], "covariance": [[0.09]]}
+    ],
+    "individual_parameters": [
+      {"id": "Vmax_i", "unit": {"symbol": "mg/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "VMAX"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_VMAX"}}]}},
+      {"id": "Km_i", "unit": {"symbol": "mg"}, "expression": {"op": "fixed", "id": "KM"}},
+      {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+    ],
+    "components": [
+      {
+        "kind": "one_compartment_michaelis_menten",
+        "id": "PK",
+        "vmax": "Vmax_i",
+        "km": "Km_i",
+        "volume": "V_i"
+      }
+    ],
+    "endpoints": [
+      {"id": "DV", "component": "PK", "prediction": "central_concentration", "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": ["pk.one_compartment_michaelis_menten", "route.iv_bolus", "iiv.lognormal"],
+  "extensions": {}
+}
