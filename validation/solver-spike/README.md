@@ -339,7 +339,10 @@ any production code.
 - File: **"Validate a nonlinear TMDD/turnover fixture with an independent
   oracle"** — `stiff_linear_turnover` here is linear-by-design (see Scope
   limits); a genuine nonlinear TMDD validation needs its own oracle
-  strategy that doesn't just trust a second numerical solver.
+  strategy that doesn't just trust a second numerical solver. **Resolved as
+  issue #31**: a Michaelis-Menten (saturable elimination) fixture with an
+  independent closed-form Lambert-W oracle — see `validation/ode/README.md`'s
+  "Nonlinear GenericOde fixture" section.
 - Not attempted: DAE/DDE/SDE extensions (spec §4.5 explicitly defers these
   "only after core validation").
 

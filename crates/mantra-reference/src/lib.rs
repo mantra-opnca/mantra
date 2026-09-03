@@ -1,5 +1,6 @@
 //! Independent closed-form reference functions used only by validation.
 
+pub mod nonlinear_ode;
 pub mod ode;
 
 pub fn one_compartment_iv_bolus(dose: f64, cl: f64, v: f64, time: f64) -> f64 {

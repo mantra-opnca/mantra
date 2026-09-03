@@ -15,8 +15,9 @@ expressed via `GenericOde` (`compartments: ["Central", "Peripheral"]`, coupled l
 expressions referencing `Expression::State` for inter-compartment coupling), not a re-expression
 of the existing one-compartment analytical fixture — this exercises inter-compartment `State`
 references, which a single-compartment model never would. Kept linear (not the general nonlinear
-RHS the grammar itself supports) because there is no independent nonlinear oracle yet; validating
-a genuine nonlinear system is issue #31's job.
+RHS the grammar itself supports) since no independent nonlinear oracle existed yet at the time;
+see "Nonlinear GenericOde fixture (Michaelis-Menten elimination)" below for issue #31's fixture,
+which validates the genuinely nonlinear case.
 
 ## Independent oracle
 
@@ -118,6 +119,111 @@ own dense tensors: dense packing at this fixture's joint dimension (5) makes the
 symmetric-packed solve (126 entries per compartment) finishes in low single-digit seconds — see
 `ode.rs`'s module doc for the full rationale.
 
+## Nonlinear GenericOde fixture (Michaelis-Menten elimination)
+
+Every fixture above is linear (`dy/dt = A(p)*y` for a parameter-dependent but state-independent
+`A`), checked against `mantra-reference::ode`'s matrix-exponential oracle — which is itself
+linear-only by construction and so cannot validate the grammar's actual nonlinear capability
+(`Expression::Divide` with a `State`-dependent denominator, n-ary `Expression::Multiply` over
+`State` references). Issue #31 closes this, the last open capability gap for `generic_ode`.
+
+### Fixture
+
+`fixtures/one_compartment_iv_bolus_michaelis_menten.model.json` + `.events.json`: a single-
+compartment IV-bolus model with Michaelis-Menten (saturable) elimination,
+`dCentral/dt = -Vmax_i*Central/(Km_i+Central)` — a genuinely nonlinear RHS (the denominator
+references `State::Central` directly), with `Dose = 100 mg` chosen comparable to `Km = 80 mg` so
+the fixture is exercised well inside the nonlinear (mixed-order) regime rather than degenerating
+to near-zero-order or near-first-order kinetics at either extreme. `Vmax_i = Vmax*exp(eta_Vmax)`
+carries the fixture's one random effect; `Km_i = Km` has none.
+
+### Independent oracle
+
+`crates/mantra-reference/src/nonlinear_ode.rs` is a permanent, checked-in closed-form oracle
+**unrelated** to `mantra-reference::ode`'s matrix-exponential approach — Michaelis-Menten
+elimination has an *exact* solution via the Lambert W function: separating variables and
+integrating `dA/dt = -Vmax*A/(Km+A)` gives `Km*ln(A/A0) + (A-A0) = -Vmax*t`; substituting
+`x = A/Km` turns this into `x*e^x = z`, i.e. `A(t) = Km*W0(z)` for
+`z = (A0/Km)*exp((A0-Vmax*t)/Km)`. `W0` (the principal branch) is evaluated by **Halley's method**
+on the root-finding problem `w*e^w - z = 0` — a scalar transcendental root-find, algorithmically
+unrelated to diffsol's adaptive multistep BDF stepper, in the same spirit `mantra-reference::ode`'s
+scaling-and-squaring `expm` was accepted as independent of diffsol in
+`validation/solver-spike/README.md`. First- and second-order parameter sensitivities are obtained
+by chain-ruling the standard (independently re-derived, not merely quoted — see that module's own
+tests) Lambert-W derivative identities `dW/dz = W/(z(1+W))` and
+`d²W/dz² = -W²(W+2)/(z²(1+W)³)` through `z(Vmax, Km, t)`.
+
+### State + first-order sensitivity comparison
+
+`validation/ode/reports/one_compartment_michaelis_menten.json` (regenerate with
+`cargo run --release -p mantra-engine --example ode_nonlinear_independent_oracle_validation`, wired
+into `just validation`) compares production (diffsol-backed, via
+`mantra_engine::simulate_subject_with_sensitivities`) against the oracle at every observation time,
+for the `Central`-compartment state and its first-order forward sensitivities in
+`[fixed_log(Vmax, Km); eta_Vmax]` coordinates:
+
+| t | state abs error | sensitivity max abs error |
+|---:|---:|---:|
+| 0.5 | 4.7e-11 | 8.7e-10 |
+| 1 | 7.5e-10 | 1.2e-9 |
+| 2 | 3.8e-9 | 4.6e-8 |
+| 4 | 2.4e-8 | 2.4e-7 |
+| 8 | 2.2e-9 | 1.1e-7 |
+| 12 | 2.6e-8 | 5.6e-7 |
+
+Errors land at the same 1e-7-1e-11 scale the linear fixture's first-order table shows, confirming
+diffsol's forward-sensitivity solve is exact (to solver tolerance) for a genuinely state-dependent
+RHS, not just a state-independent one.
+
+### Joint second-order (Hessian) sensitivity comparison
+
+`validation/ode/reports/one_compartment_michaelis_menten_second_order.json` (regenerate with
+`cargo run --release -p mantra-engine --example
+ode_nonlinear_second_order_independent_oracle_validation`, wired into `just validation`) compares
+production (`mantra_engine::simulate_subject_with_joint_second_order_sensitivities`) against
+`mantra_reference::nonlinear_ode::michaelis_menten_state_and_second_order_sensitivity` at every
+observation time, for the joint `[log Vmax, log Km, eta_Vmax]` gradient and Hessian, evaluated at a
+nontrivial `eta = 0.15` so every Hessian entry — including the `eta`-direction ones — is genuinely
+exercised:
+
+| t | gradient max abs error | Hessian max abs error |
+|---:|---:|---:|
+| 0.5 | 3.8e-9 | 2.3e-8 |
+| 1 | 3.7e-9 | 2.3e-8 |
+| 2 | 1.3e-8 | 7.3e-8 |
+| 4 | 2.0e-8 | 1.3e-7 |
+| 8 | 3.5e-7 | 8.1e-7 |
+| 12 | 4.3e-8 | 5.8e-8 |
+
+Errors land at the same 1e-7-1e-9 scale as the linear fixture's second-order table. The oracle
+composes its raw `[Vmax, Km]`-indexed sensitivities into the joint coordinate via the same
+same-cluster/cross-cluster identities the linear fixture's second-order example uses
+(`Vmax` and `eta_Vmax` share a cluster since `Vmax_i = Vmax*exp(eta_Vmax)`; `Km` is a singleton
+cluster) — see `ode_nonlinear_second_order_independent_oracle_validation.rs`'s module doc for the
+full derivation.
+
+### Scope limit: no third-/fourth-order validation against this oracle
+
+Unlike the linear fixture, **third-/fourth-order sensitivities are not validated against this
+nonlinear oracle**, and this is a deliberate, documented stopping point, not a silent omission. The
+linear fixture's higher-order oracle (`linear_ode_state_and_higher_order_sensitivity`) exploits
+that every entry of its system matrix `A(p)` is a pure monomial in the natural parameters, so `A`
+becomes a pure exponential of a *linear* functional of the joint log/eta coordinate —
+differentiating an exponential in a linear direction is just repeated multiplication by a fixed
+rate vector, at any order, for free. Here, `log z = log(A0) - log(Km) + (A0-Vmax*t)/Km` is **not**
+linear in `log Km` (the `1/Km` factor breaks it), so that shortcut does not transfer: a third-/
+fourth-order oracle would need a fresh, undesigned multivariate Faà-di-Bruno expansion of
+`Km*W(z(θ))` composed with nested `W'''`/`W''''` closed forms, by hand. This is judged out of scope
+for issue #31.
+
+This does not block anything in production: `EtaOptimizerMode::DampedNewton` (issue #30's actual
+consumer of Hessian-order eta-sensitivity) only needs the second-order (Hessian) eta-sensitivity
+validated above; `GenericOde`'s third-/fourth-order code paths already have generic correctness
+coverage via `crates/mantra-engine/src/ode.rs`'s own
+`generic_ode_joint_higher_order_dual_matches_analytical_kernel_at_fixed_point`-style unit tests
+(cross-checked against the linear analytical kernel at a fixed point), just not against a
+genuinely nonlinear independent closed form.
+
 ## Unit-level AD/wiring checks
 
 `crates/mantra-engine/src/ode.rs`'s own test module additionally checks, independently of this
@@ -152,7 +258,13 @@ report:
 
 ## Capability boundary (not validated here — explicit gaps)
 
-- A genuine nonlinear-RHS fixture (e.g. TMDD-like saturable elimination): no independent oracle
-  exists for a nonlinear system without importing a second numerical solver as "ground truth,"
-  which would undermine the independent-oracle discipline this directory is built on. Tracked as
-  issue #31 — the only capability gap `generic_ode` still has relative to the analytical kernel.
+- Third-/fourth-order sensitivities against a genuinely nonlinear closed-form oracle: see the
+  Michaelis-Menten section's "Scope limit" above — the linear fixture's monomial/pure-exponential
+  higher-order trick does not transfer to the Lambert-W closed form, and a fresh multivariate
+  Faà-di-Bruno expansion was judged out of scope for issue #31. `GenericOde`'s third-/fourth-order
+  code paths remain covered against the linear analytical kernel at a fixed point
+  (`crates/mantra-engine/src/ode.rs`'s own unit tests), just not against an independent nonlinear
+  oracle at those orders.
+
+Issue #31's own gap — a genuine nonlinear-RHS fixture with its own independent oracle — is closed
+by the Michaelis-Menten section above (state, first-, and second-order sensitivities).

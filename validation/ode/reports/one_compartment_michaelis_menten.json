@@ -1,0 +1,115 @@
+{
+  "description": "diffsol-backed generic_ode state and first-order [fixed_log; eta] sensitivities (mantra_engine::simulate_subject_with_sensitivities) vs. mantra_reference::nonlinear_ode's independent closed-form Lambert-W oracle, on the genuinely nonlinear (Michaelis-Menten elimination) fixtures/one_compartment_iv_bolus_michaelis_menten (issue #31).",
+  "fixture": "fixtures/one_compartment_iv_bolus_michaelis_menten.model.json + fixtures/one_compartment_iv_bolus_michaelis_menten.events.json",
+  "parameters": {
+    "Km": 80.0,
+    "Vmax": 40.0,
+    "dose": 100.0
+  },
+  "rows": [
+    {
+      "oracle_eta_derivative": -10.542059524256548,
+      "oracle_fixed_log_derivatives": [
+        -10.542059524256548,
+        4.833545979747604
+      ],
+      "oracle_state": 89.1700221738,
+      "production_eta_derivative": -10.542059525120894,
+      "production_fixed_log_derivatives": [
+        -10.542059525122186,
+        4.833545980496208
+      ],
+      "production_state": 89.17002217375328,
+      "sensitivity_max_abs_error": 8.656382277649755e-10,
+      "state_abs_error": 4.672529030358419e-11,
+      "time": 0.5
+    },
+    {
+      "oracle_eta_derivative": -19.86526799456176,
+      "oracle_fixed_log_derivatives": [
+        -19.86526799456176,
+        9.400918473130368
+      ],
+      "oracle_state": 78.92935645409652,
+      "production_eta_derivative": -19.865267994927603,
+      "production_fixed_log_derivatives": [
+        -19.865267994930765,
+        9.400918474353894
+      ],
+      "production_state": 78.92935645485045,
+      "sensitivity_max_abs_error": 1.2235261692694621e-9,
+      "state_abs_error": 7.539284752056119e-10,
+      "time": 1.0
+    },
+    {
+      "oracle_eta_derivative": -34.40680326047286,
+      "oracle_fixed_log_derivatives": [
+        -34.40680326047286,
+        17.36331579400591
+      ],
+      "oracle_state": 60.37181986959699,
+      "production_eta_derivative": -34.406803281272516,
+      "production_fixed_log_derivatives": [
+        -34.406803281275195,
+        17.36331584043954
+      ],
+      "production_state": 60.37181986580606,
+      "sensitivity_max_abs_error": 4.643363027412306e-8,
+      "state_abs_error": 3.790930236391432e-9,
+      "time": 2.0
+    },
+    {
+      "oracle_eta_derivative": -45.46798932404926,
+      "oracle_fixed_log_derivatives": [
+        -45.46798932404926,
+        26.075649929339257
+      ],
+      "oracle_state": 31.759148594845414,
+      "production_eta_derivative": -45.467989084468556,
+      "production_fixed_log_derivatives": [
+        -45.46798908456946,
+        26.075649869748034
+      ],
+      "production_state": 31.75914861885516,
+      "sensitivity_max_abs_error": 2.3958070727303493e-7,
+      "state_abs_error": 2.4009747079389854e-8,
+      "time": 4.0
+    },
+    {
+      "oracle_eta_derivative": -22.102640048923192,
+      "oracle_fixed_log_derivatives": [
+        -22.102640048923192,
+        15.605544075755521
+      ],
+      "oracle_state": 5.9356390543516255,
+      "production_eta_derivative": -22.10264015848836,
+      "production_fixed_log_derivatives": [
+        -22.102640158512834,
+        15.605544140483971
+      ],
+      "production_state": 5.935639052193027,
+      "sensitivity_max_abs_error": 1.0958964224982992e-7,
+      "state_abs_error": 2.1585986331729146e-9,
+      "time": 8.0
+    },
+    {
+      "oracle_eta_derivative": -5.081403185094219,
+      "oracle_fixed_log_derivatives": [
+        -5.081403185094219,
+        4.031838954552763
+      ],
+      "oracle_state": 0.8559619638688758,
+      "production_eta_derivative": -5.0814026256067555,
+      "production_fixed_log_derivatives": [
+        -5.081402635274112,
+        4.031838679818803
+      ],
+      "production_state": 0.8559619380203816,
+      "sensitivity_max_abs_error": 5.594874634695657e-7,
+      "state_abs_error": 2.5848494233926544e-8,
+      "time": 12.0
+    }
+  ],
+  "sensitivity_max_abs_error": 5.594874634695657e-7,
+  "state_max_abs_error": 2.5848494233926544e-8
+}

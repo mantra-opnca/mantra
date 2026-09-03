@@ -32,10 +32,18 @@
 //! root), `conditional_nll_joint_gradient_hessian`, and `conditional_nll_joint_higher_order_derivatives`
 //! all now fully support `GenericOde` models under either `EtaOptimizerMode` — unlocking, through
 //! `mantra-information`'s implicit-function-theorem closures, `mantra-fit`'s population-level
-//! fitting and `mantra-information`'s observed-information reports for `GenericOde` as well. The
-//! one remaining capability gap is a genuinely nonlinear-RHS fixture with its own independent
-//! oracle (issue #31) — every validation in this module and `validation/ode/README.md` still uses
-//! linear fixtures.
+//! fitting and `mantra-information`'s observed-information reports for `GenericOde` as well. Issue
+//! #31 closes the last capability gap: a genuinely nonlinear-RHS fixture
+//! (`fixtures/one_compartment_iv_bolus_michaelis_menten`, `State`-dependent denominator) validated
+//! to state/first-/second-order against `mantra_reference::nonlinear_ode`'s closed-form Lambert-W
+//! oracle (`validation/ode/README.md`'s Michaelis-Menten section) — no linearity assumption exists
+//! anywhere in this module's executor, only in `mantra-reference::ode`'s matrix-exponential oracle
+//! used for the other fixtures. Third-/fourth-order validation against *this* nonlinear oracle is
+//! not attempted (the linear fixture's monomial/pure-exponential higher-order trick does not
+//! transfer to a Lambert-W closed form — see that README section and
+//! `mantra_reference::nonlinear_ode`'s module doc for why); those orders' `GenericOde` code paths
+//! still have generic correctness coverage via this module's own
+//! `generic_ode_joint_higher_order_dual_matches_analytical_kernel_at_fixed_point`-style tests.
 
 use std::collections::BTreeMap;
 use std::rc::Rc;

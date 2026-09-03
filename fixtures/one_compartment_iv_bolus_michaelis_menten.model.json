@@ -1,0 +1,54 @@
+{
+  "schema_version": "mantra.model-package/v1alpha2",
+  "scientific_model": {
+    "id": "one-compartment-iv-bolus-michaelis-menten-generic-ode",
+    "parameters": [
+      {"id": "VMAX", "value": 40.0, "unit": {"symbol": "mg/h"}, "domain": "positive", "role": "structural"},
+      {"id": "KM", "value": 80.0, "unit": {"symbol": "mg"}, "domain": "positive", "role": "structural"},
+      {"id": "SIGMA_ADD", "value": 0.5, "unit": {"symbol": "mg"}, "domain": "nonnegative", "role": "residual"}
+    ],
+    "random_effects": [
+      {"id": "IIV", "effects": ["ETA_VMAX"], "covariance": [[0.09]]}
+    ],
+    "individual_parameters": [
+      {"id": "Vmax_i", "unit": {"symbol": "mg/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "VMAX"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_VMAX"}}]}},
+      {"id": "Km_i", "unit": {"symbol": "mg"}, "expression": {"op": "fixed", "id": "KM"}}
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "PK",
+        "compartments": ["Central"],
+        "derivatives": [
+          {
+            "op": "negate",
+            "arg": {
+              "op": "divide",
+              "numerator": {
+                "op": "multiply",
+                "args": [
+                  {"op": "individual", "id": "Vmax_i"},
+                  {"op": "state", "id": "Central"}
+                ]
+              },
+              "denominator": {
+                "op": "add",
+                "args": [
+                  {"op": "individual", "id": "Km_i"},
+                  {"op": "state", "id": "Central"}
+                ]
+              }
+            }
+          }
+        ],
+        "dose_compartment": "Central"
+      }
+    ],
+    "endpoints": [
+      {"id": "DV", "component": "PK", "prediction": {"compartment": {"id": "Central"}}, "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": ["pk.generic_ode", "route.iv_bolus", "iiv.lognormal"],
+  "extensions": {}
+}

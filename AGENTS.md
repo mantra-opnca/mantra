@@ -78,17 +78,26 @@ remaining work includes:
    linear fixture. Its capability boundary is precise and documented
    (`docs/architecture.md`): value simulation and first-order `[fixed_log; eta]`
    forward sensitivities under any policy, plus `FisherScoring`-only
-   conditional-mode fitting (`ode::evaluate_subject_conditional_mode`) — but not
-   `DampedNewton` eta-optimization, not the existing `LaplaceContinuous`
-   `evaluate_subject`/`evaluate_population` objective under either eta-optimizer
-   mode, and not any population fixed-effect/Omega/residual gradient/Hessian/
-   information report depending on the joint second-/higher-order closure — all of
-   which need a real eta-Hessian diffsol's first-order-only public API does not
-   provide. Second-order (Hessian) eta-sensitivity design for `DampedNewton` mode
-   (issue #30) and a genuine nonlinear-RHS fixture with its own independent oracle
-   (issue #31, since `generic_ode`'s grammar itself supports nonlinear derivatives
-   even though issue #29's own validation fixture is linear) remain open follow-up
-   work — this is evidence of progress on #4, not G0 solver-surface completion.
+   conditional-mode fitting (`ode::evaluate_subject_conditional_mode`) at issue
+   #29's own landing. Issue #30 closes second-/third-/fourth-order (Hessian and
+   beyond) eta and joint sensitivity for `DampedNewton` mode without diffsol's
+   help, via forward-over-forward sensitivity ODEs seeded through
+   `mantra_model::HigherOrderDual`/`SecondOrderDual`: `evaluate_subject`/
+   `evaluate_population` under either `EtaOptimizerMode`, and the population
+   fixed-effect/Omega/residual gradient/Hessian/information reports depending on
+   the joint second-/higher-order closure, now support `GenericOde` on equal
+   footing with the analytical kernel. Issue #31 closes `generic_ode`'s last
+   capability gap: a genuinely nonlinear-RHS fixture
+   (`fixtures/one_compartment_iv_bolus_michaelis_menten`, `State`-dependent
+   denominator) validated to state/first-/second-order against
+   `crates/mantra-reference::nonlinear_ode`'s closed-form Lambert-W oracle — an
+   algorithmically independent root-find on a scalar transcendental equation, not
+   a second numerical ODE solve (`validation/ode/README.md`'s Michaelis-Menten
+   section). Third-/fourth-order validation against that nonlinear oracle is an
+   explicitly documented scope limit (the linear fixture's monomial/pure-
+   exponential higher-order trick does not transfer to a Lambert-W closed form),
+   not a silent gap — this is evidence of progress on #4, not G0 solver-surface
+   completion.
 3. **Reproducible simulation/runtime (#11):** add native stochastic population and
    residual simulation with run/subject/occasion/replicate-keyed streams,
    deterministic subject scheduling and reductions, and explicit seed/scheduler/
