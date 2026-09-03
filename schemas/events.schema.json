@@ -40,13 +40,14 @@
           "type": "object"
         },
         {
+          "description": "First-order absorption from an extravascular depot (oral, subcutaneous, intramuscular,\netc. — the kinetics are identical regardless of the physical route, so this is not\noral-specific). `oral_dose` is accepted as a deserialization alias for documents written\nbefore this was renamed.",
           "properties": {
             "amount": {
               "format": "double",
               "type": "number"
             },
             "kind": {
-              "const": "oral_dose",
+              "const": "extravascular_dose",
               "type": "string"
             }
           },

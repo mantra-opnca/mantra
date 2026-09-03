@@ -18,7 +18,7 @@
   "provenance": {
     "engine": "mantra",
     "engine_version": "0.1.0",
-    "model_hash": "2d670d829da9d7bbe879086d1409308d9c431a676c9ba4e84365fe8e255cccb5",
+    "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
     "objective": "LaplaceContinuous",
     "information_kind": "subject_score_outer_product",
     "coordinate_chart": "log-positive",
@@ -234,7 +234,7 @@
       "subject": "subject-1",
       "source_row": 0,
       "time": 0.0,
-      "record_state": "oral_dose",
+      "record_state": "extravascular_dose",
       "included": false,
       "treatment": "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
       "values": [
@@ -479,7 +479,7 @@
       "subject": "subject-2",
       "source_row": 7,
       "time": 0.0,
-      "record_state": "oral_dose",
+      "record_state": "extravascular_dose",
       "included": false,
       "treatment": "score outer-product decomposition is subject-additive only; record-level attribution is not defined for this operator",
       "values": [

@@ -1,12 +1,20 @@
 {
   "$defs": {
     "AdministrationRoute": {
-      "enum": [
-        "iv_bolus",
-        "infusion",
-        "oral_first_order"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "iv_bolus",
+            "infusion"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "extravascular_first_order",
+          "description": "First-order absorption from an extravascular depot (oral, subcutaneous, intramuscular,\netc. — the kinetics are identical regardless of physical route, so this is not\noral-specific). `oral_first_order` is accepted as a deserialization alias for documents\nwritten before this was renamed.",
+          "type": "string"
+        }
+      ]
     },
     "DataBindingProfile": {
       "additionalProperties": false,
@@ -810,6 +818,23 @@
       ],
       "type": "string"
     },
+    "PeripheralCompartment": {
+      "additionalProperties": false,
+      "description": "One peripheral compartment of a `StructuralComponent::MammillaryLinear` component: `clearance`\nis the inter-compartmental (distributional) clearance between it and the central compartment,\n`volume` is its own volume of distribution.",
+      "properties": {
+        "clearance": {
+          "type": "string"
+        },
+        "volume": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "clearance",
+        "volume"
+      ],
+      "type": "object"
+    },
     "PopulationParameter": {
       "additionalProperties": false,
       "properties": {
@@ -986,7 +1011,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "A general (possibly nonlinear) ODE component: `derivatives[i]` is the right-hand side\nexpression for `d(compartments[i])/dt`, evaluated with `Expression::State` references\nbound to the current state vector. No `administration` field: a bolus adds instantaneously\nto `dose_compartment`'s state, an infusion adds a constant inflow term to\n`dose_compartment`'s derivative for the infusion window — both handled by the engine's\nevent machinery, never as a builtin route. There is no builtin \"oral\" case; a modeler\ndeclares a depot compartment with its own transfer-rate expression instead, which is\nstrictly more general. See `docs/model-ir.md` and issue #29.",
+          "description": "A general (possibly nonlinear) ODE component: `derivatives[i]` is the right-hand side\nexpression for `d(compartments[i])/dt`, evaluated with `Expression::State` references\nbound to the current state vector. No `administration` field: a bolus adds instantaneously\nto `dose_compartment`'s state, an infusion adds a constant inflow term to\n`dose_compartment`'s derivative for the infusion window — both handled by the engine's\nevent machinery, never as a builtin route. There is no builtin \"extravascular\" case; a\nmodeler declares a depot compartment with its own transfer-rate expression instead, which is\nstrictly more general. See `docs/model-ir.md` and issue #29.",
           "properties": {
             "compartments": {
               "items": {
@@ -1017,6 +1042,49 @@
             "compartments",
             "derivatives",
             "dose_compartment"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A central compartment plus `peripherals.len()` peripheral compartments connected only to\nthe central compartment (classic mammillary PK structure) — no peripheral-peripheral\ncoupling. Solved analytically via the central+peripheral rate matrix's closed-form\neigendecomposition. `peripherals.len()` must be 1-3: the rate matrix's characteristic\npolynomial has degree `1 + peripherals.len()`, and by the Abel-Ruffini theorem only degree\n<= 4 admits a general closed-form (radical) root solution, so 4+ peripherals has no\nanalytical kernel here. Zero peripherals is `one_compartment_linear`; more than three\nperipherals is `generic_ode` (solved numerically). See `docs/model-ir.md`.",
+          "properties": {
+            "absorption_rate": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "administration": {
+              "$ref": "#/$defs/AdministrationRoute"
+            },
+            "central_clearance": {
+              "type": "string"
+            },
+            "central_volume": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "mammillary_linear",
+              "type": "string"
+            },
+            "peripherals": {
+              "items": {
+                "$ref": "#/$defs/PeripheralCompartment"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "administration",
+            "central_clearance",
+            "central_volume",
+            "peripherals"
           ],
           "type": "object"
         }

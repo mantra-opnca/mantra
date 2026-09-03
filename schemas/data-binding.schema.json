@@ -98,12 +98,20 @@
       "type": "object"
     },
     "BindingRoute": {
-      "enum": [
-        "bolus",
-        "oral",
-        "infusion"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "bolus",
+            "infusion"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "extravascular",
+          "description": "First-order absorption from an extravascular depot (oral, subcutaneous, intramuscular,\netc.); `oral` is accepted as a deserialization alias for profiles written before this was\nrenamed.",
+          "type": "string"
+        }
+      ]
     },
     "BindingRowClass": {
       "enum": [
@@ -173,6 +181,14 @@
             "null"
           ]
         },
+        "extravascular_dose": {
+          "default": null,
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "infusion_start": {
           "default": null,
           "format": "int32",
@@ -190,14 +206,6 @@
           ]
         },
         "observation": {
-          "default": null,
-          "format": "int32",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "oral_dose": {
           "default": null,
           "format": "int32",
           "type": [
@@ -276,10 +284,10 @@
       "$ref": "#/$defs/EventPriorities",
       "default": {
         "bolus_dose": null,
+        "extravascular_dose": null,
         "infusion_start": null,
         "infusion_stop": null,
-        "observation": null,
-        "oral_dose": null
+        "observation": null
       }
     },
     "id": {

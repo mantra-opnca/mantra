@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.simulation-report/v1alpha1",
   "model_id": "oral-one-compartment",
-  "model_hash": "2d670d829da9d7bbe879086d1409308d9c431a676c9ba4e84365fe8e255cccb5",
+  "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
   "provenance": {
     "rng_algorithm": "ChaCha8",
     "seed": 20260901,

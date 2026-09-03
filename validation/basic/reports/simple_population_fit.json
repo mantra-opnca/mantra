@@ -149,7 +149,7 @@
       {
         "kind": "one_compartment_linear",
         "id": "PK",
-        "administration": "oral_first_order",
+        "administration": "extravascular_first_order",
         "clearance": "CL_i",
         "volume": "V_i",
         "absorption_rate": "Ka_i"
