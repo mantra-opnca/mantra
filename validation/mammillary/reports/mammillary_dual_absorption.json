@@ -1,0 +1,57 @@
+{
+  "description": "mammillary_linear (1 peripheral, one dosing:zero_order depot, i.e. zero-to-first-order/\"dual\" absorption) production state across the full two-infusion-episode event sequence + first-order [fixed_log; eta] sensitivities on the first infusion segment, vs. an independent expm oracle over the depot-augmented system.",
+  "fixture": "fixtures/mammillary_dual_absorption.model.json + fixtures/mammillary_dual_absorption.events.json",
+  "parameters": {
+    "CL": 1.0,
+    "KA": 0.8,
+    "Q1": 2.0,
+    "V": 10.0,
+    "V2": 5.0
+  },
+  "rows": [
+    {
+      "oracle_state": 0.4157903414946807,
+      "production_state": 0.4157903414946819,
+      "sensitivity_max_abs_error": 1.1379786002407855e-15,
+      "state_abs_error": 1.2212453270876722e-15,
+      "time": 2.0
+    },
+    {
+      "oracle_state": 1.1160305077646062,
+      "production_state": 1.1160305077646109,
+      "sensitivity_max_abs_error": null,
+      "state_abs_error": 4.6629367034256575e-15,
+      "time": 5.0
+    },
+    {
+      "oracle_state": 0.9260953113847188,
+      "production_state": 0.9260953113847219,
+      "sensitivity_max_abs_error": null,
+      "state_abs_error": 3.1086244689504383e-15,
+      "time": 8.0
+    },
+    {
+      "oracle_state": 0.9376716022227246,
+      "production_state": 0.9376716022227243,
+      "sensitivity_max_abs_error": null,
+      "state_abs_error": 3.3306690738754696e-16,
+      "time": 12.0
+    },
+    {
+      "oracle_state": 1.0237189553726107,
+      "production_state": 1.0237189553726087,
+      "sensitivity_max_abs_error": null,
+      "state_abs_error": 1.9984014443252818e-15,
+      "time": 18.0
+    },
+    {
+      "oracle_state": 0.4679358585193582,
+      "production_state": 0.4679358585193567,
+      "sensitivity_max_abs_error": null,
+      "state_abs_error": 1.4988010832439613e-15,
+      "time": 30.0
+    }
+  ],
+  "sensitivity_max_abs_error": 1.1379786002407855e-15,
+  "state_max_abs_error": 4.6629367034256575e-15
+}

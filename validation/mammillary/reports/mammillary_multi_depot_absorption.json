@@ -1,0 +1,57 @@
+{
+  "description": "mammillary_linear (0 peripherals, two dosing:bolus depots splitting one administered dose by dose_fraction, i.e. dual-first-order multi-depot absorption) production state across the full two-dose event sequence, vs. an independent expm oracle over the depot-augmented system. State only — see module doc comment for why sensitivities aren't compared here.",
+  "fixture": "fixtures/mammillary_multi_depot_absorption.model.json + fixtures/mammillary_multi_depot_absorption.events.json",
+  "parameters": {
+    "CL": 1.5,
+    "FR1": 0.6,
+    "FR2": 0.4,
+    "KA1": 1.2,
+    "KA2": 0.3,
+    "V": 8.0
+  },
+  "rows": [
+    {
+      "oracle_state": 5.868011133477529,
+      "production_state": 5.868011133477529,
+      "state_abs_error": 0.0,
+      "time": 1.0
+    },
+    {
+      "oracle_state": 7.149224795973142,
+      "production_state": 7.149224795973142,
+      "state_abs_error": 0.0,
+      "time": 2.0
+    },
+    {
+      "oracle_state": 6.407958372757457,
+      "production_state": 6.407958372757456,
+      "state_abs_error": 8.881784197001252e-16,
+      "time": 4.0
+    },
+    {
+      "oracle_state": 5.003877780045495,
+      "production_state": 5.003877780045493,
+      "state_abs_error": 1.7763568394002505e-15,
+      "time": 6.0
+    },
+    {
+      "oracle_state": 6.148448510340766,
+      "production_state": 6.1484485103407645,
+      "state_abs_error": 1.7763568394002505e-15,
+      "time": 9.0
+    },
+    {
+      "oracle_state": 5.181862922764095,
+      "production_state": 5.1818629227640844,
+      "state_abs_error": 1.0658141036401503e-14,
+      "time": 12.0
+    },
+    {
+      "oracle_state": 1.4785084134128763,
+      "production_state": 1.4785084134128732,
+      "state_abs_error": 3.1086244689504383e-15,
+      "time": 20.0
+    }
+  ],
+  "state_max_abs_error": 1.0658141036401503e-14
+}

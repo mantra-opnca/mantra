@@ -1,30 +1,57 @@
 # `mammillary_linear` fixtures
 
 Issue #32 asks for a library of analytically-solvable PK structures, generalized for arbitrary
-dosing. This directory validates the first slice of that: `mantra_engine::mammillary`, a
-closed-form analytical kernel for a central compartment plus 1-3 peripheral compartments connected
-only to the central compartment (classic mammillary PK), alongside the existing one-compartment
-analytical kernel and `GenericOde`.
+dosing. This directory validates `mantra_engine::mammillary`, a closed-form analytical kernel for
+a central compartment, 0-3 peripheral (distributional) compartments connected only to central, and
+any number of depot (absorption) compartments each connected only to central by a one-directional
+edge — alongside the existing one-compartment analytical kernel and `GenericOde`.
 
-**Why exactly 1-3 peripherals, not arbitrary N**: the central+peripheral rate matrix's
+**Why exactly 0-3 peripherals, not arbitrary N**: the central+peripheral rate matrix's
 characteristic polynomial has degree `1 + peripherals`. By the Abel-Ruffini theorem, only degree
 ≤ 4 admits a general closed-form (radical) root solution — so a genuinely *closed-form* mammillary
 kernel is mathematically bounded at 3 peripheral compartments (quartic), full stop, not a
-convenience cutoff. Zero peripherals is `one_compartment_linear`; 4+ peripherals is rejected at
-compile time with a message pointing at `generic_ode`, which already solves that structure
-numerically (issues #29-#31).
+convenience cutoff. Zero peripherals (and zero depots) is `one_compartment_linear`; 4+ peripherals
+is rejected at compile time with a message pointing at `generic_ode`, which already solves that
+structure numerically (issues #29-#31).
+
+**Why depots are *not* subject to that same bound**: a depot's edge into central is
+one-directional (unlike a peripheral's reversible distributional exchange), so the augmented
+`[central+peripherals; depot_1; depot_2; ...]` system is block-triangular in that ordering — its
+true spectrum is exactly the central+peripheral block's eigenvalues (root-solved, capped as above)
+*union* each depot's own rate constant (already an eigenvalue, no root-finding needed). Production
+never folds depots into the root-solved matrix at all; each depot's contribution to central is two
+`segment_convolution` evaluations against the central+peripheral spectral decomposition (one for
+its own decaying initial amount, one for constant zero-order forcing — see
+`crates/mantra-engine/src/mammillary.rs`'s module doc comment for the direct-integration
+derivation). Depot count is therefore unbounded — the direct multi-depot generalization of the
+single decoupled `gut` scalar an earlier revision of this kernel had.
 
 ## Fixtures
 
-Three fixtures span the full supported range, each with an **arbitrary multi-dose** event
-sequence (not a single dose), exercising all three administration routes and all three root-solver
-degrees:
+Three fixtures span the full peripheral root-solver range, each with an **arbitrary multi-dose**
+event sequence (not a single dose), exercising all three administration routes and all three root-
+solver degrees:
 
 | Fixture | Peripherals | Route | Root solver | Dosing |
 |---|---|---|---|---|
 | `fixtures/mammillary_two_compartment` | 1 | IV bolus | quadratic | two boluses (t=0, t=6) |
 | `fixtures/mammillary_three_compartment` | 2 | infusion | cubic (trigonometric) | two infusions (t=0-4, t=10-14) |
-| `fixtures/mammillary_four_compartment_extravascular` | 3 | first-order extravascular | Ferrari quartic + Ka-factored gut root | two doses (t=0, t=8) |
+| `fixtures/mammillary_four_compartment_extravascular` | 3 | first-order extravascular (1 depot, `dosing: bolus`) | Ferrari quartic (peripherals only — the depot doesn't add to this) | two doses (t=0, t=8) |
+
+Two more fixtures cover the depot-graph generalization (dual and multiple/parallel absorption,
+issue #32's remaining linear-absorption items):
+
+| Fixture | Peripherals | Depots | Root solver | Dosing |
+|---|---|---|---|---|
+| `fixtures/mammillary_dual_absorption` | 1 | 1, `dosing: zero_order` — zero-to-first-order ("dual") absorption | quadratic (peripheral block; depot needs none) | two infusion episodes into the depot (t=0-4, t=10-14) |
+| `fixtures/mammillary_multi_depot_absorption` | 0 | 2, both `dosing: bolus`, `dose_fraction`-split (0.6/0.4) — dual-first-order multi-depot absorption | none (no peripherals; depots need none either) | two doses (t=0, t=8), each split across both depots |
+
+**Zero-order absorption directly into central** — the other item on issue #32's absorption list —
+needed no new fixture at all: it is mathematically identical to an IV infusion (a constant-rate
+input into the central compartment), which `fixtures/mammillary_three_compartment`'s
+`administration: infusion` case already validates above. The only thing distinguishing "zero-order
+absorption" from "IV infusion" is semantic labeling (bioavailability/covariate framing), not
+different math or different engine code.
 
 Rate constants in each fixture are well-separated (no two eigenvalues within an order of magnitude
 of each other) — see "Capability boundary" below for why.
@@ -145,6 +172,38 @@ trajectory.
 
 ![Max abs error by sensitivity order](assets/mammillary-error-by-order.svg)
 
+## Depot-graph comparison (dual and multiple/parallel absorption)
+
+Regenerated by the same `mammillary_independent_oracle_validation` example as the state +
+first-order section above, producing
+`validation/mammillary/reports/mammillary_{dual_absorption,multi_depot_absorption}.json`. Unlike
+the three fixtures above (which hand-build the oracle matrix from the fixture's own known
+mammillary structure), these two hand-build a *depot-augmented* system
+(`augment_with_depots`/`oracle_depot_state_trajectory` in the example) and propagate the whole
+thing with plain `expm` — deliberately never exploiting the block-triangular structure production
+relies on, so the two remain algorithmically independent even though they're mathematically
+equivalent.
+
+**Dual absorption** (`mammillary_dual_absorption`: 1 peripheral, one `dosing: zero_order` depot) —
+state across both infusion episodes into the depot; sensitivity on the first episode (t < 4), the
+new depot-forcing math's derivative-correctness check (the unit-level cross-check below only
+compares values):
+
+| | max abs error |
+|---|---:|
+| state (full trajectory) | 4.7e-15 |
+| sensitivity (first segment) | 1.1e-15 |
+
+**Multiple/parallel depot absorption** (`mammillary_multi_depot_absorption`: 0 peripherals, two
+`dosing: bolus` depots splitting one dose by `dose_fraction` 0.6/0.4) — state across both doses.
+Sensitivities are not compared for this fixture; see "Capability boundary" below.
+
+| | max abs error |
+|---|---:|
+| state (full trajectory) | 1.1e-14 |
+
+Both land at machine precision, consistent with the three peripheral-only fixtures above.
+
 ## Unit-level checks
 
 `crates/mantra-engine/src/mammillary.rs`'s own test module additionally checks, independently of
@@ -152,9 +211,14 @@ the reports above:
 - Faddeev-LeVerrier characteristic-polynomial coefficients and the resulting eigenvalues, at each
   supported degree (2/3/4), against values independently computed with `numpy.linalg.eigvals`
   before this module was written.
-- `propagate` (homogeneous decay + infusion + gut forcing) at each degree, against concrete
-  `scipy.linalg.expm`-derived golden values, as a fast regression test that does not require
-  rebuilding the full oracle-validation examples.
+- `propagate` (homogeneous decay + infusion + depot bolus/zero-order forcing) at each degree,
+  against concrete `scipy.linalg.expm`-derived golden values (bolus/infusion/peripheral cases) and
+  independently hand-derived closed forms (the depot cases — bolus-into-depot reproduces the
+  predecessor `gut` scalar's golden value exactly, since it's the same physical system;
+  zero-order-into-depot is checked against
+  `Central(t) = F*[(1-exp(-k10*t))/k10 - (exp(-k10*t)-exp(-rate*t))/(rate-k10)]`, derived by direct
+  integration and computed independently in Python), as a fast regression suite that does not
+  require rebuilding the full oracle-validation examples.
 - `propagate_stays_finite_across_a_wide_parameter_grid`: a diagnostic sweep across a wide grid of
   clearance/volume scales and step sizes, catching a real overflow bug found during development
   (`one_minus_exp_neg_over`'s non-series branch evaluates `exp(+|x|)`, which overflows for a large
@@ -169,7 +233,8 @@ the reports above:
 ## Capability boundary (not validated here — explicit gaps)
 
 - **More than 3 peripheral compartments**: mathematically impossible for a closed-form kernel (see
-  above) — not a scope choice. `generic_ode` already covers this numerically.
+  above) — not a scope choice. `generic_ode` already covers this numerically. Depot compartments
+  are not subject to this bound (see above) and have no corresponding count restriction.
 - **Near-degenerate or exactly repeated eigenvalues**: the Sylvester projector formula divides by
   `lambda_i - lambda_j`, and `quartic_roots`'s resolvent-root selection uses `DualNumber::max`
   (only mildly non-smooth exactly at a crossover) — neither is specially hardened for two
@@ -178,19 +243,29 @@ the reports above:
   exercised here; `crates/mantra-engine/src/mammillary.rs`'s module doc names the gap. Extreme
   overall scale (rate constants spanning >4-5 orders of magnitude combined with very large `dt`) is
   covered by the wide-parameter-grid unit test above and is not currently known to fail, but was
-  not exhaustively swept beyond that grid.
+  not exhaustively swept beyond that grid. This applies equally to a depot `rate` that happens to
+  equal `-lambda` for a central eigenvalue (handled by `segment_convolution`'s own near-zero
+  branch, same as central's infusion forcing) or another depot's `rate` (harmless — depots never
+  interact with each other).
 - **Sensitivities across multiple dosing segments against an independent oracle**: validated only
   on the first segment per fixture, for the reason given under "Independent oracle" above.
   Correctness after the first segment relies on forward-mode AD's compositional exactness rather
   than a second independent check.
-- **Population-level fit/parameter-recovery evidence** (mirroring `validation/basic/`'s simulate→
-  fit→recover-truth pipeline): not built for `mammillary_linear` in this first slice — exactly as
-  `GenericOde` still has none either (issues #29-#31/#35 never added a `validation/basic`-style
-  fixture for it). A `fit` CLI smoke test against `fixtures/mammillary_two_compartment` succeeds
-  cleanly at a small iteration count; a full multi-subject, well-identified population-recovery
-  fixture is a natural follow-up, for `mammillary_linear` and `generic_ode` alike.
-- **Zero-order absorption, dual (zero-to-first-order) absorption, Savic transit compartments,
-  Michaelis-Menten/zero-order elimination as closed-form kernels, multi-depot absorption**: the
-  rest of issue #32's model list — deliberately out of scope for this slice; see the issue for the
-  full list and `docs/model-ir.md` for how a future closed-form kernel plugs into the same
-  extension point `mammillary_linear` uses.
+- **`dose_fraction` sensitivities against an independent oracle**: not validated at all (state
+  only, `mammillary_multi_depot_absorption`) — `dose_fraction` is an individual-parameter-derived
+  value that gives the post-dose *initial condition* nonzero sensitivity, which
+  `mantra_reference::ode::linear_ode_state_and_sensitivity`'s zero-initial-sensitivity assumption
+  cannot represent without extending that shared oracle function. Correctness here relies on
+  forward-mode AD's compositional exactness (the fraction is just a `DualNumber::multiply` against
+  the dose amount, an operation already exhaustively tested elsewhere) rather than an independent
+  check; extending the oracle to a nonzero initial-sensitivity case is a natural follow-up shared
+  with the "sensitivities after the first segment" gap above.
+- **Depot-to-depot chaining (transit absorption, Savic-style continuous-shape or fixed-N Erlang),
+  Michaelis-Menten/zero-order elimination as closed-form kernels**: deliberately out of scope —
+  transit absorption is not a compartment-graph extension at all (it needs the regularized
+  incomplete gamma function and its own multi-dose-history handling, a materially different closed
+  form; see `crates/mantra-engine/src/mammillary.rs`'s module doc comment) and MM elimination is
+  nonlinear (out of reach of this eigendecomposition-based kernel regardless — a separate
+  structural component, if promoted). Simultaneous central-direct and depot dosing (e.g. an IV
+  loading dose alongside an oral maintenance regimen) is also out of scope — `compile()` rejects
+  it.
