@@ -43,26 +43,48 @@ form, so it overflows for large `x` sooner than the true function value would �
 narrower-but-exact implementation, not an approximation.
 
 Compilation resolves the graph into an `ExecutableModelPlan`. The current executable
-subset is exactly one structural component — either the analytical linear
-one-compartment kind (`one_compartment_linear`) or a general, possibly nonlinear
-ODE component (`generic_ode`, issue #29) — and one continuous endpoint using
-additive-normal, proportional-normal, combined-normal, or lognormal error. The wire
-grammar uses arrays so future joint models do not require another container
-redesign, but the compiler currently rejects multiple components or endpoints as
-unsupported. It never drops them or executes only the first one.
+subset is exactly one structural component — the analytical linear one-compartment
+kind (`one_compartment_linear`), the analytical linear mammillary kind
+(`mammillary_linear`, issue #32), or a general, possibly nonlinear ODE component
+(`generic_ode`, issue #29) — and one continuous endpoint using additive-normal,
+proportional-normal, combined-normal, or lognormal error. The wire grammar uses
+arrays so future joint models do not require another container redesign, but the
+compiler currently rejects multiple components or endpoints as unsupported. It
+never drops them or executes only the first one.
+
+A `mammillary_linear` component generalizes `one_compartment_linear` to a central
+compartment plus `peripherals` (an ordered list of `{clearance, volume}` pairs, one
+per peripheral compartment connected only to the central compartment — no
+peripheral-peripheral coupling), reusing the same `administration`/
+`absorption_rate` fields and `AdministrationRoute` values. `peripherals.len()` must
+be `1..=3`: the central+peripheral rate matrix's characteristic polynomial has
+degree `1 + peripherals.len()`, and by the Abel-Ruffini theorem only degree ≤ 4
+admits a general closed-form (radical) root solution, so this bound is
+mathematically forced, not a convenience cutoff. Zero peripherals should use
+`one_compartment_linear` instead; more than three should use `generic_ode`, which
+solves the same structure numerically with no such bound. Production execution
+(`mantra_engine::mammillary`, `validation/mammillary/README.md`) is a closed-form
+evaluation generic over the same `DualNumber` contract as the one-compartment
+kernel — Faddeev-LeVerrier characteristic-polynomial coefficients (dimension-generic),
+closed-form quadratic/Cardano-cubic/Ferrari-quartic root solvers (the only
+degree-specific step), and Sylvester's spectral-projector formula for propagation
+(dimension-generic again) — giving the full first-through-fourth-order sensitivity
+closure `DampedNewton`/`LaplaceContinuous` need, matching both other kernels'
+capability.
 
 A `generic_ode` component names its state vector (`compartments`, an ordered list of
 ids), one right-hand-side `derivatives[i]` expression per compartment (aligned 1:1,
 evaluated with `state` references bound to the current state vector), and a
 `dose_compartment` that bolus/infusion events target. There is no `administration`
-field and no builtin "oral" case: a bolus adds instantaneously to
+field and no builtin "extravascular" case: a bolus adds instantaneously to
 `dose_compartment`'s state, an infusion adds a constant inflow term to
 `dose_compartment`'s derivative for the infusion window, and a modeler who wants
 first-order absorption declares a depot compartment with its own transfer-rate
-expression — strictly more general than the analytical kernel's builtin route. An
-endpoint's `prediction` is `central_concentration` (legal only for
-`one_compartment_linear`) or `{"compartment": {"id": ...}}` (legal only for
-`generic_ode`, naming one of that component's own compartments) — the latter reads
+expression — strictly more general than the analytical kernels' builtin route. An
+endpoint's `prediction` is `central_concentration` (legal for
+`one_compartment_linear` and `mammillary_linear`) or `{"compartment": {"id": ...}}`
+(legal only for `generic_ode`, naming one of that component's own compartments) —
+the latter reads
 that compartment's raw state value at the observation time with no implicit unit
 conversion (no automatic division by a volume; a modeler who wants
 concentration = amount/volume expresses that directly in the model). Production

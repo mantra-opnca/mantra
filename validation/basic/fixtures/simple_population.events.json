@@ -11,7 +11,7 @@
       "time": 0.0,
       "order": 0,
       "source_row": 0,
-      "kind": "oral_dose",
+      "kind": "extravascular_dose",
       "amount": 100.0
     },
     {
@@ -83,7 +83,7 @@
       "time": 0.0,
       "order": 0,
       "source_row": 9,
-      "kind": "oral_dose",
+      "kind": "extravascular_dose",
       "amount": 100.0
     },
     {
@@ -155,7 +155,7 @@
       "time": 0.0,
       "order": 0,
       "source_row": 18,
-      "kind": "oral_dose",
+      "kind": "extravascular_dose",
       "amount": 100.0
     },
     {
@@ -227,7 +227,7 @@
       "time": 0.0,
       "order": 0,
       "source_row": 27,
-      "kind": "oral_dose",
+      "kind": "extravascular_dose",
       "amount": 100.0
     },
     {
@@ -299,7 +299,7 @@
       "time": 0.0,
       "order": 0,
       "source_row": 36,
-      "kind": "oral_dose",
+      "kind": "extravascular_dose",
       "amount": 100.0
     },
     {
@@ -371,7 +371,7 @@
       "time": 0.0,
       "order": 0,
       "source_row": 45,
-      "kind": "oral_dose",
+      "kind": "extravascular_dose",
       "amount": 100.0
     },
     {
@@ -443,7 +443,7 @@
       "time": 0.0,
       "order": 0,
       "source_row": 54,
-      "kind": "oral_dose",
+      "kind": "extravascular_dose",
       "amount": 100.0
     },
     {
@@ -515,7 +515,7 @@
       "time": 0.0,
       "order": 0,
       "source_row": 63,
-      "kind": "oral_dose",
+      "kind": "extravascular_dose",
       "amount": 100.0
     },
     {

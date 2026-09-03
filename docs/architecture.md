@@ -67,6 +67,24 @@ this crate's typical joint dimensions proved numerically intractable (confirmed 
 the canonical packing (exploiting that an exact derivative tensor is invariant under index
 permutation, Clairaut's theorem) keeps every fixture-scale solve to low single-digit seconds.
 
+A third component executor, `mammillary_linear` (issue #32,
+[`validation/mammillary/README.md`](../validation/mammillary/README.md)), is a second concrete
+instance of the same component contract, but on the *other* side of the design space from
+`generic_ode`: rather than integrating a numerical solver, it is a closed-form kernel generic over
+the same `DualNumber` trait the one-compartment kernel already uses, so it gets exact
+first-through-fourth-order sensitivities "for free" from the same propagation-kernel-instantiated-
+at-different-orders pattern `propagate`/`simulate_subject_forward` established, with zero new
+derivative code. The central+peripheral rate matrix's characteristic polynomial is solved via
+closed-form quadratic/cubic/quartic root formulas (the Abel-Ruffini theorem bounds this at 3
+peripheral compartments — a mathematical limit, not an engineering one) and propagated via
+Sylvester's spectral-projector formula; both steps are dimension-generic, so the *only*
+peripheral-count-specific code is root-finding itself. `mammillary_linear` and `generic_ode`
+together demonstrate the contract's two intended shapes: a closed-form kernel that reuses the
+one-compartment kernel's own AD machinery unchanged, and a numerical-solver kernel that needed its
+own (diffsol-specific) sensitivity story — both producing the identical coordinate-declared output
+shape every downstream algorithm (`mantra-information`, `mantra-fit`, `mantra-geometry`, the CLI)
+consumes without a third code path.
+
 The conditional-mode objective \(Q_i(\eta)\)'s gradient and Hessian in \(\eta\) extend this same
 contract to second order: a shared `DualNumber` abstraction (`mantra-model`) produces a value,
 gradient, and — where second order is needed — Hessian per prediction in the same declared

@@ -1,3 +1,4 @@
+mod mammillary;
 pub mod ode;
 pub mod rng;
 pub mod simulate;
@@ -199,6 +200,27 @@ pub fn simulate_subject(
                     .collect(),
             )
         }
+        CompiledComponent::MammillaryLinear(kernel) => {
+            let values = model.mammillary_values(eta)?;
+            let (central_cl, central_v, peripherals, ka) = mammillary::unpack(
+                values
+                    .into_iter()
+                    .map(|value| ForwardValue::constant(value, 0))
+                    .collect(),
+                kernel,
+            );
+            Ok(mammillary::simulate_subject_forward(
+                model,
+                subject,
+                central_cl,
+                central_v,
+                peripherals,
+                ka,
+            )?
+            .into_iter()
+            .map(|(prediction, _)| prediction)
+            .collect())
+        }
     }
 }
 
@@ -244,6 +266,35 @@ pub fn simulate_subject_with_sensitivities(
                     })
                     .collect(),
             )
+        }
+        CompiledComponent::MammillaryLinear(kernel) => {
+            let p = model.fixed_parameter_ids.len();
+            let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
+                value: value.value,
+                derivatives: value
+                    .fixed_log_derivatives
+                    .into_iter()
+                    .chain(value.eta_derivatives)
+                    .collect(),
+            };
+            let values = model.differentiated_mammillary_values(eta)?;
+            let (central_cl, central_v, peripherals, ka) =
+                mammillary::unpack(values.into_iter().map(join).collect(), kernel);
+            Ok(mammillary::simulate_subject_forward(
+                model,
+                subject,
+                central_cl,
+                central_v,
+                peripherals,
+                ka,
+            )?
+            .into_iter()
+            .map(|(prediction, value)| PredictionSensitivity {
+                prediction,
+                fixed_log_derivatives: value.derivatives[..p].to_vec(),
+                eta_derivatives: value.derivatives[p..].to_vec(),
+            })
+            .collect())
         }
     }
 }
@@ -300,6 +351,31 @@ pub fn simulate_subject_with_second_order_sensitivities(
                     })
                     .collect(),
             )
+        }
+        CompiledComponent::MammillaryLinear(kernel) => {
+            let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
+                value: value.value,
+                gradient: value.eta_gradient,
+                hessian: value.eta_hessian,
+            };
+            let values = model.second_order_mammillary_values(eta)?;
+            let (central_cl, central_v, peripherals, ka) =
+                mammillary::unpack(values.into_iter().map(join).collect(), kernel);
+            Ok(mammillary::simulate_subject_forward(
+                model,
+                subject,
+                central_cl,
+                central_v,
+                peripherals,
+                ka,
+            )?
+            .into_iter()
+            .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+                prediction,
+                eta_gradient: value.gradient,
+                eta_hessian: value.hessian,
+            })
+            .collect())
         }
     }
 }
@@ -364,6 +440,33 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
                     .collect(),
             )
         }
+        CompiledComponent::MammillaryLinear(kernel) => {
+            let join = |value: mantra_model::JointSecondOrderIndividualValue| SecondOrderDual {
+                value: value.value,
+                gradient: value.gradient,
+                hessian: value.hessian,
+            };
+            let values = model.joint_second_order_mammillary_values(eta)?;
+            let (central_cl, central_v, peripherals, ka) =
+                mammillary::unpack(values.into_iter().map(join).collect(), kernel);
+            Ok(mammillary::simulate_subject_forward(
+                model,
+                subject,
+                central_cl,
+                central_v,
+                peripherals,
+                ka,
+            )?
+            .into_iter()
+            .map(
+                |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                    prediction,
+                    gradient: value.gradient,
+                    hessian: value.hessian,
+                },
+            )
+            .collect())
+        }
     }
 }
 
@@ -417,6 +520,21 @@ pub fn simulate_subject_with_joint_higher_order_sensitivities(
                     .collect(),
             )
         }
+        CompiledComponent::MammillaryLinear(kernel) => {
+            let values = model.joint_higher_order_mammillary_values(eta)?;
+            let (central_cl, central_v, peripherals, ka) = mammillary::unpack(values, kernel);
+            Ok(mammillary::simulate_subject_forward(
+                model,
+                subject,
+                central_cl,
+                central_v,
+                peripherals,
+                ka,
+            )?
+            .into_iter()
+            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
+            .collect())
+        }
     }
 }
 
@@ -429,7 +547,7 @@ fn simulate_subject_forward<T: DualNumber>(
 ) -> Result<Vec<(Prediction, T)>> {
     let administration = match &model.kernel {
         CompiledComponent::OneCompartmentLinear(kernel) => kernel.administration,
-        CompiledComponent::GenericOde(_) => {
+        CompiledComponent::GenericOde(_) | CompiledComponent::MammillaryLinear(_) => {
             return Err(MantraError::Unsupported(
                 "simulate_subject_forward requires a one_compartment_linear component".into(),
             ))
@@ -447,17 +565,17 @@ fn simulate_subject_forward<T: DualNumber>(
         propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
         match record.event {
             EventKind::BolusDose { amount } => {
-                if administration == AdministrationRoute::OralFirstOrder {
+                if administration == AdministrationRoute::ExtravascularFirstOrder {
                     return Err(MantraError::Validation(
-                        "bolus event used with oral model".into(),
+                        "bolus event used with extravascular model".into(),
                     ));
                 }
                 state.central = state.central.add(&T::constant(amount, dimension));
             }
-            EventKind::OralDose { amount } => {
-                if administration != AdministrationRoute::OralFirstOrder {
+            EventKind::ExtravascularDose { amount } => {
+                if administration != AdministrationRoute::ExtravascularFirstOrder {
                     return Err(MantraError::Validation(
-                        "oral event used with non-oral model".into(),
+                        "extravascular event used with non-extravascular model".into(),
                     ));
                 }
                 state.gut = state.gut.add(&T::constant(amount, dimension));
@@ -1458,7 +1576,7 @@ mod tests {
     fn model(route: AdministrationRoute) -> ExecutableModelPlan {
         let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json");
         let mut package = load_model_package(bytes).unwrap().package;
-        if route != AdministrationRoute::OralFirstOrder {
+        if route != AdministrationRoute::ExtravascularFirstOrder {
             package
                 .scientific_model
                 .parameters
@@ -1482,7 +1600,7 @@ mod tests {
             unreachable!()
         };
         *administration = route;
-        if route != AdministrationRoute::OralFirstOrder {
+        if route != AdministrationRoute::ExtravascularFirstOrder {
             *absorption_rate = None;
         }
         package.compile().unwrap()
@@ -1585,8 +1703,8 @@ mod tests {
     }
 
     #[test]
-    fn oral_equal_rate_limit_has_coordinate_correct_sensitivities() {
-        let mut plan = model(AdministrationRoute::OralFirstOrder);
+    fn extravascular_equal_rate_limit_has_coordinate_correct_sensitivities() {
+        let mut plan = model(AdministrationRoute::ExtravascularFirstOrder);
         let ka = plan
             .model
             .parameters
@@ -1596,7 +1714,7 @@ mod tests {
         ka.value = 0.2;
         plan = plan.model.compile().unwrap();
         let records = vec![
-            record(0, 0.0, None, EventKind::OralDose { amount: 100.0 }),
+            record(0, 0.0, None, EventKind::ExtravascularDose { amount: 100.0 }),
             record(1, 2.0, None, EventKind::Observation { value: 0.0 }),
         ];
         let population = compile_events(&records).unwrap();
@@ -1621,15 +1739,15 @@ mod tests {
     }
 
     #[test]
-    fn oral_mass_is_nonnegative_and_decays() {
+    fn extravascular_mass_is_nonnegative_and_decays() {
         let records = vec![
-            record(0, 0.0, None, EventKind::OralDose { amount: 100.0 }),
+            record(0, 0.0, None, EventKind::ExtravascularDose { amount: 100.0 }),
             record(1, 1.0, None, EventKind::Observation { value: 0.0 }),
             record(2, 24.0, None, EventKind::Observation { value: 0.0 }),
         ];
         let pop = compile_events(&records).unwrap();
         let pred = simulate_subject(
-            &model(AdministrationRoute::OralFirstOrder),
+            &model(AdministrationRoute::ExtravascularFirstOrder),
             &pop.subjects[0],
             &[0.0, 0.0, 0.0],
         )
@@ -1970,9 +2088,9 @@ mod tests {
         // kernel handles with a separate series branch, `one_minus_exp_neg_over`); eta then
         // perturbs around that boundary in both directions, exercising second-order sensitivity
         // continuity through the branch switch the same way the first-order sensitivity test
-        // (`oral_equal_rate_limit_has_coordinate_correct_sensitivities`) exercises it for first
+        // (`extravascular_equal_rate_limit_has_coordinate_correct_sensitivities`) exercises it for first
         // derivatives.
-        let mut plan = model(AdministrationRoute::OralFirstOrder);
+        let mut plan = model(AdministrationRoute::ExtravascularFirstOrder);
         let ka = plan
             .model
             .parameters
@@ -1982,7 +2100,7 @@ mod tests {
         ka.value = 0.2;
         let plan = plan.model.compile().unwrap();
         let records = vec![
-            record(0, 0.0, None, EventKind::OralDose { amount: 100.0 }),
+            record(0, 0.0, None, EventKind::ExtravascularDose { amount: 100.0 }),
             record(1, 1.0, None, EventKind::Observation { value: 2.0 }),
             record(2, 3.0, None, EventKind::Observation { value: 1.0 }),
         ];

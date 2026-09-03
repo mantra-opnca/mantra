@@ -12,7 +12,7 @@ contradictory observation states, and ambiguous simultaneous actions/observation
 Unknown profile fields are rejected.
 
 Each observation source row compiles to exactly one observed, censored, missing, or excluded
-event. A dose row compiles to one bolus/oral event or to an infusion start/stop pair. With
+event. A dose row compiles to one bolus/extravascular event or to an infusion start/stop pair. With
 AMT plus either RATE or DUR, the missing infusion quantity is derived; a supplied AMT/RATE/DUR
 triple must agree within a scale-aware numerical tolerance. No source row is skipped.
 

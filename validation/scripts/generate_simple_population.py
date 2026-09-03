@@ -79,13 +79,13 @@ def package(identifier, parameters, omega, residual):
                 {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "V"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_V"}}]}},
                 {"id": "Ka_i", "unit": {"symbol": "1/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "Ka"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_KA"}}]}},
             ],
-            "components": [{"kind": "one_compartment_linear", "id": "PK", "administration": "oral_first_order", "clearance": "CL_i", "volume": "V_i", "absorption_rate": "Ka_i"}],
+            "components": [{"kind": "one_compartment_linear", "id": "PK", "administration": "extravascular_first_order", "clearance": "CL_i", "volume": "V_i", "absorption_rate": "Ka_i"}],
             "endpoints": [{"id": "DV", "component": "PK", "prediction": "central_concentration", "likelihood": {"kind": "combined_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"}}],
         },
         "data_bindings": [],
         "capability_requirements": [
             "pk.one_compartment",
-            "route.oral_first_order",
+            "route.extravascular_first_order",
             "iiv.lognormal",
         ],
         "extensions": {"validation_role": identifier},
@@ -112,7 +112,7 @@ for subject_index in range(1, SUBJECT_COUNT + 1):
             "time": 0.0,
             "order": 0,
             "source_row": source_row,
-            "kind": "oral_dose",
+            "kind": "extravascular_dose",
             "amount": 100.0,
         }
     )

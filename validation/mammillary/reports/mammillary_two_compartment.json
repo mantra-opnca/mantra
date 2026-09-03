@@ -1,0 +1,56 @@
+{
+  "description": "mammillary_linear (1 peripheral, IV bolus, quadratic root solver) production state across the full two-dose event sequence + first-order [fixed_log; eta] sensitivities on the first dosing segment, vs. mantra_reference::ode's independent expm oracle.",
+  "fixture": "fixtures/mammillary_two_compartment.model.json + fixtures/mammillary_two_compartment.events.json",
+  "parameters": {
+    "CL": 1.0,
+    "Q1": 2.0,
+    "V": 10.0,
+    "V2": 5.0
+  },
+  "rows": [
+    {
+      "oracle_state": 7.696777488710941,
+      "production_state": 7.696777488710941,
+      "sensitivity_max_abs_error": 8.881784197001252e-16,
+      "state_abs_error": 0.0,
+      "time": 1.0
+    },
+    {
+      "oracle_state": 6.332352375202033,
+      "production_state": 6.332352375202033,
+      "sensitivity_max_abs_error": 1.3322676295501878e-15,
+      "state_abs_error": 0.0,
+      "time": 2.0
+    },
+    {
+      "oracle_state": 4.889691729965826,
+      "production_state": 4.889691729965824,
+      "sensitivity_max_abs_error": 2.220446049250313e-15,
+      "state_abs_error": 1.7763568394002505e-15,
+      "time": 4.0
+    },
+    {
+      "oracle_state": 6.744243061518127,
+      "production_state": 6.744243061518122,
+      "sensitivity_max_abs_error": null,
+      "state_abs_error": 4.440892098500626e-15,
+      "time": 8.0
+    },
+    {
+      "oracle_state": 4.825079379705681,
+      "production_state": 4.825079379705672,
+      "sensitivity_max_abs_error": null,
+      "state_abs_error": 8.881784197001252e-15,
+      "time": 12.0
+    },
+    {
+      "oracle_state": 2.249630576018581,
+      "production_state": 2.2496305760185824,
+      "sensitivity_max_abs_error": null,
+      "state_abs_error": 1.3322676295501878e-15,
+      "time": 24.0
+    }
+  ],
+  "sensitivity_max_abs_error": 2.220446049250313e-15,
+  "state_max_abs_error": 8.881784197001252e-15
+}

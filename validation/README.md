@@ -9,6 +9,8 @@ scientific invariants.
 | [`model/`](model/) | Typed model grammar, lossless v1alpha migration, and explicit unsupported composition | Every commit |
 | [`basic/`](basic/) | End-to-end one-compartment profiles, DV/IPRED/PRED diagnostics, parameter recovery and RSE | Every commit |
 | `analytical/` | Closed-form IV/oral predictions and independent reference formulas | Every commit |
+| [`ode/`](ode/) | `GenericOde` (diffsol) state/sensitivities vs. independent matrix-exponential/Lambert-W oracles, linear and nonlinear fixtures | Every commit |
+| [`mammillary/`](mammillary/) | `mammillary_linear` (1-3 peripheral compartments) state/sensitivities vs. independent matrix-exponential oracle, arbitrary multi-dose fixtures | Every commit |
 | [`derivatives/`](derivatives/) | Exact conditional-mode gradient/Hessian vs. independent finite-difference oracle step-size error grid and Gauss-Newton decomposition identities | Every commit |
 | `events/` | Simultaneous-event, infusion, missing, and censoring semantics | Every commit |
 | `likelihood/` | Continuous densities, BLQ CDF contributions, eta prior normalization | Every commit |

@@ -15,20 +15,40 @@ pub const DATA_BINDING_REPORT_SCHEMA: &str = "mantra.data-binding-report/v1alpha
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum EventKind {
-    BolusDose { amount: f64 },
-    OralDose { amount: f64 },
-    InfusionStart { rate: f64 },
-    InfusionStop { rate: f64 },
-    Observation { value: f64 },
-    CensoredObservation { lloq: f64 },
+    BolusDose {
+        amount: f64,
+    },
+    /// First-order absorption from an extravascular depot (oral, subcutaneous, intramuscular,
+    /// etc. — the kinetics are identical regardless of the physical route, so this is not
+    /// oral-specific). `oral_dose` is accepted as a deserialization alias for documents written
+    /// before this was renamed.
+    #[serde(alias = "oral_dose")]
+    ExtravascularDose {
+        amount: f64,
+    },
+    InfusionStart {
+        rate: f64,
+    },
+    InfusionStop {
+        rate: f64,
+    },
+    Observation {
+        value: f64,
+    },
+    CensoredObservation {
+        lloq: f64,
+    },
     MissingObservation,
-    ExcludedObservation { value: Option<f64>, reason: String },
+    ExcludedObservation {
+        value: Option<f64>,
+        reason: String,
+    },
 }
 
 impl EventKind {
     fn validate(&self) -> Result<()> {
         match self {
-            Self::BolusDose { amount } | Self::OralDose { amount }
+            Self::BolusDose { amount } | Self::ExtravascularDose { amount }
                 if !amount.is_finite() || *amount <= 0.0 =>
             {
                 Err(MantraError::Validation(
@@ -110,7 +130,7 @@ impl<'de> Deserialize<'de> for EventRecord {
             .and_then(serde_json::Value::as_str)
             .ok_or_else(|| serde::de::Error::custom("event record requires string kind"))?;
         let payload = match kind {
-            "bolus_dose" | "oral_dose" => Some("amount"),
+            "bolus_dose" | "oral_dose" | "extravascular_dose" => Some("amount"),
             "infusion_start" | "infusion_stop" => Some("rate"),
             "observation" => Some("value"),
             "censored_observation" => Some("lloq"),
@@ -395,7 +415,11 @@ pub enum BindingRowClass {
 #[serde(rename_all = "snake_case")]
 pub enum BindingRoute {
     Bolus,
-    Oral,
+    /// First-order absorption from an extravascular depot (oral, subcutaneous, intramuscular,
+    /// etc.); `oral` is accepted as a deserialization alias for profiles written before this was
+    /// renamed.
+    #[serde(alias = "oral")]
+    Extravascular,
     Infusion,
 }
 
@@ -492,8 +516,8 @@ pub struct BindingUnits {
 pub struct EventPriorities {
     #[serde(default)]
     pub bolus_dose: Option<i32>,
-    #[serde(default)]
-    pub oral_dose: Option<i32>,
+    #[serde(default, alias = "oral_dose")]
+    pub extravascular_dose: Option<i32>,
     #[serde(default)]
     pub infusion_start: Option<i32>,
     #[serde(default)]
@@ -506,7 +530,7 @@ impl EventPriorities {
     fn for_event(&self, event: &EventKind) -> Option<i32> {
         match event {
             EventKind::BolusDose { .. } => self.bolus_dose,
-            EventKind::OralDose { .. } => self.oral_dose,
+            EventKind::ExtravascularDose { .. } => self.extravascular_dose,
             EventKind::InfusionStart { .. } => self.infusion_start,
             EventKind::InfusionStop { .. } => self.infusion_stop,
             EventKind::Observation { .. }
@@ -829,7 +853,7 @@ fn resolve_route(
 fn event_state(event: &EventKind) -> &'static str {
     match event {
         EventKind::BolusDose { .. } => "bolus_dose",
-        EventKind::OralDose { .. } => "oral_dose",
+        EventKind::ExtravascularDose { .. } => "extravascular_dose",
         EventKind::InfusionStart { .. } => "infusion_start",
         EventKind::InfusionStop { .. } => "infusion_stop",
         EventKind::Observation { .. } => "observed",
@@ -1149,11 +1173,11 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                         ));
                     } else {
                         let amount = amount.ok_or_else(|| {
-                            MantraError::Validation("bolus/oral dose requires AMT".into())
+                            MantraError::Validation("bolus/extravascular dose requires AMT".into())
                         })?;
                         let event = match route {
                             BindingRoute::Bolus => EventKind::BolusDose { amount },
-                            BindingRoute::Oral => EventKind::OralDose { amount },
+                            BindingRoute::Extravascular => EventKind::ExtravascularDose { amount },
                             BindingRoute::Infusion => unreachable!(),
                         };
                         output.push((
@@ -1644,7 +1668,7 @@ s1,0,1,100,40,2,,0,0,,0\n";
         route_profile.default_route = None;
         route_profile
             .route_mappings
-            .insert("PO".into(), BindingRoute::Oral);
+            .insert("PO".into(), BindingRoute::Extravascular);
         let unknown_route = b"ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ORDER,ROUTE\n\
 s1,0,1,100,,0,0,,,MAGIC\n";
         let outcome = bind_csv(&route_profile, unknown_route);

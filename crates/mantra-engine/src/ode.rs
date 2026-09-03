@@ -156,9 +156,9 @@ pub(crate) fn seed_fixed_and_random(
 fn generic_ode_kernel(model: &ExecutableModelPlan) -> Result<&CompiledOdeComponent> {
     match &model.kernel {
         CompiledComponent::GenericOde(ode) => Ok(ode),
-        CompiledComponent::OneCompartmentLinear(_) => Err(MantraError::Unsupported(
-            "this function requires a generic_ode component".into(),
-        )),
+        CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::MammillaryLinear(_) => Err(
+            MantraError::Unsupported("this function requires a generic_ode component".into()),
+        ),
     }
 }
 
@@ -478,9 +478,9 @@ pub(crate) fn simulate_subject_ode_forward(
                 state.compartments[dose_index] =
                     state.compartments[dose_index].add(&ForwardValue::constant(amount, dimension));
             }
-            EventKind::OralDose { .. } => {
+            EventKind::ExtravascularDose { .. } => {
                 return Err(MantraError::Validation(
-                    "oral event used with a generic_ode model; declare a depot compartment and \
+                    "extravascular event used with a generic_ode model; declare a depot compartment and \
 dose it with bolus/infusion instead"
                         .into(),
                 ));
@@ -976,9 +976,9 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
                 state.compartments[dose_index] = state.compartments[dose_index]
                     .add(&SecondOrderDual::constant(amount, dimension));
             }
-            EventKind::OralDose { .. } => {
+            EventKind::ExtravascularDose { .. } => {
                 return Err(MantraError::Validation(
-                    "oral event used with a generic_ode model; declare a depot compartment and \
+                    "extravascular event used with a generic_ode model; declare a depot compartment and \
 dose it with bolus/infusion instead"
                         .into(),
                 ));
@@ -1528,9 +1528,9 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                 state.compartments[dose_index] = state.compartments[dose_index]
                     .add(&HigherOrderDual::constant(amount, dimension));
             }
-            EventKind::OralDose { .. } => {
+            EventKind::ExtravascularDose { .. } => {
                 return Err(MantraError::Validation(
-                    "oral event used with a generic_ode model; declare a depot compartment and \
+                    "extravascular event used with a generic_ode model; declare a depot compartment and \
 dose it with bolus/infusion instead"
                         .into(),
                 ));
@@ -1977,14 +1977,14 @@ mod tests {
     }
 
     #[test]
-    fn generic_ode_rejects_oral_event() {
+    fn generic_ode_rejects_extravascular_event() {
         let plan = one_compartment_generic_ode_model(4.0, 20.0);
         let records = vec![EventRecord {
             subject: SubjectId("s1".into()),
             time: 0.0,
             order: None,
             source_row: 0,
-            event: EventKind::OralDose { amount: 100.0 },
+            event: EventKind::ExtravascularDose { amount: 100.0 },
         }];
         let subject = compile_events(&records).unwrap().subjects.remove(0);
         let result = simulate_subject(&plan, &subject, &[0.0]);

@@ -141,7 +141,7 @@ fn classify_record_state(event: &EventKind) -> (&'static str, bool) {
         EventKind::MissingObservation => ("missing", false),
         EventKind::ExcludedObservation { .. } => ("excluded", false),
         EventKind::BolusDose { .. } => ("bolus_dose", false),
-        EventKind::OralDose { .. } => ("oral_dose", false),
+        EventKind::ExtravascularDose { .. } => ("extravascular_dose", false),
         EventKind::InfusionStart { .. } => ("infusion_start", false),
         EventKind::InfusionStop { .. } => ("infusion_stop", false),
     }

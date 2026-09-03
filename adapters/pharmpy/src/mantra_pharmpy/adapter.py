@@ -15,7 +15,7 @@ import rfc8785
 
 SCHEMA = "mantra.pharmpy-envelope/v1alpha1"
 MODEL_SCHEMA = "mantra.model-package/v1alpha2"
-SUPPORTED_ROUTES = {"iv_bolus", "infusion", "oral_first_order"}
+SUPPORTED_ROUTES = {"iv_bolus", "infusion", "extravascular_first_order"}
 SUPPORTED_ERRORS = {
     "additive_normal",
     "proportional_normal",

@@ -19,7 +19,12 @@ pub const LEGACY_MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha1";
 pub enum AdministrationRoute {
     IvBolus,
     Infusion,
-    OralFirstOrder,
+    /// First-order absorption from an extravascular depot (oral, subcutaneous, intramuscular,
+    /// etc. — the kinetics are identical regardless of physical route, so this is not
+    /// oral-specific). `oral_first_order` is accepted as a deserialization alias for documents
+    /// written before this was renamed.
+    #[serde(alias = "oral_first_order")]
+    ExtravascularFirstOrder,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -184,6 +189,16 @@ pub struct IndividualParameter {
     pub expression: Expression,
 }
 
+/// One peripheral compartment of a `StructuralComponent::MammillaryLinear` component: `clearance`
+/// is the inter-compartmental (distributional) clearance between it and the central compartment,
+/// `volume` is its own volume of distribution.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PeripheralCompartment {
+    pub clearance: SemanticId,
+    pub volume: SemanticId,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum StructuralComponent {
@@ -199,14 +214,30 @@ pub enum StructuralComponent {
     /// bound to the current state vector. No `administration` field: a bolus adds instantaneously
     /// to `dose_compartment`'s state, an infusion adds a constant inflow term to
     /// `dose_compartment`'s derivative for the infusion window — both handled by the engine's
-    /// event machinery, never as a builtin route. There is no builtin "oral" case; a modeler
-    /// declares a depot compartment with its own transfer-rate expression instead, which is
+    /// event machinery, never as a builtin route. There is no builtin "extravascular" case; a
+    /// modeler declares a depot compartment with its own transfer-rate expression instead, which is
     /// strictly more general. See `docs/model-ir.md` and issue #29.
     GenericOde {
         id: SemanticId,
         compartments: Vec<SemanticId>,
         derivatives: Vec<Expression>,
         dose_compartment: SemanticId,
+    },
+    /// A central compartment plus `peripherals.len()` peripheral compartments connected only to
+    /// the central compartment (classic mammillary PK structure) — no peripheral-peripheral
+    /// coupling. Solved analytically via the central+peripheral rate matrix's closed-form
+    /// eigendecomposition. `peripherals.len()` must be 1-3: the rate matrix's characteristic
+    /// polynomial has degree `1 + peripherals.len()`, and by the Abel-Ruffini theorem only degree
+    /// <= 4 admits a general closed-form (radical) root solution, so 4+ peripherals has no
+    /// analytical kernel here. Zero peripherals is `one_compartment_linear`; more than three
+    /// peripherals is `generic_ode` (solved numerically). See `docs/model-ir.md`.
+    MammillaryLinear {
+        id: SemanticId,
+        administration: AdministrationRoute,
+        central_clearance: SemanticId,
+        central_volume: SemanticId,
+        absorption_rate: Option<SemanticId>,
+        peripherals: Vec<PeripheralCompartment>,
     },
 }
 
@@ -325,6 +356,24 @@ pub struct CompiledOdeComponent {
     pub dose_compartment: SemanticId,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledPeripheralCompartment {
+    pub clearance: SemanticId,
+    pub volume: SemanticId,
+}
+
+/// The compiled form of `StructuralComponent::MammillaryLinear`. `peripherals.len()` is always
+/// 1-3, enforced by `compile()` — see that variant's doc comment for why.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledMammillaryLinear {
+    pub id: SemanticId,
+    pub administration: AdministrationRoute,
+    pub central_clearance: SemanticId,
+    pub central_volume: SemanticId,
+    pub absorption_rate: Option<SemanticId>,
+    pub peripherals: Vec<CompiledPeripheralCompartment>,
+}
+
 /// The compiled component kernel: exactly one structural-component kind, resolved from the
 /// grammar's `StructuralComponent`. Matching on this exhaustively is the intended extension point
 /// for a future component kind — see `docs/architecture.md`.
@@ -332,6 +381,7 @@ pub struct CompiledOdeComponent {
 pub enum CompiledComponent {
     OneCompartmentLinear(CompiledOneCompartment),
     GenericOde(CompiledOdeComponent),
+    MammillaryLinear(CompiledMammillaryLinear),
 }
 
 impl CompiledComponent {
@@ -339,6 +389,7 @@ impl CompiledComponent {
         match self {
             Self::OneCompartmentLinear(kernel) => &kernel.id,
             Self::GenericOde(kernel) => &kernel.id,
+            Self::MammillaryLinear(kernel) => &kernel.id,
         }
     }
 }
@@ -1110,6 +1161,434 @@ impl ExecutableModelPlan {
         })
     }
 
+    /// The compiled `mammillary_linear` kernel's individual central clearance, central volume,
+    /// each peripheral's clearance and volume, and absorption rate (if extravascular) — value only, no
+    /// derivatives — in `Self::mammillary_component_ids`'s fixed order. The `mammillary_linear`
+    /// analogue of `individual_values`.
+    pub fn mammillary_values(&self, eta: &[f64]) -> Result<Vec<f64>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.mammillary_kernel()?;
+        let ids = Self::mammillary_component_ids(kernel);
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| (parameter.id.clone(), parameter.value))
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .zip(eta.iter().copied())
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|parameter| (parameter.id.clone(), &parameter.expression))
+            .collect();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let values = ids
+            .iter()
+            .map(|id| {
+                evaluate_individual(id, &definitions, &fixed, &random, &mut cache, &mut visiting)
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if values
+            .iter()
+            .any(|value| !value.is_finite() || *value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "mammillary_linear individual clearances, volumes, and absorption rate must be \
+positive and finite"
+                    .into(),
+            ));
+        }
+        Ok(values)
+    }
+
+    /// The `mammillary_linear` analogue of `differentiated_individual_values`: exact forward-mode
+    /// `[fixed_log; eta]` derivatives of each value `mammillary_values` returns, in the same
+    /// fixed order.
+    pub fn differentiated_mammillary_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<Vec<DifferentiatedValue>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.mammillary_kernel()?;
+        let ids = Self::mammillary_component_ids(kernel);
+        let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let mut derivatives = vec![0.0; dimension];
+                if let Some(index) = self
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    derivatives[index] = parameter.value;
+                }
+                (
+                    parameter.id.clone(),
+                    ForwardValue {
+                        value: parameter.value,
+                        derivatives,
+                    },
+                )
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut derivatives = vec![0.0; dimension];
+                derivatives[self.fixed_parameter_ids.len() + index] = 1.0;
+                (
+                    id,
+                    ForwardValue {
+                        value: eta[index],
+                        derivatives,
+                    },
+                )
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|p| (p.id.clone(), &p.expression))
+            .collect();
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let values = ids
+            .iter()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if values
+            .iter()
+            .any(|value| !value.value.is_finite() || value.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "mammillary_linear individual clearances, volumes, and absorption rate must be \
+positive and finite"
+                    .into(),
+            ));
+        }
+        Ok(values
+            .into_iter()
+            .map(|value| DifferentiatedValue {
+                value: value.value,
+                fixed_log_derivatives: value.derivatives[..self.fixed_parameter_ids.len()].to_vec(),
+                eta_derivatives: value.derivatives[self.fixed_parameter_ids.len()..].to_vec(),
+            })
+            .collect())
+    }
+
+    /// The `mammillary_linear` analogue of `second_order_individual_values`: exact eta-gradient
+    /// and eta-Hessian of each value `mammillary_values` returns, in the same fixed order.
+    pub fn second_order_mammillary_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<Vec<SecondOrderIndividualValue>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.mammillary_kernel()?;
+        let ids = Self::mammillary_component_ids(kernel);
+        let dimension = self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                (
+                    parameter.id.clone(),
+                    SecondOrderDual::constant(parameter.value, dimension),
+                )
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut gradient = vec![0.0; dimension];
+                gradient[index] = 1.0;
+                (
+                    id,
+                    SecondOrderDual {
+                        value: eta[index],
+                        gradient,
+                        hessian: vec![vec![0.0; dimension]; dimension],
+                    },
+                )
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|p| (p.id.clone(), &p.expression))
+            .collect();
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let values = ids
+            .iter()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if values
+            .iter()
+            .any(|value| !value.value.is_finite() || value.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "mammillary_linear individual clearances, volumes, and absorption rate must be \
+positive and finite"
+                    .into(),
+            ));
+        }
+        Ok(values
+            .into_iter()
+            .map(|value| SecondOrderIndividualValue {
+                value: value.value,
+                eta_gradient: value.gradient,
+                eta_hessian: value.hessian,
+            })
+            .collect())
+    }
+
+    /// The `mammillary_linear` analogue of `joint_second_order_individual_values`: exact gradient
+    /// and Hessian in the joint `[fixed_log; eta]` coordinate of each value `mammillary_values`
+    /// returns, in the same fixed order.
+    pub fn joint_second_order_mammillary_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<Vec<JointSecondOrderIndividualValue>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.mammillary_kernel()?;
+        let ids = Self::mammillary_component_ids(kernel);
+        let p = self.fixed_parameter_ids.len();
+        let dimension = p + self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let mut gradient = vec![0.0; dimension];
+                let mut hessian = vec![vec![0.0; dimension]; dimension];
+                if let Some(index) = self
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    gradient[index] = parameter.value;
+                    hessian[index][index] = parameter.value;
+                }
+                (
+                    parameter.id.clone(),
+                    SecondOrderDual {
+                        value: parameter.value,
+                        gradient,
+                        hessian,
+                    },
+                )
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut gradient = vec![0.0; dimension];
+                gradient[p + index] = 1.0;
+                (
+                    id,
+                    SecondOrderDual {
+                        value: eta[index],
+                        gradient,
+                        hessian: vec![vec![0.0; dimension]; dimension],
+                    },
+                )
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|p| (p.id.clone(), &p.expression))
+            .collect();
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let values = ids
+            .iter()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if values
+            .iter()
+            .any(|value| !value.value.is_finite() || value.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "mammillary_linear individual clearances, volumes, and absorption rate must be \
+positive and finite"
+                    .into(),
+            ));
+        }
+        Ok(values
+            .into_iter()
+            .map(|value| JointSecondOrderIndividualValue {
+                value: value.value,
+                gradient: value.gradient,
+                hessian: value.hessian,
+            })
+            .collect())
+    }
+
+    /// The `mammillary_linear` analogue of `joint_higher_order_individual_values`: each value
+    /// `mammillary_values` returns, as a full `HigherOrderDual` in the joint `[fixed_log; eta]`
+    /// coordinate, in the same fixed order.
+    pub fn joint_higher_order_mammillary_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<Vec<HigherOrderDual>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.mammillary_kernel()?;
+        let ids = Self::mammillary_component_ids(kernel);
+        let p = self.fixed_parameter_ids.len();
+        let dimension = p + self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let mut dual = HigherOrderDual::constant(parameter.value, dimension);
+                if let Some(index) = self
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    dual.d1[index] = parameter.value;
+                    dual.d2[index][index] = parameter.value;
+                    dual.d3[index][index][index] = parameter.value;
+                    dual.d4[index][index][index][index] = parameter.value;
+                }
+                (parameter.id.clone(), dual)
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut dual = HigherOrderDual::constant(eta[index], dimension);
+                dual.d1[p + index] = 1.0;
+                (id, dual)
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|p| (p.id.clone(), &p.expression))
+            .collect();
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let values = ids
+            .iter()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if values
+            .iter()
+            .any(|value| !value.value.is_finite() || value.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "mammillary_linear individual clearances, volumes, and absorption rate must be \
+positive and finite"
+                    .into(),
+            ));
+        }
+        Ok(values)
+    }
+
     fn parameter_value(&self, id: &SemanticId) -> Option<f64> {
         self.model
             .parameters
@@ -1135,7 +1614,48 @@ ODE derivatives are evaluated directly via ExecutableModelPlan::ode_derivative_f
 (see issue #29)"
                     .into(),
             )),
+            CompiledComponent::MammillaryLinear(_) => Err(MantraError::Unsupported(
+                "mammillary_linear components do not support individual_values, \
+differentiated_individual_values, second_order_individual_values, \
+joint_second_order_individual_values, or joint_higher_order_individual_values; use the \
+mammillary_values/differentiated_mammillary_values/second_order_mammillary_values/\
+joint_second_order_mammillary_values/joint_higher_order_mammillary_values family instead \
+(see issue #32)"
+                    .into(),
+            )),
         }
+    }
+
+    /// The compiled `mammillary_linear` kernel, or an explicit `Unsupported` error otherwise.
+    /// The `mammillary_linear` analogue of `analytical_kernel`.
+    fn mammillary_kernel(&self) -> Result<&CompiledMammillaryLinear> {
+        match &self.kernel {
+            CompiledComponent::MammillaryLinear(kernel) => Ok(kernel),
+            CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::GenericOde(_) => {
+                Err(MantraError::Unsupported(
+                    "this function requires a mammillary_linear component".into(),
+                ))
+            }
+        }
+    }
+
+    /// The semantic ids of a `mammillary_linear` kernel's individual parameters, in the fixed
+    /// order every `*_mammillary_values` method returns values in: central clearance, central
+    /// volume, then each peripheral's clearance and volume in declaration order, then the
+    /// absorption rate if the component uses extravascular (first-order) absorption.
+    fn mammillary_component_ids(kernel: &CompiledMammillaryLinear) -> Vec<SemanticId> {
+        let mut ids = vec![
+            kernel.central_clearance.clone(),
+            kernel.central_volume.clone(),
+        ];
+        for peripheral in &kernel.peripherals {
+            ids.push(peripheral.clearance.clone());
+            ids.push(peripheral.volume.clone());
+        }
+        if let Some(absorption_rate) = &kernel.absorption_rate {
+            ids.push(absorption_rate.clone());
+        }
+        ids
     }
 
     /// One `GenericOde` compartment's derivative expression, evaluated at the given state and
@@ -1153,7 +1673,7 @@ ODE derivatives are evaluated directly via ExecutableModelPlan::ode_derivative_f
     ) -> Result<T> {
         let kernel = match &self.kernel {
             CompiledComponent::GenericOde(kernel) => kernel,
-            CompiledComponent::OneCompartmentLinear(_) => {
+            CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::MammillaryLinear(_) => {
                 return Err(MantraError::Unsupported(
                     "ode_derivative_forward requires a generic_ode component".into(),
                 ))
@@ -2309,14 +2829,14 @@ impl ScientificModel {
                     }
                 }
                 match (administration, absorption_rate) {
-                    (AdministrationRoute::OralFirstOrder, None) => {
+                    (AdministrationRoute::ExtravascularFirstOrder, None) => {
                         return Err(MantraError::Validation(
-                            "oral component requires an absorption-rate expression".into(),
+                            "extravascular component requires an absorption-rate expression".into(),
                         ))
                     }
                     (AdministrationRoute::IvBolus | AdministrationRoute::Infusion, Some(_)) => {
                         return Err(MantraError::Validation(
-                            "non-oral component cannot declare an absorption rate".into(),
+                            "non-extravascular component cannot declare an absorption rate".into(),
                         ))
                     }
                     _ => {}
@@ -2376,6 +2896,76 @@ impl ScientificModel {
                     dose_compartment: dose_compartment.clone(),
                 })
             }
+            StructuralComponent::MammillaryLinear {
+                id,
+                administration,
+                central_clearance,
+                central_volume,
+                absorption_rate,
+                peripherals,
+            } => {
+                require_unique(&mut identifiers, id, "component")?;
+                if peripherals.is_empty() {
+                    return Err(MantraError::Validation(
+                        "mammillary_linear component must declare at least one peripheral \
+compartment; a model with zero peripheral compartments should use one_compartment_linear \
+instead"
+                            .into(),
+                    ));
+                }
+                if peripherals.len() > 3 {
+                    return Err(MantraError::Unsupported(format!(
+                        "mammillary_linear supports at most 3 peripheral compartments (the \
+central+peripheral rate matrix's characteristic polynomial has degree 1 + peripherals, and \
+degree > 4 has no general closed-form root solution by the Abel-Ruffini theorem); {} peripheral \
+compartments were declared. Use generic_ode instead, which solves this structure numerically.",
+                        peripherals.len()
+                    )));
+                }
+                for parameter in [
+                    Some(central_clearance),
+                    Some(central_volume),
+                    absorption_rate.as_ref(),
+                ]
+                .into_iter()
+                .flatten()
+                .chain(peripherals.iter().flat_map(|p| [&p.clearance, &p.volume]))
+                {
+                    if !definitions.contains_key(parameter) {
+                        return Err(MantraError::Validation(format!(
+                            "component references unresolved individual parameter {}",
+                            parameter.0
+                        )));
+                    }
+                }
+                match (administration, absorption_rate) {
+                    (AdministrationRoute::ExtravascularFirstOrder, None) => {
+                        return Err(MantraError::Validation(
+                            "extravascular component requires an absorption-rate expression".into(),
+                        ))
+                    }
+                    (AdministrationRoute::IvBolus | AdministrationRoute::Infusion, Some(_)) => {
+                        return Err(MantraError::Validation(
+                            "non-extravascular component cannot declare an absorption rate".into(),
+                        ))
+                    }
+                    _ => {}
+                }
+                CompiledComponent::MammillaryLinear(CompiledMammillaryLinear {
+                    id: id.clone(),
+                    administration: *administration,
+                    central_clearance: central_clearance.clone(),
+                    central_volume: central_volume.clone(),
+                    absorption_rate: absorption_rate.clone(),
+                    peripherals: peripherals
+                        .iter()
+                        .map(|p| CompiledPeripheralCompartment {
+                            clearance: p.clearance.clone(),
+                            volume: p.volume.clone(),
+                        })
+                        .collect(),
+                })
+            }
         };
         if self.endpoints.len() != 1 {
             return Err(MantraError::Unsupported(
@@ -2392,7 +2982,7 @@ impl ScientificModel {
         match (&endpoint.prediction, &kernel) {
             (
                 PredictionSource::CentralConcentration,
-                CompiledComponent::OneCompartmentLinear(_),
+                CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::MammillaryLinear(_),
             ) => {}
             (PredictionSource::Compartment { id }, CompiledComponent::GenericOde(ode)) => {
                 if !ode.compartments.contains(id) {
@@ -2404,11 +2994,15 @@ impl ScientificModel {
             }
             (PredictionSource::CentralConcentration, CompiledComponent::GenericOde(_)) => {
                 return Err(MantraError::Validation(
-                    "central_concentration prediction requires a one_compartment_linear component"
+                    "central_concentration prediction requires a one_compartment_linear or \
+mammillary_linear component"
                         .into(),
                 ));
             }
-            (PredictionSource::Compartment { .. }, CompiledComponent::OneCompartmentLinear(_)) => {
+            (
+                PredictionSource::Compartment { .. },
+                CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::MammillaryLinear(_),
+            ) => {
                 return Err(MantraError::Validation(
                     "compartment prediction requires a generic_ode component".into(),
                 ));
@@ -2449,6 +3043,9 @@ impl ScientificModel {
         match &plan.kernel {
             CompiledComponent::OneCompartmentLinear(_) => {
                 plan.individual_values(&vec![0.0; plan.eta_dimension()])?;
+            }
+            CompiledComponent::MammillaryLinear(_) => {
+                plan.mammillary_values(&vec![0.0; plan.eta_dimension()])?;
             }
             CompiledComponent::GenericOde(ode) => {
                 let fixed: BTreeMap<_, _> = plan
@@ -4065,6 +4662,102 @@ mod tests {
         };
         *administration = AdministrationRoute::IvBolus;
         assert!(package.validate().is_err());
+    }
+
+    /// A minimal `mammillary_linear` model package with `peripheral_count` peripheral
+    /// compartments (IV bolus into central), used to exercise the 1-3-peripheral compile-time
+    /// bound (see `StructuralComponent::MammillaryLinear`'s doc comment).
+    fn mammillary_model_json(peripheral_count: usize) -> serde_json::Value {
+        let mut parameters = serde_json::json!([
+            {"id": "CL", "value": 1.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+            {"id": "V", "value": 10.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+            {"id": "SIGMA_ADD", "value": 0.05, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
+        ]);
+        let mut individual_parameters = serde_json::json!([
+            {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "fixed", "id": "CL"}},
+            {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+        ]);
+        let mut peripherals = Vec::new();
+        for index in 0..peripheral_count {
+            let (cl_id, v_id) = (format!("Q{index}"), format!("VP{index}"));
+            parameters.as_array_mut().unwrap().push(serde_json::json!(
+                {"id": cl_id, "value": 1.0 + index as f64, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"}
+            ));
+            parameters.as_array_mut().unwrap().push(serde_json::json!(
+                {"id": v_id, "value": 5.0 + index as f64, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"}
+            ));
+            let (cl_i_id, v_i_id) = (format!("Q{index}_i"), format!("VP{index}_i"));
+            individual_parameters.as_array_mut().unwrap().push(serde_json::json!(
+                {"id": cl_i_id, "unit": {"symbol": "L/h"}, "expression": {"op": "fixed", "id": cl_id}}
+            ));
+            individual_parameters.as_array_mut().unwrap().push(serde_json::json!(
+                {"id": v_i_id, "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": v_id}}
+            ));
+            peripherals.push(serde_json::json!({"clearance": cl_i_id, "volume": v_i_id}));
+        }
+        serde_json::json!({
+            "schema_version": MODEL_PACKAGE_SCHEMA,
+            "scientific_model": {
+                "id": "mammillary-test",
+                "parameters": parameters,
+                "random_effects": [
+                    {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.09]]}
+                ],
+                "individual_parameters": individual_parameters,
+                "components": [
+                    {
+                        "kind": "mammillary_linear",
+                        "id": "PK",
+                        "administration": "iv_bolus",
+                        "central_clearance": "CL_i",
+                        "central_volume": "V_i",
+                        "absorption_rate": null,
+                        "peripherals": peripherals
+                    }
+                ],
+                "endpoints": [
+                    {"id": "DV", "component": "PK", "prediction": "central_concentration", "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}
+                ]
+            },
+            "data_bindings": [],
+            "capability_requirements": [],
+            "extensions": {}
+        })
+    }
+
+    #[test]
+    fn mammillary_linear_rejects_zero_peripherals() {
+        let bytes = serde_json::to_vec(&mammillary_model_json(0)).unwrap();
+        let error = load_model_package(&bytes).unwrap_err().to_string();
+        assert!(error.contains("one_compartment_linear"), "{error}");
+    }
+
+    #[test]
+    fn mammillary_linear_rejects_more_than_three_peripherals() {
+        let bytes = serde_json::to_vec(&mammillary_model_json(4)).unwrap();
+        let error = load_model_package(&bytes).unwrap_err().to_string();
+        assert!(error.contains("generic_ode"), "{error}");
+        assert!(
+            error.contains("Abel-Ruffini") || error.contains("radical"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn mammillary_linear_accepts_one_to_three_peripherals() {
+        for peripheral_count in 1..=3 {
+            let bytes = serde_json::to_vec(&mammillary_model_json(peripheral_count)).unwrap();
+            let package = load_model_package(&bytes).unwrap().package;
+            let plan = package.compile().unwrap_or_else(|error| {
+                panic!("{peripheral_count} peripherals should compile: {error}")
+            });
+            assert!(
+                matches!(&plan.kernel, CompiledComponent::MammillaryLinear(kernel) if kernel.peripherals.len() == peripheral_count)
+            );
+            let values = plan.mammillary_values(&[0.0]).unwrap();
+            assert_eq!(values.len(), 2 + 2 * peripheral_count);
+            assert!(values.iter().all(|value| value.is_finite() && *value > 0.0));
+        }
     }
 
     #[test]

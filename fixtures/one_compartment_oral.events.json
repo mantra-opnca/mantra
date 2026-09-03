@@ -11,7 +11,7 @@
       "time": 0.0,
       "order": 0,
       "source_row": 0,
-      "kind": "oral_dose",
+      "kind": "extravascular_dose",
       "amount": 100.0
     },
     {
@@ -67,7 +67,7 @@
       "time": 0.0,
       "order": 0,
       "source_row": 7,
-      "kind": "oral_dose",
+      "kind": "extravascular_dose",
       "amount": 100.0
     },
     {

@@ -21,7 +21,7 @@ flowchart LR
     M[Portable model package<br/>CL · V · Ka · Ω · residual error]
     D[Canonical event data<br/>dose · observed · BLQ · missing · excluded]
     C[Validated subject streams<br/>explicit tied-event order]
-    S[Analytical PK + forward sensitivities<br/>IV · infusion · oral]
+    S[Analytical PK + forward sensitivities<br/>IV · infusion · extravascular]
     L[Conditional eta modes<br/>damped Newton]
     P[LaplaceContinuous<br/>population objective]
     I[Expected information<br/>named chart and expectation]
@@ -37,7 +37,7 @@ flowchart LR
 
 | Capability | Implemented contract |
 |---|---|
-| Structural model | One-compartment linear PK; IV bolus, infusion, first-order oral |
+| Structural model | One-compartment and mammillary (1-3 peripheral compartment) linear PK; IV bolus, infusion, first-order extravascular (oral, subcutaneous, intramuscular, etc.) |
 | Sensitivities | Exact forward derivatives in compiled fixed-log and eta coordinate orders |
 | Population model | Lognormal IIV on CL/V/Ka with dense SPD `Omega` |
 | Data ingestion | Versioned long-form CSV bindings, explicit code maps, unit conversions, lineage and semantic fingerprints |
