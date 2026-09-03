@@ -30,11 +30,11 @@
         "administration": "infusion",
         "central_clearance": "CL_i",
         "central_volume": "V_i",
-        "absorption_rate": null,
         "peripherals": [
           {"clearance": "Q1_i", "volume": "V2_i"},
           {"clearance": "Q2_i", "volume": "V3_i"}
-        ]
+        ],
+        "depots": []
       }
     ],
     "endpoints": [

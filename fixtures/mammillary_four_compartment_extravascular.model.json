@@ -33,14 +33,16 @@
       {
         "kind": "mammillary_linear",
         "id": "PK",
-        "administration": "extravascular_first_order",
+        "administration": "iv_bolus",
         "central_clearance": "CL_i",
         "central_volume": "V_i",
-        "absorption_rate": "Ka_i",
         "peripherals": [
           {"clearance": "Q1_i", "volume": "V2_i"},
           {"clearance": "Q2_i", "volume": "V3_i"},
           {"clearance": "Q3_i", "volume": "V4_i"}
+        ],
+        "depots": [
+          {"rate_constant": "Ka_i", "dosing": "bolus", "dose_fraction": null}
         ]
       }
     ],
@@ -49,6 +51,6 @@
     ]
   },
   "data_bindings": [],
-  "capability_requirements": ["pk.mammillary_n_compartment", "route.extravascular_first_order", "iiv.lognormal"],
+  "capability_requirements": ["pk.mammillary_n_compartment", "pk.depot_absorption", "iiv.lognormal"],
   "extensions": {}
 }

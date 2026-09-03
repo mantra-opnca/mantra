@@ -199,6 +199,35 @@ pub struct PeripheralCompartment {
     pub volume: SemanticId,
 }
 
+/// Which administered-dose event kind(s) a `DepotCompartment` accepts: an instantaneous
+/// (`ExtravascularDose`) input, a constant-rate (`InfusionStart`/`InfusionStop`) input, or either
+/// over the course of a subject's event history.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DepotDosing {
+    Bolus,
+    ZeroOrder,
+    Both,
+}
+
+/// One depot compartment of a `StructuralComponent::MammillaryLinear` component's absorption
+/// graph, decaying first-order into `Central` — the generalization of the single first-order
+/// "gut" absorption compartment (still expressible as one `DepotCompartment` with
+/// `dosing: Bolus`) to multiple parallel depots (dual/multi-depot absorption, dose split by
+/// `dose_fraction`). `rate_constant` is the first-order outflow rate into `Central`.
+/// `dose_fraction` is required whenever more than one depot is eligible for the same
+/// administered-dose event kind; it is not statically checked to sum to 1 across eligible
+/// targets, since these are individual-parameter expressions that may vary by subject — see
+/// `validation/mammillary/`. Depots never target each other (no transit chains): see
+/// `StructuralComponent::MammillaryLinear`'s doc comment.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DepotCompartment {
+    pub rate_constant: SemanticId,
+    pub dosing: DepotDosing,
+    pub dose_fraction: Option<SemanticId>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum StructuralComponent {
@@ -223,21 +252,43 @@ pub enum StructuralComponent {
         derivatives: Vec<Expression>,
         dose_compartment: SemanticId,
     },
-    /// A central compartment plus `peripherals.len()` peripheral compartments connected only to
-    /// the central compartment (classic mammillary PK structure) — no peripheral-peripheral
-    /// coupling. Solved analytically via the central+peripheral rate matrix's closed-form
-    /// eigendecomposition. `peripherals.len()` must be 1-3: the rate matrix's characteristic
-    /// polynomial has degree `1 + peripherals.len()`, and by the Abel-Ruffini theorem only degree
-    /// <= 4 admits a general closed-form (radical) root solution, so 4+ peripherals has no
-    /// analytical kernel here. Zero peripherals is `one_compartment_linear`; more than three
-    /// peripherals is `generic_ode` (solved numerically). See `docs/model-ir.md`.
+    /// A central compartment plus `peripherals.len()` distributional peripheral compartments
+    /// (connected only to central — no peripheral-peripheral coupling, reversible exchange) and
+    /// `depots.len()` absorption compartments (each connected only to central by a
+    /// *one-directional* edge — depots never target each other; there is no transit-chain support
+    /// here, see below). `peripherals.len()` must be <= 3: the central+peripheral rate matrix's
+    /// characteristic polynomial has degree `1 + peripherals.len()`, and by the Abel-Ruffini
+    /// theorem only degree <= 4 admits a general closed-form (radical) root solution — more than
+    /// that has no analytical kernel here (use `generic_ode`, solved numerically). `depots.len()`
+    /// is **not** bounded by that theorem: because depot edges are one-directional, the augmented
+    /// central+peripheral+depot rate matrix is block-triangular in that ordering, so its spectrum
+    /// is exactly the central+peripheral block's (root-solved as above) union each depot's own
+    /// rate constant (trivially an eigenvalue already, no root-finding needed) — solved via
+    /// variation-of-parameters against the central+peripheral eigendecomposition without folding
+    /// depots into it. See `docs/model-ir.md`.
+    ///
+    /// `administration` selects `Central`'s own direct dosing mode (`IvBolus` or `Infusion`) and
+    /// is used only when `depots` is empty; `ExtravascularFirstOrder` is rejected here (that case
+    /// is expressed as a single `DepotCompartment` with `dosing: Bolus` instead). When `depots`
+    /// is non-empty, `administration` is ignored for dosing routing — `BolusDose` events are
+    /// rejected (central cannot be dosed directly in the same model as a depot; combining
+    /// central-direct and depot dosing is an explicit, documented capability boundary) and
+    /// `administration` must be set to `IvBolus` as a neutral placeholder;
+    /// `ExtravascularDose`/`InfusionStart`/`InfusionStop` events route to whichever depot(s)
+    /// declare a matching `dosing` mode, split by `dose_fraction` when more than one is eligible.
+    ///
+    /// Multi-compartment transit absorption (Savic-style continuous-shape or fixed-N Erlang) is
+    /// **not** representable here even by chaining depots — it isn't a compartment-graph
+    /// extension at all, it's a different closed form (the regularized incomplete gamma function
+    /// with a continuous shape parameter) with its own multi-dose-history handling; see issue #32
+    /// follow-ups.
     MammillaryLinear {
         id: SemanticId,
         administration: AdministrationRoute,
         central_clearance: SemanticId,
         central_volume: SemanticId,
-        absorption_rate: Option<SemanticId>,
         peripherals: Vec<PeripheralCompartment>,
+        depots: Vec<DepotCompartment>,
     },
 }
 
@@ -362,16 +413,24 @@ pub struct CompiledPeripheralCompartment {
     pub volume: SemanticId,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledDepotCompartment {
+    pub rate_constant: SemanticId,
+    pub dosing: DepotDosing,
+    pub dose_fraction: Option<SemanticId>,
+}
+
 /// The compiled form of `StructuralComponent::MammillaryLinear`. `peripherals.len()` is always
-/// 1-3, enforced by `compile()` — see that variant's doc comment for why.
+/// 0-3, enforced by `compile()`; `depots.len()` is unbounded — see that variant's doc comment for
+/// why depots aren't subject to the same Abel-Ruffini bound.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompiledMammillaryLinear {
     pub id: SemanticId,
     pub administration: AdministrationRoute,
     pub central_clearance: SemanticId,
     pub central_volume: SemanticId,
-    pub absorption_rate: Option<SemanticId>,
     pub peripherals: Vec<CompiledPeripheralCompartment>,
+    pub depots: Vec<CompiledDepotCompartment>,
 }
 
 /// The compiled component kernel: exactly one structural-component kind, resolved from the
@@ -1206,8 +1265,8 @@ impl ExecutableModelPlan {
             .any(|value| !value.is_finite() || *value <= 0.0)
         {
             return Err(MantraError::Numerical(
-                "mammillary_linear individual clearances, volumes, and absorption rate must be \
-positive and finite"
+                "mammillary_linear individual clearances, volumes, depot rate constants, and \
+dose fractions must be positive and finite"
                     .into(),
             ));
         }
@@ -1298,8 +1357,8 @@ positive and finite"
             .any(|value| !value.value.is_finite() || value.value <= 0.0)
         {
             return Err(MantraError::Numerical(
-                "mammillary_linear individual clearances, volumes, and absorption rate must be \
-positive and finite"
+                "mammillary_linear individual clearances, volumes, depot rate constants, and \
+dose fractions must be positive and finite"
                     .into(),
             ));
         }
@@ -1386,8 +1445,8 @@ positive and finite"
             .any(|value| !value.value.is_finite() || value.value <= 0.0)
         {
             return Err(MantraError::Numerical(
-                "mammillary_linear individual clearances, volumes, and absorption rate must be \
-positive and finite"
+                "mammillary_linear individual clearances, volumes, depot rate constants, and \
+dose fractions must be positive and finite"
                     .into(),
             ));
         }
@@ -1490,8 +1549,8 @@ positive and finite"
             .any(|value| !value.value.is_finite() || value.value <= 0.0)
         {
             return Err(MantraError::Numerical(
-                "mammillary_linear individual clearances, volumes, and absorption rate must be \
-positive and finite"
+                "mammillary_linear individual clearances, volumes, depot rate constants, and \
+dose fractions must be positive and finite"
                     .into(),
             ));
         }
@@ -1581,8 +1640,8 @@ positive and finite"
             .any(|value| !value.value.is_finite() || value.value <= 0.0)
         {
             return Err(MantraError::Numerical(
-                "mammillary_linear individual clearances, volumes, and absorption rate must be \
-positive and finite"
+                "mammillary_linear individual clearances, volumes, depot rate constants, and \
+dose fractions must be positive and finite"
                     .into(),
             ));
         }
@@ -1641,8 +1700,10 @@ joint_second_order_mammillary_values/joint_higher_order_mammillary_values family
 
     /// The semantic ids of a `mammillary_linear` kernel's individual parameters, in the fixed
     /// order every `*_mammillary_values` method returns values in: central clearance, central
-    /// volume, then each peripheral's clearance and volume in declaration order, then the
-    /// absorption rate if the component uses extravascular (first-order) absorption.
+    /// volume, then each peripheral's clearance and volume in declaration order, then each
+    /// depot's rate constant followed by its dose fraction (only if declared) in declaration
+    /// order — see `mantra_engine::mammillary::unpack`, which splits this same flat order back
+    /// apart using `kernel.depots`' `dose_fraction: Option<_>` shape as the guide.
     fn mammillary_component_ids(kernel: &CompiledMammillaryLinear) -> Vec<SemanticId> {
         let mut ids = vec![
             kernel.central_clearance.clone(),
@@ -1652,8 +1713,11 @@ joint_second_order_mammillary_values/joint_higher_order_mammillary_values family
             ids.push(peripheral.clearance.clone());
             ids.push(peripheral.volume.clone());
         }
-        if let Some(absorption_rate) = &kernel.absorption_rate {
-            ids.push(absorption_rate.clone());
+        for depot in &kernel.depots {
+            ids.push(depot.rate_constant.clone());
+            if let Some(dose_fraction) = &depot.dose_fraction {
+                ids.push(dose_fraction.clone());
+            }
         }
         ids
     }
@@ -2901,15 +2965,14 @@ impl ScientificModel {
                 administration,
                 central_clearance,
                 central_volume,
-                absorption_rate,
                 peripherals,
+                depots,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
-                if peripherals.is_empty() {
+                if peripherals.is_empty() && depots.is_empty() {
                     return Err(MantraError::Validation(
-                        "mammillary_linear component must declare at least one peripheral \
-compartment; a model with zero peripheral compartments should use one_compartment_linear \
-instead"
+                        "mammillary_linear component must declare at least one peripheral or \
+depot compartment; a model with neither should use one_compartment_linear instead"
                             .into(),
                     ));
                 }
@@ -2918,18 +2981,35 @@ instead"
                         "mammillary_linear supports at most 3 peripheral compartments (the \
 central+peripheral rate matrix's characteristic polynomial has degree 1 + peripherals, and \
 degree > 4 has no general closed-form root solution by the Abel-Ruffini theorem); {} peripheral \
-compartments were declared. Use generic_ode instead, which solves this structure numerically.",
+compartments were declared. Depot compartments are not subject to this bound — see \
+`StructuralComponent::MammillaryLinear`'s doc comment — so this checks peripherals alone. Use \
+generic_ode instead, which solves this structure numerically.",
                         peripherals.len()
                     )));
                 }
-                for parameter in [
-                    Some(central_clearance),
-                    Some(central_volume),
-                    absorption_rate.as_ref(),
-                ]
-                .into_iter()
-                .flatten()
-                .chain(peripherals.iter().flat_map(|p| [&p.clearance, &p.volume]))
+                if *administration == AdministrationRoute::ExtravascularFirstOrder {
+                    return Err(MantraError::Validation(
+                        "mammillary_linear does not use extravascular_first_order administration; \
+declare a depot compartment (dosing: bolus) instead"
+                            .into(),
+                    ));
+                }
+                if !depots.is_empty() && *administration != AdministrationRoute::IvBolus {
+                    return Err(MantraError::Validation(
+                        "mammillary_linear administration must be iv_bolus when depots are \
+declared (a neutral placeholder — central cannot be dosed directly in the same model as a \
+depot; combining central-direct and depot dosing is unsupported)"
+                            .into(),
+                    ));
+                }
+                for parameter in [central_clearance, central_volume]
+                    .into_iter()
+                    .chain(peripherals.iter().flat_map(|p| [&p.clearance, &p.volume]))
+                    .chain(depots.iter().flat_map(|d| {
+                        [Some(&d.rate_constant), d.dose_fraction.as_ref()]
+                            .into_iter()
+                            .flatten()
+                    }))
                 {
                     if !definitions.contains_key(parameter) {
                         return Err(MantraError::Validation(format!(
@@ -2938,30 +3018,37 @@ compartments were declared. Use generic_ode instead, which solves this structure
                         )));
                     }
                 }
-                match (administration, absorption_rate) {
-                    (AdministrationRoute::ExtravascularFirstOrder, None) => {
-                        return Err(MantraError::Validation(
-                            "extravascular component requires an absorption-rate expression".into(),
-                        ))
+                for dosing_mode in [DepotDosing::Bolus, DepotDosing::ZeroOrder] {
+                    let eligible: Vec<&DepotCompartment> = depots
+                        .iter()
+                        .filter(|d| d.dosing == dosing_mode || d.dosing == DepotDosing::Both)
+                        .collect();
+                    if eligible.len() > 1 && eligible.iter().any(|d| d.dose_fraction.is_none()) {
+                        return Err(MantraError::Validation(format!(
+                            "{} depots are eligible for the same administered-dose event kind; \
+each needs an explicit dose_fraction to split the dose between them",
+                            eligible.len()
+                        )));
                     }
-                    (AdministrationRoute::IvBolus | AdministrationRoute::Infusion, Some(_)) => {
-                        return Err(MantraError::Validation(
-                            "non-extravascular component cannot declare an absorption rate".into(),
-                        ))
-                    }
-                    _ => {}
                 }
                 CompiledComponent::MammillaryLinear(CompiledMammillaryLinear {
                     id: id.clone(),
                     administration: *administration,
                     central_clearance: central_clearance.clone(),
                     central_volume: central_volume.clone(),
-                    absorption_rate: absorption_rate.clone(),
                     peripherals: peripherals
                         .iter()
                         .map(|p| CompiledPeripheralCompartment {
                             clearance: p.clearance.clone(),
                             volume: p.volume.clone(),
+                        })
+                        .collect(),
+                    depots: depots
+                        .iter()
+                        .map(|d| CompiledDepotCompartment {
+                            rate_constant: d.rate_constant.clone(),
+                            dosing: d.dosing,
+                            dose_fraction: d.dose_fraction.clone(),
                         })
                         .collect(),
                 })
@@ -4711,8 +4798,8 @@ mod tests {
                         "administration": "iv_bolus",
                         "central_clearance": "CL_i",
                         "central_volume": "V_i",
-                        "absorption_rate": null,
-                        "peripherals": peripherals
+                        "peripherals": peripherals,
+                        "depots": []
                     }
                 ],
                 "endpoints": [

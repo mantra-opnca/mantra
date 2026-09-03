@@ -26,10 +26,10 @@
         "administration": "iv_bolus",
         "central_clearance": "CL_i",
         "central_volume": "V_i",
-        "absorption_rate": null,
         "peripherals": [
           {"clearance": "Q1_i", "volume": "V2_i"}
-        ]
+        ],
+        "depots": []
       }
     ],
     "endpoints": [

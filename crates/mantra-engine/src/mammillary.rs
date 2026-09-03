@@ -1,25 +1,56 @@
 //! Closed-form event-propagation kernel for `StructuralComponent::MammillaryLinear` (issue #32):
-//! a central compartment plus 1-3 peripheral compartments connected only to the central
-//! compartment, generic over `DualNumber` exactly like `propagate`/`simulate_subject_forward` in
-//! `lib.rs` — one propagation kernel instantiated at every sensitivity order, never
-//! hand-differentiated per order.
+//! a central compartment, 0-3 distributional peripheral compartments connected only to central
+//! (reversible exchange), and any number of depot (absorption) compartments each connected only
+//! to central by a *one-directional* edge — no depot-to-depot chaining (that would be transit
+//! absorption, which is a different closed form entirely, not a compartment-graph extension; see
+//! "Capability boundary"). Generic over `DualNumber` exactly like `propagate`/
+//! `simulate_subject_forward` in `lib.rs` — one propagation kernel instantiated at every
+//! sensitivity order, never hand-differentiated per order.
 //!
 //! # Math
 //!
-//! Between events, the central+peripheral amounts `x = [central, peripheral_1, ..., peripheral_n]`
-//! evolve as `dx/dt = A x` (homogeneous decay) plus a constant "infusion" forcing term into
-//! `x[0]` and/or an exponentially-decaying "gut" (first-order extravascular absorption) forcing term into
-//! `x[0]`, where `A` is the sparse mammillary rate matrix built from the central clearance/volume
-//! and each peripheral's inter-compartmental clearance/volume:
+//! Between events, the central+peripheral amounts `x = [central, peripheral_1..n]` evolve as
+//! `dx/dt = A x` (homogeneous decay/transfer) plus central's own directly-dosed constant infusion
+//! forcing, exactly as in the predecessor of this module (see git history for the derivation) —
+//! `A` unaffected by depots:
 //!
 //! ```text
 //! A[0][0] = -(k10 + sum_i k1i),  A[0][i] = ki1,  A[i][0] = k1i,  A[i][i] = -ki1
 //! ```
 //!
-//! `A` is a compartmental matrix with strictly negative real eigenvalues (a `MammillaryLinear`
-//! component with N peripherals is similar, via `D = diag(1, sqrt(V0/V1), ...)`, to a symmetric
-//! matrix, since `k1i * V0 = ki1 * Vi` — the shared inter-compartmental clearance — so its
-//! eigenvalues are real; central clearance `k10 > 0` makes them strictly negative). This module:
+//! Each depot's own amount is tracked *outside* `x` and evolves independently, `d(depot)/dt =
+//! -rate*depot + forcing`, receiving its own instantaneous (bolus) and/or constant-rate
+//! (zero-order) dosing and decaying at its own first-order `rate` into central — this is
+//! deliberately **not** folded into the same matrix `A` the way a peripheral is. A depot's edge
+//! into central is one-directional (unlike a peripheral's reversible exchange), so the augmented
+//! `[central+peripherals; depot_1; depot_2; ...]` system is block-triangular in that ordering:
+//! its true spectrum is exactly the central+peripheral block's eigenvalues (solved below, bounded
+//! by the Abel-Ruffini degree-4 ceiling) *union* each depot's own `-rate` (trivially an eigenvalue
+//! already — no root-finding needed, and no contribution to that ceiling). Multiple depots are
+//! therefore unbounded in count, not subject to the peripheral-count restriction; see
+//! `StructuralComponent::MammillaryLinear`'s doc comment. This is the direct multi-depot
+//! generalization of the single-first-order-absorption predecessor of this module, which
+//! special-cased one decoupled `gut` scalar the same way.
+//!
+//! Each depot's contribution to central over a segment is two convolutions of its own decay
+//! against each central eigenmode `exp(lambda*t)`, both expressed via the shared
+//! `segment_convolution(lambda, mu, dt, exp_lambda_dt) = (exp(lambda*dt)-exp(-mu*dt))/(lambda+mu)`
+//! helper (already used for central's own infusion forcing, `mu = 0`):
+//!
+//! - The depot's *initial amount* decaying at `mu = rate` contributes
+//!   `rate * depot(0) * segment_convolution(lambda, rate, dt, exp_lambda_dt)` — algebraically
+//!   identical to the predecessor's `gut_term`.
+//! - The depot's *constant forcing* `F` (zero-order dosing) ramping the depot toward `F/rate`
+//!   contributes `F * (segment_convolution(lambda, 0, dt, exp_lambda_dt) -
+//!   segment_convolution(lambda, rate, dt, exp_lambda_dt))` — derived by direct integration of
+//!   `depot(s) = depot(0)*exp(-rate*s) + (F/rate)*(1-exp(-rate*s))` against `exp(lambda*(dt-s))`;
+//!   reuses the same two convolution evaluations already needed for the first term, no new
+//!   special function.
+//!
+//! `A` is a compartmental matrix with strictly negative real eigenvalues (the central+peripheral
+//! block is similar, via `D = diag(1, sqrt(V0/V1), ...)`, to a symmetric matrix, since `k1i * V0 =
+//! ki1 * Vi` — the shared inter-compartmental clearance — so its eigenvalues are real; central
+//! clearance `k10 > 0` makes them strictly negative). This module:
 //!
 //! 1. Builds `A`'s characteristic polynomial coefficients via the dimension-generic
 //!    Faddeev-LeVerrier recursion (`faddeev_leverrier_coefficients`) — no degree-specific code.
@@ -32,16 +63,15 @@
 //! 3. Propagates state via Sylvester's (Lagrange-interpolation) matrix-function formula
 //!    `exp(At) = sum_i exp(lambda_i t) * L_i`, `L_i = prod_{j!=i} (A - lambda_j I) / (lambda_i -
 //!    lambda_j)` — dimension-generic again, so only step 2 branches on peripheral count.
-//! 4. Superposes the infusion/gut forcing terms via variation-of-parameters against the same
-//!    spectral decomposition, using the numerically stable `one_minus_exp_neg_over` helper from
-//!    `lib.rs` (shared, not duplicated) for the removable `lambda_i -> 0` / `lambda_i + ka -> 0`
-//!    singularities — the direct multi-eigenvalue generalization of `propagate`'s existing
-//!    `Ka ~= k` stable branch.
+//! 4. Superposes central's own infusion forcing and every depot's two convolution terms via
+//!    variation-of-parameters against the same central+peripheral spectral decomposition, using
+//!    the numerically stable `one_minus_exp_neg_over` helper from `lib.rs` (shared, not
+//!    duplicated) for the removable `lambda_i -> 0` / `lambda_i + rate -> 0` singularities.
 //!
 //! All four steps were verified numerically against `scipy.linalg.expm` and `numpy.roots` (random
 //! mammillary matrices, 1-3 peripherals, both forcing terms) before this file was written; see the
 //! independent `mantra-reference::ode::expm`-based oracle in `validation/mammillary/` for the
-//! checked-in, ongoing version of that check.
+//! checked-in, ongoing version of that check, extended to depot topologies alongside it.
 //!
 //! # Capability boundary
 //!
@@ -50,12 +80,23 @@
 //! and the root-max selection in `quartic_roots`'s resolvent step uses `DualNumber::max`, which is
 //! only mildly non-smooth exactly at a crossover. This module accepts that gap rather than adding
 //! confluent/generalized-eigenvector machinery; `validation/mammillary/README.md` documents it and
-//! the checked-in fixtures use well-separated rate constants so it is never exercised there.
+//! the checked-in fixtures use well-separated rate constants so it is never exercised there. The
+//! same removable-singularity gap applies to a depot `rate` that happens to exactly equal `-lambda`
+//! for some central eigenvalue (handled by `segment_convolution`'s own near-zero branch) or to
+//! equal another depot's `rate` (harmless — depots don't interact with each other at all, each is
+//! an independent 1-D system). Simultaneous central-direct and depot dosing (e.g. an IV loading
+//! dose alongside an oral maintenance regimen) is out of scope — `compile()` rejects it; see
+//! `StructuralComponent::MammillaryLinear`'s doc comment. Transit absorption (Savic-style
+//! continuous-shape or fixed-N Erlang) is out of scope entirely and deliberately unreachable from
+//! this module: it is not a compartment-graph extension (a depot decaying into another depot would
+//! only reproduce the fixed-integer-N case, and even that isn't exposed here — see issue #32
+//! follow-ups) — it needs the regularized incomplete gamma function and its own multi-dose-history
+//! handling, a materially different closed form.
 
 use crate::{one_minus_exp_neg_over, Prediction, PredictionRecordState};
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
-    AdministrationRoute, CompiledComponent, CompiledMammillaryLinear, DualNumber,
+    AdministrationRoute, CompiledComponent, CompiledMammillaryLinear, DepotDosing, DualNumber,
     ExecutableModelPlan,
 };
 use mantra_types::{MantraError, Result};
@@ -351,22 +392,38 @@ fn segment_convolution<T: DualNumber>(lambda: &T, mu: &T, dt: f64, exp_lambda_dt
     }
 }
 
+/// One depot's engine-side individual values: the first-order rate constant into central, plus
+/// the metadata (`dosing`, `dose_fraction`) `simulate_subject_forward` needs to route dosing
+/// events. `unpack` builds this from `CompiledDepotCompartment` plus the flat individual-value
+/// order `ExecutableModelPlan::mammillary_component_ids` defines.
+pub(crate) struct DepotSpec<T: DualNumber> {
+    rate_constant: T,
+    dosing: DepotDosing,
+    dose_fraction: Option<T>,
+}
+
 struct MammillaryState<T: DualNumber> {
-    gut: T,
-    /// `[central, peripheral_1, ..., peripheral_n]`.
+    /// `[central, peripheral_1..n]` only — depots are tracked separately below; see the module
+    /// doc comment for why folding them into this matrix would needlessly cost peripheral-count
+    /// budget for a one-directional edge that doesn't need root-finding at all.
     compartments: Vec<T>,
+    /// Central's own directly-dosed constant forcing rate (IV infusion only).
     infusion_rate: T,
+    /// Each depot's own amount and active constant forcing rate (zero-order dosing), in
+    /// declaration order — parallel to the `depots: &[DepotSpec<T>]` argument `propagate` and
+    /// `simulate_subject_forward` are called with.
+    depot_amounts: Vec<T>,
+    depot_forcing_rate: Vec<T>,
     time: f64,
 }
 
-#[allow(clippy::too_many_arguments)]
 fn propagate<T: DualNumber>(
     state: &mut MammillaryState<T>,
     target: f64,
     central_clearance: &T,
     central_volume: &T,
     peripherals: &[(T, T)],
-    ka: Option<&T>,
+    depots: &[DepotSpec<T>],
 ) -> Result<()> {
     let dt = target - state.time;
     if dt < 0.0 {
@@ -404,6 +461,7 @@ fn propagate<T: DualNumber>(
     let mut new_state = vec![zero.clone(); size];
     for (lambda, projector) in eigenvalues.iter().zip(projectors.iter()) {
         let exp_lambda_dt = lambda.scale(dt).exp();
+        let infusion_convolution = segment_convolution(lambda, &zero, dt, &exp_lambda_dt);
         for (k, row) in projector.iter().enumerate() {
             let mut homogeneous = zero.clone();
             for (j, entry) in row.iter().enumerate() {
@@ -411,41 +469,54 @@ fn propagate<T: DualNumber>(
             }
             new_state[k] = new_state[k].add(&homogeneous.multiply(&exp_lambda_dt));
 
-            let infusion_convolution = segment_convolution(lambda, &zero, dt, &exp_lambda_dt);
             let infusion_term = row[0]
                 .multiply(&state.infusion_rate)
                 .multiply(&infusion_convolution);
             new_state[k] = new_state[k].add(&infusion_term);
 
-            if let Some(ka) = ka {
-                let gut_convolution = segment_convolution(lambda, ka, dt, &exp_lambda_dt);
-                let gut_term = row[0]
-                    .multiply(ka)
-                    .multiply(&state.gut)
-                    .multiply(&gut_convolution);
-                new_state[k] = new_state[k].add(&gut_term);
+            for (i, depot) in depots.iter().enumerate() {
+                let depot_convolution =
+                    segment_convolution(lambda, &depot.rate_constant, dt, &exp_lambda_dt);
+                let bolus_term = row[0]
+                    .multiply(&depot.rate_constant)
+                    .multiply(&state.depot_amounts[i])
+                    .multiply(&depot_convolution);
+                new_state[k] = new_state[k].add(&bolus_term);
+
+                let forcing_diff = infusion_convolution.subtract(&depot_convolution);
+                let forcing_term = row[0]
+                    .multiply(&state.depot_forcing_rate[i])
+                    .multiply(&forcing_diff);
+                new_state[k] = new_state[k].add(&forcing_term);
             }
         }
     }
     state.compartments = new_state;
-    if let Some(ka) = ka {
-        state.gut = state.gut.multiply(&ka.scale(-dt).exp());
+
+    // Each depot's own amount evolves independently of everything above (a 1-D system: bolus
+    // decays at `rate`, constant forcing `F` ramps it toward `F/rate`).
+    for (i, depot) in depots.iter().enumerate() {
+        let decay = depot.rate_constant.scale(-dt).exp();
+        let steady_state = state.depot_forcing_rate[i]
+            .multiply(&one_minus_exp_neg_over(&depot.rate_constant.scale(dt)))
+            .scale(dt);
+        state.depot_amounts[i] = state.depot_amounts[i].multiply(&decay).add(&steady_state);
     }
     state.time = target;
     Ok(())
 }
 
 /// The `mammillary_linear` analogue of `crate::simulate_subject_forward`: the same event-loop
-/// shape (bolus/extravascular dosing into central/gut, infusion accumulation, four observation-like event
-/// kinds all reading `central / central_volume`), generic over `T: DualNumber` so every
-/// sensitivity order reuses this one function.
+/// shape (bolus/extravascular dosing into central or a depot, infusion accumulation, five
+/// observation-like event kinds all reading `central / central_volume`), generic over
+/// `T: DualNumber` so every sensitivity order reuses this one function.
 pub(crate) fn simulate_subject_forward<T: DualNumber>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     central_clearance: T,
     central_volume: T,
     peripherals: Vec<(T, T)>,
-    ka: Option<T>,
+    depots: Vec<DepotSpec<T>>,
 ) -> Result<Vec<(Prediction, T)>> {
     let administration = match &model.kernel {
         CompiledComponent::MammillaryLinear(kernel) => kernel.administration,
@@ -459,11 +530,35 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     let dimension = central_clearance.dimension();
     let size = peripherals.len() + 1;
     let mut state = MammillaryState {
-        gut: T::constant(0.0, dimension),
         compartments: vec![T::constant(0.0, dimension); size],
         infusion_rate: T::constant(0.0, dimension),
+        depot_amounts: vec![T::constant(0.0, dimension); depots.len()],
+        depot_forcing_rate: vec![T::constant(0.0, dimension); depots.len()],
         time: 0.0,
     };
+    // Depots eligible for an instantaneous (`ExtravascularDose`) dose, and depots eligible for a
+    // constant-rate (`InfusionStart`/`InfusionStop`) dose, each as `(depot index, fraction of the
+    // event's amount/rate)` — a lone eligible target with no declared `dose_fraction` implicitly
+    // takes the whole event (`compile()` requires an explicit fraction whenever more than one
+    // target is eligible for the same event kind). Central is its own zero-order target when
+    // `administration == Infusion` and there are no depots (`compile()` forbids central-direct
+    // and depot dosing together, so `central_is_zero_order_target` and a nonempty
+    // `zero_order_depot_targets` never coexist).
+    let one = T::constant(1.0, dimension);
+    let bolus_depot_targets: Vec<(usize, T)> = depots
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| matches!(d.dosing, DepotDosing::Bolus | DepotDosing::Both))
+        .map(|(i, d)| (i, d.dose_fraction.clone().unwrap_or_else(|| one.clone())))
+        .collect();
+    let zero_order_depot_targets: Vec<(usize, T)> = depots
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| matches!(d.dosing, DepotDosing::ZeroOrder | DepotDosing::Both))
+        .map(|(i, d)| (i, d.dose_fraction.clone().unwrap_or_else(|| one.clone())))
+        .collect();
+    let central_is_zero_order_target =
+        depots.is_empty() && administration == AdministrationRoute::Infusion;
     let mut predictions = Vec::new();
     for record in &subject.events {
         propagate(
@@ -472,41 +567,79 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
             &central_clearance,
             &central_volume,
             &peripherals,
-            ka.as_ref(),
+            &depots,
         )?;
         match record.event {
             EventKind::BolusDose { amount } => {
-                if administration == AdministrationRoute::ExtravascularFirstOrder {
+                if !depots.is_empty() {
                     return Err(MantraError::Validation(
-                        "bolus event used with extravascular model".into(),
+                        "bolus event used with a model that declares depot compartments; use \
+extravascular_dose instead"
+                            .into(),
+                    ));
+                }
+                if administration != AdministrationRoute::IvBolus {
+                    return Err(MantraError::Validation(
+                        "bolus event used with non-bolus model".into(),
                     ));
                 }
                 state.compartments[0] = state.compartments[0].add(&T::constant(amount, dimension));
             }
             EventKind::ExtravascularDose { amount } => {
-                if administration != AdministrationRoute::ExtravascularFirstOrder {
+                if bolus_depot_targets.is_empty() {
                     return Err(MantraError::Validation(
-                        "extravascular event used with non-extravascular model".into(),
+                        "extravascular event used with a model that has no bolus-dosed depot"
+                            .into(),
                     ));
                 }
-                state.gut = state.gut.add(&T::constant(amount, dimension));
+                for (index, fraction) in &bolus_depot_targets {
+                    state.depot_amounts[*index] = state.depot_amounts[*index]
+                        .add(&T::constant(amount, dimension).multiply(fraction));
+                }
             }
             EventKind::InfusionStart { rate } => {
-                if administration != AdministrationRoute::Infusion {
+                if central_is_zero_order_target {
+                    state.infusion_rate = state.infusion_rate.add(&T::constant(rate, dimension));
+                } else if !zero_order_depot_targets.is_empty() {
+                    for (index, fraction) in &zero_order_depot_targets {
+                        state.depot_forcing_rate[*index] = state.depot_forcing_rate[*index]
+                            .add(&T::constant(rate, dimension).multiply(fraction));
+                    }
+                } else {
                     return Err(MantraError::Validation(
-                        "infusion event used with non-infusion model".into(),
+                        "infusion event used with a model that has no zero-order-dosed target"
+                            .into(),
                     ));
                 }
-                state.infusion_rate = state.infusion_rate.add(&T::constant(rate, dimension));
             }
             EventKind::InfusionStop { rate } => {
-                if state.infusion_rate.value() + 1e-12 < rate {
+                if central_is_zero_order_target {
+                    if state.infusion_rate.value() + 1e-12 < rate {
+                        return Err(MantraError::Validation(
+                            "infusion stop exceeds active rate".into(),
+                        ));
+                    }
+                    state.infusion_rate =
+                        T::constant((state.infusion_rate.value() - rate).max(0.0), dimension);
+                } else if !zero_order_depot_targets.is_empty() {
+                    for (index, fraction) in &zero_order_depot_targets {
+                        let stop_rate = rate * fraction.value();
+                        if state.depot_forcing_rate[*index].value() + 1e-12 < stop_rate {
+                            return Err(MantraError::Validation(
+                                "infusion stop exceeds active rate".into(),
+                            ));
+                        }
+                        state.depot_forcing_rate[*index] = T::constant(
+                            (state.depot_forcing_rate[*index].value() - stop_rate).max(0.0),
+                            dimension,
+                        );
+                    }
+                } else {
                     return Err(MantraError::Validation(
-                        "infusion stop exceeds active rate".into(),
+                        "infusion event used with a model that has no zero-order-dosed target"
+                            .into(),
                     ));
                 }
-                state.infusion_rate =
-                    T::constant((state.infusion_rate.value() - rate).max(0.0), dimension);
             }
             EventKind::Observation { value } => {
                 let ratio = state.compartments[0].divide(&central_volume);
@@ -579,16 +712,31 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
 
 /// Splits a `*_mammillary_values`-family result (see `ExecutableModelPlan::mammillary_values`'s
 /// doc comment for the fixed field order) into `(central_clearance, central_volume, peripherals,
-/// absorption_rate)`.
-pub(crate) fn unpack<T>(
+/// depots)`. Depot values are last in that flat order (each depot contributing its rate constant
+/// then, only if declared, its dose fraction), so they're popped off the back in reverse
+/// declaration order and the resulting list reversed back into place.
+#[allow(clippy::type_complexity)]
+pub(crate) fn unpack<T: DualNumber>(
     mut values: Vec<T>,
     kernel: &CompiledMammillaryLinear,
-) -> (T, T, Vec<(T, T)>, Option<T>) {
-    let ka = if kernel.absorption_rate.is_some() {
-        values.pop()
-    } else {
-        None
-    };
+) -> (T, T, Vec<(T, T)>, Vec<DepotSpec<T>>) {
+    let mut depots = Vec::with_capacity(kernel.depots.len());
+    for depot_kernel in kernel.depots.iter().rev() {
+        let dose_fraction = if depot_kernel.dose_fraction.is_some() {
+            values.pop()
+        } else {
+            None
+        };
+        let rate_constant = values
+            .pop()
+            .expect("mammillary_component_ids/unpack order mismatch");
+        depots.push(DepotSpec {
+            rate_constant,
+            dosing: depot_kernel.dosing,
+            dose_fraction,
+        });
+    }
+    depots.reverse();
     let central_volume = values.remove(1);
     let central_clearance = values.remove(0);
     let mut peripherals = Vec::with_capacity(kernel.peripherals.len());
@@ -596,7 +744,7 @@ pub(crate) fn unpack<T>(
     while let (Some(clearance), Some(volume)) = (rest.next(), rest.next()) {
         peripherals.push((clearance, volume));
     }
-    (central_clearance, central_volume, peripherals, ka)
+    (central_clearance, central_volume, peripherals, depots)
 }
 
 #[cfg(test)]
@@ -685,9 +833,10 @@ mod tests {
     #[test]
     fn propagate_two_compartment_bolus_matches_independent_expm_oracle() {
         let mut state = MammillaryState {
-            gut: value(0.0),
             compartments: vec![value(100.0), value(0.0)],
             infusion_rate: value(0.0),
+            depot_amounts: vec![],
+            depot_forcing_rate: vec![],
             time: 0.0,
         };
         let central_clearance = value(1.0);
@@ -699,7 +848,7 @@ mod tests {
             &central_clearance,
             &central_volume,
             &peripherals,
-            None,
+            &[],
         )
         .unwrap();
         assert!((state.compartments[0].value() - 54.732_404_57).abs() < 1e-5);
@@ -709,9 +858,10 @@ mod tests {
     #[test]
     fn propagate_two_compartment_infusion_matches_independent_expm_oracle() {
         let mut state = MammillaryState {
-            gut: value(0.0),
             compartments: vec![value(0.0), value(0.0)],
             infusion_rate: value(5.0),
+            depot_amounts: vec![],
+            depot_forcing_rate: vec![],
             time: 0.0,
         };
         let central_clearance = value(1.0);
@@ -723,44 +873,92 @@ mod tests {
             &central_clearance,
             &central_volume,
             &peripherals,
-            None,
+            &[],
         )
         .unwrap();
         assert!((state.compartments[0].value() - 10.787_429_13).abs() < 1e-5);
         assert!((state.compartments[1].value() - 2.432_122_42).abs() < 1e-5);
     }
 
+    /// A depot decaying first-order into central, tracked off the shared central+peripheral
+    /// matrix (see module doc comment), should reproduce the same golden central/peripheral
+    /// values the predecessor of this module computed via a hand-special-cased decoupled `gut`
+    /// scalar with its own `exp(-Ka*dt)` decay — this is the *same* system, generalized to any
+    /// number of depots without folding them into the root-solved matrix.
     #[test]
-    fn propagate_two_compartment_extravascular_matches_independent_expm_oracle() {
+    fn propagate_two_compartment_extravascular_depot_matches_independent_expm_oracle() {
         let mut state = MammillaryState {
-            gut: value(100.0),
             compartments: vec![value(0.0), value(0.0)],
             infusion_rate: value(0.0),
+            depot_amounts: vec![value(100.0)],
+            depot_forcing_rate: vec![value(0.0)],
             time: 0.0,
         };
         let central_clearance = value(1.0);
         let central_volume = value(10.0);
         let peripherals = vec![(value(2.0), value(5.0))];
-        let ka = value(0.8);
+        let depots = vec![DepotSpec {
+            rate_constant: value(0.8),
+            dosing: DepotDosing::Bolus,
+            dose_fraction: None,
+        }];
         propagate(
             &mut state,
             3.0,
             &central_clearance,
             &central_volume,
             &peripherals,
-            Some(&ka),
+            &depots,
         )
         .unwrap();
         assert!((state.compartments[0].value() - 58.580_992_19).abs() < 1e-5);
         assert!((state.compartments[1].value() - 18.094_978_25).abs() < 1e-5);
+        let expected_depot = 100.0 * (-0.8_f64 * 3.0).exp();
+        assert!((state.depot_amounts[0].value() - expected_depot).abs() < 1e-6);
+    }
+
+    /// The zero-order (constant-forcing) depot term is new math this module's predecessor never
+    /// had (the old `gut` scalar was bolus-only) — cross-checked here against the closed form
+    /// derived by direct integration in the module doc comment,
+    /// `Central(t) = F*[(1-exp(-k10*t))/k10 - (exp(-k10*t)-exp(-rate*t))/(rate-k10)]` and
+    /// `Depot(t) = (F/rate)*(1-exp(-rate*t))`, for a plain one-compartment central (no
+    /// peripherals) with `k10=1.0`, `rate=0.8`, `F=5.0`, computed independently in Python.
+    #[test]
+    fn propagate_one_compartment_zero_order_depot_matches_hand_derived_closed_form() {
+        let mut state = MammillaryState {
+            compartments: vec![value(0.0)],
+            infusion_rate: value(0.0),
+            depot_amounts: vec![value(0.0)],
+            depot_forcing_rate: vec![value(5.0)],
+            time: 0.0,
+        };
+        let central_clearance = value(1.0);
+        let central_volume = value(1.0);
+        let depots = vec![DepotSpec {
+            rate_constant: value(0.8),
+            dosing: DepotDosing::ZeroOrder,
+            dose_fraction: None,
+        }];
+        propagate(
+            &mut state,
+            3.0,
+            &central_clearance,
+            &central_volume,
+            &[],
+            &depots,
+        )
+        .unwrap();
+        assert!((state.compartments[0].value() - 3.727_792_535_121_967).abs() < 1e-9);
+        assert!((state.depot_amounts[0].value() - 5.683_012_791_941_172).abs() < 1e-9);
     }
 
     #[test]
     fn propagate_three_compartment_bolus_matches_independent_expm_oracle() {
         let mut state = MammillaryState {
-            gut: value(0.0),
             compartments: vec![value(50.0), value(0.0), value(0.0)],
             infusion_rate: value(0.0),
+            depot_amounts: vec![],
+            depot_forcing_rate: vec![],
             time: 0.0,
         };
         let central_clearance = value(2.0);
@@ -772,7 +970,7 @@ mod tests {
             &central_clearance,
             &central_volume,
             &peripherals,
-            None,
+            &[],
         )
         .unwrap();
         let expected = [24.724_565_09, 9.412_950_93, 6.541_351_8];
@@ -788,9 +986,10 @@ mod tests {
     #[test]
     fn propagate_four_compartment_bolus_matches_independent_expm_oracle() {
         let mut state = MammillaryState {
-            gut: value(0.0),
             compartments: vec![value(80.0), value(0.0), value(0.0), value(0.0)],
             infusion_rate: value(0.0),
+            depot_amounts: vec![],
+            depot_forcing_rate: vec![],
             time: 0.0,
         };
         let central_clearance = value(1.5);
@@ -806,7 +1005,7 @@ mod tests {
             &central_clearance,
             &central_volume,
             &peripherals,
-            None,
+            &[],
         )
         .unwrap();
         let expected = [36.704_703_49, 15.808_669_34, 12.266_041_55, 5.216_571_75];
@@ -838,13 +1037,14 @@ mod tests {
                         })
                         .collect();
                     let mut state = MammillaryState {
-                        gut: value(0.0),
                         compartments: {
                             let mut c = vec![value(100.0)];
                             c.extend(vec![value(0.0); peripheral_count]);
                             c
                         },
                         infusion_rate: value(0.0),
+                        depot_amounts: vec![],
+                        depot_forcing_rate: vec![],
                         time: 0.0,
                     };
                     let central_clearance = value(central_clearance_scale);
@@ -857,7 +1057,7 @@ mod tests {
                             &central_clearance,
                             &central_volume,
                             &peripherals,
-                            None,
+                            &[],
                         );
                         assert!(
                             result.is_ok(),

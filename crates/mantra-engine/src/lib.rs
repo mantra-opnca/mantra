@@ -203,7 +203,7 @@ pub fn simulate_subject(
         }
         CompiledComponent::MammillaryLinear(kernel) => {
             let values = model.mammillary_values(eta)?;
-            let (central_cl, central_v, peripherals, ka) = mammillary::unpack(
+            let (central_cl, central_v, peripherals, depots) = mammillary::unpack(
                 values
                     .into_iter()
                     .map(|value| ForwardValue::constant(value, 0))
@@ -216,7 +216,7 @@ pub fn simulate_subject(
                 central_cl,
                 central_v,
                 peripherals,
-                ka,
+                depots,
             )?
             .into_iter()
             .map(|(prediction, _)| prediction)
@@ -279,7 +279,7 @@ pub fn simulate_subject_with_sensitivities(
                     .collect(),
             };
             let values = model.differentiated_mammillary_values(eta)?;
-            let (central_cl, central_v, peripherals, ka) =
+            let (central_cl, central_v, peripherals, depots) =
                 mammillary::unpack(values.into_iter().map(join).collect(), kernel);
             Ok(mammillary::simulate_subject_forward(
                 model,
@@ -287,7 +287,7 @@ pub fn simulate_subject_with_sensitivities(
                 central_cl,
                 central_v,
                 peripherals,
-                ka,
+                depots,
             )?
             .into_iter()
             .map(|(prediction, value)| PredictionSensitivity {
@@ -360,7 +360,7 @@ pub fn simulate_subject_with_second_order_sensitivities(
                 hessian: value.eta_hessian,
             };
             let values = model.second_order_mammillary_values(eta)?;
-            let (central_cl, central_v, peripherals, ka) =
+            let (central_cl, central_v, peripherals, depots) =
                 mammillary::unpack(values.into_iter().map(join).collect(), kernel);
             Ok(mammillary::simulate_subject_forward(
                 model,
@@ -368,7 +368,7 @@ pub fn simulate_subject_with_second_order_sensitivities(
                 central_cl,
                 central_v,
                 peripherals,
-                ka,
+                depots,
             )?
             .into_iter()
             .map(|(prediction, value)| PredictionSecondOrderSensitivity {
@@ -448,7 +448,7 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
                 hessian: value.hessian,
             };
             let values = model.joint_second_order_mammillary_values(eta)?;
-            let (central_cl, central_v, peripherals, ka) =
+            let (central_cl, central_v, peripherals, depots) =
                 mammillary::unpack(values.into_iter().map(join).collect(), kernel);
             Ok(mammillary::simulate_subject_forward(
                 model,
@@ -456,7 +456,7 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
                 central_cl,
                 central_v,
                 peripherals,
-                ka,
+                depots,
             )?
             .into_iter()
             .map(
@@ -523,14 +523,14 @@ pub fn simulate_subject_with_joint_higher_order_sensitivities(
         }
         CompiledComponent::MammillaryLinear(kernel) => {
             let values = model.joint_higher_order_mammillary_values(eta)?;
-            let (central_cl, central_v, peripherals, ka) = mammillary::unpack(values, kernel);
+            let (central_cl, central_v, peripherals, depots) = mammillary::unpack(values, kernel);
             Ok(mammillary::simulate_subject_forward(
                 model,
                 subject,
                 central_cl,
                 central_v,
                 peripherals,
-                ka,
+                depots,
             )?
             .into_iter()
             .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })

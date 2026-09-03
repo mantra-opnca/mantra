@@ -55,6 +55,38 @@
       ],
       "type": "object"
     },
+    "DepotCompartment": {
+      "additionalProperties": false,
+      "description": "One depot compartment of a `StructuralComponent::MammillaryLinear` component's absorption\ngraph, decaying first-order into `Central` — the generalization of the single first-order\n\"gut\" absorption compartment (still expressible as one `DepotCompartment` with\n`dosing: Bolus`) to multiple parallel depots (dual/multi-depot absorption, dose split by\n`dose_fraction`). `rate_constant` is the first-order outflow rate into `Central`.\n`dose_fraction` is required whenever more than one depot is eligible for the same\nadministered-dose event kind; it is not statically checked to sum to 1 across eligible\ntargets, since these are individual-parameter expressions that may vary by subject — see\n`validation/mammillary/`. Depots never target each other (no transit chains): see\n`StructuralComponent::MammillaryLinear`'s doc comment.",
+      "properties": {
+        "dose_fraction": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dosing": {
+          "$ref": "#/$defs/DepotDosing"
+        },
+        "rate_constant": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rate_constant",
+        "dosing"
+      ],
+      "type": "object"
+    },
+    "DepotDosing": {
+      "description": "Which administered-dose event kind(s) a `DepotCompartment` accepts: an instantaneous\n(`ExtravascularDose`) input, a constant-rate (`InfusionStart`/`InfusionStop`) input, or either\nover the course of a subject's event history.",
+      "enum": [
+        "bolus",
+        "zero_order",
+        "both"
+      ],
+      "type": "string"
+    },
     "Endpoint": {
       "additionalProperties": false,
       "properties": {
@@ -1047,14 +1079,8 @@
         },
         {
           "additionalProperties": false,
-          "description": "A central compartment plus `peripherals.len()` peripheral compartments connected only to\nthe central compartment (classic mammillary PK structure) — no peripheral-peripheral\ncoupling. Solved analytically via the central+peripheral rate matrix's closed-form\neigendecomposition. `peripherals.len()` must be 1-3: the rate matrix's characteristic\npolynomial has degree `1 + peripherals.len()`, and by the Abel-Ruffini theorem only degree\n<= 4 admits a general closed-form (radical) root solution, so 4+ peripherals has no\nanalytical kernel here. Zero peripherals is `one_compartment_linear`; more than three\nperipherals is `generic_ode` (solved numerically). See `docs/model-ir.md`.",
+          "description": "A central compartment plus `peripherals.len()` distributional peripheral compartments\n(connected only to central — no peripheral-peripheral coupling, reversible exchange) and\n`depots.len()` absorption compartments (each connected only to central by a\n*one-directional* edge — depots never target each other; there is no transit-chain support\nhere, see below). `peripherals.len()` must be <= 3: the central+peripheral rate matrix's\ncharacteristic polynomial has degree `1 + peripherals.len()`, and by the Abel-Ruffini\ntheorem only degree <= 4 admits a general closed-form (radical) root solution — more than\nthat has no analytical kernel here (use `generic_ode`, solved numerically). `depots.len()`\nis **not** bounded by that theorem: because depot edges are one-directional, the augmented\ncentral+peripheral+depot rate matrix is block-triangular in that ordering, so its spectrum\nis exactly the central+peripheral block's (root-solved as above) union each depot's own\nrate constant (trivially an eigenvalue already, no root-finding needed) — solved via\nvariation-of-parameters against the central+peripheral eigendecomposition without folding\ndepots into it. See `docs/model-ir.md`.\n\n`administration` selects `Central`'s own direct dosing mode (`IvBolus` or `Infusion`) and\nis used only when `depots` is empty; `ExtravascularFirstOrder` is rejected here (that case\nis expressed as a single `DepotCompartment` with `dosing: Bolus` instead). When `depots`\nis non-empty, `administration` is ignored for dosing routing — `BolusDose` events are\nrejected (central cannot be dosed directly in the same model as a depot; combining\ncentral-direct and depot dosing is an explicit, documented capability boundary) and\n`administration` must be set to `IvBolus` as a neutral placeholder;\n`ExtravascularDose`/`InfusionStart`/`InfusionStop` events route to whichever depot(s)\ndeclare a matching `dosing` mode, split by `dose_fraction` when more than one is eligible.\n\nMulti-compartment transit absorption (Savic-style continuous-shape or fixed-N Erlang) is\n**not** representable here even by chaining depots — it isn't a compartment-graph\nextension at all, it's a different closed form (the regularized incomplete gamma function\nwith a continuous shape parameter) with its own multi-dose-history handling; see issue #32\nfollow-ups.",
           "properties": {
-            "absorption_rate": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
             "administration": {
               "$ref": "#/$defs/AdministrationRoute"
             },
@@ -1063,6 +1089,12 @@
             },
             "central_volume": {
               "type": "string"
+            },
+            "depots": {
+              "items": {
+                "$ref": "#/$defs/DepotCompartment"
+              },
+              "type": "array"
             },
             "id": {
               "type": "string"
@@ -1084,7 +1116,8 @@
             "administration",
             "central_clearance",
             "central_volume",
-            "peripherals"
+            "peripherals",
+            "depots"
           ],
           "type": "object"
         }
