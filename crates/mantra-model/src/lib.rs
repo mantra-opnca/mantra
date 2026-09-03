@@ -71,6 +71,14 @@ pub enum Expression {
     Individual {
         id: SemanticId,
     },
+    /// A generic-ODE component's own state-variable reference (see `StructuralComponent::GenericOde`).
+    /// Legal only inside that component's `derivatives` expressions, resolved against an
+    /// externally supplied state binding at each right-hand-side evaluation — a leaf reference,
+    /// like `Fixed`/`RandomEffect`, never a definition walked by the individual-parameter cycle
+    /// guard.
+    State {
+        id: SemanticId,
+    },
     Add {
         args: Vec<Expression>,
     },
@@ -186,12 +194,32 @@ pub enum StructuralComponent {
         volume: SemanticId,
         absorption_rate: Option<SemanticId>,
     },
+    /// A general (possibly nonlinear) ODE component: `derivatives[i]` is the right-hand side
+    /// expression for `d(compartments[i])/dt`, evaluated with `Expression::State` references
+    /// bound to the current state vector. No `administration` field: a bolus adds instantaneously
+    /// to `dose_compartment`'s state, an infusion adds a constant inflow term to
+    /// `dose_compartment`'s derivative for the infusion window — both handled by the engine's
+    /// event machinery, never as a builtin route. There is no builtin "oral" case; a modeler
+    /// declares a depot compartment with its own transfer-rate expression instead, which is
+    /// strictly more general. See `docs/model-ir.md` and issue #29.
+    GenericOde {
+        id: SemanticId,
+        compartments: Vec<SemanticId>,
+        derivatives: Vec<Expression>,
+        dose_compartment: SemanticId,
+    },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PredictionSource {
     CentralConcentration,
+    /// A `StructuralComponent::GenericOde` compartment's raw state value at the observation
+    /// time — no implicit unit conversion (e.g. no automatic division by a volume); a modeler
+    /// who wants concentration = amount/volume expresses that directly in the model.
+    Compartment {
+        id: SemanticId,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -287,6 +315,34 @@ pub struct CompiledOneCompartment {
     pub absorption_rate: Option<SemanticId>,
 }
 
+/// The compiled form of `StructuralComponent::GenericOde`. `derivatives[i]` is aligned 1:1 with
+/// `compartments[i]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledOdeComponent {
+    pub id: SemanticId,
+    pub compartments: Vec<SemanticId>,
+    pub derivatives: Vec<Expression>,
+    pub dose_compartment: SemanticId,
+}
+
+/// The compiled component kernel: exactly one structural-component kind, resolved from the
+/// grammar's `StructuralComponent`. Matching on this exhaustively is the intended extension point
+/// for a future component kind — see `docs/architecture.md`.
+#[derive(Debug, Clone, PartialEq)]
+pub enum CompiledComponent {
+    OneCompartmentLinear(CompiledOneCompartment),
+    GenericOde(CompiledOdeComponent),
+}
+
+impl CompiledComponent {
+    pub fn id(&self) -> &SemanticId {
+        match self {
+            Self::OneCompartmentLinear(kernel) => &kernel.id,
+            Self::GenericOde(kernel) => &kernel.id,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct IndividualValues {
     pub clearance: f64,
@@ -361,7 +417,7 @@ pub struct JointHigherOrderIndividualValues {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExecutableModelPlan {
     pub model: ScientificModel,
-    pub kernel: CompiledOneCompartment,
+    pub kernel: CompiledComponent,
     pub eta_ids: Vec<SemanticId>,
     pub omega: Vec<Vec<f64>>,
     pub residual: ResidualError,
@@ -492,6 +548,7 @@ impl ExecutableModelPlan {
                 self.eta_ids.len()
             )));
         }
+        let kernel = self.analytical_kernel()?;
         let fixed: BTreeMap<_, _> = self
             .model
             .parameters
@@ -513,7 +570,7 @@ impl ExecutableModelPlan {
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
         let clearance = evaluate_individual(
-            &self.kernel.clearance,
+            &kernel.clearance,
             &definitions,
             &fixed,
             &random,
@@ -521,15 +578,14 @@ impl ExecutableModelPlan {
             &mut visiting,
         )?;
         let volume = evaluate_individual(
-            &self.kernel.volume,
+            &kernel.volume,
             &definitions,
             &fixed,
             &random,
             &mut cache,
             &mut visiting,
         )?;
-        let absorption_rate = self
-            .kernel
+        let absorption_rate = kernel
             .absorption_rate
             .as_ref()
             .map(|id| {
@@ -567,6 +623,7 @@ impl ExecutableModelPlan {
                 self.eta_ids.len()
             )));
         }
+        let kernel = self.analytical_kernel()?;
         let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
         let fixed: BTreeMap<_, _> = self
             .model
@@ -614,26 +671,28 @@ impl ExecutableModelPlan {
             .iter()
             .map(|p| (p.id.clone(), &p.expression))
             .collect();
+        let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
         let clearance = evaluate_individual_forward(
-            &self.kernel.clearance,
+            &kernel.clearance,
             &definitions,
             &fixed,
             &random,
+            &state,
             &mut cache,
             &mut visiting,
         )?;
         let volume = evaluate_individual_forward(
-            &self.kernel.volume,
+            &kernel.volume,
             &definitions,
             &fixed,
             &random,
+            &state,
             &mut cache,
             &mut visiting,
         )?;
-        let absorption_rate = self
-            .kernel
+        let absorption_rate = kernel
             .absorption_rate
             .as_ref()
             .map(|id| {
@@ -642,6 +701,7 @@ impl ExecutableModelPlan {
                     &definitions,
                     &fixed,
                     &random,
+                    &state,
                     &mut cache,
                     &mut visiting,
                 )
@@ -691,6 +751,7 @@ impl ExecutableModelPlan {
                 self.eta_ids.len()
             )));
         }
+        let kernel = self.analytical_kernel()?;
         let dimension = self.eta_ids.len();
         let fixed: BTreeMap<_, _> = self
             .model
@@ -727,26 +788,28 @@ impl ExecutableModelPlan {
             .iter()
             .map(|p| (p.id.clone(), &p.expression))
             .collect();
+        let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
         let clearance = evaluate_individual_forward(
-            &self.kernel.clearance,
+            &kernel.clearance,
             &definitions,
             &fixed,
             &random,
+            &state,
             &mut cache,
             &mut visiting,
         )?;
         let volume = evaluate_individual_forward(
-            &self.kernel.volume,
+            &kernel.volume,
             &definitions,
             &fixed,
             &random,
+            &state,
             &mut cache,
             &mut visiting,
         )?;
-        let absorption_rate = self
-            .kernel
+        let absorption_rate = kernel
             .absorption_rate
             .as_ref()
             .map(|id| {
@@ -755,6 +818,7 @@ impl ExecutableModelPlan {
                     &definitions,
                     &fixed,
                     &random,
+                    &state,
                     &mut cache,
                     &mut visiting,
                 )
@@ -809,6 +873,7 @@ impl ExecutableModelPlan {
                 self.eta_ids.len()
             )));
         }
+        let kernel = self.analytical_kernel()?;
         let p = self.fixed_parameter_ids.len();
         let dimension = p + self.eta_ids.len();
         let fixed: BTreeMap<_, _> = self
@@ -861,26 +926,28 @@ impl ExecutableModelPlan {
             .iter()
             .map(|p| (p.id.clone(), &p.expression))
             .collect();
+        let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
         let clearance = evaluate_individual_forward(
-            &self.kernel.clearance,
+            &kernel.clearance,
             &definitions,
             &fixed,
             &random,
+            &state,
             &mut cache,
             &mut visiting,
         )?;
         let volume = evaluate_individual_forward(
-            &self.kernel.volume,
+            &kernel.volume,
             &definitions,
             &fixed,
             &random,
+            &state,
             &mut cache,
             &mut visiting,
         )?;
-        let absorption_rate = self
-            .kernel
+        let absorption_rate = kernel
             .absorption_rate
             .as_ref()
             .map(|id| {
@@ -889,6 +956,7 @@ impl ExecutableModelPlan {
                     &definitions,
                     &fixed,
                     &random,
+                    &state,
                     &mut cache,
                     &mut visiting,
                 )
@@ -943,6 +1011,7 @@ impl ExecutableModelPlan {
                 self.eta_ids.len()
             )));
         }
+        let kernel = self.analytical_kernel()?;
         let p = self.fixed_parameter_ids.len();
         let dimension = p + self.eta_ids.len();
         let fixed: BTreeMap<_, _> = self
@@ -981,26 +1050,28 @@ impl ExecutableModelPlan {
             .iter()
             .map(|p| (p.id.clone(), &p.expression))
             .collect();
+        let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
         let clearance = evaluate_individual_forward(
-            &self.kernel.clearance,
+            &kernel.clearance,
             &definitions,
             &fixed,
             &random,
+            &state,
             &mut cache,
             &mut visiting,
         )?;
         let volume = evaluate_individual_forward(
-            &self.kernel.volume,
+            &kernel.volume,
             &definitions,
             &fixed,
             &random,
+            &state,
             &mut cache,
             &mut visiting,
         )?;
-        let absorption_rate = self
-            .kernel
+        let absorption_rate = kernel
             .absorption_rate
             .as_ref()
             .map(|id| {
@@ -1009,6 +1080,7 @@ impl ExecutableModelPlan {
                     &definitions,
                     &fixed,
                     &random,
+                    &state,
                     &mut cache,
                     &mut visiting,
                 )
@@ -1044,6 +1116,72 @@ impl ExecutableModelPlan {
             .iter()
             .find(|p| p.id == *id)
             .map(|p| p.value)
+    }
+
+    /// The compiled analytical one-compartment kernel, or an explicit `Unsupported` error for a
+    /// `GenericOde` plan. Shared by the five `*_individual_values` methods below, which exist
+    /// purely to feed the analytical kernel's `clearance`/`volume`/`absorption_rate` scalars into
+    /// `mantra-engine`'s closed-form event loop and stay analytical-kernel-specific by design — a
+    /// `GenericOde` component's derivatives are evaluated directly from its own compiled
+    /// `Expression` tree via `ode_derivative_forward`, never through these structs.
+    fn analytical_kernel(&self) -> Result<&CompiledOneCompartment> {
+        match &self.kernel {
+            CompiledComponent::OneCompartmentLinear(kernel) => Ok(kernel),
+            CompiledComponent::GenericOde(_) => Err(MantraError::Unsupported(
+                "generic_ode components do not support individual_values, \
+differentiated_individual_values, second_order_individual_values, \
+joint_second_order_individual_values, or joint_higher_order_individual_values; \
+ODE derivatives are evaluated directly via ExecutableModelPlan::ode_derivative_forward \
+(see issue #29)"
+                    .into(),
+            )),
+        }
+    }
+
+    /// One `GenericOde` compartment's derivative expression, evaluated at the given state and
+    /// coordinate seeding. Validates `self.kernel` is `GenericOde`; the analogue of
+    /// `analytical_kernel` on the ODE side of the component-kind dispatch. This is the sole
+    /// mantra-engine-facing entry point into the (crate-private) `Expression`/`DualNumber`
+    /// evaluator for the generic-ODE path: mantra-model owns expression evaluation including
+    /// `State` leaves, mantra-engine owns event timing, segment boundaries, and diffsol wiring.
+    pub fn ode_derivative_forward<T: DualNumber>(
+        &self,
+        compartment_index: usize,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        state: &BTreeMap<SemanticId, T>,
+    ) -> Result<T> {
+        let kernel = match &self.kernel {
+            CompiledComponent::GenericOde(kernel) => kernel,
+            CompiledComponent::OneCompartmentLinear(_) => {
+                return Err(MantraError::Unsupported(
+                    "ode_derivative_forward requires a generic_ode component".into(),
+                ))
+            }
+        };
+        let expression = kernel.derivatives.get(compartment_index).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "compartment index {compartment_index} out of range for generic_ode component {}",
+                kernel.id.0
+            ))
+        })?;
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|parameter| (parameter.id.clone(), &parameter.expression))
+            .collect();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        evaluate_expression_forward(
+            expression,
+            &definitions,
+            fixed,
+            random,
+            state,
+            &mut cache,
+            &mut visiting,
+        )
     }
 }
 
@@ -1654,6 +1792,7 @@ fn evaluate_individual_forward<T: DualNumber>(
     definitions: &BTreeMap<SemanticId, &Expression>,
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
+    state: &BTreeMap<SemanticId, T>,
     cache: &mut BTreeMap<SemanticId, T>,
     visiting: &mut BTreeSet<SemanticId>,
 ) -> Result<T> {
@@ -1669,8 +1808,15 @@ fn evaluate_individual_forward<T: DualNumber>(
     let expression = definitions.get(id).ok_or_else(|| {
         MantraError::Validation(format!("unresolved individual parameter {}", id.0))
     })?;
-    let value =
-        evaluate_expression_forward(expression, definitions, fixed, random, cache, visiting)?;
+    let value = evaluate_expression_forward(
+        expression,
+        definitions,
+        fixed,
+        random,
+        state,
+        cache,
+        visiting,
+    )?;
     visiting.remove(id);
     cache.insert(id.clone(), value.clone());
     Ok(value)
@@ -1688,6 +1834,7 @@ fn evaluate_expression_forward<T: DualNumber>(
     definitions: &BTreeMap<SemanticId, &Expression>,
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
+    state: &BTreeMap<SemanticId, T>,
     cache: &mut BTreeMap<SemanticId, T>,
     visiting: &mut BTreeSet<SemanticId>,
 ) -> Result<T> {
@@ -1695,11 +1842,12 @@ fn evaluate_expression_forward<T: DualNumber>(
         .values()
         .next()
         .or_else(|| random.values().next())
+        .or_else(|| state.values().next())
         .map_or(0, |value| value.dimension());
     let evaluate = |arg: &Expression,
                     cache: &mut BTreeMap<SemanticId, T>,
                     visiting: &mut BTreeSet<SemanticId>| {
-        evaluate_expression_forward(arg, definitions, fixed, random, cache, visiting)
+        evaluate_expression_forward(arg, definitions, fixed, random, state, cache, visiting)
     };
     let result = match expression {
         Expression::Constant { value } => T::constant(*value, dimension),
@@ -1710,8 +1858,11 @@ fn evaluate_expression_forward<T: DualNumber>(
             .get(id)
             .cloned()
             .ok_or_else(|| MantraError::Validation(format!("unresolved random effect {}", id.0)))?,
+        Expression::State { id } => state.get(id).cloned().ok_or_else(|| {
+            MantraError::Validation(format!("unresolved state reference {}", id.0))
+        })?,
         Expression::Individual { id } => {
-            evaluate_individual_forward(id, definitions, fixed, random, cache, visiting)?
+            evaluate_individual_forward(id, definitions, fixed, random, state, cache, visiting)?
         }
         Expression::Add { args } => {
             let mut total = T::constant(0.0, dimension);
@@ -1881,6 +2032,12 @@ fn evaluate_expression(
         Expression::RandomEffect { id } => *random
             .get(id)
             .ok_or_else(|| MantraError::Validation(format!("unresolved random effect {}", id.0)))?,
+        Expression::State { id } => {
+            return Err(MantraError::Validation(format!(
+                "state reference {} is only valid inside a generic_ode component's derivatives",
+                id.0
+            )))
+        }
         Expression::Individual { id } => {
             evaluate_individual(id, definitions, fixed, random, cache, visiting)?
         }
@@ -2164,13 +2321,60 @@ impl ScientificModel {
                     }
                     _ => {}
                 }
-                CompiledOneCompartment {
+                CompiledComponent::OneCompartmentLinear(CompiledOneCompartment {
                     id: id.clone(),
                     administration: *administration,
                     clearance: clearance.clone(),
                     volume: volume.clone(),
                     absorption_rate: absorption_rate.clone(),
+                })
+            }
+            StructuralComponent::GenericOde {
+                id,
+                compartments,
+                derivatives,
+                dose_compartment,
+            } => {
+                require_unique(&mut identifiers, id, "component")?;
+                if compartments.is_empty() {
+                    return Err(MantraError::Validation(
+                        "generic_ode component must declare at least one compartment".into(),
+                    ));
                 }
+                let mut compartment_set = BTreeSet::new();
+                for compartment in compartments {
+                    if !compartment_set.insert(compartment.clone()) {
+                        return Err(MantraError::Validation(format!(
+                            "duplicate generic_ode compartment {}",
+                            compartment.0
+                        )));
+                    }
+                }
+                if derivatives.len() != compartments.len() {
+                    return Err(MantraError::Validation(
+                        "generic_ode component must declare exactly one derivative per compartment"
+                            .into(),
+                    ));
+                }
+                if !compartment_set.contains(dose_compartment) {
+                    return Err(MantraError::Validation(format!(
+                        "generic_ode dose_compartment {} is not a declared compartment",
+                        dose_compartment.0
+                    )));
+                }
+                validate_ode_component_references(
+                    &compartment_set,
+                    derivatives,
+                    &definitions,
+                    &fixed,
+                    &eta_set,
+                )?;
+                CompiledComponent::GenericOde(CompiledOdeComponent {
+                    id: id.clone(),
+                    compartments: compartments.clone(),
+                    derivatives: derivatives.clone(),
+                    dose_compartment: dose_compartment.clone(),
+                })
             }
         };
         if self.endpoints.len() != 1 {
@@ -2180,10 +2384,35 @@ impl ScientificModel {
         }
         let endpoint = &self.endpoints[0];
         require_unique(&mut identifiers, &endpoint.id, "endpoint")?;
-        if endpoint.component != kernel.id {
+        if endpoint.component != *kernel.id() {
             return Err(MantraError::Validation(
                 "endpoint references an unresolved component".into(),
             ));
+        }
+        match (&endpoint.prediction, &kernel) {
+            (
+                PredictionSource::CentralConcentration,
+                CompiledComponent::OneCompartmentLinear(_),
+            ) => {}
+            (PredictionSource::Compartment { id }, CompiledComponent::GenericOde(ode)) => {
+                if !ode.compartments.contains(id) {
+                    return Err(MantraError::Validation(format!(
+                        "endpoint prediction references unresolved compartment {}",
+                        id.0
+                    )));
+                }
+            }
+            (PredictionSource::CentralConcentration, CompiledComponent::GenericOde(_)) => {
+                return Err(MantraError::Validation(
+                    "central_concentration prediction requires a one_compartment_linear component"
+                        .into(),
+                ));
+            }
+            (PredictionSource::Compartment { .. }, CompiledComponent::OneCompartmentLinear(_)) => {
+                return Err(MantraError::Validation(
+                    "compartment prediction requires a generic_ode component".into(),
+                ));
+            }
         }
         let residual = resolve_likelihood(&endpoint.likelihood, &fixed)?;
         let fixed_parameter_ids = self
@@ -2214,7 +2443,42 @@ impl ScientificModel {
             residual,
             fixed_parameter_ids,
         };
-        plan.individual_values(&vec![0.0; plan.eta_dimension()])?;
+        // Self-check by evaluating once at eta=0 (and, for a generic_ode component, state=0) to
+        // fail fast on domain errors baked into the model, mirroring the analytical kernel's own
+        // `individual_values` self-check below.
+        match &plan.kernel {
+            CompiledComponent::OneCompartmentLinear(_) => {
+                plan.individual_values(&vec![0.0; plan.eta_dimension()])?;
+            }
+            CompiledComponent::GenericOde(ode) => {
+                let fixed: BTreeMap<_, _> = plan
+                    .model
+                    .parameters
+                    .iter()
+                    .map(|parameter| {
+                        (
+                            parameter.id.clone(),
+                            ForwardValue::constant(parameter.value, 0),
+                        )
+                    })
+                    .collect();
+                let random: BTreeMap<_, _> = plan
+                    .eta_ids
+                    .iter()
+                    .cloned()
+                    .map(|id| (id, ForwardValue::constant(0.0, 0)))
+                    .collect();
+                let state: BTreeMap<_, _> = ode
+                    .compartments
+                    .iter()
+                    .cloned()
+                    .map(|id| (id, ForwardValue::constant(0.0, 0)))
+                    .collect();
+                for index in 0..ode.compartments.len() {
+                    plan.ode_derivative_forward(index, &fixed, &random, &state)?;
+                }
+            }
+        }
         Ok(plan)
     }
 }
@@ -2234,88 +2498,110 @@ fn require_unique(ids: &mut BTreeSet<SemanticId>, id: &SemanticId, kind: &str) -
     Ok(())
 }
 
+/// Walks `expression`'s reference graph, checking every `Fixed`/`RandomEffect`/`Individual`/
+/// `State` leaf resolves. `compartments` is `None` when validating an `individual_parameters`
+/// definition (where `Expression::State` is never legal) and `Some(set)` when validating a
+/// `GenericOde` component's own `derivatives[i]` expression (where `State` is legal only for ids
+/// in that component's own declared compartment set) — shared by
+/// `validate_expression_references` and `validate_ode_component_references` rather than
+/// duplicated per caller.
+fn visit_expression_references(
+    expression: &Expression,
+    definitions: &BTreeMap<SemanticId, &Expression>,
+    fixed: &BTreeMap<SemanticId, f64>,
+    random: &BTreeSet<SemanticId>,
+    compartments: Option<&BTreeSet<SemanticId>>,
+) -> Result<()> {
+    match expression {
+        Expression::Constant { value } if value.is_finite() => Ok(()),
+        Expression::Constant { .. } => Err(MantraError::Validation(
+            "expression constant must be finite".into(),
+        )),
+        Expression::Fixed { id } if fixed.contains_key(id) => Ok(()),
+        Expression::RandomEffect { id } if random.contains(id) => Ok(()),
+        Expression::Individual { id } if definitions.contains_key(id) => Ok(()),
+        Expression::State { id } => match compartments {
+            Some(set) if set.contains(id) => Ok(()),
+            Some(_) => Err(MantraError::Validation(format!(
+                "unresolved state reference {}",
+                id.0
+            ))),
+            None => Err(MantraError::Validation(format!(
+                "state reference {} is only valid inside a generic_ode component's derivatives",
+                id.0
+            ))),
+        },
+        Expression::Fixed { id }
+        | Expression::RandomEffect { id }
+        | Expression::Individual { id } => Err(MantraError::Validation(format!(
+            "unresolved expression reference {}",
+            id.0
+        ))),
+        Expression::Add { args } | Expression::Multiply { args } => {
+            if args.len() < 2 {
+                return Err(MantraError::Validation(
+                    "variadic arithmetic requires at least two arguments".into(),
+                ));
+            }
+            for arg in args {
+                visit_expression_references(arg, definitions, fixed, random, compartments)?;
+            }
+            Ok(())
+        }
+        Expression::Subtract { left, right } => {
+            visit_expression_references(left, definitions, fixed, random, compartments)?;
+            visit_expression_references(right, definitions, fixed, random, compartments)
+        }
+        Expression::Divide {
+            numerator,
+            denominator,
+        } => {
+            visit_expression_references(numerator, definitions, fixed, random, compartments)?;
+            visit_expression_references(denominator, definitions, fixed, random, compartments)
+        }
+        Expression::Exp { arg }
+        | Expression::Log { arg }
+        | Expression::Sin { arg }
+        | Expression::Cos { arg }
+        | Expression::Tan { arg }
+        | Expression::Asin { arg }
+        | Expression::Acos { arg }
+        | Expression::Atan { arg }
+        | Expression::Sinh { arg }
+        | Expression::Cosh { arg }
+        | Expression::Tanh { arg }
+        | Expression::Asinh { arg }
+        | Expression::Acosh { arg }
+        | Expression::Atanh { arg }
+        | Expression::Logit { arg }
+        | Expression::Expit { arg }
+        | Expression::Lgamma { arg }
+        | Expression::Digamma { arg }
+        | Expression::Sqrt { arg }
+        | Expression::Abs { arg }
+        | Expression::Negate { arg }
+        | Expression::Softplus { arg }
+        | Expression::Relu { arg } => {
+            visit_expression_references(arg, definitions, fixed, random, compartments)
+        }
+        Expression::Min { left, right } | Expression::Max { left, right } => {
+            visit_expression_references(left, definitions, fixed, random, compartments)?;
+            visit_expression_references(right, definitions, fixed, random, compartments)
+        }
+        Expression::Pow { base, exponent } => {
+            visit_expression_references(base, definitions, fixed, random, compartments)?;
+            visit_expression_references(exponent, definitions, fixed, random, compartments)
+        }
+    }
+}
+
 fn validate_expression_references(
     definitions: &BTreeMap<SemanticId, &Expression>,
     fixed: &BTreeMap<SemanticId, f64>,
     random: &BTreeSet<SemanticId>,
 ) -> Result<()> {
-    fn visit(
-        expression: &Expression,
-        definitions: &BTreeMap<SemanticId, &Expression>,
-        fixed: &BTreeMap<SemanticId, f64>,
-        random: &BTreeSet<SemanticId>,
-    ) -> Result<()> {
-        match expression {
-            Expression::Constant { value } if value.is_finite() => Ok(()),
-            Expression::Constant { .. } => Err(MantraError::Validation(
-                "expression constant must be finite".into(),
-            )),
-            Expression::Fixed { id } if fixed.contains_key(id) => Ok(()),
-            Expression::RandomEffect { id } if random.contains(id) => Ok(()),
-            Expression::Individual { id } if definitions.contains_key(id) => Ok(()),
-            Expression::Fixed { id }
-            | Expression::RandomEffect { id }
-            | Expression::Individual { id } => Err(MantraError::Validation(format!(
-                "unresolved expression reference {}",
-                id.0
-            ))),
-            Expression::Add { args } | Expression::Multiply { args } => {
-                if args.len() < 2 {
-                    return Err(MantraError::Validation(
-                        "variadic arithmetic requires at least two arguments".into(),
-                    ));
-                }
-                for arg in args {
-                    visit(arg, definitions, fixed, random)?;
-                }
-                Ok(())
-            }
-            Expression::Subtract { left, right } => {
-                visit(left, definitions, fixed, random)?;
-                visit(right, definitions, fixed, random)
-            }
-            Expression::Divide {
-                numerator,
-                denominator,
-            } => {
-                visit(numerator, definitions, fixed, random)?;
-                visit(denominator, definitions, fixed, random)
-            }
-            Expression::Exp { arg }
-            | Expression::Log { arg }
-            | Expression::Sin { arg }
-            | Expression::Cos { arg }
-            | Expression::Tan { arg }
-            | Expression::Asin { arg }
-            | Expression::Acos { arg }
-            | Expression::Atan { arg }
-            | Expression::Sinh { arg }
-            | Expression::Cosh { arg }
-            | Expression::Tanh { arg }
-            | Expression::Asinh { arg }
-            | Expression::Acosh { arg }
-            | Expression::Atanh { arg }
-            | Expression::Logit { arg }
-            | Expression::Expit { arg }
-            | Expression::Lgamma { arg }
-            | Expression::Digamma { arg }
-            | Expression::Sqrt { arg }
-            | Expression::Abs { arg }
-            | Expression::Negate { arg }
-            | Expression::Softplus { arg }
-            | Expression::Relu { arg } => visit(arg, definitions, fixed, random),
-            Expression::Min { left, right } | Expression::Max { left, right } => {
-                visit(left, definitions, fixed, random)?;
-                visit(right, definitions, fixed, random)
-            }
-            Expression::Pow { base, exponent } => {
-                visit(base, definitions, fixed, random)?;
-                visit(exponent, definitions, fixed, random)
-            }
-        }
-    }
     for expression in definitions.values() {
-        visit(expression, definitions, fixed, random)?;
+        visit_expression_references(expression, definitions, fixed, random, None)?;
     }
     let zero_random: BTreeMap<_, _> = random.iter().cloned().map(|id| (id, 0.0)).collect();
     for id in definitions.keys() {
@@ -2327,6 +2613,25 @@ fn validate_expression_references(
             &mut BTreeMap::new(),
             &mut BTreeSet::new(),
         )?;
+    }
+    Ok(())
+}
+
+/// Validates a `GenericOde` component's `derivatives` expressions: every `Fixed`/`RandomEffect`/
+/// `Individual` reference resolves as usual, and `Expression::State` references resolve against
+/// `compartments` (that component's own declared state-variable ids) rather than being rejected.
+/// Numeric self-consistency (finite value at a zero state/eta point) is checked separately by
+/// `compile()`, via `ExecutableModelPlan::ode_derivative_forward` — this function only checks
+/// reference resolution, matching `validate_expression_references`'s split of concerns.
+fn validate_ode_component_references(
+    compartments: &BTreeSet<SemanticId>,
+    derivatives: &[Expression],
+    definitions: &BTreeMap<SemanticId, &Expression>,
+    fixed: &BTreeMap<SemanticId, f64>,
+    random: &BTreeSet<SemanticId>,
+) -> Result<()> {
+    for expression in derivatives {
+        visit_expression_references(expression, definitions, fixed, random, Some(compartments))?;
     }
     Ok(())
 }
@@ -3754,7 +4059,10 @@ mod tests {
 
         let mut package = load_model_package(legacy_fixture()).unwrap().package;
         let StructuralComponent::OneCompartmentLinear { administration, .. } =
-            &mut package.scientific_model.components[0];
+            &mut package.scientific_model.components[0]
+        else {
+            unreachable!()
+        };
         *administration = AdministrationRoute::IvBolus;
         assert!(package.validate().is_err());
     }

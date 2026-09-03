@@ -27,6 +27,8 @@ publish = false
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 csv = "1"
+diffsol = "0.16"
+nalgebra = "0.33"
 rand = "0.9"
 rand_chacha = "0.9"
 rayon = "1"

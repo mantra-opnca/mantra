@@ -1,0 +1,76 @@
+{
+  "schema_version": "mantra.model-package/v1alpha2",
+  "scientific_model": {
+    "id": "two-compartment-iv-bolus-generic-ode",
+    "parameters": [
+      {"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+      {"id": "V1", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+      {"id": "Q", "value": 8.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+      {"id": "V2", "value": 40.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+      {"id": "SIGMA_ADD", "value": 0.5, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
+    ],
+    "random_effects": [
+      {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.09]]}
+    ],
+    "individual_parameters": [
+      {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "CL"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}}]}},
+      {"id": "V1_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V1"}},
+      {"id": "Q_i", "unit": {"symbol": "L/h"}, "expression": {"op": "fixed", "id": "Q"}},
+      {"id": "V2_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V2"}}
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "PK",
+        "compartments": ["Central", "Peripheral"],
+        "derivatives": [
+          {
+            "op": "subtract",
+            "left": {
+              "op": "multiply",
+              "args": [
+                {"op": "divide", "numerator": {"op": "individual", "id": "Q_i"}, "denominator": {"op": "individual", "id": "V2_i"}},
+                {"op": "state", "id": "Peripheral"}
+              ]
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "divide",
+                  "numerator": {"op": "add", "args": [{"op": "individual", "id": "CL_i"}, {"op": "individual", "id": "Q_i"}]},
+                  "denominator": {"op": "individual", "id": "V1_i"}
+                },
+                {"op": "state", "id": "Central"}
+              ]
+            }
+          },
+          {
+            "op": "subtract",
+            "left": {
+              "op": "multiply",
+              "args": [
+                {"op": "divide", "numerator": {"op": "individual", "id": "Q_i"}, "denominator": {"op": "individual", "id": "V1_i"}},
+                {"op": "state", "id": "Central"}
+              ]
+            },
+            "right": {
+              "op": "multiply",
+              "args": [
+                {"op": "divide", "numerator": {"op": "individual", "id": "Q_i"}, "denominator": {"op": "individual", "id": "V2_i"}},
+                {"op": "state", "id": "Peripheral"}
+              ]
+            }
+          }
+        ],
+        "dose_compartment": "Central"
+      }
+    ],
+    "endpoints": [
+      {"id": "DV", "component": "PK", "prediction": {"compartment": {"id": "Central"}}, "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": ["pk.generic_ode", "route.iv_bolus", "iiv.lognormal"],
+  "extensions": {}
+}

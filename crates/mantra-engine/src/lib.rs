@@ -1,3 +1,4 @@
+pub mod ode;
 pub mod rng;
 pub mod simulate;
 
@@ -13,8 +14,9 @@ mod likelihood_derivatives;
 
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_model::{
-    cholesky, AdministrationRoute, DualNumber, EtaOptimizerMode, ExecutableModelPlan, ForwardValue,
-    HigherOrderDual, ResidualError, RuntimePolicy, SecondOrderDual,
+    cholesky, AdministrationRoute, CompiledComponent, DualNumber, EtaOptimizerMode,
+    ExecutableModelPlan, ForwardValue, HigherOrderDual, ResidualError, RuntimePolicy,
+    SecondOrderDual,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
@@ -168,19 +170,36 @@ pub fn simulate_subject(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<Vec<Prediction>> {
-    let individual = model.individual_values(eta)?;
-    Ok(simulate_subject_forward(
-        model,
-        subject,
-        ForwardValue::constant(individual.clearance, 0),
-        ForwardValue::constant(individual.volume, 0),
-        individual
-            .absorption_rate
-            .map(|value| ForwardValue::constant(value, 0)),
-    )?
-    .into_iter()
-    .map(|(prediction, _)| prediction)
-    .collect())
+    match &model.kernel {
+        CompiledComponent::OneCompartmentLinear(_) => {
+            let individual = model.individual_values(eta)?;
+            Ok(simulate_subject_forward(
+                model,
+                subject,
+                ForwardValue::constant(individual.clearance, 0),
+                ForwardValue::constant(individual.volume, 0),
+                individual
+                    .absorption_rate
+                    .map(|value| ForwardValue::constant(value, 0)),
+            )?
+            .into_iter()
+            .map(|(prediction, _)| prediction)
+            .collect())
+        }
+        CompiledComponent::GenericOde(_) => {
+            // Reuses the sensitivity-computing diffsol path and discards the derivatives: diffsol
+            // gives first-order sensitivities natively and cheaply (see `ode`'s module doc), so
+            // there is no separate "value only" diffsol solve to maintain — one code path, always
+            // exercised, rather than two paths where only one is validated.
+            let (fixed, random) = ode::seed_fixed_and_random(model, eta);
+            Ok(
+                ode::simulate_subject_ode_forward(model, subject, &fixed, &random)?
+                    .into_iter()
+                    .map(|(prediction, _)| prediction)
+                    .collect(),
+            )
+        }
+    }
 }
 
 pub fn simulate_subject_with_sensitivities(
@@ -188,27 +207,45 @@ pub fn simulate_subject_with_sensitivities(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<Vec<PredictionSensitivity>> {
-    let individual = model.differentiated_individual_values(eta)?;
-    let p = model.fixed_parameter_ids.len();
-    let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
-        value: value.value,
-        derivatives: value
-            .fixed_log_derivatives
-            .into_iter()
-            .chain(value.eta_derivatives)
-            .collect(),
-    };
-    let cl = join(individual.clearance);
-    let v = join(individual.volume);
-    let ka = individual.absorption_rate.map(join);
-    Ok(simulate_subject_forward(model, subject, cl, v, ka)?
-        .into_iter()
-        .map(|(prediction, value)| PredictionSensitivity {
-            prediction,
-            fixed_log_derivatives: value.derivatives[..p].to_vec(),
-            eta_derivatives: value.derivatives[p..].to_vec(),
-        })
-        .collect())
+    match &model.kernel {
+        CompiledComponent::OneCompartmentLinear(_) => {
+            let individual = model.differentiated_individual_values(eta)?;
+            let p = model.fixed_parameter_ids.len();
+            let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
+                value: value.value,
+                derivatives: value
+                    .fixed_log_derivatives
+                    .into_iter()
+                    .chain(value.eta_derivatives)
+                    .collect(),
+            };
+            let cl = join(individual.clearance);
+            let v = join(individual.volume);
+            let ka = individual.absorption_rate.map(join);
+            Ok(simulate_subject_forward(model, subject, cl, v, ka)?
+                .into_iter()
+                .map(|(prediction, value)| PredictionSensitivity {
+                    prediction,
+                    fixed_log_derivatives: value.derivatives[..p].to_vec(),
+                    eta_derivatives: value.derivatives[p..].to_vec(),
+                })
+                .collect())
+        }
+        CompiledComponent::GenericOde(_) => {
+            let p = model.fixed_parameter_ids.len();
+            let (fixed, random) = ode::seed_fixed_and_random(model, eta);
+            Ok(
+                ode::simulate_subject_ode_forward(model, subject, &fixed, &random)?
+                    .into_iter()
+                    .map(|(prediction, value)| PredictionSensitivity {
+                        prediction,
+                        fixed_log_derivatives: value.derivatives[..p].to_vec(),
+                        eta_derivatives: value.derivatives[p..].to_vec(),
+                    })
+                    .collect(),
+            )
+        }
+    }
 }
 
 /// A prediction and its exact eta-gradient/eta-Hessian, from second-order forward-mode AD
@@ -321,6 +358,14 @@ fn simulate_subject_forward<T: DualNumber>(
     v: T,
     ka: Option<T>,
 ) -> Result<Vec<(Prediction, T)>> {
+    let administration = match &model.kernel {
+        CompiledComponent::OneCompartmentLinear(kernel) => kernel.administration,
+        CompiledComponent::GenericOde(_) => {
+            return Err(MantraError::Unsupported(
+                "simulate_subject_forward requires a one_compartment_linear component".into(),
+            ))
+        }
+    };
     let dimension = cl.dimension();
     let mut state = State {
         gut: T::constant(0.0, dimension),
@@ -333,7 +378,7 @@ fn simulate_subject_forward<T: DualNumber>(
         propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
         match record.event {
             EventKind::BolusDose { amount } => {
-                if model.kernel.administration == AdministrationRoute::OralFirstOrder {
+                if administration == AdministrationRoute::OralFirstOrder {
                     return Err(MantraError::Validation(
                         "bolus event used with oral model".into(),
                     ));
@@ -341,7 +386,7 @@ fn simulate_subject_forward<T: DualNumber>(
                 state.central = state.central.add(&T::constant(amount, dimension));
             }
             EventKind::OralDose { amount } => {
-                if model.kernel.administration != AdministrationRoute::OralFirstOrder {
+                if administration != AdministrationRoute::OralFirstOrder {
                     return Err(MantraError::Validation(
                         "oral event used with non-oral model".into(),
                     ));
@@ -349,7 +394,7 @@ fn simulate_subject_forward<T: DualNumber>(
                 state.gut = state.gut.add(&T::constant(amount, dimension));
             }
             EventKind::InfusionStart { rate } => {
-                if model.kernel.administration != AdministrationRoute::Infusion {
+                if administration != AdministrationRoute::Infusion {
                     return Err(MantraError::Validation(
                         "infusion event used with non-infusion model".into(),
                     ));
@@ -1165,11 +1210,89 @@ fn eta_fisher_information(
     Ok(information)
 }
 
+/// The Cholesky-damped Newton direction for a curvature matrix that may not be positive
+/// definite (e.g. an observed Hessian away from the mode): shrinks toward the identity by the
+/// smallest damping that restores a successful Cholesky factorization (Gershgorin lower bound as
+/// the starting guess, geometric backoff up to 16 attempts). Shared by `evaluate_subject`'s
+/// `DampedNewton`/`FisherScoring` loop and `ode::evaluate_subject_conditional_mode`'s
+/// `FisherScoring`-only loop, so the two conditional-mode searches stay numerically identical
+/// wherever their derivative order allows it.
+pub(crate) fn damped_newton_direction(
+    gradient: &[f64],
+    curvature: &[Vec<f64>],
+) -> Result<Vec<f64>> {
+    let lower_bound = curvature
+        .iter()
+        .enumerate()
+        .map(|(i, row)| {
+            row[i]
+                - row
+                    .iter()
+                    .enumerate()
+                    .filter(|(j, _)| *j != i)
+                    .map(|(_, value)| value.abs())
+                    .sum::<f64>()
+        })
+        .fold(f64::INFINITY, f64::min);
+    let mut lower = None;
+    let mut damping = (-lower_bound).max(0.0) + 1e-8;
+    for _ in 0..16 {
+        let mut regularized = curvature.to_vec();
+        for (i, row) in regularized.iter_mut().enumerate() {
+            row[i] += damping;
+        }
+        if let Ok(candidate) = cholesky(&regularized) {
+            lower = Some(candidate);
+            break;
+        }
+        damping = (damping * 10.0).max(1e-8);
+    }
+    solve_cholesky(
+        &lower.ok_or_else(|| {
+            MantraError::Numerical("eta Hessian is not positive definite after damping".into())
+        })?,
+        gradient,
+    )
+}
+
+/// Backtracking line search along `direction` from `eta`, halving the step until the objective
+/// strictly decreases or 20 attempts are exhausted (`None`). Shared by `evaluate_subject` and
+/// `ode::evaluate_subject_conditional_mode`.
+pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>>(
+    objective: F,
+    eta: &[f64],
+    direction: &[f64],
+) -> Result<Option<Vec<f64>>> {
+    let current = objective(eta)?;
+    let mut alpha = 1.0;
+    for _ in 0..20 {
+        let candidate: Vec<f64> = eta
+            .iter()
+            .zip(direction)
+            .map(|(x, d)| x - alpha * d)
+            .collect();
+        if objective(&candidate)? < current {
+            return Ok(Some(candidate));
+        }
+        alpha *= 0.5;
+    }
+    Ok(None)
+}
+
 pub fn evaluate_subject(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
 ) -> Result<SubjectEvaluation> {
+    if matches!(model.kernel, CompiledComponent::GenericOde(_)) {
+        return Err(MantraError::Unsupported(
+            "generic_ode components do not support the LaplaceContinuous objective; \
+DampedNewton needs a full eta-Hessian (issue #30) and the post-convergence Laplace \
+log-determinant term needs one regardless of eta-optimizer mode — use \
+ode::evaluate_subject_conditional_mode for FisherScoring-only conditional-mode fitting"
+                .into(),
+        ));
+    }
     let q = model.eta_dimension();
     let mut eta = vec![0.0; q];
     let objective = |value: &[f64]| conditional_nll(model, subject, value);
@@ -1194,56 +1317,10 @@ pub fn evaluate_subject(
             converged = true;
             break;
         }
-        let lower_bound = curvature
-            .iter()
-            .enumerate()
-            .map(|(i, row)| {
-                row[i]
-                    - row
-                        .iter()
-                        .enumerate()
-                        .filter(|(j, _)| *j != i)
-                        .map(|(_, value)| value.abs())
-                        .sum::<f64>()
-            })
-            .fold(f64::INFINITY, f64::min);
-        let mut lower = None;
-        let mut damping = (-lower_bound).max(0.0) + 1e-8;
-        for _ in 0..16 {
-            let mut regularized = curvature.clone();
-            for (i, row) in regularized.iter_mut().enumerate() {
-                row[i] += damping;
-            }
-            if let Ok(candidate) = cholesky(&regularized) {
-                lower = Some(candidate);
-                break;
-            }
-            damping = (damping * 10.0).max(1e-8);
-        }
-        let direction = solve_cholesky(
-            &lower.ok_or_else(|| {
-                MantraError::Numerical("eta Hessian is not positive definite after damping".into())
-            })?,
-            &gradient,
-        )?;
-        let current = objective(&eta)?;
-        let mut accepted = false;
-        let mut alpha = 1.0;
-        for _ in 0..20 {
-            let candidate: Vec<f64> = eta
-                .iter()
-                .zip(&direction)
-                .map(|(x, d)| x - alpha * d)
-                .collect();
-            if objective(&candidate)? < current {
-                eta = candidate;
-                accepted = true;
-                break;
-            }
-            alpha *= 0.5;
-        }
-        if !accepted {
-            break;
+        let direction = damped_newton_direction(&gradient, &curvature)?;
+        match backtracking_line_search(objective, &eta, &direction)? {
+            Some(candidate) => eta = candidate,
+            None => break,
         }
     }
     let (conditional, gradient, hessian) = conditional_nll_gradient_hessian(model, subject, &eta)?;
@@ -1341,7 +1418,10 @@ mod tests {
             administration,
             absorption_rate,
             ..
-        } = &mut package.scientific_model.components[0];
+        } = &mut package.scientific_model.components[0]
+        else {
+            unreachable!()
+        };
         *administration = route;
         if route != AdministrationRoute::OralFirstOrder {
             *absorption_rate = None;

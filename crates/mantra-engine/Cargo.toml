@@ -8,9 +8,11 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
+diffsol.workspace = true
 mantra-data = { path = "../mantra-data" }
 mantra-model = { path = "../mantra-model" }
 mantra-types = { path = "../mantra-types" }
+nalgebra.workspace = true
 rand.workspace = true
 rand_chacha.workspace = true
 rayon.workspace = true

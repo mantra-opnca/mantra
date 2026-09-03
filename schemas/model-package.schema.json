@@ -145,6 +145,24 @@
         },
         {
           "additionalProperties": false,
+          "description": "A generic-ODE component's own state-variable reference (see `StructuralComponent::GenericOde`).\nLegal only inside that component's `derivatives` expressions, resolved against an\nexternally supplied state binding at each right-hand-side evaluation — a leaf reference,\nlike `Fixed`/`RandomEffect`, never a definition walked by the individual-parameter cycle\nguard.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "state",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "args": {
               "items": {
@@ -822,10 +840,35 @@
       "type": "object"
     },
     "PredictionSource": {
-      "enum": [
-        "central_concentration"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "central_concentration"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A `StructuralComponent::GenericOde` compartment's raw state value at the observation\ntime — no implicit unit conversion (e.g. no automatic division by a volume); a modeler\nwho wants concentration = amount/volume expresses that directly in the model.",
+          "properties": {
+            "compartment": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "compartment"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "RandomEffectBlock": {
       "additionalProperties": false,
@@ -938,6 +981,42 @@
             "administration",
             "clearance",
             "volume"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A general (possibly nonlinear) ODE component: `derivatives[i]` is the right-hand side\nexpression for `d(compartments[i])/dt`, evaluated with `Expression::State` references\nbound to the current state vector. No `administration` field: a bolus adds instantaneously\nto `dose_compartment`'s state, an infusion adds a constant inflow term to\n`dose_compartment`'s derivative for the infusion window — both handled by the engine's\nevent machinery, never as a builtin route. There is no builtin \"oral\" case; a modeler\ndeclares a depot compartment with its own transfer-rate expression instead, which is\nstrictly more general. See `docs/model-ir.md` and issue #29.",
+          "properties": {
+            "compartments": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "derivatives": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "type": "array"
+            },
+            "dose_compartment": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "generic_ode",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "compartments",
+            "derivatives",
+            "dose_compartment"
           ],
           "type": "object"
         }

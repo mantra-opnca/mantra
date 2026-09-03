@@ -822,7 +822,10 @@ mod tests {
             administration,
             absorption_rate,
             ..
-        } = &mut package.scientific_model.components[0];
+        } = &mut package.scientific_model.components[0]
+        else {
+            unreachable!()
+        };
         *administration = AdministrationRoute::IvBolus;
         *absorption_rate = None;
         package

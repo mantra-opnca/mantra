@@ -13,8 +13,10 @@ trigonometric (`sin`, `cos`, `tan`) and inverse trigonometric (`asin`, `acos`,
 `atan`) functions; hyperbolic (`sinh`, `cosh`, `tanh`) and inverse hyperbolic
 (`asinh`, `acosh`, `atanh`) functions; `logit` and `expit` (inverse logit);
 the log-gamma family (`lgamma`, `digamma`); `sqrt`, `abs`, `negate`, `pow`,
-`softplus`, `relu`, and the binary `min`/`max`. Duplicate identifiers, unresolved
-references, expression cycles, invalid domains, and covariance mismatches are errors.
+`softplus`, `relu`, and the binary `min`/`max`; and, inside a `generic_ode`
+component's own `derivatives` only, a `state` reference to that component's current
+state vector (see below). Duplicate identifiers, unresolved references, expression
+cycles, invalid domains, and covariance mismatches are errors.
 
 Every operator has an exact closed-form derivative, validated through fourth order
 against an independent finite-difference oracle (see
@@ -41,11 +43,35 @@ form, so it overflows for large `x` sooner than the true function value would �
 narrower-but-exact implementation, not an approximation.
 
 Compilation resolves the graph into an `ExecutableModelPlan`. The current executable
-subset is exactly one analytical linear one-compartment component and one continuous
-endpoint using additive-normal, proportional-normal, combined-normal, or lognormal
-error. The wire grammar uses arrays so future joint models do not require another
-container redesign, but the compiler currently rejects multiple components or
-endpoints as unsupported. It never drops them or executes only the first one.
+subset is exactly one structural component — either the analytical linear
+one-compartment kind (`one_compartment_linear`) or a general, possibly nonlinear
+ODE component (`generic_ode`, issue #29) — and one continuous endpoint using
+additive-normal, proportional-normal, combined-normal, or lognormal error. The wire
+grammar uses arrays so future joint models do not require another container
+redesign, but the compiler currently rejects multiple components or endpoints as
+unsupported. It never drops them or executes only the first one.
+
+A `generic_ode` component names its state vector (`compartments`, an ordered list of
+ids), one right-hand-side `derivatives[i]` expression per compartment (aligned 1:1,
+evaluated with `state` references bound to the current state vector), and a
+`dose_compartment` that bolus/infusion events target. There is no `administration`
+field and no builtin "oral" case: a bolus adds instantaneously to
+`dose_compartment`'s state, an infusion adds a constant inflow term to
+`dose_compartment`'s derivative for the infusion window, and a modeler who wants
+first-order absorption declares a depot compartment with its own transfer-rate
+expression — strictly more general than the analytical kernel's builtin route. An
+endpoint's `prediction` is `central_concentration` (legal only for
+`one_compartment_linear`) or `{"compartment": {"id": ...}}` (legal only for
+`generic_ode`, naming one of that component's own compartments) — the latter reads
+that compartment's raw state value at the observation time with no implicit unit
+conversion (no automatic division by a volume; a modeler who wants
+concentration = amount/volume expresses that directly in the model). Production
+execution of `generic_ode` components is diffsol-backed
+(`mantra_engine::ode`, `validation/ode/README.md`) and today gives value simulation
+and first-order forward `[fixed_log; eta]` sensitivities only — not the Hessian
+`DampedNewton`/`LaplaceContinuous` needs, which remains an analytical-kernel-only
+capability pending issue #30 (see `docs/architecture.md`'s capability-boundary
+note).
 
 The existing `mantra.model-package/v1alpha1` one-compartment representation is a
 supported read-only migration input. Loading it constructs the equivalent v1alpha2
@@ -59,6 +85,8 @@ actionable unsupported-feature error; executable CSV bindings use the standalone
 [`mantra.data-binding/v1alpha1`](data-binding.md) artifact and are intentionally excluded
 from the scientific-model semantic hash.
 
-This is not a textual DSL and it does not execute Lua, callbacks, arbitrary ODEs, or
-user-defined likelihood code. Those features require separate capability and
-derivative contracts; unsupported or lossy translation remains an explicit error.
+This is not a textual DSL. `generic_ode` gives a typed, non-textual way to declare an
+arbitrary-ODE structural component, but the grammar still does not execute Lua,
+arbitrary user-supplied callbacks, or user-defined likelihood code. Those features
+require separate capability and derivative contracts; unsupported or lossy
+translation remains an explicit error.

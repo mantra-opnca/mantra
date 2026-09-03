@@ -68,10 +68,27 @@ remaining work includes:
    (state, forward sensitivity, event/root-finding, adjoint sensitivity, tolerance
    convergence); `pharmsol` is rejected as an embedded dependency on license
    grounds (GPL-3.0) and has no sensitivity API of its own — see
-   `validation/solver-spike/README.md` for the full decision record. This spike
-   does **not** implement production ODE execution; the grammar extension,
-   `ExecutableModelPlan` ODE-component variant, and second-order (Hessian)
-   eta-sensitivity design for `DampedNewton` mode remain open follow-up work.
+   `validation/solver-spike/README.md` for the full decision record. Issue #29
+   lands the production integration that spike deliberately deferred: the v1alpha2
+   grammar's `generic_ode` component (`docs/model-ir.md`), an `ExecutableModelPlan`
+   `CompiledComponent::GenericOde` variant, and diffsol's plain-Rust closure API
+   wired into `mantra-engine::ode` alongside (not replacing) the closed-form
+   kernel, with independent-oracle validation
+   (`validation/ode/README.md`, `crates/mantra-reference::ode`) on a two-compartment
+   linear fixture. Its capability boundary is precise and documented
+   (`docs/architecture.md`): value simulation and first-order `[fixed_log; eta]`
+   forward sensitivities under any policy, plus `FisherScoring`-only
+   conditional-mode fitting (`ode::evaluate_subject_conditional_mode`) — but not
+   `DampedNewton` eta-optimization, not the existing `LaplaceContinuous`
+   `evaluate_subject`/`evaluate_population` objective under either eta-optimizer
+   mode, and not any population fixed-effect/Omega/residual gradient/Hessian/
+   information report depending on the joint second-/higher-order closure — all of
+   which need a real eta-Hessian diffsol's first-order-only public API does not
+   provide. Second-order (Hessian) eta-sensitivity design for `DampedNewton` mode
+   (issue #30) and a genuine nonlinear-RHS fixture with its own independent oracle
+   (issue #31, since `generic_ode`'s grammar itself supports nonlinear derivatives
+   even though issue #29's own validation fixture is linear) remain open follow-up
+   work — this is evidence of progress on #4, not G0 solver-surface completion.
 3. **Reproducible simulation/runtime (#11):** add native stochastic population and
    residual simulation with run/subject/occasion/replicate-keyed streams,
    deterministic subject scheduling and reductions, and explicit seed/scheduler/
