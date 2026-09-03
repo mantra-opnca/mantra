@@ -16,6 +16,33 @@ map, testing philosophy). This file is the tool-agnostic list of invariants.
   production algorithms consume compiled `ExecutableModelPlan`s, not source graphs
   or hard-coded fields directly.
 
+## Roadmap tiers
+
+The roadmap is tiered G0 → G1 → G2 → G3/X, defined in section 6.1 of
+[`docs/fim_riemannian_nlme_engine_scientific_development_spec.md`](docs/fim_riemannian_nlme_engine_scientific_development_spec.md):
+
+- **G0** — portable geometric numerical kernel: model package, data bindings,
+  simulation, sensitivities, likelihood, information operators, manifold
+  primitives, analytical fixtures.
+- **G1** — population geometry and commutability release: transparent
+  Laplace/FOCE-style objective, first bidirectional adapter, expected/observed
+  information, natural-gradient/Riemannian optimization, eigenspectrum/
+  curvature/initialization analyses, CLI/R parity, calibration bundle.
+- **G2** — design and screening release: ordered-time/group design, robust/
+  Bayesian design criteria, compositional model-space evidence, population-aware
+  IIV/IOV proposals, simulation verification, established-tool comparisons.
+- **G3** — broader hierarchical geometry: BLQ/IOV/multi-endpoint information,
+  importance-based metric audits, stochastic/Louis information.
+- **X** — exploratory research (variational geometry, neural components,
+  discrete/TTE geometry, nonparametric manifolds, accelerator backends), never
+  presented as G1/G2/G3 evidence.
+
+Every issue is expected to carry one `gen:G0`/`gen:G1`/`gen:G2`/`gen:G3`/
+`gen:X` label, or `roadmap:unscheduled` for work explicitly outside this tier
+scheme (see this file's closing paragraph). See `CLAUDE.md`'s "Issue and
+roadmap hygiene" section for the Claude-Code-session mechanics of keeping this
+current.
+
 ## G0 scope and exit criteria
 
 **Roadmap G0 is the only G0.** Its authoritative definition is the G0 tier in
@@ -138,6 +165,8 @@ remaining work includes:
    in CI. Until then, record local `just check`, `just schemas-check`, and
    `just validation` execution rather than implying an automated gate exists.
 
-Custom scripting (#19), user-defined likelihoods (#15), DDE/PDE/SDE research (#22),
-SAEM, and estimator parity remain outside G0 as later research or compatibility
-work. An open issue title or a finite/no-panic test is not completion evidence.
+Custom scripting (#19) and user-defined likelihoods (#15) are `roadmap:unscheduled`
+— not part of the tiered G0-G3/X scheme at all. DDE/PDE/SDE research (#22) is
+`gen:X`. SAEM/Louis information (#54) and estimator parity remain outside G0 as
+later research or compatibility work. An open issue title or a finite/no-panic
+test is not completion evidence.

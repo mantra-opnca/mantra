@@ -57,8 +57,8 @@ It's a typed JSON graph, not embedded source code or a DSL:
   the checked-in v1alpha2 fixture. New output is always v1alpha2.
 - Lua/custom scripting, arbitrary ODEs, multi-component composition, and
   user-defined likelihoods are explicitly unsupported today (see open issues
-  #19, #4, #18-follow-ups, #15) — don't half-implement these; either build the
-  full capability + derivative contract or leave it as a rejected case.
+  #19, #46, #15) — don't half-implement these; either build the full
+  capability + derivative contract or leave it as a rejected case.
 
 ## Repo map
 
@@ -122,6 +122,32 @@ There is currently **no CI** — `.github/` doesn't exist yet (tracked in issue
 #13, "Configure private-repository CI and submodule integration checks"). All
 gating happens locally via `just check` / `just schemas-check` / `just
 validation`; don't assume a check ran unless you ran it yourself.
+
+## Issue and roadmap hygiene
+
+This is a large, multi-year project tracked against the G0–G3/X roadmap tiers
+in `AGENTS.md`/`docs/fim_riemannian_nlme_engine_scientific_development_spec.md`
+§6. Keeping GitHub issues and the "MANTRA Development" project
+(`gh project view 4 --owner jprybylski`) organized is part of the work, not a
+side task:
+
+- Every issue carries exactly one generation label (`gen:G0`, `gen:G1`,
+  `gen:G2`, `gen:G3`, `gen:X`, or `roadmap:unscheduled`) and one type label
+  (`type:capability`, `type:validation`, `type:infra`, `type:research`,
+  `type:docs`). New issues get added to project #4 with matching Generation/
+  Work Type field values — don't leave a filed issue off the project.
+- **Side-discovery protocol.** When a session turns up a tangential bug, open
+  question, or scope gap worth tracking on its own — not just noted in a
+  commit message — file it as a real GitHub issue in the moment rather than
+  letting it evaporate into conversation history or a stray code comment.
+  Best-guess its generation/type labels from the roadmap doc; if genuinely
+  unsure, apply `needs-triage` instead of guessing, add it to the project
+  anyway, and say so explicitly in the session's summary to the user so it
+  gets resolved later rather than sitting mislabeled.
+- Don't silently reclassify an existing issue's generation label without
+  leaving a trace (issue comment or commit message noting why) — the roadmap
+  doc is the authority, not a single session's guess, and a bare label change
+  is easy to lose track of.
 
 ## Testing philosophy
 
