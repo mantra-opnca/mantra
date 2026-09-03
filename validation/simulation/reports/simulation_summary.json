@@ -51,5 +51,46 @@
   "standardized_residual_count": 110,
   "standardized_residual_mean": 0.0019639342999279875,
   "standardized_residual_variance": 1.0678931887955445,
-  "moments_recovered": true
+  "moments_recovered": true,
+  "parameter_uncertainty": {
+    "note": "empirical replicate spread of the sampled fixed-effect draws, not a truth-recovery check: there is no known generative truth for this fixture's fitted point",
+    "replicates": 20,
+    "fixed_effect_names": [
+      "CL",
+      "V",
+      "Ka"
+    ],
+    "fixed_effect_replicate_mean": [
+      4.4311207952721245,
+      17.686854701926002,
+      1.1708603157795754
+    ],
+    "fixed_effect_replicate_covariance": [
+      [
+        0.7717163707003928,
+        -0.8497657867721977,
+        0.011893936610828076
+      ],
+      [
+        -0.8497657867721977,
+        33.25857420896982,
+        1.2338892728751585
+      ],
+      [
+        0.011893936610828076,
+        1.2338892728751585,
+        0.2188522947841885
+      ]
+    ],
+    "provenance": {
+      "objective": "LaplaceContinuous",
+      "information_source": "dense population observed Hessian (fixed effects); diagonal population observed curvature (Omega log-Cholesky, residual log-positive coordinates)",
+      "source_chart": "log-positive fixed-effect coordinates; log-Cholesky Omega coordinates; log-positive residual coordinates",
+      "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
+      "approximation": "first-order asymptotic normal (delta method) draw around the supplied model's current point; cross-coordinate observed curvature is omitted for the Omega/residual blocks (diagonal only), matching this crate's existing uncertainty-reporting approximation for those two blocks",
+      "sampling_stream": "KeyedRng(seed, run_id, replicate, \"__population__\", \"parameter_uncertainty\"), independent of the per-subject \"random_effects\"/\"residual_error\" streams",
+      "finite_difference_step": 0.0001,
+      "not_yet_implemented": "bootstrap (re-fit on resampled subjects) and sampling-importance-resampling are not implemented; both would supply an alternative replicate_models/reweighting scheme to the same reduction this function calls"
+    }
+  }
 }

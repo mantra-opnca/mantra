@@ -53,6 +53,10 @@ enum Command {
         #[arg(long)]
         no_residual_noise: bool,
         #[arg(long)]
+        with_parameter_uncertainty: bool,
+        #[arg(long, default_value_t = 1e-4)]
+        finite_difference_step: f64,
+        #[arg(long)]
         threads: Option<usize>,
         #[arg(long)]
         output: Option<PathBuf>,
@@ -222,6 +226,13 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
                 "MANTRA simulation report with keyed RNG provenance",
             )?,
         ),
+        (
+            "simulation-report-with-parameter-uncertainty.schema.json",
+            contract_schema::<fit::ParameterUncertaintySimulationReport>(
+                fit::PARAMETER_UNCERTAINTY_SIMULATION_REPORT_SCHEMA,
+                "MANTRA simulation report with parameter uncertainty (observed-information covariance)",
+            )?,
+        ),
     ])
 }
 
@@ -267,7 +278,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 7] = [
+        let cases: [(&str, &[&str]); 8] = [
             (
                 "model-package.schema.json",
                 &[
@@ -312,6 +323,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "simulation-report.schema.json",
                 &["validation/simulation/reports/oral_simulation_replicates.json"],
+            ),
+            (
+                "simulation-report-with-parameter-uncertainty.schema.json",
+                &["validation/simulation/reports/oral_simulation_parameter_uncertainty.json"],
             ),
         ];
         for (schema_name, paths) in cases {
@@ -396,13 +411,39 @@ fn main() -> Result<()> {
             with_variability,
             no_random_effects,
             no_residual_noise,
+            with_parameter_uncertainty,
+            finite_difference_step,
             threads,
             output,
         } => {
             let (package, population) = load(&source, &events)?;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
             let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
-            if with_variability || seed.is_some() || replicates > 1 {
+            if with_parameter_uncertainty {
+                let config = fit::ParameterUncertaintySimulationConfig {
+                    simulation: engine::SimulationConfig {
+                        seed: seed.unwrap_or(20260901),
+                        replicates,
+                        with_random_effects: !no_random_effects,
+                        with_residual_noise: !no_residual_noise,
+                        run_id: None,
+                    },
+                    finite_difference_step,
+                };
+                let policy = model::RuntimePolicy {
+                    num_threads: threads,
+                    ..model::RuntimePolicy::default()
+                };
+                let report = fit::simulate_population_with_parameter_uncertainty(
+                    &plan,
+                    &population,
+                    &policy,
+                    &config,
+                    &model_hash,
+                )
+                .map_err(anyhow::Error::msg)?;
+                write_json(&report, output.as_deref())?;
+            } else if with_variability || seed.is_some() || replicates > 1 {
                 let config = engine::SimulationConfig {
                     seed: seed.unwrap_or(20260901),
                     replicates,

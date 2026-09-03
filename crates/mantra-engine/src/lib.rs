@@ -6,8 +6,9 @@ pub mod simulate;
 pub use rng::{derive_stream_seed, KeyedRng};
 pub use simulate::{
     sample_eta, sample_observation_noise, simulate_population_stochastic,
-    simulate_subject_stochastic, SimulatedRecord, SimulationConfig, SimulationProvenance,
-    SimulationReport, SIMULATION_REPORT_SCHEMA,
+    simulate_population_stochastic_with_replicate_models, simulate_subject_stochastic,
+    SimulatedRecord, SimulationConfig, SimulationProvenance, SimulationReport,
+    SIMULATION_REPORT_SCHEMA,
 };
 
 mod higher_order_likelihood;
@@ -743,9 +744,27 @@ pub fn solve_cholesky(lower: &[Vec<f64>], rhs: &[f64]) -> Result<Vec<f64>> {
     for i in 0..n {
         y[i] = (rhs[i] - (0..i).map(|j| lower[i][j] * y[j]).sum::<f64>()) / lower[i][i];
     }
+    solve_cholesky_transpose_back_substitution(lower, &y)
+}
+
+/// Solves `L^T x = rhs` via back substitution alone — the second half of `solve_cholesky`'s
+/// full `L L^T x = rhs` solve. Sampling a correlated normal from a Cholesky-factored precision
+/// matrix only needs this half: if `H = L L^T` is a precision matrix and `z ~ N(0, I)`, setting
+/// `L^T x = z` gives `x = L^{-T} z`, so `Cov(x) = L^{-T} Cov(z) (L^{-T})^T = L^{-T} L^{-1}
+/// = (L L^T)^{-1} = H^{-1}` — i.e. `x ~ N(0, H^{-1})`.
+pub fn solve_cholesky_transpose_back_substitution(
+    lower: &[Vec<f64>],
+    rhs: &[f64],
+) -> Result<Vec<f64>> {
+    let n = lower.len();
+    if rhs.len() != n {
+        return Err(MantraError::Validation(
+            "linear solve dimension mismatch".into(),
+        ));
+    }
     let mut x = vec![0.0; n];
     for i in (0..n).rev() {
-        x[i] = (y[i] - (i + 1..n).map(|j| lower[j][i] * x[j]).sum::<f64>()) / lower[i][i];
+        x[i] = (rhs[i] - (i + 1..n).map(|j| lower[j][i] * x[j]).sum::<f64>()) / lower[i][i];
     }
     Ok(x)
 }

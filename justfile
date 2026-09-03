@@ -40,6 +40,7 @@ validation:
     cargo run -q --release -p mantra-cli -- fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 100 --output validation/basic/reports/simple_population_fit.json
     python3 validation/scripts/plot_simple_diagnostics.py .
     cargo run -q --release -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --replicates 10 --seed 20260901 --with-variability --output validation/simulation/reports/oral_simulation_replicates.json
+    cargo run -q --release -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --replicates 20 --seed 20260901 --with-variability --with-parameter-uncertainty --output validation/simulation/reports/oral_simulation_parameter_uncertainty.json
     python3 validation/scripts/plot_simulation_diagnostics.py .
 
 # Regenerates validation/solver-spike/assets/*.png from the checked-in JSON

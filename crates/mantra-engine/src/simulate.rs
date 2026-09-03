@@ -203,9 +203,37 @@ pub fn simulate_subject_stochastic(
 }
 
 /// Executes stochastic population simulation across all replicates and subjects with
-/// deterministic parallel Rayon scheduling and canonical reduction ordering.
+/// deterministic parallel Rayon scheduling and canonical reduction ordering, using the same
+/// compiled `model` for every replicate. A thin wrapper around
+/// `simulate_population_stochastic_with_replicate_models` (broadcasting `model` to every
+/// replicate via `std::slice::from_ref`, at zero extra cost).
 pub fn simulate_population_stochastic(
     model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    config: &SimulationConfig,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+) -> Result<SimulationReport> {
+    simulate_population_stochastic_with_replicate_models(
+        std::slice::from_ref(model),
+        population,
+        config,
+        policy,
+        model_hash,
+    )
+}
+
+/// Executes stochastic population simulation across all replicates and subjects, where each
+/// replicate may use its own compiled model instead of one model shared by every replicate —
+/// e.g. a per-replicate parameter-uncertainty draw supplied by a caller such as `mantra-fit`,
+/// which sits downstream of this crate and so cannot be referenced from here. `replicate_models`
+/// must have either exactly 1 entry (broadcast to every replicate) or exactly
+/// `config.replicates.max(1)` entries (one model per replicate, in replicate order). Random-
+/// effects/residual-noise stream keying (`(seed, run_id, replicate, subject_id, purpose)`) is
+/// unaffected by which case applies: only which model's Omega/residual/fixed-effect values those
+/// draws are applied against varies by replicate.
+pub fn simulate_population_stochastic_with_replicate_models(
+    replicate_models: &[ExecutableModelPlan],
     population: &SegmentedPopulation,
     config: &SimulationConfig,
     policy: &RuntimePolicy,
@@ -215,6 +243,20 @@ pub fn simulate_population_stochastic(
     ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
 
     let num_replicates = config.replicates.max(1);
+    if replicate_models.len() != 1 && replicate_models.len() != num_replicates {
+        return Err(MantraError::Validation(format!(
+            "expected 1 (broadcast) or {num_replicates} (one per replicate) replicate models, got {}",
+            replicate_models.len()
+        )));
+    }
+    let model_for = |replicate: usize| -> &ExecutableModelPlan {
+        if replicate_models.len() == 1 {
+            &replicate_models[0]
+        } else {
+            &replicate_models[replicate]
+        }
+    };
+
     let mut tasks = Vec::with_capacity(num_replicates * ordered_subjects.len());
     for replicate in 0..num_replicates {
         for (subj_idx, subject) in ordered_subjects.iter().enumerate() {
@@ -226,7 +268,7 @@ pub fn simulate_population_stochastic(
         tasks
             .par_iter()
             .map(|(replicate, _subj_idx, subject)| {
-                simulate_subject_stochastic(model, subject, *replicate, config)
+                simulate_subject_stochastic(model_for(*replicate), subject, *replicate, config)
             })
             .collect()
     };
@@ -253,7 +295,7 @@ pub fn simulate_population_stochastic(
 
     Ok(SimulationReport {
         schema_version: SIMULATION_REPORT_SCHEMA.into(),
-        model_id: model.model.id.clone(),
+        model_id: model_for(0).model.id.clone(),
         model_hash: model_hash.into(),
         provenance: SimulationProvenance {
             rng_algorithm: "ChaCha8".into(),
@@ -510,5 +552,129 @@ mod tests {
             simulate_population_stochastic(&plan, &pop, &config, &policy_4, "hash").unwrap();
 
         assert_eq!(report_1.records, report_4.records);
+    }
+
+    #[test]
+    fn replicate_models_broadcast_matches_shared_model_call() {
+        let plan = test_model();
+        let pop = test_population();
+        let config = SimulationConfig {
+            seed: 555,
+            replicates: 3,
+            with_random_effects: true,
+            with_residual_noise: true,
+            run_id: None,
+        };
+        let policy = RuntimePolicy::default();
+
+        let via_shared =
+            simulate_population_stochastic(&plan, &pop, &config, &policy, "hash").unwrap();
+        let via_broadcast = simulate_population_stochastic_with_replicate_models(
+            std::slice::from_ref(&plan),
+            &pop,
+            &config,
+            &policy,
+            "hash",
+        )
+        .unwrap();
+
+        assert_eq!(via_shared, via_broadcast);
+    }
+
+    #[test]
+    fn distinct_replicate_models_produce_distinct_predictions() {
+        let plan = test_model();
+        let pop = test_population();
+
+        let named = plan.fixed_parameter_values();
+        let cl_index = named
+            .iter()
+            .position(|(name, _)| name == "CL")
+            .expect("CL is a fixed parameter of test_model");
+        let mut doubled_cl_coordinates = plan.fixed_log_coordinates();
+        doubled_cl_coordinates[cl_index] += (2.0_f64).ln();
+        let plan_high_cl = plan
+            .with_fixed_log_coordinates(&doubled_cl_coordinates)
+            .unwrap();
+
+        let config = SimulationConfig {
+            seed: 111,
+            replicates: 2,
+            with_random_effects: false,
+            with_residual_noise: false,
+            run_id: None,
+        };
+        let policy = RuntimePolicy::default();
+
+        let report = simulate_population_stochastic_with_replicate_models(
+            &[plan.clone(), plan_high_cl.clone()],
+            &pop,
+            &config,
+            &policy,
+            "hash",
+        )
+        .unwrap();
+
+        let rep0: Vec<_> = report
+            .records
+            .iter()
+            .filter(|r| r.replicate == 0 && r.subject.0 == "ID001")
+            .cloned()
+            .collect();
+        let rep1: Vec<_> = report
+            .records
+            .iter()
+            .filter(|r| r.replicate == 1 && r.subject.0 == "ID001")
+            .cloned()
+            .collect();
+        assert_eq!(rep0.len(), rep1.len());
+        assert!(rep0
+            .iter()
+            .zip(&rep1)
+            .any(|(a, b)| (a.prediction - b.prediction).abs() > 1e-9));
+
+        // Doubling CL for an IV bolus one-compartment model strictly lowers concentration at
+        // every post-dose observation time, independent of the exact kinetics.
+        for (a, b) in rep0.iter().zip(&rep1) {
+            if a.time > 0.0 {
+                assert!(b.prediction < a.prediction);
+            }
+        }
+
+        let direct_rep1 = simulate_subject_stochastic(
+            &plan_high_cl,
+            pop.subjects
+                .iter()
+                .find(|s| s.subject.0 == "ID001")
+                .unwrap(),
+            1,
+            &config,
+        )
+        .unwrap();
+        assert_eq!(direct_rep1, rep1);
+    }
+
+    #[test]
+    fn replicate_models_length_mismatch_is_a_validation_error() {
+        let plan = test_model();
+        let pop = test_population();
+        let config = SimulationConfig {
+            seed: 1,
+            replicates: 3,
+            with_random_effects: true,
+            with_residual_noise: true,
+            run_id: None,
+        };
+        let policy = RuntimePolicy::default();
+
+        let error = simulate_population_stochastic_with_replicate_models(
+            &[plan.clone(), plan.clone()],
+            &pop,
+            &config,
+            &policy,
+            "hash",
+        )
+        .unwrap_err();
+        assert!(matches!(error, MantraError::Validation(_)));
     }
 }

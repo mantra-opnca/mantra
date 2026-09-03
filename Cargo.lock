@@ -1167,6 +1167,7 @@ dependencies = [
  "mantra-manifolds",
  "mantra-model",
  "mantra-types",
+ "schemars",
  "serde",
 ]
 

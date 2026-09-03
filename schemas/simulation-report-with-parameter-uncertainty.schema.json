@@ -1,0 +1,282 @@
+{
+  "$defs": {
+    "NamedParameterValue": {
+      "additionalProperties": false,
+      "description": "A named natural-scale parameter value, e.g. `{\"parameter\": \"CL\", \"value\": 9.4}`.",
+      "properties": {
+        "parameter": {
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter",
+        "value"
+      ],
+      "type": "object"
+    },
+    "ParameterUncertaintyProvenance": {
+      "additionalProperties": false,
+      "description": "Declares the information source, chart, random-effect treatment, approximation, and\nsampling-stream keying behind the per-replicate parameter draws, mirroring\n`UncertaintyProvenance`'s language: a covariance-derived quantity never travels without this\ncontext.",
+      "properties": {
+        "approximation": {
+          "type": "string"
+        },
+        "finite_difference_step": {
+          "format": "double",
+          "type": "number"
+        },
+        "information_source": {
+          "type": "string"
+        },
+        "not_yet_implemented": {
+          "type": "string"
+        },
+        "objective": {
+          "type": "string"
+        },
+        "random_effect_treatment": {
+          "type": "string"
+        },
+        "sampling_stream": {
+          "type": "string"
+        },
+        "source_chart": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "objective",
+        "information_source",
+        "source_chart",
+        "random_effect_treatment",
+        "approximation",
+        "sampling_stream",
+        "finite_difference_step",
+        "not_yet_implemented"
+      ],
+      "type": "object"
+    },
+    "PredictionRecordState": {
+      "enum": [
+        "observed",
+        "censored",
+        "missing",
+        "excluded"
+      ],
+      "type": "string"
+    },
+    "ReplicateParameterDraw": {
+      "additionalProperties": false,
+      "description": "The natural-scale fixed-effect/Omega/residual values actually used to simulate one replicate\n— an explicit audit trail, since these are population-scoped facts distinct from any single\n`SimulatedRecord` and from the base model's own values.",
+      "properties": {
+        "fixed_effect_values": {
+          "items": {
+            "$ref": "#/$defs/NamedParameterValue"
+          },
+          "type": "array"
+        },
+        "omega": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "residual_values": {
+          "items": {
+            "$ref": "#/$defs/NamedParameterValue"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "replicate",
+        "fixed_effect_values",
+        "omega",
+        "residual_values"
+      ],
+      "type": "object"
+    },
+    "SimulatedRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "eta": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "lloq": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "prediction": {
+          "format": "double",
+          "type": "number"
+        },
+        "record_state": {
+          "$ref": "#/$defs/PredictionRecordState"
+        },
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "simulated_observation": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "replicate",
+        "subject",
+        "time",
+        "source_row",
+        "prediction",
+        "record_state",
+        "eta"
+      ],
+      "type": "object"
+    },
+    "SimulationProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "deterministic": {
+          "type": "boolean"
+        },
+        "replicates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rng_algorithm": {
+          "type": "string"
+        },
+        "scheduler": {
+          "type": "string"
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "threads": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "with_random_effects": {
+          "type": "boolean"
+        },
+        "with_residual_noise": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "rng_algorithm",
+        "seed",
+        "replicates",
+        "with_random_effects",
+        "with_residual_noise",
+        "deterministic",
+        "scheduler",
+        "threads"
+      ],
+      "type": "object"
+    },
+    "SimulationReport": {
+      "additionalProperties": false,
+      "properties": {
+        "model_hash": {
+          "type": "string"
+        },
+        "model_id": {
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/SimulationProvenance"
+        },
+        "records": {
+          "items": {
+            "$ref": "#/$defs/SimulatedRecord"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "model_id",
+        "model_hash",
+        "provenance",
+        "records"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.simulation-report-with-parameter-uncertainty/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "base_model_hash": {
+      "type": "string"
+    },
+    "provenance": {
+      "$ref": "#/$defs/ParameterUncertaintyProvenance"
+    },
+    "replicate_draws": {
+      "items": {
+        "$ref": "#/$defs/ReplicateParameterDraw"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.simulation-report-with-parameter-uncertainty/v1alpha1"
+    },
+    "simulation": {
+      "$ref": "#/$defs/SimulationReport"
+    }
+  },
+  "required": [
+    "schema_version",
+    "base_model_hash",
+    "provenance",
+    "replicate_draws",
+    "simulation"
+  ],
+  "title": "MANTRA simulation report with parameter uncertainty (observed-information covariance)",
+  "type": "object"
+}

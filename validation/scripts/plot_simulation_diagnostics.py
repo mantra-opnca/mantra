@@ -20,6 +20,7 @@ ASSETS_DIR.mkdir(parents=True, exist_ok=True)
 
 MODEL_PATH = ROOT / "fixtures" / "one_compartment_oral.model.json"
 SIM_REPORT_PATH = REPORTS_DIR / "oral_simulation_replicates.json"
+PARAMETER_UNCERTAINTY_REPORT_PATH = REPORTS_DIR / "oral_simulation_parameter_uncertainty.json"
 
 model = json.loads(MODEL_PATH.read_text())
 sim_report = json.loads(SIM_REPORT_PATH.read_text())
@@ -105,6 +106,40 @@ summary = {
         and (abs(var_res - 1.0) < 0.25)
     ),
 }
+
+# Parameter-uncertainty replicate-draw spread. There is no known generative truth for the
+# checked-in fixture's fitted point (it wasn't simulated from a declared ground truth), so this
+# section reports the *empirical replicate spread* of the fixed-effect draws for documentation,
+# not a truth-recovery check like the eta/residual moments above.
+if PARAMETER_UNCERTAINTY_REPORT_PATH.exists():
+    pu_report = json.loads(PARAMETER_UNCERTAINTY_REPORT_PATH.read_text())
+    draws = pu_report["replicate_draws"]
+    fixed_names = [nv["parameter"] for nv in draws[0]["fixed_effect_values"]]
+    fixed_matrix = [[nv["value"] for nv in d["fixed_effect_values"]] for d in draws]
+    n_pu = len(fixed_matrix)
+    p = len(fixed_names)
+    mean_fixed = [sum(row[i] for row in fixed_matrix) / n_pu for i in range(p)]
+    cov_fixed = [[0.0 for _ in range(p)] for _ in range(p)]
+    for row in fixed_matrix:
+        for i in range(p):
+            for j in range(p):
+                cov_fixed[i][j] += (row[i] - mean_fixed[i]) * (row[j] - mean_fixed[j])
+    for i in range(p):
+        for j in range(p):
+            cov_fixed[i][j] /= max(n_pu - 1, 1)
+
+    summary["parameter_uncertainty"] = {
+        "note": (
+            "empirical replicate spread of the sampled fixed-effect draws, not a "
+            "truth-recovery check: there is no known generative truth for this fixture's "
+            "fitted point"
+        ),
+        "replicates": n_pu,
+        "fixed_effect_names": fixed_names,
+        "fixed_effect_replicate_mean": mean_fixed,
+        "fixed_effect_replicate_covariance": cov_fixed,
+        "provenance": pu_report["provenance"],
+    }
 
 (REPORTS_DIR / "simulation_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
 

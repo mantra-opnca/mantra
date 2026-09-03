@@ -2,6 +2,14 @@
 //! log-Cholesky-chart Omega, and log-positive residual-error scales, jointly optimized every
 //! iteration with a block-diagonal metric.
 
+mod simulate_uncertainty;
+
+pub use simulate_uncertainty::{
+    simulate_population_with_parameter_uncertainty, ParameterUncertaintyProvenance,
+    ParameterUncertaintySimulationConfig, ParameterUncertaintySimulationReport,
+    ReplicateParameterDraw, PARAMETER_UNCERTAINTY_SIMULATION_REPORT_SCHEMA,
+};
+
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{evaluate_population, solve_cholesky, PopulationEvaluation};
 use mantra_information::{
@@ -111,8 +119,11 @@ fn objective(
 
 /// A point on the product manifold this optimizer fits: log-positive fixed effects, the
 /// log-Cholesky chart on the SPD Omega block, and log-positive residual-error scales.
+/// `pub(crate)` (rather than private) so `simulate_uncertainty` can share this coordinate
+/// representation and its `apply_coordinates`/`block_diagonal_curvature` machinery instead of
+/// duplicating it.
 #[derive(Debug, Clone)]
-struct JointCoordinates {
+pub(crate) struct JointCoordinates {
     fixed: Vec<f64>,
     omega: Vec<f64>,
     residual: Vec<f64>,
@@ -122,7 +133,7 @@ struct JointCoordinates {
 /// through `population_observed_hessian_decomposition` instead, since `fixed_effect_uncertainty`
 /// never needed the diagonal-only restriction the other two blocks use).
 #[derive(Debug, Clone, Copy)]
-enum Block {
+pub(crate) enum Block {
     Omega,
     Residual,
 }
@@ -136,7 +147,7 @@ impl JointCoordinates {
     }
 }
 
-fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoordinates> {
+pub(crate) fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoordinates> {
     Ok(JointCoordinates {
         fixed: fixed_log_coordinates(model),
         omega: SpdPoint::new(model.omega.clone())?.coordinates()?,
@@ -144,7 +155,7 @@ fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoordinates> {
     })
 }
 
-fn apply_coordinates(
+pub(crate) fn apply_coordinates(
     model: &ExecutableModelPlan,
     coordinates: &JointCoordinates,
 ) -> Result<ExecutableModelPlan> {
@@ -230,7 +241,7 @@ fn full_gradient(
 /// inverted, as their observed-information standard errors, so the optimizer and the reported
 /// uncertainty never diverge. Only the diagonal is *used*; the full exact off-diagonal curvature is
 /// available from the same closure call should a future block-dense metric want it.
-fn block_diagonal_curvature(
+pub(crate) fn block_diagonal_curvature(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
