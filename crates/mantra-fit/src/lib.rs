@@ -1243,4 +1243,194 @@ mod tests {
         assert!(model.with_omega(&[vec![1.0, 0.0], vec![0.0]]).is_err());
         assert!(model.with_residual_log_coordinates(&[0.0, 0.0]).is_err());
     }
+
+    /// A one-compartment `GenericOde` model (small joint dimension: `p=2` fixed effects, `q=1`
+    /// eta), physically identical in structure to `mantra-engine::ode`'s own test fixture — built
+    /// independently here since that crate's test helpers are private. Deliberately small (not
+    /// the checked-in two-compartment fixture `mantra-information`'s `GenericOde` tests use): a
+    /// full fit loop's line search can call the population Laplace closure dozens of times per
+    /// outer iteration, and the two-compartment fixture's joint dimension (5) makes each such
+    /// call too slow for a fast test suite even with `mantra-engine::ode`'s symmetric-index
+    /// packing (issue #30 milestone 3) — this smaller fixture keeps the smoke test's wall-clock
+    /// reasonable while still exercising the same `GenericOde` dispatch path end to end.
+    fn generic_ode_iv_model(cl: f64, v: f64, omega: f64, sigma_add: f64) -> ExecutableModelPlan {
+        use mantra_model::{
+            Endpoint, Expression, IndividualParameter, ObservationLikelihood, ParameterDomain,
+            ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock,
+            StructuralComponent,
+        };
+        use mantra_types::Unit;
+
+        let model = ScientificModel {
+            id: SemanticId("M".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: cl,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: v,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: sigma_add,
+                    unit: Unit::new("ng/mL").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into())],
+                covariance: vec![vec![omega]],
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_CL".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::GenericOde {
+                id: SemanticId("PK".into()),
+                compartments: vec![SemanticId("Central".into())],
+                derivatives: vec![Expression::Negate {
+                    arg: Box::new(Expression::Multiply {
+                        args: vec![
+                            Expression::Divide {
+                                numerator: Box::new(Expression::Individual {
+                                    id: SemanticId("CL_i".into()),
+                                }),
+                                denominator: Box::new(Expression::Individual {
+                                    id: SemanticId("V_i".into()),
+                                }),
+                            },
+                            Expression::State {
+                                id: SemanticId("Central".into()),
+                            },
+                        ],
+                    }),
+                }],
+                dose_compartment: SemanticId("Central".into()),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::Compartment {
+                    id: SemanticId("Central".into()),
+                },
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        model.compile().unwrap()
+    }
+
+    /// Deterministic multi-subject population generated directly from the closed-form
+    /// one-compartment solution at known per-subject etas plus a fixed additive perturbation —
+    /// same rationale as `synthetic_population` above (identifiable residual scale, no RNG).
+    fn generic_ode_synthetic_population(
+        cl: f64,
+        v: f64,
+        etas: &[f64],
+        sigma_add: f64,
+        noise_units: &[f64],
+    ) -> mantra_data::SegmentedPopulation {
+        let dose = 100.0;
+        let times = [0.5, 1.0, 2.0, 4.0];
+        let mut records = Vec::new();
+        let mut source_row = 0;
+        for (subject_index, eta_cl) in etas.iter().enumerate() {
+            let subject = SubjectId(format!("subject-{subject_index:02}"));
+            records.push(EventRecord {
+                subject: subject.clone(),
+                time: 0.0,
+                order: Some(0),
+                source_row,
+                event: EventKind::BolusDose { amount: dose },
+            });
+            source_row += 1;
+            let cl_i = cl * eta_cl.exp();
+            let k = cl_i / v;
+            for (time_index, time) in times.iter().enumerate() {
+                let prediction = dose * (-k * time).exp();
+                let noise =
+                    noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
+                records.push(EventRecord {
+                    subject: subject.clone(),
+                    time: *time,
+                    order: None,
+                    source_row,
+                    event: EventKind::Observation {
+                        value: prediction + sigma_add * noise,
+                    },
+                });
+                source_row += 1;
+            }
+        }
+        compile_events(&records).unwrap()
+    }
+
+    /// End-to-end smoke test for issue #30's full scope: `fit_euclidean` — which depends,
+    /// through `full_gradient`/`objective`, on `population_laplace_nll_implicit_function_theorem_closure`
+    /// (`mantra-information`, itself needing `conditional_nll_joint_higher_order_derivatives`,
+    /// milestone 3) — now runs to completion for a `GenericOde`-backed population without any of
+    /// the `Unsupported` rejections issue #30 closes. Checks convergence/finiteness, not exact
+    /// numerical agreement with an oracle: `mantra-fit`'s own optimizer machinery is already
+    /// validated against the analytical kernel elsewhere in this module: this test only confirms
+    /// the new `GenericOde` dispatch path is wired correctly through the whole fitting stack.
+    #[test]
+    fn fit_euclidean_supports_generic_ode_population() {
+        let cl = 4.0;
+        let v = 20.0;
+        let omega = 0.09;
+        let sigma_add = 5.0;
+        let etas = [-0.1, 0.0, 0.1, 0.2];
+        let noise_units = [0.3, -0.2, 0.1, -0.1];
+        let population = generic_ode_synthetic_population(cl, v, &etas, sigma_add, &noise_units);
+        let model = generic_ode_iv_model(cl, v, omega, sigma_add);
+
+        let policy = RuntimePolicy {
+            eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+        let config = FitConfig {
+            max_iterations: 2,
+            ..FitConfig::default()
+        };
+
+        let result = fit_euclidean(&model, &population, &policy, &config).unwrap();
+        assert!(result.objective.is_finite());
+        assert!(!result.iterations.is_empty());
+        for iteration in &result.iterations {
+            assert!(iteration.objective.is_finite());
+            assert!(iteration.gradient_norm.is_finite());
+        }
+    }
 }

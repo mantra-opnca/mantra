@@ -22,6 +22,8 @@ validation:
     cargo run -q --release -p mantra-cli -- information fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output validation/basic/reports/oral_expected_information.json
     cargo run -q --release -p mantra-engine --example derivative_step_size_grid
     cargo run -q --release -p mantra-engine --example ode_independent_oracle_validation
+    cargo run -q --release -p mantra-engine --example ode_second_order_independent_oracle_validation
+    cargo run -q --release -p mantra-engine --example ode_higher_order_independent_oracle_validation
     cargo run -q --release -p mantra-information --example population_conditional_nll_closure_step_size_grid
     cargo run -q --release -p mantra-information --example population_laplace_nll_closure_step_size_grid
     python3 validation/scripts/plot_derivative_diagnostics.py .

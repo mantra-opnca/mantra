@@ -52,6 +52,72 @@ Errors land at 1e-7-1e-9 across every observation time, in line with the toleran
 configured with (`rtol=1e-8`, `atol=1e-10` — see `ode::solve_ode_segment`) and consistent with the
 convergence behavior the solver spike documented across its 19 fixtures.
 
+## Joint second-order (Hessian) sensitivity comparison
+
+`validation/ode/reports/two_compartment_iv_bolus_second_order.json` (regenerate with
+`cargo run --release -p mantra-engine --example ode_second_order_independent_oracle_validation`,
+wired into `just validation`) compares production
+(`mantra_engine::simulate_subject_with_joint_second_order_sensitivities`, the forward-over-forward
+augmented-diffsol solve issue #30 milestone 2 adds) against
+`mantra_reference::ode::linear_ode_state_and_second_order_sensitivity` — the same
+matrix-exponential oracle extended to second order via one further block-augmented `expm` call
+(see that function's doc comment) — at every observation time, for the joint `[log CL, log V1, log
+Q, log V2, eta_CL]` gradient and Hessian:
+
+| t | gradient max abs error | Hessian max abs error |
+|---:|---:|---:|
+| 0.5 | 7.6e-9 | 3.8e-8 |
+| 1 | 8.1e-8 | 3.7e-7 |
+| 2 | 8.1e-8 | 3.1e-7 |
+| 4 | 3.6e-7 | 8.2e-7 |
+| 8 | 5.0e-9 | 5.7e-8 |
+| 16 | 3.3e-8 | 9.9e-8 |
+
+Errors land at the same 1e-7-1e-9 scale as the first-order comparison above, evaluated at a
+nontrivial `eta = 0.15` (not `eta = 0`) so every Hessian entry — including the `eta`-direction ones
+— is genuinely exercised. The oracle composes its second partials of `A(CL_i, V1_i, Q_i, V2_i)`
+into the joint coordinate via the same log-positive-chart identity `joint_second_order_individual_values`
+uses for individual parameters, applied one level up to the ODE state `y` itself — `log CL` and
+`eta_CL` form one "cluster" (`CL_i = CL * exp(eta_CL)` is an exponential fixed point under
+differentiation in either generating direction, exactly, at any point), while `log V1`, `log Q`,
+`log V2` are each their own singleton cluster; see the example's module doc for the full derivation.
+
+## Joint third-/fourth-order sensitivity comparison
+
+`validation/ode/reports/two_compartment_iv_bolus_higher_order.json` (regenerate with
+`cargo run --release -p mantra-engine --example ode_higher_order_independent_oracle_validation`,
+wired into `just validation`) compares production
+(`mantra_engine::simulate_subject_with_joint_higher_order_sensitivities`, issue #30 milestone 3)
+against `mantra_reference::ode::linear_ode_state_and_higher_order_sensitivity` — the matrix-
+exponential oracle generalized to *arbitrary* order via the standard multivariate Leibniz
+product-rule expansion, rather than a hand-extended block construction (see that function's doc
+comment; cross-checked internally against the independently hand-derived second-order function
+before being trusted for orders 3/4 —
+`higher_order_sensitivity_agrees_with_independently_implemented_second_order_function` in
+`crates/mantra-reference/src/ode.rs`) — at every observation time, over every third-/fourth-order
+mixed partial of the joint `[log CL, log V1, log Q, log V2, eta_CL]` coordinate:
+
+| t | d3 max abs error | d4 max abs error |
+|---:|---:|---:|
+| 0.5 | 2.8e-8 | 1.4e-7 |
+| 1 | 9.2e-8 | 4.1e-7 |
+| 2 | 1.9e-7 | 5.9e-7 |
+| 4 | 3.3e-8 | 3.9e-7 |
+| 8 | 2.4e-7 | 1.1e-6 |
+| 16 | 4.4e-9 | 6.8e-8 |
+
+Errors land at the same 1e-7-1e-6 scale as the lower-order comparisons above. The oracle derives
+`A`'s joint-coordinate partial derivatives *directly* (not via a separate natural-parameter layer
+composed with a chart-conversion step, the way the second-order example does): re-expressing each
+of `A`'s monomial terms as a pure exponential of a linear functional of the joint coordinate makes
+every mixed partial a simple product of rates — see the example's module doc for the full
+derivation. On the production side, the augmented diffsol state at this order is packed via
+`ode::SymmetricIndex`'s canonical (non-decreasing) multi-indices rather than `HigherOrderDual`'s
+own dense tensors: dense packing at this fixture's joint dimension (5) makes the augmented state
+781 entries per compartment and the diffsol solve did not finish in five minutes; the equivalent
+symmetric-packed solve (126 entries per compartment) finishes in low single-digit seconds — see
+`ode.rs`'s module doc for the full rationale.
+
 ## Unit-level AD/wiring checks
 
 `crates/mantra-engine/src/ode.rs`'s own test module additionally checks, independently of this
@@ -61,17 +127,32 @@ report:
   re-simulation (exercising `rhs`/`init` and `jac`/`sens` respectively).
 - Multi-segment infusion start/stop chaining against the closed-form infusion/decay formulas.
 - `OralDose` is rejected for `GenericOde` components (no builtin administration route).
-- `evaluate_subject_conditional_mode` requires `EtaOptimizerMode::FisherScoring` and rejects
-  `DampedNewton`; `mantra_engine::evaluate_subject`/`evaluate_population` (the `LaplaceContinuous`
-  objective) reject `GenericOde` kernels outright under either mode — see the capability boundary
-  documented in `mantra_engine::ode`'s module doc and `docs/architecture.md`.
+- `EtaOptimizerMode::DampedNewton` (eta-only second-order Hessian, issue #30) against a hand-derived
+  closed-form eta-Hessian and a finite-difference cross-check
+  (`generic_ode_eta_hessian_matches_closed_form_and_finite_difference`), and against the
+  already-independent closed-form `OneCompartmentLinear` kernel's own `SecondOrderDual` propagation
+  at a fixed eta, scaled for the two kernels' differing prediction conventions
+  (`PredictionSource::Compartment` gives raw amount; `PredictionSource::CentralConcentration`
+  divides by volume) — `generic_ode_eta_hessian_matches_analytical_kernel_at_fixed_eta`.
+  `mantra_engine::evaluate_subject`/`evaluate_population` (the `LaplaceContinuous` objective) and
+  `evaluate_subject_conditional_mode` now support `GenericOde` kernels under both
+  `EtaOptimizerMode`s.
+- The joint `[fixed_log; eta]` second-order gradient/Hessian, similarly cross-checked against the
+  analytical kernel at a fixed point on the `[CL; eta]` sub-block (the sub-block unaffected by the
+  two kernels' differing volume-dependent endpoint conventions —
+  `generic_ode_joint_second_order_hessian_matches_analytical_kernel_at_fixed_point`), and the joint
+  `HigherOrderDual` (third-/fourth-order) sibling of that same check
+  (`generic_ode_joint_higher_order_dual_matches_analytical_kernel_at_fixed_point`).
+- End-to-end via `mantra_information::subject_implicit_function_theorem_closure` *and*
+  `subject_laplace_implicit_function_theorem_closure` now succeeding for a `GenericOde`-backed
+  population (`subject_implicit_function_theorem_closure_supports_generic_ode` in
+  `crates/mantra-information/src/lib.rs`), and via `mantra-fit`'s `fit_euclidean` now converging on
+  a `GenericOde`-backed population (`fit_euclidean_supports_generic_ode_population` in
+  `crates/mantra-fit/src/lib.rs`).
 
 ## Capability boundary (not validated here — explicit gaps)
 
-- Second-order (Hessian) eta-sensitivity for `DampedNewton` mode and the `LaplaceContinuous`
-  population objective's post-convergence log-determinant term: diffsol's public API gives
-  first-order forward sensitivities only. Tracked as issue #30.
 - A genuine nonlinear-RHS fixture (e.g. TMDD-like saturable elimination): no independent oracle
   exists for a nonlinear system without importing a second numerical solver as "ground truth,"
   which would undermine the independent-oracle discipline this directory is built on. Tracked as
-  issue #31.
+  issue #31 — the only capability gap `generic_ode` still has relative to the analytical kernel.

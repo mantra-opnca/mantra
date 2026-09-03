@@ -67,11 +67,12 @@ that compartment's raw state value at the observation time with no implicit unit
 conversion (no automatic division by a volume; a modeler who wants
 concentration = amount/volume expresses that directly in the model). Production
 execution of `generic_ode` components is diffsol-backed
-(`mantra_engine::ode`, `validation/ode/README.md`) and today gives value simulation
-and first-order forward `[fixed_log; eta]` sensitivities only — not the Hessian
-`DampedNewton`/`LaplaceContinuous` needs, which remains an analytical-kernel-only
-capability pending issue #30 (see `docs/architecture.md`'s capability-boundary
-note).
+(`mantra_engine::ode`, `validation/ode/README.md`) and gives value simulation,
+first-order forward `[fixed_log; eta]` sensitivities, and — via the
+forward-over-forward augmented-diffsol design issue #30 adds — the full
+second-/third-/fourth-order closure `DampedNewton`/`LaplaceContinuous` and
+population-level fitting/information need, matching the analytical kernel's
+capability (see `docs/architecture.md`'s capability-boundary note).
 
 The existing `mantra.model-package/v1alpha1` one-compartment representation is a
 supported read-only migration input. Loading it constructs the equivalent v1alpha2

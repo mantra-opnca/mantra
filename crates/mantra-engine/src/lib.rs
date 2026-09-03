@@ -257,28 +257,51 @@ pub struct PredictionSecondOrderSensitivity {
     pub eta_hessian: Vec<Vec<f64>>,
 }
 
+/// Exact eta-gradient/eta-Hessian of every prediction, dispatching on component kind exactly like
+/// `simulate_subject_with_sensitivities`. For `GenericOde`, the second-order sensitivities come
+/// from `ode::simulate_subject_ode_forward_second_order`'s forward-over-forward augmented diffsol
+/// solve (issue #30) rather than from `SecondOrderDual`-instantiated closed-form propagation, but
+/// produce the identical `(eta_gradient, eta_hessian)` output shape this function's callers
+/// (`conditional_nll_gradient_hessian`, `evaluate_subject`) already consume unchanged.
 pub fn simulate_subject_with_second_order_sensitivities(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
-    let individual = model.second_order_individual_values(eta)?;
-    let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
-        value: value.value,
-        gradient: value.eta_gradient,
-        hessian: value.eta_hessian,
-    };
-    let cl = join(individual.clearance);
-    let v = join(individual.volume);
-    let ka = individual.absorption_rate.map(join);
-    Ok(simulate_subject_forward(model, subject, cl, v, ka)?
-        .into_iter()
-        .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-            prediction,
-            eta_gradient: value.gradient,
-            eta_hessian: value.hessian,
-        })
-        .collect())
+    match &model.kernel {
+        CompiledComponent::OneCompartmentLinear(_) => {
+            let individual = model.second_order_individual_values(eta)?;
+            let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
+                value: value.value,
+                gradient: value.eta_gradient,
+                hessian: value.eta_hessian,
+            };
+            let cl = join(individual.clearance);
+            let v = join(individual.volume);
+            let ka = individual.absorption_rate.map(join);
+            Ok(simulate_subject_forward(model, subject, cl, v, ka)?
+                .into_iter()
+                .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+                    prediction,
+                    eta_gradient: value.gradient,
+                    eta_hessian: value.hessian,
+                })
+                .collect())
+        }
+        CompiledComponent::GenericOde(_) => {
+            let (fixed, random) = ode::seed_eta_second_order(model, eta);
+            Ok(
+                ode::simulate_subject_ode_forward_second_order(model, subject, &fixed, &random)?
+                    .into_iter()
+                    .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+                        prediction,
+                        eta_gradient: value.gradient,
+                        eta_hessian: value.hessian,
+                    })
+                    .collect(),
+            )
+        }
+    }
 }
 
 /// A prediction and its exact gradient/Hessian in the *joint* `[fixed_log; eta]` coordinate
@@ -294,30 +317,54 @@ pub struct PredictionJointSecondOrderSensitivity {
     pub hessian: Vec<Vec<f64>>,
 }
 
+/// Exact gradient/Hessian of every prediction in the joint `[fixed_log; eta]` coordinate,
+/// dispatching on component kind exactly like `simulate_subject_with_second_order_sensitivities`.
+/// For `GenericOde`, `ode::seed_joint_second_order` + `ode::simulate_subject_ode_forward_second_order`
+/// (the same augmented-diffsol machinery `simulate_subject_with_second_order_sensitivities` uses,
+/// just seeded at the wider `p + q` dimension) supply the second-order sensitivities (issue #30).
 pub fn simulate_subject_with_joint_second_order_sensitivities(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-    let individual = model.joint_second_order_individual_values(eta)?;
-    let join = |value: mantra_model::JointSecondOrderIndividualValue| SecondOrderDual {
-        value: value.value,
-        gradient: value.gradient,
-        hessian: value.hessian,
-    };
-    let cl = join(individual.clearance);
-    let v = join(individual.volume);
-    let ka = individual.absorption_rate.map(join);
-    Ok(simulate_subject_forward(model, subject, cl, v, ka)?
-        .into_iter()
-        .map(
-            |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                prediction,
+    match &model.kernel {
+        CompiledComponent::OneCompartmentLinear(_) => {
+            let individual = model.joint_second_order_individual_values(eta)?;
+            let join = |value: mantra_model::JointSecondOrderIndividualValue| SecondOrderDual {
+                value: value.value,
                 gradient: value.gradient,
                 hessian: value.hessian,
-            },
-        )
-        .collect())
+            };
+            let cl = join(individual.clearance);
+            let v = join(individual.volume);
+            let ka = individual.absorption_rate.map(join);
+            Ok(simulate_subject_forward(model, subject, cl, v, ka)?
+                .into_iter()
+                .map(
+                    |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                        prediction,
+                        gradient: value.gradient,
+                        hessian: value.hessian,
+                    },
+                )
+                .collect())
+        }
+        CompiledComponent::GenericOde(_) => {
+            let (fixed, random) = ode::seed_joint_second_order(model, eta);
+            Ok(
+                ode::simulate_subject_ode_forward_second_order(model, subject, &fixed, &random)?
+                    .into_iter()
+                    .map(
+                        |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                            prediction,
+                            gradient: value.gradient,
+                            hessian: value.hessian,
+                        },
+                    )
+                    .collect(),
+            )
+        }
+    }
 }
 
 /// A prediction and its full `HigherOrderDual` (value plus gradient/Hessian/third-/fourth-order
@@ -333,22 +380,44 @@ pub struct PredictionJointHigherOrderSensitivity {
     pub dual: HigherOrderDual,
 }
 
+/// Exact `HigherOrderDual` (value/gradient/Hessian/third/fourth tensors) of every prediction in
+/// the joint `[fixed_log; eta]` coordinate, dispatching on component kind exactly like
+/// `simulate_subject_with_joint_second_order_sensitivities`. For `GenericOde`,
+/// `ode::seed_joint_higher_order` + `ode::simulate_subject_ode_forward_higher_order` supply the
+/// third-/fourth-order sensitivities (issue #30 milestone 3), needed for
+/// `conditional_nll_joint_higher_order_derivatives`'s Laplace log-determinant `theta`-sensitivity.
 pub fn simulate_subject_with_joint_higher_order_sensitivities(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
-    let individual = model.joint_higher_order_individual_values(eta)?;
-    Ok(simulate_subject_forward(
-        model,
-        subject,
-        individual.clearance,
-        individual.volume,
-        individual.absorption_rate,
-    )?
-    .into_iter()
-    .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
-    .collect())
+    match &model.kernel {
+        CompiledComponent::OneCompartmentLinear(_) => {
+            let individual = model.joint_higher_order_individual_values(eta)?;
+            Ok(simulate_subject_forward(
+                model,
+                subject,
+                individual.clearance,
+                individual.volume,
+                individual.absorption_rate,
+            )?
+            .into_iter()
+            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
+            .collect())
+        }
+        CompiledComponent::GenericOde(_) => {
+            let (fixed, random) = ode::seed_joint_higher_order(model, eta);
+            Ok(
+                ode::simulate_subject_ode_forward_higher_order(model, subject, &fixed, &random)?
+                    .into_iter()
+                    .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
+                        prediction,
+                        dual,
+                    })
+                    .collect(),
+            )
+        }
+    }
 }
 
 fn simulate_subject_forward<T: DualNumber>(
@@ -563,7 +632,7 @@ pub fn solve_cholesky(lower: &[Vec<f64>], rhs: &[f64]) -> Result<Vec<f64>> {
     Ok(x)
 }
 
-fn logdet_from_cholesky(lower: &[Vec<f64>]) -> f64 {
+pub(crate) fn logdet_from_cholesky(lower: &[Vec<f64>]) -> f64 {
     2.0 * (0..lower.len()).map(|i| lower[i][i].ln()).sum::<f64>()
 }
 
@@ -1284,15 +1353,6 @@ pub fn evaluate_subject(
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
 ) -> Result<SubjectEvaluation> {
-    if matches!(model.kernel, CompiledComponent::GenericOde(_)) {
-        return Err(MantraError::Unsupported(
-            "generic_ode components do not support the LaplaceContinuous objective; \
-DampedNewton needs a full eta-Hessian (issue #30) and the post-convergence Laplace \
-log-determinant term needs one regardless of eta-optimizer mode — use \
-ode::evaluate_subject_conditional_mode for FisherScoring-only conditional-mode fitting"
-                .into(),
-        ));
-    }
     let q = model.eta_dimension();
     let mut eta = vec![0.0; q];
     let objective = |value: &[f64]| conditional_nll(model, subject, value);

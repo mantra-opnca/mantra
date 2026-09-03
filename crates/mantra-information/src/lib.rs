@@ -943,7 +943,8 @@ mod tests {
     use super::*;
     use mantra_data::{compile_events, EventKind, EventRecord};
     use mantra_model::{
-        load_model_package, AdministrationRoute, ObservationLikelihood, StructuralComponent,
+        load_model_package, AdministrationRoute, EtaOptimizerMode, ObservationLikelihood,
+        StructuralComponent,
     };
     use mantra_types::{SemanticId, SubjectId};
 
@@ -2056,5 +2057,52 @@ mod tests {
                 "c={c}: analytic={analytic}, fd={fd}"
             );
         }
+    }
+
+    /// `subject_implicit_function_theorem_closure` (second-order joint closure, issue #30
+    /// milestone 2) and `subject_laplace_implicit_function_theorem_closure` (third-/fourth-order
+    /// closure, milestone 3) both now succeed end to end for a `GenericOde`-backed model — the
+    /// former depends on `evaluate_subject` (milestone 1) and `conditional_nll_joint_gradient_hessian`
+    /// (milestone 2); the latter additionally needs `conditional_nll_joint_higher_order_derivatives`
+    /// (milestone 3) for the Laplace log-determinant's exact `theta`-sensitivity — all dispatching
+    /// to `mantra_engine::ode`'s augmented-diffsol machinery, closing every remaining gap this
+    /// issue's plan named for `subject`-level closures.
+    #[test]
+    fn subject_implicit_function_theorem_closure_supports_generic_ode() {
+        let model_bytes = include_bytes!("../../../fixtures/two_compartment_iv_bolus.model.json");
+        let model = mantra_model::load_model_package(model_bytes)
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let events_bytes = include_bytes!("../../../fixtures/two_compartment_iv_bolus.events.json");
+        let document = mantra_data::load_event_document(events_bytes)
+            .unwrap()
+            .document;
+        let population = compile_events(&document.records).unwrap();
+        let subject = &population.subjects[0];
+        // `FisherScoring`, not `RuntimePolicy::default()`'s `DampedNewton`: this fixture's
+        // eta=0 starting gradient sends the shared damped-Newton/backtracking loop (unrelated to
+        // this issue — see the analogous note in `mantra-engine::ode`'s tests) on a large first
+        // step; `evaluate_subject` still computes the exact post-convergence eta-Hessian either
+        // way (issue #30 milestone 1), so this exercises the same `conditional_nll_joint_gradient_hessian`
+        // path under test with a more robust convergence path to `eta_hat`.
+        let policy = RuntimePolicy {
+            eta_optimizer: EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+
+        let closure = subject_implicit_function_theorem_closure(&model, subject, &policy).unwrap();
+        assert!(closure.gradient.iter().all(|v| v.is_finite()));
+        assert!(closure.hessian.iter().flatten().all(|v| v.is_finite()));
+
+        let laplace_closure =
+            subject_laplace_implicit_function_theorem_closure(&model, subject, &policy).unwrap();
+        assert!(laplace_closure.gradient.iter().all(|v| v.is_finite()));
+        assert!(laplace_closure
+            .hessian
+            .iter()
+            .flatten()
+            .all(|v| v.is_finite()));
     }
 }

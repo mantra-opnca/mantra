@@ -7,31 +7,57 @@
 //! in `validation/solver-spike/README.md`.
 //!
 //! Capability boundary (see `docs/architecture.md` and issue #29/#30): this module gives value
-//! simulation and first-order forward sensitivities in `[fixed_log; eta]` coordinates only —
-//! diffsol's public API provides first-order forward sensitivities natively, not a second-order
-//! (Hessian) forward-sensitivity solve. `evaluate_subject_conditional_mode` therefore requires
-//! `EtaOptimizerMode::FisherScoring` (Gauss-Newton curvature, first order) and never reaches the
-//! `DampedNewton` path or the population `LaplaceContinuous` objective's post-convergence Hessian
-//! — both need a real eta-Hessian, tracked as issue #30.
+//! simulation and first-order forward sensitivities in `[fixed_log; eta]` coordinates natively
+//! from diffsol's own `rhs_sens_implicit`/`bdf_sens` machinery. diffsol's public sensitivity API
+//! is first-order only, with no native second-order (Hessian) forward-sensitivity solve — issue
+//! #30 closes that gap, at every order up to fourth, without diffsol's help, via
+//! **forward-over-forward sensitivity ODEs**: `mantra_model::ExecutableModelPlan::
+//! ode_derivative_forward` is already generic over `DualNumber`, so seeding the ODE **state**
+//! itself as a `SecondOrderDual`/`HigherOrderDual` whose derivative tensors already carry the
+//! state's own accumulated sensitivities makes evaluating that same expression evaluator at the
+//! dual-valued state yield the augmented sensitivity-ODE's own RHS (value and every
+//! sensitivity-order's own ODE RHS) simultaneously, via each dual-number type's already-validated
+//! chain rule — no hand-derived product-rule terms. The augmented state is integrated by diffsol's
+//! *plain* (non-`_sens`) implicit solver (`solve_ode_segment_second_order`/
+//! `solve_ode_segment_higher_order`), using a block-diagonal, order-broadcast Newton preconditioner
+//! (see those functions' doc comments) rather than diffsol's own sensitivity machinery. At third/
+//! fourth order the augmented state is packed via `SymmetricIndex`'s canonical (non-decreasing)
+//! multi-indices rather than `HigherOrderDual`'s own dense tensors — an exact derivative tensor is
+//! invariant under index permutation (Clairaut's theorem), and dense packing at this crate's
+//! typical joint dimensions is numerically intractable (confirmed empirically: a two-compartment,
+//! joint-dimension-5 fixture's augmented diffsol solve did not finish in five minutes with dense
+//! packing, and finishes in low single-digit seconds with symmetric packing).
+//!
+//! `evaluate_subject_conditional_mode`, `evaluate_subject`/`evaluate_population` (this crate's
+//! root), `conditional_nll_joint_gradient_hessian`, and `conditional_nll_joint_higher_order_derivatives`
+//! all now fully support `GenericOde` models under either `EtaOptimizerMode` — unlocking, through
+//! `mantra-information`'s implicit-function-theorem closures, `mantra-fit`'s population-level
+//! fitting and `mantra-information`'s observed-information reports for `GenericOde` as well. The
+//! one remaining capability gap is a genuinely nonlinear-RHS fixture with its own independent
+//! oracle (issue #31) — every validation in this module and `validation/ode/README.md` still uses
+//! linear fixtures.
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use diffsol::{
-    DenseMatrix, NalgebraLU, NalgebraMat, NalgebraVec, OdeBuilder, SensitivitiesOdeSolverMethod,
+    DenseMatrix, NalgebraLU, NalgebraMat, NalgebraVec, OdeBuilder, OdeSolverMethod,
+    SensitivitiesOdeSolverMethod,
 };
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_model::{
-    CompiledComponent, CompiledOdeComponent, DualNumber, EtaOptimizerMode, ExecutableModelPlan,
-    ForwardValue, PredictionSource, RuntimePolicy,
+    cholesky, CompiledComponent, CompiledOdeComponent, DualNumber, EtaOptimizerMode,
+    ExecutableModelPlan, ForwardValue, HigherOrderDual, PredictionSource, RuntimePolicy,
+    SecondOrderDual,
 };
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    backtracking_line_search, conditional_nll, conditional_nll_gradient, damped_newton_direction,
-    eta_fisher_information, simulate_subject, Prediction, PredictionRecordState,
+    backtracking_line_search, conditional_nll, conditional_nll_gradient,
+    conditional_nll_gradient_hessian, damped_newton_direction, eta_fisher_information,
+    logdet_from_cholesky, simulate_subject, Prediction, PredictionRecordState,
 };
 
 type M = NalgebraMat<f64>;
@@ -534,15 +560,1076 @@ dose it with bolus/infusion instead"
     Ok(predictions)
 }
 
-/// A `GenericOde` subject's `FisherScoring`-only conditional-mode (`eta_hat`) fit: no
-/// `laplace_nll`/`hessian_log_determinant` fields at all, not `Option`s that are always `None` —
-/// this type has no slot for a quantity this component kind never computes (see the capability
-/// boundary in this module's doc comment and `docs/architecture.md`).
+/// Packs a `SecondOrderDual` into a flat `[value, gradient(dimension), hessian(dimension^2,
+/// dense row-major)]` chunk — the augmented diffsol state representation
+/// `solve_ode_segment_second_order` integrates with diffsol's *plain* (non-`_sens`) solver, since
+/// diffsol's own sensitivity API is first-order only (see this module's doc comment). Round-trips
+/// exactly with `unpack_second_order` (`second_order_pack_unpack_round_trips`).
+fn pack_second_order(dual: &SecondOrderDual) -> Vec<f64> {
+    let dimension = dual.gradient.len();
+    let mut packed = Vec::with_capacity(second_order_chunk_len(dimension));
+    packed.push(dual.value);
+    packed.extend_from_slice(&dual.gradient);
+    for row in &dual.hessian {
+        packed.extend_from_slice(row);
+    }
+    packed
+}
+
+/// Inverse of `pack_second_order`: `chunk` must be exactly one compartment's
+/// `second_order_chunk_len(dimension)`-long slice.
+fn unpack_second_order(chunk: &[f64], dimension: usize) -> SecondOrderDual {
+    let value = chunk[0];
+    let gradient = chunk[1..1 + dimension].to_vec();
+    let hessian = (0..dimension)
+        .map(|i| {
+            let start = 1 + dimension + i * dimension;
+            chunk[start..start + dimension].to_vec()
+        })
+        .collect();
+    SecondOrderDual {
+        value,
+        gradient,
+        hessian,
+    }
+}
+
+/// Number of scalars one compartment's `SecondOrderDual` occupies in the packed augmented state:
+/// `1` (value) + `dimension` (gradient) + `dimension^2` (dense Hessian).
+fn second_order_chunk_len(dimension: usize) -> usize {
+    1 + dimension + dimension * dimension
+}
+
+fn augmented_second_order_len(n_compartments: usize, dimension: usize) -> usize {
+    n_compartments * second_order_chunk_len(dimension)
+}
+
+/// A `GenericOde` component's boundary state at one event-record time, tracked to second order:
+/// each compartment's value plus its exact gradient *and* Hessian in whichever coordinate
+/// `fixed`/`random` were seeded with (eta-only via `seed_eta_second_order`, or wider once a joint
+/// seeding function exists) — the `SecondOrderDual` sibling of `OdeState`.
+#[derive(Debug, Clone)]
+struct OdeStateSecondOrder {
+    compartments: Vec<SecondOrderDual>,
+    infusion_rate: f64,
+    time: f64,
+}
+
+/// One diffsol solve advancing `state` by `target - state.time`, computing exact second-order
+/// forward-over-forward sensitivities via the augmented-state design in this module's doc comment:
+/// each compartment's `SecondOrderDual` is packed into diffsol's plain (non-`_sens`) state vector,
+/// and `ExecutableModelPlan::ode_derivative_forward::<SecondOrderDual>` — already generic,
+/// unchanged from the analytical kernel's own use of it — produces the augmented system's RHS
+/// (value, gradient-ODE-RHS, Hessian-ODE-RHS) in one evaluation per compartment, with zero
+/// hand-derived product-rule terms.
+///
+/// The Newton `jac` closure diffsol needs for its implicit BDF step uses a block-diagonal,
+/// order-broadcast preconditioner: for each of the `second_order_chunk_len` sensitivity-order
+/// "slots" (the value slot, then each gradient slot, then each Hessian slot), the Jacobian of
+/// *that slot's own* augmented-RHS entry with respect to *that same slot's own* state entry is
+/// exactly `f_y` (the ordinary state-only Jacobian) — independent of which slot, since only the
+/// value slot's own `y` enters every compartment's derivative expression at all (a `GenericOde`
+/// component's `Expression` tree references `State{id}` leaves directly; it never differentiates
+/// through the *sensitivity* variables). This is legitimate even though it is not the augmented
+/// system's *exact* Jacobian (which would need third derivatives of the original RHS to capture
+/// cross-slot coupling): BDF's implicit stage solves a root defined by the exact residual (`rhs`,
+/// computed via the full `SecondOrderDual` evaluation above at every Newton iterate); an
+/// approximate Jacobian only affects the correction step's convergence rate toward that root, not
+/// which root is found. Reuses exactly the same order-1 JVP evaluation `solve_ode_segment`'s own
+/// `jac` closure performs, just once per slot instead of once overall.
+///
+/// Diffsol never sees the whole-trajectory state; this integrates one segment at a time from an
+/// already-known `(value, gradient, Hessian)` boundary, exactly like `solve_ode_segment`.
+fn solve_ode_segment_second_order(
+    ode: &CompiledOdeComponent,
+    plan: &Rc<ExecutableModelPlan>,
+    state: &OdeStateSecondOrder,
+    target: f64,
+    fixed: &BTreeMap<SemanticId, SecondOrderDual>,
+    random: &BTreeMap<SemanticId, SecondOrderDual>,
+) -> Result<OdeStateSecondOrder> {
+    let dt = target - state.time;
+    if dt < 0.0 {
+        return Err(MantraError::Validation(
+            "events are not time ordered".into(),
+        ));
+    }
+    if dt == 0.0 {
+        return Ok(state.clone());
+    }
+
+    let n = ode.compartments.len();
+    let dimension = fixed
+        .values()
+        .next()
+        .map_or(0, |value| value.gradient.len());
+    let chunk_len = second_order_chunk_len(dimension);
+    let augmented_len = augmented_second_order_len(n, dimension);
+
+    for value in fixed.values().chain(random.values()) {
+        if !value.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite parameter passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+    for compartment in &state.compartments {
+        if !compartment.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite state passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+
+    let dose_index = ode
+        .compartments
+        .iter()
+        .position(|id| *id == ode.dose_compartment)
+        .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
+
+    let y0_packed: Vec<f64> = state
+        .compartments
+        .iter()
+        .flat_map(pack_second_order)
+        .collect();
+
+    let compartment_ids = ode.compartments.clone();
+    let infusion_rate = state.infusion_rate;
+
+    let rhs_plan = plan.clone();
+    let rhs_compartments = compartment_ids.clone();
+    let rhs_fixed = fixed.clone();
+    let rhs_random = random.clone();
+    let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+        let state_map: BTreeMap<SemanticId, SecondOrderDual> = rhs_compartments
+            .iter()
+            .enumerate()
+            .map(|(i, id)| {
+                let base = i * chunk_len;
+                let chunk: Vec<f64> = (0..chunk_len).map(|k| x[base + k]).collect();
+                (id.clone(), unpack_second_order(&chunk, dimension))
+            })
+            .collect();
+        for i in 0..n {
+            let derivative = rhs_plan
+                .ode_derivative_forward(i, &rhs_fixed, &rhs_random, &state_map)
+                .unwrap_or_else(|_| SecondOrderDual::constant(f64::NAN, dimension));
+            let mut packed = pack_second_order(&derivative);
+            if i == dose_index {
+                packed[0] += infusion_rate;
+            }
+            let base = i * chunk_len;
+            for (k, value) in packed.into_iter().enumerate() {
+                y[base + k] = value;
+            }
+        }
+    };
+
+    let jac_plan = plan.clone();
+    let jac_compartments = compartment_ids.clone();
+    let jac_fixed_values: BTreeMap<SemanticId, f64> =
+        fixed.iter().map(|(id, v)| (id.clone(), v.value)).collect();
+    let jac_random_values: BTreeMap<SemanticId, f64> =
+        random.iter().map(|(id, v)| (id.clone(), v.value)).collect();
+    let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed_values
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random_values
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        for slot in 0..chunk_len {
+            let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
+                .iter()
+                .enumerate()
+                .map(|(i, id)| {
+                    let base = i * chunk_len;
+                    (
+                        id.clone(),
+                        ForwardValue {
+                            value: x[base],
+                            derivatives: vec![v[base + slot]],
+                        },
+                    )
+                })
+                .collect();
+            for i in 0..n {
+                let base = i * chunk_len;
+                y[base + slot] = jac_plan
+                    .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
+                    .map(|value| value.derivatives[0])
+                    .unwrap_or(f64::NAN);
+            }
+        }
+    };
+
+    let init = move |_p: &V, _t: f64, y: &mut V| {
+        for (i, value) in y0_packed.iter().enumerate() {
+            y[i] = *value;
+        }
+    };
+
+    // Same tolerance choice as `solve_ode_segment` (mid-range of the tolerance sweep validated in
+    // `validation/solver-spike/README.md`).
+    let rtol = 1e-8;
+    let atol = 1e-10;
+
+    let problem = OdeBuilder::<M>::new()
+        .rtol(rtol)
+        .atol(vec![atol; augmented_len])
+        .rhs_implicit(rhs, jac)
+        .init(init, augmented_len)
+        .build()
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+
+    let mut solver = problem
+        .bdf::<LS>()
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+
+    let (y_mat, _stop) = solver
+        .solve_dense(&[dt])
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
+
+    let mut compartments = Vec::with_capacity(n);
+    for i in 0..n {
+        let base = i * chunk_len;
+        let chunk: Vec<f64> = (0..chunk_len)
+            .map(|k| y_mat.get_index(base + k, 0))
+            .collect();
+        compartments.push(unpack_second_order(&chunk, dimension));
+    }
+
+    Ok(OdeStateSecondOrder {
+        compartments,
+        infusion_rate,
+        time: target,
+    })
+}
+
+/// Seeds fixed effects (held constant: zero gradient/Hessian) and every eta (identity gradient,
+/// zero Hessian) as `SecondOrderDual` at eta-only dimension `q` — the `GenericOde` sibling of
+/// `mantra_model::ExecutableModelPlan::second_order_individual_values`'s own seeding, reimplemented
+/// here because a `GenericOde` component's derivatives reference parameters directly by id (the
+/// same rationale `seed_fixed_and_random`'s doc comment gives at first order).
+pub(crate) fn seed_eta_second_order(
+    model: &ExecutableModelPlan,
+    eta: &[f64],
+) -> (
+    BTreeMap<SemanticId, SecondOrderDual>,
+    BTreeMap<SemanticId, SecondOrderDual>,
+) {
+    let dimension = model.eta_ids.len();
+    let fixed = model
+        .model
+        .parameters
+        .iter()
+        .map(|parameter| {
+            (
+                parameter.id.clone(),
+                SecondOrderDual::constant(parameter.value, dimension),
+            )
+        })
+        .collect();
+    let random = model
+        .eta_ids
+        .iter()
+        .cloned()
+        .enumerate()
+        .map(|(index, id)| {
+            let mut gradient = vec![0.0; dimension];
+            gradient[index] = 1.0;
+            (
+                id,
+                SecondOrderDual {
+                    value: eta[index],
+                    gradient,
+                    hessian: vec![vec![0.0; dimension]; dimension],
+                },
+            )
+        })
+        .collect();
+    (fixed, random)
+}
+
+/// Seeds fixed effects and every eta as `SecondOrderDual` in the *joint* `[fixed_log; eta]`
+/// coordinate (dimension `p + q`) — the `GenericOde` sibling of `mantra_model::
+/// ExecutableModelPlan::joint_second_order_individual_values`'s own seeding. Fixed effects carry
+/// the log-positive chart's exact first- *and* second-order derivative at their own coordinate
+/// slot (`d(exp(theta))/d(theta) = d²(exp(theta))/d(theta)² = parameter`, the same identity
+/// `joint_second_order_individual_values` uses); eta carries an identity gradient and zero
+/// Hessian, same as `seed_eta_second_order`. Dimension is read off this seeding by every
+/// downstream `solve_ode_segment_second_order`/`simulate_subject_ode_forward_second_order` call —
+/// no separate joint-dimension solver was needed to support this wider coordinate.
+pub(crate) fn seed_joint_second_order(
+    model: &ExecutableModelPlan,
+    eta: &[f64],
+) -> (
+    BTreeMap<SemanticId, SecondOrderDual>,
+    BTreeMap<SemanticId, SecondOrderDual>,
+) {
+    let p = model.fixed_parameter_ids.len();
+    let dimension = p + model.eta_ids.len();
+    let fixed = model
+        .model
+        .parameters
+        .iter()
+        .map(|parameter| {
+            let mut gradient = vec![0.0; dimension];
+            let mut hessian = vec![vec![0.0; dimension]; dimension];
+            if let Some(index) = model
+                .fixed_parameter_ids
+                .iter()
+                .position(|id| *id == parameter.id)
+            {
+                // Coordinate is log(parameter): d/d(theta) = d²/d(theta)² = parameter.
+                gradient[index] = parameter.value;
+                hessian[index][index] = parameter.value;
+            }
+            (
+                parameter.id.clone(),
+                SecondOrderDual {
+                    value: parameter.value,
+                    gradient,
+                    hessian,
+                },
+            )
+        })
+        .collect();
+    let random = model
+        .eta_ids
+        .iter()
+        .cloned()
+        .enumerate()
+        .map(|(index, id)| {
+            let mut gradient = vec![0.0; dimension];
+            gradient[p + index] = 1.0;
+            (
+                id,
+                SecondOrderDual {
+                    value: eta[index],
+                    gradient,
+                    hessian: vec![vec![0.0; dimension]; dimension],
+                },
+            )
+        })
+        .collect();
+    (fixed, random)
+}
+
+/// The `SecondOrderDual` sibling of `simulate_subject_ode_forward`, needed for `DampedNewton`
+/// eta-optimization and the `LaplaceContinuous` objective's Laplace log-determinant term (issue
+/// #30). `fixed`/`random` must already be seeded as `SecondOrderDual`s (`seed_eta_second_order`
+/// today; a wider joint `[fixed_log; eta]` seeding function is a later extension of this same
+/// function, unchanged, since dimension is read off the seeded maps exactly like
+/// `simulate_subject_ode_forward`).
+pub(crate) fn simulate_subject_ode_forward_second_order(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, SecondOrderDual>,
+    random: &BTreeMap<SemanticId, SecondOrderDual>,
+) -> Result<Vec<(Prediction, SecondOrderDual)>> {
+    let ode = generic_ode_kernel(model)?;
+    let dimension = fixed
+        .values()
+        .next()
+        .map_or(0, |value| value.gradient.len());
+    let n = ode.compartments.len();
+    let endpoint_index = match &model.model.endpoints[0].prediction {
+        PredictionSource::Compartment { id } => ode
+            .compartments
+            .iter()
+            .position(|c| c == id)
+            .ok_or_else(|| {
+                MantraError::Validation("endpoint references unresolved compartment".into())
+            })?,
+        PredictionSource::CentralConcentration => {
+            return Err(MantraError::Unsupported(
+                "central_concentration prediction requires a one_compartment_linear component"
+                    .into(),
+            ))
+        }
+    };
+
+    let plan = Rc::new(model.clone());
+    let mut state = OdeStateSecondOrder {
+        compartments: vec![SecondOrderDual::constant(0.0, dimension); n],
+        infusion_rate: 0.0,
+        time: 0.0,
+    };
+    let mut predictions = Vec::new();
+    for record in &subject.events {
+        state = solve_ode_segment_second_order(ode, &plan, &state, record.time, fixed, random)?;
+        match record.event {
+            EventKind::BolusDose { amount } => {
+                let dose_index = ode
+                    .compartments
+                    .iter()
+                    .position(|id| *id == ode.dose_compartment)
+                    .expect("dose_compartment validated at compile time");
+                state.compartments[dose_index] = state.compartments[dose_index]
+                    .add(&SecondOrderDual::constant(amount, dimension));
+            }
+            EventKind::OralDose { .. } => {
+                return Err(MantraError::Validation(
+                    "oral event used with a generic_ode model; declare a depot compartment and \
+dose it with bolus/infusion instead"
+                        .into(),
+                ));
+            }
+            EventKind::InfusionStart { rate } => {
+                state.infusion_rate += rate;
+            }
+            EventKind::InfusionStop { rate } => {
+                if state.infusion_rate + 1e-12 < rate {
+                    return Err(MantraError::Validation(
+                        "infusion stop exceeds active rate".into(),
+                    ));
+                }
+                state.infusion_rate = (state.infusion_rate - rate).max(0.0);
+            }
+            EventKind::Observation { value } => {
+                let dual = state.compartments[endpoint_index].clone();
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: dual.value,
+                        record_state: PredictionRecordState::Observed,
+                        observation: Some(value),
+                        lloq: None,
+                        exclusion_reason: None,
+                    },
+                    dual,
+                ));
+            }
+            EventKind::CensoredObservation { lloq } => {
+                let dual = state.compartments[endpoint_index].clone();
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: dual.value,
+                        record_state: PredictionRecordState::Censored,
+                        observation: None,
+                        lloq: Some(lloq),
+                        exclusion_reason: None,
+                    },
+                    dual,
+                ));
+            }
+            EventKind::MissingObservation => {
+                let dual = state.compartments[endpoint_index].clone();
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: dual.value,
+                        record_state: PredictionRecordState::Missing,
+                        observation: None,
+                        lloq: None,
+                        exclusion_reason: None,
+                    },
+                    dual,
+                ));
+            }
+            EventKind::ExcludedObservation { value, ref reason } => {
+                let dual = state.compartments[endpoint_index].clone();
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: dual.value,
+                        record_state: PredictionRecordState::Excluded,
+                        observation: value,
+                        lloq: None,
+                        exclusion_reason: Some(reason.clone()),
+                    },
+                    dual,
+                ));
+            }
+        }
+    }
+    Ok(predictions)
+}
+
+/// All canonical (sorted, non-decreasing — combinations-with-repetition) index tuples of exactly
+/// `order` indices drawn from `0..dimension`.
+fn canonical_tuples(dimension: usize, order: usize) -> Vec<Vec<usize>> {
+    fn recurse(
+        dimension: usize,
+        order: usize,
+        start: usize,
+        current: &mut Vec<usize>,
+        out: &mut Vec<Vec<usize>>,
+    ) {
+        if current.len() == order {
+            out.push(current.clone());
+            return;
+        }
+        for v in start..dimension {
+            current.push(v);
+            recurse(dimension, order, v, current, out);
+            current.pop();
+        }
+    }
+    let mut out = Vec::new();
+    recurse(dimension, order, 0, &mut Vec::new(), &mut out);
+    out
+}
+
+/// All permutations of `items` (duplicates included when `items` has repeats — harmless, since
+/// every permutation of a repeated tuple maps to the same canonical slot).
+fn permutations_of(items: &[usize]) -> Vec<Vec<usize>> {
+    if items.len() <= 1 {
+        return vec![items.to_vec()];
+    }
+    let mut out = Vec::new();
+    for i in 0..items.len() {
+        let mut rest = items.to_vec();
+        let head = rest.remove(i);
+        for mut perm in permutations_of(&rest) {
+            perm.insert(0, head);
+            out.push(perm);
+        }
+    }
+    out
+}
+
+/// A canonical symmetric-index scheme for packing a `HigherOrderDual`'s second-/third-/
+/// fourth-order tensors into `solve_ode_segment_higher_order`'s augmented diffsol state. An exact
+/// derivative tensor is invariant under permutation of its indices (Clairaut's theorem), so
+/// storing only one representative per equivalence class — the canonical (sorted) index tuple —
+/// loses no information while cutting the per-compartment chunk from a dense `dimension^4`-scaling
+/// count down to a `binomial(dimension+3, 4)`-scaling one (126 vs. 781 at this fixture's joint
+/// dimension 5 — the difference between a diffsol solve that finishes in seconds and one that
+/// doesn't finish in five minutes, confirmed empirically while implementing this). `*_of` are
+/// dense-index -> canonical-slot lookup tables, built once per `dimension` and reused by every
+/// `rhs`/`jac`/`init` closure invocation within one `solve_ode_segment_higher_order` call.
+struct SymmetricIndex {
+    dimension: usize,
+    order2: Vec<[usize; 2]>,
+    order3: Vec<[usize; 3]>,
+    order4: Vec<[usize; 4]>,
+    order2_of: Vec<Vec<usize>>,
+    order3_of: Vec<Vec<Vec<usize>>>,
+    order4_of: Vec<Vec<Vec<Vec<usize>>>>,
+}
+
+impl SymmetricIndex {
+    fn build(dimension: usize) -> Self {
+        let order2: Vec<[usize; 2]> = canonical_tuples(dimension, 2)
+            .into_iter()
+            .map(|v| [v[0], v[1]])
+            .collect();
+        let order3: Vec<[usize; 3]> = canonical_tuples(dimension, 3)
+            .into_iter()
+            .map(|v| [v[0], v[1], v[2]])
+            .collect();
+        let order4: Vec<[usize; 4]> = canonical_tuples(dimension, 4)
+            .into_iter()
+            .map(|v| [v[0], v[1], v[2], v[3]])
+            .collect();
+
+        let mut order2_of = vec![vec![0usize; dimension]; dimension];
+        for (slot, idx) in order2.iter().enumerate() {
+            for perm in permutations_of(idx) {
+                order2_of[perm[0]][perm[1]] = slot;
+            }
+        }
+        let mut order3_of = vec![vec![vec![0usize; dimension]; dimension]; dimension];
+        for (slot, idx) in order3.iter().enumerate() {
+            for perm in permutations_of(idx) {
+                order3_of[perm[0]][perm[1]][perm[2]] = slot;
+            }
+        }
+        let mut order4_of =
+            vec![vec![vec![vec![0usize; dimension]; dimension]; dimension]; dimension];
+        for (slot, idx) in order4.iter().enumerate() {
+            for perm in permutations_of(idx) {
+                order4_of[perm[0]][perm[1]][perm[2]][perm[3]] = slot;
+            }
+        }
+
+        Self {
+            dimension,
+            order2,
+            order3,
+            order4,
+            order2_of,
+            order3_of,
+            order4_of,
+        }
+    }
+
+    fn chunk_len(&self) -> usize {
+        1 + self.dimension + self.order2.len() + self.order3.len() + self.order4.len()
+    }
+
+    /// Extracts one compartment's `HigherOrderDual` into its packed chunk, reading only the
+    /// canonical-slot entries.
+    fn pack(&self, dual: &HigherOrderDual) -> Vec<f64> {
+        let mut packed = Vec::with_capacity(self.chunk_len());
+        packed.push(dual.value);
+        packed.extend_from_slice(&dual.d1);
+        for idx in &self.order2 {
+            packed.push(dual.d2[idx[0]][idx[1]]);
+        }
+        for idx in &self.order3 {
+            packed.push(dual.d3[idx[0]][idx[1]][idx[2]]);
+        }
+        for idx in &self.order4 {
+            packed.push(dual.d4[idx[0]][idx[1]][idx[2]][idx[3]]);
+        }
+        packed
+    }
+
+    /// Inverse of `pack`: broadcasts each canonical-slot value to every dense tensor position
+    /// permutation-equivalent to it, reconstructing the full dense `HigherOrderDual`
+    /// `ode_derivative_forward` needs as input.
+    fn unpack(&self, chunk: &[f64]) -> HigherOrderDual {
+        let dim = self.dimension;
+        let value = chunk[0];
+        let d1 = chunk[1..1 + dim].to_vec();
+        let base2 = 1 + dim;
+        let d2: Vec<Vec<f64>> = (0..dim)
+            .map(|i| {
+                (0..dim)
+                    .map(|j| chunk[base2 + self.order2_of[i][j]])
+                    .collect()
+            })
+            .collect();
+        let base3 = base2 + self.order2.len();
+        let d3: Vec<Vec<Vec<f64>>> = (0..dim)
+            .map(|i| {
+                (0..dim)
+                    .map(|j| {
+                        (0..dim)
+                            .map(|k| chunk[base3 + self.order3_of[i][j][k]])
+                            .collect()
+                    })
+                    .collect()
+            })
+            .collect();
+        let base4 = base3 + self.order3.len();
+        let d4: Vec<Vec<Vec<Vec<f64>>>> = (0..dim)
+            .map(|i| {
+                (0..dim)
+                    .map(|j| {
+                        (0..dim)
+                            .map(|k| {
+                                (0..dim)
+                                    .map(|l| chunk[base4 + self.order4_of[i][j][k][l]])
+                                    .collect()
+                            })
+                            .collect()
+                    })
+                    .collect()
+            })
+            .collect();
+        HigherOrderDual {
+            value,
+            d1,
+            d2,
+            d3,
+            d4,
+        }
+    }
+}
+
+fn augmented_higher_order_len(n_compartments: usize, index: &SymmetricIndex) -> usize {
+    n_compartments * index.chunk_len()
+}
+
+/// A `GenericOde` component's boundary state at one event-record time, tracked to fourth order —
+/// the `HigherOrderDual` sibling of `OdeStateSecondOrder`.
+#[derive(Debug, Clone)]
+struct OdeStateHigherOrder {
+    compartments: Vec<HigherOrderDual>,
+    infusion_rate: f64,
+    time: f64,
+}
+
+/// The `HigherOrderDual` sibling of `solve_ode_segment_second_order`: same augmented-state
+/// packing design (here at `higher_order_chunk_len`), same block-diagonal order-broadcast Newton
+/// preconditioner (looped over every one of the — much larger — `higher_order_chunk_len` slots),
+/// same plain (non-`_sens`) diffsol integration. Written as its own concrete function rather than
+/// generic over the dual-number order, matching this file's existing preference for concrete
+/// duplication over premature genericization (`solve_ode_segment`/`solve_ode_segment_second_order`
+/// are likewise hand-written siblings, not one generic function).
+fn solve_ode_segment_higher_order(
+    ode: &CompiledOdeComponent,
+    plan: &Rc<ExecutableModelPlan>,
+    state: &OdeStateHigherOrder,
+    target: f64,
+    fixed: &BTreeMap<SemanticId, HigherOrderDual>,
+    random: &BTreeMap<SemanticId, HigherOrderDual>,
+) -> Result<OdeStateHigherOrder> {
+    let dt = target - state.time;
+    if dt < 0.0 {
+        return Err(MantraError::Validation(
+            "events are not time ordered".into(),
+        ));
+    }
+    if dt == 0.0 {
+        return Ok(state.clone());
+    }
+
+    let n = ode.compartments.len();
+    let dimension = fixed.values().next().map_or(0, |value| value.d1.len());
+    let index = Rc::new(SymmetricIndex::build(dimension));
+    let chunk_len = index.chunk_len();
+    let augmented_len = augmented_higher_order_len(n, &index);
+
+    for value in fixed.values().chain(random.values()) {
+        if !value.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite parameter passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+    for compartment in &state.compartments {
+        if !compartment.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite state passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+
+    let dose_index = ode
+        .compartments
+        .iter()
+        .position(|id| *id == ode.dose_compartment)
+        .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
+
+    let y0_packed: Vec<f64> = state
+        .compartments
+        .iter()
+        .flat_map(|dual| index.pack(dual))
+        .collect();
+
+    let compartment_ids = ode.compartments.clone();
+    let infusion_rate = state.infusion_rate;
+
+    let rhs_plan = plan.clone();
+    let rhs_index = index.clone();
+    let rhs_compartments = compartment_ids.clone();
+    let rhs_fixed = fixed.clone();
+    let rhs_random = random.clone();
+    let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+        let state_map: BTreeMap<SemanticId, HigherOrderDual> = rhs_compartments
+            .iter()
+            .enumerate()
+            .map(|(i, id)| {
+                let base = i * chunk_len;
+                let chunk: Vec<f64> = (0..chunk_len).map(|k| x[base + k]).collect();
+                (id.clone(), rhs_index.unpack(&chunk))
+            })
+            .collect();
+        for i in 0..n {
+            let derivative = rhs_plan
+                .ode_derivative_forward(i, &rhs_fixed, &rhs_random, &state_map)
+                .unwrap_or_else(|_| HigherOrderDual::constant(f64::NAN, dimension));
+            let mut packed = rhs_index.pack(&derivative);
+            if i == dose_index {
+                packed[0] += infusion_rate;
+            }
+            let base = i * chunk_len;
+            for (k, value) in packed.into_iter().enumerate() {
+                y[base + k] = value;
+            }
+        }
+    };
+
+    let jac_plan = plan.clone();
+    let jac_compartments = compartment_ids.clone();
+    let jac_fixed_values: BTreeMap<SemanticId, f64> =
+        fixed.iter().map(|(id, v)| (id.clone(), v.value)).collect();
+    let jac_random_values: BTreeMap<SemanticId, f64> =
+        random.iter().map(|(id, v)| (id.clone(), v.value)).collect();
+    let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed_values
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random_values
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        for slot in 0..chunk_len {
+            let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
+                .iter()
+                .enumerate()
+                .map(|(i, id)| {
+                    let base = i * chunk_len;
+                    (
+                        id.clone(),
+                        ForwardValue {
+                            value: x[base],
+                            derivatives: vec![v[base + slot]],
+                        },
+                    )
+                })
+                .collect();
+            for i in 0..n {
+                let base = i * chunk_len;
+                y[base + slot] = jac_plan
+                    .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
+                    .map(|value| value.derivatives[0])
+                    .unwrap_or(f64::NAN);
+            }
+        }
+    };
+
+    let init = move |_p: &V, _t: f64, y: &mut V| {
+        for (i, value) in y0_packed.iter().enumerate() {
+            y[i] = *value;
+        }
+    };
+
+    let rtol = 1e-8;
+    let atol = 1e-10;
+
+    let problem = OdeBuilder::<M>::new()
+        .rtol(rtol)
+        .atol(vec![atol; augmented_len])
+        .rhs_implicit(rhs, jac)
+        .init(init, augmented_len)
+        .build()
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+
+    let mut solver = problem
+        .bdf::<LS>()
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+
+    let (y_mat, _stop) = solver
+        .solve_dense(&[dt])
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
+
+    let mut compartments = Vec::with_capacity(n);
+    for i in 0..n {
+        let base = i * chunk_len;
+        let chunk: Vec<f64> = (0..chunk_len)
+            .map(|k| y_mat.get_index(base + k, 0))
+            .collect();
+        compartments.push(index.unpack(&chunk));
+    }
+
+    Ok(OdeStateHigherOrder {
+        compartments,
+        infusion_rate,
+        time: target,
+    })
+}
+
+/// Seeds fixed effects and every eta as `HigherOrderDual` in the joint `[fixed_log; eta]`
+/// coordinate (dimension `p + q`) — the `GenericOde` sibling of `mantra_model::
+/// ExecutableModelPlan::joint_higher_order_individual_values`'s own seeding. Fixed effects carry
+/// the log-positive chart's exact derivative at *every* order (`d^n(exp(theta))/d(theta)^n =
+/// parameter` for all `n`, the same fixed-point identity `seed_joint_second_order` uses at orders
+/// 1-2, extended without new derivation); eta carries an identity first derivative and zero beyond.
+pub(crate) fn seed_joint_higher_order(
+    model: &ExecutableModelPlan,
+    eta: &[f64],
+) -> (
+    BTreeMap<SemanticId, HigherOrderDual>,
+    BTreeMap<SemanticId, HigherOrderDual>,
+) {
+    let p = model.fixed_parameter_ids.len();
+    let dimension = p + model.eta_ids.len();
+    let fixed = model
+        .model
+        .parameters
+        .iter()
+        .map(|parameter| {
+            let mut dual = HigherOrderDual::constant(parameter.value, dimension);
+            if let Some(index) = model
+                .fixed_parameter_ids
+                .iter()
+                .position(|id| *id == parameter.id)
+            {
+                dual.d1[index] = parameter.value;
+                dual.d2[index][index] = parameter.value;
+                dual.d3[index][index][index] = parameter.value;
+                dual.d4[index][index][index][index] = parameter.value;
+            }
+            (parameter.id.clone(), dual)
+        })
+        .collect();
+    let random = model
+        .eta_ids
+        .iter()
+        .cloned()
+        .enumerate()
+        .map(|(index, id)| {
+            let mut dual = HigherOrderDual::constant(eta[index], dimension);
+            dual.d1[p + index] = 1.0;
+            (id, dual)
+        })
+        .collect();
+    (fixed, random)
+}
+
+/// The `HigherOrderDual` sibling of `simulate_subject_ode_forward_second_order`, needed for the
+/// Laplace log-determinant's exact `theta`-sensitivity
+/// (`conditional_nll_joint_higher_order_derivatives`, issue #30 milestone 3). `fixed`/`random`
+/// must already be seeded via `seed_joint_higher_order`.
+pub(crate) fn simulate_subject_ode_forward_higher_order(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, HigherOrderDual>,
+    random: &BTreeMap<SemanticId, HigherOrderDual>,
+) -> Result<Vec<(Prediction, HigherOrderDual)>> {
+    let ode = generic_ode_kernel(model)?;
+    let dimension = fixed.values().next().map_or(0, |value| value.d1.len());
+    let n = ode.compartments.len();
+    let endpoint_index = match &model.model.endpoints[0].prediction {
+        PredictionSource::Compartment { id } => ode
+            .compartments
+            .iter()
+            .position(|c| c == id)
+            .ok_or_else(|| {
+                MantraError::Validation("endpoint references unresolved compartment".into())
+            })?,
+        PredictionSource::CentralConcentration => {
+            return Err(MantraError::Unsupported(
+                "central_concentration prediction requires a one_compartment_linear component"
+                    .into(),
+            ))
+        }
+    };
+
+    let plan = Rc::new(model.clone());
+    let mut state = OdeStateHigherOrder {
+        compartments: vec![HigherOrderDual::constant(0.0, dimension); n],
+        infusion_rate: 0.0,
+        time: 0.0,
+    };
+    let mut predictions = Vec::new();
+    for record in &subject.events {
+        state = solve_ode_segment_higher_order(ode, &plan, &state, record.time, fixed, random)?;
+        match record.event {
+            EventKind::BolusDose { amount } => {
+                let dose_index = ode
+                    .compartments
+                    .iter()
+                    .position(|id| *id == ode.dose_compartment)
+                    .expect("dose_compartment validated at compile time");
+                state.compartments[dose_index] = state.compartments[dose_index]
+                    .add(&HigherOrderDual::constant(amount, dimension));
+            }
+            EventKind::OralDose { .. } => {
+                return Err(MantraError::Validation(
+                    "oral event used with a generic_ode model; declare a depot compartment and \
+dose it with bolus/infusion instead"
+                        .into(),
+                ));
+            }
+            EventKind::InfusionStart { rate } => {
+                state.infusion_rate += rate;
+            }
+            EventKind::InfusionStop { rate } => {
+                if state.infusion_rate + 1e-12 < rate {
+                    return Err(MantraError::Validation(
+                        "infusion stop exceeds active rate".into(),
+                    ));
+                }
+                state.infusion_rate = (state.infusion_rate - rate).max(0.0);
+            }
+            EventKind::Observation { value } => {
+                let dual = state.compartments[endpoint_index].clone();
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: dual.value,
+                        record_state: PredictionRecordState::Observed,
+                        observation: Some(value),
+                        lloq: None,
+                        exclusion_reason: None,
+                    },
+                    dual,
+                ));
+            }
+            EventKind::CensoredObservation { lloq } => {
+                let dual = state.compartments[endpoint_index].clone();
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: dual.value,
+                        record_state: PredictionRecordState::Censored,
+                        observation: None,
+                        lloq: Some(lloq),
+                        exclusion_reason: None,
+                    },
+                    dual,
+                ));
+            }
+            EventKind::MissingObservation => {
+                let dual = state.compartments[endpoint_index].clone();
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: dual.value,
+                        record_state: PredictionRecordState::Missing,
+                        observation: None,
+                        lloq: None,
+                        exclusion_reason: None,
+                    },
+                    dual,
+                ));
+            }
+            EventKind::ExcludedObservation { value, ref reason } => {
+                let dual = state.compartments[endpoint_index].clone();
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: dual.value,
+                        record_state: PredictionRecordState::Excluded,
+                        observation: value,
+                        lloq: None,
+                        exclusion_reason: Some(reason.clone()),
+                    },
+                    dual,
+                ));
+            }
+        }
+    }
+    Ok(predictions)
+}
+
+/// A `GenericOde` subject's conditional-mode (`eta_hat`) fit, at either optimizer mode: supports
+/// `DampedNewton` (issue #30) and `FisherScoring` alike, and — like `SubjectEvaluation` — always
+/// carries the Laplace log-determinant term, computed via `crate::conditional_nll_gradient_hessian`
+/// at the converged `eta`, exactly as `evaluate_subject` computes it.
+///
+/// Follow-up worth flagging, not resolved here: now that `crate::evaluate_subject`/
+/// `evaluate_population` fully support `GenericOde` (issue #30 milestone 1), this type and
+/// `evaluate_subject_conditional_mode`/`evaluate_population_conditional_mode` are functionally
+/// near-duplicates of the crate-root entry points for `GenericOde` models — the only remaining
+/// distinction is `SubjectEvaluation`'s `laplace_nll`/`hessian_log_determinant` fields, which this
+/// type now carries too. Deprecating/thin-wrapping one in terms of the other (or keeping both, if
+/// a caller-facing reason to distinguish "conditional-mode fit" from "full evaluation" still
+/// exists) is a separate scope decision from closing the sensitivity gap this issue is about.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ConditionalModeEvaluation {
     pub subject: SubjectId,
     pub eta: Vec<f64>,
     pub conditional_nll: f64,
+    pub laplace_nll: f64,
+    pub hessian_log_determinant: f64,
     pub iterations: usize,
     pub converged: bool,
     pub gradient_norm: f64,
@@ -550,45 +1637,47 @@ pub struct ConditionalModeEvaluation {
 }
 
 /// A population of `ConditionalModeEvaluation`s. Unlike `PopulationEvaluation`, there is no
-/// aggregate `objective`/`objective_name`: summing per-subject `conditional_nll` is not the
-/// `LaplaceContinuous` population objective (that needs the Laplace log-determinant term, which
-/// needs a real eta-Hessian — see this module's doc comment), and reporting it under that name
-/// would misstate what was computed.
+/// aggregate `objective`/`objective_name` here: this function exists for parity with
+/// `crate::evaluate_population_conditional_mode`'s callers that want the per-subject
+/// `ConditionalModeEvaluation` shape directly rather than `crate::evaluate_population`'s summed
+/// `LaplaceContinuous` objective.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PopulationConditionalModeEvaluation {
     pub subjects: Vec<ConditionalModeEvaluation>,
     pub failed_subjects: usize,
 }
 
-/// `FisherScoring`-only conditional-mode fitting for a `GenericOde`-backed model: the same
-/// damped Gauss-Newton loop `evaluate_subject` runs under `EtaOptimizerMode::FisherScoring`
-/// (`crate::damped_newton_direction`/`crate::backtracking_line_search`, shared unchanged), but
-/// never reaching the post-convergence Hessian call `evaluate_subject` always makes for the
-/// Laplace log-determinant term. Requires `policy.eta_optimizer == FisherScoring`; `DampedNewton`
-/// is rejected immediately (issue #30 tracks closing this gap).
+/// Conditional-mode fitting for a `GenericOde`-backed model, at either
+/// `EtaOptimizerMode`: the same damped Gauss-Newton/Newton loop `evaluate_subject` runs
+/// (`crate::damped_newton_direction`/`crate::backtracking_line_search`, shared unchanged), plus
+/// the same post-convergence Laplace log-determinant computation, via
+/// `crate::conditional_nll_gradient_hessian` — which now works for `GenericOde` models through
+/// `simulate_subject_ode_forward_second_order` (issue #30).
 pub fn evaluate_subject_conditional_mode(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
 ) -> Result<ConditionalModeEvaluation> {
-    if policy.eta_optimizer != EtaOptimizerMode::FisherScoring {
-        return Err(MantraError::Unsupported(
-            "generic_ode conditional-mode fitting requires RuntimePolicy.eta_optimizer = \
-FisherScoring; DampedNewton needs a full eta-Hessian, unsupported for generic_ode components \
-pending issue #30"
-                .into(),
-        ));
-    }
-    let mut eta = vec![0.0; model.eta_dimension()];
+    let q = model.eta_dimension();
+    let mut eta = vec![0.0; q];
     let objective = |value: &[f64]| conditional_nll(model, subject, value);
     let mut converged = false;
     let mut iterations = 0;
-    let mut gradient_norm = 0.0;
     for iteration in 0..policy.eta_max_iterations {
         iterations = iteration + 1;
-        let (_, gradient) = conditional_nll_gradient(model, subject, &eta)?;
-        let curvature = eta_fisher_information(model, subject, &eta)?;
-        gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let (gradient, curvature) = match policy.eta_optimizer {
+            EtaOptimizerMode::DampedNewton => {
+                let (_, gradient, hessian) =
+                    conditional_nll_gradient_hessian(model, subject, &eta)?;
+                (gradient, hessian)
+            }
+            EtaOptimizerMode::FisherScoring => {
+                let (_, gradient) = conditional_nll_gradient(model, subject, &eta)?;
+                let information = eta_fisher_information(model, subject, &eta)?;
+                (gradient, information)
+            }
+        };
+        let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
         if gradient_norm <= policy.eta_tolerance {
             converged = true;
             break;
@@ -599,12 +1688,20 @@ pending issue #30"
             None => break,
         }
     }
-    let conditional_nll = objective(&eta)?;
+    let (conditional_nll, gradient, hessian) =
+        conditional_nll_gradient_hessian(model, subject, &eta)?;
+    let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
+    let lower = cholesky(&hessian)?;
+    let logdet = logdet_from_cholesky(&lower);
+    let laplace_nll =
+        conditional_nll + 0.5 * logdet - 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
     let predictions = simulate_subject(model, subject, &eta)?;
     Ok(ConditionalModeEvaluation {
         subject: subject.subject.clone(),
         eta,
         conditional_nll,
+        laplace_nll,
+        hessian_log_determinant: logdet,
         iterations,
         converged,
         gradient_norm,
@@ -656,11 +1753,14 @@ pub fn evaluate_population_conditional_mode(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::simulate_subject_with_sensitivities;
+    use crate::{
+        simulate_subject_with_joint_second_order_sensitivities,
+        simulate_subject_with_second_order_sensitivities, simulate_subject_with_sensitivities,
+    };
     use mantra_data::{compile_events, EventRecord};
     use mantra_model::{
-        Endpoint, Expression, IndividualParameter, ObservationLikelihood, ParameterDomain,
-        ParameterRole, PopulationParameter, RandomEffectBlock, ScientificModel,
+        AdministrationRoute, Endpoint, Expression, IndividualParameter, ObservationLikelihood,
+        ParameterDomain, ParameterRole, PopulationParameter, RandomEffectBlock, ScientificModel,
         StructuralComponent,
     };
     use mantra_types::Unit;
@@ -689,7 +1789,14 @@ mod tests {
                 },
                 PopulationParameter {
                     id: SemanticId("SIGMA_ADD".into()),
-                    value: 0.1,
+                    // Realistic relative to the ~20-100 ng/mL concentrations these fixtures
+                    // produce — a much tighter sigma makes the likelihood razor-sharp enough that
+                    // `DampedNewton`'s first step from eta=0 under a genuine eta mismatch can
+                    // overshoot into a different local stationary point (observed while writing
+                    // `generic_ode_conditional_nll_gradient_hessian_matches_analytical_kernel_at_fixed_eta`, a
+                    // pre-existing fragility of the shared damped-Newton/backtracking machinery
+                    // under a razor-sharp likelihood, not a defect in either kernel's Hessian).
+                    value: 5.0,
                     unit: Unit::new("ng/mL").unwrap(),
                     domain: ParameterDomain::Positive,
                     role: ParameterRole::Residual,
@@ -761,6 +1868,94 @@ mod tests {
         model.compile().unwrap()
     }
 
+    /// The same physical one-compartment IV-bolus model as `one_compartment_generic_ode_model`
+    /// (same `CL`/`V`/`SIGMA_ADD`/`ETA_CL` parameters, same `CL_i = CL * exp(ETA_CL)` individual
+    /// parameter), expressed instead via `StructuralComponent::OneCompartmentLinear` — the
+    /// already-independent closed-form kernel, usable as a cross-kernel consistency oracle for
+    /// `DampedNewton`/`LaplaceContinuous` without yet needing `mantra-reference`'s matrix-exponential
+    /// oracle (see `generic_ode_conditional_nll_gradient_hessian_matches_analytical_kernel_at_fixed_eta`).
+    fn one_compartment_analytical_model(cl: f64, v: f64) -> ExecutableModelPlan {
+        let model = ScientificModel {
+            id: SemanticId("M".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: cl,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: v,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    // Realistic relative to the ~20-100 ng/mL concentrations these fixtures
+                    // produce — a much tighter sigma makes the likelihood razor-sharp enough that
+                    // `DampedNewton`'s first step from eta=0 under a genuine eta mismatch can
+                    // overshoot into a different local stationary point (observed while writing
+                    // `generic_ode_conditional_nll_gradient_hessian_matches_analytical_kernel_at_fixed_eta`, a
+                    // pre-existing fragility of the shared damped-Newton/backtracking machinery
+                    // under a razor-sharp likelihood, not a defect in either kernel's Hessian).
+                    value: 5.0,
+                    unit: Unit::new("ng/mL").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into())],
+                covariance: vec![vec![0.09]],
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_CL".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: None,
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        model.compile().unwrap()
+    }
+
     fn bolus_then_observations(dose: f64, times: &[f64]) -> mantra_data::SubjectEvents {
         let mut records = vec![EventRecord {
             subject: SubjectId("s1".into()),
@@ -776,6 +1971,41 @@ mod tests {
                 order: None,
                 source_row: index + 1,
                 event: EventKind::Observation { value: 1.0 },
+            });
+        }
+        compile_events(&records).unwrap().subjects.remove(0)
+    }
+
+    /// Like `bolus_then_observations`, but the observed values are the exact closed-form
+    /// eta=0 prediction rather than a fixed dummy placeholder — needed for `DampedNewton`
+    /// convergence tests, since `bolus_then_observations`'s `value: 1.0` placeholder is wildly
+    /// far from any realistic prediction at these doses (NLL/gradient at eta=0 are enormous,
+    /// producing a pathologically large first Newton step that overshoots into a numerically
+    /// stiff regime for the ODE — a data-fixture artifact, not a defect in the eta-Hessian being
+    /// tested by the tests that use this helper).
+    fn bolus_then_realistic_observations(
+        cl: f64,
+        v: f64,
+        dose: f64,
+        times: &[f64],
+    ) -> mantra_data::SubjectEvents {
+        let k = cl / v;
+        let mut records = vec![EventRecord {
+            subject: SubjectId("s1".into()),
+            time: 0.0,
+            order: Some(0),
+            source_row: 0,
+            event: EventKind::BolusDose { amount: dose },
+        }];
+        for (index, &t) in times.iter().enumerate() {
+            records.push(EventRecord {
+                subject: SubjectId("s1".into()),
+                time: t,
+                order: None,
+                source_row: index + 1,
+                event: EventKind::Observation {
+                    value: dose * (-k * t).exp(),
+                },
             });
         }
         compile_events(&records).unwrap().subjects.remove(0)
@@ -897,27 +2127,358 @@ mod tests {
     }
 
     #[test]
-    fn generic_ode_conditional_mode_requires_fisher_scoring_and_rejects_laplace() {
+    fn generic_ode_conditional_mode_supports_damped_newton_and_fisher_scoring_consistently() {
         let plan = one_compartment_generic_ode_model(4.0, 20.0);
-        let subject = bolus_then_observations(100.0, &[1.0, 2.0]);
+        let subject = bolus_then_realistic_observations(4.0, 20.0, 100.0, &[1.0, 2.0]);
 
         let mut policy = RuntimePolicy {
             eta_optimizer: EtaOptimizerMode::DampedNewton,
             ..RuntimePolicy::default()
         };
-        assert!(matches!(
-            evaluate_subject_conditional_mode(&plan, &subject, &policy),
-            Err(MantraError::Unsupported(_))
-        ));
+        let newton_fit = evaluate_subject_conditional_mode(&plan, &subject, &policy).unwrap();
+        assert!(newton_fit.converged);
+        assert_eq!(newton_fit.predictions.len(), 2);
 
         policy.eta_optimizer = EtaOptimizerMode::FisherScoring;
-        let fit = evaluate_subject_conditional_mode(&plan, &subject, &policy).unwrap();
-        assert!(fit.converged);
-        assert_eq!(fit.predictions.len(), 2);
+        let scoring_fit = evaluate_subject_conditional_mode(&plan, &subject, &policy).unwrap();
+        assert!(scoring_fit.converged);
 
-        assert!(matches!(
-            crate::evaluate_subject(&plan, &subject, &policy),
-            Err(MantraError::Unsupported(_))
-        ));
+        let scale = newton_fit.eta[0].abs().max(1.0);
+        assert!(
+            (newton_fit.eta[0] - scoring_fit.eta[0]).abs() / scale < 1e-5,
+            "newton={:?} scoring={:?}",
+            newton_fit.eta,
+            scoring_fit.eta
+        );
+        assert!((newton_fit.laplace_nll - scoring_fit.laplace_nll).abs() < 1e-5);
+
+        // `crate::evaluate_subject` now fully supports `GenericOde` (issue #30) and must agree
+        // with `evaluate_subject_conditional_mode`'s own `DampedNewton` result exactly (both
+        // funnel through the same `conditional_nll_gradient_hessian`/`damped_newton_direction`
+        // machinery).
+        policy.eta_optimizer = EtaOptimizerMode::DampedNewton;
+        let top_level = crate::evaluate_subject(&plan, &subject, &policy).unwrap();
+        assert_eq!(top_level.eta, newton_fit.eta);
+        assert!((top_level.laplace_nll - newton_fit.laplace_nll).abs() < 1e-9);
+        assert!(
+            (top_level.hessian_log_determinant - newton_fit.hessian_log_determinant).abs() < 1e-9
+        );
+    }
+
+    #[test]
+    fn generic_ode_eta_hessian_matches_analytical_kernel_at_fixed_eta() {
+        // Same physical ODE, two independent component executors: `GenericOde` (diffsol,
+        // forward-over-forward augmented sensitivities under test) and `OneCompartmentLinear`
+        // (closed-form `SecondOrderDual` propagation, already validated). Their endpoints are
+        // *not* directly comparable, though: `GenericOde`'s `PredictionSource::Compartment` gives
+        // the raw compartment state (amount) with no implicit conversion (by design — see
+        // `docs/model-ir.md`), while `OneCompartmentLinear`'s `PredictionSource::CentralConcentration`
+        // divides by volume (`lib.rs`'s `state.central.divide(&v)`). Both track the *same* amount
+        // in the *same* compartment internally, so `ode_prediction / v == analytical_prediction`
+        // (and the same linear-scaling relation for its eta-gradient/eta-Hessian) exactly — that
+        // scaling relation is the comparison this test makes, rather than trying to reconcile the
+        // two endpoints' differing unit conventions at the model-definition level.
+        let cl = 4.0;
+        let v = 20.0;
+        let ode_plan = one_compartment_generic_ode_model(cl, v);
+        let analytical_plan = one_compartment_analytical_model(cl, v);
+        let subject = bolus_then_observations(100.0, &[0.5, 1.0, 2.0, 4.0]);
+        let eta = vec![0.15];
+
+        let ode_sensitivities =
+            simulate_subject_with_second_order_sensitivities(&ode_plan, &subject, &eta).unwrap();
+        let analytical_sensitivities = crate::simulate_subject_with_second_order_sensitivities(
+            &analytical_plan,
+            &subject,
+            &eta,
+        )
+        .unwrap();
+        assert_eq!(ode_sensitivities.len(), analytical_sensitivities.len());
+
+        for (ode, analytical) in ode_sensitivities
+            .iter()
+            .zip(analytical_sensitivities.iter())
+        {
+            let scaled_prediction = ode.prediction.prediction / v;
+            let pscale = analytical.prediction.prediction.abs().max(1.0);
+            assert!(
+                (scaled_prediction - analytical.prediction.prediction).abs() / pscale < 1e-6,
+                "ode/v={scaled_prediction} analytical={}",
+                analytical.prediction.prediction
+            );
+
+            let scaled_gradient = ode.eta_gradient[0] / v;
+            let gscale = analytical.eta_gradient[0].abs().max(1.0);
+            assert!(
+                (scaled_gradient - analytical.eta_gradient[0]).abs() / gscale < 1e-5,
+                "ode/v={scaled_gradient} analytical={}",
+                analytical.eta_gradient[0]
+            );
+
+            let scaled_hessian = ode.eta_hessian[0][0] / v;
+            let hscale = analytical.eta_hessian[0][0].abs().max(1.0);
+            assert!(
+                (scaled_hessian - analytical.eta_hessian[0][0]).abs() / hscale < 1e-4,
+                "ode/v={scaled_hessian} analytical={}",
+                analytical.eta_hessian[0][0]
+            );
+        }
+
+        // `DampedNewton` from eta=0 with a small eta mismatch (so the first Newton step stays
+        // well-scaled — a highly mismatched starting point can send the shared damped-Newton/
+        // backtracking machinery to a distant local stationary point regardless of kernel, a
+        // pre-existing property of that optimizer outside this issue's scope) should converge and
+        // agree with `FisherScoring` for the `GenericOde` kernel — the actual end-to-end capability
+        // this issue unlocks.
+        let small_mismatch_subject =
+            bolus_then_realistic_observations(cl * 0.05f64.exp(), v, 100.0, &[0.5, 1.0, 2.0, 4.0]);
+        let mut policy = RuntimePolicy {
+            eta_optimizer: EtaOptimizerMode::DampedNewton,
+            ..RuntimePolicy::default()
+        };
+        let newton = crate::evaluate_subject(&ode_plan, &small_mismatch_subject, &policy).unwrap();
+        assert!(newton.converged);
+        policy.eta_optimizer = EtaOptimizerMode::FisherScoring;
+        let scoring = crate::evaluate_subject(&ode_plan, &small_mismatch_subject, &policy).unwrap();
+        assert!(scoring.converged);
+        let scale = scoring.eta[0].abs().max(1.0);
+        assert!(
+            (newton.eta[0] - scoring.eta[0]).abs() / scale < 1e-4,
+            "newton={:?} scoring={:?}",
+            newton.eta,
+            scoring.eta
+        );
+    }
+
+    #[test]
+    fn generic_ode_joint_second_order_hessian_matches_analytical_kernel_at_fixed_point() {
+        // The joint `[fixed_log; eta]` sibling of
+        // `generic_ode_eta_hessian_matches_analytical_kernel_at_fixed_eta`. The same
+        // `prediction_analytical = prediction_ode / V` relationship holds here too, but *only* for
+        // derivative directions that don't themselves differentiate `V` — `V` appears in the
+        // analytical kernel's own endpoint denominator (`state.central.divide(&v)`), so any
+        // derivative *in the V-direction* picks up an extra quotient-rule term relating the two
+        // kernels' Hessians differently. This test therefore compares only the `[CL; eta]`
+        // sub-block (value, gradient, and the CL/CL, CL/eta, eta/eta Hessian entries), which is
+        // exactly where that extra term vanishes, and leaves the V-direction to the eta-only test's
+        // scalar closed-form/finite-difference cross-check (which never differentiates V at all).
+        let cl = 4.0;
+        let v = 20.0;
+        let ode_plan = one_compartment_generic_ode_model(cl, v);
+        let analytical_plan = one_compartment_analytical_model(cl, v);
+        let subject = bolus_then_observations(100.0, &[0.5, 1.0, 2.0, 4.0]);
+        let eta = vec![0.15];
+
+        let cl_index = ode_plan
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "CL")
+            .unwrap();
+        assert_eq!(
+            analytical_plan
+                .fixed_parameter_ids
+                .iter()
+                .position(|id| id.0 == "CL")
+                .unwrap(),
+            cl_index,
+            "both fixtures must declare fixed effects in the same order"
+        );
+        let eta_index = ode_plan.fixed_parameter_ids.len();
+
+        let ode_sensitivities =
+            simulate_subject_with_joint_second_order_sensitivities(&ode_plan, &subject, &eta)
+                .unwrap();
+        let analytical_sensitivities =
+            crate::simulate_subject_with_joint_second_order_sensitivities(
+                &analytical_plan,
+                &subject,
+                &eta,
+            )
+            .unwrap();
+        assert_eq!(ode_sensitivities.len(), analytical_sensitivities.len());
+
+        for (ode, analytical) in ode_sensitivities
+            .iter()
+            .zip(analytical_sensitivities.iter())
+        {
+            let pscale = analytical.prediction.prediction.abs().max(1.0);
+            assert!(
+                (ode.prediction.prediction / v - analytical.prediction.prediction).abs() / pscale
+                    < 1e-6
+            );
+
+            for &i in &[cl_index, eta_index] {
+                let gscale = analytical.gradient[i].abs().max(1.0);
+                assert!(
+                    (ode.gradient[i] / v - analytical.gradient[i]).abs() / gscale < 1e-5,
+                    "index {i}: ode/v={} analytical={}",
+                    ode.gradient[i] / v,
+                    analytical.gradient[i]
+                );
+            }
+            for &i in &[cl_index, eta_index] {
+                for &j in &[cl_index, eta_index] {
+                    let hscale = analytical.hessian[i][j].abs().max(1.0);
+                    assert!(
+                        (ode.hessian[i][j] / v - analytical.hessian[i][j]).abs() / hscale < 1e-4,
+                        "index ({i},{j}): ode/v={} analytical={}",
+                        ode.hessian[i][j] / v,
+                        analytical.hessian[i][j]
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn generic_ode_joint_higher_order_dual_matches_analytical_kernel_at_fixed_point() {
+        // The `HigherOrderDual` (third-/fourth-order, issue #30 milestone 3) sibling of
+        // `generic_ode_joint_second_order_hessian_matches_analytical_kernel_at_fixed_point` — same
+        // `[CL; eta]` sub-block restriction, same `/ v` scaling rationale (`V`'s own direction is
+        // left out because the analytical kernel's endpoint divides by it).
+        let cl = 4.0;
+        let v = 20.0;
+        let ode_plan = one_compartment_generic_ode_model(cl, v);
+        let analytical_plan = one_compartment_analytical_model(cl, v);
+        let subject = bolus_then_observations(100.0, &[0.5, 1.0, 2.0, 4.0]);
+        let eta = vec![0.15];
+
+        let cl_index = ode_plan
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "CL")
+            .unwrap();
+        let eta_index = ode_plan.fixed_parameter_ids.len();
+        let directions = [cl_index, eta_index];
+
+        let ode_sensitivities = crate::simulate_subject_with_joint_higher_order_sensitivities(
+            &ode_plan, &subject, &eta,
+        )
+        .unwrap();
+        let analytical_sensitivities =
+            crate::simulate_subject_with_joint_higher_order_sensitivities(
+                &analytical_plan,
+                &subject,
+                &eta,
+            )
+            .unwrap();
+        assert_eq!(ode_sensitivities.len(), analytical_sensitivities.len());
+
+        for (ode, analytical) in ode_sensitivities
+            .iter()
+            .zip(analytical_sensitivities.iter())
+        {
+            let scale = |x: f64| x.abs().max(1.0);
+
+            assert!(
+                (ode.dual.value / v - analytical.dual.value).abs() / scale(analytical.dual.value)
+                    < 1e-6
+            );
+            for &i in &directions {
+                assert!(
+                    (ode.dual.d1[i] / v - analytical.dual.d1[i]).abs()
+                        / scale(analytical.dual.d1[i])
+                        < 1e-5
+                );
+            }
+            for &i in &directions {
+                for &j in &directions {
+                    assert!(
+                        (ode.dual.d2[i][j] / v - analytical.dual.d2[i][j]).abs()
+                            / scale(analytical.dual.d2[i][j])
+                            < 1e-4,
+                        "d2[{i}][{j}]: ode/v={} analytical={}",
+                        ode.dual.d2[i][j] / v,
+                        analytical.dual.d2[i][j]
+                    );
+                }
+            }
+            for &i in &directions {
+                for &j in &directions {
+                    for &k in &directions {
+                        assert!(
+                            (ode.dual.d3[i][j][k] / v - analytical.dual.d3[i][j][k]).abs()
+                                / scale(analytical.dual.d3[i][j][k])
+                                < 1e-3,
+                            "d3[{i}][{j}][{k}]: ode/v={} analytical={}",
+                            ode.dual.d3[i][j][k] / v,
+                            analytical.dual.d3[i][j][k]
+                        );
+                    }
+                }
+            }
+            for &i in &directions {
+                for &j in &directions {
+                    for &k in &directions {
+                        for &l in &directions {
+                            assert!(
+                                (ode.dual.d4[i][j][k][l] / v - analytical.dual.d4[i][j][k][l])
+                                    .abs()
+                                    / scale(analytical.dual.d4[i][j][k][l])
+                                    < 1e-2,
+                                "d4[{i}][{j}][{k}][{l}]: ode/v={} analytical={}",
+                                ode.dual.d4[i][j][k][l] / v,
+                                analytical.dual.d4[i][j][k][l]
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn generic_ode_eta_hessian_matches_closed_form_and_finite_difference() {
+        let cl = 4.0;
+        let v = 20.0;
+        let plan = one_compartment_generic_ode_model(cl, v);
+        let dose = 100.0;
+        let times = [0.5, 1.0, 2.0, 4.0, 8.0];
+        let subject = bolus_then_observations(dose, &times);
+        let eta = vec![0.3];
+
+        let sensitivities =
+            simulate_subject_with_second_order_sensitivities(&plan, &subject, &eta).unwrap();
+        assert_eq!(sensitivities.len(), times.len());
+
+        // Closed form: pred(eta) = Dose * exp(-k(eta)), k(eta) = (CL/V) * exp(eta) * t, so
+        // k'(eta) = k(eta) and d(pred)/deta = -pred*k, d2(pred)/deta2 = pred*k*(k-1).
+        for (sensitivity, &t) in sensitivities.iter().zip(times.iter()) {
+            let k = (cl / v) * eta[0].exp() * t;
+            let pred = sensitivity.prediction.prediction;
+
+            let expected_gradient = -pred * k;
+            let got_gradient = sensitivity.eta_gradient[0];
+            let gscale = expected_gradient.abs().max(1.0);
+            assert!(
+                (got_gradient - expected_gradient).abs() / gscale < 1e-6,
+                "t={t}: gradient got={got_gradient} expected={expected_gradient}"
+            );
+
+            let expected_hessian = pred * k * (k - 1.0);
+            let got_hessian = sensitivity.eta_hessian[0][0];
+            let hscale = expected_hessian.abs().max(1.0);
+            assert!(
+                (got_hessian - expected_hessian).abs() / hscale < 1e-6,
+                "t={t}: hessian got={got_hessian} expected={expected_hessian}"
+            );
+        }
+
+        // Central finite-difference cross-check: differencing the exact first-order eta-gradient
+        // (`simulate_subject_with_sensitivities`, an independent code path — diffsol's own native
+        // `rhs_sens_implicit`/`bdf_sens` first-order machinery — from the augmented second-order
+        // solve under test) estimates the Hessian, mirroring
+        // `generic_ode_bolus_matches_closed_form_and_finite_difference_sensitivities`'s own
+        // value-vs-gradient finite-difference pattern one order up.
+        let h = 1e-4;
+        let plus = simulate_subject_with_sensitivities(&plan, &subject, &[eta[0] + h]).unwrap();
+        let minus = simulate_subject_with_sensitivities(&plan, &subject, &[eta[0] - h]).unwrap();
+        for ((sensitivity, plus), minus) in sensitivities.iter().zip(plus.iter()).zip(minus.iter())
+        {
+            let fd = (plus.eta_derivatives[0] - minus.eta_derivatives[0]) / (2.0 * h);
+            let exact = sensitivity.eta_hessian[0][0];
+            let scale = exact.abs().max(1.0);
+            assert!((fd - exact).abs() / scale < 1e-4, "fd={fd} exact={exact}");
+        }
     }
 }
