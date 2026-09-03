@@ -46,9 +46,10 @@ justification).
 
 A `generic_ode`-backed model now supports value simulation (any policy), first-order forward
 sensitivities in `[fixed_log; eta]` coordinates (any policy), `DampedNewton` *and* `FisherScoring`
-conditional-mode `eta_hat` estimation (`mantra_engine::ode::evaluate_subject_conditional_mode`),
-the top-level `evaluate_subject`/`evaluate_population`/`LaplaceContinuous` objective under either
-eta-optimizer mode, and the joint `[fixed_log; eta]` second-order gradient/Hessian
+conditional-mode `eta_hat` estimation, the top-level
+`evaluate_subject`/`evaluate_population`/`LaplaceContinuous` objective under either eta-optimizer
+mode — both through the same crate-root entry points every kernel uses, with no separate `ode`-
+module conditional-mode path — and the joint `[fixed_log; eta]` second-order gradient/Hessian
 (`conditional_nll_joint_gradient_hessian`, and through it
 `mantra_information::subject_implicit_function_theorem_closure`) — the same seeded-state technique
 extended from eta-only to the wider `p + q` dimension is exactly what all of these need, with no

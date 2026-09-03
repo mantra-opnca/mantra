@@ -97,7 +97,11 @@ remaining work includes:
    explicitly documented scope limit (the linear fixture's monomial/pure-
    exponential higher-order trick does not transfer to a Lambert-W closed form),
    not a silent gap — this is evidence of progress on #4, not G0 solver-surface
-   completion.
+   completion. Issue #35 removes `ode::evaluate_subject_conditional_mode`/
+   `evaluate_population_conditional_mode` entirely, now that #30 made them
+   byte-for-byte duplicates of `evaluate_subject`/`evaluate_population`:
+   conditional-mode fitting for `GenericOde` models goes through those crate-root
+   entry points like every other kernel, with no separate `ode`-module path.
 3. **Reproducible simulation/runtime (#11):** add native stochastic population and
    residual simulation with run/subject/occasion/replicate-keyed streams,
    deterministic subject scheduling and reductions, and explicit seed/scheduler/

@@ -28,12 +28,16 @@
 //! joint-dimension-5 fixture's augmented diffsol solve did not finish in five minutes with dense
 //! packing, and finishes in low single-digit seconds with symmetric packing).
 //!
-//! `evaluate_subject_conditional_mode`, `evaluate_subject`/`evaluate_population` (this crate's
-//! root), `conditional_nll_joint_gradient_hessian`, and `conditional_nll_joint_higher_order_derivatives`
-//! all now fully support `GenericOde` models under either `EtaOptimizerMode` — unlocking, through
-//! `mantra-information`'s implicit-function-theorem closures, `mantra-fit`'s population-level
-//! fitting and `mantra-information`'s observed-information reports for `GenericOde` as well. Issue
-//! #31 closes the last capability gap: a genuinely nonlinear-RHS fixture
+//! `evaluate_subject`/`evaluate_population` (this crate's root), `conditional_nll_joint_gradient_hessian`,
+//! and `conditional_nll_joint_higher_order_derivatives` all now fully support `GenericOde` models
+//! under either `EtaOptimizerMode` — unlocking, through `mantra-information`'s
+//! implicit-function-theorem closures, `mantra-fit`'s population-level fitting and
+//! `mantra-information`'s observed-information reports for `GenericOde` as well. (Issue #35 removed
+//! this module's own `evaluate_subject_conditional_mode`/`evaluate_population_conditional_mode`,
+//! which had become byte-for-byte duplicates of those crate-root entry points once `GenericOde`
+//! support landed; conditional-mode fitting for `GenericOde` models now goes through
+//! `crate::evaluate_subject`/`crate::evaluate_population` like every other kernel.) Issue #31
+//! closes the last capability gap: a genuinely nonlinear-RHS fixture
 //! (`fixtures/one_compartment_iv_bolus_michaelis_menten`, `State`-dependent denominator) validated
 //! to state/first-/second-order against `mantra_reference::nonlinear_ode`'s closed-form Lambert-W
 //! oracle (`validation/ode/README.md`'s Michaelis-Menten section) — no linearity assumption exists
@@ -52,21 +56,14 @@ use diffsol::{
     DenseMatrix, NalgebraLU, NalgebraMat, NalgebraVec, OdeBuilder, OdeSolverMethod,
     SensitivitiesOdeSolverMethod,
 };
-use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
+use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
-    cholesky, CompiledComponent, CompiledOdeComponent, DualNumber, EtaOptimizerMode,
-    ExecutableModelPlan, ForwardValue, HigherOrderDual, PredictionSource, RuntimePolicy,
-    SecondOrderDual,
+    CompiledComponent, CompiledOdeComponent, DualNumber, ExecutableModelPlan, ForwardValue,
+    HigherOrderDual, PredictionSource, SecondOrderDual,
 };
-use mantra_types::{MantraError, Result, SemanticId, SubjectId};
-use rayon::prelude::*;
-use serde::{Deserialize, Serialize};
+use mantra_types::{MantraError, Result, SemanticId};
 
-use crate::{
-    backtracking_line_search, conditional_nll, conditional_nll_gradient,
-    conditional_nll_gradient_hessian, damped_newton_direction, eta_fisher_information,
-    logdet_from_cholesky, simulate_subject, Prediction, PredictionRecordState,
-};
+use crate::{Prediction, PredictionRecordState};
 
 type M = NalgebraMat<f64>;
 type LS = NalgebraLU<f64>;
@@ -1618,160 +1615,20 @@ dose it with bolus/infusion instead"
     Ok(predictions)
 }
 
-/// A `GenericOde` subject's conditional-mode (`eta_hat`) fit, at either optimizer mode: supports
-/// `DampedNewton` (issue #30) and `FisherScoring` alike, and — like `SubjectEvaluation` — always
-/// carries the Laplace log-determinant term, computed via `crate::conditional_nll_gradient_hessian`
-/// at the converged `eta`, exactly as `evaluate_subject` computes it.
-///
-/// Follow-up worth flagging, not resolved here: now that `crate::evaluate_subject`/
-/// `evaluate_population` fully support `GenericOde` (issue #30 milestone 1), this type and
-/// `evaluate_subject_conditional_mode`/`evaluate_population_conditional_mode` are functionally
-/// near-duplicates of the crate-root entry points for `GenericOde` models — the only remaining
-/// distinction is `SubjectEvaluation`'s `laplace_nll`/`hessian_log_determinant` fields, which this
-/// type now carries too. Deprecating/thin-wrapping one in terms of the other (or keeping both, if
-/// a caller-facing reason to distinguish "conditional-mode fit" from "full evaluation" still
-/// exists) is a separate scope decision from closing the sensitivity gap this issue is about.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ConditionalModeEvaluation {
-    pub subject: SubjectId,
-    pub eta: Vec<f64>,
-    pub conditional_nll: f64,
-    pub laplace_nll: f64,
-    pub hessian_log_determinant: f64,
-    pub iterations: usize,
-    pub converged: bool,
-    pub gradient_norm: f64,
-    pub predictions: Vec<Prediction>,
-}
-
-/// A population of `ConditionalModeEvaluation`s. Unlike `PopulationEvaluation`, there is no
-/// aggregate `objective`/`objective_name` here: this function exists for parity with
-/// `crate::evaluate_population_conditional_mode`'s callers that want the per-subject
-/// `ConditionalModeEvaluation` shape directly rather than `crate::evaluate_population`'s summed
-/// `LaplaceContinuous` objective.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct PopulationConditionalModeEvaluation {
-    pub subjects: Vec<ConditionalModeEvaluation>,
-    pub failed_subjects: usize,
-}
-
-/// Conditional-mode fitting for a `GenericOde`-backed model, at either
-/// `EtaOptimizerMode`: the same damped Gauss-Newton/Newton loop `evaluate_subject` runs
-/// (`crate::damped_newton_direction`/`crate::backtracking_line_search`, shared unchanged), plus
-/// the same post-convergence Laplace log-determinant computation, via
-/// `crate::conditional_nll_gradient_hessian` — which now works for `GenericOde` models through
-/// `simulate_subject_ode_forward_second_order` (issue #30).
-pub fn evaluate_subject_conditional_mode(
-    model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-    policy: &RuntimePolicy,
-) -> Result<ConditionalModeEvaluation> {
-    let q = model.eta_dimension();
-    let mut eta = vec![0.0; q];
-    let objective = |value: &[f64]| conditional_nll(model, subject, value);
-    let mut converged = false;
-    let mut iterations = 0;
-    for iteration in 0..policy.eta_max_iterations {
-        iterations = iteration + 1;
-        let (gradient, curvature) = match policy.eta_optimizer {
-            EtaOptimizerMode::DampedNewton => {
-                let (_, gradient, hessian) =
-                    conditional_nll_gradient_hessian(model, subject, &eta)?;
-                (gradient, hessian)
-            }
-            EtaOptimizerMode::FisherScoring => {
-                let (_, gradient) = conditional_nll_gradient(model, subject, &eta)?;
-                let information = eta_fisher_information(model, subject, &eta)?;
-                (gradient, information)
-            }
-        };
-        let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
-        if gradient_norm <= policy.eta_tolerance {
-            converged = true;
-            break;
-        }
-        let direction = damped_newton_direction(&gradient, &curvature)?;
-        match backtracking_line_search(objective, &eta, &direction)? {
-            Some(candidate) => eta = candidate,
-            None => break,
-        }
-    }
-    let (conditional_nll, gradient, hessian) =
-        conditional_nll_gradient_hessian(model, subject, &eta)?;
-    let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
-    let lower = cholesky(&hessian)?;
-    let logdet = logdet_from_cholesky(&lower);
-    let laplace_nll =
-        conditional_nll + 0.5 * logdet - 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
-    let predictions = simulate_subject(model, subject, &eta)?;
-    Ok(ConditionalModeEvaluation {
-        subject: subject.subject.clone(),
-        eta,
-        conditional_nll,
-        laplace_nll,
-        hessian_log_determinant: logdet,
-        iterations,
-        converged,
-        gradient_norm,
-        predictions,
-    })
-}
-
-/// Population-level `evaluate_subject_conditional_mode`, parallelized the same way
-/// `crate::evaluate_population` is (rayon `par_iter`, optional `RuntimePolicy.num_threads`).
-pub fn evaluate_population_conditional_mode(
-    model: &ExecutableModelPlan,
-    population: &SegmentedPopulation,
-    policy: &RuntimePolicy,
-) -> Result<PopulationConditionalModeEvaluation> {
-    let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
-    ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
-
-    let evaluate_all = || -> Result<Vec<ConditionalModeEvaluation>> {
-        ordered_subjects
-            .par_iter()
-            .map(|subject| {
-                evaluate_subject_conditional_mode(model, subject, policy).map_err(|error| {
-                    MantraError::Numerical(format!("subject {} failed: {error}", subject.subject.0))
-                })
-            })
-            .collect()
-    };
-
-    let subjects = if let Some(threads) = policy.num_threads {
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(threads)
-            .build()
-            .map_err(|e| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-            })?;
-        pool.install(evaluate_all)?
-    } else {
-        evaluate_all()?
-    };
-
-    let failed_subjects = subjects.iter().filter(|value| !value.converged).count();
-
-    Ok(PopulationConditionalModeEvaluation {
-        subjects,
-        failed_subjects,
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{
-        simulate_subject_with_joint_second_order_sensitivities,
+        simulate_subject, simulate_subject_with_joint_second_order_sensitivities,
         simulate_subject_with_second_order_sensitivities, simulate_subject_with_sensitivities,
     };
     use mantra_data::{compile_events, EventRecord};
     use mantra_model::{
-        AdministrationRoute, Endpoint, Expression, IndividualParameter, ObservationLikelihood,
-        ParameterDomain, ParameterRole, PopulationParameter, RandomEffectBlock, ScientificModel,
-        StructuralComponent,
+        AdministrationRoute, Endpoint, EtaOptimizerMode, Expression, IndividualParameter,
+        ObservationLikelihood, ParameterDomain, ParameterRole, PopulationParameter,
+        RandomEffectBlock, RuntimePolicy, ScientificModel, StructuralComponent,
     };
-    use mantra_types::Unit;
+    use mantra_types::{SubjectId, Unit};
 
     /// A one-compartment IV-bolus model expressed via `StructuralComponent::GenericOde`
     /// (`dCentral/dt = -(CL_i/V_i) * Central`), physically identical to
@@ -2136,6 +1993,9 @@ mod tests {
 
     #[test]
     fn generic_ode_conditional_mode_supports_damped_newton_and_fisher_scoring_consistently() {
+        // `crate::evaluate_subject` is the only conditional-mode entry point for `GenericOde`
+        // models now (issue #35 removed this module's own near-duplicate); it must agree with
+        // itself across `EtaOptimizerMode`s exactly as it already does for the analytical kernel.
         let plan = one_compartment_generic_ode_model(4.0, 20.0);
         let subject = bolus_then_realistic_observations(4.0, 20.0, 100.0, &[1.0, 2.0]);
 
@@ -2143,12 +2003,12 @@ mod tests {
             eta_optimizer: EtaOptimizerMode::DampedNewton,
             ..RuntimePolicy::default()
         };
-        let newton_fit = evaluate_subject_conditional_mode(&plan, &subject, &policy).unwrap();
+        let newton_fit = crate::evaluate_subject(&plan, &subject, &policy).unwrap();
         assert!(newton_fit.converged);
         assert_eq!(newton_fit.predictions.len(), 2);
 
         policy.eta_optimizer = EtaOptimizerMode::FisherScoring;
-        let scoring_fit = evaluate_subject_conditional_mode(&plan, &subject, &policy).unwrap();
+        let scoring_fit = crate::evaluate_subject(&plan, &subject, &policy).unwrap();
         assert!(scoring_fit.converged);
 
         let scale = newton_fit.eta[0].abs().max(1.0);
@@ -2159,18 +2019,6 @@ mod tests {
             scoring_fit.eta
         );
         assert!((newton_fit.laplace_nll - scoring_fit.laplace_nll).abs() < 1e-5);
-
-        // `crate::evaluate_subject` now fully supports `GenericOde` (issue #30) and must agree
-        // with `evaluate_subject_conditional_mode`'s own `DampedNewton` result exactly (both
-        // funnel through the same `conditional_nll_gradient_hessian`/`damped_newton_direction`
-        // machinery).
-        policy.eta_optimizer = EtaOptimizerMode::DampedNewton;
-        let top_level = crate::evaluate_subject(&plan, &subject, &policy).unwrap();
-        assert_eq!(top_level.eta, newton_fit.eta);
-        assert!((top_level.laplace_nll - newton_fit.laplace_nll).abs() < 1e-9);
-        assert!(
-            (top_level.hessian_log_determinant - newton_fit.hessian_log_determinant).abs() < 1e-9
-        );
     }
 
     #[test]

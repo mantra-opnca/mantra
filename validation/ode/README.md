@@ -240,9 +240,9 @@ report:
   at a fixed eta, scaled for the two kernels' differing prediction conventions
   (`PredictionSource::Compartment` gives raw amount; `PredictionSource::CentralConcentration`
   divides by volume) — `generic_ode_eta_hessian_matches_analytical_kernel_at_fixed_eta`.
-  `mantra_engine::evaluate_subject`/`evaluate_population` (the `LaplaceContinuous` objective) and
-  `evaluate_subject_conditional_mode` now support `GenericOde` kernels under both
-  `EtaOptimizerMode`s.
+  `mantra_engine::evaluate_subject`/`evaluate_population` (the `LaplaceContinuous` objective) now
+  support `GenericOde` kernels under both `EtaOptimizerMode`s — the sole conditional-mode fitting
+  path for `GenericOde` since issue #35 removed the `ode` module's own duplicate.
 - The joint `[fixed_log; eta]` second-order gradient/Hessian, similarly cross-checked against the
   analytical kernel at a fixed point on the `[CL; eta]` sub-block (the sub-block unaffected by the
   two kernels' differing volume-dependent endpoint conventions —

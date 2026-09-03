@@ -1283,9 +1283,8 @@ fn eta_fisher_information(
 /// definite (e.g. an observed Hessian away from the mode): shrinks toward the identity by the
 /// smallest damping that restores a successful Cholesky factorization (Gershgorin lower bound as
 /// the starting guess, geometric backoff up to 16 attempts). Shared by `evaluate_subject`'s
-/// `DampedNewton`/`FisherScoring` loop and `ode::evaluate_subject_conditional_mode`'s
-/// `FisherScoring`-only loop, so the two conditional-mode searches stay numerically identical
-/// wherever their derivative order allows it.
+/// `DampedNewton`/`FisherScoring` loop for every kernel, including `GenericOde` (issue #35 removed
+/// the `ode` module's own near-duplicate conditional-mode loop).
 pub(crate) fn damped_newton_direction(
     gradient: &[f64],
     curvature: &[Vec<f64>],
@@ -1325,8 +1324,8 @@ pub(crate) fn damped_newton_direction(
 }
 
 /// Backtracking line search along `direction` from `eta`, halving the step until the objective
-/// strictly decreases or 20 attempts are exhausted (`None`). Shared by `evaluate_subject` and
-/// `ode::evaluate_subject_conditional_mode`.
+/// strictly decreases or 20 attempts are exhausted (`None`). Shared by `evaluate_subject` for
+/// every kernel.
 pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>>(
     objective: F,
     eta: &[f64],
