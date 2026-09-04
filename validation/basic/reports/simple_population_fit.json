@@ -2011,7 +2011,11 @@
   },
   "population_evaluation": {
     "objective_name": "LaplaceContinuous",
+    "status": "converged",
     "objective": -32.94107597301842,
+    "total_subjects": 8,
+    "evaluated_subjects": 8,
+    "failed_subjects": 0,
     "subjects": [
       {
         "subject": "simple-01",
@@ -2781,7 +2785,6 @@
           }
         ]
       }
-    ],
-    "failed_subjects": 0
+    ]
   }
 }

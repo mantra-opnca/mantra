@@ -485,6 +485,10 @@
     "RuntimePolicy": {
       "additionalProperties": false,
       "properties": {
+        "capture_subject_failures": {
+          "default": false,
+          "type": "boolean"
+        },
         "deterministic": {
           "type": "boolean"
         },

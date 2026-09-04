@@ -169,6 +169,52 @@
       ],
       "type": "object"
     },
+    "SimulationErrorKind": {
+      "enum": [
+        "eta_sampling_failed",
+        "prediction_failed",
+        "observation_noise_failed",
+        "numerical_divergence",
+        "other"
+      ],
+      "type": "string"
+    },
+    "SimulationFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "error_kind": {
+          "$ref": "#/$defs/SimulationErrorKind"
+        },
+        "eta": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "replicate",
+        "subject",
+        "error_kind",
+        "message"
+      ],
+      "type": "object"
+    },
     "SimulationProvenance": {
       "additionalProperties": false,
       "properties": {
@@ -218,6 +264,12 @@
     "SimulationReport": {
       "additionalProperties": false,
       "properties": {
+        "failures": {
+          "items": {
+            "$ref": "#/$defs/SimulationFailure"
+          },
+          "type": "array"
+        },
         "model_hash": {
           "type": "string"
         },
@@ -235,6 +287,12 @@
         },
         "schema_version": {
           "type": "string"
+        },
+        "simulation_failure": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

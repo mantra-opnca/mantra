@@ -1,0 +1,39 @@
+{
+  "objective_name": "LaplaceContinuous",
+  "status": "failed",
+  "total_subjects": 2,
+  "evaluated_subjects": 0,
+  "failed_subjects": 2,
+  "subjects": [],
+  "failures": [
+    {
+      "subject": "subject-1",
+      "stage": "conditional_mode_search",
+      "error_kind": "prediction_failed",
+      "message": "numerical failure: lognormal observations and predictions must be positive",
+      "partial_state": {
+        "iteration": 1,
+        "eta": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "subject": "subject-2",
+      "stage": "conditional_mode_search",
+      "error_kind": "prediction_failed",
+      "message": "numerical failure: lognormal observations and predictions must be positive",
+      "partial_state": {
+        "iteration": 1,
+        "eta": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    }
+  ],
+  "population_failure": "all 2 subjects in the population failed numerical evaluation"
+}

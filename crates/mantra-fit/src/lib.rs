@@ -119,7 +119,7 @@ fn objective(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
 ) -> Result<f64> {
-    Ok(evaluate_population(model, population, policy)?.objective)
+    evaluate_population(model, population, policy)?.objective_value()
 }
 
 /// A point on the product manifold this optimizer fits: log-positive fixed effects, the
@@ -509,12 +509,36 @@ fn boundary_diagnostics(
     population_evaluation: &PopulationEvaluation,
 ) -> Result<Vec<String>> {
     let mut diagnostics = Vec::new();
-    if population_evaluation.failed_subjects > 0 {
+    let unconverged = population_evaluation
+        .subjects
+        .iter()
+        .filter(|s| !s.converged)
+        .count();
+    let total_unconverged = if population_evaluation.subjects.is_empty() {
+        population_evaluation.failed_subjects
+    } else {
+        unconverged
+    };
+    if total_unconverged > 0 {
         diagnostics.push(format!(
             "{} of {} subjects' conditional mode did not converge at the fitted point; Omega, \
              residual, and their uncertainty may reflect an unstable region rather than a stable optimum",
-            population_evaluation.failed_subjects,
+            total_unconverged,
             population_evaluation.subjects.len()
+        ));
+    }
+    if !population_evaluation.failures.is_empty() {
+        diagnostics.push(format!(
+            "{} of {} subjects failed numerical evaluation at the fitted point ({}); Omega, \
+             residual, and their uncertainty reflect only the accepted subset of the population",
+            population_evaluation.failures.len(),
+            population_evaluation.total_subjects,
+            population_evaluation
+                .failures
+                .iter()
+                .map(|f| f.subject.0.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
         ));
     }
     let eigenvalues = symmetric_eigenvalues(&model.omega)?;
@@ -580,7 +604,7 @@ fn finalize_result(
     Ok(FitResult {
         optimizer: method.0.into(),
         metric: method.1.into(),
-        objective: population_evaluation.objective,
+        objective: population_evaluation.objective_value()?,
         model: model.model,
         converged,
         iterations,
@@ -1208,9 +1232,14 @@ mod tests {
     fn converged_population_evaluation() -> PopulationEvaluation {
         PopulationEvaluation {
             objective_name: "test".into(),
-            objective: 0.0,
-            subjects: Vec::new(),
+            status: mantra_engine::PopulationStatus::Converged,
+            objective: Some(0.0),
+            total_subjects: 0,
+            evaluated_subjects: 0,
             failed_subjects: 0,
+            subjects: Vec::new(),
+            failures: Vec::new(),
+            population_failure: None,
         }
     }
 

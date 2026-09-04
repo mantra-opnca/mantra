@@ -1,6 +1,10 @@
 {
   "objective_name": "LaplaceContinuous",
+  "status": "converged",
   "objective": 2.384978177841142,
+  "total_subjects": 2,
+  "evaluated_subjects": 2,
+  "failed_subjects": 0,
   "subjects": [
     {
       "subject": "subject-1",
@@ -154,6 +158,5 @@
         }
       ]
     }
-  ],
-  "failed_subjects": 0
+  ]
 }

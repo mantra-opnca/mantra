@@ -1233,7 +1233,8 @@ mod tests {
         let objective = |candidate: &ExecutableModelPlan| -> f64 {
             mantra_engine::evaluate_population(candidate, population, policy)
                 .unwrap()
-                .objective
+                .objective_value()
+                .unwrap()
         };
         let center = objective(model);
         let mut hessian = vec![vec![0.0; n]; n];
@@ -1621,7 +1622,8 @@ mod tests {
         let objective = |candidate: &ExecutableModelPlan| -> f64 {
             mantra_engine::evaluate_population(candidate, population, policy)
                 .unwrap()
-                .objective
+                .objective_value()
+                .unwrap()
         };
         let with_omega_coordinates = |coordinates: &[f64]| -> ExecutableModelPlan {
             let matrix = SpdPoint::from_coordinates(d, coordinates).unwrap().matrix;
@@ -1675,7 +1677,8 @@ mod tests {
         let objective = |candidate: &ExecutableModelPlan| -> f64 {
             mantra_engine::evaluate_population(candidate, population, policy)
                 .unwrap()
-                .objective
+                .objective_value()
+                .unwrap()
         };
         let center = objective(model);
         let mut hessian = vec![vec![0.0; n]; n];

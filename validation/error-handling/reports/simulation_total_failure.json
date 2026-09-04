@@ -1,0 +1,31 @@
+{
+  "schema_version": "mantra.simulation-report/v1alpha1",
+  "model_id": "oral-one-compartment-lognormal",
+  "model_hash": "0556bf80ea9637362b4008a26de89e6706a17d71587de35d18409cdd77a1e22c",
+  "provenance": {
+    "rng_algorithm": "ChaCha8",
+    "seed": 20260901,
+    "replicates": 1,
+    "with_random_effects": true,
+    "with_residual_noise": true,
+    "deterministic": true,
+    "scheduler": "rayon_canonical_reduction",
+    "threads": 14
+  },
+  "records": [],
+  "failures": [
+    {
+      "replicate": 0,
+      "subject": "subject-1",
+      "error_kind": "observation_noise_failed",
+      "message": "numerical failure: lognormal residual error requires strictly positive prediction"
+    },
+    {
+      "replicate": 0,
+      "subject": "subject-2",
+      "error_kind": "observation_noise_failed",
+      "message": "numerical failure: lognormal residual error requires strictly positive prediction"
+    }
+  ],
+  "simulation_failure": "all 2 simulation tasks failed"
+}

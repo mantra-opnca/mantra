@@ -15,8 +15,8 @@ pub use rng::{derive_stream_seed, KeyedRng};
 pub use simulate::{
     sample_eta, sample_observation_noise, simulate_population_stochastic,
     simulate_population_stochastic_with_replicate_models, simulate_subject_stochastic,
-    SimulatedRecord, SimulationConfig, SimulationProvenance, SimulationReport,
-    SIMULATION_REPORT_SCHEMA,
+    SimulatedRecord, SimulationConfig, SimulationErrorKind, SimulationFailure,
+    SimulationProvenance, SimulationReport, SIMULATION_REPORT_SCHEMA,
 };
 
 mod higher_order_likelihood;
@@ -43,7 +43,7 @@ pub enum PredictionRecordState {
     Excluded,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Prediction {
     pub subject: SubjectId,
     pub time: f64,
@@ -65,7 +65,62 @@ pub struct PredictionSensitivity {
     pub eta_derivatives: Vec<f64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PopulationStatus {
+    /// All subjects evaluated and their conditional modes converged.
+    Converged,
+    /// All subjects evaluated, but at least one subject's conditional mode did not converge within tolerance.
+    Unconverged,
+    /// Some subjects evaluated successfully, but at least one subject failed numerical evaluation and was accepted/bypassed.
+    PartialSuccess,
+    /// The population evaluation failed completely (all subjects failed, or the population model itself could not be evaluated).
+    Failed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EvaluationStage {
+    ConditionalModeSearch,
+    FinalHessian,
+    LaplaceLogDeterminant,
+    Predictions,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SubjectErrorKind {
+    NonPositiveDefiniteHessian,
+    NumericalDivergence,
+    LineSearchFailed,
+    CurvatureSolveFailed,
+    PredictionFailed,
+    Unsupported,
+    Other,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectPartialState {
+    pub iteration: usize,
+    pub eta: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gradient_norm: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectFailure {
+    pub subject: SubjectId,
+    pub stage: EvaluationStage,
+    pub error_kind: SubjectErrorKind,
+    pub message: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub partial_state: Option<SubjectPartialState>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct SubjectEvaluation {
     pub subject: SubjectId,
     pub eta: Vec<f64>,
@@ -78,12 +133,44 @@ pub struct SubjectEvaluation {
     pub predictions: Vec<Prediction>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct PopulationEvaluation {
     pub objective_name: String,
-    pub objective: f64,
-    pub subjects: Vec<SubjectEvaluation>,
+    pub status: PopulationStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective: Option<f64>,
+    pub total_subjects: usize,
+    pub evaluated_subjects: usize,
     pub failed_subjects: usize,
+    pub subjects: Vec<SubjectEvaluation>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failures: Vec<SubjectFailure>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population_failure: Option<String>,
+}
+
+impl PopulationEvaluation {
+    pub fn objective_value(&self) -> Result<f64> {
+        self.objective.ok_or_else(|| {
+            MantraError::Numerical(
+                self.population_failure
+                    .clone()
+                    .unwrap_or_else(|| "population evaluation failed with no objective".into()),
+            )
+        })
+    }
+
+    pub fn is_success(&self) -> bool {
+        matches!(
+            self.status,
+            PopulationStatus::Converged | PopulationStatus::PartialSuccess
+        )
+    }
+
+    pub fn is_failed(&self) -> bool {
+        self.status == PopulationStatus::Failed
+    }
 }
 
 /// Stable `phi(x) = (1 - exp(-x)) / x`, including its derivative at zero. The series branch
@@ -1689,47 +1776,196 @@ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>>(
     Ok(None)
 }
 
-pub fn evaluate_subject(
+fn classify_subject_error(err: &MantraError) -> SubjectErrorKind {
+    match err {
+        MantraError::Numerical(msg) => {
+            if msg.contains("positive definite") || msg.contains("Cholesky") {
+                SubjectErrorKind::NonPositiveDefiniteHessian
+            } else if msg.contains("diverg")
+                || msg.contains("step size")
+                || msg.contains("NaN")
+                || msg.contains("infinite")
+            {
+                SubjectErrorKind::NumericalDivergence
+            } else if msg.contains("prediction") {
+                SubjectErrorKind::PredictionFailed
+            } else {
+                SubjectErrorKind::Other
+            }
+        }
+        MantraError::Unsupported(_) => SubjectErrorKind::Unsupported,
+        _ => SubjectErrorKind::Other,
+    }
+}
+
+pub fn evaluate_subject_detailed(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
-) -> Result<SubjectEvaluation> {
+) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
     let q = model.eta_dimension();
     let mut eta = vec![0.0; q];
     let objective = |value: &[f64]| conditional_nll(model, subject, value);
     let mut converged = false;
     let mut iterations = 0;
+    let mut last_gradient_norm = None;
+
     for iteration in 0..policy.eta_max_iterations {
         iterations = iteration + 1;
         let (gradient, curvature) = match policy.eta_optimizer {
             EtaOptimizerMode::DampedNewton => {
-                let (_, gradient, hessian) =
-                    conditional_nll_gradient_hessian(model, subject, &eta)?;
-                (gradient, hessian)
+                match conditional_nll_gradient_hessian(model, subject, &eta) {
+                    Ok((_, grad, hess)) => (grad, hess),
+                    Err(err) => {
+                        return Err(SubjectFailure {
+                            subject: subject.subject.clone(),
+                            stage: EvaluationStage::ConditionalModeSearch,
+                            error_kind: classify_subject_error(&err),
+                            message: err.to_string(),
+                            partial_state: Some(SubjectPartialState {
+                                iteration: iterations,
+                                eta,
+                                gradient_norm: last_gradient_norm,
+                            }),
+                        });
+                    }
+                }
             }
             EtaOptimizerMode::FisherScoring => {
-                let (_, gradient) = conditional_nll_gradient(model, subject, &eta)?;
-                let information = eta_fisher_information(model, subject, &eta)?;
+                let gradient = match conditional_nll_gradient(model, subject, &eta) {
+                    Ok((_, grad)) => grad,
+                    Err(err) => {
+                        return Err(SubjectFailure {
+                            subject: subject.subject.clone(),
+                            stage: EvaluationStage::ConditionalModeSearch,
+                            error_kind: classify_subject_error(&err),
+                            message: err.to_string(),
+                            partial_state: Some(SubjectPartialState {
+                                iteration: iterations,
+                                eta,
+                                gradient_norm: last_gradient_norm,
+                            }),
+                        });
+                    }
+                };
+                let information = match eta_fisher_information(model, subject, &eta) {
+                    Ok(info) => info,
+                    Err(err) => {
+                        return Err(SubjectFailure {
+                            subject: subject.subject.clone(),
+                            stage: EvaluationStage::ConditionalModeSearch,
+                            error_kind: classify_subject_error(&err),
+                            message: err.to_string(),
+                            partial_state: Some(SubjectPartialState {
+                                iteration: iterations,
+                                eta,
+                                gradient_norm: last_gradient_norm,
+                            }),
+                        });
+                    }
+                };
                 (gradient, information)
             }
         };
+
         let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
+        last_gradient_norm = Some(gradient_norm);
         if gradient_norm <= policy.eta_tolerance {
             converged = true;
             break;
         }
-        let direction = damped_newton_direction(&gradient, &curvature)?;
-        match backtracking_line_search(objective, &eta, &direction)? {
-            Some(candidate) => eta = candidate,
-            None => break,
+
+        let direction = match damped_newton_direction(&gradient, &curvature) {
+            Ok(dir) => dir,
+            Err(err) => {
+                return Err(SubjectFailure {
+                    subject: subject.subject.clone(),
+                    stage: EvaluationStage::ConditionalModeSearch,
+                    error_kind: SubjectErrorKind::CurvatureSolveFailed,
+                    message: err.to_string(),
+                    partial_state: Some(SubjectPartialState {
+                        iteration: iterations,
+                        eta,
+                        gradient_norm: Some(gradient_norm),
+                    }),
+                });
+            }
+        };
+
+        match backtracking_line_search(objective, &eta, &direction) {
+            Ok(Some(candidate)) => eta = candidate,
+            Ok(None) => break,
+            Err(err) => {
+                return Err(SubjectFailure {
+                    subject: subject.subject.clone(),
+                    stage: EvaluationStage::ConditionalModeSearch,
+                    error_kind: SubjectErrorKind::LineSearchFailed,
+                    message: err.to_string(),
+                    partial_state: Some(SubjectPartialState {
+                        iteration: iterations,
+                        eta,
+                        gradient_norm: Some(gradient_norm),
+                    }),
+                });
+            }
         }
     }
-    let (conditional, gradient, hessian) = conditional_nll_gradient_hessian(model, subject, &eta)?;
+
+    let (conditional, gradient, hessian) =
+        match conditional_nll_gradient_hessian(model, subject, &eta) {
+            Ok(res) => res,
+            Err(err) => {
+                return Err(SubjectFailure {
+                    subject: subject.subject.clone(),
+                    stage: EvaluationStage::FinalHessian,
+                    error_kind: classify_subject_error(&err),
+                    message: err.to_string(),
+                    partial_state: Some(SubjectPartialState {
+                        iteration: iterations,
+                        eta,
+                        gradient_norm: last_gradient_norm,
+                    }),
+                });
+            }
+        };
+
     let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
-    let lower = cholesky(&hessian)?;
+    let lower = match cholesky(&hessian) {
+        Ok(l) => l,
+        Err(err) => {
+            return Err(SubjectFailure {
+                subject: subject.subject.clone(),
+                stage: EvaluationStage::LaplaceLogDeterminant,
+                error_kind: SubjectErrorKind::NonPositiveDefiniteHessian,
+                message: err.to_string(),
+                partial_state: Some(SubjectPartialState {
+                    iteration: iterations,
+                    eta,
+                    gradient_norm: Some(gradient_norm),
+                }),
+            });
+        }
+    };
+
     let logdet = logdet_from_cholesky(&lower);
     let laplace = conditional + 0.5 * logdet - 0.5 * q as f64 * (2.0 * PI).ln();
-    let predictions = simulate_subject(model, subject, &eta)?;
+    let predictions = match simulate_subject(model, subject, &eta) {
+        Ok(preds) => preds,
+        Err(err) => {
+            return Err(SubjectFailure {
+                subject: subject.subject.clone(),
+                stage: EvaluationStage::Predictions,
+                error_kind: SubjectErrorKind::PredictionFailed,
+                message: err.to_string(),
+                partial_state: Some(SubjectPartialState {
+                    iteration: iterations,
+                    eta,
+                    gradient_norm: Some(gradient_norm),
+                }),
+            });
+        }
+    };
+
     Ok(SubjectEvaluation {
         subject: subject.subject.clone(),
         eta,
@@ -1743,6 +1979,19 @@ pub fn evaluate_subject(
     })
 }
 
+pub fn evaluate_subject(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+) -> Result<SubjectEvaluation> {
+    evaluate_subject_detailed(model, subject, policy).map_err(|failure| {
+        MantraError::Numerical(format!(
+            "subject {} failed during {:?}: {} (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)",
+            failure.subject.0, failure.stage, failure.message
+        ))
+    })
+}
+
 pub fn evaluate_population(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -1750,44 +1999,151 @@ pub fn evaluate_population(
 ) -> Result<PopulationEvaluation> {
     let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
     ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
+    let total_subjects = ordered_subjects.len();
 
-    let evaluate_all = || -> Result<Vec<SubjectEvaluation>> {
+    if total_subjects == 0 {
+        if policy.capture_subject_failures {
+            return Ok(PopulationEvaluation {
+                objective_name: "LaplaceContinuous".into(),
+                status: PopulationStatus::Failed,
+                objective: None,
+                total_subjects: 0,
+                evaluated_subjects: 0,
+                failed_subjects: 0,
+                subjects: Vec::new(),
+                failures: Vec::new(),
+                population_failure: Some("population contains zero subjects".into()),
+            });
+        } else {
+            return Err(MantraError::Validation(
+                "population contains zero subjects".into(),
+            ));
+        }
+    }
+
+    if !policy.capture_subject_failures {
+        let evaluate_all = || -> Result<Vec<SubjectEvaluation>> {
+            ordered_subjects
+                .par_iter()
+                .map(|subject| evaluate_subject(model, subject, policy))
+                .collect()
+        };
+
+        let subjects = if let Some(threads) = policy.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                })?;
+            pool.install(evaluate_all)?
+        } else {
+            evaluate_all()?
+        };
+
+        let mut objective = 0.0;
+        let mut unconverged = 0;
+        for value in &subjects {
+            objective += value.laplace_nll;
+            if !value.converged {
+                unconverged += 1;
+            }
+        }
+        let status = if unconverged > 0 {
+            PopulationStatus::Unconverged
+        } else {
+            PopulationStatus::Converged
+        };
+
+        return Ok(PopulationEvaluation {
+            objective_name: "LaplaceContinuous".into(),
+            status,
+            objective: Some(objective),
+            total_subjects,
+            evaluated_subjects: subjects.len(),
+            failed_subjects: unconverged,
+            subjects,
+            failures: Vec::new(),
+            population_failure: None,
+        });
+    }
+
+    let evaluate_all = || -> Vec<std::result::Result<SubjectEvaluation, SubjectFailure>> {
         ordered_subjects
             .par_iter()
-            .map(|subject| {
-                evaluate_subject(model, subject, policy).map_err(|error| {
-                    MantraError::Numerical(format!("subject {} failed: {error}", subject.subject.0))
-                })
-            })
+            .map(|subject| evaluate_subject_detailed(model, subject, policy))
             .collect()
     };
 
-    let subjects = if let Some(threads) = policy.num_threads {
+    let results = if let Some(threads) = policy.num_threads {
         let pool = rayon::ThreadPoolBuilder::new()
             .num_threads(threads)
             .build()
             .map_err(|e| {
                 MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
             })?;
-        pool.install(evaluate_all)?
+        pool.install(evaluate_all)
     } else {
-        evaluate_all()?
+        evaluate_all()
     };
 
+    let mut subjects = Vec::new();
+    let mut failures = Vec::new();
     let mut objective = 0.0;
-    let mut failed = 0;
-    for value in &subjects {
-        objective += value.laplace_nll;
-        if !value.converged {
-            failed += 1;
+    let mut unconverged = 0;
+
+    for res in results {
+        match res {
+            Ok(eval) => {
+                objective += eval.laplace_nll;
+                if !eval.converged {
+                    unconverged += 1;
+                }
+                subjects.push(eval);
+            }
+            Err(failure) => {
+                failures.push(failure);
+            }
         }
     }
 
+    let evaluated_subjects = subjects.len();
+    let failed_subjects = unconverged + failures.len();
+
+    if evaluated_subjects == 0 {
+        return Ok(PopulationEvaluation {
+            objective_name: "LaplaceContinuous".into(),
+            status: PopulationStatus::Failed,
+            objective: None,
+            total_subjects,
+            evaluated_subjects: 0,
+            failed_subjects,
+            subjects,
+            failures,
+            population_failure: Some(format!(
+                "all {total_subjects} subjects in the population failed numerical evaluation"
+            )),
+        });
+    }
+
+    let status = if !failures.is_empty() {
+        PopulationStatus::PartialSuccess
+    } else if unconverged > 0 {
+        PopulationStatus::Unconverged
+    } else {
+        PopulationStatus::Converged
+    };
+
     Ok(PopulationEvaluation {
         objective_name: "LaplaceContinuous".into(),
-        objective,
+        status,
+        objective: Some(objective),
+        total_subjects,
+        evaluated_subjects,
+        failed_subjects,
         subjects,
-        failed_subjects: failed,
+        failures,
+        population_failure: None,
     })
 }
 
@@ -2190,7 +2546,7 @@ mod tests {
                 .unwrap();
         let backward =
             evaluate_population(&model(AdministrationRoute::IvBolus), &reversed, &policy).unwrap();
-        assert_eq!(forward.objective.to_bits(), backward.objective.to_bits());
+        assert_eq!(forward.objective, backward.objective);
         assert_eq!(forward.failed_subjects, backward.failed_subjects);
         assert_eq!(forward.subjects, backward.subjects);
         let ids: Vec<_> = backward
@@ -3000,5 +3356,158 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn evaluate_population_short_circuits_by_default_on_adversarial_subject() {
+        let mut plan = model(AdministrationRoute::ExtravascularFirstOrder);
+        plan.residual = ResidualError::LogNormal { sigma_log: 0.1 };
+
+        let records = vec![
+            record_for_subject(
+                "s1",
+                0,
+                0.0,
+                None,
+                EventKind::ExtravascularDose { amount: 100.0 },
+            ),
+            record_for_subject("s1", 1, 1.0, None, EventKind::Observation { value: 2.0 }),
+            record_for_subject(
+                "s2",
+                2,
+                0.0,
+                Some(1),
+                EventKind::ExtravascularDose { amount: 100.0 },
+            ),
+            record_for_subject("s2", 3, 0.0, Some(2), EventKind::Observation { value: 2.0 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let policy = RuntimePolicy::default(); // capture_subject_failures is false by default
+
+        let err = evaluate_population(&plan, &population, &policy).unwrap_err();
+        match err {
+            MantraError::Numerical(msg) => {
+                assert!(msg.contains("subject s2 failed"));
+                assert!(msg.contains("capture_subject_failures"));
+                assert!(msg.contains("--capture-failures"));
+                assert!(msg
+                    .contains("note: opting in does not fix the error, it accepts and reports it"));
+            }
+            other => panic!("expected MantraError::Numerical, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn evaluate_population_captures_subject_failures_when_opted_in() {
+        let mut plan = model(AdministrationRoute::ExtravascularFirstOrder);
+        plan.residual = ResidualError::LogNormal { sigma_log: 0.1 };
+
+        let records = vec![
+            // Subject 1: valid
+            record_for_subject(
+                "s1",
+                0,
+                0.0,
+                None,
+                EventKind::ExtravascularDose { amount: 100.0 },
+            ),
+            record_for_subject("s1", 1, 1.0, None, EventKind::Observation { value: 2.0 }),
+            // Subject 2: adversarial (observation at t=0 has oral prediction 0.0)
+            record_for_subject(
+                "s2",
+                2,
+                0.0,
+                Some(1),
+                EventKind::ExtravascularDose { amount: 100.0 },
+            ),
+            record_for_subject("s2", 3, 0.0, Some(2), EventKind::Observation { value: 2.0 }),
+            // Subject 3: valid
+            record_for_subject(
+                "s3",
+                4,
+                0.0,
+                None,
+                EventKind::ExtravascularDose { amount: 100.0 },
+            ),
+            record_for_subject("s3", 5, 1.0, None, EventKind::Observation { value: 2.5 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let policy = RuntimePolicy {
+            capture_subject_failures: true,
+            ..Default::default()
+        };
+
+        let eval = evaluate_population(&plan, &population, &policy).unwrap();
+        assert_eq!(eval.status, PopulationStatus::PartialSuccess);
+        assert!(eval.objective.is_some());
+        assert!(eval.objective_value().is_ok());
+        assert_eq!(eval.total_subjects, 3);
+        assert_eq!(eval.evaluated_subjects, 2);
+        assert_eq!(eval.failed_subjects, 1);
+        assert_eq!(eval.subjects.len(), 2);
+        assert_eq!(eval.failures.len(), 1);
+        assert_eq!(eval.failures[0].subject.0, "s2");
+        assert_eq!(
+            eval.failures[0].stage,
+            EvaluationStage::ConditionalModeSearch
+        );
+        assert_eq!(
+            eval.failures[0].error_kind,
+            SubjectErrorKind::PredictionFailed
+        );
+        assert!(eval.failures[0].message.contains("lognormal"));
+        assert!(eval.population_failure.is_none());
+        assert!(eval.is_success());
+        assert!(!eval.is_failed());
+    }
+
+    #[test]
+    fn evaluate_population_documents_total_failure_when_all_subjects_fail() {
+        let mut plan = model(AdministrationRoute::ExtravascularFirstOrder);
+        plan.residual = ResidualError::LogNormal { sigma_log: 0.1 };
+
+        let records = vec![
+            // Subject 1: adversarial
+            record_for_subject(
+                "s1",
+                0,
+                0.0,
+                Some(1),
+                EventKind::ExtravascularDose { amount: 100.0 },
+            ),
+            record_for_subject("s1", 1, 0.0, Some(2), EventKind::Observation { value: 2.0 }),
+            // Subject 2: adversarial
+            record_for_subject(
+                "s2",
+                2,
+                0.0,
+                Some(1),
+                EventKind::ExtravascularDose { amount: 100.0 },
+            ),
+            record_for_subject("s2", 3, 0.0, Some(2), EventKind::Observation { value: 2.0 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let policy = RuntimePolicy {
+            capture_subject_failures: true,
+            ..Default::default()
+        };
+
+        let eval = evaluate_population(&plan, &population, &policy).unwrap();
+        assert_eq!(eval.status, PopulationStatus::Failed);
+        assert!(eval.objective.is_none());
+        assert!(eval.objective_value().is_err());
+        assert_eq!(eval.total_subjects, 2);
+        assert_eq!(eval.evaluated_subjects, 0);
+        assert_eq!(eval.failed_subjects, 2);
+        assert!(eval.subjects.is_empty());
+        assert_eq!(eval.failures.len(), 2);
+        assert!(eval.population_failure.is_some());
+        assert!(eval
+            .population_failure
+            .as_ref()
+            .unwrap()
+            .contains("all 2 subjects in the population failed"));
+        assert!(!eval.is_success());
+        assert!(eval.is_failed());
     }
 }

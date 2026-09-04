@@ -4551,6 +4551,8 @@ pub struct RuntimePolicy {
     pub eta_optimizer: EtaOptimizerMode,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub num_threads: Option<usize>,
+    #[serde(default)]
+    pub capture_subject_failures: bool,
 }
 
 impl Default for RuntimePolicy {
@@ -4568,6 +4570,7 @@ impl Default for RuntimePolicy {
             eta_max_iterations: 200,
             eta_optimizer: EtaOptimizerMode::DampedNewton,
             num_threads: None,
+            capture_subject_failures: false,
         }
     }
 }

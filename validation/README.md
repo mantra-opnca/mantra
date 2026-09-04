@@ -18,6 +18,7 @@ scientific invariants.
 | [`diagnostics/`](diagnostics/) | Empirical Bayes shrinkage, exact CWRES linearization, decorrelated simulation NPDE, and Fisher-Rao geometry | Every commit |
 | [`simulation/`](simulation/) | Bitwise reproducible keyed ChaCha8 stochastic simulation and empirical moment recovery | Every commit |
 | [`geometry/`](geometry/) | Declared information spectra/rank, record contributions, weak-direction probes, chart pullbacks, SPD retractions | Every commit |
+| [`error-handling/`](error-handling/) | Opt-in per-subject failure capture, adversarial subject rejection, partial population recovery, and total-failure reporting | Every commit |
 | `interop/` | Package serialization, rebinding hashes, PharmPy certificates | Every commit/nightly |
 Regenerate the basic fixtures, reports, fit, and visual with `just validation`.
 

@@ -50,6 +50,10 @@ validation:
     cargo run -q --release -p mantra-engine --example diagnostics_independent_oracle_validation
     python3 validation/scripts/verify_diagnostics_oracle.py .
     python3 validation/scripts/plot_diagnostics.py .
+    cargo run -q --release -p mantra-cli -- evaluate-population validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/mixed_population.events.json --capture-failures --output validation/error-handling/reports/evaluation_partial_success.json
+    cargo run -q --release -p mantra-cli -- evaluate-population validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/all_adversarial_population.events.json --capture-failures --output validation/error-handling/reports/evaluation_total_failure.json
+    cargo run -q --release -p mantra-cli -- simulate validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/mixed_population.events.json --with-variability --capture-failures --output validation/error-handling/reports/simulation_partial_success.json
+    cargo run -q --release -p mantra-cli -- simulate validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/all_adversarial_population.events.json --with-variability --capture-failures --output validation/error-handling/reports/simulation_total_failure.json
 
 # Regenerates validation/solver-spike/assets/*.png from the checked-in JSON
 # only (issue #4's diffsol/pharmsol spike is a one-time decision record, not

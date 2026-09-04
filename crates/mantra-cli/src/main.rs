@@ -59,11 +59,15 @@ enum Command {
         #[arg(long)]
         threads: Option<usize>,
         #[arg(long)]
+        capture_failures: bool,
+        #[arg(long)]
         output: Option<PathBuf>,
     },
     EvaluatePopulation {
         model: PathBuf,
         events: PathBuf,
+        #[arg(long)]
+        capture_failures: bool,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -431,6 +435,7 @@ fn main() -> Result<()> {
             with_parameter_uncertainty,
             finite_difference_step,
             threads,
+            capture_failures,
             output,
         } => {
             let (package, population) = load(&source, &events)?;
@@ -444,11 +449,13 @@ fn main() -> Result<()> {
                         with_random_effects: !no_random_effects,
                         with_residual_noise: !no_residual_noise,
                         run_id: None,
+                        capture_failures,
                     },
                     finite_difference_step,
                 };
                 let policy = model::RuntimePolicy {
                     num_threads: threads,
+                    capture_subject_failures: capture_failures,
                     ..model::RuntimePolicy::default()
                 };
                 let report = fit::simulate_population_with_parameter_uncertainty(
@@ -467,9 +474,11 @@ fn main() -> Result<()> {
                     with_random_effects: !no_random_effects,
                     with_residual_noise: !no_residual_noise,
                     run_id: None,
+                    capture_failures,
                 };
                 let policy = model::RuntimePolicy {
                     num_threads: threads,
+                    capture_subject_failures: capture_failures,
                     ..model::RuntimePolicy::default()
                 };
                 let report = engine::simulate_population_stochastic(
@@ -495,13 +504,17 @@ fn main() -> Result<()> {
         Command::EvaluatePopulation {
             model: source,
             events,
+            capture_failures,
             output,
         } => {
             let (package, population) = load(&source, &events)?;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
-            let result =
-                engine::evaluate_population(&plan, &population, &model::RuntimePolicy::default())
-                    .map_err(anyhow::Error::msg)?;
+            let policy = model::RuntimePolicy {
+                capture_subject_failures: capture_failures,
+                ..model::RuntimePolicy::default()
+            };
+            let result = engine::evaluate_population(&plan, &population, &policy)
+                .map_err(anyhow::Error::msg)?;
             write_json(&result, output.as_deref())?;
         }
         Command::Diagnostics {

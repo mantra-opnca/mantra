@@ -576,7 +576,7 @@ fn probe_branch(
         .collect();
     let evaluated = (|| -> Result<(ExecutableModelPlan, f64, Vec<Prediction>)> {
         let updated = model_at_coordinates(model, &coordinates)?;
-        let objective = evaluate_population(&updated, population, policy)?.objective;
+        let objective = evaluate_population(&updated, population, policy)?.objective_value()?;
         let predictions = eta_zero_predictions(&updated, population)?;
         if predictions.len() != baseline_predictions.len()
             || predictions
@@ -765,7 +765,7 @@ pub fn analyze_geometry(
     }
     let baseline_coordinates = fixed_log_coordinates(&model);
     let baseline_predictions = eta_zero_predictions(&model, population)?;
-    let baseline_objective = evaluate_population(&model, population, policy)?.objective;
+    let baseline_objective = evaluate_population(&model, population, policy)?.objective_value()?;
     let mut weak_direction_probes = Vec::new();
     for index in &weak_indices {
         let eigenvalue = eigensystem.values[*index];

@@ -315,6 +315,7 @@ mod tests {
                 with_random_effects: true,
                 with_residual_noise: true,
                 run_id: None,
+                capture_failures: false,
             },
             finite_difference_step: 1e-4,
         }

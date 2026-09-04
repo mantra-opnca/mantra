@@ -19,6 +19,27 @@ fn default_true() -> bool {
     true
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SimulationErrorKind {
+    EtaSamplingFailed,
+    PredictionFailed,
+    ObservationNoiseFailed,
+    NumericalDivergence,
+    Other,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SimulationFailure {
+    pub replicate: usize,
+    pub subject: SubjectId,
+    pub error_kind: SimulationErrorKind,
+    pub message: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eta: Option<Vec<f64>>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SimulationConfig {
@@ -31,6 +52,8 @@ pub struct SimulationConfig {
     pub with_residual_noise: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run_id: Option<String>,
+    #[serde(default)]
+    pub capture_failures: bool,
 }
 
 impl Default for SimulationConfig {
@@ -41,6 +64,7 @@ impl Default for SimulationConfig {
             with_random_effects: true,
             with_residual_noise: true,
             run_id: None,
+            capture_failures: false,
         }
     }
 }
@@ -81,6 +105,10 @@ pub struct SimulationReport {
     pub model_hash: String,
     pub provenance: SimulationProvenance,
     pub records: Vec<SimulatedRecord>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failures: Vec<SimulationFailure>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub simulation_failure: Option<String>,
 }
 
 /// Samples $\eta \sim \mathcal{N}(0, \Omega)$ using the lower Cholesky factor $L$: $\eta = L z$.
@@ -264,34 +292,120 @@ pub fn simulate_population_stochastic_with_replicate_models(
         }
     }
 
-    let execute_simulation = || -> Result<Vec<Vec<SimulatedRecord>>> {
-        tasks
-            .par_iter()
-            .map(|(replicate, _subj_idx, subject)| {
-                simulate_subject_stochastic(model_for(*replicate), subject, *replicate, config)
-            })
-            .collect()
-    };
+    fn classify_simulation_error(err: &MantraError) -> SimulationErrorKind {
+        match err {
+            MantraError::Numerical(msg) => {
+                if msg.contains("residual error") || msg.contains("strictly positive prediction") {
+                    SimulationErrorKind::ObservationNoiseFailed
+                } else if msg.contains("diverg") || msg.contains("step size") || msg.contains("NaN")
+                {
+                    SimulationErrorKind::NumericalDivergence
+                } else if msg.contains("prediction") {
+                    SimulationErrorKind::PredictionFailed
+                } else if msg.contains("Cholesky") || msg.contains("positive definite") {
+                    SimulationErrorKind::EtaSamplingFailed
+                } else {
+                    SimulationErrorKind::Other
+                }
+            }
+            _ => SimulationErrorKind::Other,
+        }
+    }
 
-    let results = if let Some(threads) = policy.num_threads {
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(threads)
-            .build()
-            .map_err(|e| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-            })?;
-        pool.install(execute_simulation)?
+    let (all_records, failures, simulation_failure) = if policy.capture_subject_failures
+        || config.capture_failures
+    {
+        let execute_simulation =
+            || -> Vec<std::result::Result<Vec<SimulatedRecord>, SimulationFailure>> {
+                tasks
+                    .par_iter()
+                    .map(|(replicate, _subj_idx, subject)| {
+                        simulate_subject_stochastic(
+                            model_for(*replicate),
+                            subject,
+                            *replicate,
+                            config,
+                        )
+                        .map_err(|err| SimulationFailure {
+                            replicate: *replicate,
+                            subject: subject.subject.clone(),
+                            error_kind: classify_simulation_error(&err),
+                            message: err.to_string(),
+                            eta: None,
+                        })
+                    })
+                    .collect()
+            };
+
+        let results = if let Some(threads) = policy.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                })?;
+            pool.install(execute_simulation)
+        } else {
+            execute_simulation()
+        };
+
+        let mut records = Vec::new();
+        let mut failures = Vec::new();
+        for res in results {
+            match res {
+                Ok(rec) => records.extend(rec),
+                Err(fail) => failures.push(fail),
+            }
+        }
+        let sim_fail = if records.is_empty() && !failures.is_empty() {
+            Some(format!("all {} simulation tasks failed", tasks.len()))
+        } else {
+            None
+        };
+        (records, failures, sim_fail)
     } else {
-        execute_simulation()?
+        let execute_simulation = || -> Result<Vec<Vec<SimulatedRecord>>> {
+            tasks
+                    .par_iter()
+                    .map(|(replicate, _subj_idx, subject)| {
+                        simulate_subject_stochastic(
+                            model_for(*replicate),
+                            subject,
+                            *replicate,
+                            config,
+                        )
+                        .map_err(|err| {
+                            MantraError::Numerical(format!(
+                                "replicate {} subject {} failed simulation: {} (hint: pass --capture-failures or set capture_failures/capture_subject_failures to true to accept this failure and record it in the report)",
+                                replicate, subject.subject.0, err
+                            ))
+                        })
+                    })
+                    .collect()
+        };
+
+        let results = if let Some(threads) = policy.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                })?;
+            pool.install(execute_simulation)?
+        } else {
+            execute_simulation()?
+        };
+
+        let mut records = Vec::with_capacity(results.iter().map(|r| r.len()).sum());
+        for record_group in results {
+            records.extend(record_group);
+        }
+        (records, Vec::new(), None)
     };
 
     let threads = policy
         .num_threads
         .unwrap_or_else(rayon::current_num_threads);
-    let mut all_records = Vec::with_capacity(results.iter().map(|r| r.len()).sum());
-    for record_group in results {
-        all_records.extend(record_group);
-    }
 
     Ok(SimulationReport {
         schema_version: SIMULATION_REPORT_SCHEMA.into(),
@@ -308,6 +422,8 @@ pub fn simulate_population_stochastic_with_replicate_models(
             threads,
         },
         records: all_records,
+        failures,
+        simulation_failure,
     })
 }
 
@@ -493,6 +609,7 @@ mod tests {
             with_random_effects: true,
             with_residual_noise: true,
             run_id: None,
+            capture_failures: false,
         };
         let policy = RuntimePolicy::default();
 
@@ -535,6 +652,7 @@ mod tests {
             with_random_effects: true,
             with_residual_noise: true,
             run_id: None,
+            capture_failures: false,
         };
 
         let policy_1 = RuntimePolicy {
@@ -564,6 +682,7 @@ mod tests {
             with_random_effects: true,
             with_residual_noise: true,
             run_id: None,
+            capture_failures: false,
         };
         let policy = RuntimePolicy::default();
 
@@ -603,6 +722,7 @@ mod tests {
             with_random_effects: false,
             with_residual_noise: false,
             run_id: None,
+            capture_failures: false,
         };
         let policy = RuntimePolicy::default();
 
@@ -664,6 +784,7 @@ mod tests {
             with_random_effects: true,
             with_residual_noise: true,
             run_id: None,
+            capture_failures: false,
         };
         let policy = RuntimePolicy::default();
 
@@ -676,5 +797,197 @@ mod tests {
         )
         .unwrap_err();
         assert!(matches!(error, MantraError::Validation(_)));
+    }
+
+    fn test_oral_lognormal_model() -> ExecutableModelPlan {
+        let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json");
+        let package = mantra_model::load_model_package(bytes).unwrap().package;
+        let mut plan = package.compile().unwrap();
+        plan.residual = mantra_model::ResidualError::LogNormal { sigma_log: 0.1 };
+        plan
+    }
+
+    #[test]
+    fn simulate_population_stochastic_short_circuits_by_default_on_failure() {
+        let plan = test_oral_lognormal_model();
+        let records = vec![
+            EventRecord {
+                subject: SubjectId("s1".into()),
+                time: 0.0,
+                order: None,
+                source_row: 0,
+                event: EventKind::ExtravascularDose { amount: 100.0 },
+            },
+            EventRecord {
+                subject: SubjectId("s1".into()),
+                time: 1.0,
+                order: None,
+                source_row: 1,
+                event: EventKind::Observation { value: 2.0 },
+            },
+            EventRecord {
+                subject: SubjectId("s2".into()),
+                time: 0.0,
+                order: Some(1),
+                source_row: 2,
+                event: EventKind::ExtravascularDose { amount: 100.0 },
+            },
+            EventRecord {
+                subject: SubjectId("s2".into()),
+                time: 0.0,
+                order: Some(2),
+                source_row: 3,
+                event: EventKind::Observation { value: 2.0 },
+            },
+        ];
+        let pop = compile_events(&records).unwrap();
+        let config = SimulationConfig {
+            seed: 42,
+            replicates: 1,
+            with_random_effects: true,
+            with_residual_noise: true,
+            run_id: None,
+            capture_failures: false,
+        };
+        let policy = RuntimePolicy::default();
+
+        let err =
+            simulate_population_stochastic(&plan, &pop, &config, &policy, "hash").unwrap_err();
+        match err {
+            MantraError::Numerical(msg) => {
+                assert!(msg.contains("replicate 0 subject s2 failed simulation"));
+                assert!(msg.contains("pass --capture-failures"));
+            }
+            other => panic!("expected MantraError::Numerical, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn simulate_population_stochastic_captures_failures_when_opted_in() {
+        let plan = test_oral_lognormal_model();
+        let records = vec![
+            // Subject 1: valid
+            EventRecord {
+                subject: SubjectId("s1".into()),
+                time: 0.0,
+                order: None,
+                source_row: 0,
+                event: EventKind::ExtravascularDose { amount: 100.0 },
+            },
+            EventRecord {
+                subject: SubjectId("s1".into()),
+                time: 1.0,
+                order: None,
+                source_row: 1,
+                event: EventKind::Observation { value: 2.0 },
+            },
+            // Subject 2: adversarial (oral prediction is 0.0 at t=0, failing lognormal noise)
+            EventRecord {
+                subject: SubjectId("s2".into()),
+                time: 0.0,
+                order: Some(1),
+                source_row: 2,
+                event: EventKind::ExtravascularDose { amount: 100.0 },
+            },
+            EventRecord {
+                subject: SubjectId("s2".into()),
+                time: 0.0,
+                order: Some(2),
+                source_row: 3,
+                event: EventKind::Observation { value: 2.0 },
+            },
+            // Subject 3: valid
+            EventRecord {
+                subject: SubjectId("s3".into()),
+                time: 0.0,
+                order: None,
+                source_row: 4,
+                event: EventKind::ExtravascularDose { amount: 100.0 },
+            },
+            EventRecord {
+                subject: SubjectId("s3".into()),
+                time: 1.0,
+                order: None,
+                source_row: 5,
+                event: EventKind::Observation { value: 2.5 },
+            },
+        ];
+        let pop = compile_events(&records).unwrap();
+        let config = SimulationConfig {
+            seed: 42,
+            replicates: 1,
+            with_random_effects: true,
+            with_residual_noise: true,
+            run_id: None,
+            capture_failures: true,
+        };
+        let policy = RuntimePolicy::default();
+
+        let report = simulate_population_stochastic(&plan, &pop, &config, &policy, "hash").unwrap();
+        assert_eq!(report.failures.len(), 1);
+        assert_eq!(report.failures[0].replicate, 0);
+        assert_eq!(report.failures[0].subject.0, "s2");
+        assert_eq!(
+            report.failures[0].error_kind,
+            SimulationErrorKind::ObservationNoiseFailed
+        );
+        assert!(report.simulation_failure.is_none());
+        assert!(!report.records.is_empty());
+        assert!(report.records.iter().all(|r| r.subject.0 != "s2"));
+    }
+
+    #[test]
+    fn simulate_population_stochastic_reports_failure_when_all_fail() {
+        let plan = test_oral_lognormal_model();
+        let records = vec![
+            EventRecord {
+                subject: SubjectId("s1".into()),
+                time: 0.0,
+                order: Some(1),
+                source_row: 0,
+                event: EventKind::ExtravascularDose { amount: 100.0 },
+            },
+            EventRecord {
+                subject: SubjectId("s1".into()),
+                time: 0.0,
+                order: Some(2),
+                source_row: 1,
+                event: EventKind::Observation { value: 2.0 },
+            },
+            EventRecord {
+                subject: SubjectId("s2".into()),
+                time: 0.0,
+                order: Some(1),
+                source_row: 2,
+                event: EventKind::ExtravascularDose { amount: 100.0 },
+            },
+            EventRecord {
+                subject: SubjectId("s2".into()),
+                time: 0.0,
+                order: Some(2),
+                source_row: 3,
+                event: EventKind::Observation { value: 2.0 },
+            },
+        ];
+        let pop = compile_events(&records).unwrap();
+        let config = SimulationConfig {
+            seed: 42,
+            replicates: 1,
+            with_random_effects: true,
+            with_residual_noise: true,
+            run_id: None,
+            capture_failures: true,
+        };
+        let policy = RuntimePolicy::default();
+
+        let report = simulate_population_stochastic(&plan, &pop, &config, &policy, "hash").unwrap();
+        assert!(report.records.is_empty());
+        assert_eq!(report.failures.len(), 2);
+        assert!(report.simulation_failure.is_some());
+        assert!(report
+            .simulation_failure
+            .as_ref()
+            .unwrap()
+            .contains("all 2 simulation tasks failed"));
     }
 }

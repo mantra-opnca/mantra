@@ -301,6 +301,7 @@ fn compute_subject_npde(
         with_random_effects: true,
         with_residual_noise: true,
         run_id: Some("npde".into()),
+        capture_failures: false,
     };
 
     // 1. Simulate K replicates for this subject
@@ -409,12 +410,38 @@ pub fn compute_population_diagnostics(
     let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
     ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
 
+    if evaluation.is_failed() {
+        return Err(MantraError::Validation(format!(
+            "cannot compute population diagnostics on a failed population evaluation: {}",
+            evaluation
+                .population_failure
+                .as_deref()
+                .unwrap_or("unknown failure")
+        )));
+    }
+    if !evaluation.failures.is_empty() {
+        let failed_ids = evaluation
+            .failures
+            .iter()
+            .map(|f| f.subject.0.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Err(MantraError::Validation(format!(
+            "cannot compute population diagnostics when individual subject evaluations failed ({failed_ids}); filter the population or address subject errors before computing diagnostics"
+        )));
+    }
+
     if ordered_subjects.len() != evaluation.subjects.len() {
         return Err(MantraError::Validation(format!(
             "population subject count ({}) does not match evaluation subject count ({})",
             ordered_subjects.len(),
             evaluation.subjects.len()
         )));
+    }
+
+    let mut eval_map = std::collections::BTreeMap::new();
+    for subj_eval in &evaluation.subjects {
+        eval_map.insert(&subj_eval.subject, subj_eval);
     }
 
     let zero_eta = vec![0.0; q];
@@ -427,7 +454,13 @@ pub fn compute_population_diagnostics(
 
     let base_seed = config.npde_seed.unwrap_or(20260901);
 
-    for (subject_events, subject_eval) in ordered_subjects.iter().zip(&evaluation.subjects) {
+    for subject_events in &ordered_subjects {
+        let subject_eval = eval_map.get(&subject_events.subject).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "evaluation missing for subject {}",
+                subject_events.subject.0
+            ))
+        })?;
         let eta_hat = &subject_eval.eta;
         subject_etas.push(eta_hat.clone());
 
