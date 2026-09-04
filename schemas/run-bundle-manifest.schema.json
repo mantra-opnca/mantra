@@ -1,0 +1,236 @@
+{
+  "$defs": {
+    "BundleArtifactEntry": {
+      "additionalProperties": false,
+      "description": "Named result artifact entry in the run bundle.",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "path",
+        "kind",
+        "sha256",
+        "size_bytes"
+      ],
+      "type": "object"
+    },
+    "BundleEnvironment": {
+      "additionalProperties": false,
+      "description": "Execution environment capturing OS, hardware architecture, toolchain, and CLI arguments.",
+      "properties": {
+        "arch": {
+          "type": "string"
+        },
+        "cli_args": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "git_commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "os": {
+          "type": "string"
+        },
+        "rustc_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "os",
+        "arch",
+        "rustc_version",
+        "cli_args"
+      ],
+      "type": "object"
+    },
+    "BundleEventsEntry": {
+      "additionalProperties": false,
+      "description": "Canonical event dataset reference in the run bundle.",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "record_count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject_count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "size_bytes",
+        "record_count",
+        "subject_count"
+      ],
+      "type": "object"
+    },
+    "BundleFileEntry": {
+      "additionalProperties": false,
+      "description": "General file entry in the run bundle.",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "size_bytes"
+      ],
+      "type": "object"
+    },
+    "BundleModelEntry": {
+      "additionalProperties": false,
+      "description": "Model package reference in the run bundle.",
+      "properties": {
+        "model_id": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "semantic_hash": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "model_id",
+        "semantic_hash",
+        "sha256",
+        "size_bytes"
+      ],
+      "type": "object"
+    },
+    "RunBundleStatus": {
+      "description": "Overall execution and convergence status of a run bundle.",
+      "enum": [
+        "success",
+        "partial",
+        "failed"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.run-bundle/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Root manifest for a MANTRA run bundle.",
+  "properties": {
+    "artifacts": {
+      "items": {
+        "$ref": "#/$defs/BundleArtifactEntry"
+      },
+      "type": "array"
+    },
+    "bundle_id": {
+      "type": "string"
+    },
+    "command": {
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "engine_version": {
+      "type": "string"
+    },
+    "environment": {
+      "$ref": "#/$defs/BundleEnvironment"
+    },
+    "events": {
+      "$ref": "#/$defs/BundleEventsEntry"
+    },
+    "failures_count": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "model": {
+      "$ref": "#/$defs/BundleModelEntry"
+    },
+    "runtime_policy": {
+      "$ref": "#/$defs/BundleFileEntry"
+    },
+    "schema_version": {
+      "const": "mantra.run-bundle/v1alpha1"
+    },
+    "status": {
+      "$ref": "#/$defs/RunBundleStatus"
+    },
+    "warnings_count": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "bundle_id",
+    "created_at",
+    "engine_version",
+    "command",
+    "status",
+    "environment",
+    "model",
+    "events",
+    "runtime_policy",
+    "artifacts",
+    "warnings_count",
+    "failures_count"
+  ],
+  "title": "MANTRA run bundle manifest and artifact inventory",
+  "type": "object"
+}

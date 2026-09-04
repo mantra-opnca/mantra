@@ -1,0 +1,75 @@
+{
+  "schema_version": "mantra.run-bundle/v1alpha1",
+  "bundle_id": "run-20260904175549",
+  "created_at": "2026-09-04T17:55:49Z",
+  "engine_version": "0.1.0",
+  "command": "fit",
+  "status": "partial",
+  "environment": {
+    "os": "macos",
+    "arch": "aarch64",
+    "rustc_version": "rustc 1.98.0",
+    "cli_args": [
+      "target/release/mantra",
+      "fit",
+      "validation/basic/fixtures/simple_initial.model.json",
+      "validation/basic/fixtures/simple_population.events.json",
+      "--max-iterations",
+      "30",
+      "--overwrite",
+      "--bundle",
+      "validation/run-bundle/golden_bundle"
+    ]
+  },
+  "model": {
+    "path": "model/package.json",
+    "model_id": "simple-population-initial",
+    "semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
+    "sha256": "d3cd073ac3cfe9bb09db79d64c73b76ef2f7d856dffab40de0dcce38095c6ac5",
+    "size_bytes": 3536
+  },
+  "events": {
+    "path": "events.json",
+    "sha256": "c118be96981578b70a3d7a0625441c690c53d4655dc8cdf5343eecef15f4b556",
+    "size_bytes": 11826,
+    "record_count": 72,
+    "subject_count": 8
+  },
+  "runtime_policy": {
+    "path": "runtime-policy.json",
+    "sha256": "e08e75e30ed620865289748c1b68bd9d7ebc540f54cbfca9297057ace47e7154",
+    "size_bytes": 157
+  },
+  "artifacts": [
+    {
+      "name": "estimates",
+      "path": "estimates.json",
+      "kind": "fit_estimates",
+      "sha256": "6de2f493b64931077ec3b9d69019dc22306f7b65e42c4e78f6fa8f3537b044bd",
+      "size_bytes": 85634
+    },
+    {
+      "name": "configuration",
+      "path": "configuration.json",
+      "kind": "fit_configuration",
+      "sha256": "153bff3c98993e4681949242c19769b481810d878eebc81c645a3eebf1065c99",
+      "size_bytes": 175
+    },
+    {
+      "name": "subject-results",
+      "path": "subject-results.json",
+      "kind": "population_evaluation",
+      "sha256": "cc8cd313e22aeda50a608f411e2d4d50ca4b51aec385f896c579238d14f7cb3e",
+      "size_bytes": 21731
+    },
+    {
+      "name": "diagnostics",
+      "path": "diagnostics.json",
+      "kind": "population_diagnostics",
+      "sha256": "2f44e082f090f93310200a4612a593f38723fb6014ead2e868608cdf5427b3d9",
+      "size_bytes": 42570
+    }
+  ],
+  "warnings_count": 0,
+  "failures_count": 0
+}

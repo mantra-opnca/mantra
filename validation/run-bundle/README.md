@@ -1,0 +1,82 @@
+# Portable Result Artifacts & Atomic Run Bundle Validation
+
+Validation evidence for MANTRA's atomic run bundles, provenance manifests (`mantra.run-bundle/v1alpha1`), and cryptographic artifact verification (Roadmap G0 exit criterion 5 and Issue #6).
+
+## Scientific Invariants & Principles
+
+1. **Self-Contained Portability:**
+   - As required by section 12.3 of the MANTRA scientific specification and G0 exit criterion 5, a completed execution must produce an atomic, schema-validated run bundle containing the model, dataset, runtime policy, fit configuration, parameter estimates, individual predictions, subject statuses, diagnostics, and execution environment.
+   - Independent researchers can reconstruct, verify, and inspect the run without access to the originating machine, transient logs, or proprietary database infrastructure.
+
+2. **Cryptographic Provenance and Integrity:**
+   - The bundle root contains a canonical `manifest.json` adhering to the Draft 2020-12 schema [`schemas/run-bundle-manifest.schema.json`](../../schemas/run-bundle-manifest.schema.json) (`mantra.run-bundle/v1alpha1`).
+   - Every file within the bundle is tracked with its relative path, exact byte length, and SHA-256 cryptographic digest.
+   - The model package is cross-checked against both its file digest and its RFC 8785 canonical scientific hash (`semantic_hash`).
+   - The event dataset is cross-checked against its file digest, record count, and unique subject count.
+   - Any modification (even a single byte), missing file, or untracked rogue file causes `mantra verify-bundle` to immediately reject the bundle with an explicit diagnostic report.
+
+3. **Atomic Staging & Commit Guarantee:**
+   - Bundle writes occur in an isolated staging directory (`<target>.staging.<pid>.<nanos>`) adjacent to the target destination.
+   - All files and the manifest are synchronized to physical disk (`fsync`) within the staging directory.
+   - Only after all artifacts are verified and written is the staging directory transferred to the target path via an atomic filesystem rename (`std::fs::rename`).
+   - If an error, interruption, or crash occurs at any point prior to final commit, the staging directory is automatically cleaned up and removed. The destination path is never left in a partial, inconsistent, or corrupted state.
+
+4. **Interrupted-Write Tests:**
+   - Unit tests (`mantra-interop::bundle::tests::interrupted_write_cleans_up_staging_and_leaves_no_target_dir`) simulate write failures midway through bundle creation, proving that no corrupted bundle is created and all staging directories are reclaimed.
+
+---
+
+## Directory Layout & File Roles
+
+The canonical run bundle structure produced by `mantra fit ... --bundle <DIR>`:
+
+```text
+<bundle_dir>/
+├── manifest.json            # Root provenance manifest with cryptographic SHA-256 inventory
+├── model/
+│   └── package.json         # Executable model package (mantra.model-package/v1alpha2)
+├── events.json              # Canonical event dataset (mantra.events/v1alpha2)
+├── runtime-policy.json      # Complete runtime policy (threads, failure capture)
+├── configuration.json       # Optimizer configuration (tolerances, step sizes, iterations)
+├── estimates.json           # Population parameter estimates, uncertainties, and convergence
+├── subject-results.json     # Per-subject conditional modes, objective values, and evaluations
+└── diagnostics.json         # Empirical Bayes estimates, shrinkage, CWRES, and NPDE (if computed)
+```
+
+---
+
+## Golden Run Bundle Evidence
+
+A reference golden run bundle is preserved under [`golden_bundle/`](golden_bundle/):
+
+| File Path | Artifact Kind | Content Description |
+|---|---|---|
+| [`golden_bundle/manifest.json`](golden_bundle/manifest.json) | `mantra.run-bundle/v1alpha1` | Root manifest documenting bundle ID, timestamp, toolchain, environment, and SHA-256 inventory. |
+| [`golden_bundle/model/package.json`](golden_bundle/model/package.json) | `model_package` | `simple-population-initial` model package (`mantra.model-package/v1alpha2`). |
+| [`golden_bundle/events.json`](golden_bundle/events.json) | `canonical_events` | 72 records across 8 subjects (`mantra.events/v1alpha2`). |
+| [`golden_bundle/runtime-policy.json`](golden_bundle/runtime-policy.json) | `runtime_policy` | Default execution policy. |
+| [`golden_bundle/configuration.json`](golden_bundle/configuration.json) | `fit_configuration` | FitConfig parameters (30 iterations, gradient tolerance 1e-5, ridge 1e-6). |
+| [`golden_bundle/estimates.json`](golden_bundle/estimates.json) | `fit_estimates` | Converged natural-gradient parameter estimates and observed-information covariance. |
+| [`golden_bundle/subject-results.json`](golden_bundle/subject-results.json) | `population_evaluation` | Per-subject evaluations and individual prediction contributions. |
+| [`golden_bundle/diagnostics.json`](golden_bundle/diagnostics.json) | `population_diagnostics` | EBEs, eta shrinkage, epsilon shrinkage, and residual diagnostic records. |
+
+---
+
+## Verification Commands
+
+To verify the integrity of the golden run bundle:
+
+```sh
+cargo run -p mantra-cli -- verify-bundle validation/run-bundle/golden_bundle
+```
+
+Expected output:
+
+```json
+{
+  "valid": true,
+  "bundle_id": "run-20260904173928",
+  "verified_files": 7,
+  "errors": []
+}
+```

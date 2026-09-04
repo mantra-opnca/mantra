@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
-use mantra_api::{data, engine, fit, geometry, information, model};
+use mantra_api::{bundle, data, engine, fit, geometry, information, model};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -102,6 +102,15 @@ enum Command {
         events: PathBuf,
         #[arg(long, default_value_t = 30)]
         max_iterations: usize,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
+    VerifyBundle {
+        bundle_dir: PathBuf,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -252,6 +261,13 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             contract_schema::<engine::PopulationDiagnostics>(
                 engine::DIAGNOSTICS_REPORT_SCHEMA,
                 "MANTRA empirical Bayes estimates, shrinkage, and residual diagnostics report",
+            )?,
+        ),
+        (
+            "run-bundle-manifest.schema.json",
+            contract_schema::<bundle::RunBundleManifest>(
+                bundle::RUN_BUNDLE_SCHEMA,
+                "MANTRA run bundle manifest and artifact inventory",
             )?,
         ),
     ])
@@ -590,6 +606,8 @@ fn main() -> Result<()> {
             events,
             max_iterations,
             output,
+            bundle,
+            overwrite,
         } => {
             let (package, population) = load(&source, &events)?;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
@@ -604,7 +622,110 @@ fn main() -> Result<()> {
                 &config,
             )
             .map_err(anyhow::Error::msg)?;
-            write_json(&result, output.as_deref())?;
+
+            if let Some(ref bundle_dir) = bundle {
+                let model_bytes = fs::read(&source)
+                    .with_context(|| format!("read model package from {}", source.display()))?;
+                let events_bytes = fs::read(&events)
+                    .with_context(|| format!("read events from {}", events.display()))?;
+                let policy_bytes = serde_json::to_vec_pretty(&model::RuntimePolicy::default())
+                    .context("serialize default runtime policy")?;
+                let estimates_bytes =
+                    serde_json::to_vec_pretty(&result).context("serialize estimates")?;
+                let config_bytes =
+                    serde_json::to_vec_pretty(&config).context("serialize configuration")?;
+                let subject_results_bytes =
+                    serde_json::to_vec_pretty(&result.population_evaluation)
+                        .context("serialize subject results")?;
+
+                let status = if result.converged {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+
+                let env = bundle::BundleEnvironment::capture(std::env::args().collect());
+                let bundle_id = format!(
+                    "run-{}",
+                    bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                        .replace(['-', ':', 'T', 'Z'], "")
+                );
+
+                let mut builder = bundle::RunBundleBuilder::new(
+                    bundle_id,
+                    "fit",
+                    status,
+                    env,
+                    model_bytes,
+                    events_bytes,
+                    policy_bytes,
+                )
+                .with_artifact(
+                    "estimates",
+                    "estimates.json",
+                    "fit_estimates",
+                    estimates_bytes,
+                )
+                .with_artifact(
+                    "configuration",
+                    "configuration.json",
+                    "fit_configuration",
+                    config_bytes,
+                )
+                .with_artifact(
+                    "subject-results",
+                    "subject-results.json",
+                    "population_evaluation",
+                    subject_results_bytes,
+                )
+                .with_counts(
+                    result.population_evaluation.failures.len(),
+                    result.population_evaluation.failures.len(),
+                );
+
+                if let Some(ref diag) = result.diagnostics {
+                    let diag_bytes =
+                        serde_json::to_vec_pretty(diag).context("serialize diagnostics")?;
+                    builder = builder.with_artifact(
+                        "diagnostics",
+                        "diagnostics.json",
+                        "population_diagnostics",
+                        diag_bytes,
+                    );
+                }
+
+                if !result.population_evaluation.failures.is_empty() {
+                    let failures_bytes =
+                        serde_json::to_vec_pretty(&result.population_evaluation.failures)
+                            .context("serialize failures")?;
+                    builder = builder.with_artifact(
+                        "failures",
+                        "failures.json",
+                        "subject_failures",
+                        failures_bytes,
+                    );
+                }
+
+                let manifest = builder
+                    .write_atomically(bundle_dir, overwrite)
+                    .map_err(anyhow::Error::msg)?;
+
+                if output.is_none() {
+                    println!("{}", serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+
+            if output.is_some() || bundle.is_none() {
+                write_json(&result, output.as_deref())?;
+            }
+        }
+        Command::VerifyBundle { bundle_dir, output } => {
+            let report = bundle::verify_run_bundle(&bundle_dir).map_err(anyhow::Error::msg)?;
+            let valid = report.valid;
+            write_json(&report, output.as_deref())?;
+            if !valid {
+                std::process::exit(1);
+            }
         }
         Command::Schema { output_dir, check } => write_or_check_schemas(&output_dir, check)?,
     }
@@ -767,6 +888,55 @@ mod tests {
                 "shrinkage_definition": "standard",
                 "geometry_metric": "info_distance"
             }
+        });
+        assert!(validator.is_valid(&valid));
+        let mut unknown = valid.clone();
+        unknown["unexpected"] = json!(true);
+        assert!(!validator.is_valid(&unknown));
+    }
+
+    #[test]
+    fn run_bundle_manifest_schema_rejects_missing_and_unknown_fields() {
+        let schema = schema("run-bundle-manifest.schema.json");
+        let validator = jsonschema::draft202012::new(&schema).unwrap();
+        assert!(!validator.is_valid(&json!({
+            "schema_version": bundle::RUN_BUNDLE_SCHEMA
+        })));
+        let valid = json!({
+            "schema_version": bundle::RUN_BUNDLE_SCHEMA,
+            "bundle_id": "test_run",
+            "created_at": "2026-09-04T12:00:00Z",
+            "engine_version": "0.1.0",
+            "command": "fit",
+            "status": "success",
+            "environment": {
+                "os": "macos",
+                "arch": "aarch64",
+                "rustc_version": "rustc 1.98.0",
+                "cli_args": ["mantra", "fit"]
+            },
+            "model": {
+                "path": "model/package.json",
+                "model_id": "test_model",
+                "semantic_hash": "abcd1234",
+                "sha256": "5678efgh",
+                "size_bytes": 100
+            },
+            "events": {
+                "path": "events.json",
+                "sha256": "ijkl9012",
+                "size_bytes": 200,
+                "record_count": 10,
+                "subject_count": 2
+            },
+            "runtime_policy": {
+                "path": "runtime-policy.json",
+                "sha256": "mnop3456",
+                "size_bytes": 50
+            },
+            "artifacts": [],
+            "warnings_count": 0,
+            "failures_count": 0
         });
         assert!(validator.is_valid(&valid));
         let mut unknown = valid.clone();

@@ -4,6 +4,7 @@ pub use mantra_fit as fit;
 pub use mantra_geometry as geometry;
 pub use mantra_information as information;
 pub use mantra_interop as interop;
+pub use mantra_interop::bundle;
 pub use mantra_manifolds as manifolds;
 pub use mantra_model as model;
 pub use mantra_types as types;

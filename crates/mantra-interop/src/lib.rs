@@ -1,3 +1,7 @@
+pub mod bundle;
+
+pub use bundle::*;
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

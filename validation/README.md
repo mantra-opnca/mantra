@@ -19,6 +19,7 @@ scientific invariants.
 | [`simulation/`](simulation/) | Bitwise reproducible keyed ChaCha8 stochastic simulation and empirical moment recovery | Every commit |
 | [`geometry/`](geometry/) | Declared information spectra/rank, record contributions, weak-direction probes, chart pullbacks, SPD retractions | Every commit |
 | [`error-handling/`](error-handling/) | Opt-in per-subject failure capture, adversarial subject rejection, partial population recovery, and total-failure reporting | Every commit |
+| [`run-bundle/`](run-bundle/) | Portable result artifacts, atomic staging/commit guarantees, and cryptographic SHA-256 verification | Every commit |
 | `interop/` | Package serialization, rebinding hashes, PharmPy certificates | Every commit/nightly |
 Regenerate the basic fixtures, reports, fit, and visual with `just validation`.
 
