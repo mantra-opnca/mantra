@@ -836,12 +836,42 @@
       ]
     },
     "ParameterDomain": {
-      "enum": [
-        "real",
-        "nonnegative",
-        "positive"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "real",
+            "nonnegative",
+            "positive"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "bounded": {
+              "properties": {
+                "lower": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "upper": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "lower",
+                "upper"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "bounded"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "ParameterRole": {
       "enum": [

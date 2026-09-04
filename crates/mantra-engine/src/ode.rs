@@ -121,8 +121,8 @@ pub(crate) fn seed_fixed_and_random(
                 .iter()
                 .position(|id| *id == parameter.id)
             {
-                // Coordinate is log(parameter): d(parameter)/d(log parameter) = parameter.
-                derivatives[index] = parameter.value;
+                let (d1, _, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
+                derivatives[index] = d1;
             }
             (
                 parameter.id.clone(),
@@ -891,9 +891,9 @@ pub(crate) fn seed_joint_second_order(
                 .iter()
                 .position(|id| *id == parameter.id)
             {
-                // Coordinate is log(parameter): d/d(theta) = d²/d(theta)² = parameter.
-                gradient[index] = parameter.value;
-                hessian[index][index] = parameter.value;
+                let (d1, d2, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
+                gradient[index] = d1;
+                hessian[index][index] = d2;
             }
             (
                 parameter.id.clone(),
@@ -1461,10 +1461,11 @@ pub(crate) fn seed_joint_higher_order(
                 .iter()
                 .position(|id| *id == parameter.id)
             {
-                dual.d1[index] = parameter.value;
-                dual.d2[index][index] = parameter.value;
-                dual.d3[index][index][index] = parameter.value;
-                dual.d4[index][index][index][index] = parameter.value;
+                let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
+                dual.d1[index] = d1;
+                dual.d2[index][index] = d2;
+                dual.d3[index][index][index] = d3;
+                dual.d4[index][index][index][index] = d4;
             }
             (parameter.id.clone(), dual)
         })

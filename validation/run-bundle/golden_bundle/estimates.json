@@ -357,11 +357,11 @@
       "parameter": "CL",
       "estimate": 4.073712923542295,
       "standard_error": 0.17076778779946897,
-      "relative_standard_error_percent": 4.19194457254435,
+      "relative_standard_error_percent": 4.191944572544349,
       "provenance": {
         "information_kind": "population observed Hessian",
         "objective": "LaplaceContinuous",
-        "source_chart": "log-positive fixed-effect coordinates",
+        "source_chart": "parameter domain chart coordinates",
         "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
         "approximation": "dense fixed-effect block; exact curvature via the implicit function theorem (issue #27)",
         "report_scale": "natural fixed-effect parameter",
@@ -376,7 +376,7 @@
       "provenance": {
         "information_kind": "population observed Hessian",
         "objective": "LaplaceContinuous",
-        "source_chart": "log-positive fixed-effect coordinates",
+        "source_chart": "parameter domain chart coordinates",
         "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
         "approximation": "dense fixed-effect block; exact curvature via the implicit function theorem (issue #27)",
         "report_scale": "natural fixed-effect parameter",
@@ -391,7 +391,7 @@
       "provenance": {
         "information_kind": "population observed Hessian",
         "objective": "LaplaceContinuous",
-        "source_chart": "log-positive fixed-effect coordinates",
+        "source_chart": "parameter domain chart coordinates",
         "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
         "approximation": "dense fixed-effect block; exact curvature via the implicit function theorem (issue #27)",
         "report_scale": "natural fixed-effect parameter",

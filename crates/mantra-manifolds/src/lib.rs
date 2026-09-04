@@ -257,10 +257,87 @@ pub fn log_retract(point: &[f64], tangent: &[f64], step: f64) -> Result<Vec<f64>
         .collect())
 }
 
+/// Jacobian of the scaled-logit chart (`parameter = lower + (upper - lower) / (1 + exp(-theta))`)
+/// for a vector of independent bounded scalars: diagonal entries are
+/// `(parameter - lower) * (upper - parameter) / (upper - lower)`.
+pub fn bounded_coordinate_jacobian(values: &[f64], bounds: &[(f64, f64)]) -> Result<Vec<f64>> {
+    if values.len() != bounds.len() {
+        return Err(MantraError::Validation(
+            "bounded coordinate dimension mismatch".into(),
+        ));
+    }
+    let mut jac = Vec::with_capacity(values.len());
+    for (&val, &(lower, upper)) in values.iter().zip(bounds) {
+        if !lower.is_finite() || !upper.is_finite() || lower >= upper {
+            return Err(MantraError::Validation(
+                "invalid bounds for bounded coordinate".into(),
+            ));
+        }
+        if val <= lower || val >= upper {
+            return Err(MantraError::Validation(format!(
+                "value {val} outside open bounds ({lower}, {upper})"
+            )));
+        }
+        jac.push((val - lower) * (upper - val) / (upper - lower));
+    }
+    Ok(jac)
+}
+
+/// Retracts along a tangent vector in unconstrained coordinate space for bounded parameters.
+pub fn bounded_retract(
+    point: &[f64],
+    bounds: &[(f64, f64)],
+    tangent: &[f64],
+    step: f64,
+) -> Result<Vec<f64>> {
+    if point.len() != bounds.len() || point.len() != tangent.len() || !step.is_finite() {
+        return Err(MantraError::Validation(
+            "invalid bounded point, bounds, or tangent".into(),
+        ));
+    }
+    let mut updated = Vec::with_capacity(point.len());
+    for ((&val, &(lower, upper)), &v) in point.iter().zip(bounds).zip(tangent) {
+        if !lower.is_finite() || !upper.is_finite() || lower >= upper {
+            return Err(MantraError::Validation("invalid bounds".into()));
+        }
+        if val <= lower || val >= upper {
+            return Err(MantraError::Validation(format!(
+                "point value {val} outside open bounds ({lower}, {upper})"
+            )));
+        }
+        let coord = ((val - lower) / (upper - val)).ln();
+        let next_coord = coord + step * v;
+        let s = if next_coord >= 0.0 {
+            1.0 / (1.0 + (-next_coord).exp())
+        } else {
+            let e = next_coord.exp();
+            e / (1.0 + e)
+        };
+        let eps = f64::EPSILON * (upper - lower);
+        let next_val = (lower + (upper - lower) * s).clamp(lower + eps, upper - eps);
+        updated.push(next_val);
+    }
+    Ok(updated)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use mantra_reference::finite_difference_log_cholesky_omega_jacobian;
+
+    #[test]
+    fn bounded_coordinate_jacobian_and_retraction_remain_strictly_interior() {
+        let bounds = [(0.0, 1.0), (10.0, 50.0)];
+        let point = [0.5, 20.0];
+        let jac = bounded_coordinate_jacobian(&point, &bounds).unwrap();
+        assert!((jac[0] - 0.25).abs() < 1e-12);
+        assert!((jac[1] - 7.5).abs() < 1e-12);
+
+        let tangent = [100.0, -100.0];
+        let retracted = bounded_retract(&point, &bounds, &tangent, 10.0).unwrap();
+        assert!(retracted[0] > 0.0 && retracted[0] < 1.0);
+        assert!(retracted[1] > 10.0 && retracted[1] < 50.0);
+    }
     #[test]
     fn spd_coordinate_round_trip_and_retraction_remain_positive() {
         let point = SpdPoint::new(vec![vec![0.2, 0.05], vec![0.05, 0.3]]).unwrap();

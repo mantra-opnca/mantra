@@ -3,6 +3,7 @@
 pub mod diagnostics;
 pub mod nonlinear_ode;
 pub mod ode;
+pub mod parameter_domains;
 pub mod zero_order_elimination;
 
 pub fn one_compartment_iv_bolus(dose: f64, cl: f64, v: f64, time: f64) -> f64 {

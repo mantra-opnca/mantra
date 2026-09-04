@@ -330,20 +330,33 @@ fn fixed_effect_uncertainty(
     for i in 0..estimates.len() {
         let mut basis = vec![0.0; estimates.len()];
         basis[i] = 1.0;
-        let variance_log = solve_cholesky(&lower, &basis)?[i];
-        if !variance_log.is_finite() || variance_log <= 0.0 {
+        let coord_variance = solve_cholesky(&lower, &basis)?[i];
+        if !coord_variance.is_finite() || coord_variance <= 0.0 {
             return Err(MantraError::Numerical(
                 "observed covariance has a non-positive diagonal".into(),
             ));
         }
-        let relative_se = variance_log.sqrt();
+        let coord_se = coord_variance.sqrt();
+        let param = model
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == named_estimates[i].0)
+            .expect("compiled parameter");
+        let (d1, _, _, _) = param.domain.coordinate_derivatives(estimates[i]);
+        let standard_error = d1.abs() * coord_se;
+        let rse = if estimates[i].abs() > 0.0 {
+            Some(100.0 * standard_error / estimates[i].abs())
+        } else {
+            None
+        };
         result.push(ParameterUncertainty {
             parameter: named_estimates[i].0.clone(),
             estimate: estimates[i],
-            standard_error: estimates[i] * relative_se,
-            relative_standard_error_percent: Some(100.0 * relative_se),
+            standard_error,
+            relative_standard_error_percent: rse,
             provenance: observed_uncertainty_provenance(
-                "log-positive fixed-effect coordinates",
+                "parameter domain chart coordinates",
                 "dense fixed-effect block; exact curvature via the implicit function theorem (issue #27)",
                 "natural fixed-effect parameter",
                 "first-order delta method",
@@ -1489,5 +1502,54 @@ mod tests {
             assert!(iteration.objective.is_finite());
             assert!(iteration.gradient_norm.is_finite());
         }
+    }
+
+    #[test]
+    fn fit_natural_gradient_supports_bounded_parameter() {
+        use mantra_model::ParameterDomain;
+
+        let population = truth_population();
+        let base = perturbed_initial_model();
+        let mut scientific = base.model.clone();
+        scientific
+            .parameters
+            .iter_mut()
+            .find(|p| p.id.0 == "CL")
+            .unwrap()
+            .domain = ParameterDomain::Bounded {
+            lower: 0.5,
+            upper: 10.0,
+        };
+        let model = scientific.compile().unwrap();
+
+        let policy = RuntimePolicy::default();
+        let config = FitConfig {
+            max_iterations: 3,
+            ..FitConfig::default()
+        };
+
+        let result = fit_natural_gradient(&model, &population, &policy, &config).unwrap();
+        assert!(result.objective.is_finite());
+        assert!(!result.iterations.is_empty());
+
+        let final_cl = result
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "CL")
+            .unwrap()
+            .value;
+        assert!(
+            final_cl > 0.5 && final_cl < 10.0,
+            "bounded parameter CL = {final_cl} breached bounds (0.5, 10.0)"
+        );
+
+        let cl_uncertainty = result
+            .uncertainty
+            .iter()
+            .find(|u| u.parameter == "CL")
+            .unwrap();
+        assert!(cl_uncertainty.standard_error.is_finite());
+        assert!(cl_uncertainty.standard_error > 0.0);
     }
 }

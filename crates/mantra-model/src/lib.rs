@@ -27,12 +27,129 @@ pub enum AdministrationRoute {
     ExtravascularFirstOrder,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ParameterDomain {
     Real,
     Nonnegative,
     Positive,
+    Bounded { lower: f64, upper: f64 },
+}
+
+impl ParameterDomain {
+    /// Validates whether a natural-scale parameter value is strictly valid within this domain.
+    pub fn validate_value(&self, value: f64) -> Result<()> {
+        if !value.is_finite() {
+            return Err(MantraError::Validation(
+                "parameter value must be finite".into(),
+            ));
+        }
+        match *self {
+            Self::Real => Ok(()),
+            Self::Nonnegative => {
+                if value >= 0.0 {
+                    Ok(())
+                } else {
+                    Err(MantraError::Validation(format!(
+                        "parameter value {value} violates nonnegative domain"
+                    )))
+                }
+            }
+            Self::Positive => {
+                if value > 0.0 {
+                    Ok(())
+                } else {
+                    Err(MantraError::Validation(format!(
+                        "parameter value {value} violates positive domain"
+                    )))
+                }
+            }
+            Self::Bounded { lower, upper } => {
+                if !lower.is_finite() || !upper.is_finite() || lower >= upper {
+                    return Err(MantraError::Validation(format!(
+                        "bounded domain bounds [{lower}, {upper}] are invalid: lower must be strictly less than upper and both must be finite"
+                    )));
+                }
+                if value > lower && value < upper {
+                    Ok(())
+                } else {
+                    Err(MantraError::Validation(format!(
+                        "parameter value {value} is outside open bounded domain ({lower}, {upper})"
+                    )))
+                }
+            }
+        }
+    }
+
+    /// Maps a natural-scale parameter value to its unconstrained coordinate in ℝ.
+    pub fn to_coordinate(&self, value: f64) -> Result<f64> {
+        self.validate_value(value)?;
+        match *self {
+            Self::Real => Ok(value),
+            Self::Positive => Ok(value.ln()),
+            Self::Bounded { lower, upper } => {
+                let num = value - lower;
+                let den = upper - value;
+                Ok((num / den).ln())
+            }
+            Self::Nonnegative => Err(MantraError::Unsupported(
+                "nonnegative domain is not supported as an unconstrained continuous chart".into(),
+            )),
+        }
+    }
+
+    /// Retracts an unconstrained coordinate in ℝ back to the natural parameter scale.
+    pub fn from_coordinate(&self, coordinate: f64) -> Result<f64> {
+        if !coordinate.is_finite() {
+            return Err(MantraError::Validation("coordinate must be finite".into()));
+        }
+        match *self {
+            Self::Real => Ok(coordinate),
+            Self::Positive => Ok(coordinate.exp()),
+            Self::Bounded { lower, upper } => {
+                if !lower.is_finite() || !upper.is_finite() || lower >= upper {
+                    return Err(MantraError::Validation(format!(
+                        "bounded domain bounds [{lower}, {upper}] are invalid"
+                    )));
+                }
+                let s = if coordinate >= 0.0 {
+                    1.0 / (1.0 + (-coordinate).exp())
+                } else {
+                    let e = coordinate.exp();
+                    e / (1.0 + e)
+                };
+                let value = lower + (upper - lower) * s;
+                let eps = f64::EPSILON * (upper - lower);
+                let clamped = value.clamp(lower + eps, upper - eps);
+                Ok(clamped)
+            }
+            Self::Nonnegative => Err(MantraError::Unsupported(
+                "nonnegative domain is not supported as an unconstrained continuous chart".into(),
+            )),
+        }
+    }
+
+    /// Evaluates the first through fourth order derivatives of the retraction map
+    /// `p(theta)` with respect to coordinate `theta`, evaluated at the current natural value `p`.
+    ///
+    /// Returns `(dp/dtheta, d²p/dtheta², d³p/dtheta³, d⁴p/dtheta⁴)`.
+    pub fn coordinate_derivatives(&self, value: f64) -> (f64, f64, f64, f64) {
+        match *self {
+            Self::Real => (1.0, 0.0, 0.0, 0.0),
+            Self::Positive => (value, value, value, value),
+            Self::Bounded { lower, upper } => {
+                let range = upper - lower;
+                let s = ((value - lower) / range).clamp(0.0, 1.0);
+                let d1 = (value - lower) * (upper - value) / range;
+                let one_minus_2s = 1.0 - 2.0 * s;
+                let d2 = d1 * one_minus_2s;
+                let d3 = d1 * (1.0 - 6.0 * s + 6.0 * s * s);
+                let d4 = d1 * one_minus_2s * (1.0 - 12.0 * s + 12.0 * s * s);
+                (d1, d2, d3, d4)
+            }
+            Self::Nonnegative => (value, value, value, value),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -594,11 +711,23 @@ impl ExecutableModelPlan {
         self.eta_ids.len()
     }
 
-    pub fn fixed_log_coordinates(&self) -> Vec<f64> {
+    pub fn fixed_coordinates(&self) -> Vec<f64> {
         self.fixed_parameter_ids
             .iter()
-            .map(|id| self.parameter_value(id).expect("compiled parameter").ln())
+            .map(|id| {
+                let p = self
+                    .model
+                    .parameters
+                    .iter()
+                    .find(|parameter| parameter.id == *id)
+                    .expect("compiled parameter");
+                p.domain.to_coordinate(p.value).expect("valid coordinate")
+            })
             .collect()
+    }
+
+    pub fn fixed_log_coordinates(&self) -> Vec<f64> {
+        self.fixed_coordinates()
     }
 
     pub fn fixed_parameter_values(&self) -> Vec<(String, f64)> {
@@ -613,22 +742,26 @@ impl ExecutableModelPlan {
             .collect()
     }
 
-    pub fn with_fixed_log_coordinates(&self, coordinates: &[f64]) -> Result<Self> {
+    pub fn with_fixed_coordinates(&self, coordinates: &[f64]) -> Result<Self> {
         if coordinates.len() != self.fixed_parameter_ids.len() {
             return Err(MantraError::Validation(
                 "fixed-effect coordinate dimension mismatch".into(),
             ));
         }
         let mut model = self.model.clone();
-        for (id, coordinate) in self.fixed_parameter_ids.iter().zip(coordinates) {
+        for (id, &coordinate) in self.fixed_parameter_ids.iter().zip(coordinates) {
             let parameter = model
                 .parameters
                 .iter_mut()
                 .find(|parameter| parameter.id == *id)
                 .ok_or_else(|| MantraError::Numerical("compiled parameter disappeared".into()))?;
-            parameter.value = coordinate.exp();
+            parameter.value = parameter.domain.from_coordinate(coordinate)?;
         }
         model.compile()
+    }
+
+    pub fn with_fixed_log_coordinates(&self, coordinates: &[f64]) -> Result<Self> {
+        self.with_fixed_coordinates(coordinates)
     }
 
     /// The likelihood-referenced residual-error scale parameters, in the fixed field order
@@ -845,8 +978,8 @@ impl ExecutableModelPlan {
                     .iter()
                     .position(|id| *id == parameter.id)
                 {
-                    // Coordinate is log(parameter), hence d parameter / d log(parameter).
-                    derivatives[index] = parameter.value;
+                    let (d1, _, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
+                    derivatives[index] = d1;
                 }
                 (
                     parameter.id.clone(),
@@ -1097,9 +1230,9 @@ impl ExecutableModelPlan {
                     .iter()
                     .position(|id| *id == parameter.id)
                 {
-                    // Coordinate is log(parameter): d/d(theta) = d²/d(theta)² = parameter.
-                    gradient[index] = parameter.value;
-                    hessian[index][index] = parameter.value;
+                    let (d1, d2, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
+                    gradient[index] = d1;
+                    hessian[index][index] = d2;
                 }
                 (
                     parameter.id.clone(),
@@ -1234,10 +1367,11 @@ impl ExecutableModelPlan {
                     .iter()
                     .position(|id| *id == parameter.id)
                 {
-                    dual.d1[index] = parameter.value;
-                    dual.d2[index][index] = parameter.value;
-                    dual.d3[index][index][index] = parameter.value;
-                    dual.d4[index][index][index][index] = parameter.value;
+                    let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
+                    dual.d1[index] = d1;
+                    dual.d2[index][index] = d2;
+                    dual.d3[index][index][index] = d3;
+                    dual.d4[index][index][index][index] = d4;
                 }
                 (parameter.id.clone(), dual)
             })
@@ -1400,7 +1534,8 @@ dose fractions must be positive and finite"
                     .iter()
                     .position(|id| *id == parameter.id)
                 {
-                    derivatives[index] = parameter.value;
+                    let (d1, _, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
+                    derivatives[index] = d1;
                 }
                 (
                     parameter.id.clone(),
@@ -1589,8 +1724,9 @@ dose fractions must be positive and finite"
                     .iter()
                     .position(|id| *id == parameter.id)
                 {
-                    gradient[index] = parameter.value;
-                    hessian[index][index] = parameter.value;
+                    let (d1, d2, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
+                    gradient[index] = d1;
+                    hessian[index][index] = d2;
                 }
                 (
                     parameter.id.clone(),
@@ -1692,10 +1828,11 @@ dose fractions must be positive and finite"
                     .iter()
                     .position(|id| *id == parameter.id)
                 {
-                    dual.d1[index] = parameter.value;
-                    dual.d2[index][index] = parameter.value;
-                    dual.d3[index][index][index] = parameter.value;
-                    dual.d4[index][index][index][index] = parameter.value;
+                    let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
+                    dual.d1[index] = d1;
+                    dual.d2[index][index] = d2;
+                    dual.d3[index][index][index] = d3;
+                    dual.d4[index][index][index][index] = d4;
                 }
                 (parameter.id.clone(), dual)
             })
@@ -1840,7 +1977,8 @@ positive and finite"
                     .iter()
                     .position(|id| *id == parameter.id)
                 {
-                    derivatives[index] = parameter.value;
+                    let (d1, _, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
+                    derivatives[index] = d1;
                 }
                 (
                     parameter.id.clone(),
@@ -2030,8 +2168,9 @@ positive and finite"
                     .iter()
                     .position(|id| *id == parameter.id)
                 {
-                    gradient[index] = parameter.value;
-                    hessian[index][index] = parameter.value;
+                    let (d1, d2, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
+                    gradient[index] = d1;
+                    hessian[index][index] = d2;
                 }
                 (
                     parameter.id.clone(),
@@ -2133,10 +2272,11 @@ positive and finite"
                     .iter()
                     .position(|id| *id == parameter.id)
                 {
-                    dual.d1[index] = parameter.value;
-                    dual.d2[index][index] = parameter.value;
-                    dual.d3[index][index][index] = parameter.value;
-                    dual.d4[index][index][index][index] = parameter.value;
+                    let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
+                    dual.d1[index] = d1;
+                    dual.d2[index][index] = d2;
+                    dual.d3[index][index][index] = d3;
+                    dual.d4[index][index][index][index] = d4;
                 }
                 (parameter.id.clone(), dual)
             })
@@ -2277,7 +2417,8 @@ positive and finite"
                     .iter()
                     .position(|id| *id == parameter.id)
                 {
-                    derivatives[index] = parameter.value;
+                    let (d1, _, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
+                    derivatives[index] = d1;
                 }
                 (
                     parameter.id.clone(),
@@ -2468,8 +2609,9 @@ positive and finite"
                     .iter()
                     .position(|id| *id == parameter.id)
                 {
-                    gradient[index] = parameter.value;
-                    hessian[index][index] = parameter.value;
+                    let (d1, d2, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
+                    gradient[index] = d1;
+                    hessian[index][index] = d2;
                 }
                 (
                     parameter.id.clone(),
@@ -2572,10 +2714,11 @@ positive and finite"
                     .iter()
                     .position(|id| *id == parameter.id)
                 {
-                    dual.d1[index] = parameter.value;
-                    dual.d2[index][index] = parameter.value;
-                    dual.d3[index][index][index] = parameter.value;
-                    dual.d4[index][index][index][index] = parameter.value;
+                    let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
+                    dual.d1[index] = d1;
+                    dual.d2[index][index] = d2;
+                    dual.d3[index][index][index] = d3;
+                    dual.d4[index][index][index][index] = d4;
                 }
                 (parameter.id.clone(), dual)
             })
@@ -3861,15 +4004,15 @@ impl ScientificModel {
         let mut fixed = BTreeMap::new();
         for parameter in &self.parameters {
             require_unique(&mut identifiers, &parameter.id, "parameter")?;
-            if !parameter.value.is_finite()
-                || (parameter.domain == ParameterDomain::Positive && parameter.value <= 0.0)
-                || (parameter.domain == ParameterDomain::Nonnegative && parameter.value < 0.0)
-            {
-                return Err(MantraError::Validation(format!(
-                    "parameter {} violates its declared domain",
-                    parameter.id.0
-                )));
-            }
+            parameter
+                .domain
+                .validate_value(parameter.value)
+                .map_err(|error| {
+                    MantraError::Validation(format!(
+                        "parameter {} violates its declared domain: {error}",
+                        parameter.id.0
+                    ))
+                })?;
             if parameter.unit.symbol.trim().is_empty() {
                 return Err(MantraError::Validation(
                     "parameter unit cannot be empty".into(),
@@ -4185,15 +4328,14 @@ one_compartment_zero_order_elimination component"
             .parameters
             .iter()
             .filter(|p| p.role == ParameterRole::Structural)
-            .map(|p| {
-                if p.domain != ParameterDomain::Positive {
-                    Err(MantraError::Unsupported(format!(
-                        "structural parameter {} does not use the supported positive/log chart",
-                        p.id.0
-                    )))
-                } else {
-                    Ok(p.id.clone())
-                }
+            .map(|p| match p.domain {
+                ParameterDomain::Positive
+                | ParameterDomain::Real
+                | ParameterDomain::Bounded { .. } => Ok(p.id.clone()),
+                ParameterDomain::Nonnegative => Err(MantraError::Unsupported(format!(
+                    "structural parameter {} uses nonnegative domain which is not yet supported for continuous estimation; use bounded or positive domain instead",
+                    p.id.0
+                ))),
             })
             .collect::<Result<Vec<_>>>()?;
         if fixed_parameter_ids.is_empty() {
@@ -5979,6 +6121,29 @@ mod tests {
     }
 
     #[test]
+    fn loads_and_compiles_bounded_parameter_fixture() {
+        let bytes = include_bytes!("../../../fixtures/one_compartment_oral_bounded.model.json");
+        let package = load_model_package(bytes).unwrap().package;
+        let plan = package.compile().unwrap();
+        let ka = plan
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "Ka")
+            .unwrap();
+        assert_eq!(
+            ka.domain,
+            ParameterDomain::Bounded {
+                lower: 0.01,
+                upper: 10.0
+            }
+        );
+        let coords = plan.fixed_coordinates();
+        let perturbed = plan.with_fixed_coordinates(&coords).unwrap();
+        assert_eq!(perturbed.fixed_coordinates(), coords);
+    }
+
+    #[test]
     fn residual_parameter_ids_follow_the_endpoint_likelihood_field_order() {
         let plan = load_model_package(legacy_fixture())
             .unwrap()
@@ -6044,5 +6209,147 @@ mod tests {
                 vec![0.0, 0.0, 0.3],
             ])
             .is_err());
+    }
+
+    #[test]
+    fn parameter_domain_validation_and_coordinate_round_trip() {
+        let positive = ParameterDomain::Positive;
+        assert!(positive.validate_value(1.5).is_ok());
+        assert!(positive.validate_value(0.0).is_err());
+        assert!(positive.validate_value(-1.0).is_err());
+        let coord = positive.to_coordinate(1.5).unwrap();
+        assert!((positive.from_coordinate(coord).unwrap() - 1.5).abs() < 1e-12);
+
+        let real = ParameterDomain::Real;
+        assert!(real.validate_value(0.0).is_ok());
+        assert!(real.validate_value(-5.2).is_ok());
+        let coord_real = real.to_coordinate(-5.2).unwrap();
+        assert_eq!(real.from_coordinate(coord_real).unwrap(), -5.2);
+
+        let bounded = ParameterDomain::Bounded {
+            lower: 0.0,
+            upper: 1.0,
+        };
+        assert!(bounded.validate_value(0.5).is_ok());
+        assert!(bounded.validate_value(0.0).is_err());
+        assert!(bounded.validate_value(1.0).is_err());
+        assert!(bounded.validate_value(1.5).is_err());
+        assert!(bounded.validate_value(-0.5).is_err());
+
+        // Round-trip across several interior values
+        for &val in &[0.01, 0.1, 0.3, 0.5, 0.7, 0.9, 0.99] {
+            let c = bounded.to_coordinate(val).unwrap();
+            let recovered = bounded.from_coordinate(c).unwrap();
+            assert!(
+                (recovered - val).abs() < 1e-12,
+                "val {val} recovered as {recovered}"
+            );
+        }
+
+        // Invalid bounds
+        let invalid_bnd = ParameterDomain::Bounded {
+            lower: 5.0,
+            upper: 2.0,
+        };
+        assert!(invalid_bnd.validate_value(3.0).is_err());
+    }
+
+    #[test]
+    fn parameter_domain_derivatives_match_finite_differences() {
+        let bounded = ParameterDomain::Bounded {
+            lower: 2.0,
+            upper: 10.0,
+        };
+        for &val in &[2.5, 5.0, 6.0, 8.5, 9.5] {
+            let (d1, d2, d3, d4) = bounded.coordinate_derivatives(val);
+            let theta = bounded.to_coordinate(val).unwrap();
+            let h = 1e-4;
+
+            // 1st derivative via central difference of from_coordinate
+            let f_plus = bounded.from_coordinate(theta + h).unwrap();
+            let f_minus = bounded.from_coordinate(theta - h).unwrap();
+            let fd_d1 = (f_plus - f_minus) / (2.0 * h);
+            assert!(
+                (d1 - fd_d1).abs() < 1e-6,
+                "d1 mismatch: exact {d1} vs fd {fd_d1}"
+            );
+
+            // 2nd derivative via central difference of 1st derivative
+            let d1_plus = bounded.coordinate_derivatives(f_plus).0;
+            let d1_minus = bounded.coordinate_derivatives(f_minus).0;
+            let fd_d2 = (d1_plus - d1_minus) / (2.0 * h);
+            assert!(
+                (d2 - fd_d2).abs() < 1e-5,
+                "d2 mismatch: exact {d2} vs fd {fd_d2}"
+            );
+
+            // 3rd derivative via central difference of 2nd derivative
+            let d2_plus = bounded.coordinate_derivatives(f_plus).1;
+            let d2_minus = bounded.coordinate_derivatives(f_minus).1;
+            let fd_d3 = (d2_plus - d2_minus) / (2.0 * h);
+            assert!(
+                (d3 - fd_d3).abs() < 1e-4,
+                "d3 mismatch: exact {d3} vs fd {fd_d3}"
+            );
+
+            // 4th derivative via central difference of 3rd derivative
+            let d3_plus = bounded.coordinate_derivatives(f_plus).2;
+            let d3_minus = bounded.coordinate_derivatives(f_minus).2;
+            let fd_d4 = (d3_plus - d3_minus) / (2.0 * h);
+            assert!(
+                (d4 - fd_d4).abs() < 1e-3,
+                "d4 mismatch: exact {d4} vs fd {fd_d4}"
+            );
+        }
+    }
+
+    #[test]
+    fn model_compiles_and_fits_with_bounded_parameter() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        // Introduce a bounded bioavailability parameter F in (0, 1)
+        package
+            .scientific_model
+            .parameters
+            .push(PopulationParameter {
+                id: SemanticId("F1".into()),
+                value: 0.8,
+                unit: Unit { symbol: "1".into() },
+                domain: ParameterDomain::Bounded {
+                    lower: 0.0,
+                    upper: 1.0,
+                },
+                role: ParameterRole::Structural,
+            });
+        // Multiply clearance by F1 to ensure it flows through the expression graph
+        package.scientific_model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                package.scientific_model.individual_parameters[0]
+                    .expression
+                    .clone(),
+                Expression::Fixed {
+                    id: SemanticId("F1".into()),
+                },
+            ],
+        };
+
+        let plan = package
+            .compile()
+            .expect("model with bounded parameter should compile");
+        let coords = plan.fixed_coordinates();
+        assert_eq!(coords.len(), 4); // CL, V, Ka, F1
+
+        let perturbed = plan.with_fixed_coordinates(&coords).unwrap();
+        assert!((perturbed.parameter_value(&SemanticId("F1".into())).unwrap() - 0.8).abs() < 1e-12);
+
+        // Sensitivities through 4th order execute cleanly
+        let eta = vec![0.0; plan.eta_dimension()];
+        let diff = plan.differentiated_individual_values(&eta).unwrap();
+        assert_eq!(diff.clearance.fixed_log_derivatives.len(), 4);
+
+        let second = plan.joint_second_order_individual_values(&eta).unwrap();
+        assert_eq!(second.clearance.gradient.len(), 4 + plan.eta_dimension());
+
+        let higher = plan.joint_higher_order_individual_values(&eta).unwrap();
+        assert_eq!(higher.clearance.d1.len(), 4 + plan.eta_dimension());
     }
 }
