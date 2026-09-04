@@ -131,3 +131,35 @@ fn fit_cli_writes_atomic_run_bundle_and_verify_succeeds() {
 
     let _ = fs::remove_dir_all(&bundle_dir);
 }
+
+#[test]
+fn fit_cli_with_optimizer_bfgs_writes_bundle() {
+    let bundle_dir = temporary_bundle_dir("fit-bfgs-test");
+    let _ = fs::remove_dir_all(&bundle_dir);
+
+    let status = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args([
+            "fit",
+            "validation/basic/fixtures/simple_initial.model.json",
+            "validation/basic/fixtures/simple_population.events.json",
+            "--max-iterations",
+            "2",
+            "--optimizer",
+            "bfgs",
+            "--bundle",
+        ])
+        .arg(&bundle_dir)
+        .status()
+        .unwrap();
+    assert!(status.success());
+
+    assert!(bundle_dir.join("manifest.json").exists());
+    assert!(bundle_dir.join("estimates.json").exists());
+
+    let estimates: Value =
+        serde_json::from_slice(&fs::read(bundle_dir.join("estimates.json")).unwrap()).unwrap();
+    assert_eq!(estimates["optimizer"], "damped_bfgs_product_manifold");
+
+    let _ = fs::remove_dir_all(&bundle_dir);
+}

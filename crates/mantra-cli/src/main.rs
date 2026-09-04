@@ -102,6 +102,8 @@ enum Command {
         events: PathBuf,
         #[arg(long, default_value_t = 30)]
         max_iterations: usize,
+        #[arg(long, default_value = "natural-gradient", value_parser = ["natural-gradient", "fisher", "euclidean", "bfgs", "lbfgs"])]
+        optimizer: String,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -605,6 +607,7 @@ fn main() -> Result<()> {
             model: source,
             events,
             max_iterations,
+            optimizer,
             output,
             bundle,
             overwrite,
@@ -615,7 +618,9 @@ fn main() -> Result<()> {
                 max_iterations,
                 ..fit::FitConfig::default()
             };
-            let result = fit::fit_natural_gradient(
+            let opt_kind: fit::OptimizerKind = optimizer.parse().map_err(anyhow::Error::msg)?;
+            let result = fit::fit_with_optimizer(
+                opt_kind,
                 &plan,
                 &population,
                 &model::RuntimePolicy::default(),

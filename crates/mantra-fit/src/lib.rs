@@ -2,8 +2,10 @@
 //! log-Cholesky-chart Omega, and log-positive residual-error scales, jointly optimized every
 //! iteration with a block-diagonal metric.
 
+mod bfgs;
 mod simulate_uncertainty;
 
+pub use bfgs::{fit_bfgs, fit_lbfgs};
 pub use simulate_uncertainty::{
     simulate_population_with_parameter_uncertainty, ParameterUncertaintyProvenance,
     ParameterUncertaintySimulationConfig, ParameterUncertaintySimulationReport,
@@ -46,6 +48,51 @@ impl Default for FitConfig {
             metric_ridge: 1e-6,
             finite_difference_step: 1e-4,
         }
+    }
+}
+
+/// Supported population optimizer algorithms for fitting NLME models.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OptimizerKind {
+    NaturalGradient,
+    Fisher,
+    Euclidean,
+    Bfgs,
+    Lbfgs,
+}
+
+impl std::str::FromStr for OptimizerKind {
+    type Err = MantraError;
+
+    fn from_str(s: &str) -> Result<Self> {
+        match s {
+            "natural-gradient" | "natural_gradient" => Ok(Self::NaturalGradient),
+            "fisher" => Ok(Self::Fisher),
+            "euclidean" => Ok(Self::Euclidean),
+            "bfgs" => Ok(Self::Bfgs),
+            "lbfgs" | "l-bfgs" => Ok(Self::Lbfgs),
+            _ => Err(MantraError::Validation(format!(
+                "unknown optimizer '{s}'; expected one of 'natural-gradient', 'fisher', 'euclidean', 'bfgs', 'lbfgs'"
+            ))),
+        }
+    }
+}
+
+/// Dispatches to the chosen population optimizer algorithm.
+pub fn fit_with_optimizer(
+    optimizer: OptimizerKind,
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<FitResult> {
+    match optimizer {
+        OptimizerKind::NaturalGradient => fit_natural_gradient(initial, population, policy, config),
+        OptimizerKind::Fisher => fit_fisher(initial, population, policy, config),
+        OptimizerKind::Euclidean => fit_euclidean(initial, population, policy, config),
+        OptimizerKind::Bfgs => fit_bfgs(initial, population, policy, config),
+        OptimizerKind::Lbfgs => fit_lbfgs(initial, population, policy, config),
     }
 }
 
@@ -114,7 +161,7 @@ fn observed_uncertainty_provenance(
     }
 }
 
-fn objective(
+pub(crate) fn objective(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -148,6 +195,31 @@ impl JointCoordinates {
         match block {
             Block::Omega => &self.omega,
             Block::Residual => &self.residual,
+        }
+    }
+
+    pub(crate) fn to_vec(&self) -> Vec<f64> {
+        let mut flat =
+            Vec::with_capacity(self.fixed.len() + self.omega.len() + self.residual.len());
+        flat.extend_from_slice(&self.fixed);
+        flat.extend_from_slice(&self.omega);
+        flat.extend_from_slice(&self.residual);
+        flat
+    }
+
+    pub(crate) fn with_vec(&self, flat: &[f64]) -> Self {
+        let p = self.fixed.len();
+        let o = self.omega.len();
+        let r = self.residual.len();
+        assert_eq!(
+            flat.len(),
+            p + o + r,
+            "flat vector length must match coordinates"
+        );
+        JointCoordinates {
+            fixed: flat[..p].to_vec(),
+            omega: flat[p..p + o].to_vec(),
+            residual: flat[p + o..].to_vec(),
         }
     }
 }
@@ -221,7 +293,7 @@ fn block_offsets(model: &ExecutableModelPlan) -> (usize, usize) {
 /// #27) — the exact closed-form replacement for this function's former finite-difference body
 /// (which separately central-differenced each block). `base` is applied to `model` first since the
 /// closure evaluates at a single point, not perturbations of it.
-fn full_gradient(
+pub(crate) fn full_gradient(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -589,7 +661,7 @@ fn boundary_diagnostics(
     Ok(diagnostics)
 }
 
-fn finalize_result(
+pub(crate) fn finalize_result(
     method: (&str, &str),
     model: ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -680,11 +752,13 @@ fn run_descent(
         let mut accepted = None;
         for _ in 0..20 {
             let candidate_coordinates = step_joint(&coordinates, &direction, alpha);
-            let candidate = apply_coordinates(&model, &candidate_coordinates)?;
-            let candidate_objective = objective(&candidate, population, policy)?;
-            if candidate_objective.is_finite() && candidate_objective < current {
-                accepted = Some((candidate, candidate_objective));
-                break;
+            if let Ok(candidate) = apply_coordinates(&model, &candidate_coordinates) {
+                if let Ok(candidate_objective) = objective(&candidate, population, policy) {
+                    if candidate_objective.is_finite() && candidate_objective < current {
+                        accepted = Some((candidate, candidate_objective));
+                        break;
+                    }
+                }
             }
             alpha *= 0.5;
         }
@@ -1551,5 +1625,88 @@ mod tests {
             .unwrap();
         assert!(cl_uncertainty.standard_error.is_finite());
         assert!(cl_uncertainty.standard_error > 0.0);
+    }
+
+    #[test]
+    fn fit_bfgs_makes_consistent_progress_on_population_model() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy::default();
+        let config = FitConfig {
+            max_iterations: 5,
+            ..FitConfig::default()
+        };
+
+        let initial_objective = objective(&initial, &population, &policy).unwrap();
+        let result = fit_bfgs(&initial, &population, &policy, &config).unwrap();
+
+        assert!(result.objective.is_finite());
+        assert!(
+            result.objective < initial_objective,
+            "BFGS objective {} did not improve over initial {}",
+            result.objective,
+            initial_objective
+        );
+        assert!(!result.iterations.is_empty());
+        for iter in &result.iterations {
+            assert!(iter.objective.is_finite());
+            assert!(iter.gradient_norm.is_finite());
+        }
+        assert_eq!(result.optimizer, "damped_bfgs_product_manifold");
+    }
+
+    #[test]
+    fn fit_lbfgs_makes_consistent_progress_on_population_model() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy::default();
+        let config = FitConfig {
+            max_iterations: 5,
+            ..FitConfig::default()
+        };
+
+        let initial_objective = objective(&initial, &population, &policy).unwrap();
+        let result = fit_lbfgs(&initial, &population, &policy, &config).unwrap();
+
+        assert!(result.objective.is_finite());
+        assert!(
+            result.objective < initial_objective,
+            "L-BFGS objective {} did not improve over initial {}",
+            result.objective,
+            initial_objective
+        );
+        assert!(!result.iterations.is_empty());
+        for iter in &result.iterations {
+            assert!(iter.objective.is_finite());
+            assert!(iter.gradient_norm.is_finite());
+        }
+        assert_eq!(result.optimizer, "damped_lbfgs_product_manifold");
+    }
+
+    #[test]
+    fn fit_with_optimizer_dispatches_all_variants() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy::default();
+        let config = FitConfig {
+            max_iterations: 1,
+            ..FitConfig::default()
+        };
+
+        for optimizer in [
+            OptimizerKind::NaturalGradient,
+            OptimizerKind::Fisher,
+            OptimizerKind::Euclidean,
+            OptimizerKind::Bfgs,
+            OptimizerKind::Lbfgs,
+        ] {
+            let res = fit_with_optimizer(optimizer, &initial, &population, &policy, &config);
+            assert!(
+                res.is_ok(),
+                "optimizer {:?} failed to dispatch: {:?}",
+                optimizer,
+                res.err()
+            );
+        }
     }
 }

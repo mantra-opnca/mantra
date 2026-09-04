@@ -14,11 +14,13 @@ scientific invariants.
 | [`derivatives/`](derivatives/) | Exact conditional-mode gradient/Hessian vs. independent finite-difference oracle step-size error grid and Gauss-Newton decomposition identities | Every commit |
 | `events/` | Simultaneous-event, infusion, missing, and censoring semantics | Every commit |
 | `likelihood/` | Continuous densities, BLQ CDF contributions, eta prior normalization | Every commit |
-| `population/` | Eta modes, Hessian status, Laplace decomposition, reduction invariance | Every commit/nightly |
+| [`population/`](population/) | Eta modes, Hessian status, Laplace decomposition, reduction invariance | Every commit/nightly |
 | [`diagnostics/`](diagnostics/) | Empirical Bayes shrinkage, exact CWRES linearization, decorrelated simulation NPDE, and Fisher-Rao geometry | Every commit |
 | [`simulation/`](simulation/) | Bitwise reproducible keyed ChaCha8 stochastic simulation and empirical moment recovery | Every commit |
 | [`geometry/`](geometry/) | Declared information spectra/rank, record contributions, weak-direction probes, chart pullbacks, SPD retractions | Every commit |
 | [`error-handling/`](error-handling/) | Opt-in per-subject failure capture, adversarial subject rejection, partial population recovery, and total-failure reporting | Every commit |
+| [`parameter_domains/`](parameter_domains/) | Bounded parameter domains, smooth bijective charts, edge-case derivative recovery, and bound enforcement | Every commit |
+| [`optimizers/`](optimizers/) | Multi-optimizer ablation (Natural Gradient, Fisher scoring, Euclidean steepest descent, BFGS, L-BFGS) convergence benchmarks and phase-space diagnostics | Every commit |
 | [`run-bundle/`](run-bundle/) | Portable result artifacts, atomic staging/commit guarantees, and cryptographic SHA-256 verification | Every commit |
 | `interop/` | Package serialization, rebinding hashes, PharmPy certificates | Every commit/nightly |
 Regenerate the basic fixtures, reports, fit, and visual with `just validation`.

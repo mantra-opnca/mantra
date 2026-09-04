@@ -1,0 +1,339 @@
+//! Quasi-Newton optimizers (dense BFGS and limited-memory L-BFGS with Powell damping)
+//! on the unconstrained product-manifold coordinates.
+
+#![allow(clippy::needless_range_loop)]
+
+use crate::{
+    apply_coordinates, finalize_result, full_gradient, objective, read_coordinates, FitConfig,
+    FitIteration, FitResult,
+};
+use mantra_data::SegmentedPopulation;
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_types::{MantraError, Result};
+
+pub fn dot(a: &[f64], b: &[f64]) -> f64 {
+    a.iter().zip(b).map(|(x, y)| x * y).sum()
+}
+
+pub fn l2_norm(a: &[f64]) -> f64 {
+    dot(a, a).sqrt()
+}
+
+pub fn mat_vec(mat: &[Vec<f64>], vec: &[f64]) -> Vec<f64> {
+    mat.iter().map(|row| dot(row, vec)).collect()
+}
+
+pub fn eye(dim: usize) -> Vec<Vec<f64>> {
+    let mut m = vec![vec![0.0; dim]; dim];
+    for (i, row) in m.iter_mut().enumerate() {
+        row[i] = 1.0;
+    }
+    m
+}
+
+pub fn axpy_add(x: &[f64], p: &[f64], alpha: f64) -> Vec<f64> {
+    x.iter().zip(p).map(|(xi, pi)| xi + alpha * pi).collect()
+}
+
+pub fn update_b(b: &[Vec<f64>], bs: &[f64], s_bs: f64, r: &[f64], s_r: f64) -> Vec<Vec<f64>> {
+    let dim = b.len();
+    let mut next = vec![vec![0.0; dim]; dim];
+    for i in 0..dim {
+        for j in 0..dim {
+            let term1 = (bs[i] * bs[j]) / s_bs;
+            let term2 = (r[i] * r[j]) / s_r;
+            next[i][j] = b[i][j] - term1 + term2;
+        }
+    }
+    for i in 0..dim {
+        for j in 0..i {
+            let avg = 0.5 * (next[i][j] + next[j][i]);
+            next[i][j] = avg;
+            next[j][i] = avg;
+        }
+    }
+    next
+}
+
+pub fn update_h(h: &[Vec<f64>], s: &[f64], r: &[f64], rho: f64) -> Vec<Vec<f64>> {
+    let dim = h.len();
+    let hr = mat_vec(h, r);
+    let mut w = vec![vec![0.0; dim]; dim];
+    for i in 0..dim {
+        for j in 0..dim {
+            w[i][j] = h[i][j] - rho * hr[i] * s[j];
+        }
+    }
+    let mut rt_w = vec![0.0; dim];
+    for j in 0..dim {
+        for k in 0..dim {
+            rt_w[j] += r[k] * w[k][j];
+        }
+    }
+    let mut next = vec![vec![0.0; dim]; dim];
+    for i in 0..dim {
+        for j in 0..dim {
+            next[i][j] = w[i][j] - rho * s[i] * rt_w[j] + rho * s[i] * s[j];
+        }
+    }
+    for i in 0..dim {
+        for j in 0..i {
+            let avg = 0.5 * (next[i][j] + next[j][i]);
+            next[i][j] = avg;
+            next[j][i] = avg;
+        }
+    }
+    next
+}
+
+pub fn compute_lbfgs_direction(g: &[f64], history: &[(Vec<f64>, Vec<f64>, f64)]) -> Vec<f64> {
+    if history.is_empty() {
+        return g.iter().map(|v| -v).collect();
+    }
+    let m = history.len();
+    let mut q = g.to_vec();
+    let mut alphas = vec![0.0; m];
+
+    // First loop: from newest to oldest
+    for i in (0..m).rev() {
+        let (s, r, rho) = &history[i];
+        let alpha = rho * dot(s, &q);
+        alphas[i] = alpha;
+        for j in 0..q.len() {
+            q[j] -= alpha * r[j];
+        }
+    }
+
+    // Initial scaling: gamma = (s_{k-1}^T r_{k-1}) / (r_{k-1}^T r_{k-1})
+    let (s_last, r_last, _) = &history[m - 1];
+    let gamma = dot(s_last, r_last) / dot(r_last, r_last).max(1e-12);
+    let mut res: Vec<f64> = q.iter().map(|v| gamma * v).collect();
+
+    // Second loop: from oldest to newest
+    for i in 0..m {
+        let (s, r, rho) = &history[i];
+        let beta = rho * dot(r, &res);
+        let diff = alphas[i] - beta;
+        for j in 0..res.len() {
+            res[j] += diff * s[j];
+        }
+    }
+
+    // res is H_k * g_k, so descent direction is -res
+    res.iter().map(|v| -v).collect()
+}
+
+/// Runs quasi-Newton optimization (either dense BFGS or limited-memory L-BFGS with Powell damping).
+pub(crate) fn run_quasi_newton(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    method: (&str, &str),
+    is_limited_memory: bool,
+    history_size: usize,
+) -> Result<FitResult> {
+    let omega_dimension = initial.eta_dimension() * (initial.eta_dimension() + 1) / 2;
+    if population.subjects.len() < omega_dimension {
+        return Err(MantraError::Validation(format!(
+            "Omega has {omega_dimension} free log-Cholesky coordinates (eta dimension {}) but the \
+             population has only {} subjects; population Omega/residual estimation is not \
+             well-posed with fewer subjects than Omega has free parameters",
+            initial.eta_dimension(),
+            population.subjects.len()
+        )));
+    }
+
+    let mut model = initial.clone();
+    let mut trace = Vec::new();
+    let mut converged = false;
+
+    let coordinates = read_coordinates(&model)?;
+    let mut x_k = coordinates.to_vec();
+    let dim = x_k.len();
+
+    let mut h_k = eye(dim);
+    let mut b_k = eye(dim);
+    let mut lbfgs_history: Vec<(Vec<f64>, Vec<f64>, f64)> = Vec::new();
+
+    let mut current_obj = objective(&model, population, policy)?;
+    let current_grad_coords = full_gradient(&model, population, policy, &coordinates)?;
+    let mut g_k = current_grad_coords.to_vec();
+    let mut norm = l2_norm(&g_k);
+
+    for iteration in 0..config.max_iterations {
+        if norm < config.gradient_tolerance {
+            converged = true;
+            trace.push(FitIteration {
+                iteration,
+                objective: current_obj,
+                gradient_norm: norm,
+                step: 0.0,
+            });
+            break;
+        }
+
+        // Determine descent direction p_k such that candidate is x_k + alpha * p_k
+        let p_k: Vec<f64> = if is_limited_memory {
+            compute_lbfgs_direction(&g_k, &lbfgs_history)
+        } else {
+            mat_vec(&h_k, &g_k).iter().map(|v| -v).collect()
+        };
+
+        // Ensure p_k is a descent direction
+        let g_dot_p = dot(&g_k, &p_k);
+        let (p_k, g_dot_p) = if g_dot_p >= 0.0 {
+            let fallback: Vec<f64> = g_k.iter().map(|v| -v).collect();
+            let fallback_dot = dot(&g_k, &fallback);
+            (fallback, fallback_dot)
+        } else {
+            (p_k, g_dot_p)
+        };
+
+        // Backtracking line search with Armijo condition
+        let c1 = 1e-4;
+        let mut alpha = config.initial_step;
+        let mut accepted = None;
+
+        for _ in 0..25 {
+            let candidate_x = axpy_add(&x_k, &p_k, alpha);
+            let candidate_coords = coordinates.with_vec(&candidate_x);
+            if let Ok(candidate_model) = apply_coordinates(&model, &candidate_coords) {
+                if let Ok(candidate_obj) = objective(&candidate_model, population, policy) {
+                    if candidate_obj.is_finite()
+                        && candidate_obj <= current_obj + c1 * alpha * g_dot_p
+                    {
+                        accepted = Some((
+                            candidate_model,
+                            candidate_coords,
+                            candidate_x,
+                            candidate_obj,
+                        ));
+                        break;
+                    }
+                }
+            }
+            alpha *= 0.5;
+        }
+
+        trace.push(FitIteration {
+            iteration,
+            objective: current_obj,
+            gradient_norm: norm,
+            step: if accepted.is_some() { alpha } else { 0.0 },
+        });
+
+        if let Some((next_model, next_coords, next_x, next_obj)) = accepted {
+            let s_k: Vec<f64> = next_x.iter().zip(&x_k).map(|(nx, x)| nx - x).collect();
+            let next_grad_coords = full_gradient(&next_model, population, policy, &next_coords)?;
+            let next_g = next_grad_coords.to_vec();
+            let y_k: Vec<f64> = next_g.iter().zip(&g_k).map(|(ng, g)| ng - g).collect();
+
+            let s_dot_y = dot(&s_k, &y_k);
+            let s_norm_sq = dot(&s_k, &s_k);
+
+            if s_norm_sq > 1e-20 {
+                if is_limited_memory {
+                    let r_k = if s_dot_y > 1e-8 {
+                        y_k
+                    } else {
+                        let theta = 0.8 * s_norm_sq / (s_norm_sq - s_dot_y);
+                        y_k.iter()
+                            .zip(&s_k)
+                            .map(|(y, s)| theta * y + (1.0 - theta) * s)
+                            .collect()
+                    };
+                    let s_dot_r = dot(&s_k, &r_k);
+                    if s_dot_r > 1e-12 {
+                        if lbfgs_history.len() >= history_size {
+                            lbfgs_history.remove(0);
+                        }
+                        lbfgs_history.push((s_k, r_k, 1.0 / s_dot_r));
+                    }
+                } else {
+                    let bs = mat_vec(&b_k, &s_k);
+                    let s_dot_bs = dot(&s_k, &bs);
+                    let (_, r_k) = if s_dot_y >= 0.2 * s_dot_bs {
+                        (1.0, y_k)
+                    } else {
+                        let th = (0.8 * s_dot_bs) / (s_dot_bs - s_dot_y).max(1e-12);
+                        let r: Vec<f64> = y_k
+                            .iter()
+                            .zip(&bs)
+                            .map(|(y, b)| th * y + (1.0 - th) * b)
+                            .collect();
+                        (th, r)
+                    };
+                    let s_dot_r = dot(&s_k, &r_k);
+                    if s_dot_r > 1e-12 && s_dot_bs > 1e-12 {
+                        b_k = update_b(&b_k, &bs, s_dot_bs, &r_k, s_dot_r);
+                        let rho = 1.0 / s_dot_r;
+                        h_k = update_h(&h_k, &s_k, &r_k, rho);
+                    }
+                }
+            }
+
+            if (current_obj - next_obj).abs()
+                <= config.objective_tolerance * (1.0 + current_obj.abs())
+            {
+                converged = true;
+                model = next_model;
+                break;
+            }
+
+            model = next_model;
+            x_k = next_x;
+            g_k = next_g;
+            current_obj = next_obj;
+            norm = l2_norm(&g_k);
+        } else {
+            break;
+        }
+    }
+
+    finalize_result(method, model, population, policy, config, converged, trace)
+}
+
+/// Fits a population model using dense Euclidean BFGS with Powell damping
+/// on the unconstrained product-manifold coordinates.
+pub fn fit_bfgs(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<FitResult> {
+    run_quasi_newton(
+        initial,
+        population,
+        policy,
+        config,
+        (
+            "damped_bfgs_product_manifold",
+            "Euclidean quasi-Newton (Powell-damped dense BFGS in unconstrained product-manifold coordinates)",
+        ),
+        false,
+        0,
+    )
+}
+
+/// Fits a population model using limited-memory Euclidean L-BFGS with Powell damping
+/// on the unconstrained product-manifold coordinates.
+pub fn fit_lbfgs(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<FitResult> {
+    run_quasi_newton(
+        initial,
+        population,
+        policy,
+        config,
+        (
+            "damped_lbfgs_product_manifold",
+            "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
+        ),
+        true,
+        10,
+    )
+}
