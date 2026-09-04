@@ -1150,6 +1150,32 @@
             "volume"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A single compartment eliminating at a constant, amount-independent rate, `dA/dt = -K0`,\nclamped at exactly zero once the compartment empties: `A(t) = max(A0 - K0*t, 0)` (issue\n#63, a follow-up to issue #32's Michaelis-Menten promotion). Unlike first-order or\nMichaelis-Menten elimination (which only approach zero asymptotically), zero-order\nelimination reaches zero in finite time and must stay there. The clamp is evaluated via\n`DualNumber::max` against a true zero constant (see `crates/mantra-engine/src/\nzero_order_elimination.rs`'s module doc comment for why this is exact, not an\napproximation, at every sensitivity order): past the exact elimination time, every\nderivative of `A` is exactly zero, not a numerical artifact of the clamp. IV-bolus dosing\nonly, for the same reason as `OneCompartmentMichaelisMenten` — `generic_ode` covers\ninfusion/extravascular dosing into this kinetics numerically. Arbitrary multi-dose bolus\nsequences — including a later dose reviving the compartment after it has hit zero — are\nsupported by reseeding `A0` at each dose boundary, since the kinetics are autonomous.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "k0": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "one_compartment_zero_order_elimination",
+              "type": "string"
+            },
+            "volume": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "k0",
+            "volume"
+          ],
+          "type": "object"
         }
       ]
     },

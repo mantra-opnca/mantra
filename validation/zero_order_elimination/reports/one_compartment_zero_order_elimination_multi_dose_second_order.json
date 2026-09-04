@@ -1,0 +1,28 @@
+{
+  "description": "one_compartment_zero_order_elimination production joint [log K0, log V, eta_K0] gradient/Hessian on the first dosing segment, vs. mantra_reference::zero_order_elimination's independent, hand-derived clamp oracle extended to second order.",
+  "fixture": "fixtures/one_compartment_zero_order_elimination_multi_dose.model.json + fixtures/one_compartment_zero_order_elimination_multi_dose.events.json",
+  "gradient_max_abs_error": 0.0,
+  "hessian_max_abs_error": 0.0,
+  "parameters": {
+    "K0": 20.0,
+    "V": 50.0,
+    "eta_K0": 0.15
+  },
+  "rows": [
+    {
+      "gradient_max_abs_error": 0.0,
+      "hessian_max_abs_error": 0.0,
+      "time": 4.0
+    },
+    {
+      "gradient_max_abs_error": 0.0,
+      "hessian_max_abs_error": 0.0,
+      "time": 5.0
+    },
+    {
+      "gradient_max_abs_error": 0.0,
+      "hessian_max_abs_error": 0.0,
+      "time": 6.0
+    }
+  ]
+}

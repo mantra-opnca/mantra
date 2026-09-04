@@ -3,6 +3,7 @@ mod michaelis_menten;
 pub mod ode;
 pub mod rng;
 pub mod simulate;
+mod zero_order_elimination;
 
 pub use rng::{derive_stream_seed, KeyedRng};
 pub use simulate::{
@@ -238,6 +239,21 @@ pub fn simulate_subject(
                     .collect(),
             )
         }
+        CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+            let values = model.zero_order_elimination_values(eta)?;
+            let (k0, volume) = zero_order_elimination::unpack(
+                values
+                    .into_iter()
+                    .map(|value| ForwardValue::constant(value, 0))
+                    .collect(),
+            );
+            Ok(
+                zero_order_elimination::simulate_subject_forward(model, subject, k0, volume)?
+                    .into_iter()
+                    .map(|(prediction, _)| prediction)
+                    .collect(),
+            )
+        }
     }
 }
 
@@ -328,6 +344,30 @@ pub fn simulate_subject_with_sensitivities(
                 michaelis_menten::unpack(values.into_iter().map(join).collect());
             Ok(
                 michaelis_menten::simulate_subject_forward(model, subject, vmax, km, volume)?
+                    .into_iter()
+                    .map(|(prediction, value)| PredictionSensitivity {
+                        prediction,
+                        fixed_log_derivatives: value.derivatives[..p].to_vec(),
+                        eta_derivatives: value.derivatives[p..].to_vec(),
+                    })
+                    .collect(),
+            )
+        }
+        CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+            let p = model.fixed_parameter_ids.len();
+            let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
+                value: value.value,
+                derivatives: value
+                    .fixed_log_derivatives
+                    .into_iter()
+                    .chain(value.eta_derivatives)
+                    .collect(),
+            };
+            let values = model.differentiated_zero_order_elimination_values(eta)?;
+            let (k0, volume) =
+                zero_order_elimination::unpack(values.into_iter().map(join).collect());
+            Ok(
+                zero_order_elimination::simulate_subject_forward(model, subject, k0, volume)?
                     .into_iter()
                     .map(|(prediction, value)| PredictionSensitivity {
                         prediction,
@@ -429,6 +469,26 @@ pub fn simulate_subject_with_second_order_sensitivities(
                 michaelis_menten::unpack(values.into_iter().map(join).collect());
             Ok(
                 michaelis_menten::simulate_subject_forward(model, subject, vmax, km, volume)?
+                    .into_iter()
+                    .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+                        prediction,
+                        eta_gradient: value.gradient,
+                        eta_hessian: value.hessian,
+                    })
+                    .collect(),
+            )
+        }
+        CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+            let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
+                value: value.value,
+                gradient: value.eta_gradient,
+                hessian: value.eta_hessian,
+            };
+            let values = model.second_order_zero_order_elimination_values(eta)?;
+            let (k0, volume) =
+                zero_order_elimination::unpack(values.into_iter().map(join).collect());
+            Ok(
+                zero_order_elimination::simulate_subject_forward(model, subject, k0, volume)?
                     .into_iter()
                     .map(|(prediction, value)| PredictionSecondOrderSensitivity {
                         prediction,
@@ -550,6 +610,28 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
                     .collect(),
             )
         }
+        CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+            let join = |value: mantra_model::JointSecondOrderIndividualValue| SecondOrderDual {
+                value: value.value,
+                gradient: value.gradient,
+                hessian: value.hessian,
+            };
+            let values = model.joint_second_order_zero_order_elimination_values(eta)?;
+            let (k0, volume) =
+                zero_order_elimination::unpack(values.into_iter().map(join).collect());
+            Ok(
+                zero_order_elimination::simulate_subject_forward(model, subject, k0, volume)?
+                    .into_iter()
+                    .map(
+                        |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                            prediction,
+                            gradient: value.gradient,
+                            hessian: value.hessian,
+                        },
+                    )
+                    .collect(),
+            )
+        }
     }
 }
 
@@ -631,6 +713,19 @@ pub fn simulate_subject_with_joint_higher_order_sensitivities(
                     .collect(),
             )
         }
+        CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+            let values = model.joint_higher_order_zero_order_elimination_values(eta)?;
+            let (k0, volume) = zero_order_elimination::unpack(values);
+            Ok(
+                zero_order_elimination::simulate_subject_forward(model, subject, k0, volume)?
+                    .into_iter()
+                    .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
+                        prediction,
+                        dual,
+                    })
+                    .collect(),
+            )
+        }
     }
 }
 
@@ -645,7 +740,8 @@ fn simulate_subject_forward<T: DualNumber>(
         CompiledComponent::OneCompartmentLinear(kernel) => kernel.administration,
         CompiledComponent::GenericOde(_)
         | CompiledComponent::MammillaryLinear(_)
-        | CompiledComponent::OneCompartmentMichaelisMenten(_) => {
+        | CompiledComponent::OneCompartmentMichaelisMenten(_)
+        | CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
             return Err(MantraError::Unsupported(
                 "simulate_subject_forward requires a one_compartment_linear component".into(),
             ))

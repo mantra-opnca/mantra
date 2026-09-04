@@ -1,0 +1,61 @@
+{
+  "description": "one_compartment_zero_order_elimination production state across a two-dose event sequence (including a revival dose after full depletion) + first-order [log K0, log V, eta_K0] sensitivities on the first dosing segment, vs. mantra_reference::zero_order_elimination's independent, hand-derived clamp oracle.",
+  "fixture": "fixtures/one_compartment_zero_order_elimination_multi_dose.model.json + fixtures/one_compartment_zero_order_elimination_multi_dose.events.json",
+  "parameters": {
+    "K0": 20.0,
+    "V": 50.0
+  },
+  "rows": [
+    {
+      "oracle_state": 0.4,
+      "production_state": 0.4,
+      "sensitivity_max_abs_error": 0.0,
+      "state_abs_error": 0.0,
+      "time": 4.0
+    },
+    {
+      "oracle_state": 0.0,
+      "production_state": 0.0,
+      "sensitivity_max_abs_error": 0.0,
+      "state_abs_error": 0.0,
+      "time": 5.0
+    },
+    {
+      "oracle_state": 0.0,
+      "production_state": 0.0,
+      "sensitivity_max_abs_error": 0.0,
+      "state_abs_error": 0.0,
+      "time": 6.0
+    },
+    {
+      "oracle_state": 0.4,
+      "production_state": 0.4,
+      "sensitivity_max_abs_error": null,
+      "state_abs_error": 0.0,
+      "time": 12.0
+    },
+    {
+      "oracle_state": 0.0,
+      "production_state": 0.0,
+      "sensitivity_max_abs_error": null,
+      "state_abs_error": 0.0,
+      "time": 13.0
+    },
+    {
+      "oracle_state": 0.0,
+      "production_state": 0.0,
+      "sensitivity_max_abs_error": null,
+      "state_abs_error": 0.0,
+      "time": 14.0
+    },
+    {
+      "oracle_state": 0.0,
+      "production_state": 0.0,
+      "sensitivity_max_abs_error": null,
+      "state_abs_error": 0.0,
+      "time": 20.0
+    }
+  ],
+  "sensitivity_max_abs_error": 0.0,
+  "state_max_abs_error": 0.0
+}

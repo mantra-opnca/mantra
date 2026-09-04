@@ -522,7 +522,8 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         CompiledComponent::MammillaryLinear(kernel) => kernel.administration,
         CompiledComponent::OneCompartmentLinear(_)
         | CompiledComponent::GenericOde(_)
-        | CompiledComponent::OneCompartmentMichaelisMenten(_) => {
+        | CompiledComponent::OneCompartmentMichaelisMenten(_)
+        | CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
             return Err(MantraError::Unsupported(
                 "mammillary::simulate_subject_forward requires a mammillary_linear component"
                     .into(),

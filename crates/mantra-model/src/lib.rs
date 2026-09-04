@@ -306,6 +306,24 @@ pub enum StructuralComponent {
         km: SemanticId,
         volume: SemanticId,
     },
+    /// A single compartment eliminating at a constant, amount-independent rate, `dA/dt = -K0`,
+    /// clamped at exactly zero once the compartment empties: `A(t) = max(A0 - K0*t, 0)` (issue
+    /// #63, a follow-up to issue #32's Michaelis-Menten promotion). Unlike first-order or
+    /// Michaelis-Menten elimination (which only approach zero asymptotically), zero-order
+    /// elimination reaches zero in finite time and must stay there. The clamp is evaluated via
+    /// `DualNumber::max` against a true zero constant (see `crates/mantra-engine/src/
+    /// zero_order_elimination.rs`'s module doc comment for why this is exact, not an
+    /// approximation, at every sensitivity order): past the exact elimination time, every
+    /// derivative of `A` is exactly zero, not a numerical artifact of the clamp. IV-bolus dosing
+    /// only, for the same reason as `OneCompartmentMichaelisMenten` — `generic_ode` covers
+    /// infusion/extravascular dosing into this kinetics numerically. Arbitrary multi-dose bolus
+    /// sequences — including a later dose reviving the compartment after it has hit zero — are
+    /// supported by reseeding `A0` at each dose boundary, since the kinetics are autonomous.
+    OneCompartmentZeroOrderElimination {
+        id: SemanticId,
+        k0: SemanticId,
+        volume: SemanticId,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -458,6 +476,7 @@ pub enum CompiledComponent {
     GenericOde(CompiledOdeComponent),
     MammillaryLinear(CompiledMammillaryLinear),
     OneCompartmentMichaelisMenten(CompiledOneCompartmentMichaelisMenten),
+    OneCompartmentZeroOrderElimination(CompiledOneCompartmentZeroOrderElimination),
 }
 
 impl CompiledComponent {
@@ -467,6 +486,7 @@ impl CompiledComponent {
             Self::GenericOde(kernel) => &kernel.id,
             Self::MammillaryLinear(kernel) => &kernel.id,
             Self::OneCompartmentMichaelisMenten(kernel) => &kernel.id,
+            Self::OneCompartmentZeroOrderElimination(kernel) => &kernel.id,
         }
     }
 }
@@ -477,6 +497,14 @@ pub struct CompiledOneCompartmentMichaelisMenten {
     pub id: SemanticId,
     pub vmax: SemanticId,
     pub km: SemanticId,
+    pub volume: SemanticId,
+}
+
+/// The compiled form of `StructuralComponent::OneCompartmentZeroOrderElimination`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledOneCompartmentZeroOrderElimination {
+    pub id: SemanticId,
+    pub k0: SemanticId,
     pub volume: SemanticId,
 }
 
@@ -2116,6 +2144,460 @@ positive and finite"
         Ok(values)
     }
 
+    /// The semantic ids of a `one_compartment_zero_order_elimination` kernel's individual
+    /// parameters, in the fixed order every `*_zero_order_elimination_values` method returns
+    /// values in: `K0`, `volume`.
+    fn zero_order_elimination_component_ids(
+        kernel: &CompiledOneCompartmentZeroOrderElimination,
+    ) -> Vec<SemanticId> {
+        vec![kernel.k0.clone(), kernel.volume.clone()]
+    }
+
+    /// The compiled `one_compartment_zero_order_elimination` kernel's individual K0 and volume —
+    /// value only, no derivatives — in `Self::zero_order_elimination_component_ids`'s fixed
+    /// order. The `one_compartment_zero_order_elimination` analogue of `individual_values`.
+    pub fn zero_order_elimination_values(&self, eta: &[f64]) -> Result<Vec<f64>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.zero_order_elimination_kernel()?;
+        let ids = Self::zero_order_elimination_component_ids(kernel);
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| (parameter.id.clone(), parameter.value))
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .zip(eta.iter().copied())
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|parameter| (parameter.id.clone(), &parameter.expression))
+            .collect();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let values = ids
+            .iter()
+            .map(|id| {
+                evaluate_individual(id, &definitions, &fixed, &random, &mut cache, &mut visiting)
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if values
+            .iter()
+            .any(|value| !value.is_finite() || *value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "one_compartment_zero_order_elimination individual K0 and volume must be \
+positive and finite"
+                    .into(),
+            ));
+        }
+        Ok(values)
+    }
+
+    /// The `one_compartment_zero_order_elimination` analogue of `differentiated_individual_values`:
+    /// exact forward-mode `[fixed_log; eta]` derivatives of each value
+    /// `zero_order_elimination_values` returns, in the same fixed order.
+    pub fn differentiated_zero_order_elimination_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<Vec<DifferentiatedValue>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.zero_order_elimination_kernel()?;
+        let ids = Self::zero_order_elimination_component_ids(kernel);
+        let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let mut derivatives = vec![0.0; dimension];
+                if let Some(index) = self
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    derivatives[index] = parameter.value;
+                }
+                (
+                    parameter.id.clone(),
+                    ForwardValue {
+                        value: parameter.value,
+                        derivatives,
+                    },
+                )
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut derivatives = vec![0.0; dimension];
+                derivatives[self.fixed_parameter_ids.len() + index] = 1.0;
+                (
+                    id,
+                    ForwardValue {
+                        value: eta[index],
+                        derivatives,
+                    },
+                )
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|p| (p.id.clone(), &p.expression))
+            .collect();
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let values = ids
+            .iter()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if values
+            .iter()
+            .any(|value| !value.value.is_finite() || value.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "one_compartment_zero_order_elimination individual K0 and volume must be \
+positive and finite"
+                    .into(),
+            ));
+        }
+        Ok(values
+            .into_iter()
+            .map(|value| DifferentiatedValue {
+                value: value.value,
+                fixed_log_derivatives: value.derivatives[..self.fixed_parameter_ids.len()].to_vec(),
+                eta_derivatives: value.derivatives[self.fixed_parameter_ids.len()..].to_vec(),
+            })
+            .collect())
+    }
+
+    /// The `one_compartment_zero_order_elimination` analogue of `second_order_individual_values`:
+    /// exact eta-gradient and eta-Hessian of each value `zero_order_elimination_values` returns,
+    /// in the same fixed order.
+    pub fn second_order_zero_order_elimination_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<Vec<SecondOrderIndividualValue>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.zero_order_elimination_kernel()?;
+        let ids = Self::zero_order_elimination_component_ids(kernel);
+        let dimension = self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                (
+                    parameter.id.clone(),
+                    SecondOrderDual::constant(parameter.value, dimension),
+                )
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut gradient = vec![0.0; dimension];
+                gradient[index] = 1.0;
+                (
+                    id,
+                    SecondOrderDual {
+                        value: eta[index],
+                        gradient,
+                        hessian: vec![vec![0.0; dimension]; dimension],
+                    },
+                )
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|p| (p.id.clone(), &p.expression))
+            .collect();
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let values = ids
+            .iter()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if values
+            .iter()
+            .any(|value| !value.value.is_finite() || value.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "one_compartment_zero_order_elimination individual K0 and volume must be \
+positive and finite"
+                    .into(),
+            ));
+        }
+        Ok(values
+            .into_iter()
+            .map(|value| SecondOrderIndividualValue {
+                value: value.value,
+                eta_gradient: value.gradient,
+                eta_hessian: value.hessian,
+            })
+            .collect())
+    }
+
+    /// The `one_compartment_zero_order_elimination` analogue of
+    /// `joint_second_order_individual_values`: exact gradient and Hessian in the joint
+    /// `[fixed_log; eta]` coordinate of each value `zero_order_elimination_values` returns, in
+    /// the same fixed order.
+    pub fn joint_second_order_zero_order_elimination_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<Vec<JointSecondOrderIndividualValue>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.zero_order_elimination_kernel()?;
+        let ids = Self::zero_order_elimination_component_ids(kernel);
+        let p = self.fixed_parameter_ids.len();
+        let dimension = p + self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let mut gradient = vec![0.0; dimension];
+                let mut hessian = vec![vec![0.0; dimension]; dimension];
+                if let Some(index) = self
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    gradient[index] = parameter.value;
+                    hessian[index][index] = parameter.value;
+                }
+                (
+                    parameter.id.clone(),
+                    SecondOrderDual {
+                        value: parameter.value,
+                        gradient,
+                        hessian,
+                    },
+                )
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut gradient = vec![0.0; dimension];
+                gradient[p + index] = 1.0;
+                (
+                    id,
+                    SecondOrderDual {
+                        value: eta[index],
+                        gradient,
+                        hessian: vec![vec![0.0; dimension]; dimension],
+                    },
+                )
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|p| (p.id.clone(), &p.expression))
+            .collect();
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let values = ids
+            .iter()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if values
+            .iter()
+            .any(|value| !value.value.is_finite() || value.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "one_compartment_zero_order_elimination individual K0 and volume must be \
+positive and finite"
+                    .into(),
+            ));
+        }
+        Ok(values
+            .into_iter()
+            .map(|value| JointSecondOrderIndividualValue {
+                value: value.value,
+                gradient: value.gradient,
+                hessian: value.hessian,
+            })
+            .collect())
+    }
+
+    /// The `one_compartment_zero_order_elimination` analogue of
+    /// `joint_higher_order_individual_values`: each value `zero_order_elimination_values`
+    /// returns, as a full `HigherOrderDual` in the joint `[fixed_log; eta]` coordinate, in the
+    /// same fixed order.
+    pub fn joint_higher_order_zero_order_elimination_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<Vec<HigherOrderDual>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.zero_order_elimination_kernel()?;
+        let ids = Self::zero_order_elimination_component_ids(kernel);
+        let p = self.fixed_parameter_ids.len();
+        let dimension = p + self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let mut dual = HigherOrderDual::constant(parameter.value, dimension);
+                if let Some(index) = self
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    dual.d1[index] = parameter.value;
+                    dual.d2[index][index] = parameter.value;
+                    dual.d3[index][index][index] = parameter.value;
+                    dual.d4[index][index][index][index] = parameter.value;
+                }
+                (parameter.id.clone(), dual)
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut dual = HigherOrderDual::constant(eta[index], dimension);
+                dual.d1[p + index] = 1.0;
+                (id, dual)
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|p| (p.id.clone(), &p.expression))
+            .collect();
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let values = ids
+            .iter()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if values
+            .iter()
+            .any(|value| !value.value.is_finite() || value.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "one_compartment_zero_order_elimination individual K0 and volume must be \
+positive and finite"
+                    .into(),
+            ));
+        }
+        Ok(values)
+    }
+
+    /// The compiled `one_compartment_zero_order_elimination` kernel, or an explicit `Unsupported`
+    /// error otherwise. The `one_compartment_zero_order_elimination` analogue of
+    /// `analytical_kernel`.
+    fn zero_order_elimination_kernel(&self) -> Result<&CompiledOneCompartmentZeroOrderElimination> {
+        match &self.kernel {
+            CompiledComponent::OneCompartmentZeroOrderElimination(kernel) => Ok(kernel),
+            CompiledComponent::OneCompartmentLinear(_)
+            | CompiledComponent::GenericOde(_)
+            | CompiledComponent::MammillaryLinear(_)
+            | CompiledComponent::OneCompartmentMichaelisMenten(_) => Err(MantraError::Unsupported(
+                "this function requires a one_compartment_zero_order_elimination component".into(),
+            )),
+        }
+    }
+
     fn parameter_value(&self, id: &SemanticId) -> Option<f64> {
         self.model
             .parameters
@@ -2159,6 +2641,17 @@ second_order_michaelis_menten_values/joint_second_order_michaelis_menten_values/
 joint_higher_order_michaelis_menten_values family instead (see issue #32)"
                     .into(),
             )),
+            CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+                Err(MantraError::Unsupported(
+                    "one_compartment_zero_order_elimination components do not support \
+individual_values, differentiated_individual_values, second_order_individual_values, \
+joint_second_order_individual_values, or joint_higher_order_individual_values; use the \
+zero_order_elimination_values/differentiated_zero_order_elimination_values/\
+second_order_zero_order_elimination_values/joint_second_order_zero_order_elimination_values/\
+joint_higher_order_zero_order_elimination_values family instead (see issue #63)"
+                        .into(),
+                ))
+            }
         }
     }
 
@@ -2169,9 +2662,12 @@ joint_higher_order_michaelis_menten_values family instead (see issue #32)"
             CompiledComponent::MammillaryLinear(kernel) => Ok(kernel),
             CompiledComponent::OneCompartmentLinear(_)
             | CompiledComponent::GenericOde(_)
-            | CompiledComponent::OneCompartmentMichaelisMenten(_) => Err(MantraError::Unsupported(
-                "this function requires a mammillary_linear component".into(),
-            )),
+            | CompiledComponent::OneCompartmentMichaelisMenten(_)
+            | CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+                Err(MantraError::Unsupported(
+                    "this function requires a mammillary_linear component".into(),
+                ))
+            }
         }
     }
 
@@ -2182,9 +2678,12 @@ joint_higher_order_michaelis_menten_values family instead (see issue #32)"
             CompiledComponent::OneCompartmentMichaelisMenten(kernel) => Ok(kernel),
             CompiledComponent::OneCompartmentLinear(_)
             | CompiledComponent::GenericOde(_)
-            | CompiledComponent::MammillaryLinear(_) => Err(MantraError::Unsupported(
-                "this function requires a one_compartment_michaelis_menten component".into(),
-            )),
+            | CompiledComponent::MammillaryLinear(_)
+            | CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+                Err(MantraError::Unsupported(
+                    "this function requires a one_compartment_michaelis_menten component".into(),
+                ))
+            }
         }
     }
 
@@ -2229,7 +2728,8 @@ joint_higher_order_michaelis_menten_values family instead (see issue #32)"
             CompiledComponent::GenericOde(kernel) => kernel,
             CompiledComponent::OneCompartmentLinear(_)
             | CompiledComponent::MammillaryLinear(_)
-            | CompiledComponent::OneCompartmentMichaelisMenten(_) => {
+            | CompiledComponent::OneCompartmentMichaelisMenten(_)
+            | CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
                 return Err(MantraError::Unsupported(
                     "ode_derivative_forward requires a generic_ode component".into(),
                 ))
@@ -3569,6 +4069,24 @@ each needs an explicit dose_fraction to split the dose between them",
                     },
                 )
             }
+            StructuralComponent::OneCompartmentZeroOrderElimination { id, k0, volume } => {
+                require_unique(&mut identifiers, id, "component")?;
+                for parameter in [k0, volume] {
+                    if !definitions.contains_key(parameter) {
+                        return Err(MantraError::Validation(format!(
+                            "component references unresolved individual parameter {}",
+                            parameter.0
+                        )));
+                    }
+                }
+                CompiledComponent::OneCompartmentZeroOrderElimination(
+                    CompiledOneCompartmentZeroOrderElimination {
+                        id: id.clone(),
+                        k0: k0.clone(),
+                        volume: volume.clone(),
+                    },
+                )
+            }
         };
         if self.endpoints.len() != 1 {
             return Err(MantraError::Unsupported(
@@ -3587,7 +4105,8 @@ each needs an explicit dose_fraction to split the dose between them",
                 PredictionSource::CentralConcentration,
                 CompiledComponent::OneCompartmentLinear(_)
                 | CompiledComponent::MammillaryLinear(_)
-                | CompiledComponent::OneCompartmentMichaelisMenten(_),
+                | CompiledComponent::OneCompartmentMichaelisMenten(_)
+                | CompiledComponent::OneCompartmentZeroOrderElimination(_),
             ) => {}
             (PredictionSource::Compartment { id }, CompiledComponent::GenericOde(ode)) => {
                 if !ode.compartments.contains(id) {
@@ -3600,7 +4119,8 @@ each needs an explicit dose_fraction to split the dose between them",
             (PredictionSource::CentralConcentration, CompiledComponent::GenericOde(_)) => {
                 return Err(MantraError::Validation(
                     "central_concentration prediction requires a one_compartment_linear, \
-mammillary_linear, or one_compartment_michaelis_menten component"
+mammillary_linear, one_compartment_michaelis_menten, or \
+one_compartment_zero_order_elimination component"
                         .into(),
                 ));
             }
@@ -3608,7 +4128,8 @@ mammillary_linear, or one_compartment_michaelis_menten component"
                 PredictionSource::Compartment { .. },
                 CompiledComponent::OneCompartmentLinear(_)
                 | CompiledComponent::MammillaryLinear(_)
-                | CompiledComponent::OneCompartmentMichaelisMenten(_),
+                | CompiledComponent::OneCompartmentMichaelisMenten(_)
+                | CompiledComponent::OneCompartmentZeroOrderElimination(_),
             ) => {
                 return Err(MantraError::Validation(
                     "compartment prediction requires a generic_ode component".into(),
@@ -3656,6 +4177,9 @@ mammillary_linear, or one_compartment_michaelis_menten component"
             }
             CompiledComponent::OneCompartmentMichaelisMenten(_) => {
                 plan.michaelis_menten_values(&vec![0.0; plan.eta_dimension()])?;
+            }
+            CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+                plan.zero_order_elimination_values(&vec![0.0; plan.eta_dimension()])?;
             }
             CompiledComponent::GenericOde(ode) => {
                 let fixed: BTreeMap<_, _> = plan

@@ -114,7 +114,8 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         CompiledComponent::OneCompartmentMichaelisMenten(_) => {}
         CompiledComponent::OneCompartmentLinear(_)
         | CompiledComponent::MammillaryLinear(_)
-        | CompiledComponent::GenericOde(_) => {
+        | CompiledComponent::GenericOde(_)
+        | CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
             return Err(MantraError::Unsupported(
                 "michaelis_menten::simulate_subject_forward requires a \
 one_compartment_michaelis_menten component"

@@ -32,6 +32,8 @@ validation:
     python3 validation/scripts/plot_mammillary_diagnostics.py .
     cargo run -q --release -p mantra-engine --example michaelis_menten_independent_oracle_validation
     cargo run -q --release -p mantra-engine --example michaelis_menten_second_order_independent_oracle_validation
+    cargo run -q --release -p mantra-engine --example zero_order_elimination_independent_oracle_validation
+    cargo run -q --release -p mantra-engine --example zero_order_elimination_second_order_independent_oracle_validation
     cargo run -q --release -p mantra-information --example population_conditional_nll_closure_step_size_grid
     cargo run -q --release -p mantra-information --example population_laplace_nll_closure_step_size_grid
     python3 validation/scripts/plot_derivative_diagnostics.py .

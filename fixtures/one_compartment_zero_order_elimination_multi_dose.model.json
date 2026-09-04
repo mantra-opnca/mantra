@@ -1,0 +1,32 @@
+{
+  "schema_version": "mantra.model-package/v1alpha2",
+  "scientific_model": {
+    "id": "one-compartment-zero-order-elimination-multi-dose",
+    "parameters": [
+      {"id": "K0", "value": 20.0, "unit": {"symbol": "mg/h"}, "domain": "positive", "role": "structural"},
+      {"id": "V", "value": 50.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+      {"id": "SIGMA_ADD", "value": 0.05, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
+    ],
+    "random_effects": [
+      {"id": "IIV", "effects": ["ETA_K0"], "covariance": [[0.09]]}
+    ],
+    "individual_parameters": [
+      {"id": "K0_i", "unit": {"symbol": "mg/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "K0"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_K0"}}]}},
+      {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+    ],
+    "components": [
+      {
+        "kind": "one_compartment_zero_order_elimination",
+        "id": "PK",
+        "k0": "K0_i",
+        "volume": "V_i"
+      }
+    ],
+    "endpoints": [
+      {"id": "DV", "component": "PK", "prediction": "central_concentration", "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": ["pk.one_compartment_zero_order_elimination", "route.iv_bolus", "iiv.lognormal"],
+  "extensions": {}
+}

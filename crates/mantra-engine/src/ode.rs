@@ -158,9 +158,10 @@ fn generic_ode_kernel(model: &ExecutableModelPlan) -> Result<&CompiledOdeCompone
         CompiledComponent::GenericOde(ode) => Ok(ode),
         CompiledComponent::OneCompartmentLinear(_)
         | CompiledComponent::MammillaryLinear(_)
-        | CompiledComponent::OneCompartmentMichaelisMenten(_) => Err(MantraError::Unsupported(
-            "this function requires a generic_ode component".into(),
-        )),
+        | CompiledComponent::OneCompartmentMichaelisMenten(_)
+        | CompiledComponent::OneCompartmentZeroOrderElimination(_) => Err(
+            MantraError::Unsupported("this function requires a generic_ode component".into()),
+        ),
     }
 }
 
