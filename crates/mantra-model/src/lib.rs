@@ -774,6 +774,50 @@ impl ExecutableModelPlan {
         })
     }
 
+    /// Evaluates all declared individual parameter expressions in the model graph for a given eta vector.
+    pub fn evaluate_all_individual_parameters(&self, eta: &[f64]) -> Result<Vec<(String, f64)>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| (parameter.id.clone(), parameter.value))
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .zip(eta.iter().copied())
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|parameter| (parameter.id.clone(), &parameter.expression))
+            .collect();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let mut results = Vec::with_capacity(self.model.individual_parameters.len());
+        for parameter in &self.model.individual_parameters {
+            let value = evaluate_individual(
+                &parameter.id,
+                &definitions,
+                &fixed,
+                &random,
+                &mut cache,
+                &mut visiting,
+            )?;
+            results.push((parameter.id.0.clone(), value));
+        }
+        Ok(results)
+    }
+
     /// Evaluates the compiled expression graph once with vector forward-mode derivatives.
     /// This keeps sensitivities tied to semantic ids and the compiled plan instead of assuming
     /// that `CL`, `V`, or `Ka` are direct source fields or use lognormal expressions.

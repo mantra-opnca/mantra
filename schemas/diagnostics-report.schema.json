@@ -1,0 +1,377 @@
+{
+  "$defs": {
+    "DiagnosticsProvenance": {
+      "additionalProperties": false,
+      "description": "Declares the statistical formulas, linearization points, NPDE simulation settings,\nand geometric metric definitions behind a diagnostics report.",
+      "properties": {
+        "cwres_linearization": {
+          "type": "string"
+        },
+        "geometry_metric": {
+          "type": "string"
+        },
+        "npde_replicates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "npde_seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "shrinkage_definition": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cwres_linearization",
+        "shrinkage_definition",
+        "geometry_metric"
+      ],
+      "type": "object"
+    },
+    "EpsilonShrinkage": {
+      "additionalProperties": false,
+      "description": "Population-level residual ($\\epsilon$) shrinkage diagnostic.",
+      "properties": {
+        "observation_count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sd_iwres": {
+          "format": "double",
+          "type": "number"
+        },
+        "sd_npde": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sd_shrinkage_fraction": {
+          "format": "double",
+          "type": "number"
+        },
+        "sd_shrinkage_percent": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "sd_shrinkage_fraction",
+        "sd_shrinkage_percent",
+        "sd_iwres",
+        "observation_count"
+      ],
+      "type": "object"
+    },
+    "EtaShrinkage": {
+      "additionalProperties": false,
+      "description": "Per-parameter $\\eta$-shrinkage diagnostic for a random effect.",
+      "properties": {
+        "empirical_mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "empirical_sd": {
+          "format": "double",
+          "type": "number"
+        },
+        "mean_individual_shrinkage_percent": {
+          "format": "double",
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "population_sd": {
+          "format": "double",
+          "type": "number"
+        },
+        "sd_shrinkage_fraction": {
+          "format": "double",
+          "type": "number"
+        },
+        "sd_shrinkage_percent": {
+          "format": "double",
+          "type": "number"
+        },
+        "var_shrinkage_fraction": {
+          "format": "double",
+          "type": "number"
+        },
+        "var_shrinkage_percent": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "sd_shrinkage_fraction",
+        "sd_shrinkage_percent",
+        "var_shrinkage_fraction",
+        "var_shrinkage_percent",
+        "empirical_mean",
+        "empirical_sd",
+        "population_sd",
+        "mean_individual_shrinkage_percent"
+      ],
+      "type": "object"
+    },
+    "PredictionRecordState": {
+      "enum": [
+        "observed",
+        "censored",
+        "missing",
+        "excluded"
+      ],
+      "type": "string"
+    },
+    "ResidualRecord": {
+      "additionalProperties": false,
+      "description": "A residual record for a single observation or non-observation event row.",
+      "properties": {
+        "cwres": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "geodesic_residual": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "geometric_leverage": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ipred": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ires": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "iwres": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "npde": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "observation": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pde": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pred": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "record_state": {
+          "$ref": "#/$defs/PredictionRecordState"
+        },
+        "res": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "wres": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "subject",
+        "time",
+        "source_row",
+        "record_state"
+      ],
+      "type": "object"
+    },
+    "SubjectDiagnostic": {
+      "additionalProperties": false,
+      "description": "Subject-level empirical Bayes estimates and geometry diagnostics.",
+      "properties": {
+        "eta": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "eta_standard_errors": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "individual_parameters": {
+          "items": {
+            "$ref": "#/$defs/SubjectIndividualParameter"
+          },
+          "type": "array"
+        },
+        "individual_shrinkage_percent": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "information_distance": {
+          "format": "double",
+          "type": "number"
+        },
+        "mean_leverage": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "eta",
+        "eta_standard_errors",
+        "individual_parameters",
+        "individual_shrinkage_percent",
+        "information_distance"
+      ],
+      "type": "object"
+    },
+    "SubjectIndividualParameter": {
+      "additionalProperties": false,
+      "description": "A named individual parameter value for a subject.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.diagnostics-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Complete population diagnostics report.",
+  "properties": {
+    "epsilon_shrinkage": {
+      "$ref": "#/$defs/EpsilonShrinkage"
+    },
+    "eta_shrinkage": {
+      "items": {
+        "$ref": "#/$defs/EtaShrinkage"
+      },
+      "type": "array"
+    },
+    "model_hash": {
+      "type": "string"
+    },
+    "model_id": {
+      "type": "string"
+    },
+    "provenance": {
+      "$ref": "#/$defs/DiagnosticsProvenance"
+    },
+    "residuals": {
+      "items": {
+        "$ref": "#/$defs/ResidualRecord"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.diagnostics-report/v1alpha1"
+    },
+    "subjects": {
+      "items": {
+        "$ref": "#/$defs/SubjectDiagnostic"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "model_id",
+    "model_hash",
+    "eta_shrinkage",
+    "epsilon_shrinkage",
+    "subjects",
+    "residuals",
+    "provenance"
+  ],
+  "title": "MANTRA empirical Bayes estimates, shrinkage, and residual diagnostics report",
+  "type": "object"
+}

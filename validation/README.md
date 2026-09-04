@@ -15,7 +15,9 @@ scientific invariants.
 | `events/` | Simultaneous-event, infusion, missing, and censoring semantics | Every commit |
 | `likelihood/` | Continuous densities, BLQ CDF contributions, eta prior normalization | Every commit |
 | `population/` | Eta modes, Hessian status, Laplace decomposition, reduction invariance | Every commit/nightly |
-| `geometry/` | Declared information spectra/rank, record contributions, weak-direction probes, chart pullbacks, SPD retractions | Every commit |
+| [`diagnostics/`](diagnostics/) | Empirical Bayes shrinkage, exact CWRES linearization, decorrelated simulation NPDE, and Fisher-Rao geometry | Every commit |
+| [`simulation/`](simulation/) | Bitwise reproducible keyed ChaCha8 stochastic simulation and empirical moment recovery | Every commit |
+| [`geometry/`](geometry/) | Declared information spectra/rank, record contributions, weak-direction probes, chart pullbacks, SPD retractions | Every commit |
 | `interop/` | Package serialization, rebinding hashes, PharmPy certificates | Every commit/nightly |
 Regenerate the basic fixtures, reports, fit, and visual with `just validation`.
 

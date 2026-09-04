@@ -67,6 +67,16 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    Diagnostics {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long, default_value_t = 0)]
+        npde_replicates: usize,
+        #[arg(long)]
+        seed: Option<u64>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     Information {
         model: PathBuf,
         events: PathBuf,
@@ -231,6 +241,13 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             contract_schema::<fit::ParameterUncertaintySimulationReport>(
                 fit::PARAMETER_UNCERTAINTY_SIMULATION_REPORT_SCHEMA,
                 "MANTRA simulation report with parameter uncertainty (observed-information covariance)",
+            )?,
+        ),
+        (
+            "diagnostics-report.schema.json",
+            contract_schema::<engine::PopulationDiagnostics>(
+                engine::DIAGNOSTICS_REPORT_SCHEMA,
+                "MANTRA empirical Bayes estimates, shrinkage, and residual diagnostics report",
             )?,
         ),
     ])
@@ -487,6 +504,34 @@ fn main() -> Result<()> {
                     .map_err(anyhow::Error::msg)?;
             write_json(&result, output.as_deref())?;
         }
+        Command::Diagnostics {
+            model: source,
+            events,
+            npde_replicates,
+            seed,
+            output,
+        } => {
+            let (package, population) = load(&source, &events)?;
+            let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let policy = model::RuntimePolicy::default();
+            let eval = engine::evaluate_population(&plan, &population, &policy)
+                .map_err(anyhow::Error::msg)?;
+            let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+            let config = engine::DiagnosticsConfig {
+                npde_replicates,
+                npde_seed: seed,
+            };
+            let result = engine::compute_population_diagnostics(
+                &plan,
+                &population,
+                &model_hash,
+                &policy,
+                &eval,
+                &config,
+            )
+            .map_err(anyhow::Error::msg)?;
+            write_json(&result, output.as_deref())?;
+        }
         Command::Information {
             model: source,
             events,
@@ -677,6 +722,38 @@ mod tests {
                 "threads": 4
             },
             "records": []
+        });
+        assert!(validator.is_valid(&valid));
+        let mut unknown = valid.clone();
+        unknown["unexpected"] = json!(true);
+        assert!(!validator.is_valid(&unknown));
+    }
+
+    #[test]
+    fn diagnostics_report_schema_rejects_missing_and_unknown_fields() {
+        let schema = schema("diagnostics-report.schema.json");
+        let validator = jsonschema::draft202012::new(&schema).unwrap();
+        assert!(!validator.is_valid(&json!({
+            "schema_version": engine::DIAGNOSTICS_REPORT_SCHEMA
+        })));
+        let valid = json!({
+            "schema_version": engine::DIAGNOSTICS_REPORT_SCHEMA,
+            "model_id": "test_model",
+            "model_hash": "abcd1234",
+            "eta_shrinkage": [],
+            "epsilon_shrinkage": {
+                "sd_shrinkage_fraction": 0.1,
+                "sd_shrinkage_percent": 10.0,
+                "sd_iwres": 0.9,
+                "observation_count": 5
+            },
+            "subjects": [],
+            "residuals": [],
+            "provenance": {
+                "cwres_linearization": "FOCE",
+                "shrinkage_definition": "standard",
+                "geometry_metric": "info_distance"
+            }
         });
         assert!(validator.is_valid(&valid));
         let mut unknown = valid.clone();

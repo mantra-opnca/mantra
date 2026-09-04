@@ -1,0 +1,342 @@
+{
+  "schema_version": "mantra.diagnostics-report/v1alpha1",
+  "model_id": "oral-one-compartment",
+  "model_hash": "0b1283cddfbd40ca7e1e6af1db24ca3fb6d5887995dac9872a9fff8463876285",
+  "eta_shrinkage": [
+    {
+      "name": "ETA_CL",
+      "sd_shrinkage_fraction": 0.8639929923963809,
+      "sd_shrinkage_percent": 86.3992992396381,
+      "var_shrinkage_fraction": 0.9815020938827091,
+      "var_shrinkage_percent": 98.15020938827091,
+      "empirical_mean": 0.046355457309915846,
+      "empirical_sd": 0.04080210228108572,
+      "population_sd": 0.3,
+      "mean_individual_shrinkage_percent": 94.7063284346963
+    },
+    {
+      "name": "ETA_V",
+      "sd_shrinkage_fraction": 0.9111941098995807,
+      "sd_shrinkage_percent": 91.11941098995807,
+      "var_shrinkage_fraction": 0.9921135138834722,
+      "var_shrinkage_percent": 99.21135138834723,
+      "empirical_mean": 0.06532522860239667,
+      "empirical_sd": 0.02664176703012579,
+      "population_sd": 0.3,
+      "mean_individual_shrinkage_percent": 85.41574962148259
+    },
+    {
+      "name": "ETA_KA",
+      "sd_shrinkage_fraction": 0.8116086685295846,
+      "sd_shrinkage_percent": 81.16086685295846,
+      "var_shrinkage_fraction": 0.9645087062268041,
+      "var_shrinkage_percent": 96.45087062268041,
+      "empirical_mean": -0.034025315433075624,
+      "empirical_sd": 0.07535653258816619,
+      "population_sd": 0.4,
+      "mean_individual_shrinkage_percent": 76.44849193384083
+    }
+  ],
+  "epsilon_shrinkage": {
+    "sd_shrinkage_fraction": 0.9016004295278576,
+    "sd_shrinkage_percent": 90.16004295278576,
+    "sd_iwres": 0.09839957047214247,
+    "sd_npde": 0.17046468299780043,
+    "observation_count": 10
+  },
+  "subjects": [
+    {
+      "subject": "subject-1",
+      "eta": [
+        0.07520690051953866,
+        0.0841638027321908,
+        -0.08731043063287298
+      ],
+      "eta_standard_errors": [
+        0.06759926983494723,
+        0.11512124463982629,
+        0.1918773062362911
+      ],
+      "individual_parameters": [
+        {
+          "name": "CL_i",
+          "value": 4.312428754991926
+        },
+        {
+          "name": "V_i",
+          "value": 21.75614129970612
+        },
+        {
+          "name": "Ka_i",
+          "value": 1.0996710901757243
+        }
+      ],
+      "individual_shrinkage_percent": [
+        94.92259857531333,
+        85.27455448064141,
+        76.98943709469035
+      ],
+      "information_distance": 2.321048318064235,
+      "mean_leverage": 0.5054689784578897
+    },
+    {
+      "subject": "subject-2",
+      "eta": [
+        0.017504014100293033,
+        0.046486654472602536,
+        0.01925979976672174
+      ],
+      "eta_standard_errors": [
+        0.07041979505315718,
+        0.11401205951086313,
+        0.19633625534580695
+      ],
+      "individual_parameters": [
+        {
+          "name": "CL_i",
+          "value": 4.070632428497077
+        },
+        {
+          "name": "V_i",
+          "value": 20.95168196825916
+        },
+        {
+          "name": "Ka_i",
+          "value": 1.2233357594042946
+        }
+      ],
+      "individual_shrinkage_percent": [
+        94.49005829407928,
+        85.55694476232378,
+        75.90754677299131
+      ],
+      "information_distance": 0.6557975728716622,
+      "mean_leverage": 0.510497996872105
+    }
+  ],
+  "residuals": [
+    {
+      "subject": "subject-1",
+      "time": 0.5,
+      "source_row": 1,
+      "record_state": "observed",
+      "observation": 1.86,
+      "pred": 2.1361546916515985,
+      "ipred": 1.8424876405258053,
+      "res": -0.27615469165159845,
+      "ires": 0.017512359474194827,
+      "wres": -1.25874401293506,
+      "iwres": 0.09172973803526172,
+      "cwres": -0.32682391585657145,
+      "pde": 0.3762475704917778,
+      "npde": -0.31535120403343275,
+      "geometric_leverage": 0.5754793948418869,
+      "geodesic_residual": 0.09129654728805428
+    },
+    {
+      "subject": "subject-1",
+      "time": 1.0,
+      "source_row": 2,
+      "record_state": "observed",
+      "observation": 2.75,
+      "pred": 3.105219246994678,
+      "ipred": 2.731836734938504,
+      "res": -0.355219246994678,
+      "ires": 0.018163265061495792,
+      "wres": -1.1293952313367095,
+      "iwres": 0.0654009671973632,
+      "cwres": -0.10460125146315825,
+      "pde": 0.5379242134087685,
+      "npde": 0.09520538026330133,
+      "geometric_leverage": 0.32962927482058063,
+      "geodesic_residual": 0.06518450918775874
+    },
+    {
+      "subject": "subject-1",
+      "time": 2.0,
+      "source_row": 3,
+      "record_state": "observed",
+      "observation": 3.14,
+      "pred": 3.47761255647736,
+      "ipred": 3.1502796844468657,
+      "res": -0.33761255647735977,
+      "ires": -0.010279684446865556,
+      "wres": -0.9609357351298788,
+      "iwres": -0.03222762658848731,
+      "cwres": -0.1586971715576156,
+      "pde": 0.5698602767236707,
+      "npde": 0.1760184582652576,
+      "geometric_leverage": 0.3194129842352756,
+      "geodesic_residual": -0.03228032227296785
+    },
+    {
+      "subject": "subject-1",
+      "time": 4.0,
+      "source_row": 4,
+      "record_state": "observed",
+      "observation": 2.48,
+      "pred": 2.646595302409209,
+      "ipred": 2.468531623615063,
+      "res": -0.16659530240920883,
+      "ires": 0.011468376384936807,
+      "wres": -0.6185289131892131,
+      "iwres": 0.04553364178236292,
+      "cwres": -0.06469582256208752,
+      "pde": 0.5279441823628536,
+      "npde": 0.0701028775276578,
+      "geometric_leverage": 0.44116419827728265,
+      "geodesic_residual": 0.045428197478302235
+    },
+    {
+      "subject": "subject-1",
+      "time": 8.0,
+      "source_row": 5,
+      "record_state": "observed",
+      "observation": 1.17,
+      "pred": 1.210972735548987,
+      "ipred": 1.1474703323566418,
+      "res": -0.04097273554898706,
+      "ires": 0.022529667643358176,
+      "wres": -0.3127366313665553,
+      "iwres": 0.17999626935672305,
+      "cwres": -0.05202146454595062,
+      "pde": 0.4041916649460028,
+      "npde": -0.24251229119821557,
+      "geometric_leverage": 0.8616590401144231,
+      "geodesic_residual": 0.17825202184369196
+    },
+    {
+      "subject": "subject-1",
+      "time": 24.0,
+      "source_row": 6,
+      "record_state": "censored",
+      "observation": null,
+      "pred": 0.04937848229225605,
+      "ipred": 0.04816282299169942,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "subject-2",
+      "time": 0.5,
+      "source_row": 8,
+      "record_state": "observed",
+      "observation": 2.1,
+      "pred": 2.1361546916515985,
+      "ipred": 2.0709060993487727,
+      "res": -0.03615469165159846,
+      "ires": 0.02909390065122741,
+      "wres": -0.16479713375059488,
+      "iwres": 0.1365647159491875,
+      "cwres": -0.04065759323745435,
+      "pde": 0.45608777217790325,
+      "npde": -0.11029471479224678,
+      "geometric_leverage": 0.5976162735118976,
+      "geodesic_residual": 0.13561431666300963
+    },
+    {
+      "subject": "subject-2",
+      "time": 1.0,
+      "source_row": 9,
+      "record_state": "observed",
+      "observation": 3.05,
+      "pred": 3.105219246994678,
+      "ipred": 3.002547346252694,
+      "res": -0.05521924699467817,
+      "ires": 0.047452653747305895,
+      "wres": -0.17556580833224902,
+      "iwres": 0.1558945680968801,
+      "cwres": -0.034535251552518714,
+      "pde": 0.5658682694053432,
+      "npde": 0.16586464258247768,
+      "geometric_leverage": 0.3253313495890899,
+      "geodesic_residual": 0.15467550631997812
+    },
+    {
+      "subject": "subject-2",
+      "time": 2.0,
+      "source_row": 10,
+      "record_state": "observed",
+      "observation": 3.31,
+      "pred": 3.47761255647736,
+      "ipred": 3.355853533157157,
+      "res": -0.16761255647735984,
+      "ires": -0.04585353315715679,
+      "wres": -0.4770702158003744,
+      "iwres": -0.13514565108990445,
+      "cwres": -0.2449033695904459,
+      "pde": 0.464071791993704,
+      "npde": -0.09018058480679926,
+      "geometric_leverage": 0.336892261470977,
+      "geodesic_residual": -0.13607744668756933
+    },
+    {
+      "subject": "subject-2",
+      "time": 4.0,
+      "source_row": 11,
+      "record_state": "observed",
+      "observation": 2.61,
+      "pred": 2.646595302409209,
+      "ipred": 2.565901690664065,
+      "res": -0.03659530240920894,
+      "ires": 0.04409830933593506,
+      "wres": -0.13586969320058928,
+      "iwres": 0.16868993518331407,
+      "cwres": 0.13695306247730354,
+      "pde": 0.5439122278220969,
+      "npde": 0.11029471479224691,
+      "geometric_leverage": 0.43024531348507883,
+      "geodesic_residual": 0.16725675618252592
+    },
+    {
+      "subject": "subject-2",
+      "time": 8.0,
+      "source_row": 12,
+      "record_state": "observed",
+      "observation": 1.21,
+      "pred": 1.210972735548987,
+      "ipred": 1.1988205387208524,
+      "res": -0.0009727355489870249,
+      "ires": 0.011179461279147596,
+      "wres": -0.007424694366256923,
+      "iwres": 0.08606793154838735,
+      "cwres": -0.0069550839048595735,
+      "pde": 0.4840318733367991,
+      "npde": -0.04003669391131071,
+      "geometric_leverage": 0.8624047863034814,
+      "geodesic_residual": 0.08566910089559727
+    },
+    {
+      "subject": "subject-2",
+      "time": 24.0,
+      "source_row": 13,
+      "record_state": "missing",
+      "observation": null,
+      "pred": 0.04937848229225605,
+      "ipred": 0.05355840565773912,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    }
+  ],
+  "provenance": {
+    "cwres_linearization": "FOCE/Laplace first-order Jacobian around empirical Bayes mode eta_hat",
+    "npde_replicates": 500,
+    "npde_seed": 20260901,
+    "shrinkage_definition": "sd_shrinkage = 1 - SD(EBE)/omega; var_shrinkage = 1 - Var(EBE)/omega^2; epsilon_shrinkage = 1 - SD(IWRES)",
+    "geometry_metric": "d_info^2 = eta_hat^T (J^T Sigma^{-1} J) eta_hat; leverage = diag(J (J^T Sigma^{-1} J + Omega^{-1})^{-1} J^T Sigma^{-1})"
+  }
+}

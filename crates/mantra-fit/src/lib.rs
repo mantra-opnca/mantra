@@ -11,7 +11,10 @@ pub use simulate_uncertainty::{
 };
 
 use mantra_data::SegmentedPopulation;
-use mantra_engine::{evaluate_population, solve_cholesky, PopulationEvaluation};
+use mantra_engine::{
+    compute_population_diagnostics, evaluate_population, solve_cholesky, DiagnosticsConfig,
+    PopulationDiagnostics, PopulationEvaluation,
+};
 use mantra_information::{
     expected_fim_eta_zero, expected_information_omega_log_cholesky,
     expected_information_residual_log_positive, fixed_log_coordinates,
@@ -65,6 +68,8 @@ pub struct FitResult {
     pub uncertainty: Vec<ParameterUncertainty>,
     pub uncertainty_status: String,
     pub boundary_diagnostics: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diagnostics: Option<PopulationDiagnostics>,
     pub population_evaluation: PopulationEvaluation,
 }
 
@@ -561,6 +566,17 @@ fn finalize_result(
         observed_uncertainty(&model, population, policy, config.finite_difference_step);
     let boundary_diagnostics = boundary_diagnostics(&model, &population_evaluation)
         .unwrap_or_else(|error| vec![format!("boundary diagnostics unavailable: {error}")]);
+    let diag_config = DiagnosticsConfig::default();
+    let model_id = model.model.id.0.clone();
+    let diagnostics = compute_population_diagnostics(
+        &model,
+        population,
+        &model_id,
+        policy,
+        &population_evaluation,
+        &diag_config,
+    )
+    .ok();
     Ok(FitResult {
         optimizer: method.0.into(),
         metric: method.1.into(),
@@ -571,6 +587,7 @@ fn finalize_result(
         uncertainty,
         uncertainty_status,
         boundary_diagnostics,
+        diagnostics,
         population_evaluation,
     })
 }

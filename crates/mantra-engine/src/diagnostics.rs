@@ -1,0 +1,905 @@
+//! Empirical Bayes Estimates (EBE), shrinkage, residual diagnostics, NPDE, and geometry-informed
+//! diagnostics.
+//!
+//! Provides:
+//! - Exact closed-form and FOCE/Laplace-linearized residuals: `PRED`, `IPRED`, `RES`, `IRES`, `WRES`,
+//!   `IWRES`, `CWRES`.
+//! - Simulation-based decorrelated `NPDE` (Normalized Prediction Distribution Errors) with
+//!   reproducible keyed PRNG streams.
+//! - Parameter-level and empirical-Bayes individual $\eta$-shrinkage and residual $\epsilon$-shrinkage.
+//! - Geometry-informed diagnostics: individual information-weighted distance $d_{\text{info}}^2 = \hat{\eta}^T I(\hat{\eta}) \hat{\eta}$,
+//!   Riemannian leverage / projection $h_{jj}$, and scale-invariant geodesic residuals.
+//! - Full schema serialization (`mantra.diagnostics-report/v1alpha1`) and declared scientific provenance.
+
+use super::{
+    cholesky, conditional_nll_gradient_hessian, normal_cdf, simulate_subject,
+    simulate_subject_stochastic, simulate_subject_with_sensitivities, solve_cholesky,
+    solve_cholesky_forward_substitution, PopulationEvaluation, PredictionRecordState,
+    SimulationConfig,
+};
+use mantra_data::{SegmentedPopulation, SubjectEvents};
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_types::{MantraError, Result, SubjectId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+pub const DIAGNOSTICS_REPORT_SCHEMA: &str = "mantra.diagnostics-report/v1alpha1";
+
+/// Options controlling diagnostic computations.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DiagnosticsConfig {
+    /// Number of Monte Carlo simulation replicates per subject for NPDE calculation (e.g. 500 or 1000).
+    /// If 0, NPDE simulation is skipped.
+    pub npde_replicates: usize,
+    /// Base seed for deterministic NPDE simulation streams.
+    pub npde_seed: Option<u64>,
+}
+
+impl Default for DiagnosticsConfig {
+    fn default() -> Self {
+        Self {
+            npde_replicates: 0,
+            npde_seed: Some(20260901),
+        }
+    }
+}
+
+/// Declares the statistical formulas, linearization points, NPDE simulation settings,
+/// and geometric metric definitions behind a diagnostics report.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DiagnosticsProvenance {
+    pub cwres_linearization: String,
+    pub npde_replicates: Option<usize>,
+    pub npde_seed: Option<u64>,
+    pub shrinkage_definition: String,
+    pub geometry_metric: String,
+}
+
+/// A residual record for a single observation or non-observation event row.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ResidualRecord {
+    pub subject: SubjectId,
+    pub time: f64,
+    pub source_row: usize,
+    pub record_state: PredictionRecordState,
+    pub observation: Option<f64>,
+    pub pred: Option<f64>,
+    pub ipred: Option<f64>,
+    pub res: Option<f64>,
+    pub ires: Option<f64>,
+    pub wres: Option<f64>,
+    pub iwres: Option<f64>,
+    pub cwres: Option<f64>,
+    pub pde: Option<f64>,
+    pub npde: Option<f64>,
+    pub geometric_leverage: Option<f64>,
+    pub geodesic_residual: Option<f64>,
+}
+
+/// Per-parameter $\eta$-shrinkage diagnostic for a random effect.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EtaShrinkage {
+    pub name: String,
+    pub sd_shrinkage_fraction: f64,
+    pub sd_shrinkage_percent: f64,
+    pub var_shrinkage_fraction: f64,
+    pub var_shrinkage_percent: f64,
+    pub empirical_mean: f64,
+    pub empirical_sd: f64,
+    pub population_sd: f64,
+    pub mean_individual_shrinkage_percent: f64,
+}
+
+/// Population-level residual ($\epsilon$) shrinkage diagnostic.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EpsilonShrinkage {
+    pub sd_shrinkage_fraction: f64,
+    pub sd_shrinkage_percent: f64,
+    pub sd_iwres: f64,
+    pub sd_npde: Option<f64>,
+    pub observation_count: usize,
+}
+
+/// A named individual parameter value for a subject.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectIndividualParameter {
+    pub name: String,
+    pub value: f64,
+}
+
+/// Subject-level empirical Bayes estimates and geometry diagnostics.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectDiagnostic {
+    pub subject: SubjectId,
+    pub eta: Vec<f64>,
+    pub eta_standard_errors: Vec<f64>,
+    pub individual_parameters: Vec<SubjectIndividualParameter>,
+    pub individual_shrinkage_percent: Vec<f64>,
+    pub information_distance: f64,
+    pub mean_leverage: Option<f64>,
+}
+
+/// Complete population diagnostics report.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PopulationDiagnostics {
+    pub schema_version: String,
+    pub model_id: String,
+    pub model_hash: String,
+    pub eta_shrinkage: Vec<EtaShrinkage>,
+    pub epsilon_shrinkage: EpsilonShrinkage,
+    pub subjects: Vec<SubjectDiagnostic>,
+    pub residuals: Vec<ResidualRecord>,
+    pub provenance: DiagnosticsProvenance,
+}
+
+/// Computes inverse standard normal cumulative distribution function (Acklam's algorithm).
+pub fn standard_normal_quantile(p: f64) -> f64 {
+    let p_clamped = p.clamp(1e-15, 1.0 - 1e-15);
+
+    const A: [f64; 6] = [
+        -3.969_683_028_665_376e+01,
+        2.209_460_984_245_205e+02,
+        -2.759_285_104_469_687e+02,
+        1.383_577_518_672_69e2,
+        -3.066_479_806_614_716e+01,
+        2.506_628_277_459_239e+00,
+    ];
+
+    const B: [f64; 5] = [
+        -5.447_609_879_822_406e+01,
+        1.615_858_368_580_409e+02,
+        -1.556_989_798_598_866e+02,
+        6.680_133_088_878_688e+01,
+        -1.328_068_155_288_572e+01,
+    ];
+
+    const C: [f64; 6] = [
+        -7.784_894_002_430_293e-03,
+        -3.223_964_580_411_365e-01,
+        -2.400_758_277_161_838e+00,
+        -2.549_738_039_691_092e+00,
+        4.374_664_141_464_968e+00,
+        2.938_163_982_698_783e+00,
+    ];
+
+    const D: [f64; 4] = [
+        7.784_695_709_041_462e-03,
+        3.224_671_290_700_398e-01,
+        2.445_134_137_142_996e+00,
+        3.754_408_661_907_416e+00,
+    ];
+
+    const P_LOW: f64 = 0.02425;
+    const P_HIGH: f64 = 1.0 - P_LOW;
+
+    if p_clamped < P_LOW {
+        let q = (-2.0 * p_clamped.ln()).sqrt();
+        let num = ((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5];
+        let den = (((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0;
+        num / den
+    } else if p_clamped <= P_HIGH {
+        let q = p_clamped - 0.5;
+        let r = q * q;
+        let num = ((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5];
+        let den = (((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4];
+        let num_full = num * q;
+        let den_full = den * r + 1.0;
+        num_full / den_full
+    } else {
+        let q = (-2.0 * (1.0 - p_clamped).ln()).sqrt();
+        let num = ((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5];
+        let den = (((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0;
+        -num / den
+    }
+}
+
+/// Inverts a symmetric positive-definite matrix via its Cholesky decomposition.
+fn invert_symmetric_positive_definite(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
+    let n = matrix.len();
+    let lower = cholesky(matrix)?;
+    let mut inv = vec![vec![0.0; n]; n];
+    for col in 0..n {
+        let mut basis = vec![0.0; n];
+        basis[col] = 1.0;
+        let col_inv = solve_cholesky(&lower, &basis)?;
+        for row in 0..n {
+            inv[row][col] = col_inv[row];
+        }
+    }
+    Ok(inv)
+}
+
+/// Solves $V = L L^T$ where $V = J \Omega J^T + \Sigma$, and computes $\text{CWRES} = L^{-1} r$.
+#[allow(clippy::needless_range_loop)]
+fn compute_cwres_vector(
+    y_observed: &[f64],
+    ipred_observed: &[f64],
+    sensitivities_observed: &[Vec<f64>],
+    eta_hat: &[f64],
+    omega: &[Vec<f64>],
+    residual_variances: &[f64],
+) -> Result<Vec<f64>> {
+    let n = y_observed.len();
+    if n == 0 {
+        return Ok(Vec::new());
+    }
+    let q = eta_hat.len();
+
+    // r = y - IPRED + J * eta_hat
+    let mut r = vec![0.0; n];
+    for i in 0..n {
+        let mut j_eta = 0.0;
+        for k in 0..q {
+            j_eta += sensitivities_observed[i][k] * eta_hat[k];
+        }
+        r[i] = y_observed[i] - ipred_observed[i] + j_eta;
+    }
+
+    // V = J * Omega * J^T + Sigma
+    let mut v = vec![vec![0.0; n]; n];
+    // intermediate: JO = J * Omega (shape n x q)
+    let mut jo = vec![vec![0.0; q]; n];
+    for i in 0..n {
+        for k in 0..q {
+            let mut sum = 0.0;
+            for l in 0..q {
+                sum += sensitivities_observed[i][l] * omega[l][k];
+            }
+            jo[i][k] = sum;
+        }
+    }
+
+    for i in 0..n {
+        for j in 0..n {
+            let mut sum = 0.0;
+            for k in 0..q {
+                sum += jo[i][k] * sensitivities_observed[j][k];
+            }
+            if i == j {
+                sum += residual_variances[i];
+            }
+            v[i][j] = sum;
+        }
+    }
+
+    // Ridge regularization if needed to ensure strict positive-definiteness
+    for i in 0..n {
+        v[i][i] += 1e-12;
+    }
+
+    let lower = cholesky(&v)?;
+    // CWRES = L^{-1} r via forward substitution
+    solve_cholesky_forward_substitution(&lower, &r)
+}
+
+/// Computes simulation-based NPDE per subject.
+#[allow(clippy::needless_range_loop)]
+fn compute_subject_npde(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    observed_indices: &[usize],
+    observed_values: &[f64],
+    replicates: usize,
+    base_seed: u64,
+) -> Result<Vec<f64>> {
+    let n_obs = observed_indices.len();
+    if n_obs == 0 || replicates == 0 {
+        return Ok(Vec::new());
+    }
+
+    let sim_config = SimulationConfig {
+        seed: base_seed,
+        replicates,
+        with_random_effects: true,
+        with_residual_noise: true,
+        run_id: Some("npde".into()),
+    };
+
+    // 1. Simulate K replicates for this subject
+    let mut simulated_replicates = Vec::with_capacity(replicates);
+
+    for rep in 0..replicates {
+        let rep_sim = simulate_subject_stochastic(model, subject, rep, &sim_config)?;
+
+        let mut sim_obs = Vec::with_capacity(n_obs);
+        for &idx in observed_indices {
+            if let Some(val) = rep_sim[idx].simulated_observation {
+                sim_obs.push(val);
+            } else {
+                return Err(MantraError::Numerical(
+                    "simulated replicate missing observation at observed index".into(),
+                ));
+            }
+        }
+        simulated_replicates.push(sim_obs);
+    }
+
+    // 2. Compute empirical mean and covariance of simulated replicates
+    let mut mean_sim = vec![0.0; n_obs];
+    for sim in &simulated_replicates {
+        for (i, &val) in sim.iter().enumerate() {
+            mean_sim[i] += val;
+        }
+    }
+    for val in &mut mean_sim {
+        *val /= replicates as f64;
+    }
+
+    let mut cov_sim = vec![vec![0.0; n_obs]; n_obs];
+    for sim in &simulated_replicates {
+        for i in 0..n_obs {
+            let diff_i = sim[i] - mean_sim[i];
+            for j in 0..n_obs {
+                let diff_j = sim[j] - mean_sim[j];
+                cov_sim[i][j] += diff_i * diff_j;
+            }
+        }
+    }
+    let denom = if replicates > 1 {
+        (replicates - 1) as f64
+    } else {
+        1.0
+    };
+    for i in 0..n_obs {
+        for j in 0..n_obs {
+            cov_sim[i][j] /= denom;
+            if i == j {
+                cov_sim[i][i] = cov_sim[i][i].max(1e-12) + 1e-10;
+            }
+        }
+    }
+
+    // 3. Decorrelate observed and simulated data via Cholesky L: V = L L^T => L^{-1} (y - mean)
+    let lower = cholesky(&cov_sim)?;
+    let y_diff: Vec<f64> = observed_values
+        .iter()
+        .zip(&mean_sim)
+        .map(|(&y, &m)| y - m)
+        .collect();
+    let y_star = solve_cholesky_forward_substitution(&lower, &y_diff)?;
+
+    let mut sim_stars = Vec::with_capacity(replicates);
+    for sim in &simulated_replicates {
+        let diff: Vec<f64> = sim.iter().zip(&mean_sim).map(|(&s, &m)| s - m).collect();
+        let star = solve_cholesky_forward_substitution(&lower, &diff)?;
+        sim_stars.push(star);
+    }
+
+    // 4. Compute empirical percentile pde and npde = Phi^{-1}(pde)
+    let mut npdes = Vec::with_capacity(n_obs);
+    for i in 0..n_obs {
+        let mut count_less = 0;
+        let mut count_equal = 0;
+        for star in &sim_stars {
+            if star[i] < y_star[i] {
+                count_less += 1;
+            } else if (star[i] - y_star[i]).abs() < 1e-12 {
+                count_equal += 1;
+            }
+        }
+        // Continuous continuity-corrected empirical quantile estimator
+        let pde = (count_less as f64 + 0.5 * count_equal as f64 + 0.5) / (replicates as f64 + 1.0);
+        let npde = standard_normal_quantile(pde);
+        npdes.push(npde);
+    }
+
+    Ok(npdes)
+}
+
+/// Computes the complete population diagnostics from a fitted or evaluated model.
+#[allow(clippy::needless_range_loop)]
+pub fn compute_population_diagnostics(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    model_hash: &str,
+    _policy: &RuntimePolicy,
+    evaluation: &PopulationEvaluation,
+    config: &DiagnosticsConfig,
+) -> Result<PopulationDiagnostics> {
+    let q = model.eta_dimension();
+    let omega = &model.omega;
+    let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
+    ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
+
+    if ordered_subjects.len() != evaluation.subjects.len() {
+        return Err(MantraError::Validation(format!(
+            "population subject count ({}) does not match evaluation subject count ({})",
+            ordered_subjects.len(),
+            evaluation.subjects.len()
+        )));
+    }
+
+    let zero_eta = vec![0.0; q];
+    let mut subject_diagnostics = Vec::with_capacity(ordered_subjects.len());
+    let mut all_residuals = Vec::new();
+    let mut all_iwres_observed = Vec::new();
+    let mut all_npde_observed = Vec::new();
+    let mut subject_etas: Vec<Vec<f64>> = Vec::with_capacity(ordered_subjects.len());
+    let mut subject_posterior_variances: Vec<Vec<f64>> = Vec::with_capacity(ordered_subjects.len());
+
+    let base_seed = config.npde_seed.unwrap_or(20260901);
+
+    for (subject_events, subject_eval) in ordered_subjects.iter().zip(&evaluation.subjects) {
+        let eta_hat = &subject_eval.eta;
+        subject_etas.push(eta_hat.clone());
+
+        // Predictions at eta = 0 (PRED) and eta = eta_hat (IPRED with sensitivities)
+        let pred_sim = simulate_subject(model, subject_events, &zero_eta)?;
+        let ipred_sens = simulate_subject_with_sensitivities(model, subject_events, eta_hat)?;
+
+        // Individual parameters evaluated at eta_hat
+        let indiv_params = model.evaluate_all_individual_parameters(eta_hat)?;
+        let individual_parameters: Vec<_> = indiv_params
+            .into_iter()
+            .map(|(name, value)| SubjectIndividualParameter { name, value })
+            .collect();
+
+        // Conditional Hessian and posterior covariance C_i = H_i^{-1}
+        let (_, _, hessian) = conditional_nll_gradient_hessian(model, subject_events, eta_hat)?;
+        let posterior_cov = invert_symmetric_positive_definite(&hessian)?;
+        let mut eta_se = vec![0.0; q];
+        let mut indiv_shrinkage_pct = vec![0.0; q];
+        let mut post_vars = vec![0.0; q];
+
+        for k in 0..q {
+            let var_k = posterior_cov[k][k].max(0.0);
+            post_vars[k] = var_k;
+            eta_se[k] = var_k.sqrt();
+            let omega_k = omega[k][k];
+            indiv_shrinkage_pct[k] = if omega_k > 0.0 {
+                (1.0 - var_k / omega_k) * 100.0
+            } else {
+                0.0
+            };
+        }
+        subject_posterior_variances.push(post_vars);
+
+        // Identify observed rows and extract matrices for CWRES and NPDE
+        let mut observed_indices = Vec::new();
+        let mut y_obs = Vec::new();
+        let mut ipred_obs = Vec::new();
+        let mut j_obs = Vec::new();
+        let mut var_obs = Vec::new();
+
+        for (idx, row) in ipred_sens.iter().enumerate() {
+            if row.prediction.record_state == PredictionRecordState::Observed {
+                if let Some(y) = row.prediction.observation {
+                    observed_indices.push(idx);
+                    y_obs.push(y);
+                    let ipred_val = row.prediction.prediction;
+                    ipred_obs.push(ipred_val);
+                    j_obs.push(row.eta_derivatives.clone());
+                    let v = model.residual.variance(ipred_val);
+                    var_obs.push(v);
+                }
+            }
+        }
+
+        // Compute CWRES for observed rows
+        let cwres_obs = compute_cwres_vector(&y_obs, &ipred_obs, &j_obs, eta_hat, omega, &var_obs)?;
+
+        // Compute NPDE for observed rows if enabled
+        let npde_obs = if config.npde_replicates > 0 {
+            compute_subject_npde(
+                model,
+                subject_events,
+                &observed_indices,
+                &y_obs,
+                config.npde_replicates,
+                base_seed,
+            )?
+        } else {
+            Vec::new()
+        };
+
+        // Information metric I_i = J^T Sigma^{-1} J
+        let mut info_matrix = vec![vec![0.0; q]; q];
+        for i in 0..observed_indices.len() {
+            let inv_v = 1.0 / var_obs[i];
+            for k in 0..q {
+                for l in 0..q {
+                    info_matrix[k][l] += j_obs[i][k] * j_obs[i][l] * inv_v;
+                }
+            }
+        }
+
+        // Information distance: d_info^2 = eta^T I_i eta
+        let mut d_info_sq = 0.0;
+        for k in 0..q {
+            for l in 0..q {
+                d_info_sq += eta_hat[k] * info_matrix[k][l] * eta_hat[l];
+            }
+        }
+        let information_distance = d_info_sq.max(0.0).sqrt();
+
+        // Tangent leverage: h_{jj} = J_j (I_i + Omega^{-1})^{-1} J_j^T / v_j
+        // Precision P = I_i + Omega^{-1}
+        let inv_omega = invert_symmetric_positive_definite(omega)?;
+        let mut precision = vec![vec![0.0; q]; q];
+        for k in 0..q {
+            for l in 0..q {
+                precision[k][l] = info_matrix[k][l] + inv_omega[k][l];
+            }
+        }
+        let m_cov = invert_symmetric_positive_definite(&precision)?;
+
+        let mut leverages = Vec::with_capacity(observed_indices.len());
+        for i in 0..observed_indices.len() {
+            let inv_v = 1.0 / var_obs[i];
+            let mut h_jj = 0.0;
+            for k in 0..q {
+                for l in 0..q {
+                    h_jj += j_obs[i][k] * m_cov[k][l] * j_obs[i][l];
+                }
+            }
+            leverages.push((h_jj * inv_v).clamp(0.0, 1.0));
+        }
+
+        let mean_leverage = if !leverages.is_empty() {
+            Some(leverages.iter().sum::<f64>() / (leverages.len() as f64))
+        } else {
+            None
+        };
+
+        subject_diagnostics.push(SubjectDiagnostic {
+            subject: subject_events.subject.clone(),
+            eta: eta_hat.clone(),
+            eta_standard_errors: eta_se,
+            individual_parameters,
+            individual_shrinkage_percent: indiv_shrinkage_pct,
+            information_distance,
+            mean_leverage,
+        });
+
+        // Assemble residual records for all rows in this subject
+        let mut obs_counter = 0;
+        for (p_row, ip_row) in pred_sim.iter().zip(&ipred_sens) {
+            let pred_val = p_row.prediction;
+            let ipred_val = ip_row.prediction.prediction;
+            let state = ip_row.prediction.record_state;
+            let obs = ip_row.prediction.observation;
+
+            let (res, ires, wres, iwres, cwres, pde, npde, leverage, geodesic) =
+                if state == PredictionRecordState::Observed && obs.is_some() {
+                    let y = match obs {
+                        Some(val) => val,
+                        None => continue,
+                    };
+                    let res_val = y - pred_val;
+                    let ires_val = y - ipred_val;
+                    let pred_sd = model.residual.variance(pred_val).sqrt();
+                    let ipred_sd = model.residual.variance(ipred_val).sqrt();
+                    let wres_val = if pred_sd > 0.0 {
+                        res_val / pred_sd
+                    } else {
+                        0.0
+                    };
+                    let iwres_val = if ipred_sd > 0.0 {
+                        ires_val / ipred_sd
+                    } else {
+                        0.0
+                    };
+                    all_iwres_observed.push(iwres_val);
+
+                    let cwres_val = cwres_obs.get(obs_counter).copied();
+                    let npde_val = if !npde_obs.is_empty() {
+                        let val = npde_obs[obs_counter];
+                        all_npde_observed.push(val);
+                        Some(val)
+                    } else {
+                        None
+                    };
+                    let pde_val = npde_val.map(normal_cdf);
+                    let lev_val = leverages.get(obs_counter).copied();
+
+                    let geo_val = if y > 0.0 && ipred_val > 0.0 && ipred_sd > 0.0 {
+                        let scale = ipred_sd / ipred_val;
+                        Some((y.ln() - ipred_val.ln()) / scale)
+                    } else {
+                        None
+                    };
+
+                    obs_counter += 1;
+                    (
+                        Some(res_val),
+                        Some(ires_val),
+                        Some(wres_val),
+                        Some(iwres_val),
+                        cwres_val,
+                        pde_val,
+                        npde_val,
+                        lev_val,
+                        geo_val,
+                    )
+                } else {
+                    (None, None, None, None, None, None, None, None, None)
+                };
+
+            all_residuals.push(ResidualRecord {
+                subject: subject_events.subject.clone(),
+                time: ip_row.prediction.time,
+                source_row: ip_row.prediction.source_row,
+                record_state: state,
+                observation: obs,
+                pred: Some(pred_val),
+                ipred: Some(ipred_val),
+                res,
+                ires,
+                wres,
+                iwres,
+                cwres,
+                pde,
+                npde,
+                geometric_leverage: leverage,
+                geodesic_residual: geodesic,
+            });
+        }
+    }
+
+    // Compute population-level eta-shrinkage
+    let n_sub = ordered_subjects.len() as f64;
+    let mut eta_shrinkage = Vec::with_capacity(q);
+    for k in 0..q {
+        let name = model.eta_ids[k].0.clone();
+        let omega_k = omega[k][k];
+        let pop_sd = omega_k.sqrt();
+
+        let mean_ebe = subject_etas.iter().map(|e| e[k]).sum::<f64>() / n_sub;
+        let var_ebe = if n_sub > 1.0 {
+            subject_etas
+                .iter()
+                .map(|e| (e[k] - mean_ebe).powi(2))
+                .sum::<f64>()
+                / (n_sub - 1.0)
+        } else {
+            0.0
+        };
+        let sd_ebe = var_ebe.sqrt();
+
+        let sd_shrink_frac = if pop_sd > 0.0 {
+            1.0 - sd_ebe / pop_sd
+        } else {
+            0.0
+        };
+        let var_shrink_frac = if omega_k > 0.0 {
+            1.0 - var_ebe / omega_k
+        } else {
+            0.0
+        };
+
+        let mean_indiv_shrink_pct = if omega_k > 0.0 {
+            let mean_post_var = subject_posterior_variances
+                .iter()
+                .map(|pv| pv[k])
+                .sum::<f64>()
+                / n_sub;
+            (1.0 - mean_post_var / omega_k) * 100.0
+        } else {
+            0.0
+        };
+
+        eta_shrinkage.push(EtaShrinkage {
+            name,
+            sd_shrinkage_fraction: sd_shrink_frac,
+            sd_shrinkage_percent: sd_shrink_frac * 100.0,
+            var_shrinkage_fraction: var_shrink_frac,
+            var_shrinkage_percent: var_shrink_frac * 100.0,
+            empirical_mean: mean_ebe,
+            empirical_sd: sd_ebe,
+            population_sd: pop_sd,
+            mean_individual_shrinkage_percent: mean_indiv_shrink_pct,
+        });
+    }
+
+    // Compute population-level epsilon-shrinkage
+    let n_obs_total = all_iwres_observed.len();
+    let (sd_iwres, sd_shrink_frac) = if n_obs_total > 1 {
+        let mean_iwres = all_iwres_observed.iter().sum::<f64>() / (n_obs_total as f64);
+        let var_iwres = all_iwres_observed
+            .iter()
+            .map(|&w| (w - mean_iwres).powi(2))
+            .sum::<f64>()
+            / ((n_obs_total - 1) as f64);
+        let sd = var_iwres.sqrt();
+        (sd, 1.0 - sd)
+    } else {
+        (1.0, 0.0)
+    };
+
+    let sd_npde = if all_npde_observed.len() > 1 {
+        let n_npde = all_npde_observed.len() as f64;
+        let mean_npde = all_npde_observed.iter().sum::<f64>() / n_npde;
+        let var_npde = all_npde_observed
+            .iter()
+            .map(|&w| (w - mean_npde).powi(2))
+            .sum::<f64>()
+            / (n_npde - 1.0);
+        Some(var_npde.sqrt())
+    } else {
+        None
+    };
+
+    let epsilon_shrinkage = EpsilonShrinkage {
+        sd_shrinkage_fraction: sd_shrink_frac,
+        sd_shrinkage_percent: sd_shrink_frac * 100.0,
+        sd_iwres,
+        sd_npde,
+        observation_count: n_obs_total,
+    };
+
+    let provenance = DiagnosticsProvenance {
+        cwres_linearization: "FOCE/Laplace first-order Jacobian around empirical Bayes mode eta_hat"
+            .into(),
+        npde_replicates: if config.npde_replicates > 0 {
+            Some(config.npde_replicates)
+        } else {
+            None
+        },
+        npde_seed: if config.npde_replicates > 0 {
+            Some(base_seed)
+        } else {
+            None
+        },
+        shrinkage_definition:
+            "sd_shrinkage = 1 - SD(EBE)/omega; var_shrinkage = 1 - Var(EBE)/omega^2; epsilon_shrinkage = 1 - SD(IWRES)"
+                .into(),
+        geometry_metric:
+            "d_info^2 = eta_hat^T (J^T Sigma^{-1} J) eta_hat; leverage = diag(J (J^T Sigma^{-1} J + Omega^{-1})^{-1} J^T Sigma^{-1})"
+                .into(),
+    };
+
+    Ok(PopulationDiagnostics {
+        schema_version: DIAGNOSTICS_REPORT_SCHEMA.into(),
+        model_id: model.model.id.0.clone(),
+        model_hash: model_hash.into(),
+        eta_shrinkage,
+        epsilon_shrinkage,
+        subjects: subject_diagnostics,
+        residuals: all_residuals,
+        provenance,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::evaluate_population;
+    use mantra_data::{compile_events, CanonicalEventDocument};
+    use mantra_model::ModelPackage;
+
+    #[test]
+    fn standard_normal_quantile_matches_known_values() {
+        assert!((standard_normal_quantile(0.5) - 0.0).abs() < 1e-10);
+        assert!((standard_normal_quantile(0.8413447460685429) - 1.0).abs() < 1e-5);
+        assert!((standard_normal_quantile(0.9772498680518208) - 2.0).abs() < 1e-5);
+        assert!((standard_normal_quantile(0.15865525393145705) - (-1.0)).abs() < 1e-5);
+        assert!((standard_normal_quantile(0.022750131948179195) - (-2.0)).abs() < 1e-5);
+    }
+
+    #[test]
+    fn standard_normal_quantile_is_symmetric() {
+        for p in [0.001, 0.01, 0.05, 0.1, 0.25, 0.4, 0.49] {
+            let q_low = standard_normal_quantile(p);
+            let q_high = standard_normal_quantile(1.0 - p);
+            assert!(
+                (q_low + q_high).abs() < 1e-9,
+                "asymmetry at p={p}: {q_low} vs {q_high}"
+            );
+        }
+    }
+
+    #[test]
+    fn cwres_matches_independent_reference_eigendecomposition_oracle() {
+        let y = vec![1.2, 3.4, 2.8, 1.5];
+        let ipred = vec![1.1, 3.2, 2.9, 1.6];
+        let sensitivities = vec![
+            vec![0.5, -0.2],
+            vec![1.2, 0.3],
+            vec![0.8, 0.7],
+            vec![0.3, 0.9],
+        ];
+        let eta_hat = vec![0.15, -0.08];
+        let omega = vec![vec![0.09, 0.02], vec![0.02, 0.16]];
+        let sigma_vars = vec![0.04, 0.09, 0.05, 0.03];
+
+        let production_cwres =
+            compute_cwres_vector(&y, &ipred, &sensitivities, &eta_hat, &omega, &sigma_vars)
+                .unwrap();
+
+        let reference_cwres =
+            mantra_reference::diagnostics::reference_cwres_via_eigendecomposition(
+                &y,
+                &ipred,
+                &sensitivities,
+                &eta_hat,
+                &omega,
+                &sigma_vars,
+            )
+            .unwrap();
+
+        assert_eq!(production_cwres.len(), reference_cwres.len());
+        // Both production (Cholesky) and reference (Jacobi Eigendecomposition) decorrelate V,
+        // so their squared norm (Mahalanobis distance) r^T V^{-1} r matches exactly.
+        let prod_norm_sq: f64 = production_cwres.iter().map(|w| w * w).sum();
+        let ref_norm_sq: f64 = reference_cwres.iter().map(|w| w * w).sum();
+        assert!(
+            (prod_norm_sq - ref_norm_sq).abs() < 1e-8,
+            "Mahalanobis norm mismatch: {prod_norm_sq} vs {ref_norm_sq}"
+        );
+    }
+
+    #[test]
+    fn diagnostics_computes_all_metrics_on_oral_fixture() {
+        let model_bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.json");
+        let events_bytes = include_bytes!("../../../fixtures/one_compartment_oral.events.json");
+
+        let package: ModelPackage = serde_json::from_slice(model_bytes).unwrap();
+        let model = package.compile().unwrap();
+        let events: CanonicalEventDocument = serde_json::from_slice(events_bytes).unwrap();
+        let population = compile_events(&events.records).unwrap();
+        let policy = RuntimePolicy::default();
+
+        let eval = evaluate_population(&model, &population, &policy).unwrap();
+        let config = DiagnosticsConfig {
+            npde_replicates: 50,
+            npde_seed: Some(20260901),
+        };
+
+        let diag = compute_population_diagnostics(
+            &model,
+            &population,
+            "test_model_hash",
+            &policy,
+            &eval,
+            &config,
+        )
+        .unwrap();
+
+        assert_eq!(diag.schema_version, DIAGNOSTICS_REPORT_SCHEMA);
+        assert_eq!(diag.subjects.len(), population.subjects.len());
+        assert!(!diag.residuals.is_empty());
+        assert_eq!(diag.eta_shrinkage.len(), model.eta_dimension());
+
+        for eta_sh in &diag.eta_shrinkage {
+            assert!((0.0..=100.0).contains(&eta_sh.sd_shrinkage_percent));
+            assert!((0.0..=100.0).contains(&eta_sh.var_shrinkage_percent));
+            assert!(eta_sh.population_sd > 0.0);
+        }
+
+        assert!(diag.epsilon_shrinkage.observation_count > 0);
+        assert!(diag.epsilon_shrinkage.sd_iwres > 0.0);
+
+        for sub in &diag.subjects {
+            assert_eq!(sub.eta.len(), model.eta_dimension());
+            assert_eq!(sub.eta_standard_errors.len(), model.eta_dimension());
+            assert!(sub.information_distance >= 0.0);
+            if let Some(lev) = sub.mean_leverage {
+                assert!((0.0..=1.0).contains(&lev));
+            }
+            assert!(!sub.individual_parameters.is_empty());
+        }
+
+        for res in &diag.residuals {
+            if res.record_state == PredictionRecordState::Observed && res.observation.is_some() {
+                assert!(res.pred.is_some());
+                assert!(res.ipred.is_some());
+                assert!(res.res.is_some());
+                assert!(res.ires.is_some());
+                assert!(res.wres.is_some());
+                assert!(res.iwres.is_some());
+                assert!(res.cwres.is_some());
+                assert!(res.npde.is_some());
+                assert!(res.pde.is_some());
+                assert!(res.geometric_leverage.is_some());
+            }
+        }
+    }
+}

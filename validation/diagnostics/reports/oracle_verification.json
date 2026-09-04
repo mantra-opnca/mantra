@@ -1,0 +1,57 @@
+{
+  "epsilon_shrinkage": {
+    "abs_diff": 0.0,
+    "production_percent": 90.16004295278576,
+    "reference_percent": 90.16004295278576
+  },
+  "eta_shrinkage_comparisons": [
+    {
+      "max_abs_diff": 0.0,
+      "name": "ETA_CL",
+      "production_sd_shrinkage_percent": 86.3992992396381,
+      "production_var_shrinkage_percent": 98.15020938827091,
+      "reference_sd_shrinkage_percent": 86.3992992396381,
+      "reference_var_shrinkage_percent": 98.15020938827091
+    },
+    {
+      "max_abs_diff": 0.0,
+      "name": "ETA_V",
+      "production_sd_shrinkage_percent": 91.11941098995807,
+      "production_var_shrinkage_percent": 99.21135138834723,
+      "reference_sd_shrinkage_percent": 91.11941098995807,
+      "reference_var_shrinkage_percent": 99.21135138834723
+    },
+    {
+      "max_abs_diff": 0.0,
+      "name": "ETA_KA",
+      "production_sd_shrinkage_percent": 81.16086685295846,
+      "production_var_shrinkage_percent": 96.45087062268041,
+      "reference_sd_shrinkage_percent": 81.16086685295846,
+      "reference_var_shrinkage_percent": 96.45087062268041
+    }
+  ],
+  "fixture": "one_compartment_oral",
+  "oracle_algorithm": "Jacobi spectral decomposition (Q Lambda^{-1/2} Q^T) & independent shrinkage routines",
+  "schema_version": "mantra.oracle-verification-report/v1alpha1",
+  "subjects": [
+    {
+      "information_distance": 2.321048318064235,
+      "mahalanobis_abs_diff": 1.0783041126671833e-13,
+      "mean_leverage": 0.5054689784578897,
+      "observations": 5,
+      "production_mahalanobis_norm_sq": 0.14983186827436012,
+      "reference_jacobi_mahalanobis_norm_sq": 0.14983186827446796,
+      "subject": "subject-1"
+    },
+    {
+      "information_distance": 0.6557975728716622,
+      "mahalanobis_abs_diff": 6.151051890057602e-13,
+      "mean_leverage": 0.510497996872105,
+      "observations": 5,
+      "production_mahalanobis_norm_sq": 0.08162789843844842,
+      "reference_jacobi_mahalanobis_norm_sq": 0.08162789843906353,
+      "subject": "subject-2"
+    }
+  ],
+  "verification_status": "ALL_ORACLE_CHECKS_PASSED"
+}

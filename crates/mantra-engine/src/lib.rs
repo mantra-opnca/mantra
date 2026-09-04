@@ -1,3 +1,4 @@
+pub mod diagnostics;
 mod mammillary;
 mod michaelis_menten;
 pub mod ode;
@@ -5,6 +6,11 @@ pub mod rng;
 pub mod simulate;
 mod zero_order_elimination;
 
+pub use diagnostics::{
+    compute_population_diagnostics, DiagnosticsConfig, DiagnosticsProvenance, EpsilonShrinkage,
+    EtaShrinkage, PopulationDiagnostics, ResidualRecord, SubjectDiagnostic,
+    SubjectIndividualParameter, DIAGNOSTICS_REPORT_SCHEMA,
+};
 pub use rng::{derive_stream_seed, KeyedRng};
 pub use simulate::{
     sample_eta, sample_observation_noise, simulate_population_stochastic,
@@ -926,7 +932,8 @@ pub fn observation_nll(predictions: &[Prediction], residual: &ResidualError) -> 
     Ok(nll)
 }
 
-pub fn solve_cholesky(lower: &[Vec<f64>], rhs: &[f64]) -> Result<Vec<f64>> {
+/// Solves `L y = rhs` via forward substitution where `L` is lower triangular.
+pub fn solve_cholesky_forward_substitution(lower: &[Vec<f64>], rhs: &[f64]) -> Result<Vec<f64>> {
     let n = lower.len();
     if rhs.len() != n {
         return Err(MantraError::Validation(
@@ -937,6 +944,11 @@ pub fn solve_cholesky(lower: &[Vec<f64>], rhs: &[f64]) -> Result<Vec<f64>> {
     for i in 0..n {
         y[i] = (rhs[i] - (0..i).map(|j| lower[i][j] * y[j]).sum::<f64>()) / lower[i][i];
     }
+    Ok(y)
+}
+
+pub fn solve_cholesky(lower: &[Vec<f64>], rhs: &[f64]) -> Result<Vec<f64>> {
+    let y = solve_cholesky_forward_substitution(lower, rhs)?;
     solve_cholesky_transpose_back_substitution(lower, &y)
 }
 
