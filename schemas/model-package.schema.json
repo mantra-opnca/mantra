@@ -1,5 +1,36 @@
 {
   "$defs": {
+    "AbsorptionModel": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "bioavailability": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "model": {
+              "const": "transit",
+              "type": "string"
+            },
+            "n": {
+              "$ref": "#/$defs/TransitShape"
+            },
+            "rate": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "model",
+            "rate",
+            "n"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "AdministrationRoute": {
       "oneOf": [
         {
@@ -1363,6 +1394,55 @@
             "volume"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A linear mammillary PK component (central compartment plus 0-3 peripheral compartments)\nreceiving drug via transit absorption (either fixed Erlang N or continuous-shape Savic transit,\nissue #62). Solved in closed form by convolving the Erlang/Gamma density against the central\ncompartment's spectral decomposition into decoupled scalar exponential modes, evaluated\nvia guaranteed positive-term series expansions with zero catastrophic cancellation.",
+          "properties": {
+            "absorption": {
+              "$ref": "#/$defs/AbsorptionModel"
+            },
+            "central_clearance": {
+              "type": "string"
+            },
+            "central_volume": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "transit_absorption_linear",
+              "type": "string"
+            },
+            "peripherals": {
+              "items": {
+                "$ref": "#/$defs/PeripheralCompartment"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "central_clearance",
+            "central_volume",
+            "absorption"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TransitShape": {
+      "anyOf": [
+        {
+          "description": "Fixed Erlang transit compartment count declared directly as a numeric literal (e.g. 3 or 3.0).\nEvaluated through the same continuous-shape Gamma machinery with N treated as a constant scalar,\nso N does not appear as a fixed parameter in theta coordinates and has no IIV/IOV.",
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "description": "Estimated continuous-shape parameter fit via MLE (Savic model), referencing an individual parameter expression.",
+          "type": "string"
         }
       ]
     },

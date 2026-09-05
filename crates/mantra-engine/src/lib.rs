@@ -4,6 +4,7 @@ mod michaelis_menten;
 pub mod ode;
 pub mod rng;
 pub mod simulate;
+mod transit_absorption;
 mod zero_order_elimination;
 
 pub use diagnostics::{
@@ -348,6 +349,32 @@ pub fn simulate_subject(
                     .collect(),
             )
         }
+        CompiledComponent::TransitAbsorptionLinear(_) => {
+            let values = model.transit_absorption_values(eta)?;
+            let central_cl = ForwardValue::constant(values.central_clearance, 0);
+            let central_v = ForwardValue::constant(values.central_volume, 0);
+            let peripherals = values
+                .peripherals
+                .into_iter()
+                .map(|(cl, v)| (ForwardValue::constant(cl, 0), ForwardValue::constant(v, 0)))
+                .collect();
+            let transit_rate = ForwardValue::constant(values.transit_rate, 0);
+            let transit_shape = ForwardValue::constant(values.transit_shape, 0);
+            let bioavailability = values.bioavailability.map(|b| ForwardValue::constant(b, 0));
+            Ok(transit_absorption::simulate_subject_forward(
+                model,
+                subject,
+                central_cl,
+                central_v,
+                peripherals,
+                transit_rate,
+                transit_shape,
+                bioavailability,
+            )?
+            .into_iter()
+            .map(|(prediction, _)| prediction)
+            .collect())
+        }
     }
 }
 
@@ -471,6 +498,45 @@ pub fn simulate_subject_with_sensitivities(
                     .collect(),
             )
         }
+        CompiledComponent::TransitAbsorptionLinear(_) => {
+            let p = model.fixed_parameter_ids.len();
+            let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
+                value: value.value,
+                derivatives: value
+                    .fixed_log_derivatives
+                    .into_iter()
+                    .chain(value.eta_derivatives)
+                    .collect(),
+            };
+            let values = model.differentiated_transit_absorption_values(eta)?;
+            let central_cl = join(values.central_clearance);
+            let central_v = join(values.central_volume);
+            let peripherals = values
+                .peripherals
+                .into_iter()
+                .map(|(cl, v)| (join(cl), join(v)))
+                .collect();
+            let transit_rate = join(values.transit_rate);
+            let transit_shape = join(values.transit_shape);
+            let bioavailability = values.bioavailability.map(join);
+            Ok(transit_absorption::simulate_subject_forward(
+                model,
+                subject,
+                central_cl,
+                central_v,
+                peripherals,
+                transit_rate,
+                transit_shape,
+                bioavailability,
+            )?
+            .into_iter()
+            .map(|(prediction, value)| PredictionSensitivity {
+                prediction,
+                fixed_log_derivatives: value.derivatives[..p].to_vec(),
+                eta_derivatives: value.derivatives[p..].to_vec(),
+            })
+            .collect())
+        }
     }
 }
 
@@ -591,6 +657,41 @@ pub fn simulate_subject_with_second_order_sensitivities(
                     })
                     .collect(),
             )
+        }
+        CompiledComponent::TransitAbsorptionLinear(_) => {
+            let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
+                value: value.value,
+                gradient: value.eta_gradient,
+                hessian: value.eta_hessian,
+            };
+            let values = model.second_order_transit_absorption_values(eta)?;
+            let central_cl = join(values.central_clearance);
+            let central_v = join(values.central_volume);
+            let peripherals = values
+                .peripherals
+                .into_iter()
+                .map(|(cl, v)| (join(cl), join(v)))
+                .collect();
+            let transit_rate = join(values.transit_rate);
+            let transit_shape = join(values.transit_shape);
+            let bioavailability = values.bioavailability.map(join);
+            Ok(transit_absorption::simulate_subject_forward(
+                model,
+                subject,
+                central_cl,
+                central_v,
+                peripherals,
+                transit_rate,
+                transit_shape,
+                bioavailability,
+            )?
+            .into_iter()
+            .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+                prediction,
+                eta_gradient: value.gradient,
+                eta_hessian: value.hessian,
+            })
+            .collect())
         }
     }
 }
@@ -726,6 +827,43 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
                     .collect(),
             )
         }
+        CompiledComponent::TransitAbsorptionLinear(_) => {
+            let join = |value: mantra_model::JointSecondOrderIndividualValue| SecondOrderDual {
+                value: value.value,
+                gradient: value.gradient,
+                hessian: value.hessian,
+            };
+            let values = model.joint_second_order_transit_absorption_values(eta)?;
+            let central_cl = join(values.central_clearance);
+            let central_v = join(values.central_volume);
+            let peripherals = values
+                .peripherals
+                .into_iter()
+                .map(|(cl, v)| (join(cl), join(v)))
+                .collect();
+            let transit_rate = join(values.transit_rate);
+            let transit_shape = join(values.transit_shape);
+            let bioavailability = values.bioavailability.map(join);
+            Ok(transit_absorption::simulate_subject_forward(
+                model,
+                subject,
+                central_cl,
+                central_v,
+                peripherals,
+                transit_rate,
+                transit_shape,
+                bioavailability,
+            )?
+            .into_iter()
+            .map(
+                |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                    prediction,
+                    gradient: value.gradient,
+                    hessian: value.hessian,
+                },
+            )
+            .collect())
+        }
     }
 }
 
@@ -820,6 +958,22 @@ pub fn simulate_subject_with_joint_higher_order_sensitivities(
                     .collect(),
             )
         }
+        CompiledComponent::TransitAbsorptionLinear(_) => {
+            let values = model.higher_order_dual_transit_absorption_values(eta)?;
+            Ok(transit_absorption::simulate_subject_forward(
+                model,
+                subject,
+                values.central_clearance,
+                values.central_volume,
+                values.peripherals,
+                values.transit_rate,
+                values.transit_shape,
+                values.bioavailability,
+            )?
+            .into_iter()
+            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
+            .collect())
+        }
     }
 }
 
@@ -835,7 +989,8 @@ fn simulate_subject_forward<T: DualNumber>(
         CompiledComponent::GenericOde(_)
         | CompiledComponent::MammillaryLinear(_)
         | CompiledComponent::OneCompartmentMichaelisMenten(_)
-        | CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+        | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+        | CompiledComponent::TransitAbsorptionLinear(_) => {
             return Err(MantraError::Unsupported(
                 "simulate_subject_forward requires a one_compartment_linear component".into(),
             ))

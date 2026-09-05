@@ -417,23 +417,11 @@ struct MammillaryState<T: DualNumber> {
     time: f64,
 }
 
-fn propagate<T: DualNumber>(
-    state: &mut MammillaryState<T>,
-    target: f64,
+pub(crate) fn mammillary_rate_matrix<T: DualNumber>(
     central_clearance: &T,
     central_volume: &T,
     peripherals: &[(T, T)],
-    depots: &[DepotSpec<T>],
-) -> Result<()> {
-    let dt = target - state.time;
-    if dt < 0.0 {
-        return Err(MantraError::Validation(
-            "events are not time ordered".into(),
-        ));
-    }
-    if dt == 0.0 {
-        return Ok(());
-    }
+) -> Matrix<T> {
     let dimension = central_clearance.dimension();
     let size = peripherals.len() + 1;
     let k10 = central_clearance.divide(central_volume);
@@ -454,9 +442,41 @@ fn propagate<T: DualNumber>(
         a[i + 1][0] = outflows[i].clone();
         a[i + 1][i + 1] = inflows[i].scale(-1.0);
     }
+    a
+}
 
-    let eigenvalues = eigenvalues(&a)?;
-    let projectors = projectors(&a, &eigenvalues);
+pub(crate) fn mammillary_spectral_decomposition<T: DualNumber>(
+    central_clearance: &T,
+    central_volume: &T,
+    peripherals: &[(T, T)],
+) -> Result<(Vec<T>, Vec<Matrix<T>>)> {
+    let a = mammillary_rate_matrix(central_clearance, central_volume, peripherals);
+    let e = eigenvalues(&a)?;
+    let p = projectors(&a, &e);
+    Ok((e, p))
+}
+
+fn propagate<T: DualNumber>(
+    state: &mut MammillaryState<T>,
+    target: f64,
+    central_clearance: &T,
+    central_volume: &T,
+    peripherals: &[(T, T)],
+    depots: &[DepotSpec<T>],
+) -> Result<()> {
+    let dt = target - state.time;
+    if dt < 0.0 {
+        return Err(MantraError::Validation(
+            "events are not time ordered".into(),
+        ));
+    }
+    if dt == 0.0 {
+        return Ok(());
+    }
+    let dimension = central_clearance.dimension();
+    let size = peripherals.len() + 1;
+    let (eigenvalues, projectors) =
+        mammillary_spectral_decomposition(central_clearance, central_volume, peripherals)?;
     let zero = T::constant(0.0, dimension);
     let mut new_state = vec![zero.clone(); size];
     for (lambda, projector) in eigenvalues.iter().zip(projectors.iter()) {
@@ -523,7 +543,8 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         CompiledComponent::OneCompartmentLinear(_)
         | CompiledComponent::GenericOde(_)
         | CompiledComponent::OneCompartmentMichaelisMenten(_)
-        | CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+        | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+        | CompiledComponent::TransitAbsorptionLinear(_) => {
             return Err(MantraError::Unsupported(
                 "mammillary::simulate_subject_forward requires a mammillary_linear component"
                     .into(),

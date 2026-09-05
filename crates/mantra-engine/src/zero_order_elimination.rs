@@ -90,7 +90,8 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         CompiledComponent::OneCompartmentLinear(_)
         | CompiledComponent::MammillaryLinear(_)
         | CompiledComponent::OneCompartmentMichaelisMenten(_)
-        | CompiledComponent::GenericOde(_) => {
+        | CompiledComponent::GenericOde(_)
+        | CompiledComponent::TransitAbsorptionLinear(_) => {
             return Err(MantraError::Unsupported(
                 "zero_order_elimination::simulate_subject_forward requires a \
 one_compartment_zero_order_elimination component"

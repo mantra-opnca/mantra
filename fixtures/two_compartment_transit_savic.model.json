@@ -1,0 +1,49 @@
+{
+  "schema_version": "mantra.model-package/v1alpha2",
+  "scientific_model": {
+    "id": "two-compartment-transit-savic",
+    "parameters": [
+      {"id": "CL", "value": 2.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+      {"id": "V", "value": 15.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+      {"id": "Q", "value": 1.5, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+      {"id": "V2", "value": 25.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+      {"id": "KTR", "value": 1.2, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
+      {"id": "NN", "value": 2.5, "unit": {"symbol": "1"}, "domain": "positive", "role": "structural"},
+      {"id": "SIGMA_ADD", "value": 0.05, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"},
+      {"id": "SIGMA_PROP", "value": 0.1, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
+    ],
+    "random_effects": [
+      {"id": "IIV", "effects": ["ETA_CL", "ETA_V", "ETA_KTR", "ETA_NN"], "covariance": [[0.09, 0.0, 0.0, 0.0], [0.0, 0.09, 0.0, 0.0], [0.0, 0.0, 0.09, 0.0], [0.0, 0.0, 0.0, 0.09]]}
+    ],
+    "individual_parameters": [
+      {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "CL"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}}]}},
+      {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "V"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_V"}}]}},
+      {"id": "Q_i", "unit": {"symbol": "L/h"}, "expression": {"op": "fixed", "id": "Q"}},
+      {"id": "V2_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V2"}},
+      {"id": "KTR_i", "unit": {"symbol": "1/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "KTR"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_KTR"}}]}},
+      {"id": "NN_i", "unit": {"symbol": "1"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "NN"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_NN"}}]}}
+    ],
+    "components": [
+      {
+        "kind": "transit_absorption_linear",
+        "id": "PK",
+        "central_clearance": "CL_i",
+        "central_volume": "V_i",
+        "peripherals": [
+          {"clearance": "Q_i", "volume": "V2_i"}
+        ],
+        "absorption": {
+          "model": "transit",
+          "rate": "KTR_i",
+          "n": "NN_i"
+        }
+      }
+    ],
+    "endpoints": [
+      {"id": "DV", "component": "PK", "prediction": "central_concentration", "likelihood": {"kind": "combined_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"}}
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": ["pk.two_compartment", "route.savic_transit_absorption", "iiv.lognormal"],
+  "extensions": {}
+}

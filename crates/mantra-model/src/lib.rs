@@ -447,6 +447,41 @@ pub enum StructuralComponent {
         k0: SemanticId,
         volume: SemanticId,
     },
+    /// A linear mammillary PK component (central compartment plus 0-3 peripheral compartments)
+    /// receiving drug via transit absorption (either fixed Erlang N or continuous-shape Savic transit,
+    /// issue #62). Solved in closed form by convolving the Erlang/Gamma density against the central
+    /// compartment's spectral decomposition into decoupled scalar exponential modes, evaluated
+    /// via guaranteed positive-term series expansions with zero catastrophic cancellation.
+    TransitAbsorptionLinear {
+        id: SemanticId,
+        central_clearance: SemanticId,
+        central_volume: SemanticId,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        peripherals: Vec<PeripheralCompartment>,
+        absorption: AbsorptionModel,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum TransitShape {
+    /// Fixed Erlang transit compartment count declared directly as a numeric literal (e.g. 3 or 3.0).
+    /// Evaluated through the same continuous-shape Gamma machinery with N treated as a constant scalar,
+    /// so N does not appear as a fixed parameter in theta coordinates and has no IIV/IOV.
+    Fixed(f64),
+    /// Estimated continuous-shape parameter fit via MLE (Savic model), referencing an individual parameter expression.
+    Parameter(SemanticId),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "model", rename_all = "snake_case", deny_unknown_fields)]
+pub enum AbsorptionModel {
+    Transit {
+        rate: SemanticId,
+        n: TransitShape,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bioavailability: Option<SemanticId>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -720,6 +755,7 @@ pub enum CompiledComponent {
     MammillaryLinear(CompiledMammillaryLinear),
     OneCompartmentMichaelisMenten(CompiledOneCompartmentMichaelisMenten),
     OneCompartmentZeroOrderElimination(CompiledOneCompartmentZeroOrderElimination),
+    TransitAbsorptionLinear(CompiledTransitAbsorptionLinear),
 }
 
 impl CompiledComponent {
@@ -730,8 +766,45 @@ impl CompiledComponent {
             Self::MammillaryLinear(kernel) => &kernel.id,
             Self::OneCompartmentMichaelisMenten(kernel) => &kernel.id,
             Self::OneCompartmentZeroOrderElimination(kernel) => &kernel.id,
+            Self::TransitAbsorptionLinear(kernel) => &kernel.id,
         }
     }
+}
+
+/// The compiled form of `StructuralComponent::TransitAbsorptionLinear`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledTransitAbsorptionLinear {
+    pub id: SemanticId,
+    pub central_clearance: SemanticId,
+    pub central_volume: SemanticId,
+    pub peripherals: Vec<CompiledPeripheralCompartment>,
+    pub absorption: CompiledAbsorptionModel,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum CompiledAbsorptionModel {
+    Transit {
+        rate: SemanticId,
+        n: CompiledTransitShape,
+        bioavailability: Option<SemanticId>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum CompiledTransitShape {
+    Fixed(f64),
+    Parameter(SemanticId),
+}
+
+/// Individual parameter values and forward derivatives for a `TransitAbsorptionLinear` component.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TransitAbsorptionValues<T> {
+    pub central_clearance: T,
+    pub central_volume: T,
+    pub peripherals: Vec<(T, T)>,
+    pub transit_rate: T,
+    pub transit_shape: T,
+    pub bioavailability: Option<T>,
 }
 
 /// The compiled form of `StructuralComponent::OneCompartmentMichaelisMenten`.
@@ -2920,7 +2993,8 @@ positive and finite"
             CompiledComponent::OneCompartmentLinear(_)
             | CompiledComponent::GenericOde(_)
             | CompiledComponent::MammillaryLinear(_)
-            | CompiledComponent::OneCompartmentMichaelisMenten(_) => Err(MantraError::Unsupported(
+            | CompiledComponent::OneCompartmentMichaelisMenten(_)
+            | CompiledComponent::TransitAbsorptionLinear(_) => Err(MantraError::Unsupported(
                 "this function requires a one_compartment_zero_order_elimination component".into(),
             )),
         }
@@ -2980,7 +3054,900 @@ joint_higher_order_zero_order_elimination_values family instead (see issue #63)"
                         .into(),
                 ))
             }
+            CompiledComponent::TransitAbsorptionLinear(_) => Err(MantraError::Unsupported(
+                "transit_absorption_linear components do not support individual_values, \
+differentiated_individual_values, second_order_individual_values, \
+joint_second_order_individual_values, or joint_higher_order_individual_values; use the \
+transit_absorption_values/differentiated_transit_absorption_values/\
+second_order_transit_absorption_values/joint_second_order_transit_absorption_values/\
+higher_order_dual_transit_absorption_values family instead (see issue #62)"
+                    .into(),
+            )),
         }
+    }
+
+    /// The compiled `transit_absorption_linear` kernel, or an explicit `Unsupported` error otherwise.
+    fn transit_absorption_kernel(&self) -> Result<&CompiledTransitAbsorptionLinear> {
+        match &self.kernel {
+            CompiledComponent::TransitAbsorptionLinear(kernel) => Ok(kernel),
+            _ => Err(MantraError::Unsupported(
+                "this function requires a transit_absorption_linear component".into(),
+            )),
+        }
+    }
+
+    /// Evaluates individual parameter values (value only, no derivatives) for a `TransitAbsorptionLinear` component.
+    pub fn transit_absorption_values(&self, eta: &[f64]) -> Result<TransitAbsorptionValues<f64>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.transit_absorption_kernel()?;
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| (parameter.id.clone(), parameter.value))
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .zip(eta.iter().copied())
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|parameter| (parameter.id.clone(), &parameter.expression))
+            .collect();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+
+        let central_clearance = evaluate_individual(
+            &kernel.central_clearance,
+            &definitions,
+            &fixed,
+            &random,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let central_volume = evaluate_individual(
+            &kernel.central_volume,
+            &definitions,
+            &fixed,
+            &random,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let mut peripherals = Vec::with_capacity(kernel.peripherals.len());
+        for p in &kernel.peripherals {
+            let cl = evaluate_individual(
+                &p.clearance,
+                &definitions,
+                &fixed,
+                &random,
+                &mut cache,
+                &mut visiting,
+            )?;
+            let v = evaluate_individual(
+                &p.volume,
+                &definitions,
+                &fixed,
+                &random,
+                &mut cache,
+                &mut visiting,
+            )?;
+            peripherals.push((cl, v));
+        }
+        let (transit_rate, transit_shape, bioavailability) = match &kernel.absorption {
+            CompiledAbsorptionModel::Transit {
+                rate,
+                n,
+                bioavailability,
+            } => {
+                let ktr = evaluate_individual(
+                    rate,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &mut cache,
+                    &mut visiting,
+                )?;
+                let shape = match n {
+                    CompiledTransitShape::Fixed(v) => *v,
+                    CompiledTransitShape::Parameter(param_id) => evaluate_individual(
+                        param_id,
+                        &definitions,
+                        &fixed,
+                        &random,
+                        &mut cache,
+                        &mut visiting,
+                    )?,
+                };
+                let bio = match bioavailability {
+                    Some(bio_id) => Some(evaluate_individual(
+                        bio_id,
+                        &definitions,
+                        &fixed,
+                        &random,
+                        &mut cache,
+                        &mut visiting,
+                    )?),
+                    None => None,
+                };
+                (ktr, shape, bio)
+            }
+        };
+
+        if !central_clearance.is_finite()
+            || central_clearance <= 0.0
+            || !central_volume.is_finite()
+            || central_volume <= 0.0
+            || !transit_rate.is_finite()
+            || transit_rate <= 0.0
+            || !transit_shape.is_finite()
+            || transit_shape <= 0.0
+            || peripherals
+                .iter()
+                .any(|(cl, v)| !cl.is_finite() || *cl <= 0.0 || !v.is_finite() || *v <= 0.0)
+            || bioavailability.is_some_and(|b| !b.is_finite() || b <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "transit_absorption_linear individual parameters must be positive and finite"
+                    .into(),
+            ));
+        }
+
+        Ok(TransitAbsorptionValues {
+            central_clearance,
+            central_volume,
+            peripherals,
+            transit_rate,
+            transit_shape,
+            bioavailability,
+        })
+    }
+
+    /// Evaluates individual parameter values and exact forward-mode `[fixed_log; eta]` derivatives.
+    pub fn differentiated_transit_absorption_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<TransitAbsorptionValues<DifferentiatedValue>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.transit_absorption_kernel()?;
+        let p = self.fixed_parameter_ids.len();
+        let dimension = p + self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let mut derivatives = vec![0.0; dimension];
+                if let Some(index) = self
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    let (d1, _, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
+                    derivatives[index] = d1;
+                }
+                (
+                    parameter.id.clone(),
+                    ForwardValue {
+                        value: parameter.value,
+                        derivatives,
+                    },
+                )
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut derivatives = vec![0.0; dimension];
+                derivatives[p + index] = 1.0;
+                (
+                    id,
+                    ForwardValue {
+                        value: eta[index],
+                        derivatives,
+                    },
+                )
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|param| (param.id.clone(), &param.expression))
+            .collect();
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+
+        let to_diff = |fv: ForwardValue| DifferentiatedValue {
+            value: fv.value,
+            fixed_log_derivatives: fv.derivatives[..p].to_vec(),
+            eta_derivatives: fv.derivatives[p..].to_vec(),
+        };
+
+        let central_clearance = to_diff(evaluate_individual_forward(
+            &kernel.central_clearance,
+            &definitions,
+            &fixed,
+            &random,
+            &state,
+            &mut cache,
+            &mut visiting,
+        )?);
+        let central_volume = to_diff(evaluate_individual_forward(
+            &kernel.central_volume,
+            &definitions,
+            &fixed,
+            &random,
+            &state,
+            &mut cache,
+            &mut visiting,
+        )?);
+        let mut peripherals = Vec::with_capacity(kernel.peripherals.len());
+        for periph in &kernel.peripherals {
+            let cl = to_diff(evaluate_individual_forward(
+                &periph.clearance,
+                &definitions,
+                &fixed,
+                &random,
+                &state,
+                &mut cache,
+                &mut visiting,
+            )?);
+            let v = to_diff(evaluate_individual_forward(
+                &periph.volume,
+                &definitions,
+                &fixed,
+                &random,
+                &state,
+                &mut cache,
+                &mut visiting,
+            )?);
+            peripherals.push((cl, v));
+        }
+
+        let (transit_rate, transit_shape, bioavailability) = match &kernel.absorption {
+            CompiledAbsorptionModel::Transit {
+                rate,
+                n,
+                bioavailability,
+            } => {
+                let ktr = to_diff(evaluate_individual_forward(
+                    rate,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )?);
+                let shape = match n {
+                    CompiledTransitShape::Fixed(val) => DifferentiatedValue {
+                        value: *val,
+                        fixed_log_derivatives: vec![0.0; p],
+                        eta_derivatives: vec![0.0; self.eta_ids.len()],
+                    },
+                    CompiledTransitShape::Parameter(param_id) => {
+                        to_diff(evaluate_individual_forward(
+                            param_id,
+                            &definitions,
+                            &fixed,
+                            &random,
+                            &state,
+                            &mut cache,
+                            &mut visiting,
+                        )?)
+                    }
+                };
+                let bio = match bioavailability {
+                    Some(bio_id) => Some(to_diff(evaluate_individual_forward(
+                        bio_id,
+                        &definitions,
+                        &fixed,
+                        &random,
+                        &state,
+                        &mut cache,
+                        &mut visiting,
+                    )?)),
+                    None => None,
+                };
+                (ktr, shape, bio)
+            }
+        };
+
+        if !central_clearance.value.is_finite()
+            || central_clearance.value <= 0.0
+            || !central_volume.value.is_finite()
+            || central_volume.value <= 0.0
+            || !transit_rate.value.is_finite()
+            || transit_rate.value <= 0.0
+            || !transit_shape.value.is_finite()
+            || transit_shape.value <= 0.0
+            || peripherals.iter().any(|(cl, v)| {
+                !cl.value.is_finite() || cl.value <= 0.0 || !v.value.is_finite() || v.value <= 0.0
+            })
+            || bioavailability
+                .as_ref()
+                .is_some_and(|b| !b.value.is_finite() || b.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "transit_absorption_linear individual parameters must be positive and finite"
+                    .into(),
+            ));
+        }
+
+        Ok(TransitAbsorptionValues {
+            central_clearance,
+            central_volume,
+            peripherals,
+            transit_rate,
+            transit_shape,
+            bioavailability,
+        })
+    }
+
+    /// Evaluates individual parameter values and exact second-order eta derivatives.
+    pub fn second_order_transit_absorption_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<TransitAbsorptionValues<SecondOrderIndividualValue>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.transit_absorption_kernel()?;
+        let dimension = self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                (
+                    parameter.id.clone(),
+                    SecondOrderDual::constant(parameter.value, dimension),
+                )
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut gradient = vec![0.0; dimension];
+                gradient[index] = 1.0;
+                (
+                    id,
+                    SecondOrderDual {
+                        value: eta[index],
+                        gradient,
+                        hessian: vec![vec![0.0; dimension]; dimension],
+                    },
+                )
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|param| (param.id.clone(), &param.expression))
+            .collect();
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+
+        let to_second = |v: SecondOrderDual| SecondOrderIndividualValue {
+            value: v.value,
+            eta_gradient: v.gradient,
+            eta_hessian: v.hessian,
+        };
+
+        let central_clearance = to_second(evaluate_individual_forward(
+            &kernel.central_clearance,
+            &definitions,
+            &fixed,
+            &random,
+            &state,
+            &mut cache,
+            &mut visiting,
+        )?);
+        let central_volume = to_second(evaluate_individual_forward(
+            &kernel.central_volume,
+            &definitions,
+            &fixed,
+            &random,
+            &state,
+            &mut cache,
+            &mut visiting,
+        )?);
+        let mut peripherals = Vec::with_capacity(kernel.peripherals.len());
+        for periph in &kernel.peripherals {
+            let cl = to_second(evaluate_individual_forward(
+                &periph.clearance,
+                &definitions,
+                &fixed,
+                &random,
+                &state,
+                &mut cache,
+                &mut visiting,
+            )?);
+            let v = to_second(evaluate_individual_forward(
+                &periph.volume,
+                &definitions,
+                &fixed,
+                &random,
+                &state,
+                &mut cache,
+                &mut visiting,
+            )?);
+            peripherals.push((cl, v));
+        }
+
+        let (transit_rate, transit_shape, bioavailability) = match &kernel.absorption {
+            CompiledAbsorptionModel::Transit {
+                rate,
+                n,
+                bioavailability,
+            } => {
+                let ktr = to_second(evaluate_individual_forward(
+                    rate,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )?);
+                let shape = match n {
+                    CompiledTransitShape::Fixed(val) => SecondOrderIndividualValue {
+                        value: *val,
+                        eta_gradient: vec![0.0; dimension],
+                        eta_hessian: vec![vec![0.0; dimension]; dimension],
+                    },
+                    CompiledTransitShape::Parameter(param_id) => {
+                        to_second(evaluate_individual_forward(
+                            param_id,
+                            &definitions,
+                            &fixed,
+                            &random,
+                            &state,
+                            &mut cache,
+                            &mut visiting,
+                        )?)
+                    }
+                };
+                let bio = match bioavailability {
+                    Some(bio_id) => Some(to_second(evaluate_individual_forward(
+                        bio_id,
+                        &definitions,
+                        &fixed,
+                        &random,
+                        &state,
+                        &mut cache,
+                        &mut visiting,
+                    )?)),
+                    None => None,
+                };
+                (ktr, shape, bio)
+            }
+        };
+
+        if !central_clearance.value.is_finite()
+            || central_clearance.value <= 0.0
+            || !central_volume.value.is_finite()
+            || central_volume.value <= 0.0
+            || !transit_rate.value.is_finite()
+            || transit_rate.value <= 0.0
+            || !transit_shape.value.is_finite()
+            || transit_shape.value <= 0.0
+            || peripherals.iter().any(|(cl, v)| {
+                !cl.value.is_finite() || cl.value <= 0.0 || !v.value.is_finite() || v.value <= 0.0
+            })
+            || bioavailability
+                .as_ref()
+                .is_some_and(|b| !b.value.is_finite() || b.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "transit_absorption_linear individual parameters must be positive and finite"
+                    .into(),
+            ));
+        }
+
+        Ok(TransitAbsorptionValues {
+            central_clearance,
+            central_volume,
+            peripherals,
+            transit_rate,
+            transit_shape,
+            bioavailability,
+        })
+    }
+
+    /// Evaluates individual parameter values and exact joint `[fixed_log; eta]` second-order derivatives.
+    pub fn joint_second_order_transit_absorption_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<TransitAbsorptionValues<JointSecondOrderIndividualValue>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.transit_absorption_kernel()?;
+        let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let mut gradient = vec![0.0; dimension];
+                let mut hessian = vec![vec![0.0; dimension]; dimension];
+                if let Some(index) = self
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    let (d1, d2, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
+                    gradient[index] = d1;
+                    hessian[index][index] = d2;
+                }
+                (
+                    parameter.id.clone(),
+                    SecondOrderDual {
+                        value: parameter.value,
+                        gradient,
+                        hessian,
+                    },
+                )
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut gradient = vec![0.0; dimension];
+                gradient[self.fixed_parameter_ids.len() + index] = 1.0;
+                (
+                    id,
+                    SecondOrderDual {
+                        value: eta[index],
+                        gradient,
+                        hessian: vec![vec![0.0; dimension]; dimension],
+                    },
+                )
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|param| (param.id.clone(), &param.expression))
+            .collect();
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+
+        let to_joint = |v: SecondOrderDual| JointSecondOrderIndividualValue {
+            value: v.value,
+            gradient: v.gradient,
+            hessian: v.hessian,
+        };
+
+        let central_clearance = to_joint(evaluate_individual_forward(
+            &kernel.central_clearance,
+            &definitions,
+            &fixed,
+            &random,
+            &state,
+            &mut cache,
+            &mut visiting,
+        )?);
+        let central_volume = to_joint(evaluate_individual_forward(
+            &kernel.central_volume,
+            &definitions,
+            &fixed,
+            &random,
+            &state,
+            &mut cache,
+            &mut visiting,
+        )?);
+        let mut peripherals = Vec::with_capacity(kernel.peripherals.len());
+        for periph in &kernel.peripherals {
+            let cl = to_joint(evaluate_individual_forward(
+                &periph.clearance,
+                &definitions,
+                &fixed,
+                &random,
+                &state,
+                &mut cache,
+                &mut visiting,
+            )?);
+            let v = to_joint(evaluate_individual_forward(
+                &periph.volume,
+                &definitions,
+                &fixed,
+                &random,
+                &state,
+                &mut cache,
+                &mut visiting,
+            )?);
+            peripherals.push((cl, v));
+        }
+
+        let (transit_rate, transit_shape, bioavailability) = match &kernel.absorption {
+            CompiledAbsorptionModel::Transit {
+                rate,
+                n,
+                bioavailability,
+            } => {
+                let ktr = to_joint(evaluate_individual_forward(
+                    rate,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )?);
+                let shape = match n {
+                    CompiledTransitShape::Fixed(val) => JointSecondOrderIndividualValue {
+                        value: *val,
+                        gradient: vec![0.0; dimension],
+                        hessian: vec![vec![0.0; dimension]; dimension],
+                    },
+                    CompiledTransitShape::Parameter(param_id) => {
+                        to_joint(evaluate_individual_forward(
+                            param_id,
+                            &definitions,
+                            &fixed,
+                            &random,
+                            &state,
+                            &mut cache,
+                            &mut visiting,
+                        )?)
+                    }
+                };
+                let bio = match bioavailability {
+                    Some(bio_id) => Some(to_joint(evaluate_individual_forward(
+                        bio_id,
+                        &definitions,
+                        &fixed,
+                        &random,
+                        &state,
+                        &mut cache,
+                        &mut visiting,
+                    )?)),
+                    None => None,
+                };
+                (ktr, shape, bio)
+            }
+        };
+
+        if !central_clearance.value.is_finite()
+            || central_clearance.value <= 0.0
+            || !central_volume.value.is_finite()
+            || central_volume.value <= 0.0
+            || !transit_rate.value.is_finite()
+            || transit_rate.value <= 0.0
+            || !transit_shape.value.is_finite()
+            || transit_shape.value <= 0.0
+            || peripherals.iter().any(|(cl, v)| {
+                !cl.value.is_finite() || cl.value <= 0.0 || !v.value.is_finite() || v.value <= 0.0
+            })
+            || bioavailability
+                .as_ref()
+                .is_some_and(|b| !b.value.is_finite() || b.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "transit_absorption_linear individual parameters must be positive and finite"
+                    .into(),
+            ));
+        }
+
+        Ok(TransitAbsorptionValues {
+            central_clearance,
+            central_volume,
+            peripherals,
+            transit_rate,
+            transit_shape,
+            bioavailability,
+        })
+    }
+
+    /// Evaluates individual parameter values and exact joint `[fixed_log; eta]` higher-order dual tensors.
+    pub fn higher_order_dual_transit_absorption_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<TransitAbsorptionValues<HigherOrderDual>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.transit_absorption_kernel()?;
+        let p = self.fixed_parameter_ids.len();
+        let dimension = p + self.eta_ids.len();
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let mut dual = HigherOrderDual::constant(parameter.value, dimension);
+                if let Some(index) = self
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
+                    dual.d1[index] = d1;
+                    dual.d2[index][index] = d2;
+                    dual.d3[index][index][index] = d3;
+                    dual.d4[index][index][index][index] = d4;
+                }
+                (parameter.id.clone(), dual)
+            })
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut dual = HigherOrderDual::constant(eta[index], dimension);
+                dual.d1[p + index] = 1.0;
+                (id, dual)
+            })
+            .collect();
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|param| (param.id.clone(), &param.expression))
+            .collect();
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+
+        let central_clearance = evaluate_individual_forward(
+            &kernel.central_clearance,
+            &definitions,
+            &fixed,
+            &random,
+            &state,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let central_volume = evaluate_individual_forward(
+            &kernel.central_volume,
+            &definitions,
+            &fixed,
+            &random,
+            &state,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let mut peripherals = Vec::with_capacity(kernel.peripherals.len());
+        for periph in &kernel.peripherals {
+            let cl = evaluate_individual_forward(
+                &periph.clearance,
+                &definitions,
+                &fixed,
+                &random,
+                &state,
+                &mut cache,
+                &mut visiting,
+            )?;
+            let v = evaluate_individual_forward(
+                &periph.volume,
+                &definitions,
+                &fixed,
+                &random,
+                &state,
+                &mut cache,
+                &mut visiting,
+            )?;
+            peripherals.push((cl, v));
+        }
+
+        let (transit_rate, transit_shape, bioavailability) = match &kernel.absorption {
+            CompiledAbsorptionModel::Transit {
+                rate,
+                n,
+                bioavailability,
+            } => {
+                let ktr = evaluate_individual_forward(
+                    rate,
+                    &definitions,
+                    &fixed,
+                    &random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )?;
+                let shape = match n {
+                    CompiledTransitShape::Fixed(val) => HigherOrderDual::constant(*val, dimension),
+                    CompiledTransitShape::Parameter(param_id) => evaluate_individual_forward(
+                        param_id,
+                        &definitions,
+                        &fixed,
+                        &random,
+                        &state,
+                        &mut cache,
+                        &mut visiting,
+                    )?,
+                };
+                let bio = match bioavailability {
+                    Some(bio_id) => Some(evaluate_individual_forward(
+                        bio_id,
+                        &definitions,
+                        &fixed,
+                        &random,
+                        &state,
+                        &mut cache,
+                        &mut visiting,
+                    )?),
+                    None => None,
+                };
+                (ktr, shape, bio)
+            }
+        };
+
+        if !central_clearance.value.is_finite()
+            || central_clearance.value <= 0.0
+            || !central_volume.value.is_finite()
+            || central_volume.value <= 0.0
+            || !transit_rate.value.is_finite()
+            || transit_rate.value <= 0.0
+            || !transit_shape.value.is_finite()
+            || transit_shape.value <= 0.0
+            || peripherals.iter().any(|(cl, v)| {
+                !cl.value.is_finite() || cl.value <= 0.0 || !v.value.is_finite() || v.value <= 0.0
+            })
+            || bioavailability
+                .as_ref()
+                .is_some_and(|b| !b.value.is_finite() || b.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "transit_absorption_linear individual parameters must be positive and finite"
+                    .into(),
+            ));
+        }
+
+        Ok(TransitAbsorptionValues {
+            central_clearance,
+            central_volume,
+            peripherals,
+            transit_rate,
+            transit_shape,
+            bioavailability,
+        })
     }
 
     /// The compiled `mammillary_linear` kernel, or an explicit `Unsupported` error otherwise.
@@ -2991,11 +3958,10 @@ joint_higher_order_zero_order_elimination_values family instead (see issue #63)"
             CompiledComponent::OneCompartmentLinear(_)
             | CompiledComponent::GenericOde(_)
             | CompiledComponent::OneCompartmentMichaelisMenten(_)
-            | CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
-                Err(MantraError::Unsupported(
-                    "this function requires a mammillary_linear component".into(),
-                ))
-            }
+            | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+            | CompiledComponent::TransitAbsorptionLinear(_) => Err(MantraError::Unsupported(
+                "this function requires a mammillary_linear component".into(),
+            )),
         }
     }
 
@@ -3007,11 +3973,10 @@ joint_higher_order_zero_order_elimination_values family instead (see issue #63)"
             CompiledComponent::OneCompartmentLinear(_)
             | CompiledComponent::GenericOde(_)
             | CompiledComponent::MammillaryLinear(_)
-            | CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
-                Err(MantraError::Unsupported(
-                    "this function requires a one_compartment_michaelis_menten component".into(),
-                ))
-            }
+            | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+            | CompiledComponent::TransitAbsorptionLinear(_) => Err(MantraError::Unsupported(
+                "this function requires a one_compartment_michaelis_menten component".into(),
+            )),
         }
     }
 
@@ -3057,7 +4022,8 @@ joint_higher_order_zero_order_elimination_values family instead (see issue #63)"
             CompiledComponent::OneCompartmentLinear(_)
             | CompiledComponent::MammillaryLinear(_)
             | CompiledComponent::OneCompartmentMichaelisMenten(_)
-            | CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+            | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+            | CompiledComponent::TransitAbsorptionLinear(_) => {
                 return Err(MantraError::Unsupported(
                     "ode_derivative_forward requires a generic_ode component".into(),
                 ))
@@ -4511,6 +5477,101 @@ each needs an explicit dose_fraction to split the dose between them",
                     },
                 )
             }
+            StructuralComponent::TransitAbsorptionLinear {
+                id,
+                central_clearance,
+                central_volume,
+                peripherals,
+                absorption,
+            } => {
+                require_unique(&mut identifiers, id, "component")?;
+                if peripherals.len() > 3 {
+                    return Err(MantraError::Unsupported(format!(
+                        "transit_absorption_linear supports at most 3 peripheral compartments (the \
+central+peripheral rate matrix's characteristic polynomial has degree 1 + peripherals, and \
+degree > 4 has no general closed-form root solution by the Abel-Ruffini theorem); {} peripheral \
+compartments were declared. Use generic_ode instead, which solves this structure numerically.",
+                        peripherals.len()
+                    )));
+                }
+                for parameter in [central_clearance, central_volume] {
+                    if !definitions.contains_key(parameter) {
+                        return Err(MantraError::Validation(format!(
+                            "component references unresolved individual parameter {}",
+                            parameter.0
+                        )));
+                    }
+                }
+                for peripheral in peripherals {
+                    for parameter in [&peripheral.clearance, &peripheral.volume] {
+                        if !definitions.contains_key(parameter) {
+                            return Err(MantraError::Validation(format!(
+                                "peripheral component references unresolved individual parameter {}",
+                                parameter.0
+                            )));
+                        }
+                    }
+                }
+                let compiled_absorption = match absorption {
+                    AbsorptionModel::Transit {
+                        rate,
+                        n,
+                        bioavailability,
+                    } => {
+                        if !definitions.contains_key(rate) {
+                            return Err(MantraError::Validation(format!(
+                                "transit absorption rate references unresolved individual parameter {}",
+                                rate.0
+                            )));
+                        }
+                        let compiled_n = match n {
+                            TransitShape::Fixed(v) => {
+                                if !v.is_finite() || *v <= 0.0 {
+                                    return Err(MantraError::Validation(format!(
+                                        "fixed transit compartment count n must be positive and finite; got {v}"
+                                    )));
+                                }
+                                CompiledTransitShape::Fixed(*v)
+                            }
+                            TransitShape::Parameter(param_id) => {
+                                if !definitions.contains_key(param_id) {
+                                    return Err(MantraError::Validation(format!(
+                                        "transit compartment shape n references unresolved individual parameter {}",
+                                        param_id.0
+                                    )));
+                                }
+                                CompiledTransitShape::Parameter(param_id.clone())
+                            }
+                        };
+                        if let Some(ref bio) = bioavailability {
+                            if !definitions.contains_key(bio) {
+                                return Err(MantraError::Validation(format!(
+                                    "transit absorption bioavailability references unresolved individual parameter {}",
+                                    bio.0
+                                )));
+                            }
+                        }
+                        CompiledAbsorptionModel::Transit {
+                            rate: rate.clone(),
+                            n: compiled_n,
+                            bioavailability: bioavailability.clone(),
+                        }
+                    }
+                };
+                CompiledComponent::TransitAbsorptionLinear(CompiledTransitAbsorptionLinear {
+                    id: id.clone(),
+                    central_clearance: central_clearance.clone(),
+                    central_volume: central_volume.clone(),
+                    peripherals: peripherals
+                        .iter()
+                        .map(|p| CompiledPeripheralCompartment {
+                            clearance: p.clearance.clone(),
+                            volume: p.volume.clone(),
+                        })
+                        .collect(),
+                    absorption: compiled_absorption,
+                })
+            }
         };
         if self.endpoints.len() != 1 {
             return Err(MantraError::Unsupported(
@@ -4530,7 +5591,8 @@ each needs an explicit dose_fraction to split the dose between them",
                 CompiledComponent::OneCompartmentLinear(_)
                 | CompiledComponent::MammillaryLinear(_)
                 | CompiledComponent::OneCompartmentMichaelisMenten(_)
-                | CompiledComponent::OneCompartmentZeroOrderElimination(_),
+                | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+                | CompiledComponent::TransitAbsorptionLinear(_),
             ) => {}
             (PredictionSource::Compartment { id }, CompiledComponent::GenericOde(ode)) => {
                 if !ode.compartments.contains(id) {
@@ -4543,8 +5605,8 @@ each needs an explicit dose_fraction to split the dose between them",
             (PredictionSource::CentralConcentration, CompiledComponent::GenericOde(_)) => {
                 return Err(MantraError::Validation(
                     "central_concentration prediction requires a one_compartment_linear, \
-mammillary_linear, one_compartment_michaelis_menten, or \
-one_compartment_zero_order_elimination component"
+mammillary_linear, one_compartment_michaelis_menten, one_compartment_zero_order_elimination, or \
+transit_absorption_linear component"
                         .into(),
                 ));
             }
@@ -4553,7 +5615,8 @@ one_compartment_zero_order_elimination component"
                 CompiledComponent::OneCompartmentLinear(_)
                 | CompiledComponent::MammillaryLinear(_)
                 | CompiledComponent::OneCompartmentMichaelisMenten(_)
-                | CompiledComponent::OneCompartmentZeroOrderElimination(_),
+                | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+                | CompiledComponent::TransitAbsorptionLinear(_),
             ) => {
                 return Err(MantraError::Validation(
                     "compartment prediction requires a generic_ode component".into(),
@@ -4688,6 +5751,9 @@ one_compartment_zero_order_elimination component"
             }
             CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
                 plan.zero_order_elimination_values(&vec![0.0; plan.eta_dimension()])?;
+            }
+            CompiledComponent::TransitAbsorptionLinear(_) => {
+                plan.transit_absorption_values(&vec![0.0; plan.eta_dimension()])?;
             }
             CompiledComponent::GenericOde(ode) => {
                 let fixed: BTreeMap<_, _> = plan
@@ -7011,5 +8077,94 @@ mod tests {
             expected_observation: None,
         };
         assert!(bad_custom.compile().is_err());
+    }
+
+    #[test]
+    fn transit_absorption_linear_compilation_and_values() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        // Modify package to use transit absorption with fixed N = 3
+        package.scientific_model.components = vec![StructuralComponent::TransitAbsorptionLinear {
+            id: SemanticId("PK".into()),
+            central_clearance: SemanticId("CL_i".into()),
+            central_volume: SemanticId("V_i".into()),
+            peripherals: vec![],
+            absorption: AbsorptionModel::Transit {
+                rate: SemanticId("Ka_i".into()),
+                n: TransitShape::Fixed(3.0),
+                bioavailability: None,
+            },
+        }];
+
+        let plan_fixed = package.compile().expect("fixed N transit compiles");
+        // N = 3 is fixed, so it must NOT be in fixed_parameter_ids
+        assert!(!plan_fixed
+            .fixed_parameter_ids
+            .contains(&SemanticId("N".into())));
+
+        let values_fixed = plan_fixed
+            .transit_absorption_values(&[0.0, 0.0, 0.0])
+            .unwrap();
+        assert_eq!(values_fixed.transit_shape, 3.0);
+        assert_eq!(values_fixed.peripherals.len(), 0);
+
+        // Now test with continuous N as a parameter
+        package
+            .scientific_model
+            .parameters
+            .push(PopulationParameter {
+                id: SemanticId("N_TR".into()),
+                value: 2.5,
+                domain: ParameterDomain::Positive,
+                unit: Unit::new("1").unwrap(),
+                role: ParameterRole::Structural,
+            });
+        package
+            .scientific_model
+            .individual_parameters
+            .push(IndividualParameter {
+                id: SemanticId("NN".into()),
+                unit: Unit::new("1").unwrap(),
+                expression: fixed("N_TR"),
+            });
+        package.scientific_model.components = vec![StructuralComponent::TransitAbsorptionLinear {
+            id: SemanticId("PK".into()),
+            central_clearance: SemanticId("CL_i".into()),
+            central_volume: SemanticId("V_i".into()),
+            peripherals: vec![],
+            absorption: AbsorptionModel::Transit {
+                rate: SemanticId("Ka_i".into()),
+                n: TransitShape::Parameter(SemanticId("NN".into())),
+                bioavailability: None,
+            },
+        }];
+
+        let plan_param = package.compile().expect("parameter N transit compiles");
+        assert!(plan_param
+            .fixed_parameter_ids
+            .contains(&SemanticId("N_TR".into())));
+
+        let eta = vec![0.0, 0.0, 0.0];
+        let values_param = plan_param.transit_absorption_values(&eta).unwrap();
+        assert_eq!(values_param.transit_shape, 2.5);
+
+        let diff_values = plan_param
+            .differentiated_transit_absorption_values(&eta)
+            .unwrap();
+        assert_eq!(diff_values.transit_shape.value, 2.5);
+
+        let second_values = plan_param
+            .second_order_transit_absorption_values(&eta)
+            .unwrap();
+        assert_eq!(second_values.transit_shape.value, 2.5);
+
+        let joint_values = plan_param
+            .joint_second_order_transit_absorption_values(&eta)
+            .unwrap();
+        assert_eq!(joint_values.transit_shape.value, 2.5);
+
+        let higher_values = plan_param
+            .higher_order_dual_transit_absorption_values(&eta)
+            .unwrap();
+        assert_eq!(higher_values.transit_shape.value, 2.5);
     }
 }

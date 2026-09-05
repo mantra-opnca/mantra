@@ -1,0 +1,277 @@
+{
+  "description": "one_compartment_transit_fixed_n (central compartment receiving drug via fixed Erlang N=3 transit absorption) production state across 60 repeated doses over 744 hours, checked against two independent oracles: adaptive Simpson quadrature and scaling-and-squaring matrix exponential.",
+  "dose_count": 60,
+  "fixture": "fixtures/one_compartment_transit_fixed_n.model.json + fixtures/transit_multi_dose.events.json",
+  "observation_count": 29,
+  "parameters": {
+    "CL": 4.0,
+    "KTR": 1.5,
+    "N": 3.0,
+    "V": 20.0
+  },
+  "rows": [
+    {
+      "abs_error_vs_expm": 5.551115123125783e-17,
+      "abs_error_vs_quad": 3.6309844020365745e-13,
+      "matrix_exponential_oracle": 0.19697873155500129,
+      "production_prediction": 0.19697873155500134,
+      "quadrature_oracle": 0.19697873155536444,
+      "rel_error_vs_quad": 1.843338300214417e-12,
+      "time": 0.5
+    },
+    {
+      "abs_error_vs_expm": 5.551115123125783e-16,
+      "abs_error_vs_quad": 1.6566747973456586e-12,
+      "matrix_exponential_oracle": 0.8985641739023638,
+      "production_prediction": 0.8985641739023643,
+      "quadrature_oracle": 0.898564173904021,
+      "rel_error_vs_quad": 1.8436911302037e-12,
+      "time": 1.0
+    },
+    {
+      "abs_error_vs_expm": 3.552713678800501e-15,
+      "abs_error_vs_quad": 4.5710102369866945e-12,
+      "matrix_exponential_oracle": 2.4794521900189492,
+      "production_prediction": 2.479452190018953,
+      "quadrature_oracle": 2.479452190023524,
+      "rel_error_vs_quad": 1.843556514369945e-12,
+      "time": 2.0
+    },
+    {
+      "abs_error_vs_expm": 9.325873406851315e-15,
+      "abs_error_vs_quad": 5.669242852945899e-12,
+      "matrix_exponential_oracle": 3.075812250290373,
+      "production_prediction": 3.075812250290382,
+      "quadrature_oracle": 3.0758122502960514,
+      "rel_error_vs_quad": 1.843169345723305e-12,
+      "time": 4.0
+    },
+    {
+      "abs_error_vs_expm": 7.993605777301127e-15,
+      "abs_error_vs_quad": 2.851496816447252e-12,
+      "matrix_exponential_oracle": 1.5476625125692658,
+      "production_prediction": 1.5476625125692738,
+      "quadrature_oracle": 1.5476625125721253,
+      "rel_error_vs_quad": 1.842453889839478e-12,
+      "time": 8.0
+    },
+    {
+      "abs_error_vs_expm": 1.0436096431476471e-14,
+      "abs_error_vs_quad": 1.6413537196058314e-12,
+      "matrix_exponential_oracle": 0.890362605351656,
+      "production_prediction": 0.8903626053516664,
+      "quadrature_oracle": 0.8903626053533078,
+      "rel_error_vs_quad": 1.8434665941013105e-12,
+      "time": 120.5
+    },
+    {
+      "abs_error_vs_expm": 1.0658141036401503e-14,
+      "abs_error_vs_quad": 2.8119728767705965e-12,
+      "matrix_exponential_oracle": 1.5259671172159823,
+      "production_prediction": 1.525967117215993,
+      "quadrature_oracle": 1.525967117218805,
+      "rel_error_vs_quad": 1.8427480153672237e-12,
+      "time": 121.0
+    },
+    {
+      "abs_error_vs_expm": 1.7763568394002505e-15,
+      "abs_error_vs_quad": 5.517364343177178e-12,
+      "matrix_exponential_oracle": 2.993128632197882,
+      "production_prediction": 2.993128632197884,
+      "quadrature_oracle": 2.993128632203401,
+      "rel_error_vs_quad": 1.8433435448831857e-12,
+      "time": 122.0
+    },
+    {
+      "abs_error_vs_expm": 1.199040866595169e-14,
+      "abs_error_vs_quad": 6.302958155401939e-12,
+      "matrix_exponential_oracle": 3.420140519153258,
+      "production_prediction": 3.42014051915327,
+      "quadrature_oracle": 3.420140519159573,
+      "rel_error_vs_quad": 1.8428945009986774e-12,
+      "time": 124.0
+    },
+    {
+      "abs_error_vs_expm": 8.881784197001252e-15,
+      "abs_error_vs_quad": 3.1366020891709923e-12,
+      "matrix_exponential_oracle": 1.7023792076959772,
+      "production_prediction": 1.702379207695986,
+      "quadrature_oracle": 1.7023792076991227,
+      "rel_error_vs_quad": 1.8424814371472007e-12,
+      "time": 128.0
+    },
+    {
+      "abs_error_vs_expm": 9.2148511043888e-15,
+      "abs_error_vs_quad": 1.6607826225367717e-12,
+      "matrix_exponential_oracle": 0.8903626053778326,
+      "production_prediction": 0.8903626053778234,
+      "quadrature_oracle": 0.8903626053794842,
+      "rel_error_vs_quad": 1.865287931571345e-12,
+      "time": 360.5
+    },
+    {
+      "abs_error_vs_expm": 7.105427357601002e-15,
+      "abs_error_vs_quad": 2.829736445164599e-12,
+      "matrix_exponential_oracle": 1.5259671172396678,
+      "production_prediction": 1.5259671172396607,
+      "quadrature_oracle": 1.5259671172424905,
+      "rel_error_vs_quad": 1.8543888745637546e-12,
+      "time": 361.0
+    },
+    {
+      "abs_error_vs_expm": 1.2878587085651816e-14,
+      "abs_error_vs_quad": 5.53246337631208e-12,
+      "matrix_exponential_oracle": 2.993128632217274,
+      "production_prediction": 2.993128632217261,
+      "quadrature_oracle": 2.9931286322227937,
+      "rel_error_vs_quad": 1.8483881102709224e-12,
+      "time": 362.0
+    },
+    {
+      "abs_error_vs_expm": 2.220446049250313e-15,
+      "abs_error_vs_quad": 6.31272811801864e-12,
+      "matrix_exponential_oracle": 3.420140519166257,
+      "production_prediction": 3.4201405191662593,
+      "quadrature_oracle": 3.420140519172572,
+      "rel_error_vs_quad": 1.8457510978367245e-12,
+      "time": 364.0
+    },
+    {
+      "abs_error_vs_expm": 3.907985046680551e-14,
+      "abs_error_vs_quad": 3.184785768439724e-12,
+      "matrix_exponential_oracle": 1.7023792077018178,
+      "production_prediction": 1.7023792077017788,
+      "quadrature_oracle": 1.7023792077049635,
+      "rel_error_vs_quad": 1.8707851658581077e-12,
+      "time": 368.0
+    },
+    {
+      "abs_error_vs_expm": 9.2148511043888e-15,
+      "abs_error_vs_quad": 1.6607826225367717e-12,
+      "matrix_exponential_oracle": 0.8903626053778326,
+      "production_prediction": 0.8903626053778234,
+      "quadrature_oracle": 0.8903626053794842,
+      "rel_error_vs_quad": 1.865287931571345e-12,
+      "time": 696.5
+    },
+    {
+      "abs_error_vs_expm": 7.105427357601002e-15,
+      "abs_error_vs_quad": 2.829736445164599e-12,
+      "matrix_exponential_oracle": 1.5259671172396678,
+      "production_prediction": 1.5259671172396607,
+      "quadrature_oracle": 1.5259671172424905,
+      "rel_error_vs_quad": 1.8543888745637546e-12,
+      "time": 697.0
+    },
+    {
+      "abs_error_vs_expm": 1.2878587085651816e-14,
+      "abs_error_vs_quad": 5.53246337631208e-12,
+      "matrix_exponential_oracle": 2.993128632217274,
+      "production_prediction": 2.993128632217261,
+      "quadrature_oracle": 2.9931286322227937,
+      "rel_error_vs_quad": 1.8483881102709224e-12,
+      "time": 698.0
+    },
+    {
+      "abs_error_vs_expm": 2.220446049250313e-15,
+      "abs_error_vs_quad": 6.31272811801864e-12,
+      "matrix_exponential_oracle": 3.420140519166257,
+      "production_prediction": 3.4201405191662593,
+      "quadrature_oracle": 3.420140519172572,
+      "rel_error_vs_quad": 1.8457510978367245e-12,
+      "time": 700.0
+    },
+    {
+      "abs_error_vs_expm": 3.907985046680551e-14,
+      "abs_error_vs_quad": 3.184785768439724e-12,
+      "matrix_exponential_oracle": 1.7023792077018178,
+      "production_prediction": 1.7023792077017788,
+      "quadrature_oracle": 1.7023792077049635,
+      "rel_error_vs_quad": 1.8707851658581077e-12,
+      "time": 704.0
+    },
+    {
+      "abs_error_vs_expm": 9.2148511043888e-15,
+      "abs_error_vs_quad": 1.6607826225367717e-12,
+      "matrix_exponential_oracle": 0.8903626053778326,
+      "production_prediction": 0.8903626053778234,
+      "quadrature_oracle": 0.8903626053794842,
+      "rel_error_vs_quad": 1.865287931571345e-12,
+      "time": 708.5
+    },
+    {
+      "abs_error_vs_expm": 7.105427357601002e-15,
+      "abs_error_vs_quad": 2.829736445164599e-12,
+      "matrix_exponential_oracle": 1.5259671172396678,
+      "production_prediction": 1.5259671172396607,
+      "quadrature_oracle": 1.5259671172424905,
+      "rel_error_vs_quad": 1.8543888745637546e-12,
+      "time": 709.0
+    },
+    {
+      "abs_error_vs_expm": 1.2878587085651816e-14,
+      "abs_error_vs_quad": 5.53246337631208e-12,
+      "matrix_exponential_oracle": 2.993128632217274,
+      "production_prediction": 2.993128632217261,
+      "quadrature_oracle": 2.9931286322227937,
+      "rel_error_vs_quad": 1.8483881102709224e-12,
+      "time": 710.0
+    },
+    {
+      "abs_error_vs_expm": 2.220446049250313e-15,
+      "abs_error_vs_quad": 6.31272811801864e-12,
+      "matrix_exponential_oracle": 3.420140519166257,
+      "production_prediction": 3.4201405191662593,
+      "quadrature_oracle": 3.420140519172572,
+      "rel_error_vs_quad": 1.8457510978367245e-12,
+      "time": 712.0
+    },
+    {
+      "abs_error_vs_expm": 3.907985046680551e-14,
+      "abs_error_vs_quad": 3.184785768439724e-12,
+      "matrix_exponential_oracle": 1.7023792077018178,
+      "production_prediction": 1.7023792077017788,
+      "quadrature_oracle": 1.7023792077049635,
+      "rel_error_vs_quad": 1.8707851658581077e-12,
+      "time": 716.0
+    },
+    {
+      "abs_error_vs_expm": 2.2093438190040615e-14,
+      "abs_error_vs_quad": 1.4334089470935396e-12,
+      "matrix_exponential_oracle": 0.7663006328374812,
+      "production_prediction": 0.7663006328374591,
+      "quadrature_oracle": 0.7663006328388925,
+      "rel_error_vs_quad": 1.8705569141750927e-12,
+      "time": 720.0
+    },
+    {
+      "abs_error_vs_expm": 7.16093850883226e-15,
+      "abs_error_vs_quad": 6.43540776223972e-13,
+      "matrix_exponential_oracle": 0.3443282688758841,
+      "production_prediction": 0.3443282688758769,
+      "quadrature_oracle": 0.34432826887652046,
+      "rel_error_vs_quad": 1.868974564080163e-12,
+      "time": 724.0
+    },
+    {
+      "abs_error_vs_expm": 2.155220446553585e-14,
+      "abs_error_vs_quad": 1.494637746901617e-13,
+      "matrix_exponential_oracle": 0.06951869247250474,
+      "production_prediction": 0.06951869247248318,
+      "quadrature_oracle": 0.06951869247263265,
+      "rel_error_vs_quad": 2.149979658334353e-12,
+      "time": 732.0
+    },
+    {
+      "abs_error_vs_expm": 2.1581694764627457e-14,
+      "abs_error_vs_quad": 3.32242913736458e-14,
+      "matrix_exponential_oracle": 0.006306593496545549,
+      "production_prediction": 0.006306593496523967,
+      "quadrature_oracle": 0.006306593496557191,
+      "rel_error_vs_quad": 5.268183432431969e-12,
+      "time": 744.0
+    }
+  ],
+  "state_max_abs_error": 6.31272811801864e-12,
+  "state_max_rel_error": 5.268183432431969e-12
+}
