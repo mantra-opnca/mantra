@@ -32,6 +32,9 @@ fn variance_derivatives(residual: &ResidualError, prediction: f64) -> (f64, f64,
                 2.0 * sigma_prop.powi(2),
             )
         }
+        ResidualError::Custom(_) => {
+            unreachable!("custom likelihood does not use closed-form variance derivatives")
+        }
     }
 }
 
@@ -178,6 +181,9 @@ fn variance_joint_derivatives(
         }
         ResidualError::LogNormal { .. } => {
             unreachable!("log-normal variance is handled directly by its callers")
+        }
+        ResidualError::Custom(_) => {
+            unreachable!("custom likelihood does not use closed-form variance derivatives")
         }
     }
 }
@@ -370,6 +376,7 @@ mod tests {
                 sigma_prop,
             } => vec![*sigma_add, *sigma_prop],
             ResidualError::LogNormal { sigma_log } => vec![*sigma_log],
+            ResidualError::Custom(c) => c.parameter_values.clone(),
         }
     }
 
@@ -390,6 +397,11 @@ mod tests {
                 sigma_prop: value,
             },
             (ResidualError::LogNormal { .. }, 0) => ResidualError::LogNormal { sigma_log: value },
+            (ResidualError::Custom(c), idx) if idx < c.parameter_values.len() => {
+                let mut updated = c.clone();
+                updated.parameter_values[idx] = value;
+                ResidualError::Custom(updated)
+            }
             _ => panic!("sigma index {index} out of range for {residual:?}"),
         }
     }

@@ -507,10 +507,17 @@ pub fn compute_population_diagnostics(
                 if let Some(y) = row.prediction.observation {
                     observed_indices.push(idx);
                     y_obs.push(y);
-                    let ipred_val = row.prediction.prediction;
+                    let pred_raw = row.prediction.prediction;
+                    let ipred_val = model.residual.expected_observation(pred_raw);
                     ipred_obs.push(ipred_val);
-                    j_obs.push(row.eta_derivatives.clone());
-                    let v = model.residual.variance(ipred_val);
+                    let d_mu_d_pred = model.residual.expected_observation_derivative(pred_raw);
+                    let eta_sens: Vec<f64> = row
+                        .eta_derivatives
+                        .iter()
+                        .map(|&d| d * d_mu_d_pred)
+                        .collect();
+                    j_obs.push(eta_sens);
+                    let v = model.residual.variance(pred_raw);
                     var_obs.push(v);
                 }
             }
@@ -595,8 +602,10 @@ pub fn compute_population_diagnostics(
         // Assemble residual records for all rows in this subject
         let mut obs_counter = 0;
         for (p_row, ip_row) in pred_sim.iter().zip(&ipred_sens) {
-            let pred_val = p_row.prediction;
-            let ipred_val = ip_row.prediction.prediction;
+            let pred_raw = p_row.prediction;
+            let ipred_raw = ip_row.prediction.prediction;
+            let pred_val = model.residual.expected_observation(pred_raw);
+            let ipred_val = model.residual.expected_observation(ipred_raw);
             let state = ip_row.prediction.record_state;
             let obs = ip_row.prediction.observation;
 
@@ -608,8 +617,8 @@ pub fn compute_population_diagnostics(
                     };
                     let res_val = y - pred_val;
                     let ires_val = y - ipred_val;
-                    let pred_sd = model.residual.variance(pred_val).sqrt();
-                    let ipred_sd = model.residual.variance(ipred_val).sqrt();
+                    let pred_sd = model.residual.variance(pred_raw).sqrt();
+                    let ipred_sd = model.residual.variance(ipred_raw).sqrt();
                     let wres_val = if pred_sd > 0.0 {
                         res_val / pred_sd
                     } else {
@@ -934,5 +943,89 @@ mod tests {
                 assert!(res.geometric_leverage.is_some());
             }
         }
+    }
+
+    #[test]
+    fn test_custom_and_convenience_likelihood_expected_observation_diagnostics() {
+        use mantra_data::load_event_document;
+        use mantra_model::load_model_package;
+
+        let model_bytes = include_bytes!(
+            "../../../validation/custom_likelihood/fixtures/one_compartment_poisson.model.json"
+        );
+        let model = load_model_package(model_bytes)
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+
+        let events_bytes = include_bytes!(
+            "../../../validation/custom_likelihood/fixtures/one_compartment_poisson.events.json"
+        );
+        let events = load_event_document(events_bytes).unwrap().document;
+        let population = compile_events(&events.records).unwrap();
+        let policy = RuntimePolicy::default();
+
+        let eval = evaluate_population(&model, &population, &policy).unwrap();
+        let config = DiagnosticsConfig::default();
+
+        let diag = compute_population_diagnostics(
+            &model,
+            &population,
+            "test_poisson_hash",
+            &policy,
+            &eval,
+            &config,
+        )
+        .unwrap();
+
+        assert_eq!(diag.residuals.len(), 6);
+        for res in &diag.residuals {
+            let obs = res.observation.expect("observation present");
+            let pred = res.pred.expect("PRED present");
+            let ipred = res.ipred.expect("IPRED present");
+
+            // PRED and IPRED must be real continuous expected values, not integers
+            assert!(pred > 0.0);
+            assert!(ipred > 0.0);
+            assert!(
+                (pred - pred.round()).abs() > 1e-4,
+                "PRED is a continuous expected count"
+            );
+            assert!(
+                (ipred - ipred.round()).abs() > 1e-4,
+                "IPRED is a continuous expected count"
+            );
+
+            // Residuals are exact differences against expected observations
+            let expected_res = obs - pred;
+            let expected_ires = obs - ipred;
+            assert!((res.res.unwrap() - expected_res).abs() < 1e-12);
+            assert!((res.ires.unwrap() - expected_ires).abs() < 1e-12);
+
+            // Pearson weighted residuals match (obs - expected) / sqrt(variance)
+            let pred_sd = model.residual.variance(pred).sqrt();
+            let ipred_sd = model.residual.variance(ipred).sqrt();
+            assert!((res.wres.unwrap() - expected_res / pred_sd).abs() < 1e-12);
+            assert!((res.iwres.unwrap() - expected_ires / ipred_sd).abs() < 1e-12);
+        }
+
+        // Test Bernoulli Logit expected observation mechanics
+        use mantra_model::{resolve_likelihood, ObservationLikelihood};
+        use std::collections::BTreeMap;
+        let bernoulli_spec = ObservationLikelihood::BernoulliLogit;
+        let bernoulli_res = resolve_likelihood(&bernoulli_spec, &BTreeMap::new()).unwrap();
+        let logit_val = 1.25_f64;
+        let expected_p = 1.0 / (1.0 + (-logit_val).exp());
+        assert!((bernoulli_res.expected_observation(logit_val) - expected_p).abs() < 1e-12);
+        assert!((0.0..=1.0).contains(&bernoulli_res.expected_observation(logit_val)));
+
+        // Derivative d(p)/d(logit) = p * (1 - p)
+        let expected_deriv = expected_p * (1.0 - expected_p);
+        assert!(
+            (bernoulli_res.expected_observation_derivative(logit_val) - expected_deriv).abs()
+                < 1e-12
+        );
+        assert!((bernoulli_res.variance(logit_val) - expected_deriv).abs() < 1e-12);
     }
 }

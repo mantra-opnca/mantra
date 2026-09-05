@@ -19,6 +19,7 @@ pub use simulate::{
     SimulationProvenance, SimulationReport, SIMULATION_REPORT_SCHEMA,
 };
 
+pub mod custom_likelihood;
 mod higher_order_likelihood;
 mod likelihood_derivatives;
 
@@ -977,6 +978,10 @@ pub fn observation_nll(predictions: &[Prediction], residual: &ResidualError) -> 
         {
             continue;
         }
+        if let ResidualError::Custom(ref custom) = residual {
+            nll += custom_likelihood::evaluate_custom_nll(row, custom)?;
+            continue;
+        }
         if let Some(value) = row.observation {
             match residual {
                 ResidualError::LogNormal { sigma_log } => {
@@ -1098,6 +1103,11 @@ fn record_nll_derivatives(
     ) {
         return Ok(None);
     }
+    if let ResidualError::Custom(ref custom) = residual {
+        return Ok(Some(custom_likelihood::evaluate_custom_nll_derivatives(
+            prediction, custom,
+        )?));
+    }
     if let Some(value) = prediction.observation {
         Ok(Some(likelihood_derivatives::observed_nll_derivatives(
             value,
@@ -1181,6 +1191,11 @@ fn record_nll_joint_derivatives(
         PredictionRecordState::Excluded | PredictionRecordState::Missing
     ) {
         return Ok(None);
+    }
+    if let ResidualError::Custom(ref custom) = residual {
+        return Ok(Some(
+            custom_likelihood::evaluate_custom_nll_joint_derivatives(prediction, custom)?,
+        ));
     }
     if let Some(value) = prediction.observation {
         Ok(Some(
@@ -1554,6 +1569,14 @@ fn record_nll_dual(
         PredictionRecordState::Excluded | PredictionRecordState::Missing
     ) {
         return Ok(None);
+    }
+    if let ResidualError::Custom(ref custom) = residual {
+        return Ok(Some(custom_likelihood::evaluate_custom_nll_dual(
+            prediction,
+            custom,
+            pred,
+            sigma_duals,
+        )?));
     }
     if let Some(value) = prediction.observation {
         Ok(Some(higher_order_likelihood::observed_nll_dual(

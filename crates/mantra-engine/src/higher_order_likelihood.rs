@@ -85,6 +85,11 @@ fn variance_dual(
         ResidualError::LogNormal { .. } => {
             unreachable!("log-normal variance is handled directly by its callers")
         }
+        ResidualError::Custom(_) => {
+            unreachable!(
+                "custom likelihood variance is handled directly by custom_likelihood module"
+            )
+        }
     }
 }
 
@@ -183,6 +188,7 @@ mod tests {
                 sigma_prop,
             } => vec![*sigma_add, *sigma_prop],
             ResidualError::LogNormal { sigma_log } => vec![*sigma_log],
+            ResidualError::Custom(c) => c.parameter_values.clone(),
         }
     }
 

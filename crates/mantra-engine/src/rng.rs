@@ -65,6 +65,11 @@ impl KeyedRng {
         r * theta.cos()
     }
 
+    /// Generates a uniform draw $U \sim \text{Uniform}(0, 1)$.
+    pub fn sample_uniform(&mut self) -> f64 {
+        self.rng.random_range(f64::MIN_POSITIVE..1.0)
+    }
+
     /// Generates a vector of independent standard normal draws.
     pub fn sample_standard_normal_vector(&mut self, dimension: usize) -> Vec<f64> {
         (0..dimension)

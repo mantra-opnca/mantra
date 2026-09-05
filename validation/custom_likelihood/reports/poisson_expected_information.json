@@ -1,0 +1,33 @@
+{
+  "kind": "individual_expected_fim_at_eta_zero",
+  "parameters": [
+    "log_CL",
+    "log_V",
+    "log_Ka"
+  ],
+  "chart": "log-positive",
+  "expectation": "continuous observation model at eta=0",
+  "random_effect_treatment": "conditional point eta=0; no marginalization",
+  "observation_model": "poisson",
+  "censoring_treatment": "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation",
+  "missing_treatment": "excluded with explicit zero contribution",
+  "regularization": 0.0,
+  "factorization_status": "spd_cholesky",
+  "values": [
+    [
+      4.709100817545296,
+      0.23186235990370674,
+      0.13452855140081416
+    ],
+    [
+      0.23186235990370674,
+      7.453107478021379,
+      -3.3009185816872257
+    ],
+    [
+      0.13452855140081416,
+      -3.3009185816872257,
+      2.0821880255385663
+    ]
+  ]
+}

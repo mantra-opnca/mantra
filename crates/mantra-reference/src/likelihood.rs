@@ -5,9 +5,10 @@
 //! (e.g. adaptive numerical quadrature for normal CDF, matrix inversion via Gauss-Jordan
 //! elimination, and central differences for derivatives).
 
+use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
-use mantra_model::ResidualError;
+use mantra_model::{Expression, ResidualError, SemanticId};
 
 /// Evaluates the standard normal probability density function:
 /// phi(t) = (1 / sqrt(2 * pi)) * exp(-0.5 * t^2)
@@ -104,6 +105,141 @@ pub fn reference_normal_cdf(z: f64) -> f64 {
     }
 }
 
+/// Independent Lanczos approximation for ln(Gamma(z)) for z > 0 (g=7, n=9).
+#[allow(clippy::excessive_precision, clippy::needless_range_loop)]
+pub fn reference_ln_gamma(z: f64) -> f64 {
+    if z <= 0.0 {
+        return f64::NAN;
+    }
+    let p = [
+        0.99999999999980993,
+        676.5203681218851,
+        -1259.1392167224028,
+        771.32342877765313,
+        -176.61502916214059,
+        12.507343278686905,
+        -0.13857109526572012,
+        9.9843695780195716e-6,
+        1.5056327351493116e-7,
+    ];
+    let z = z - 1.0;
+    let mut x = p[0];
+    for i in 1..9 {
+        x += p[i] / (z + i as f64);
+    }
+    let t = z + 7.5;
+    0.5 * (2.0 * PI).ln() + (z + 0.5) * t.ln() - t + x.ln()
+}
+
+/// Evaluates an AST expression in clean-room reference mode.
+pub fn reference_evaluate_expression(
+    expr: &Expression,
+    pred: f64,
+    obs: Option<f64>,
+    lloq: Option<f64>,
+    params: &BTreeMap<SemanticId, f64>,
+) -> std::result::Result<f64, String> {
+    match expr {
+        Expression::Constant { value } => Ok(*value),
+        Expression::Prediction => Ok(pred),
+        Expression::Observation => {
+            obs.ok_or_else(|| "observation leaf used but record has no observation".into())
+        }
+        Expression::Lloq => lloq.ok_or_else(|| "lloq leaf used but record has no lloq".into()),
+        Expression::Fixed { id } => params
+            .get(id)
+            .copied()
+            .ok_or_else(|| format!("unresolved parameter {}", id.0)),
+        Expression::Add { args } => {
+            let mut sum = 0.0;
+            for arg in args {
+                sum += reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            }
+            Ok(sum)
+        }
+        Expression::Multiply { args } => {
+            let mut prod = 1.0;
+            for arg in args {
+                prod *= reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            }
+            Ok(prod)
+        }
+        Expression::Subtract { left, right } => {
+            let l = reference_evaluate_expression(left, pred, obs, lloq, params)?;
+            let r = reference_evaluate_expression(right, pred, obs, lloq, params)?;
+            Ok(l - r)
+        }
+        Expression::Divide {
+            numerator,
+            denominator,
+        } => {
+            let n = reference_evaluate_expression(numerator, pred, obs, lloq, params)?;
+            let d = reference_evaluate_expression(denominator, pred, obs, lloq, params)?;
+            if d == 0.0 {
+                return Err("division by zero in reference expression evaluation".into());
+            }
+            Ok(n / d)
+        }
+        Expression::Log { arg } => {
+            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            if a <= 0.0 {
+                return Err("log of non-positive value".into());
+            }
+            Ok(a.ln())
+        }
+        Expression::Exp { arg } => {
+            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            Ok(a.exp())
+        }
+        Expression::Softplus { arg } => {
+            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            if a > 30.0 {
+                Ok(a)
+            } else if a < -30.0 {
+                Ok(a.exp())
+            } else {
+                Ok((1.0 + a.exp()).ln())
+            }
+        }
+        Expression::Expit { arg } => {
+            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            Ok(1.0 / (1.0 + (-a).exp()))
+        }
+        Expression::Logit { arg } => {
+            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            if a <= 0.0 || a >= 1.0 {
+                return Err("logit input out of bounds (0, 1)".into());
+            }
+            Ok((a / (1.0 - a)).ln())
+        }
+        Expression::Lgamma { arg } => {
+            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            Ok(reference_ln_gamma(a))
+        }
+        Expression::Pow { base, exponent } => {
+            let b = reference_evaluate_expression(base, pred, obs, lloq, params)?;
+            let e = reference_evaluate_expression(exponent, pred, obs, lloq, params)?;
+            Ok(b.powf(e))
+        }
+        Expression::Negate { arg } => {
+            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            Ok(-a)
+        }
+        Expression::Sqrt { arg } => {
+            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            if a < 0.0 {
+                return Err("sqrt of negative value".into());
+            }
+            Ok(a.sqrt())
+        }
+        Expression::Abs { arg } => {
+            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            Ok(a.abs())
+        }
+        _ => Err("unsupported expression variant in reference evaluation".into()),
+    }
+}
+
 /// Computes the negative log-likelihood of a single observation record under the declared
 /// `ResidualError` model.
 ///
@@ -117,6 +253,13 @@ pub fn reference_record_nll(
 ) -> std::result::Result<f64, String> {
     if let Some(y) = observation {
         match residual {
+            ResidualError::Custom(c) => {
+                let mut params = BTreeMap::new();
+                for (id, val) in c.parameter_ids.iter().zip(&c.parameter_values) {
+                    params.insert(id.clone(), *val);
+                }
+                reference_evaluate_expression(&c.observed_nll, prediction, Some(y), lloq, &params)
+            }
             ResidualError::LogNormal { sigma_log } => {
                 if y <= 0.0 || prediction <= 0.0 {
                     return Err("lognormal observation and prediction must be positive".into());
@@ -132,23 +275,38 @@ pub fn reference_record_nll(
             }
         }
     } else if let Some(l) = lloq {
-        let z = match residual {
+        match residual {
+            ResidualError::Custom(c) => {
+                let censored_expr = c.censored_nll.as_ref().ok_or_else(|| {
+                    format!(
+                        "custom likelihood '{}' does not define censored_nll",
+                        c.name
+                    )
+                })?;
+                let mut params = BTreeMap::new();
+                for (id, val) in c.parameter_ids.iter().zip(&c.parameter_values) {
+                    params.insert(id.clone(), *val);
+                }
+                reference_evaluate_expression(censored_expr, prediction, None, Some(l), &params)
+            }
             ResidualError::LogNormal { sigma_log } => {
                 if prediction <= 0.0 || l <= 0.0 {
                     return Err("lognormal prediction and LLOQ must be positive".into());
                 }
-                (l.ln() - prediction.ln()) / sigma_log
+                let z = (l.ln() - prediction.ln()) / sigma_log;
+                let cdf = reference_normal_cdf(z).max(1e-300);
+                Ok(-cdf.ln())
             }
             _ => {
                 let sd = residual.variance(prediction).sqrt();
                 if sd <= 0.0 {
                     return Err("residual standard deviation must be positive".into());
                 }
-                (l - prediction) / sd
+                let z = (l - prediction) / sd;
+                let cdf = reference_normal_cdf(z).max(1e-300);
+                Ok(-cdf.ln())
             }
-        };
-        let cdf = reference_normal_cdf(z).max(1e-300);
-        Ok(-cdf.ln())
+        }
     } else {
         Ok(0.0)
     }
@@ -170,6 +328,203 @@ pub fn reference_record_nll_derivatives(
     let d1 = (plus - minus) / (2.0 * h);
     let d2 = (plus - 2.0 * center + minus) / (h * h);
     Ok((d1, d2))
+}
+
+/// Closed-form analytical oracle for Poisson NLL and its exact derivatives (orders 1..4):
+/// nll = lambda - y * ln(lambda) + ln(y!)
+/// d1 = 1 - y / lambda
+/// d2 = y / lambda^2
+/// d3 = -2y / lambda^3
+/// d4 = 6y / lambda^4
+pub fn reference_poisson_analytical_derivatives(lambda: f64, y: f64) -> (f64, f64, f64, f64, f64) {
+    let nll = lambda - y * lambda.ln() + reference_ln_gamma(y + 1.0);
+    let d1 = 1.0 - y / lambda;
+    let d2 = y / lambda.powi(2);
+    let d3 = -2.0 * y / lambda.powi(3);
+    let d4 = 6.0 * y / lambda.powi(4);
+    (nll, d1, d2, d3, d4)
+}
+
+/// Closed-form analytical oracle for Negative Binomial NLL and its exact prediction derivatives:
+/// Var = mu + alpha * mu^2
+/// d1 = (mu - y) / (mu * (1 + alpha * mu))
+/// d2 = (y * (1 + 2 * alpha * mu) + alpha * mu^2) / (mu^2 * (1 + alpha * mu)^2)
+pub fn reference_negative_binomial_analytical_derivatives(
+    mu: f64,
+    alpha: f64,
+    y: f64,
+) -> (f64, f64, f64) {
+    let r = 1.0 / alpha;
+    let nll = -reference_ln_gamma(y + r)
+        + reference_ln_gamma(y + 1.0)
+        + reference_ln_gamma(r)
+        + (y + r) * (1.0 + alpha * mu).ln()
+        - y * (alpha * mu).ln();
+    let d1 = (mu - y) / (mu * (1.0 + alpha * mu));
+    let d2 = (y * (1.0 + 2.0 * alpha * mu) - alpha * mu.powi(2))
+        / (mu.powi(2) * (1.0 + alpha * mu).powi(2));
+    (nll, d1, d2)
+}
+
+/// Closed-form analytical oracle for Bernoulli Logit NLL and its exact derivatives (orders 1..4):
+/// p = expit(eta)
+/// d1 = p - y
+/// d2 = p * (1 - p)
+/// d3 = p * (1 - p) * (1 - 2 * p)
+/// d4 = p * (1 - p) * (1 - 6 * p * (1 - p))
+pub fn reference_bernoulli_logit_analytical_derivatives(
+    eta: f64,
+    y: f64,
+) -> (f64, f64, f64, f64, f64) {
+    let p = 1.0 / (1.0 + (-eta).exp());
+    let softplus = if eta > 30.0 {
+        eta
+    } else if eta < -30.0 {
+        eta.exp()
+    } else {
+        (1.0 + eta.exp()).ln()
+    };
+    let nll = softplus - y * eta;
+    let d1 = p - y;
+    let d2 = p * (1.0 - p);
+    let d3 = p * (1.0 - p) * (1.0 - 2.0 * p);
+    let d4 = p * (1.0 - p) * (1.0 - 6.0 * p * (1.0 - p));
+    (nll, d1, d2, d3, d4)
+}
+
+/// Closed-form analytical oracle for Exponential TTE NLL and its exact derivatives (orders 1..4):
+pub fn reference_exponential_tte_analytical_derivatives(
+    h: f64,
+    t: f64,
+    censored: bool,
+) -> (f64, f64, f64, f64, f64) {
+    if censored {
+        (h * t, t, 0.0, 0.0, 0.0)
+    } else {
+        (
+            h * t - h.ln(),
+            t - 1.0 / h,
+            1.0 / h.powi(2),
+            -2.0 / h.powi(3),
+            6.0 / h.powi(4),
+        )
+    }
+}
+
+/// Independent 5-point stencil central-difference derivatives for a custom likelihood record w.r.t. prediction.
+pub fn reference_custom_record_nll_derivatives(
+    residual: &ResidualError,
+    prediction: f64,
+    observation: Option<f64>,
+    lloq: Option<f64>,
+    step: f64,
+) -> std::result::Result<(f64, f64), String> {
+    let h = step * prediction.abs().max(1.0);
+    let f0 = reference_record_nll(residual, prediction, observation, lloq)?;
+    let fp1 = reference_record_nll(residual, prediction + h, observation, lloq)?;
+    let fm1 = reference_record_nll(residual, prediction - h, observation, lloq)?;
+    let fp2 = reference_record_nll(residual, prediction + 2.0 * h, observation, lloq)?;
+    let fm2 = reference_record_nll(residual, prediction - 2.0 * h, observation, lloq)?;
+
+    let d1 = (-fp2 + 8.0 * fp1 - 8.0 * fm1 + fm2) / (12.0 * h);
+    let d2 = (-fp2 + 16.0 * fp1 - 30.0 * f0 + 16.0 * fm1 - fm2) / (12.0 * h * h);
+    Ok((d1, d2))
+}
+
+/// Independent central-difference oracle for joint derivatives w.r.t. [pred, sigma_1, .., sigma_r].
+#[allow(clippy::type_complexity)]
+pub fn reference_custom_joint_derivatives(
+    residual: &ResidualError,
+    prediction: f64,
+    observation: Option<f64>,
+    lloq: Option<f64>,
+    step: f64,
+) -> std::result::Result<(f64, Vec<f64>, Vec<Vec<f64>>), String> {
+    let ResidualError::Custom(c) = residual else {
+        return Err("expected Custom residual error".into());
+    };
+    let r = c.parameter_values.len();
+    let dim = 1 + r;
+    let mut x = Vec::with_capacity(dim);
+    x.push(prediction);
+    x.extend_from_slice(&c.parameter_values);
+
+    let eval_at = |pt: &[f64]| -> std::result::Result<f64, String> {
+        let mut custom = c.clone();
+        custom.parameter_values[..r].copy_from_slice(&pt[1..(r + 1)]);
+        let res = ResidualError::Custom(custom);
+        reference_record_nll(&res, pt[0], observation, lloq)
+    };
+
+    let f0 = eval_at(&x)?;
+    let mut gradient = vec![0.0; dim];
+    let mut hessian = vec![vec![0.0; dim]; dim];
+
+    let h_vec: Vec<f64> = x.iter().map(|&xi| step * xi.abs().max(1.0)).collect();
+
+    for i in 0..dim {
+        let mut x_plus = x.clone();
+        let mut x_minus = x.clone();
+        x_plus[i] += h_vec[i];
+        x_minus[i] -= h_vec[i];
+        let f_plus = eval_at(&x_plus)?;
+        let f_minus = eval_at(&x_minus)?;
+
+        gradient[i] = (f_plus - f_minus) / (2.0 * h_vec[i]);
+        hessian[i][i] = (f_plus - 2.0 * f0 + f_minus) / (h_vec[i] * h_vec[i]);
+    }
+
+    for i in 0..dim {
+        for j in (i + 1)..dim {
+            let mut x_pp = x.clone();
+            let mut x_pm = x.clone();
+            let mut x_mp = x.clone();
+            let mut x_mm = x.clone();
+
+            x_pp[i] += h_vec[i];
+            x_pp[j] += h_vec[j];
+            x_pm[i] += h_vec[i];
+            x_pm[j] -= h_vec[j];
+            x_mp[i] -= h_vec[i];
+            x_mp[j] += h_vec[j];
+            x_mm[i] -= h_vec[i];
+            x_mm[j] -= h_vec[j];
+
+            let f_pp = eval_at(&x_pp)?;
+            let f_pm = eval_at(&x_pm)?;
+            let f_mp = eval_at(&x_mp)?;
+            let f_mm = eval_at(&x_mm)?;
+
+            let cross = (f_pp - f_pm - f_mp + f_mm) / (4.0 * h_vec[i] * h_vec[j]);
+            hessian[i][j] = cross;
+            hessian[j][i] = cross;
+        }
+    }
+
+    Ok((f0, gradient, hessian))
+}
+
+/// Independent central-difference oracle for higher-order derivatives (d1, d2, d3, d4) w.r.t. prediction.
+pub fn reference_custom_higher_order_derivatives(
+    residual: &ResidualError,
+    prediction: f64,
+    observation: Option<f64>,
+    lloq: Option<f64>,
+    step: f64,
+) -> std::result::Result<(f64, f64, f64, f64, f64), String> {
+    let h = step * prediction.abs().max(1.0);
+    let f0 = reference_record_nll(residual, prediction, observation, lloq)?;
+    let fp1 = reference_record_nll(residual, prediction + h, observation, lloq)?;
+    let fm1 = reference_record_nll(residual, prediction - h, observation, lloq)?;
+    let fp2 = reference_record_nll(residual, prediction + 2.0 * h, observation, lloq)?;
+    let fm2 = reference_record_nll(residual, prediction - 2.0 * h, observation, lloq)?;
+
+    let d1 = (-fp2 + 8.0 * fp1 - 8.0 * fm1 + fm2) / (12.0 * h);
+    let d2 = (-fp2 + 16.0 * fp1 - 30.0 * f0 + 16.0 * fm1 - fm2) / (12.0 * h * h);
+    let d3 = (fp2 - 2.0 * fp1 + 2.0 * fm1 - fm2) / (2.0 * h.powi(3));
+    let d4 = (fp2 - 4.0 * fp1 + 6.0 * f0 - 4.0 * fm1 + fm2) / h.powi(4);
+
+    Ok((f0, d1, d2, d3, d4))
 }
 
 /// Inverts a small square matrix using Gauss-Jordan elimination with partial pivoting.
@@ -366,5 +721,97 @@ mod tests {
         let obs = Some(2.7);
         let (d1, d2) = reference_record_nll_derivatives(&residual, pred, obs, None, 1e-5).unwrap();
         assert!(d1.is_finite() && d2.is_finite() && d2 > 0.0);
+    }
+
+    #[test]
+    fn reference_ln_gamma_matches_known_factorials() {
+        assert!((reference_ln_gamma(1.0) - 0.0).abs() < 1e-12);
+        assert!((reference_ln_gamma(2.0) - 0.0).abs() < 1e-12); // ln(1!) = 0
+        assert!((reference_ln_gamma(3.0) - 2.0_f64.ln()).abs() < 1e-12); // ln(2!) = ln(2)
+        assert!((reference_ln_gamma(4.0) - 6.0_f64.ln()).abs() < 1e-12); // ln(3!) = ln(6)
+        assert!((reference_ln_gamma(5.0) - 24.0_f64.ln()).abs() < 1e-12); // ln(4!) = ln(24)
+    }
+
+    #[test]
+    fn reference_poisson_analytical_matches_central_differences() {
+        let lambda = 4.5;
+        let y = 3.0;
+        let (nll_ana, d1_ana, d2_ana, d3_ana, d4_ana) =
+            reference_poisson_analytical_derivatives(lambda, y);
+        assert!(nll_ana > 0.0);
+
+        // Verify with custom model
+        let custom = mantra_model::CompiledCustomLikelihood {
+            name: "poisson".into(),
+            parameter_ids: vec![],
+            parameter_values: vec![],
+            observed_nll: Expression::Add {
+                args: vec![
+                    Expression::Subtract {
+                        left: Box::new(Expression::Prediction),
+                        right: Box::new(Expression::Multiply {
+                            args: vec![
+                                Expression::Observation,
+                                Expression::Log {
+                                    arg: Box::new(Expression::Prediction),
+                                },
+                            ],
+                        }),
+                    },
+                    Expression::Lgamma {
+                        arg: Box::new(Expression::Add {
+                            args: vec![
+                                Expression::Observation,
+                                Expression::Constant { value: 1.0 },
+                            ],
+                        }),
+                    },
+                ],
+            },
+            censored_nll: None,
+            fisher_weight: None,
+            expected_observation: None,
+        };
+        let res = ResidualError::Custom(custom);
+        let (_, d1_fd, d2_fd, d3_fd, d4_fd) =
+            reference_custom_higher_order_derivatives(&res, lambda, Some(y), None, 1e-3).unwrap();
+
+        assert!((d1_ana - d1_fd).abs() < 1e-5);
+        assert!((d2_ana - d2_fd).abs() < 1e-4);
+        assert!((d3_ana - d3_fd).abs() < 1e-3);
+        assert!((d4_ana - d4_fd).abs() < 1e-2);
+    }
+
+    #[test]
+    fn reference_bernoulli_logit_analytical_matches_central_differences() {
+        let eta = 0.75;
+        let y = 1.0;
+        let (_, d1_ana, d2_ana, d3_ana, d4_ana) =
+            reference_bernoulli_logit_analytical_derivatives(eta, y);
+
+        let custom = mantra_model::CompiledCustomLikelihood {
+            name: "bernoulli_logit".into(),
+            parameter_ids: vec![],
+            parameter_values: vec![],
+            observed_nll: Expression::Subtract {
+                left: Box::new(Expression::Softplus {
+                    arg: Box::new(Expression::Prediction),
+                }),
+                right: Box::new(Expression::Multiply {
+                    args: vec![Expression::Observation, Expression::Prediction],
+                }),
+            },
+            censored_nll: None,
+            fisher_weight: None,
+            expected_observation: None,
+        };
+        let res = ResidualError::Custom(custom);
+        let (_, d1_fd, d2_fd, d3_fd, d4_fd) =
+            reference_custom_higher_order_derivatives(&res, eta, Some(y), None, 1e-3).unwrap();
+
+        assert!((d1_ana - d1_fd).abs() < 1e-5);
+        assert!((d2_ana - d2_fd).abs() < 1e-4);
+        assert!((d3_ana - d3_fd).abs() < 1e-3);
+        assert!((d4_ana - d4_fd).abs() < 1e-2);
     }
 }

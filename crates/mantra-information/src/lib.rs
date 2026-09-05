@@ -117,12 +117,22 @@ pub(crate) fn observation_model_name(error: &ResidualError) -> &'static str {
         ResidualError::Proportional { .. } => "continuous_proportional_normal",
         ResidualError::Combined { .. } => "continuous_combined_normal",
         ResidualError::LogNormal { .. } => "continuous_lognormal",
+        ResidualError::Custom(c) => match c.name.as_str() {
+            "poisson" => "poisson",
+            "negative_binomial" => "negative_binomial",
+            "exponential_tte" => "exponential_tte",
+            "bernoulli_logit" => "bernoulli_logit",
+            _ => "custom",
+        },
     }
 }
 
 /// Attempts a Cholesky factorization of a symmetric matrix and reports the outcome as an
 /// auditable status string rather than silently treating every operator as if it were SPD.
 pub(crate) fn factorization_status(values: &[Vec<f64>]) -> String {
+    if values.is_empty() {
+        return "empty_dimension".into();
+    }
     match cholesky(values) {
         Ok(_) => "spd_cholesky".into(),
         Err(error) => format!("not_positive_definite: {error}"),

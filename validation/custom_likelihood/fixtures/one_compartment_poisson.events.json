@@ -1,0 +1,66 @@
+{
+  "schema_version": "mantra.events/v1alpha3",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "1"
+  },
+  "records": [
+    {
+      "subject": "subject-1",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "extravascular_dose",
+      "amount": 100.0
+    },
+    {
+      "subject": "subject-1",
+      "time": 0.5,
+      "order": null,
+      "source_row": 1,
+      "kind": "observation",
+      "value": 2.0
+    },
+    {
+      "subject": "subject-1",
+      "time": 1.0,
+      "order": null,
+      "source_row": 2,
+      "kind": "observation",
+      "value": 3.0
+    },
+    {
+      "subject": "subject-1",
+      "time": 2.0,
+      "order": null,
+      "source_row": 3,
+      "kind": "observation",
+      "value": 3.0
+    },
+    {
+      "subject": "subject-1",
+      "time": 4.0,
+      "order": null,
+      "source_row": 4,
+      "kind": "observation",
+      "value": 2.0
+    },
+    {
+      "subject": "subject-1",
+      "time": 8.0,
+      "order": null,
+      "source_row": 5,
+      "kind": "observation",
+      "value": 1.0
+    },
+    {
+      "subject": "subject-1",
+      "time": 24.0,
+      "order": null,
+      "source_row": 6,
+      "kind": "observation",
+      "value": 0.0
+    }
+  ]
+}

@@ -39,6 +39,13 @@ validation:
     python3 validation/scripts/plot_derivative_diagnostics.py .
     cargo run -q --release -p mantra-engine --example parameter_domain_step_size_grid
     python3 validation/scripts/plot_parameter_domain_diagnostics.py .
+    cargo run -q --release -p mantra-engine --example custom_likelihood_oracle_validation
+    cargo run -q --release -p mantra-engine --example custom_likelihood_step_size_grid
+    cargo run -q --release -p mantra-engine --example custom_likelihood_benchmark
+    python3 validation/scripts/plot_custom_likelihood_diagnostics.py .
+    cargo run -q --release -p mantra-cli -- simulate validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_predictions.json
+    cargo run -q --release -p mantra-cli -- evaluate-population validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_laplace_objective.json
+    cargo run -q --release -p mantra-cli -- information validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_expected_information.json
     cargo run -q --release -p mantra-manifolds --example manifold_validation
     cargo run -q --release -p mantra-fit --example optimizer_ablation_benchmark
     python3 validation/scripts/verify_optimizer_oracles.py .

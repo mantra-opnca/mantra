@@ -154,6 +154,49 @@ pub fn sample_observation_noise(
             let z = rng.sample_standard_normal();
             Ok((prediction.ln() + sigma_log * z).exp())
         }
+        ResidualError::Custom(custom) => match custom.name.as_str() {
+            "poisson" => {
+                let lambda = prediction.max(0.0);
+                if lambda < 30.0 {
+                    let l = (-lambda).exp();
+                    let mut k = 0;
+                    let mut p = 1.0;
+                    while p > l {
+                        k += 1;
+                        p *= rng.sample_uniform();
+                    }
+                    Ok((k - 1) as f64)
+                } else {
+                    let z = rng.sample_standard_normal();
+                    Ok((lambda + lambda.sqrt() * z).round().max(0.0))
+                }
+            }
+            "bernoulli_logit" => {
+                let p = 1.0 / (1.0 + (-prediction).exp());
+                let u = rng.sample_uniform();
+                Ok(if u < p { 1.0 } else { 0.0 })
+            }
+            "exponential_tte" => {
+                if prediction <= 0.0 {
+                    return Err(MantraError::Numerical(
+                        "exponential TTE hazard must be strictly positive".into(),
+                    ));
+                }
+                let u = rng.sample_uniform().max(1e-12);
+                Ok(-u.ln() / prediction)
+            }
+            "negative_binomial" => {
+                let alpha = custom.parameter_values.first().copied().unwrap_or(0.1);
+                let variance = (prediction + alpha * prediction.powi(2)).max(1e-12);
+                let z = rng.sample_standard_normal();
+                Ok((prediction + variance.sqrt() * z).round().max(0.0))
+            }
+            _ => {
+                let variance = residual.variance(prediction);
+                let z = rng.sample_standard_normal();
+                Ok(prediction + variance.sqrt() * z)
+            }
+        },
     }
 }
 

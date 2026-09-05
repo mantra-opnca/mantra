@@ -1,0 +1,110 @@
+{
+  "description": "Step-size error grid: exact custom/convenience AD derivatives vs independent central-difference oracles",
+  "record_higher_order": {
+    "exact_derivatives": {
+      "d1": -0.1428571428571428,
+      "d2": 0.32653061224489793,
+      "d3": -0.18658892128279883,
+      "d4": 0.15993336109954187
+    },
+    "lambda": 3.5,
+    "likelihood": "poisson",
+    "rows": [
+      {
+        "d1_abs_error": 9.146115420577416e-9,
+        "d2_abs_error": 4.3548291639439185e-9,
+        "d3_abs_error": 0.00005599346596243948,
+        "d4_abs_error": 0.00005332790895706818,
+        "step": 0.01
+      },
+      {
+        "d1_abs_error": 9.673095657802833e-13,
+        "d2_abs_error": 1.0606204803309538e-10,
+        "d3_abs_error": 5.644000254101389e-7,
+        "d4_abs_error": 0.00001537544771229582,
+        "step": 0.001
+      },
+      {
+        "d1_abs_error": 6.187550471992154e-13,
+        "d2_abs_error": 5.568057293015016e-9,
+        "d3_abs_error": 4.127667894371356e-6,
+        "d4_abs_error": 0.04722195544859234,
+        "step": 0.0001
+      },
+      {
+        "d1_abs_error": 8.58024762351306e-12,
+        "d2_abs_error": 5.7227414307359226e-8,
+        "d3_abs_error": 0.010208629437928579,
+        "d4_abs_error": 887.6485661309038,
+        "step": 0.00001
+      },
+      {
+        "d1_abs_error": 5.1689014179956416e-11,
+        "d2_abs_error": 0.0001468483478675453,
+        "d3_abs_error": 10.544354748689507,
+        "d4_abs_error": 20715531.81474678,
+        "step": 1e-6
+      },
+      {
+        "d1_abs_error": 5.063517660719441e-10,
+        "d2_abs_error": 0.009708360927292381,
+        "d3_abs_error": 10357.952416327993,
+        "d4_abs_error": 147968083248.82724,
+        "step": 1e-7
+      },
+      {
+        "d1_abs_error": 2.982920604965855e-9,
+        "d2_abs_error": 0.26611031158502546,
+        "d3_abs_error": 0.18658892128279883,
+        "d4_abs_error": 2367489331978675.5,
+        "step": 1e-8
+      }
+    ],
+    "y": 4.0
+  },
+  "subject_conditional_mode": {
+    "eta": [
+      0.07129167001837293,
+      0.03218647226046503,
+      -0.0013525406879441653
+    ],
+    "fixture": "one_compartment_poisson",
+    "rows": [
+      {
+        "gradient_max_abs_error": 0.00006892834252447688,
+        "hessian_max_abs_error": 0.0001301893462439807,
+        "step": 0.01
+      },
+      {
+        "gradient_max_abs_error": 6.892777256739535e-7,
+        "hessian_max_abs_error": 1.3012060833261785e-6,
+        "step": 0.001
+      },
+      {
+        "gradient_max_abs_error": 6.886693104668495e-9,
+        "hessian_max_abs_error": 2.028785033303393e-7,
+        "step": 0.0001
+      },
+      {
+        "gradient_max_abs_error": 1.2321443865204174e-10,
+        "hessian_max_abs_error": 0.000020964176666637968,
+        "step": 0.00001
+      },
+      {
+        "gradient_max_abs_error": 2.1203228062205426e-10,
+        "hessian_max_abs_error": 0.001054802498849483,
+        "step": 1e-6
+      },
+      {
+        "gradient_max_abs_error": 8.712867427540516e-9,
+        "hessian_max_abs_error": 0.2789975614278095,
+        "step": 1e-7
+      },
+      {
+        "gradient_max_abs_error": 3.983406708998882e-8,
+        "hessian_max_abs_error": 29.322431885621896,
+        "step": 1e-8
+      }
+    ]
+  }
+}

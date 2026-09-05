@@ -203,6 +203,48 @@
         },
         {
           "additionalProperties": false,
+          "description": "The structural model prediction at the observation time (legal only inside likelihood expressions).",
+          "properties": {
+            "op": {
+              "const": "prediction",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The observed dependent variable value from the data record (legal only inside likelihood expressions).",
+          "properties": {
+            "op": {
+              "const": "observation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The lower limit of quantification / censoring threshold from the data record (legal only inside likelihood expressions).",
+          "properties": {
+            "op": {
+              "const": "lloq",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "args": {
               "items": {
@@ -830,6 +872,121 @@
           "required": [
             "kind",
             "sigma_log"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A custom user-defined likelihood expression.",
+          "properties": {
+            "censored_nll": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Expression"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "expected_observation": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Expression"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "fisher_weight": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Expression"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "custom",
+              "type": "string"
+            },
+            "observed_nll": {
+              "$ref": "#/$defs/Expression"
+            },
+            "parameters": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "observed_nll"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Convenience count likelihood: Poisson with rate parameter equal to prediction.",
+          "properties": {
+            "kind": {
+              "const": "poisson",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Convenience count likelihood: Negative Binomial with mean equal to prediction and dispersion parameter `alpha`.",
+          "properties": {
+            "alpha": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "negative_binomial",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "alpha"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Convenience time-to-event likelihood: Exponential hazard equal to prediction.",
+          "properties": {
+            "kind": {
+              "const": "exponential_tte",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Convenience binary likelihood: Bernoulli logit with probability equal to expit(prediction).",
+          "properties": {
+            "kind": {
+              "const": "bernoulli_logit",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
           ],
           "type": "object"
         }

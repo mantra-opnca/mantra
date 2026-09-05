@@ -5,7 +5,7 @@ mod special_functions;
 
 pub use higher_order_dual::HigherOrderDual;
 
-use mantra_types::{MantraError, Result, SemanticId, Unit};
+pub use mantra_types::{MantraError, Result, SemanticId, Unit};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -201,6 +201,12 @@ pub enum Expression {
     State {
         id: SemanticId,
     },
+    /// The structural model prediction at the observation time (legal only inside likelihood expressions).
+    Prediction,
+    /// The observed dependent variable value from the data record (legal only inside likelihood expressions).
+    Observation,
+    /// The lower limit of quantification / censoring threshold from the data record (legal only inside likelihood expressions).
+    Lloq,
     Add {
         args: Vec<Expression>,
     },
@@ -471,6 +477,28 @@ pub enum ObservationLikelihood {
     LogNormal {
         sigma_log: SemanticId,
     },
+    /// A custom user-defined likelihood expression.
+    Custom {
+        #[serde(default)]
+        parameters: Vec<SemanticId>,
+        observed_nll: Expression,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        censored_nll: Option<Expression>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fisher_weight: Option<Expression>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        expected_observation: Option<Expression>,
+    },
+    /// Convenience count likelihood: Poisson with rate parameter equal to prediction.
+    Poisson,
+    /// Convenience count likelihood: Negative Binomial with mean equal to prediction and dispersion parameter `alpha`.
+    NegativeBinomial {
+        alpha: SemanticId,
+    },
+    /// Convenience time-to-event likelihood: Exponential hazard equal to prediction.
+    ExponentialTte,
+    /// Convenience binary likelihood: Bernoulli logit with probability equal to expit(prediction).
+    BernoulliLogit,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -494,14 +522,83 @@ pub struct ScientificModel {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct CompiledCustomLikelihood {
+    pub name: String,
+    pub parameter_ids: Vec<SemanticId>,
+    pub parameter_values: Vec<f64>,
+    pub observed_nll: Expression,
+    pub censored_nll: Option<Expression>,
+    pub fisher_weight: Option<Expression>,
+    pub expected_observation: Option<Expression>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum ResidualError {
     Additive { sigma_add: f64 },
     Proportional { sigma_prop: f64 },
     Combined { sigma_add: f64, sigma_prop: f64 },
     LogNormal { sigma_log: f64 },
+    Custom(CompiledCustomLikelihood),
+}
+
+impl CompiledCustomLikelihood {
+    /// Computes the expected observation value E[Y | pred, sigma] for diagnostics (PRED / IPRED).
+    pub fn expected_observation(&self, prediction: f64) -> f64 {
+        if let Some(expr) = &self.expected_observation {
+            let mut params = BTreeMap::new();
+            for (id, val) in self.parameter_ids.iter().zip(&self.parameter_values) {
+                params.insert(id.clone(), *val);
+            }
+            let defs = BTreeMap::new();
+            evaluate_likelihood_expression(expr, &defs, &params, prediction, None, None)
+                .unwrap_or(prediction)
+        } else {
+            prediction
+        }
+    }
+
+    /// Computes d(E[Y])/d(pred) via 1st-order forward AD.
+    pub fn expected_observation_derivative(&self, prediction: f64) -> f64 {
+        if let Some(expr) = &self.expected_observation {
+            let mut params = BTreeMap::new();
+            for (id, val) in self.parameter_ids.iter().zip(&self.parameter_values) {
+                params.insert(id.clone(), SecondOrderDual::constant(*val, 1));
+            }
+            let mut pred_dual = SecondOrderDual::constant(prediction, 1);
+            pred_dual.gradient[0] = 1.0;
+            let defs = BTreeMap::new();
+            evaluate_likelihood_expression_forward(expr, &defs, &params, &pred_dual, None, None)
+                .map(|d| d.gradient[0])
+                .unwrap_or(1.0)
+        } else {
+            1.0
+        }
+    }
 }
 
 impl ResidualError {
+    /// Computes the expected observation value E[Y | pred, sigma] for diagnostics (PRED / IPRED).
+    pub fn expected_observation(&self, prediction: f64) -> f64 {
+        match self {
+            Self::Additive { .. }
+            | Self::Proportional { .. }
+            | Self::Combined { .. }
+            | Self::LogNormal { .. } => prediction,
+            Self::Custom(custom) => custom.expected_observation(prediction),
+        }
+    }
+
+    /// Computes the derivative of the expected observation w.r.t. prediction: d(E[Y])/d(pred).
+    pub fn expected_observation_derivative(&self, prediction: f64) -> f64 {
+        match self {
+            Self::Additive { .. }
+            | Self::Proportional { .. }
+            | Self::Combined { .. }
+            | Self::LogNormal { .. } => 1.0,
+            Self::Custom(custom) => custom.expected_observation_derivative(prediction),
+        }
+    }
+
     pub fn variance(&self, prediction: f64) -> f64 {
         match self {
             Self::Additive { sigma_add } => sigma_add.powi(2),
@@ -511,6 +608,21 @@ impl ResidualError {
                 sigma_prop,
             } => sigma_add.powi(2) + (sigma_prop * prediction).powi(2),
             Self::LogNormal { sigma_log } => sigma_log.powi(2),
+            Self::Custom(custom) => {
+                if custom.name == "bernoulli_logit" {
+                    let p = custom.expected_observation(prediction);
+                    (p * (1.0 - p)).max(1e-12)
+                } else if custom.name == "exponential_tte" {
+                    (1.0 / prediction.powi(2)).max(1e-12)
+                } else {
+                    let fw = self.fisher_weight(prediction);
+                    if fw > 1e-24 {
+                        1.0 / fw
+                    } else {
+                        1.0
+                    }
+                }
+            }
         }
     }
 
@@ -534,6 +646,20 @@ impl ResidualError {
                 let variance = self.variance(prediction).max(1e-24);
                 let derivative = 2.0 * sigma_prop.powi(2) * prediction;
                 1.0 / variance + 0.5 * (derivative / variance).powi(2)
+            }
+            Self::Custom(custom) => {
+                if let Some(fw_expr) = &custom.fisher_weight {
+                    let mut params = BTreeMap::new();
+                    for (id, val) in custom.parameter_ids.iter().zip(&custom.parameter_values) {
+                        params.insert(id.clone(), *val);
+                    }
+                    let defs = BTreeMap::new();
+                    evaluate_likelihood_expression(fw_expr, &defs, &params, prediction, None, None)
+                        .unwrap_or(1.0)
+                        .max(0.0)
+                } else {
+                    1.0
+                }
             }
         }
     }
@@ -776,6 +902,11 @@ impl ExecutableModelPlan {
                 sigma_prop,
             } => vec![sigma_add.clone(), sigma_prop.clone()],
             ObservationLikelihood::LogNormal { sigma_log } => vec![sigma_log.clone()],
+            ObservationLikelihood::Custom { parameters, .. } => parameters.clone(),
+            ObservationLikelihood::Poisson => vec![],
+            ObservationLikelihood::NegativeBinomial { alpha } => vec![alpha.clone()],
+            ObservationLikelihood::ExponentialTte => vec![],
+            ObservationLikelihood::BernoulliLogit => vec![],
         }
     }
 
@@ -783,9 +914,16 @@ impl ExecutableModelPlan {
         self.residual_parameter_ids()
             .iter()
             .map(|id| {
-                self.parameter_value(id)
-                    .expect("compiled residual parameter")
-                    .ln()
+                let p = self
+                    .model
+                    .parameters
+                    .iter()
+                    .find(|parameter| parameter.id == *id)
+                    .expect("compiled residual parameter");
+                match p.domain {
+                    ParameterDomain::Positive | ParameterDomain::Nonnegative => p.value.ln(),
+                    _ => p.domain.to_coordinate(p.value).expect("valid coordinate"),
+                }
             })
             .collect()
     }
@@ -819,7 +957,10 @@ impl ExecutableModelPlan {
                 .ok_or_else(|| {
                     MantraError::Numerical("compiled residual parameter disappeared".into())
                 })?;
-            parameter.value = coordinate.exp();
+            parameter.value = match parameter.domain {
+                ParameterDomain::Positive | ParameterDomain::Nonnegative => coordinate.exp(),
+                _ => parameter.domain.from_coordinate(*coordinate)?,
+            };
         }
         model.compile()
     }
@@ -2944,6 +3085,7 @@ joint_higher_order_zero_order_elimination_values family instead (see issue #63)"
             state,
             &mut cache,
             &mut visiting,
+            None,
         )
     }
 }
@@ -3579,10 +3721,19 @@ fn evaluate_individual_forward<T: DualNumber>(
         state,
         cache,
         visiting,
+        None,
     )?;
     visiting.remove(id);
     cache.insert(id.clone(), value.clone());
     Ok(value)
+}
+
+/// Dynamic leaf values for evaluating likelihood expressions.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct LikelihoodLeaves<T> {
+    pub prediction: Option<T>,
+    pub observation: Option<T>,
+    pub lloq: Option<T>,
 }
 
 /// `0 - x`, shared by the `Negate` arm itself and the internal `Sinh`/`Cosh`/`Tanh`/`Expit`
@@ -3592,6 +3743,7 @@ fn negate<T: DualNumber>(x: &T, dimension: usize) -> T {
     T::constant(0.0, dimension).subtract(x)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn evaluate_expression_forward<T: DualNumber>(
     expression: &Expression,
     definitions: &BTreeMap<SemanticId, &Expression>,
@@ -3600,17 +3752,28 @@ fn evaluate_expression_forward<T: DualNumber>(
     state: &BTreeMap<SemanticId, T>,
     cache: &mut BTreeMap<SemanticId, T>,
     visiting: &mut BTreeSet<SemanticId>,
+    leaves: Option<&LikelihoodLeaves<T>>,
 ) -> Result<T> {
     let dimension = fixed
         .values()
         .next()
         .or_else(|| random.values().next())
         .or_else(|| state.values().next())
+        .or_else(|| leaves.and_then(|l| l.prediction.as_ref()))
         .map_or(0, |value| value.dimension());
     let evaluate = |arg: &Expression,
                     cache: &mut BTreeMap<SemanticId, T>,
                     visiting: &mut BTreeSet<SemanticId>| {
-        evaluate_expression_forward(arg, definitions, fixed, random, state, cache, visiting)
+        evaluate_expression_forward(
+            arg,
+            definitions,
+            fixed,
+            random,
+            state,
+            cache,
+            visiting,
+            leaves,
+        )
     };
     let result = match expression {
         Expression::Constant { value } => T::constant(*value, dimension),
@@ -3624,6 +3787,28 @@ fn evaluate_expression_forward<T: DualNumber>(
         Expression::State { id } => state.get(id).cloned().ok_or_else(|| {
             MantraError::Validation(format!("unresolved state reference {}", id.0))
         })?,
+        Expression::Prediction => leaves
+            .and_then(|l| l.prediction.as_ref())
+            .cloned()
+            .ok_or_else(|| {
+                MantraError::Validation(
+                    "prediction leaf evaluated outside likelihood context".into(),
+                )
+            })?,
+        Expression::Observation => leaves
+            .and_then(|l| l.observation.as_ref())
+            .cloned()
+            .ok_or_else(|| {
+                MantraError::Validation(
+                    "observation leaf evaluated outside likelihood context".into(),
+                )
+            })?,
+        Expression::Lloq => leaves
+            .and_then(|l| l.lloq.as_ref())
+            .cloned()
+            .ok_or_else(|| {
+                MantraError::Validation("lloq leaf evaluated outside likelihood context".into())
+            })?,
         Expression::Individual { id } => {
             evaluate_individual_forward(id, definitions, fixed, random, state, cache, visiting)?
         }
@@ -3773,7 +3958,15 @@ fn evaluate_individual(
     let expression = definitions.get(id).ok_or_else(|| {
         MantraError::Validation(format!("unresolved individual parameter {}", id.0))
     })?;
-    let value = evaluate_expression(expression, definitions, fixed, random, cache, visiting)?;
+    let value = evaluate_expression(
+        expression,
+        definitions,
+        fixed,
+        random,
+        cache,
+        visiting,
+        None,
+    )?;
     visiting.remove(id);
     cache.insert(id.clone(), value);
     Ok(value)
@@ -3786,7 +3979,13 @@ fn evaluate_expression(
     random: &BTreeMap<SemanticId, f64>,
     cache: &mut BTreeMap<SemanticId, f64>,
     visiting: &mut BTreeSet<SemanticId>,
+    leaves: Option<&LikelihoodLeaves<f64>>,
 ) -> Result<f64> {
+    let eval = |arg: &Expression,
+                cache: &mut BTreeMap<SemanticId, f64>,
+                visiting: &mut BTreeSet<SemanticId>| {
+        evaluate_expression(arg, definitions, fixed, random, cache, visiting, leaves)
+    };
     let value = match expression {
         Expression::Constant { value } => *value,
         Expression::Fixed { id } => *fixed.get(id).ok_or_else(|| {
@@ -3801,6 +4000,15 @@ fn evaluate_expression(
                 id.0
             )))
         }
+        Expression::Prediction => leaves.and_then(|l| l.prediction).ok_or_else(|| {
+            MantraError::Validation("prediction leaf evaluated outside likelihood context".into())
+        })?,
+        Expression::Observation => leaves.and_then(|l| l.observation).ok_or_else(|| {
+            MantraError::Validation("observation leaf evaluated outside likelihood context".into())
+        })?,
+        Expression::Lloq => leaves.and_then(|l| l.lloq).ok_or_else(|| {
+            MantraError::Validation("lloq leaf evaluated outside likelihood context".into())
+        })?,
         Expression::Individual { id } => {
             evaluate_individual(id, definitions, fixed, random, cache, visiting)?
         }
@@ -3812,13 +4020,12 @@ fn evaluate_expression(
             }
             let mut total = 0.0;
             for arg in args {
-                total += evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+                total += eval(arg, cache, visiting)?;
             }
             total
         }
         Expression::Subtract { left, right } => {
-            evaluate_expression(left, definitions, fixed, random, cache, visiting)?
-                - evaluate_expression(right, definitions, fixed, random, cache, visiting)?
+            eval(left, cache, visiting)? - eval(right, cache, visiting)?
         }
         Expression::Multiply { args } => {
             if args.len() < 2 {
@@ -3828,22 +4035,17 @@ fn evaluate_expression(
             }
             let mut product = 1.0;
             for arg in args {
-                product *= evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+                product *= eval(arg, cache, visiting)?;
             }
             product
         }
         Expression::Divide {
             numerator,
             denominator,
-        } => {
-            evaluate_expression(numerator, definitions, fixed, random, cache, visiting)?
-                / evaluate_expression(denominator, definitions, fixed, random, cache, visiting)?
-        }
-        Expression::Exp { arg } => {
-            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.exp()
-        }
+        } => eval(numerator, cache, visiting)? / eval(denominator, cache, visiting)?,
+        Expression::Exp { arg } => eval(arg, cache, visiting)?.exp(),
         Expression::Log { arg } => {
-            let argument = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            let argument = eval(arg, cache, visiting)?;
             if argument <= 0.0 {
                 return Err(MantraError::Numerical(
                     "log expression received a non-positive value".into(),
@@ -3851,17 +4053,11 @@ fn evaluate_expression(
             }
             argument.ln()
         }
-        Expression::Sin { arg } => {
-            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.sin()
-        }
-        Expression::Cos { arg } => {
-            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.cos()
-        }
-        Expression::Tan { arg } => {
-            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.tan()
-        }
+        Expression::Sin { arg } => eval(arg, cache, visiting)?.sin(),
+        Expression::Cos { arg } => eval(arg, cache, visiting)?.cos(),
+        Expression::Tan { arg } => eval(arg, cache, visiting)?.tan(),
         Expression::Asin { arg } => {
-            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            let v = eval(arg, cache, visiting)?;
             if v.abs() > 1.0 {
                 return Err(MantraError::Numerical(
                     "asin expression received a value outside [-1, 1]".into(),
@@ -3870,7 +4066,7 @@ fn evaluate_expression(
             v.asin()
         }
         Expression::Acos { arg } => {
-            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            let v = eval(arg, cache, visiting)?;
             if v.abs() > 1.0 {
                 return Err(MantraError::Numerical(
                     "acos expression received a value outside [-1, 1]".into(),
@@ -3878,23 +4074,13 @@ fn evaluate_expression(
             }
             v.acos()
         }
-        Expression::Atan { arg } => {
-            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.atan()
-        }
-        Expression::Sinh { arg } => {
-            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.sinh()
-        }
-        Expression::Cosh { arg } => {
-            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.cosh()
-        }
-        Expression::Tanh { arg } => {
-            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.tanh()
-        }
-        Expression::Asinh { arg } => {
-            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.asinh()
-        }
+        Expression::Atan { arg } => eval(arg, cache, visiting)?.atan(),
+        Expression::Sinh { arg } => eval(arg, cache, visiting)?.sinh(),
+        Expression::Cosh { arg } => eval(arg, cache, visiting)?.cosh(),
+        Expression::Tanh { arg } => eval(arg, cache, visiting)?.tanh(),
+        Expression::Asinh { arg } => eval(arg, cache, visiting)?.asinh(),
         Expression::Acosh { arg } => {
-            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            let v = eval(arg, cache, visiting)?;
             if v < 1.0 {
                 return Err(MantraError::Numerical(
                     "acosh expression received a value below 1".into(),
@@ -3903,7 +4089,7 @@ fn evaluate_expression(
             v.acosh()
         }
         Expression::Atanh { arg } => {
-            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            let v = eval(arg, cache, visiting)?;
             if v.abs() >= 1.0 {
                 return Err(MantraError::Numerical(
                     "atanh expression received a value outside (-1, 1)".into(),
@@ -3912,7 +4098,7 @@ fn evaluate_expression(
             v.atanh()
         }
         Expression::Logit { arg } => {
-            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            let v = eval(arg, cache, visiting)?;
             if v <= 0.0 || v >= 1.0 {
                 return Err(MantraError::Numerical(
                     "logit expression received a value outside (0, 1)".into(),
@@ -3921,11 +4107,11 @@ fn evaluate_expression(
             (v / (1.0 - v)).ln()
         }
         Expression::Expit { arg } => {
-            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            let v = eval(arg, cache, visiting)?;
             1.0 / (1.0 + (-v).exp())
         }
         Expression::Lgamma { arg } => {
-            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            let v = eval(arg, cache, visiting)?;
             if v <= 0.0 {
                 return Err(MantraError::Numerical(
                     "lgamma expression received a non-positive value".into(),
@@ -3934,7 +4120,7 @@ fn evaluate_expression(
             special_functions::ln_gamma(v)
         }
         Expression::Digamma { arg } => {
-            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            let v = eval(arg, cache, visiting)?;
             if v <= 0.0 {
                 return Err(MantraError::Numerical(
                     "digamma expression received a non-positive value".into(),
@@ -3943,7 +4129,7 @@ fn evaluate_expression(
             special_functions::polygamma(0, v)
         }
         Expression::Sqrt { arg } => {
-            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            let v = eval(arg, cache, visiting)?;
             if v < 0.0 {
                 return Err(MantraError::Numerical(
                     "sqrt expression received a negative value".into(),
@@ -3951,37 +4137,31 @@ fn evaluate_expression(
             }
             v.sqrt()
         }
-        Expression::Abs { arg } => {
-            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.abs()
-        }
-        Expression::Negate { arg } => {
-            -evaluate_expression(arg, definitions, fixed, random, cache, visiting)?
-        }
+        Expression::Abs { arg } => eval(arg, cache, visiting)?.abs(),
+        Expression::Negate { arg } => -eval(arg, cache, visiting)?,
         Expression::Pow { base, exponent } => {
-            let b = evaluate_expression(base, definitions, fixed, random, cache, visiting)?;
+            let b = eval(base, cache, visiting)?;
             if b <= 0.0 {
                 return Err(MantraError::Numerical(
                     "pow expression received a non-positive base".into(),
                 ));
             }
-            let e = evaluate_expression(exponent, definitions, fixed, random, cache, visiting)?;
+            let e = eval(exponent, cache, visiting)?;
             b.powf(e)
         }
         Expression::Softplus { arg } => {
-            let v = evaluate_expression(arg, definitions, fixed, random, cache, visiting)?;
+            let v = eval(arg, cache, visiting)?;
             (1.0 + v.exp()).ln()
         }
-        Expression::Relu { arg } => {
-            evaluate_expression(arg, definitions, fixed, random, cache, visiting)?.max(0.0)
-        }
+        Expression::Relu { arg } => eval(arg, cache, visiting)?.max(0.0),
         Expression::Min { left, right } => {
-            let l = evaluate_expression(left, definitions, fixed, random, cache, visiting)?;
-            let r = evaluate_expression(right, definitions, fixed, random, cache, visiting)?;
+            let l = eval(left, cache, visiting)?;
+            let r = eval(right, cache, visiting)?;
             l.min(r)
         }
         Expression::Max { left, right } => {
-            let l = evaluate_expression(left, definitions, fixed, random, cache, visiting)?;
-            let r = evaluate_expression(right, definitions, fixed, random, cache, visiting)?;
+            let l = eval(left, cache, visiting)?;
+            let r = eval(right, cache, visiting)?;
             l.max(r)
         }
     };
@@ -3989,9 +4169,66 @@ fn evaluate_expression(
         Ok(value)
     } else {
         Err(MantraError::Numerical(
-            "individual-parameter expression produced a non-finite value".into(),
+            "expression produced a non-finite value".into(),
         ))
     }
+}
+
+pub fn evaluate_likelihood_expression(
+    expression: &Expression,
+    definitions: &BTreeMap<SemanticId, &Expression>,
+    parameters: &BTreeMap<SemanticId, f64>,
+    prediction: f64,
+    observation: Option<f64>,
+    lloq: Option<f64>,
+) -> Result<f64> {
+    let leaves = LikelihoodLeaves {
+        prediction: Some(prediction),
+        observation,
+        lloq,
+    };
+    let random = BTreeMap::new();
+    let mut cache = BTreeMap::new();
+    let mut visiting = BTreeSet::new();
+    evaluate_expression(
+        expression,
+        definitions,
+        parameters,
+        &random,
+        &mut cache,
+        &mut visiting,
+        Some(&leaves),
+    )
+}
+
+pub fn evaluate_likelihood_expression_forward<T: DualNumber>(
+    expression: &Expression,
+    definitions: &BTreeMap<SemanticId, &Expression>,
+    parameters: &BTreeMap<SemanticId, T>,
+    prediction: &T,
+    observation: Option<f64>,
+    lloq: Option<f64>,
+) -> Result<T> {
+    let dimension = prediction.dimension();
+    let leaves = LikelihoodLeaves {
+        prediction: Some(prediction.clone()),
+        observation: observation.map(|v| T::constant(v, dimension)),
+        lloq: lloq.map(|v| T::constant(v, dimension)),
+    };
+    let random = BTreeMap::new();
+    let state = BTreeMap::new();
+    let mut cache = BTreeMap::new();
+    let mut visiting = BTreeSet::new();
+    evaluate_expression_forward(
+        expression,
+        definitions,
+        parameters,
+        &random,
+        &state,
+        &mut cache,
+        &mut visiting,
+        Some(&leaves),
+    )
 }
 
 impl ScientificModel {
@@ -4323,6 +4560,91 @@ one_compartment_zero_order_elimination component"
                 ));
             }
         }
+        match &endpoint.likelihood {
+            ObservationLikelihood::Custom {
+                parameters: param_ids,
+                observed_nll,
+                censored_nll,
+                fisher_weight,
+                expected_observation,
+            } => {
+                for id in param_ids {
+                    let p = self
+                        .parameters
+                        .iter()
+                        .find(|p| p.id == *id)
+                        .ok_or_else(|| {
+                            MantraError::Validation(format!(
+                                "custom likelihood references undeclared parameter {}",
+                                id.0
+                            ))
+                        })?;
+                    if p.role != ParameterRole::Residual {
+                        return Err(MantraError::Validation(format!(
+                            "custom likelihood parameter {} must have role 'residual'",
+                            id.0
+                        )));
+                    }
+                }
+                visit_expression_references(
+                    observed_nll,
+                    &definitions,
+                    &fixed,
+                    &BTreeSet::new(),
+                    None,
+                    true,
+                )?;
+                if let Some(censored) = censored_nll {
+                    visit_expression_references(
+                        censored,
+                        &definitions,
+                        &fixed,
+                        &BTreeSet::new(),
+                        None,
+                        true,
+                    )?;
+                }
+                if let Some(fisher) = fisher_weight {
+                    visit_expression_references(
+                        fisher,
+                        &definitions,
+                        &fixed,
+                        &BTreeSet::new(),
+                        None,
+                        true,
+                    )?;
+                }
+                if let Some(expected) = expected_observation {
+                    visit_expression_references(
+                        expected,
+                        &definitions,
+                        &fixed,
+                        &BTreeSet::new(),
+                        None,
+                        true,
+                    )?;
+                }
+            }
+            ObservationLikelihood::NegativeBinomial { alpha } => {
+                let p = self
+                    .parameters
+                    .iter()
+                    .find(|p| p.id == *alpha)
+                    .ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "negative_binomial likelihood references undeclared parameter {}",
+                            alpha.0
+                        ))
+                    })?;
+                if p.role != ParameterRole::Residual {
+                    return Err(MantraError::Validation(format!(
+                        "negative_binomial parameter {} must have role 'residual'",
+                        alpha.0
+                    )));
+                }
+            }
+            _ => {}
+        }
         let residual = resolve_likelihood(&endpoint.likelihood, &fixed)?;
         let fixed_parameter_ids = self
             .parameters
@@ -4428,12 +4750,22 @@ fn visit_expression_references(
     fixed: &BTreeMap<SemanticId, f64>,
     random: &BTreeSet<SemanticId>,
     compartments: Option<&BTreeSet<SemanticId>>,
+    allow_likelihood_leaves: bool,
 ) -> Result<()> {
     match expression {
         Expression::Constant { value } if value.is_finite() => Ok(()),
         Expression::Constant { .. } => Err(MantraError::Validation(
             "expression constant must be finite".into(),
         )),
+        Expression::Prediction | Expression::Observation | Expression::Lloq => {
+            if allow_likelihood_leaves {
+                Ok(())
+            } else {
+                Err(MantraError::Validation(
+                    "likelihood leaves (prediction, observation, lloq) are only valid inside likelihood expressions".into(),
+                ))
+            }
+        }
         Expression::Fixed { id } if fixed.contains_key(id) => Ok(()),
         Expression::RandomEffect { id } if random.contains(id) => Ok(()),
         Expression::Individual { id } if definitions.contains_key(id) => Ok(()),
@@ -4461,20 +4793,55 @@ fn visit_expression_references(
                 ));
             }
             for arg in args {
-                visit_expression_references(arg, definitions, fixed, random, compartments)?;
+                visit_expression_references(
+                    arg,
+                    definitions,
+                    fixed,
+                    random,
+                    compartments,
+                    allow_likelihood_leaves,
+                )?;
             }
             Ok(())
         }
         Expression::Subtract { left, right } => {
-            visit_expression_references(left, definitions, fixed, random, compartments)?;
-            visit_expression_references(right, definitions, fixed, random, compartments)
+            visit_expression_references(
+                left,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )?;
+            visit_expression_references(
+                right,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )
         }
         Expression::Divide {
             numerator,
             denominator,
         } => {
-            visit_expression_references(numerator, definitions, fixed, random, compartments)?;
-            visit_expression_references(denominator, definitions, fixed, random, compartments)
+            visit_expression_references(
+                numerator,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )?;
+            visit_expression_references(
+                denominator,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )
         }
         Expression::Exp { arg }
         | Expression::Log { arg }
@@ -4498,16 +4865,49 @@ fn visit_expression_references(
         | Expression::Abs { arg }
         | Expression::Negate { arg }
         | Expression::Softplus { arg }
-        | Expression::Relu { arg } => {
-            visit_expression_references(arg, definitions, fixed, random, compartments)
-        }
+        | Expression::Relu { arg } => visit_expression_references(
+            arg,
+            definitions,
+            fixed,
+            random,
+            compartments,
+            allow_likelihood_leaves,
+        ),
         Expression::Min { left, right } | Expression::Max { left, right } => {
-            visit_expression_references(left, definitions, fixed, random, compartments)?;
-            visit_expression_references(right, definitions, fixed, random, compartments)
+            visit_expression_references(
+                left,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )?;
+            visit_expression_references(
+                right,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )
         }
         Expression::Pow { base, exponent } => {
-            visit_expression_references(base, definitions, fixed, random, compartments)?;
-            visit_expression_references(exponent, definitions, fixed, random, compartments)
+            visit_expression_references(
+                base,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )?;
+            visit_expression_references(
+                exponent,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )
         }
     }
 }
@@ -4518,7 +4918,7 @@ fn validate_expression_references(
     random: &BTreeSet<SemanticId>,
 ) -> Result<()> {
     for expression in definitions.values() {
-        visit_expression_references(expression, definitions, fixed, random, None)?;
+        visit_expression_references(expression, definitions, fixed, random, None, false)?;
     }
     let zero_random: BTreeMap<_, _> = random.iter().cloned().map(|id| (id, 0.0)).collect();
     for id in definitions.keys() {
@@ -4548,12 +4948,19 @@ fn validate_ode_component_references(
     random: &BTreeSet<SemanticId>,
 ) -> Result<()> {
     for expression in derivatives {
-        visit_expression_references(expression, definitions, fixed, random, Some(compartments))?;
+        visit_expression_references(
+            expression,
+            definitions,
+            fixed,
+            random,
+            Some(compartments),
+            false,
+        )?;
     }
     Ok(())
 }
 
-fn resolve_likelihood(
+pub fn resolve_likelihood(
     likelihood: &ObservationLikelihood,
     parameters: &BTreeMap<SemanticId, f64>,
 ) -> Result<ResidualError> {
@@ -4582,20 +4989,217 @@ fn resolve_likelihood(
         ObservationLikelihood::LogNormal { sigma_log } => ResidualError::LogNormal {
             sigma_log: value(sigma_log)?,
         },
+        ObservationLikelihood::Custom {
+            parameters: param_ids,
+            observed_nll,
+            censored_nll,
+            fisher_weight,
+            expected_observation,
+        } => {
+            let mut values = Vec::with_capacity(param_ids.len());
+            for id in param_ids {
+                values.push(value(id)?);
+            }
+            ResidualError::Custom(CompiledCustomLikelihood {
+                name: "custom".into(),
+                parameter_ids: param_ids.clone(),
+                parameter_values: values,
+                observed_nll: observed_nll.clone(),
+                censored_nll: censored_nll.clone(),
+                fisher_weight: fisher_weight.clone(),
+                expected_observation: expected_observation.clone(),
+            })
+        }
+        ObservationLikelihood::Poisson => ResidualError::Custom(CompiledCustomLikelihood {
+            name: "poisson".into(),
+            parameter_ids: vec![],
+            parameter_values: vec![],
+            observed_nll: Expression::Add {
+                args: vec![
+                    Expression::Subtract {
+                        left: Box::new(Expression::Prediction),
+                        right: Box::new(Expression::Multiply {
+                            args: vec![
+                                Expression::Observation,
+                                Expression::Log {
+                                    arg: Box::new(Expression::Prediction),
+                                },
+                            ],
+                        }),
+                    },
+                    Expression::Lgamma {
+                        arg: Box::new(Expression::Add {
+                            args: vec![
+                                Expression::Observation,
+                                Expression::Constant { value: 1.0 },
+                            ],
+                        }),
+                    },
+                ],
+            },
+            censored_nll: None,
+            fisher_weight: Some(Expression::Divide {
+                numerator: Box::new(Expression::Constant { value: 1.0 }),
+                denominator: Box::new(Expression::Prediction),
+            }),
+            expected_observation: Some(Expression::Prediction),
+        }),
+        ObservationLikelihood::NegativeBinomial { alpha } => {
+            let alpha_val = value(alpha)?;
+            let alpha_expr = Expression::Fixed { id: alpha.clone() };
+            let inv_alpha = Expression::Divide {
+                numerator: Box::new(Expression::Constant { value: 1.0 }),
+                denominator: Box::new(alpha_expr.clone()),
+            };
+            let y_plus_inv_alpha = Expression::Add {
+                args: vec![Expression::Observation, inv_alpha.clone()],
+            };
+            let y_plus_one = Expression::Add {
+                args: vec![Expression::Observation, Expression::Constant { value: 1.0 }],
+            };
+            let one_plus_alpha_pred = Expression::Add {
+                args: vec![
+                    Expression::Constant { value: 1.0 },
+                    Expression::Multiply {
+                        args: vec![alpha_expr.clone(), Expression::Prediction],
+                    },
+                ],
+            };
+            let alpha_pred = Expression::Multiply {
+                args: vec![alpha_expr.clone(), Expression::Prediction],
+            };
+            let observed_nll = Expression::Subtract {
+                left: Box::new(Expression::Add {
+                    args: vec![
+                        Expression::Subtract {
+                            left: Box::new(Expression::Lgamma {
+                                arg: Box::new(y_plus_one),
+                            }),
+                            right: Box::new(Expression::Lgamma {
+                                arg: Box::new(y_plus_inv_alpha.clone()),
+                            }),
+                        },
+                        Expression::Lgamma {
+                            arg: Box::new(inv_alpha),
+                        },
+                        Expression::Multiply {
+                            args: vec![
+                                y_plus_inv_alpha,
+                                Expression::Log {
+                                    arg: Box::new(one_plus_alpha_pred.clone()),
+                                },
+                            ],
+                        },
+                    ],
+                }),
+                right: Box::new(Expression::Multiply {
+                    args: vec![
+                        Expression::Observation,
+                        Expression::Log {
+                            arg: Box::new(alpha_pred),
+                        },
+                    ],
+                }),
+            };
+            let fisher_weight = Some(Expression::Divide {
+                numerator: Box::new(Expression::Constant { value: 1.0 }),
+                denominator: Box::new(Expression::Multiply {
+                    args: vec![Expression::Prediction, one_plus_alpha_pred],
+                }),
+            });
+            ResidualError::Custom(CompiledCustomLikelihood {
+                name: "negative_binomial".into(),
+                parameter_ids: vec![alpha.clone()],
+                parameter_values: vec![alpha_val],
+                observed_nll,
+                censored_nll: None,
+                fisher_weight,
+                expected_observation: Some(Expression::Prediction),
+            })
+        }
+        ObservationLikelihood::ExponentialTte => ResidualError::Custom(CompiledCustomLikelihood {
+            name: "exponential_tte".into(),
+            parameter_ids: vec![],
+            parameter_values: vec![],
+            observed_nll: Expression::Subtract {
+                left: Box::new(Expression::Multiply {
+                    args: vec![Expression::Prediction, Expression::Observation],
+                }),
+                right: Box::new(Expression::Log {
+                    arg: Box::new(Expression::Prediction),
+                }),
+            },
+            censored_nll: Some(Expression::Multiply {
+                args: vec![Expression::Prediction, Expression::Lloq],
+            }),
+            fisher_weight: Some(Expression::Divide {
+                numerator: Box::new(Expression::Constant { value: 1.0 }),
+                denominator: Box::new(Expression::Multiply {
+                    args: vec![Expression::Prediction, Expression::Prediction],
+                }),
+            }),
+            expected_observation: Some(Expression::Divide {
+                numerator: Box::new(Expression::Constant { value: 1.0 }),
+                denominator: Box::new(Expression::Prediction),
+            }),
+        }),
+        ObservationLikelihood::BernoulliLogit => ResidualError::Custom(CompiledCustomLikelihood {
+            name: "bernoulli_logit".into(),
+            parameter_ids: vec![],
+            parameter_values: vec![],
+            observed_nll: Expression::Subtract {
+                left: Box::new(Expression::Softplus {
+                    arg: Box::new(Expression::Prediction),
+                }),
+                right: Box::new(Expression::Multiply {
+                    args: vec![Expression::Observation, Expression::Prediction],
+                }),
+            },
+            censored_nll: None,
+            fisher_weight: Some(Expression::Multiply {
+                args: vec![
+                    Expression::Expit {
+                        arg: Box::new(Expression::Prediction),
+                    },
+                    Expression::Subtract {
+                        left: Box::new(Expression::Constant { value: 1.0 }),
+                        right: Box::new(Expression::Expit {
+                            arg: Box::new(Expression::Prediction),
+                        }),
+                    },
+                ],
+            }),
+            expected_observation: Some(Expression::Expit {
+                arg: Box::new(Expression::Prediction),
+            }),
+        }),
     };
-    let scales = match residual {
-        ResidualError::Additive { sigma_add } => vec![sigma_add],
-        ResidualError::Proportional { sigma_prop } => vec![sigma_prop],
-        ResidualError::Combined {
-            sigma_add,
-            sigma_prop,
-        } => vec![sigma_add, sigma_prop],
-        ResidualError::LogNormal { sigma_log } => vec![sigma_log],
-    };
-    if scales.iter().any(|v| !v.is_finite() || *v < 0.0) || scales.iter().all(|v| *v == 0.0) {
-        return Err(MantraError::Validation(
-            "residual-error scales must be finite and positive in combination".into(),
-        ));
+    match &residual {
+        ResidualError::Custom(c) => {
+            if c.parameter_values.iter().any(|v| !v.is_finite()) {
+                return Err(MantraError::Validation(
+                    "custom likelihood parameters must be finite".into(),
+                ));
+            }
+        }
+        _ => {
+            let scales = match &residual {
+                ResidualError::Additive { sigma_add } => vec![*sigma_add],
+                ResidualError::Proportional { sigma_prop } => vec![*sigma_prop],
+                ResidualError::Combined {
+                    sigma_add,
+                    sigma_prop,
+                } => vec![*sigma_add, *sigma_prop],
+                ResidualError::LogNormal { sigma_log } => vec![*sigma_log],
+                ResidualError::Custom(_) => unreachable!(),
+            };
+            if scales.iter().any(|v| !v.is_finite() || *v < 0.0) || scales.iter().all(|v| *v == 0.0)
+            {
+                return Err(MantraError::Validation(
+                    "residual-error scales must be finite and positive in combination".into(),
+                ));
+            }
+        }
     }
     Ok(residual)
 }
@@ -5805,6 +6409,7 @@ mod tests {
             &empty_random,
             &mut BTreeMap::new(),
             &mut BTreeSet::new(),
+            None,
         );
         assert_eq!(zero.unwrap(), 0.0, "sqrt(0) should be a defined value");
     }
@@ -6351,5 +6956,60 @@ mod tests {
 
         let higher = plan.joint_higher_order_individual_values(&eta).unwrap();
         assert_eq!(higher.clearance.d1.len(), 4 + plan.eta_dimension());
+    }
+
+    #[test]
+    fn custom_and_convenience_likelihood_compilation_and_validation() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        // Poisson
+        package.scientific_model.endpoints[0].likelihood = ObservationLikelihood::Poisson;
+        let plan_poisson = package.compile().expect("Poisson likelihood compiles");
+        assert!(plan_poisson.residual_parameter_ids().is_empty());
+        assert!(plan_poisson.residual_log_coordinates().is_empty());
+        match &plan_poisson.residual {
+            ResidualError::Custom(c) => {
+                assert_eq!(c.name, "poisson");
+                assert_eq!(c.parameter_ids.len(), 0);
+            }
+            _ => panic!("expected Custom residual error"),
+        }
+
+        // Negative Binomial
+        package.scientific_model.endpoints[0].likelihood =
+            ObservationLikelihood::NegativeBinomial {
+                alpha: SemanticId("SIGMA_PROP".into()),
+            };
+        let plan_nb = package
+            .compile()
+            .expect("NegativeBinomial likelihood compiles");
+        assert_eq!(
+            plan_nb.residual_parameter_ids(),
+            vec![SemanticId("SIGMA_PROP".into())]
+        );
+        match &plan_nb.residual {
+            ResidualError::Custom(c) => {
+                assert_eq!(c.name, "negative_binomial");
+                assert_eq!(c.parameter_ids.len(), 1);
+            }
+            _ => panic!("expected Custom residual error"),
+        }
+
+        // Invalid leaf in individual parameter
+        let mut bad_package = package.clone();
+        bad_package.scientific_model.individual_parameters[0].expression = Expression::Prediction;
+        assert!(bad_package.compile().is_err());
+
+        // Invalid random effect in custom likelihood
+        let mut bad_custom = package.clone();
+        bad_custom.scientific_model.endpoints[0].likelihood = ObservationLikelihood::Custom {
+            parameters: vec![],
+            observed_nll: Expression::RandomEffect {
+                id: SemanticId("ETA_CL".into()),
+            },
+            censored_nll: None,
+            fisher_weight: None,
+            expected_observation: None,
+        };
+        assert!(bad_custom.compile().is_err());
     }
 }

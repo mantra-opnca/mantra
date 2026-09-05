@@ -1,0 +1,86 @@
+{
+  "objective_name": "LaplaceContinuous",
+  "status": "converged",
+  "objective": 7.225115530052722,
+  "total_subjects": 1,
+  "evaluated_subjects": 1,
+  "failed_subjects": 0,
+  "subjects": [
+    {
+      "subject": "subject-1",
+      "eta": [
+        0.07129167001837293,
+        0.03218647226046503,
+        -0.0013525406879441653
+      ],
+      "conditional_nll": 6.180830426993147,
+      "laplace_nll": 7.225115530052722,
+      "hessian_log_determinant": 7.602201405347186,
+      "iterations": 3,
+      "converged": true,
+      "gradient_norm": 7.709760576431868e-7,
+      "predictions": [
+        {
+          "subject": "subject-1",
+          "time": 0.5,
+          "source_row": 1,
+          "prediction": 2.062010835251684,
+          "record_state": "observed",
+          "observation": 2.0,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "subject-1",
+          "time": 1.0,
+          "source_row": 2,
+          "prediction": 2.990932310128684,
+          "record_state": "observed",
+          "observation": 3.0,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "subject-1",
+          "time": 2.0,
+          "source_row": 3,
+          "prediction": 3.3316284574198147,
+          "record_state": "observed",
+          "observation": 3.0,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "subject-1",
+          "time": 4.0,
+          "source_row": 4,
+          "prediction": 2.5011357120703783,
+          "record_state": "observed",
+          "observation": 2.0,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "subject-1",
+          "time": 8.0,
+          "source_row": 5,
+          "prediction": 1.109261684284626,
+          "record_state": "observed",
+          "observation": 1.0,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "subject-1",
+          "time": 24.0,
+          "source_row": 6,
+          "prediction": 0.03981312523100412,
+          "record_state": "observed",
+          "observation": 0.0,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    }
+  ]
+}
