@@ -215,7 +215,7 @@
         "V": 9.4471198411442
       },
       "status": "max_iterations",
-      "wall_clock_ms": 105979.04875
+      "wall_clock_ms": 103700.745833
     },
     {
       "converged": true,
@@ -423,7 +423,7 @@
         "V": 9.461300687479763
       },
       "status": "converged",
-      "wall_clock_ms": 55815.954750000004
+      "wall_clock_ms": 54570.059
     },
     {
       "converged": true,
@@ -565,7 +565,7 @@
         "V": 10.389751049813665
       },
       "status": "converged",
-      "wall_clock_ms": 38865.356291
+      "wall_clock_ms": 38206.481042
     },
     {
       "converged": true,
@@ -689,7 +689,161 @@
         "V": 10.351918149111476
       },
       "status": "converged",
-      "wall_clock_ms": 33501.392375
+      "wall_clock_ms": 32787.795625
+    },
+    {
+      "converged": true,
+      "final_gradient_norm": 0.0000741957066964541,
+      "final_objective": -32.98432444976086,
+      "final_parameters": {
+        "CL": 4.026705311459569,
+        "Ka": 1.0512067507549419,
+        "SIGMA_ADD": 0.02575852468147768,
+        "SIGMA_PROP": 0.051580307019172926,
+        "V": 17.93083634248977
+      },
+      "initial_objective": -26.765215245260034,
+      "internal_name": "damped_rbfgs_product_manifold",
+      "iterations": [
+        {
+          "gradient_norm": 2.3985125043552373,
+          "iteration": 0,
+          "objective": -26.765215245260034,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 1.386983197321914,
+          "iteration": 1,
+          "objective": -30.99246915962821,
+          "step": 0.5
+        },
+        {
+          "gradient_norm": 0.6628186991684157,
+          "iteration": 2,
+          "objective": -32.300214067766674,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.33561758605192094,
+          "iteration": 3,
+          "objective": -32.54169581137566,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.22422641426494705,
+          "iteration": 4,
+          "objective": -32.64640437788747,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.23215830439600907,
+          "iteration": 5,
+          "objective": -32.71780553428414,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.19977509390201525,
+          "iteration": 6,
+          "objective": -32.79665237464436,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.15953733186601143,
+          "iteration": 7,
+          "objective": -32.83659969983177,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.17597314794596655,
+          "iteration": 8,
+          "objective": -32.88641756217257,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.19121369418630974,
+          "iteration": 9,
+          "objective": -32.93382719706695,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.12106096856148382,
+          "iteration": 10,
+          "objective": -32.96727252789262,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.03268251749429579,
+          "iteration": 11,
+          "objective": -32.97522723565232,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.01393188913750228,
+          "iteration": 12,
+          "objective": -32.97595086242351,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.015326547246457545,
+          "iteration": 13,
+          "objective": -32.976216382274956,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.027034408037294566,
+          "iteration": 14,
+          "objective": -32.97713974904176,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.04112262775607646,
+          "iteration": 15,
+          "objective": -32.97873169587284,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.048083132500291136,
+          "iteration": 16,
+          "objective": -32.98134753704952,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.0329666032385307,
+          "iteration": 17,
+          "objective": -32.983489305871714,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.009817940198226996,
+          "iteration": 18,
+          "objective": -32.98424197549368,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.0008759542161786314,
+          "iteration": 19,
+          "objective": -32.98432188174999,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.0000741957066964541,
+          "iteration": 20,
+          "objective": -32.98432444976086,
+          "step": 0.0
+        }
+      ],
+      "iterations_count": 21,
+      "metric_description": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
+      "optimizer": "rbfgs",
+      "parameter_relative_error_pct": {
+        "CL": 0.6676327864892251,
+        "Ka": 12.399437437088174,
+        "SIGMA_ADD": 14.138251061741059,
+        "SIGMA_PROP": 14.032821634711786,
+        "V": 10.345818287551154
+      },
+      "status": "converged",
+      "wall_clock_ms": 40030.956334
     },
     {
       "converged": true,
@@ -843,7 +997,7 @@
         "V": 13.829490629685548
       },
       "status": "converged",
-      "wall_clock_ms": 40027.814583
+      "wall_clock_ms": 40059.164000000004
     }
   ]
 }

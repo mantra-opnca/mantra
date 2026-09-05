@@ -1,0 +1,491 @@
+//! Riemannian Quasi-Newton BFGS (R-BFGS) optimizer on the product manifold
+//! $\mathcal{M} = \mathbb{R}^p \times \operatorname{SPD}(q) \times \mathbb{R}_+^r$.
+//!
+//! Unlike transformed-coordinate Euclidean BFGS, R-BFGS:
+//! 1. Equips the product manifold with the block-diagonal Fisher Information Metric $G(x) \succ 0$.
+//! 2. Computes the true Riemannian gradient $\operatorname{grad} f(x) = G(x)^{-1} \nabla f(x)$.
+//! 3. Transports tangent vectors and inverse Hessian operators between distinct tangent spaces
+//!    $T_{x_k}\mathcal{M}$ and $T_{x_{k+1}}\mathcal{M}$ using the isometric vector transport
+//!    $\mathcal{T}_{x_k \to x_{k+1}}(v) = L_{k+1}^{-T} L_k^T v$, where $G = L L^T$.
+//! 4. Employs Powell (1978) damping under the Riemannian metric $\langle \cdot, \cdot \rangle_{x_{k+1}}$.
+//! 5. Updates the Riemannian inverse Hessian operator $\mathcal{H}_k: T_x\mathcal{M} \to T_x\mathcal{M}$
+//!    satisfying the Riemannian secant equation $\mathcal{H}_{k+1} \bar{y}_k = s_k$.
+
+#![allow(clippy::needless_range_loop, clippy::type_complexity)]
+
+use mantra_data::SegmentedPopulation;
+use mantra_engine::{solve_cholesky, solve_cholesky_transpose_back_substitution};
+use mantra_information::{
+    expected_fim_eta_zero, expected_information_omega_log_cholesky,
+    expected_information_residual_log_positive,
+};
+use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy};
+use mantra_types::{MantraError, Result};
+
+use crate::{
+    apply_coordinates, finalize_result, full_gradient, objective, read_coordinates, FitConfig,
+    FitIteration, FitResult,
+};
+
+/// Fits the population model using Riemannian BFGS (R-BFGS) on the product manifold.
+pub fn fit_rbfgs(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<FitResult> {
+    let mut model = initial.clone();
+    let mut coordinates = read_coordinates(&model)?;
+    let mut x_k = coordinates.to_vec();
+    let d = x_k.len();
+
+    let mut current_obj = objective(&model, population, policy)?;
+    let mut grad_coords = full_gradient(&model, population, policy, &coordinates)?.to_vec();
+
+    // Assemble initial Riemannian metric tensor G(x_0) and Cholesky factor L_0
+    let (g_0, mut lower_k) = assemble_metric(&model, population, policy, config)?;
+    let mut grad_riemann = solve_cholesky(&lower_k, &grad_coords)?;
+    let mut grad_norm = riemannian_norm(&g_0, &grad_riemann);
+
+    // Inverse Hessian operator H_0: T_{x_0}M -> T_{x_0}M initialized to identity
+    let mut h_k = identity_matrix(d);
+
+    let mut trace = Vec::with_capacity(config.max_iterations);
+    let mut converged = grad_norm < config.gradient_tolerance;
+
+    for iteration in 0..config.max_iterations {
+        if converged {
+            trace.push(FitIteration {
+                iteration,
+                objective: current_obj,
+                gradient_norm: grad_norm,
+                step: 0.0,
+            });
+            break;
+        }
+
+        // Search direction p_k = -H_k grad_riemann in T_{x_k}M
+        let mut p_k = vec![0.0; d];
+        for i in 0..d {
+            let mut sum = 0.0;
+            for j in 0..d {
+                sum += h_k[i][j] * grad_riemann[j];
+            }
+            p_k[i] = -sum;
+        }
+
+        // Inner product <grad_riemann, p_k>_G = grad_coords^T * p_k
+        let mut g_dot_p = dot_product(&grad_coords, &p_k);
+
+        // Safeguard: if not a descent direction due to numerical drift, reset H_k to identity
+        if g_dot_p >= 0.0 {
+            h_k = identity_matrix(d);
+            for i in 0..d {
+                p_k[i] = -grad_riemann[i];
+            }
+            g_dot_p = dot_product(&grad_coords, &p_k);
+            if g_dot_p >= 0.0 {
+                g_dot_p = -1e-8;
+            }
+        }
+
+        // Backtracking line search with Armijo condition along retraction R_{x_k}(alpha * p_k)
+        let c1 = 1e-4;
+        let mut alpha = config.initial_step;
+        let mut accepted = None;
+
+        for _ in 0..25 {
+            let candidate_x = axpy_add(&x_k, &p_k, alpha);
+            let candidate_coords = coordinates.with_vec(&candidate_x);
+            if let Ok(candidate_model) = apply_coordinates(&model, &candidate_coords) {
+                if let Ok(candidate_obj) = objective(&candidate_model, population, policy) {
+                    if candidate_obj.is_finite()
+                        && candidate_obj <= current_obj + c1 * alpha * g_dot_p
+                    {
+                        accepted = Some((
+                            candidate_model,
+                            candidate_coords,
+                            candidate_x,
+                            candidate_obj,
+                            alpha,
+                        ));
+                        break;
+                    }
+                }
+            }
+            alpha *= 0.5;
+        }
+
+        let (next_model, next_coords, next_x, next_obj, accepted_alpha) = match accepted {
+            Some(acc) => acc,
+            None => {
+                trace.push(FitIteration {
+                    iteration,
+                    objective: current_obj,
+                    gradient_norm: grad_norm,
+                    step: 0.0,
+                });
+                break;
+            }
+        };
+
+        trace.push(FitIteration {
+            iteration,
+            objective: current_obj,
+            gradient_norm: grad_norm,
+            step: accepted_alpha,
+        });
+
+        let next_grad_coords =
+            full_gradient(&next_model, population, policy, &next_coords)?.to_vec();
+
+        // Assemble G(x_{k+1}) and L_{k+1}
+        let (next_g, next_lower) = match assemble_metric(&next_model, population, policy, config) {
+            Ok(pair) => pair,
+            Err(_) => {
+                // If metric assembly fails at candidate, accept step and terminate gracefully
+                model = next_model;
+                break;
+            }
+        };
+
+        let next_grad_riemann = solve_cholesky(&next_lower, &next_grad_coords)?;
+        let next_grad_norm = riemannian_norm(&next_g, &next_grad_riemann);
+
+        // Check convergence
+        let rel_obj_change = (current_obj - next_obj).abs() / (current_obj.abs() + 1.0);
+        if next_grad_norm < config.gradient_tolerance || rel_obj_change < 1e-9 {
+            converged = true;
+        }
+
+        // --- Riemannian BFGS Update via Isometric Vector Transport ---
+        // Tangent step in T_{x_k}M: alpha * p_k
+        let step_k: Vec<f64> = p_k.iter().map(|&p| accepted_alpha * p).collect();
+
+        // Transport step_k to T_{x_{k+1}}M: s_k = T_{k -> k+1}(step_k)
+        let s_k = match transport_forward(&lower_k, &next_lower, &step_k) {
+            Ok(s) => s,
+            Err(_) => break,
+        };
+
+        // Transport grad_riemann to T_{x_{k+1}}M: g_k^{trans} = T_{k -> k+1}(grad_riemann)
+        let g_trans = match transport_forward(&lower_k, &next_lower, &grad_riemann) {
+            Ok(g) => g,
+            Err(_) => break,
+        };
+
+        // Riemannian gradient difference in T_{x_{k+1}}M: y_k = grad_{k+1} - g_k^{trans}
+        let y_k: Vec<f64> = next_grad_riemann
+            .iter()
+            .zip(&g_trans)
+            .map(|(a, b)| a - b)
+            .collect();
+
+        // Transport inverse Hessian operator: \tilde{H}_k = T H_k T^{-1}
+        let h_tilde = match transport_operator(&h_k, &lower_k, &next_lower) {
+            Ok(h) => h,
+            Err(_) => identity_matrix(d),
+        };
+
+        // Solve \tilde{H}_k * b_s = s_k for b_s = \tilde{B}_k * s_k
+        let b_s = solve_general_system(&h_tilde, &s_k).unwrap_or_else(|_| s_k.clone());
+
+        // Riemannian inner products at x_{k+1}: <s_k, y_k>_{k+1} and <s_k, b_s>_{k+1}
+        let sy = riemannian_inner_product(&next_g, &s_k, &y_k);
+        let sb = riemannian_inner_product(&next_g, &s_k, &b_s);
+
+        // Powell (1978) damping under the Riemannian metric:
+        // Ensure <s_k, \bar{y}_k>_{k+1} >= 0.2 <s_k, \tilde{B}_k s_k>_{k+1}
+        let (y_bar, sy_bar) = if sb > 0.0 && sy < 0.2 * sb {
+            let theta = (0.8 * sb) / (sb - sy);
+            let y_damped: Vec<f64> = y_k
+                .iter()
+                .zip(&b_s)
+                .map(|(&y, &b)| theta * y + (1.0 - theta) * b)
+                .collect();
+            let sy_d = riemannian_inner_product(&next_g, &s_k, &y_damped);
+            (y_damped, sy_d)
+        } else {
+            (y_k, sy)
+        };
+
+        // If Riemannian curvature is strictly positive, update H_{k+1}
+        if sy_bar > 1e-12 {
+            let rho = 1.0 / sy_bar;
+            // eta = G_{k+1} * y_bar
+            let eta = matrix_vector_mul(&next_g, &y_bar);
+
+            // Compute H_{k+1} = V \tilde{H}_k V^* + rho * s_k * (G_{k+1} s_k)^T
+            let mut next_h = vec![vec![0.0; d]; d];
+            let mut ej = vec![0.0; d];
+            for j in 0..d {
+                ej[j] = 1.0;
+                // V^* ej = ej - (rho * s_k^T * G_{k+1} * ej) * y_bar
+                let s_dot_g_ej = riemannian_inner_product(&next_g, &s_k, &ej);
+                let v_star_ej: Vec<f64> = ej
+                    .iter()
+                    .zip(&y_bar)
+                    .map(|(&e, &yb)| e - rho * s_dot_g_ej * yb)
+                    .collect();
+
+                // w2 = \tilde{H}_k * (V^* ej)
+                let w2 = matrix_vector_mul(&h_tilde, &v_star_ej);
+
+                // w3 = V * w2 = w2 - (rho * y_bar^T * G_{k+1} * w2) * s_k
+                let eta_dot_w2 = dot_product(&eta, &w2);
+                let col: Vec<f64> = w2
+                    .iter()
+                    .zip(&s_k)
+                    .map(|(&w, &s)| w - rho * eta_dot_w2 * s + rho * s_dot_g_ej * s)
+                    .collect();
+
+                for i in 0..d {
+                    next_h[i][j] = col[i];
+                }
+                ej[j] = 0.0;
+            }
+            h_k = next_h;
+        } else {
+            h_k = h_tilde;
+        }
+
+        // Advance iterates
+        model = next_model;
+        coordinates = next_coords;
+        x_k = next_x;
+        current_obj = next_obj;
+        grad_coords = next_grad_coords;
+        grad_riemann = next_grad_riemann;
+        grad_norm = next_grad_norm;
+        lower_k = next_lower;
+    }
+
+    finalize_result(
+        (
+            "damped_rbfgs_product_manifold",
+            "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
+        ),
+        model,
+        population,
+        policy,
+        config,
+        converged,
+        trace,
+    )
+}
+
+/// Assembles the product manifold metric tensor $G(x) \succ 0$ and its Cholesky factor $L$ ($G = L L^T$).
+fn assemble_metric(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>)> {
+    let step = config.finite_difference_step;
+    let fixed_metric = expected_fim_eta_zero(model, population, step)?.values;
+    let omega_metric =
+        expected_information_omega_log_cholesky(model, population, policy, step)?.values;
+    let residual_metric =
+        expected_information_residual_log_positive(model, population, policy, step)?.values;
+
+    let p = fixed_metric.len();
+    let o = omega_metric.len();
+    let r = residual_metric.len();
+    let d = p + o + r;
+
+    let mut g = vec![vec![0.0; d]; d];
+    for i in 0..p {
+        for j in 0..p {
+            g[i][j] = fixed_metric[i][j];
+        }
+    }
+    for i in 0..o {
+        for j in 0..o {
+            g[p + i][p + j] = omega_metric[i][j];
+        }
+    }
+    for i in 0..r {
+        for j in 0..r {
+            g[p + o + i][p + o + j] = residual_metric[i][j];
+        }
+    }
+
+    // Ridge regularization to ensure strict positive-definiteness
+    let mut ridge = config.metric_ridge;
+    for _ in 0..5 {
+        let mut g_reg = g.clone();
+        for i in 0..d {
+            g_reg[i][i] += ridge * g_reg[i][i].abs().max(1.0);
+        }
+        if let Ok(lower) = cholesky(&g_reg) {
+            return Ok((g_reg, lower));
+        }
+        ridge *= 10.0;
+    }
+
+    Err(MantraError::Numerical(
+        "failed to Cholesky factorize Riemannian metric tensor".into(),
+    ))
+}
+
+/// Isometric vector transport from $T_{x_k}\mathcal{M}$ to $T_{x_{k+1}}\mathcal{M}$:
+/// $\mathcal{T}(v) = L_{k+1}^{-T} L_k^T v$.
+pub(crate) fn transport_forward(
+    lower_k: &[Vec<f64>],
+    lower_next: &[Vec<f64>],
+    v: &[f64],
+) -> Result<Vec<f64>> {
+    let n = lower_k.len();
+    let mut u = vec![0.0; n];
+    for i in 0..n {
+        let mut sum = 0.0;
+        for j in i..n {
+            sum += lower_k[j][i] * v[j];
+        }
+        u[i] = sum;
+    }
+    solve_cholesky_transpose_back_substitution(lower_next, &u)
+}
+
+/// Inverse isometric vector transport from $T_{x_{k+1}}\mathcal{M}$ to $T_{x_k}\mathcal{M}$:
+/// $\mathcal{T}^{-1}(w) = L_k^{-T} L_{k+1}^T w$.
+pub(crate) fn transport_backward(
+    lower_k: &[Vec<f64>],
+    lower_next: &[Vec<f64>],
+    w: &[f64],
+) -> Result<Vec<f64>> {
+    let n = lower_next.len();
+    let mut u = vec![0.0; n];
+    for i in 0..n {
+        let mut sum = 0.0;
+        for j in i..n {
+            sum += lower_next[j][i] * w[j];
+        }
+        u[i] = sum;
+    }
+    solve_cholesky_transpose_back_substitution(lower_k, &u)
+}
+
+/// Transports operator $\mathcal{H}_k: T_{x_k}\mathcal{M} \to T_{x_k}\mathcal{M}$ to
+/// $\widetilde{\mathcal{H}}_k: T_{x_{k+1}}\mathcal{M} \to T_{x_{k+1}}\mathcal{M}$:
+/// $\widetilde{\mathcal{H}}_k(w) = \mathcal{T}(\mathcal{H}_k(\mathcal{T}^{-1}(w)))$.
+fn transport_operator(
+    h_k: &[Vec<f64>],
+    lower_k: &[Vec<f64>],
+    lower_next: &[Vec<f64>],
+) -> Result<Vec<Vec<f64>>> {
+    let n = h_k.len();
+    let mut h_tilde = vec![vec![0.0; n]; n];
+    let mut ej = vec![0.0; n];
+
+    for j in 0..n {
+        ej[j] = 1.0;
+        let back = transport_backward(lower_k, lower_next, &ej)?;
+        let h_back = matrix_vector_mul(h_k, &back);
+        let col_j = transport_forward(lower_k, lower_next, &h_back)?;
+        for i in 0..n {
+            h_tilde[i][j] = col_j[i];
+        }
+        ej[j] = 0.0;
+    }
+    Ok(h_tilde)
+}
+
+pub(crate) fn riemannian_inner_product(g: &[Vec<f64>], u: &[f64], v: &[f64]) -> f64 {
+    let n = u.len();
+    let mut sum = 0.0;
+    for i in 0..n {
+        let mut gv_i = 0.0;
+        for j in 0..n {
+            gv_i += g[i][j] * v[j];
+        }
+        sum += u[i] * gv_i;
+    }
+    sum
+}
+
+fn riemannian_norm(g: &[Vec<f64>], v: &[f64]) -> f64 {
+    riemannian_inner_product(g, v, v).abs().sqrt()
+}
+
+fn dot_product(a: &[f64], b: &[f64]) -> f64 {
+    a.iter().zip(b).map(|(x, y)| x * y).sum()
+}
+
+fn matrix_vector_mul(m: &[Vec<f64>], v: &[f64]) -> Vec<f64> {
+    let rows = m.len();
+    let cols = v.len();
+    let mut out = vec![0.0; rows];
+    for i in 0..rows {
+        let mut sum = 0.0;
+        for j in 0..cols {
+            sum += m[i][j] * v[j];
+        }
+        out[i] = sum;
+    }
+    out
+}
+
+fn identity_matrix(n: usize) -> Vec<Vec<f64>> {
+    let mut id = vec![vec![0.0; n]; n];
+    for i in 0..n {
+        id[i][i] = 1.0;
+    }
+    id
+}
+
+fn axpy_add(base: &[f64], direction: &[f64], alpha: f64) -> Vec<f64> {
+    base.iter()
+        .zip(direction)
+        .map(|(x, d)| x + alpha * d)
+        .collect()
+}
+
+/// Solves $A x = b$ for small square matrix $A$ via Gaussian elimination with partial pivoting.
+fn solve_general_system(a: &[Vec<f64>], b: &[f64]) -> Result<Vec<f64>> {
+    let n = a.len();
+    if b.len() != n {
+        return Err(MantraError::Validation("system dimension mismatch".into()));
+    }
+    let mut aug: Vec<Vec<f64>> = a
+        .iter()
+        .zip(b)
+        .map(|(row, &rhs)| {
+            let mut r = row.clone();
+            r.push(rhs);
+            r
+        })
+        .collect();
+
+    for col in 0..n {
+        let mut max_row = col;
+        let mut max_val = aug[col][col].abs();
+        for row in (col + 1)..n {
+            if aug[row][col].abs() > max_val {
+                max_val = aug[row][col].abs();
+                max_row = row;
+            }
+        }
+        if max_val < 1e-14 {
+            return Err(MantraError::Numerical("singular matrix in solve".into()));
+        }
+        aug.swap(col, max_row);
+
+        let pivot = aug[col][col];
+        for j in col..=n {
+            aug[col][j] /= pivot;
+        }
+
+        for row in 0..n {
+            if row != col {
+                let factor = aug[row][col];
+                for j in col..=n {
+                    let val = aug[col][j];
+                    aug[row][j] -= factor * val;
+                }
+            }
+        }
+    }
+
+    Ok((0..n).map(|i| aug[i][n]).collect())
+}

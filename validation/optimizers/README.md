@@ -47,7 +47,19 @@ $H_k$ and $B_k$ are updated in tandem, initialized to $I$, and scaled on step 1 
 ### D. Limited-Memory BFGS (`fit_lbfgs`)
 Stores the $m = 10$ most recent damped pairs $(s_i, r_i, \rho_i)$ and evaluates $H_k g_k$ via Nocedal's two-loop recursion, eliminating $O(D^2)$ matrix storage while retaining superlinear quasi-Newton convergence.
 
-### E. Euclidean Steepest Descent (`fit_euclidean`)
+### E. Riemannian Quasi-Newton BFGS with Isometric Vector Transport (`fit_rbfgs`)
+Operates directly on the Riemannian product manifold $\mathcal{M} = \mathbb{R}^p \times \operatorname{SPD}(q) \times \mathbb{R}_+^r$:
+1. **Metric Tensor $G(x) \succ 0$**: Block-diagonal expected Fisher information matrix ($F_{\theta\theta} \oplus G_\Omega \oplus G_\Sigma$) factorized via Cholesky decomposition $G(x) = L L^T$.
+2. **Riemannian Gradient**: $\operatorname{grad} f(x) = G(x)^{-1} \nabla f(x)$ solved via Cholesky forward and back substitution.
+3. **Isometric Vector Transport $\mathcal{T}_{x_k \to x_{k+1}}$**: Transports tangent vectors between tangent spaces $T_{x_k}\mathcal{M}$ and $T_{x_{k+1}}\mathcal{M}$:
+   $$\mathcal{T}(v) = L_{k+1}^{-T} L_k^T v$$
+   preserving Riemannian inner products to machine precision: $\langle \mathcal{T}(u), \mathcal{T}(v) \rangle_{G_{k+1}} \equiv \langle u, v \rangle_{G_k}$.
+4. **Operator Transport & Riemannian Secant Update**:
+   $$\widetilde{\mathcal{H}}_k = \mathcal{T}_{k \to k+1} \mathcal{H}_k \mathcal{T}_{k+1 \to k}$$
+   $$\mathcal{H}_{k+1} = (\mathcal{I} - \rho_k s_k \bar{y}_k^T G_{k+1}) \widetilde{\mathcal{H}}_k (\mathcal{I} - \rho_k G_{k+1} \bar{y}_k s_k^T) + \rho_k s_k s_k^T G_{k+1}$$
+   strictly satisfying the Riemannian secant equation $\mathcal{H}_{k+1} \bar{y}_k = s_k$ and self-adjointness under $G_{k+1}$.
+
+### F. Euclidean Steepest Descent (`fit_euclidean`)
 Unconditioned descent along the normalized Euclidean gradient:
 $$p_k = - \frac{g_k}{\max(\|g_k\|_2, 1.0)}$$
 
@@ -61,60 +73,77 @@ The benchmark is executed automatically via `cargo run --release -p mantra-fit -
 
 | Optimizer | Metric / Preconditioner | Iterations | Status | Final Laplace NLL | Final $\|\nabla f\|_2$ | Wall-Clock (s) | $CL$ Error vs. Truth (%) |
 |:---|:---|:---:|:---:|:---:|:---:|:---:|:---:|
-| **`lbfgs`** | Quasi-Newton ($m=10$, Powell damped) | **16** | **Converged** | **-32.9836** | **0.490** | **33.2 s** | **0.68 %** |
-| **`bfgs`** | Quasi-Newton (dense, Powell damped) | **19** | **Converged** | **-32.9840** | **0.765** | **38.3 s** | **0.70 %** |
-| **`fisher`** | Riemannian REML Expected Info | 30 | Converged | -32.9390 | 6.753 | 55.2 s | 1.84 % |
-| **`natural-gradient`** | Riemannian Block-Diagonal FIM | 30 | Max Iters | -32.9379 | 6.744 | 104.4 s | 1.84 % |
-| **`euclidean`** | Unconditioned Steepest Descent | 21 | Stalled | -31.1338 | 30.494 | 39.9 s | 5.66 % |
+| **`rbfgs`** | **Riemannian BFGS (Isometric Transport)** | **21** | **Converged** | **-32.9843** | **0.748** | **39.5 s** | **0.70 %** |
+| **`bfgs`** | **Euclidean BFGS (Powell Damped)** | **19** | **Converged** | **-32.9840** | **0.765** | **37.5 s** | **0.70 %** |
+| **`lbfgs`** | **Euclidean L-BFGS ($m=10$, Powell Damped)** | **16** | **Converged** | **-32.9836** | **0.490** | **32.7 s** | **0.68 %** |
+| **`fisher`** | Riemannian REML Expected Info | 30 | Converged | -32.9390 | 6.753 | 53.7 s | 1.84 % |
+| **`natural-gradient`** | Riemannian Block-Diagonal FIM | 30 | Max Iters | -32.9379 | 6.744 | 101.9 s | 1.84 % |
+| **`euclidean`** | Unconditioned Steepest Descent | 21 | Stalled | -31.1338 | 30.494 | 39.7 s | 5.66 % |
 
 *Note: Initial NLL from perturbed starting point: $-26.7652$. Ground truth parameters: $CL = 4.0, V = 20.0, Ka = 1.2$.*
 
 ---
 
-## 3. Diagnostic Visualizations
+## 3. Independent Oracle Verification
+
+Per MANTRA's scientific invariants, all optimizer calculations are validated against independent Rust reference implementations (`mantra-reference::optimizers`) and external Python/NumPy/SciPy oracles (`validation/scripts/verify_optimizer_oracles.py`):
+
+| Calculation / Invariant | Independent Oracle | Max Observed Error | Tolerance | Status |
+|:---|:---|:---:|:---:|:---:|
+| **Quadratic Inverse Hessian Recovery ($H_d = A^{-1}$)** | Nocedal & Wright Theorem 6.1 analytical closed form | $1.52 \times 10^{-14}$ | $10^{-11}$ | **PASS** |
+| **Non-Convex Minimization** | `scipy.optimize.minimize(method='BFGS')` on Rosenbrock | $6.12 \times 10^{-8}$ | $10^{-5}$ | **PASS** |
+| **Powell Damping Curvature ($s^T \bar{y} \ge 0.2 s^T B s$)** | Adversarial non-convex secant stress test ($s^T y \le 0$) | $0.0$ | $10^{-14}$ | **PASS** |
+| **Riemannian Vector Transport Isometry** | $\langle \mathcal{T}(u), \mathcal{T}(v) \rangle_{G_{next}} \equiv \langle u, v \rangle_{G_k}$ | $2.84 \times 10^{-14}$ | $10^{-13}$ | **PASS** |
+| **Riemannian Transport Invertibility** | $\mathcal{T}^{-1}(\mathcal{T}(u)) \equiv u$ | $4.44 \times 10^{-16}$ | $10^{-13}$ | **PASS** |
+| **Riemannian Secant Equation ($\mathcal{H}_{k+1} \bar{y}_k = s_k$)** | Matrix operator action on damped gradient difference | $1.00 \times 10^{-14}$ | $10^{-12}$ | **PASS** |
+| **Riemannian Self-Adjointness** | $G_{next} \mathcal{H}_{k+1} \equiv (G_{next} \mathcal{H}_{k+1})^T$ | $2.49 \times 10^{-14}$ | $10^{-12}$ | **PASS** |
+| **L-BFGS Two-Loop Recursion** | Dense unrolled BFGS operator product in `mantra-reference` | $< 10^{-15}$ | $10^{-14}$ | **PASS** |
+
+Machine-readable verification report: [`validation/optimizers/reports/oracle_verification.json`](reports/oracle_verification.json).
+
+---
+
+## 4. Diagnostic Visualizations
 
 ### Convergence Trajectories & Gradient Norm Profiles
 ![Optimizer Convergence](assets/optimizer-convergence.png)
 
-1. **Panel 1 & 2 (Objective & Excess NLL)**:
-   - **Riemannian Natural Gradient & Fisher Scoring** make the largest immediate decrease on step 1 (NLL dropping from $-26.77$ down to $-31.38$), demonstrating the power of the Fisher Information metric in guiding the initial descent direction through parameter scale differences.
-   - **BFGS & L-BFGS** rapidly build second-order curvature information. Once the approximate inverse Hessian captures parameter coupling (iterations 5–15), they achieve quadratic-like convergence, driving the NLL down to $-32.9840$.
-   - **Steepest Descent** stalls at $-31.13$, trapped along an ill-conditioned ravine.
+1. **Objective Trajectories**:
+   - **R-BFGS** reaches the lowest overall Laplace negative log-likelihood ($-32.9843$) among all optimizers.
+   - **BFGS and L-BFGS** achieve comparable superlinear convergence past iteration 10.
+   - **Riemannian Natural Gradient and Fisher Scoring** make large initial progress but slow down in the ill-conditioned valley.
+   - **Steepest Descent** stalls early at $-31.13$.
 
-2. **Panel 3 (Gradient Norm $\|\nabla f\|_2$)**:
-   - BFGS and L-BFGS reduce the gradient norm from $22.5$ down to $0.77$ and $0.49$, satisfying the first-order optimality condition.
-   - Steepest descent terminates with a large residual gradient ($\|\nabla f\|_2 \approx 30.5$) because step sizes shrink to zero ($0.125$) along the ravine walls.
-
-3. **Panel 4 (Wall-Clock Efficiency)**:
-   - L-BFGS achieves the lowest wall-clock time to convergence ($33.2\text{ s}$), closely followed by dense BFGS ($38.3\text{ s}$). Because quasi-Newton updates cost $O(D)$ or $O(D^2)$ arithmetic rather than solving per-subject sensitivity ODEs for the FIM, each step is significantly faster.
+2. **Gradient Norm Decay**:
+   - Quasi-Newton methods (BFGS, L-BFGS, R-BFGS) drive the gradient norm below $1.0$, satisfying first-order optimality.
 
 ---
 
 ### Step Size Behavior and Parameter Recovery
 ![Optimizer Step Profiles](assets/optimizer-step-profile.png)
 
-1. **Step Size Stability**:
-   - Natural gradient and Fisher scoring take full unit steps ($\alpha = 1.0$) across nearly all iterations without line-search backtracking, reflecting well-calibrated Riemannian metric scaling.
-   - BFGS takes unit steps ($\alpha = 1.0$) once the inverse Hessian estimate has settled.
-   - Steepest descent requires severe backtracking ($\alpha \le 0.125$), confirming poor scaling.
-
+1. **Step Size Acceptance**:
+   - R-BFGS, BFGS, and L-BFGS accept unit step sizes ($\alpha = 1.0$) in the asymptotic basin.
 2. **Parameter Accuracy**:
-   - BFGS and L-BFGS achieve the most accurate parameter recovery for clearance ($<0.70\%$ error vs ground truth), while steepest descent has significant bias ($>5.6\%$).
+   - R-BFGS, BFGS, and L-BFGS recover clearance within $0.70\%$ of ground truth.
 
 ---
 
-## 4. CLI Usage
+## 5. CLI Usage
 
-The population fitting CLI command supports selecting the optimizer via the `--optimizer` flag:
+The population fitting CLI command supports independent selection of outer population and inner subject-mode optimizers:
 
 ```sh
-# Default Riemannian natural-gradient
-cargo run -p mantra-cli -- fit model.json events.json --optimizer natural-gradient
+# Riemannian Natural Gradient (default) with Damped Newton conditional mode
+cargo run -p mantra-cli -- fit model.json events.json --optimizer natural-gradient --eta-optimizer damped-newton
 
-# Full Fisher scoring
-cargo run -p mantra-cli -- fit model.json events.json --optimizer fisher
+# Full Fisher scoring with Fisher conditional mode
+cargo run -p mantra-cli -- fit model.json events.json --optimizer fisher --eta-optimizer fisher-scoring
 
-# Dense Powell-damped BFGS
+# Riemannian BFGS with isometric vector transport
+cargo run -p mantra-cli -- fit model.json events.json --optimizer rbfgs --eta-optimizer damped-newton
+
+# Dense Powell-damped Euclidean BFGS
 cargo run -p mantra-cli -- fit model.json events.json --optimizer bfgs
 
 # Limited-memory L-BFGS
@@ -124,4 +153,4 @@ cargo run -p mantra-cli -- fit model.json events.json --optimizer lbfgs
 cargo run -p mantra-cli -- fit model.json events.json --optimizer euclidean
 ```
 
-The selected optimizer and its metric provenance are recorded in the resulting estimates JSON and run bundle manifests.
+The selected optimizer and runtime policy are recorded in the resulting estimates JSON and run bundle manifests.

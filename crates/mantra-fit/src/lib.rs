@@ -3,9 +3,11 @@
 //! iteration with a block-diagonal metric.
 
 mod bfgs;
+mod rbfgs;
 mod simulate_uncertainty;
 
 pub use bfgs::{fit_bfgs, fit_lbfgs};
+pub use rbfgs::fit_rbfgs;
 pub use simulate_uncertainty::{
     simulate_population_with_parameter_uncertainty, ParameterUncertaintyProvenance,
     ParameterUncertaintySimulationConfig, ParameterUncertaintySimulationReport,
@@ -60,6 +62,7 @@ pub enum OptimizerKind {
     Euclidean,
     Bfgs,
     Lbfgs,
+    Rbfgs,
 }
 
 impl std::str::FromStr for OptimizerKind {
@@ -72,8 +75,9 @@ impl std::str::FromStr for OptimizerKind {
             "euclidean" => Ok(Self::Euclidean),
             "bfgs" => Ok(Self::Bfgs),
             "lbfgs" | "l-bfgs" => Ok(Self::Lbfgs),
+            "rbfgs" | "riemannian-bfgs" | "riemannian_bfgs" => Ok(Self::Rbfgs),
             _ => Err(MantraError::Validation(format!(
-                "unknown optimizer '{s}'; expected one of 'natural-gradient', 'fisher', 'euclidean', 'bfgs', 'lbfgs'"
+                "unknown optimizer '{s}'; expected one of 'natural-gradient', 'fisher', 'euclidean', 'bfgs', 'lbfgs', 'rbfgs'"
             ))),
         }
     }
@@ -93,6 +97,7 @@ pub fn fit_with_optimizer(
         OptimizerKind::Euclidean => fit_euclidean(initial, population, policy, config),
         OptimizerKind::Bfgs => fit_bfgs(initial, population, policy, config),
         OptimizerKind::Lbfgs => fit_lbfgs(initial, population, policy, config),
+        OptimizerKind::Rbfgs => fit_rbfgs(initial, population, policy, config),
     }
 }
 
@@ -1684,6 +1689,34 @@ mod tests {
     }
 
     #[test]
+    fn fit_rbfgs_makes_consistent_progress_on_population_model() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy::default();
+        let config = FitConfig {
+            max_iterations: 5,
+            ..FitConfig::default()
+        };
+
+        let initial_objective = objective(&initial, &population, &policy).unwrap();
+        let result = fit_rbfgs(&initial, &population, &policy, &config).unwrap();
+
+        assert!(result.objective.is_finite());
+        assert!(
+            result.objective < initial_objective,
+            "R-BFGS objective {} did not improve over initial {}",
+            result.objective,
+            initial_objective
+        );
+        assert!(!result.iterations.is_empty());
+        for iter in &result.iterations {
+            assert!(iter.objective.is_finite());
+            assert!(iter.gradient_norm.is_finite());
+        }
+        assert_eq!(result.optimizer, "damped_rbfgs_product_manifold");
+    }
+
+    #[test]
     fn fit_with_optimizer_dispatches_all_variants() {
         let population = truth_population();
         let initial = perturbed_initial_model();
@@ -1699,6 +1732,7 @@ mod tests {
             OptimizerKind::Euclidean,
             OptimizerKind::Bfgs,
             OptimizerKind::Lbfgs,
+            OptimizerKind::Rbfgs,
         ] {
             let res = fit_with_optimizer(optimizer, &initial, &population, &policy, &config);
             assert!(
@@ -1706,6 +1740,96 @@ mod tests {
                 "optimizer {:?} failed to dispatch: {:?}",
                 optimizer,
                 res.err()
+            );
+        }
+    }
+
+    #[test]
+    fn lbfgs_two_loop_matches_unrolled_dense_bfgs_oracle() {
+        use crate::bfgs::compute_lbfgs_direction;
+        use mantra_reference::optimizers::reference_dense_bfgs_unroll;
+
+        let s1 = vec![0.5, -0.2, 0.1];
+        let y1 = vec![0.8, -0.1, 0.3];
+        let rho1 = 1.0 / s1.iter().zip(&y1).map(|(a, b)| a * b).sum::<f64>();
+
+        let s2 = vec![0.1, 0.4, -0.2];
+        let y2 = vec![0.2, 0.9, -0.1];
+        let rho2 = 1.0 / s2.iter().zip(&y2).map(|(a, b)| a * b).sum::<f64>();
+
+        let history = vec![
+            (s1.clone(), y1.clone(), rho1),
+            (s2.clone(), y2.clone(), rho2),
+        ];
+
+        let g = vec![1.5, -2.0, 0.7];
+
+        let dir = compute_lbfgs_direction(&g, &history);
+
+        let gamma = s2.iter().zip(&y2).map(|(a, b)| a * b).sum::<f64>()
+            / y2.iter().map(|v| v * v).sum::<f64>();
+        let dense_h = reference_dense_bfgs_unroll(&[s1, s2], &[y1, y2], gamma);
+
+        for i in 0..3 {
+            let expected_step = -(0..3).map(|j| dense_h[i][j] * g[j]).sum::<f64>();
+            assert!(
+                (dir[i] - expected_step).abs() < 1e-14,
+                "L-BFGS step at {i} was {}, expected {expected_step}",
+                dir[i]
+            );
+        }
+    }
+
+    #[test]
+    fn riemannian_bfgs_transport_matches_reference_isometry_oracle() {
+        use crate::rbfgs::{riemannian_inner_product, transport_backward, transport_forward};
+        use mantra_reference::optimizers::verify_riemannian_isometry;
+
+        let lower_k = vec![
+            vec![1.5, 0.0, 0.0],
+            vec![0.3, 2.0, 0.0],
+            vec![-0.2, 0.4, 1.2],
+        ];
+        let lower_next = vec![
+            vec![1.1, 0.0, 0.0],
+            vec![-0.5, 1.7, 0.0],
+            vec![0.6, -0.1, 1.9],
+        ];
+
+        let mut g_k = vec![vec![0.0; 3]; 3];
+        let mut g_next = vec![vec![0.0; 3]; 3];
+        for i in 0..3 {
+            for j in 0..3 {
+                g_k[i][j] = (0..3).map(|k| lower_k[i][k] * lower_k[j][k]).sum();
+                g_next[i][j] = (0..3).map(|k| lower_next[i][k] * lower_next[j][k]).sum();
+            }
+        }
+
+        let u = vec![1.2, -0.7, 0.4];
+        let v = vec![-0.3, 0.9, -1.1];
+
+        let tu = transport_forward(&lower_k, &lower_next, &u).unwrap();
+        let tv = transport_forward(&lower_k, &lower_next, &v).unwrap();
+
+        let inner_k = riemannian_inner_product(&g_k, &u, &v);
+        let inner_next = riemannian_inner_product(&g_next, &tu, &tv);
+
+        let isometry_diff = (inner_next - inner_k).abs();
+        assert!(
+            isometry_diff < 1e-14,
+            "production isometric transport error {isometry_diff} exceeded 1e-14"
+        );
+
+        let oracle_diff = verify_riemannian_isometry(&lower_k, &lower_next, &u, &v);
+        assert!((isometry_diff - oracle_diff).abs() < 1e-15);
+
+        let u_back = transport_backward(&lower_k, &lower_next, &tu).unwrap();
+        for i in 0..3 {
+            assert!(
+                (u_back[i] - u[i]).abs() < 1e-14,
+                "transport invertibility failed at {i}: got {}, expected {}",
+                u_back[i],
+                u[i]
             );
         }
     }

@@ -102,8 +102,10 @@ enum Command {
         events: PathBuf,
         #[arg(long, default_value_t = 30)]
         max_iterations: usize,
-        #[arg(long, default_value = "natural-gradient", value_parser = ["natural-gradient", "fisher", "euclidean", "bfgs", "lbfgs"])]
+        #[arg(long, default_value = "natural-gradient", value_parser = ["natural-gradient", "fisher", "euclidean", "bfgs", "lbfgs", "rbfgs"])]
         optimizer: String,
+        #[arg(long, default_value = "damped-newton", value_parser = ["damped-newton", "fisher-scoring"])]
+        eta_optimizer: String,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -608,6 +610,7 @@ fn main() -> Result<()> {
             events,
             max_iterations,
             optimizer,
+            eta_optimizer,
             output,
             bundle,
             overwrite,
@@ -619,22 +622,24 @@ fn main() -> Result<()> {
                 ..fit::FitConfig::default()
             };
             let opt_kind: fit::OptimizerKind = optimizer.parse().map_err(anyhow::Error::msg)?;
-            let result = fit::fit_with_optimizer(
-                opt_kind,
-                &plan,
-                &population,
-                &model::RuntimePolicy::default(),
-                &config,
-            )
-            .map_err(anyhow::Error::msg)?;
+            let eta_mode = match eta_optimizer.as_str() {
+                "fisher-scoring" => model::EtaOptimizerMode::FisherScoring,
+                _ => model::EtaOptimizerMode::DampedNewton,
+            };
+            let policy = model::RuntimePolicy {
+                eta_optimizer: eta_mode,
+                ..model::RuntimePolicy::default()
+            };
+            let result = fit::fit_with_optimizer(opt_kind, &plan, &population, &policy, &config)
+                .map_err(anyhow::Error::msg)?;
 
             if let Some(ref bundle_dir) = bundle {
                 let model_bytes = fs::read(&source)
                     .with_context(|| format!("read model package from {}", source.display()))?;
                 let events_bytes = fs::read(&events)
                     .with_context(|| format!("read events from {}", events.display()))?;
-                let policy_bytes = serde_json::to_vec_pretty(&model::RuntimePolicy::default())
-                    .context("serialize default runtime policy")?;
+                let policy_bytes =
+                    serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
                 let estimates_bytes =
                     serde_json::to_vec_pretty(&result).context("serialize estimates")?;
                 let config_bytes =

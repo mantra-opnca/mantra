@@ -3,6 +3,7 @@
 pub mod diagnostics;
 pub mod nonlinear_ode;
 pub mod ode;
+pub mod optimizers;
 pub mod parameter_domains;
 pub mod zero_order_elimination;
 

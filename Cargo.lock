@@ -1166,6 +1166,7 @@ dependencies = [
  "mantra-information",
  "mantra-manifolds",
  "mantra-model",
+ "mantra-reference",
  "mantra-types",
  "schemars",
  "serde",

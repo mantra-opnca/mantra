@@ -40,6 +40,7 @@ validation:
     cargo run -q --release -p mantra-engine --example parameter_domain_step_size_grid
     python3 validation/scripts/plot_parameter_domain_diagnostics.py .
     cargo run -q --release -p mantra-fit --example optimizer_ablation_benchmark
+    python3 validation/scripts/verify_optimizer_oracles.py .
     python3 validation/scripts/plot_optimizer_diagnostics.py .
     cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.json --output validation/geometry/reports/oral_geometry_report.json
     cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.conditional-gauss-newton.json --output validation/geometry/reports/oral_geometry_report.conditional_gauss_newton.json

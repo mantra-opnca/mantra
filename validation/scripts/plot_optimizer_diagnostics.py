@@ -33,6 +33,7 @@ TEAL = "#2dd4bf"
 ORANGE = "#fb923c"
 PURPLE = "#a78bfa"
 CYAN = "#38bdf8"
+PINK = "#ec4899"
 RED = "#f87171"
 TEXT_LIGHT = "#f8fafc"
 TEXT_MUTED = "#94a3b8"
@@ -43,6 +44,7 @@ COLOR_MAP = {
     "fisher": PURPLE,
     "bfgs": CYAN,
     "lbfgs": ORANGE,
+    "rbfgs": PINK,
     "euclidean": RED,
 }
 
@@ -51,6 +53,7 @@ LABEL_MAP = {
     "fisher": "Fisher Scoring (REML)",
     "bfgs": "BFGS (Quasi-Newton, Powell)",
     "lbfgs": "L-BFGS (m=10, Powell)",
+    "rbfgs": "Riemannian BFGS (Isometric Transport)",
     "euclidean": "Steepest Descent (Euclidean)",
 }
 
@@ -59,6 +62,7 @@ LINESTYLE_MAP = {
     "fisher": "-",
     "bfgs": "-",
     "lbfgs": "--",
+    "rbfgs": "-.",
     "euclidean": ":",
 }
 
