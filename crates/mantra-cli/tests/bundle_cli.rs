@@ -202,3 +202,38 @@ fn fit_cli_with_optimizer_rbfgs_and_eta_optimizer_fisher_scoring_writes_bundle()
 
     let _ = fs::remove_dir_all(&bundle_dir);
 }
+
+#[test]
+fn fit_cli_writes_atomic_run_bundle_with_rtr_optimizer() {
+    let bundle_dir = temporary_bundle_dir("fit-rtr-test");
+    let _ = fs::remove_dir_all(&bundle_dir);
+
+    let status = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args([
+            "fit",
+            "validation/basic/fixtures/simple_initial.model.json",
+            "validation/basic/fixtures/simple_population.events.json",
+            "--max-iterations",
+            "2",
+            "--optimizer",
+            "riemannian-trust-region",
+            "--bundle",
+        ])
+        .arg(&bundle_dir)
+        .status()
+        .unwrap();
+    assert!(status.success());
+
+    assert!(bundle_dir.join("manifest.json").exists());
+    assert!(bundle_dir.join("estimates.json").exists());
+
+    let estimates: Value =
+        serde_json::from_slice(&fs::read(bundle_dir.join("estimates.json")).unwrap()).unwrap();
+    assert_eq!(
+        estimates["optimizer"],
+        "riemannian_trust_region_product_manifold"
+    );
+
+    let _ = fs::remove_dir_all(&bundle_dir);
+}

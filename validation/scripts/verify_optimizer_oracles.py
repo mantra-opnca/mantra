@@ -222,6 +222,69 @@ results.append({
     "passed": bool(max_secant_err < 1e-12 and self_adjoint_err < 1e-12),
 })
 
+# --- 6. Steihaug-Toint Truncated CG on Riemannian Trust Region Subproblem ---
+np.random.seed(99)
+d_tr = 4
+# Indefinite matrix A with negative eigenvalues
+Q, _ = np.linalg.qr(np.random.randn(d_tr, d_tr))
+eigvals = np.array([-2.5, -0.8, 1.2, 3.5])
+A_indef = Q @ np.diag(eigvals) @ Q.T
+
+# SPD metric matrix G_tr
+M_tr = np.random.randn(d_tr, d_tr)
+G_tr = M_tr.T @ M_tr + 1.5 * np.eye(d_tr)
+inv_G_tr = np.linalg.inv(G_tr)
+
+g_tr = np.random.randn(d_tr)
+delta_tr = 1.2
+
+# Steihaug-Toint tCG
+eta_tr = np.zeros(d_tr)
+r_tr = inv_G_tr @ g_tr
+p_tr = -r_tr.copy()
+hit_boundary_tr = False
+
+for _ in range(d_tr):
+    kappa_tr = float(p_tr @ A_indef @ p_tr)
+    p_dot_p = float(p_tr @ G_tr @ p_tr)
+    eta_dot_p = float(eta_tr @ G_tr @ p_tr)
+    eta_dot_eta = float(eta_tr @ G_tr @ eta_tr)
+    c_tr = eta_dot_eta - delta_tr**2
+    disc_tr = max(0.0, eta_dot_p**2 - p_dot_p * c_tr)
+    tau_tr = (-eta_dot_p + np.sqrt(disc_tr)) / p_dot_p
+
+    if kappa_tr <= 0.0:
+        eta_tr = eta_tr + tau_tr * p_tr
+        hit_boundary_tr = True
+        break
+
+    alpha_tr = float(r_tr @ G_tr @ r_tr) / kappa_tr
+    next_eta = eta_tr + alpha_tr * p_tr
+    if next_eta @ G_tr @ next_eta >= delta_tr**2:
+        eta_tr = eta_tr + tau_tr * p_tr
+        hit_boundary_tr = True
+        break
+
+    eta_tr = next_eta
+    r_next = r_tr + alpha_tr * (inv_G_tr @ (A_indef @ p_tr))
+    beta_tr = float(r_next @ G_tr @ r_next) / float(r_tr @ G_tr @ r_tr)
+    p_tr = -r_next + beta_tr * p_tr
+    r_tr = r_next
+
+final_norm_g = float(np.sqrt(eta_tr @ G_tr @ eta_tr))
+boundary_err = abs(final_norm_g - delta_tr)
+pred_red = float(-g_tr @ eta_tr - 0.5 * eta_tr @ A_indef @ eta_tr)
+
+results.append({
+    "test": "steihaug_toint_tcg_riemannian_trust_region_boundary",
+    "description": "Steihaug-Toint tCG on indefinite quadratic hits exact trust-region boundary ||eta||_G == Delta and yields positive reduction",
+    "hit_boundary": hit_boundary_tr,
+    "boundary_error": boundary_err,
+    "predicted_reduction": pred_red,
+    "tolerance": 1e-12,
+    "passed": bool(hit_boundary_tr and boundary_err < 1e-12 and pred_red > 0.0),
+})
+
 # Save output report
 all_passed = all(r["passed"] for r in results)
 report = {
@@ -233,3 +296,4 @@ OUTPUT_PATH.write_text(json.dumps(report, indent=2))
 print(f"NumPy/SciPy Optimizer Oracle Verification: {'ALL PASSED' if all_passed else 'FAILED'}")
 for r in results:
     print(f"  - {r['test']}: {'PASS' if r['passed'] else 'FAIL'}")
+

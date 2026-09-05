@@ -1,6 +1,6 @@
 # Population Optimizer Ablation and Benchmark Layer
 
-This layer documents the mathematical formulation, implementation, and empirical comparison of population parameter optimizers in `mantra-fit`, fulfilling **G1 Release Criteria (§6.3 criterion 7)** and resolving **[Issue #40](https://github.com/jprybylski/mantra/issues/40)**:
+This layer documents the mathematical formulation, implementation, and empirical comparison of population parameter optimizers in `mantra-fit`, fulfilling **G1 Release Criteria (§6.3 criterion 7)** and resolving **[Issue #40](https://github.com/jprybylski/mantra/issues/40)** and **[Issue #41](https://github.com/jprybylski/mantra/issues/41)**:
 > *"Euclidean, Fisher-scoring, natural-gradient, and Riemannian trust-region comparator implementations so Riemannian benefit (or lack of it) can be quantified rather than assumed."*
 
 ---
@@ -59,7 +59,17 @@ Operates directly on the Riemannian product manifold $\mathcal{M} = \mathbb{R}^p
    $$\mathcal{H}_{k+1} = (\mathcal{I} - \rho_k s_k \bar{y}_k^T G_{k+1}) \widetilde{\mathcal{H}}_k (\mathcal{I} - \rho_k G_{k+1} \bar{y}_k s_k^T) + \rho_k s_k s_k^T G_{k+1}$$
    strictly satisfying the Riemannian secant equation $\mathcal{H}_{k+1} \bar{y}_k = s_k$ and self-adjointness under $G_{k+1}$.
 
-### F. Euclidean Steepest Descent (`fit_euclidean`)
+### F. Riemannian Trust-Region (`fit_rtr` / `riemannian-trust-region`)
+Operates on the product manifold $\mathcal{M} = \mathbb{R}^p \times \operatorname{SPD}(q) \times \mathbb{R}_+^r$ equipped with the Fisher information metric $G(x) \succ 0$:
+1. **Model Subproblem**:
+   $$\min_{\eta \in T_{x_k}\mathcal{M}, \|\eta\|_{G(x_k)} \le \Delta_k} m_k(\eta) = f(x_k) + \langle \operatorname{grad} f(x_k), \eta \rangle_{G(x_k)} + \frac{1}{2} \langle \mathcal{H}_k[\eta], \eta \rangle_{G(x_k)}$$
+   where the Riemannian Hessian operator $\mathcal{H}_k[\eta] = G(x_k)^{-1} H_{\text{euc}}(x_k) \eta$ uses the exact implicit-function-theorem population Hessian $H_{\text{euc}} = \nabla^2 f(x_k)$.
+2. **Steihaug-Toint Truncated CG**:
+   Iterates in the tangent space endowed with $\langle \cdot, \cdot \rangle_{G(x_k)}$. If negative curvature ($\kappa_j = p_j^T H_{\text{euc}} p_j \le 0$) or boundary violation is detected, solves for the exact positive root $\tau > 0$ such that $\|\eta_j + \tau p_j\|_{G(x_k)} \equiv \Delta_k$ and terminates with guaranteed Cauchy decrease.
+3. **Adaptive Radius Update**:
+   Evaluates $\rho_k = \frac{f(x_k) - f(R_{x_k}(\eta_k))}{m_k(0) - m_k(\eta_k)}$ along retraction $R_{x_k}(\eta) = x_k + \eta$, contracting radius ($\times 0.25$) on poor agreement ($\rho < 0.25$) and expanding ($\times 2.0$) on strong agreement ($\rho > 0.75$) near the boundary.
+
+### G. Euclidean Steepest Descent (`fit_euclidean`)
 Unconditioned descent along the normalized Euclidean gradient:
 $$p_k = - \frac{g_k}{\max(\|g_k\|_2, 1.0)}$$
 
@@ -73,12 +83,13 @@ The benchmark is executed automatically via `cargo run --release -p mantra-fit -
 
 | Optimizer | Metric / Preconditioner | Iterations | Status | Final Laplace NLL | Final $\|\nabla f\|_2$ | Wall-Clock (s) | $CL$ Error vs. Truth (%) |
 |:---|:---|:---:|:---:|:---:|:---:|:---:|:---:|
-| **`rbfgs`** | **Riemannian BFGS (Isometric Transport)** | **21** | **Converged** | **-32.9843** | **0.748** | **39.5 s** | **0.70 %** |
-| **`bfgs`** | **Euclidean BFGS (Powell Damped)** | **19** | **Converged** | **-32.9840** | **0.765** | **37.5 s** | **0.70 %** |
-| **`lbfgs`** | **Euclidean L-BFGS ($m=10$, Powell Damped)** | **16** | **Converged** | **-32.9836** | **0.490** | **32.7 s** | **0.68 %** |
-| **`fisher`** | Riemannian REML Expected Info | 30 | Converged | -32.9390 | 6.753 | 53.7 s | 1.84 % |
-| **`natural-gradient`** | Riemannian Block-Diagonal FIM | 30 | Max Iters | -32.9379 | 6.744 | 101.9 s | 1.84 % |
-| **`euclidean`** | Unconditioned Steepest Descent | 21 | Stalled | -31.1338 | 30.494 | 39.7 s | 5.66 % |
+| **`rtr`** | **Riemannian Trust-Region (Steihaug-Toint tCG)** | **7** | **Converged** | **-32.9843** | **$3.18 \times 10^{-8}$** | **18.3 s** | **0.67 %** |
+| **`lbfgs`** | **Euclidean L-BFGS ($m=10$, Powell Damped)** | **16** | **Converged** | **-32.9836** | **0.490** | **33.1 s** | **0.68 %** |
+| **`bfgs`** | **Euclidean BFGS (Powell Damped)** | **19** | **Converged** | **-32.9840** | **0.765** | **38.4 s** | **0.70 %** |
+| **`rbfgs`** | **Riemannian BFGS (Isometric Transport)** | **21** | **Converged** | **-32.9843** | **0.748** | **40.1 s** | **0.70 %** |
+| **`fisher`** | Riemannian REML Expected Info | 30 | Converged | -32.9390 | 6.753 | 55.3 s | 1.84 % |
+| **`natural-gradient`** | Riemannian Block-Diagonal FIM | 30 | Max Iters | -32.9379 | 6.744 | 106.5 s | 1.84 % |
+| **`euclidean`** | Unconditioned Steepest Descent | 21 | Stalled | -31.1338 | 30.494 | 40.0 s | 5.66 % |
 
 *Note: Initial NLL from perturbed starting point: $-26.7652$. Ground truth parameters: $CL = 4.0, V = 20.0, Ka = 1.2$.*
 
@@ -97,6 +108,7 @@ Per MANTRA's scientific invariants, all optimizer calculations are validated aga
 | **Riemannian Transport Invertibility** | $\mathcal{T}^{-1}(\mathcal{T}(u)) \equiv u$ | $4.44 \times 10^{-16}$ | $10^{-13}$ | **PASS** |
 | **Riemannian Secant Equation ($\mathcal{H}_{k+1} \bar{y}_k = s_k$)** | Matrix operator action on damped gradient difference | $1.00 \times 10^{-14}$ | $10^{-12}$ | **PASS** |
 | **Riemannian Self-Adjointness** | $G_{next} \mathcal{H}_{k+1} \equiv (G_{next} \mathcal{H}_{k+1})^T$ | $2.49 \times 10^{-14}$ | $10^{-12}$ | **PASS** |
+| **Steihaug-Toint tCG Boundary Constraint** | Truncated CG on indefinite quadratic under Riemannian metric $G$ | $0.0$ | $10^{-12}$ | **PASS** |
 | **L-BFGS Two-Loop Recursion** | Dense unrolled BFGS operator product in `mantra-reference` | $< 10^{-15}$ | $10^{-14}$ | **PASS** |
 
 Machine-readable verification report: [`validation/optimizers/reports/oracle_verification.json`](reports/oracle_verification.json).
@@ -109,13 +121,14 @@ Machine-readable verification report: [`validation/optimizers/reports/oracle_ver
 ![Optimizer Convergence](assets/optimizer-convergence.png)
 
 1. **Objective Trajectories**:
-   - **R-BFGS** reaches the lowest overall Laplace negative log-likelihood ($-32.9843$) among all optimizers.
-   - **BFGS and L-BFGS** achieve comparable superlinear convergence past iteration 10.
+   - **RTR** converges to the lowest overall Laplace negative log-likelihood ($-32.9843$) in just **7 iterations** and **18.3 s**, outperforming all quasi-Newton and first-order methods by a factor of 2x to 6x.
+   - **R-BFGS, BFGS, and L-BFGS** achieve superlinear convergence past iteration 10.
    - **Riemannian Natural Gradient and Fisher Scoring** make large initial progress but slow down in the ill-conditioned valley.
    - **Steepest Descent** stalls early at $-31.13$.
 
 2. **Gradient Norm Decay**:
-   - Quasi-Newton methods (BFGS, L-BFGS, R-BFGS) drive the gradient norm below $1.0$, satisfying first-order optimality.
+   - RTR drives the gradient norm to **$3.18 \times 10^{-8}$**, satisfying strict first-order and second-order optimality.
+   - Quasi-Newton methods (BFGS, L-BFGS, R-BFGS) drive the gradient norm below $1.0$.
 
 ---
 
@@ -123,9 +136,10 @@ Machine-readable verification report: [`validation/optimizers/reports/oracle_ver
 ![Optimizer Step Profiles](assets/optimizer-step-profile.png)
 
 1. **Step Size Acceptance**:
+   - RTR expands its trust-region radius rapidly as quadratic model agreement $\rho \approx 1.0$, taking large global steps and achieving asymptotic quadratic convergence.
    - R-BFGS, BFGS, and L-BFGS accept unit step sizes ($\alpha = 1.0$) in the asymptotic basin.
 2. **Parameter Accuracy**:
-   - R-BFGS, BFGS, and L-BFGS recover clearance within $0.70\%$ of ground truth.
+   - RTR, R-BFGS, BFGS, and L-BFGS recover clearance within $0.67\% - 0.70\%$ of ground truth.
 
 ---
 
@@ -134,14 +148,20 @@ Machine-readable verification report: [`validation/optimizers/reports/oracle_ver
 The population fitting CLI command supports independent selection of outer population and inner subject-mode optimizers:
 
 ```sh
+# Riemannian Trust-Region (Steihaug-Toint tCG)
+cargo run -p mantra-cli -- fit model.json events.json --optimizer riemannian-trust-region
+
+# Or using shorthand alias
+cargo run -p mantra-cli -- fit model.json events.json --optimizer rtr
+
+# Riemannian BFGS with isometric vector transport
+cargo run -p mantra-cli -- fit model.json events.json --optimizer rbfgs --eta-optimizer damped-newton
+
 # Riemannian Natural Gradient (default) with Damped Newton conditional mode
 cargo run -p mantra-cli -- fit model.json events.json --optimizer natural-gradient --eta-optimizer damped-newton
 
 # Full Fisher scoring with Fisher conditional mode
 cargo run -p mantra-cli -- fit model.json events.json --optimizer fisher --eta-optimizer fisher-scoring
-
-# Riemannian BFGS with isometric vector transport
-cargo run -p mantra-cli -- fit model.json events.json --optimizer rbfgs --eta-optimizer damped-newton
 
 # Dense Powell-damped Euclidean BFGS
 cargo run -p mantra-cli -- fit model.json events.json --optimizer bfgs
@@ -154,3 +174,4 @@ cargo run -p mantra-cli -- fit model.json events.json --optimizer euclidean
 ```
 
 The selected optimizer and runtime policy are recorded in the resulting estimates JSON and run bundle manifests.
+

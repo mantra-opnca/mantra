@@ -275,7 +275,7 @@ pub fn fit_rbfgs(
 }
 
 /// Assembles the product manifold metric tensor $G(x) \succ 0$ and its Cholesky factor $L$ ($G = L L^T$).
-fn assemble_metric(
+pub(crate) fn assemble_metric(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,

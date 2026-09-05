@@ -37,6 +37,7 @@ PINK = "#ec4899"
 RED = "#f87171"
 TEXT_LIGHT = "#f8fafc"
 TEXT_MUTED = "#94a3b8"
+GREEN = "#4ade80"
 GRID_COLOR = "#1e293b"
 
 COLOR_MAP = {
@@ -45,6 +46,7 @@ COLOR_MAP = {
     "bfgs": CYAN,
     "lbfgs": ORANGE,
     "rbfgs": PINK,
+    "rtr": GREEN,
     "euclidean": RED,
 }
 
@@ -54,6 +56,7 @@ LABEL_MAP = {
     "bfgs": "BFGS (Quasi-Newton, Powell)",
     "lbfgs": "L-BFGS (m=10, Powell)",
     "rbfgs": "Riemannian BFGS (Isometric Transport)",
+    "rtr": "Riemannian Trust Region (Steihaug-Toint)",
     "euclidean": "Steepest Descent (Euclidean)",
 }
 
@@ -63,6 +66,7 @@ LINESTYLE_MAP = {
     "bfgs": "-",
     "lbfgs": "--",
     "rbfgs": "-.",
+    "rtr": "-",
     "euclidean": ":",
 }
 

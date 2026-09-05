@@ -233,6 +233,150 @@ pub fn verify_riemannian_isometry(
     (inner_next - inner_k).abs()
 }
 
+/// Solves linear system $M x = b$ for small square matrix $M$ via Gaussian elimination.
+fn reference_solve_system(m: &[Vec<f64>], b: &[f64]) -> Vec<f64> {
+    let n = m.len();
+    let mut aug: Vec<Vec<f64>> = m
+        .iter()
+        .zip(b)
+        .map(|(row, &rhs)| {
+            let mut r = row.clone();
+            r.push(rhs);
+            r
+        })
+        .collect();
+
+    for col in 0..n {
+        let mut max_row = col;
+        let mut max_val = aug[col][col].abs();
+        for row in (col + 1)..n {
+            if aug[row][col].abs() > max_val {
+                max_val = aug[row][col].abs();
+                max_row = row;
+            }
+        }
+        aug.swap(col, max_row);
+        let pivot = aug[col][col];
+        for j in col..=n {
+            aug[col][j] /= pivot;
+        }
+        for row in 0..n {
+            if row != col {
+                let factor = aug[row][col];
+                for j in col..=n {
+                    let val = aug[col][j];
+                    aug[row][j] -= factor * val;
+                }
+            }
+        }
+    }
+
+    (0..n).map(|i| aug[i][n]).collect()
+}
+
+/// Independent reference Steihaug-Toint truncated conjugate gradient (tCG) algorithm
+/// for the trust-region subproblem on tangent space $T_x \mathcal{M}$ endowed with metric $G$:
+/// $\min_{\|\eta\|_G \le \Delta} \frac{1}{2} \eta^T A \eta + g^T \eta$.
+///
+/// Returns $(\eta, \text{hit\_boundary}, \text{iterations})$.
+pub fn reference_steihaug_toint_tcg(
+    a: &[Vec<f64>],
+    g: &[f64],
+    g_metric: &[Vec<f64>],
+    delta: f64,
+    tolerance: f64,
+) -> (Vec<f64>, bool, usize) {
+    let d = g.len();
+    let mut eta = vec![0.0; d];
+
+    // Riemannian gradient r_0 = G^{-1} g
+    let mut r = reference_solve_system(g_metric, g);
+    let mut p: Vec<f64> = r.iter().map(|&ri| -ri).collect();
+
+    // Inner product <u, v>_G = u^T G v
+    let inner_g = |u: &[f64], v: &[f64]| -> f64 {
+        let mut sum = 0.0;
+        for i in 0..d {
+            let mut gv_i = 0.0;
+            for j in 0..d {
+                gv_i += g_metric[i][j] * v[j];
+            }
+            sum += u[i] * gv_i;
+        }
+        sum
+    };
+
+    let mut r_dot_r = inner_g(&r, &r);
+    if r_dot_r.sqrt() < tolerance {
+        return (eta, false, 0);
+    }
+
+    for iter in 0..d {
+        // Curvature kappa = p^T A p
+        let mut ap = vec![0.0; d];
+        for i in 0..d {
+            ap[i] = (0..d).map(|j| a[i][j] * p[j]).sum::<f64>();
+        }
+        let kappa = (0..d).map(|i| p[i] * ap[i]).sum::<f64>();
+
+        if kappa <= 0.0 {
+            // Negative or zero curvature: find boundary intersection tau > 0 such that ||eta + tau p||_G = delta
+            let p_dot_p = inner_g(&p, &p);
+            let eta_dot_p = inner_g(&eta, &p);
+            let eta_dot_eta = inner_g(&eta, &eta);
+            let c = eta_dot_eta - delta * delta;
+            let disc = (eta_dot_p * eta_dot_p - p_dot_p * c).max(0.0);
+            let tau = (-eta_dot_p + disc.sqrt()) / p_dot_p;
+            for i in 0..d {
+                eta[i] += tau * p[i];
+            }
+            return (eta, true, iter + 1);
+        }
+
+        let alpha = r_dot_r / kappa;
+        let mut next_eta = eta.clone();
+        for i in 0..d {
+            next_eta[i] += alpha * p[i];
+        }
+
+        let next_eta_norm_sq = inner_g(&next_eta, &next_eta);
+        if next_eta_norm_sq >= delta * delta {
+            // Crossed trust region boundary: find tau > 0
+            let p_dot_p = inner_g(&p, &p);
+            let eta_dot_p = inner_g(&eta, &p);
+            let eta_dot_eta = inner_g(&eta, &eta);
+            let c = eta_dot_eta - delta * delta;
+            let disc = (eta_dot_p * eta_dot_p - p_dot_p * c).max(0.0);
+            let tau = (-eta_dot_p + disc.sqrt()) / p_dot_p;
+            for i in 0..d {
+                eta[i] += tau * p[i];
+            }
+            return (eta, true, iter + 1);
+        }
+
+        eta = next_eta;
+
+        // Riemannian operator action: H[p] = G^{-1} A p
+        let h_p = reference_solve_system(g_metric, &ap);
+        for i in 0..d {
+            r[i] += alpha * h_p[i];
+        }
+
+        let next_r_dot_r = inner_g(&r, &r);
+        if next_r_dot_r.sqrt() < tolerance {
+            return (eta, false, iter + 1);
+        }
+
+        let beta = next_r_dot_r / r_dot_r;
+        for i in 0..d {
+            p[i] = -r[i] + beta * p[i];
+        }
+        r_dot_r = next_r_dot_r;
+    }
+
+    (eta, false, d)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -329,6 +473,117 @@ mod tests {
         assert!(
             isometry_error < 1e-14,
             "Riemannian isometry error was {isometry_error}, expected < 1e-14"
+        );
+    }
+
+    #[test]
+    fn steihaug_toint_reaches_exact_boundary_under_negative_curvature() {
+        // Indefinite matrix A with a negative eigenvalue
+        let a = vec![
+            vec![-2.0, 0.5, 0.0],
+            vec![0.5, 3.0, 0.2],
+            vec![0.0, 0.2, 1.5],
+        ];
+        let g = vec![1.0, -0.5, 0.8];
+        let g_metric = vec![
+            vec![2.0, 0.3, 0.1],
+            vec![0.3, 1.5, 0.0],
+            vec![0.1, 0.0, 2.5],
+        ];
+        let delta = 0.75;
+
+        let (eta, hit_boundary, iters) =
+            reference_steihaug_toint_tcg(&a, &g, &g_metric, delta, 1e-10);
+
+        assert!(hit_boundary, "must terminate on trust-region boundary");
+        assert!(iters >= 1);
+
+        // Verify ||eta||_G == delta to machine precision
+        let d = eta.len();
+        let norm_g = (0..d)
+            .map(|i| eta[i] * (0..d).map(|j| g_metric[i][j] * eta[j]).sum::<f64>())
+            .sum::<f64>()
+            .sqrt();
+        assert!(
+            (norm_g - delta).abs() < 1e-14,
+            "norm under G was {norm_g}, expected delta {delta} (diff: {})",
+            (norm_g - delta).abs()
+        );
+
+        // Verify model reduction is positive: m(0) - m(eta) = -g^T eta - 1/2 eta^T A eta > 0
+        let g_eta: f64 = (0..d).map(|i| g[i] * eta[i]).sum();
+        let eta_a_eta: f64 = (0..d)
+            .map(|i| eta[i] * (0..d).map(|j| a[i][j] * eta[j]).sum::<f64>())
+            .sum();
+        let pred_reduction = -g_eta - 0.5 * eta_a_eta;
+        assert!(
+            pred_reduction > 0.0,
+            "predicted reduction must be positive, got {pred_reduction}"
+        );
+    }
+
+    #[test]
+    fn steihaug_toint_recovers_unconstrained_newton_step_when_radius_is_large() {
+        // Positive-definite matrix A
+        let a = vec![
+            vec![4.0, 1.0, 0.5],
+            vec![1.0, 3.0, 0.2],
+            vec![0.5, 0.2, 2.0],
+        ];
+        let g = vec![2.0, -1.0, 3.0];
+        let g_metric = vec![
+            vec![1.5, 0.2, 0.0],
+            vec![0.2, 2.0, 0.1],
+            vec![0.0, 0.1, 1.8],
+        ];
+        let delta = 100.0; // Large radius, unconstrained solution will be inside
+
+        let (eta, hit_boundary, _) = reference_steihaug_toint_tcg(&a, &g, &g_metric, delta, 1e-12);
+
+        assert!(
+            !hit_boundary,
+            "unconstrained solution should not hit boundary"
+        );
+
+        // Exact unconstrained Newton step is -A^{-1} g, so A * eta + g == 0
+        let d = eta.len();
+        for i in 0..d {
+            let a_eta_i: f64 = (0..d).map(|j| a[i][j] * eta[j]).sum();
+            let res = a_eta_i + g[i];
+            assert!(
+                res.abs() < 1e-11,
+                "residual at coordinate {i} was {res}, expected < 1e-11"
+            );
+        }
+    }
+
+    #[test]
+    fn steihaug_toint_reaches_exact_boundary_when_step_exceeds_radius() {
+        let a = vec![
+            vec![4.0, 1.0, 0.5],
+            vec![1.0, 3.0, 0.2],
+            vec![0.5, 0.2, 2.0],
+        ];
+        let g = vec![10.0, -5.0, 8.0];
+        let g_metric = vec![
+            vec![1.0, 0.0, 0.0],
+            vec![0.0, 1.0, 0.0],
+            vec![0.0, 0.0, 1.0],
+        ];
+        let delta = 0.5; // Small radius
+
+        let (eta, hit_boundary, _) = reference_steihaug_toint_tcg(&a, &g, &g_metric, delta, 1e-12);
+
+        assert!(hit_boundary, "small radius must hit boundary");
+
+        let d = eta.len();
+        let norm_g = (0..d)
+            .map(|i| eta[i] * (0..d).map(|j| g_metric[i][j] * eta[j]).sum::<f64>())
+            .sum::<f64>()
+            .sqrt();
+        assert!(
+            (norm_g - delta).abs() < 1e-14,
+            "norm under G was {norm_g}, expected delta {delta}"
         );
     }
 }

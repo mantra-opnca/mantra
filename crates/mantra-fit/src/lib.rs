@@ -4,10 +4,12 @@
 
 mod bfgs;
 mod rbfgs;
+mod rtr;
 mod simulate_uncertainty;
 
 pub use bfgs::{fit_bfgs, fit_lbfgs};
 pub use rbfgs::fit_rbfgs;
+pub use rtr::fit_rtr;
 pub use simulate_uncertainty::{
     simulate_population_with_parameter_uncertainty, ParameterUncertaintyProvenance,
     ParameterUncertaintySimulationConfig, ParameterUncertaintySimulationReport,
@@ -63,6 +65,7 @@ pub enum OptimizerKind {
     Bfgs,
     Lbfgs,
     Rbfgs,
+    Rtr,
 }
 
 impl std::str::FromStr for OptimizerKind {
@@ -76,8 +79,9 @@ impl std::str::FromStr for OptimizerKind {
             "bfgs" => Ok(Self::Bfgs),
             "lbfgs" | "l-bfgs" => Ok(Self::Lbfgs),
             "rbfgs" | "riemannian-bfgs" | "riemannian_bfgs" => Ok(Self::Rbfgs),
+            "rtr" | "riemannian-trust-region" | "riemannian_trust_region" => Ok(Self::Rtr),
             _ => Err(MantraError::Validation(format!(
-                "unknown optimizer '{s}'; expected one of 'natural-gradient', 'fisher', 'euclidean', 'bfgs', 'lbfgs', 'rbfgs'"
+                "unknown optimizer '{s}'; expected one of 'natural-gradient', 'fisher', 'euclidean', 'bfgs', 'lbfgs', 'rbfgs', 'rtr', 'riemannian-trust-region'"
             ))),
         }
     }
@@ -98,6 +102,7 @@ pub fn fit_with_optimizer(
         OptimizerKind::Bfgs => fit_bfgs(initial, population, policy, config),
         OptimizerKind::Lbfgs => fit_lbfgs(initial, population, policy, config),
         OptimizerKind::Rbfgs => fit_rbfgs(initial, population, policy, config),
+        OptimizerKind::Rtr => fit_rtr(initial, population, policy, config),
     }
 }
 
@@ -1832,5 +1837,67 @@ mod tests {
                 u[i]
             );
         }
+    }
+
+    #[test]
+    fn rtr_optimizer_kind_parses_correctly() {
+        assert_eq!("rtr".parse::<OptimizerKind>().unwrap(), OptimizerKind::Rtr);
+        assert_eq!(
+            "riemannian-trust-region".parse::<OptimizerKind>().unwrap(),
+            OptimizerKind::Rtr
+        );
+        assert_eq!(
+            "riemannian_trust_region".parse::<OptimizerKind>().unwrap(),
+            OptimizerKind::Rtr
+        );
+    }
+
+    #[test]
+    fn riemannian_trust_region_optimizer_converges_on_synthetic_population() {
+        let true_cl = 4.0;
+        let true_v = 20.0;
+        let _true_omega = [[0.04, 0.0], [0.0, 0.04]];
+        let true_sigma = 0.5;
+
+        let etas = [
+            (-0.1, 0.05),
+            (0.12, -0.08),
+            (-0.05, -0.1),
+            (0.08, 0.15),
+            (-0.15, -0.02),
+            (0.02, 0.09),
+        ];
+        let noise = [0.1, -0.2, 0.3, -0.1, 0.2];
+        let population = synthetic_population(true_cl, true_v, &etas, true_sigma, &noise);
+
+        // Perturbed initial model
+        let initial_model = iv_model(3.0, 25.0, [[0.09, 0.0], [0.0, 0.09]], 0.8);
+        let initial_obj =
+            objective(&initial_model, &population, &RuntimePolicy::default()).unwrap();
+
+        let config = FitConfig {
+            max_iterations: 15,
+            gradient_tolerance: 1e-3,
+            objective_tolerance: 1e-4,
+            initial_step: 1.0,
+            ..FitConfig::default()
+        };
+
+        let result = fit_rtr(
+            &initial_model,
+            &population,
+            &RuntimePolicy::default(),
+            &config,
+        )
+        .unwrap();
+
+        assert_eq!(result.optimizer, "riemannian_trust_region_product_manifold");
+        assert!(
+            result.objective < initial_obj,
+            "RTR objective {} must decrease below initial {}",
+            result.objective,
+            initial_obj
+        );
+        assert!(!result.iterations.is_empty());
     }
 }

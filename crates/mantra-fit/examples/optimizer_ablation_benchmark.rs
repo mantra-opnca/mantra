@@ -60,6 +60,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         (OptimizerKind::Bfgs, "bfgs", false),
         (OptimizerKind::Lbfgs, "lbfgs", false),
         (OptimizerKind::Rbfgs, "rbfgs", false),
+        (OptimizerKind::Rtr, "rtr", false),
         (OptimizerKind::Euclidean, "euclidean", false),
     ];
 

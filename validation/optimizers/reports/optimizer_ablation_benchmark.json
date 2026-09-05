@@ -215,7 +215,7 @@
         "V": 9.4471198411442
       },
       "status": "max_iterations",
-      "wall_clock_ms": 103700.745833
+      "wall_clock_ms": 106479.292459
     },
     {
       "converged": true,
@@ -423,7 +423,7 @@
         "V": 9.461300687479763
       },
       "status": "converged",
-      "wall_clock_ms": 54570.059
+      "wall_clock_ms": 55333.806791
     },
     {
       "converged": true,
@@ -565,7 +565,7 @@
         "V": 10.389751049813665
       },
       "status": "converged",
-      "wall_clock_ms": 38206.481042
+      "wall_clock_ms": 38446.27275
     },
     {
       "converged": true,
@@ -689,7 +689,7 @@
         "V": 10.351918149111476
       },
       "status": "converged",
-      "wall_clock_ms": 32787.795625
+      "wall_clock_ms": 33124.8005
     },
     {
       "converged": true,
@@ -843,7 +843,77 @@
         "V": 10.345818287551154
       },
       "status": "converged",
-      "wall_clock_ms": 40030.956334
+      "wall_clock_ms": 40102.097542
+    },
+    {
+      "converged": true,
+      "final_gradient_norm": 3.177500629569192e-8,
+      "final_objective": -32.984324472386035,
+      "final_parameters": {
+        "CL": 4.0267068927711245,
+        "Ka": 1.0511881927016835,
+        "SIGMA_ADD": 0.02575871559644762,
+        "SIGMA_PROP": 0.05158008530739015,
+        "V": 17.930955468210435
+      },
+      "initial_objective": -28.934640794444356,
+      "internal_name": "riemannian_trust_region_product_manifold",
+      "iterations": [
+        {
+          "gradient_norm": 1.9405798490746369,
+          "iteration": 0,
+          "objective": -28.934640794444356,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.9569869733008947,
+          "iteration": 1,
+          "objective": -31.850529195716664,
+          "step": 2.0
+        },
+        {
+          "gradient_norm": 0.7895175182872946,
+          "iteration": 2,
+          "objective": -32.587979728219544,
+          "step": 4.0
+        },
+        {
+          "gradient_norm": 0.14113550510626888,
+          "iteration": 3,
+          "objective": -32.94260194491249,
+          "step": 1.1256252599314653
+        },
+        {
+          "gradient_norm": 0.020074772444454825,
+          "iteration": 4,
+          "objective": -32.984103406996525,
+          "step": 1.782093864628216
+        },
+        {
+          "gradient_norm": 0.000209423491092725,
+          "iteration": 5,
+          "objective": -32.984324416475985,
+          "step": 0.04905359482337376
+        },
+        {
+          "gradient_norm": 3.177500629569192e-8,
+          "iteration": 6,
+          "objective": -32.984324472386035,
+          "step": 0.0013284210317664157
+        }
+      ],
+      "iterations_count": 7,
+      "metric_description": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
+      "optimizer": "rtr",
+      "parameter_relative_error_pct": {
+        "CL": 0.667672319278112,
+        "Ka": 12.400983941526372,
+        "SIGMA_ADD": 14.137614678507935,
+        "SIGMA_PROP": 14.03319115434974,
+        "V": 10.345222658947826
+      },
+      "status": "converged",
+      "wall_clock_ms": 18290.886416999998
     },
     {
       "converged": true,
@@ -997,7 +1067,7 @@
         "V": 13.829490629685548
       },
       "status": "converged",
-      "wall_clock_ms": 40059.164000000004
+      "wall_clock_ms": 40025.161834
     }
   ]
 }

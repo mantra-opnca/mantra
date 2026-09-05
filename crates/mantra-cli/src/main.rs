@@ -102,7 +102,7 @@ enum Command {
         events: PathBuf,
         #[arg(long, default_value_t = 30)]
         max_iterations: usize,
-        #[arg(long, default_value = "natural-gradient", value_parser = ["natural-gradient", "fisher", "euclidean", "bfgs", "lbfgs", "rbfgs"])]
+        #[arg(long, default_value = "natural-gradient", value_parser = ["natural-gradient", "fisher", "euclidean", "bfgs", "lbfgs", "rbfgs", "rtr", "riemannian-trust-region"])]
         optimizer: String,
         #[arg(long, default_value = "damped-newton", value_parser = ["damped-newton", "fisher-scoring"])]
         eta_optimizer: String,
