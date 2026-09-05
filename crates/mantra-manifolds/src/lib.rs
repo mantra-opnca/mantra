@@ -1,10 +1,25 @@
-//! Minimal product-manifold charts used by the first fitting slice.
+//! Riemannian product-manifold charts, sampling-time simplices, and vector transport.
+
+pub mod boundary;
+pub mod ordered_simplex;
+pub mod probability_simplex;
+pub mod product;
+pub mod transport;
+
+pub use boundary::{BoundaryDiagnostics, BoundaryThreatLevel, FactorBoundaryStatus};
+pub use ordered_simplex::OrderedSimplexPoint;
+pub use probability_simplex::ProbabilitySimplexPoint;
+pub use product::{ManifoldFactor, ProductManifold, ProductPoint, ProductPointFactor};
+pub use transport::{
+    isometric_vector_transport, riemannian_inner_product, transport_coordinate_tangent,
+};
 
 use mantra_model::cholesky;
 use mantra_types::{MantraError, Result};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct SpdPoint {
     pub matrix: Vec<Vec<f64>>,
 }
@@ -517,5 +532,211 @@ mod tests {
         assert!((values[1] - 3.0).abs() < 1e-9);
 
         assert!(symmetric_eigenvalues(&[vec![1.0, 2.0], vec![3.0, 4.0]]).is_err());
+    }
+
+    #[test]
+    fn ordered_simplex_round_trips_and_preserves_interior_under_extreme_steps() {
+        let times = vec![0.5, 2.0, 4.0, 8.0];
+        let max_time = 12.0;
+        let pt = OrderedSimplexPoint::new(times.clone(), max_time).unwrap();
+        assert_eq!(pt.dimension(), 4);
+
+        let coords = pt.coordinates().unwrap();
+        assert_eq!(coords.len(), 4);
+
+        let rebuilt = OrderedSimplexPoint::from_coordinates(4, max_time, &coords).unwrap();
+        for (actual, expected) in rebuilt.times.iter().zip(&times) {
+            assert!((actual - expected).abs() < 1e-12);
+        }
+
+        // Retract with massive tangent steps (+/- 1000)
+        let large_tangent = vec![1000.0, -500.0, 200.0, -100.0];
+        let step = 10.0;
+        let retracted = pt.retract(&large_tangent, step).unwrap();
+        assert_eq!(retracted.times.len(), 4);
+        assert!(retracted.times[0] > 0.0);
+        for i in 0..3 {
+            assert!(retracted.times[i] < retracted.times[i + 1]);
+        }
+        assert!(retracted.times[3] < max_time);
+
+        // Retract negative extreme
+        let retracted_neg = pt.retract(&large_tangent, -10.0).unwrap();
+        assert!(retracted_neg.times[0] > 0.0);
+        assert!(retracted_neg.times[3] < max_time);
+    }
+
+    #[test]
+    fn ordered_simplex_jacobian_and_hessian_match_independent_reference_oracle() {
+        use mantra_reference::{
+            reference_ordered_simplex_hessian_fd, reference_ordered_simplex_jacobian_fd,
+        };
+
+        let times = vec![1.0, 3.5, 7.0, 11.5];
+        let max_time = 24.0;
+        let pt = OrderedSimplexPoint::new(times, max_time).unwrap();
+        let coords = pt.coordinates().unwrap();
+
+        let prod_jac = pt.coordinate_jacobian().unwrap();
+        let ref_jac = reference_ordered_simplex_jacobian_fd(4, max_time, &coords, 1e-6).unwrap();
+
+        for i in 0..4 {
+            for j in 0..4 {
+                let diff = (prod_jac[i][j] - ref_jac[i][j]).abs();
+                let tol = 1e-5 * ref_jac[i][j].abs().max(1.0);
+                assert!(
+                    diff < tol,
+                    "Jacobian mismatch at ({i}, {j}): prod={}, ref={}",
+                    prod_jac[i][j],
+                    ref_jac[i][j]
+                );
+            }
+        }
+
+        let prod_hess = pt.second_coordinate_derivatives().unwrap();
+        let ref_hess = reference_ordered_simplex_hessian_fd(4, max_time, &coords, 1e-4).unwrap();
+
+        for row in 0..4 {
+            for j in 0..4 {
+                for l in 0..4 {
+                    // Clairaut symmetry check
+                    assert!(
+                        (prod_hess[row][j][l] - prod_hess[row][l][j]).abs() < 1e-12,
+                        "Hessian symmetry failed at row {row}, ({j}, {l})"
+                    );
+
+                    let diff = (prod_hess[row][j][l] - ref_hess[row][j][l]).abs();
+                    let tol = 5e-3 * ref_hess[row][j][l].abs().max(1.0);
+                    assert!(
+                        diff < tol,
+                        "Hessian mismatch at row {row}, ({j}, {l}): prod={}, ref={}",
+                        prod_hess[row][j][l],
+                        ref_hess[row][j][l]
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn probability_simplex_round_trips_and_jacobian_matches_independent_oracle() {
+        use mantra_reference::reference_probability_simplex_jacobian_fd;
+
+        let probs = vec![0.2, 0.5, 0.3];
+        let pt = ProbabilitySimplexPoint::new(probs.clone()).unwrap();
+        assert_eq!(pt.count(), 3);
+        assert_eq!(pt.coordinate_dimension(), 2);
+
+        let coords = pt.coordinates().unwrap();
+        let rebuilt = ProbabilitySimplexPoint::from_coordinates(3, &coords).unwrap();
+        for (a, e) in rebuilt.probabilities.iter().zip(&probs) {
+            assert!((a - e).abs() < 1e-12);
+        }
+
+        let prod_jac = pt.coordinate_jacobian().unwrap();
+        let ref_jac = reference_probability_simplex_jacobian_fd(3, &coords, 1e-6).unwrap();
+
+        for i in 0..3 {
+            for j in 0..2 {
+                let diff = (prod_jac[i][j] - ref_jac[i][j]).abs();
+                let tol = 1e-5 * ref_jac[i][j].abs().max(1.0);
+                assert!(
+                    diff < tol,
+                    "Probability Jacobian mismatch at ({i}, {j}): prod={}, ref={}",
+                    prod_jac[i][j],
+                    ref_jac[i][j]
+                );
+            }
+        }
+
+        // Extreme step retraction remains strictly interior
+        let tangent = [100.0, -200.0];
+        let retracted = pt.retract(&tangent, 10.0).unwrap();
+        for &p in &retracted.probabilities {
+            assert!(p > 0.0 && p < 1.0);
+        }
+        let sum: f64 = retracted.probabilities.iter().sum();
+        assert!((sum - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn product_manifold_composition_round_trips_and_evaluates_diagnostics() {
+        let manifold = ProductManifold::new(vec![
+            ManifoldFactor::LogPositive { dimension: 2 },
+            ManifoldFactor::Bounded {
+                bounds: vec![(0.0, 1.0), (10.0, 100.0)],
+            },
+            ManifoldFactor::OrderedSimplex {
+                max_time: 24.0,
+                count: 3,
+            },
+            ManifoldFactor::ProbabilitySimplex { count: 3 },
+            ManifoldFactor::SpdCholesky { dimension: 2 },
+        ]);
+
+        assert_eq!(manifold.total_coordinate_dimension(), 12);
+        assert_eq!(manifold.total_natural_dimension(), 13);
+
+        let pt = ProductPoint {
+            factors: vec![
+                ProductPointFactor::LogPositive(vec![2.5, 0.8]),
+                ProductPointFactor::Bounded(vec![0.4, 45.0]),
+                ProductPointFactor::OrderedSimplex(
+                    OrderedSimplexPoint::new(vec![1.0, 4.0, 12.0], 24.0).unwrap(),
+                ),
+                ProductPointFactor::ProbabilitySimplex(
+                    ProbabilitySimplexPoint::new(vec![0.3, 0.5, 0.2]).unwrap(),
+                ),
+                ProductPointFactor::SpdCholesky(
+                    SpdPoint::new(vec![vec![0.4, 0.1], vec![0.1, 0.5]]).unwrap(),
+                ),
+            ],
+        };
+
+        let coords = pt.to_coordinates(&manifold).unwrap();
+        assert_eq!(coords.len(), 12);
+
+        let rebuilt = ProductPoint::from_coordinates(&manifold, &coords).unwrap();
+        let (nat_orig, jac) = pt.natural_and_coordinate_jacobian(&manifold).unwrap();
+        let (nat_rebuilt, _) = rebuilt.natural_and_coordinate_jacobian(&manifold).unwrap();
+
+        assert_eq!(nat_orig.len(), 13);
+        assert_eq!(jac.len(), 13);
+        assert_eq!(jac[0].len(), 12);
+
+        for (a, e) in nat_orig.iter().zip(&nat_rebuilt) {
+            assert!((a - e).abs() < 1e-10);
+        }
+
+        // Retract product manifold
+        let tangent = vec![0.1; 12];
+        let retracted = pt.retract(&manifold, &tangent, 1.0).unwrap();
+        assert_eq!(retracted.factors.len(), 5);
+
+        // Boundary diagnostics
+        let diag = pt.boundary_diagnostics(&manifold, None).unwrap();
+        assert_eq!(diag.factors.len(), 5);
+        assert!(diag.min_normalized_margin > 0.0);
+        assert!(!diag.has_critical);
+    }
+
+    #[test]
+    fn vector_transport_preserves_inner_product() {
+        let lower_x = vec![vec![2.0, 0.0], vec![0.5, 1.5]];
+        let lower_y = vec![vec![1.2, 0.0], vec![-0.4, 1.8]];
+
+        let u = vec![1.0, -2.0];
+        let v = vec![0.5, 3.0];
+
+        let tu = isometric_vector_transport(&lower_x, &lower_y, &u).unwrap();
+        let tv = isometric_vector_transport(&lower_x, &lower_y, &v).unwrap();
+
+        let inner_x = riemannian_inner_product(&lower_x, &u, &v).unwrap();
+        let inner_y = riemannian_inner_product(&lower_y, &tu, &tv).unwrap();
+
+        assert!(
+            (inner_x - inner_y).abs() < 1e-14,
+            "isometry error: inner_x={inner_x}, inner_y={inner_y}"
+        );
     }
 }

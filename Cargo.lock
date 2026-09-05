@@ -1225,6 +1225,7 @@ dependencies = [
  "mantra-model",
  "mantra-reference",
  "mantra-types",
+ "schemars",
  "serde",
 ]
 

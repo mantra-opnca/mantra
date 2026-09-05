@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 mantra-model = { path = "../mantra-model" }
 mantra-types = { path = "../mantra-types" }
+schemars.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
