@@ -1,0 +1,589 @@
+"""Translation from MANTRA model IR to PharmPy Model AST.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+import sympy
+
+import pharmpy.model as pmm
+from pharmpy.basic import Expr
+from pharmpy.model import (
+    Assignment,
+    Bolus,
+    ColumnInfo,
+    Compartment,
+    CompartmentalSystem,
+    CompartmentalSystemBuilder,
+    DataInfo,
+    DataVariable,
+    Infusion,
+    JointNormalDistribution,
+    Model,
+    NormalDistribution,
+    Parameter,
+    Parameters,
+    RandomVariables,
+    Statements,
+    output,
+    to_compartmental_system,
+)
+
+from .expr import mantra_ast_to_sympy
+from .ir import MantraModelIR, load_mantra_ir
+
+
+def _is_log_normal_expr(expr_node: dict[str, Any]) -> bool:
+    """Check if individual parameter expression is theta * exp(eta)."""
+    if expr_node.get("op") != "multiply":
+        return False
+    args = expr_node.get("args", [])
+    if len(args) != 2:
+        return False
+    fixed, expo = args
+    return (
+        fixed.get("op") == "fixed"
+        and expo.get("op") == "exp"
+        and expo.get("arg", {}).get("op") == "random_effect"
+    )
+
+
+def to_pharmpy(
+    model_or_package: dict[str, Any] | MantraModelIR,
+) -> tuple[Model, dict[str, Any]]:
+    """Convert a MANTRA model package or MantraModelIR into a PharmPy Model object.
+
+    Returns:
+        (pharmpy_model, translation_certificate)
+    """
+    if isinstance(model_or_package, MantraModelIR):
+        ir = model_or_package
+    else:
+        ir = load_mantra_ir(model_or_package)
+
+    source_map: dict[str, Any] = {
+        "parameters": {},
+        "random_effects": {},
+        "individual_parameters": {},
+        "components": {},
+        "endpoints": {},
+    }
+    certificate_entries: list[dict[str, str]] = []
+
+    # 1. Structural and Residual Parameters
+    param_objects: list[Parameter] = []
+    symbol_types: dict[str, str] = {}
+
+    for p in ir.parameters:
+        symbol_types[p.id] = "fixed"
+        source_map["parameters"][p.id] = p.id
+        lower = p.lower
+        upper = p.upper
+        if p.domain == "positive":
+            lower = 0.0 if lower is None else lower
+        elif p.domain == "nonnegative":
+            lower = 0.0 if lower is None else lower
+
+        param_objects.append(
+            Parameter(
+                name=p.id,
+                init=p.value,
+                lower=lower,
+                upper=upper,
+                fix=p.fix,
+            )
+        )
+
+    # 2. Random Effects (IIV)
+    rv_distributions = []
+    for re_block in ir.random_effects:
+        effects = re_block.effects
+        cov = re_block.covariance
+        n_effects = len(effects)
+        for eff in effects:
+            symbol_types[eff] = "random_effect"
+            source_map["random_effects"][eff] = eff
+
+        # Check if block is diagonal
+        is_diagonal = True
+        for i in range(n_effects):
+            for j in range(n_effects):
+                if i != j and cov[i][j] != 0.0:
+                    is_diagonal = False
+                    break
+            if not is_diagonal:
+                break
+
+        if is_diagonal:
+            certificate_entries.append(
+                {
+                    "construct": f"random_effects.{re_block.id}.diagonal",
+                    "class": "exact",
+                    "explanation": "diagonal IIV block mapped to independent Normal random variables",
+                }
+            )
+            for i, eff in enumerate(effects):
+                omega_name = f"OMEGA_{eff}"
+                param_objects.append(Parameter(name=omega_name, init=cov[i][i], lower=0.0))
+                dist = NormalDistribution.create(eff, "iiv", 0, sympy.Symbol(omega_name))
+                rv_distributions.append(dist)
+        else:
+            certificate_entries.append(
+                {
+                    "construct": f"random_effects.{re_block.id}.dense",
+                    "class": "equivalent_rewrite",
+                    "explanation": "dense IIV block mapped to JointNormalDistribution with covariance parameters",
+                }
+            )
+            var_matrix_rows = []
+            for i in range(n_effects):
+                row_symbs = []
+                for j in range(n_effects):
+                    if i == j:
+                        p_name = f"OMEGA_{effects[i]}"
+                        param_objects.append(Parameter(name=p_name, init=cov[i][i], lower=0.0))
+                    elif i < j:
+                        p_name = f"OMEGA_{effects[i]}_{effects[j]}"
+                        param_objects.append(Parameter(name=p_name, init=cov[i][j]))
+                    else:
+                        p_name = f"OMEGA_{effects[j]}_{effects[i]}"
+                    row_symbs.append(sympy.Symbol(p_name))
+                var_matrix_rows.append(row_symbs)
+
+            joint_dist = JointNormalDistribution.create(
+                effects, "iiv", [0] * n_effects, sympy.Matrix(var_matrix_rows)
+            )
+            rv_distributions.append(joint_dist)
+
+    # 3. Individual Parameters
+    statements_list = []
+    for ip in ir.individual_parameters:
+        symbol_types[ip.id] = "individual"
+        source_map["individual_parameters"][ip.id] = ip.id
+        is_log_normal = _is_log_normal_expr(ip.expression)
+        certificate_entries.append(
+            {
+                "construct": f"individual_parameter.{ip.id}",
+                "class": "exact" if is_log_normal else "equivalent_rewrite",
+                "explanation": "lognormal individual parameter expression"
+                if is_log_normal
+                else "general expression mapped to statement assignment",
+            }
+        )
+        s_expr = mantra_ast_to_sympy(ip.expression)
+        statements_list.append(Assignment.create(sympy.Symbol(ip.id), s_expr))
+
+    # 4. Structural Components
+    if len(ir.components) != 1:
+        certificate_entries.append(
+            {
+                "construct": "components",
+                "class": "unsupported",
+                "explanation": f"multi-component models with {len(ir.components)} components not supported",
+            }
+        )
+        raise ValueError(f"unsupported multi-component count: {len(ir.components)}")
+
+    comp = ir.components[0]
+    source_map["components"][comp.id] = comp.id
+    cs_obj = None
+
+    if comp.kind == "one_compartment_linear":
+        route = comp.properties.get("administration", "iv_bolus")
+        cl_symb = sympy.Symbol(comp.properties.get("clearance", "CL"))
+        v_symb = sympy.Symbol(comp.properties.get("volume", "V"))
+        ka_symb = sympy.Symbol(comp.properties.get("absorption_rate", "Ka"))
+
+        cb = CompartmentalSystemBuilder()
+        if route == "extravascular_first_order":
+            depot = Compartment.create("DEPOT", doses=[Bolus(sympy.Symbol("AMT"), admid=1)])
+            central = Compartment.create("CENTRAL")
+            cb.add_compartment(depot)
+            cb.add_compartment(central)
+            cb.add_flow(depot, central, ka_symb)
+            cb.add_flow(central, output, cl_symb / v_symb)
+            certificate_entries.append(
+                {
+                    "construct": "route.extravascular_first_order",
+                    "class": "exact",
+                    "explanation": "one-compartment first-order extravascular absorption",
+                }
+            )
+        elif route == "infusion":
+            central = Compartment.create("CENTRAL", doses=[Infusion(sympy.Symbol("AMT"), admid=1)])
+            cb.add_compartment(central)
+            cb.add_flow(central, output, cl_symb / v_symb)
+            certificate_entries.append(
+                {
+                    "construct": "route.infusion",
+                    "class": "exact",
+                    "explanation": "one-compartment IV infusion",
+                }
+            )
+        elif route == "iv_bolus":
+            central = Compartment.create("CENTRAL", doses=[Bolus(sympy.Symbol("AMT"), admid=1)])
+            cb.add_compartment(central)
+            cb.add_flow(central, output, cl_symb / v_symb)
+            certificate_entries.append(
+                {
+                    "construct": "route.iv_bolus",
+                    "class": "exact",
+                    "explanation": "one-compartment IV bolus",
+                }
+            )
+        else:
+            certificate_entries.append(
+                {
+                    "construct": f"route.{route}",
+                    "class": "unsupported",
+                    "explanation": f"unsupported administration route: {route}",
+                }
+            )
+            raise ValueError(f"unsupported administration route: {route}")
+
+        cs_obj = CompartmentalSystem(cb)
+        statements_list.append(cs_obj)
+        certificate_entries.append(
+            {
+                "construct": "component.one_compartment_linear",
+                "class": "exact",
+                "explanation": "one-compartment linear PK structure",
+            }
+        )
+
+    elif comp.kind == "mammillary_linear":
+        route = comp.properties.get("administration", "iv_bolus")
+        cl_symb = sympy.Symbol(comp.properties.get("central_clearance", "CL"))
+        v_symb = sympy.Symbol(comp.properties.get("central_volume", "V"))
+        peripherals = comp.properties.get("peripherals", [])
+        depots = comp.properties.get("depots", [])
+
+        cb = CompartmentalSystemBuilder()
+
+        # Handle depots
+        if depots:
+            for idx, d in enumerate(depots, start=1):
+                d_id = f"DEPOT{idx}"
+                ka_d = sympy.Symbol(d.get("absorption_rate", "Ka"))
+                depot_comp = Compartment.create(d_id, doses=[Bolus(sympy.Symbol("AMT"), admid=idx)])
+                cb.add_compartment(depot_comp)
+        elif route == "extravascular_first_order":
+            ka_symb = sympy.Symbol(comp.properties.get("absorption_rate", "Ka"))
+            depot_comp = Compartment.create("DEPOT", doses=[Bolus(sympy.Symbol("AMT"), admid=1)])
+            cb.add_compartment(depot_comp)
+
+        # Central compartment
+        if route == "infusion":
+            central = Compartment.create("CENTRAL", doses=[Infusion(sympy.Symbol("AMT"), admid=1)])
+        elif route in ("iv_bolus", "extravascular_first_order") or not depots:
+            central = Compartment.create("CENTRAL", doses=[Bolus(sympy.Symbol("AMT"), admid=1)])
+        else:
+            central = Compartment.create("CENTRAL")
+
+        cb.add_compartment(central)
+
+        # Connect depots to central
+        if depots:
+            for idx, d in enumerate(depots, start=1):
+                depot_node = cb.find_compartment(f"DEPOT{idx}")
+                ka_d = sympy.Symbol(d.get("absorption_rate", "Ka"))
+                cb.add_flow(depot_node, central, ka_d)
+        elif route == "extravascular_first_order":
+            depot_node = cb.find_compartment("DEPOT")
+            ka_symb = sympy.Symbol(comp.properties.get("absorption_rate", "Ka"))
+            cb.add_flow(depot_node, central, ka_symb)
+
+        # Elimination from central
+        cb.add_flow(central, output, cl_symb / v_symb)
+
+        # Peripherals
+        for idx, p in enumerate(peripherals, start=1):
+            p_name = f"PERIPHERAL{idx}"
+            p_comp = Compartment.create(p_name)
+            cb.add_compartment(p_comp)
+            q_symb = sympy.Symbol(p.get("clearance", f"Q{idx}"))
+            vp_symb = sympy.Symbol(p.get("volume", f"V{idx+1}"))
+            cb.add_flow(central, p_comp, q_symb / v_symb)
+            cb.add_flow(p_comp, central, q_symb / vp_symb)
+
+        cs_obj = CompartmentalSystem(cb)
+        statements_list.append(cs_obj)
+        certificate_entries.append(
+            {
+                "construct": "component.mammillary_linear",
+                "class": "exact",
+                "explanation": f"mammillary linear PK structure with {len(peripherals)} peripheral compartments",
+            }
+        )
+
+    elif comp.kind == "one_compartment_michaelis_menten":
+        route = comp.properties.get("administration", "iv_bolus")
+        vmax_symb = sympy.Symbol(comp.properties.get("vmax", "VMAX"))
+        km_symb = sympy.Symbol(comp.properties.get("km", "KM"))
+        v_symb = sympy.Symbol(comp.properties.get("volume", "V"))
+
+        cb = CompartmentalSystemBuilder()
+        central = Compartment.create("CENTRAL", doses=[Bolus(sympy.Symbol("AMT"), admid=1)])
+        cb.add_compartment(central)
+        c_amount = central.amount
+        mm_rate = vmax_symb / (km_symb * v_symb + c_amount)
+        cb.add_flow(central, output, mm_rate)
+
+        cs_obj = CompartmentalSystem(cb)
+        statements_list.append(cs_obj)
+        certificate_entries.append(
+            {
+                "construct": "component.one_compartment_michaelis_menten",
+                "class": "exact",
+                "explanation": "one-compartment Michaelis-Menten elimination PK structure",
+            }
+        )
+
+    elif comp.kind == "one_compartment_zero_order_elimination":
+        route = comp.properties.get("administration", "iv_bolus")
+        k0_symb = sympy.Symbol(comp.properties.get("rate", "K0"))
+        v_symb = sympy.Symbol(comp.properties.get("volume", "V"))
+
+        cb = CompartmentalSystemBuilder()
+        central = Compartment.create("CENTRAL", doses=[Bolus(sympy.Symbol("AMT"), admid=1)])
+        cb.add_compartment(central)
+        c_amount = central.amount
+        # Zero order elimination flow: rate k0 / amount
+        cb.add_flow(central, output, k0_symb / c_amount)
+
+        cs_obj = CompartmentalSystem(cb)
+        statements_list.append(cs_obj)
+        certificate_entries.append(
+            {
+                "construct": "component.one_compartment_zero_order_elimination",
+                "class": "exact",
+                "explanation": "one-compartment zero-order elimination PK structure",
+            }
+        )
+
+    elif comp.kind == "generic_ode":
+        # Arbitrary ODE component
+        compartments = comp.properties.get("compartments", [])
+        derivatives = comp.properties.get("derivatives", [])
+        dose_compartment = comp.properties.get("dose_compartment", compartments[0] if compartments else "Central")
+
+        t = sympy.Symbol("t")
+        names = {}
+        eqs = []
+        for c_name, deriv_ast in zip(compartments, derivatives):
+            state_func = sympy.Function(f"A_{c_name}")(t)
+            names[Expr(state_func)] = c_name
+            rhs_sym = mantra_ast_to_sympy(deriv_ast)
+            rhs_mapped = rhs_sym.subs({sympy.Symbol(c): sympy.Function(f"A_{c}")(t) for c in compartments})
+            eq = sympy.Eq(sympy.Derivative(state_func, t), rhs_mapped)
+            eqs.append(eq)
+
+        if eqs:
+            cs_obj = to_compartmental_system(names, eqs)
+        else:
+            cb = CompartmentalSystemBuilder()
+            for c_name in compartments:
+                if c_name == dose_compartment:
+                    c_node = Compartment.create(c_name, doses=[Bolus(sympy.Symbol("AMT"), admid=1)])
+                else:
+                    c_node = Compartment.create(c_name)
+                cb.add_compartment(c_node)
+            cs_obj = CompartmentalSystem(cb)
+
+        statements_list.append(cs_obj)
+        certificate_entries.append(
+            {
+                "construct": "component.generic_ode",
+                "class": "exact",
+                "explanation": f"generic ODE component with {len(compartments)} compartments",
+            }
+        )
+
+    else:
+        certificate_entries.append(
+            {
+                "construct": f"component.{comp.kind}",
+                "class": "unsupported",
+                "explanation": f"component kind '{comp.kind}' not supported in PharmPy adapter",
+            }
+        )
+        raise ValueError(f"unsupported component kind: {comp.kind}")
+
+    # 5. Endpoints & Residual Likelihoods
+    if len(ir.endpoints) != 1:
+        raise ValueError(f"unsupported endpoint count: {len(ir.endpoints)}")
+
+    ep = ir.endpoints[0]
+    source_map["endpoints"][ep.id] = ep.id
+    lh = ep.likelihood
+
+    # Prediction expression: concentration vs compartment amount
+    is_amount_pred = isinstance(ep.prediction, dict) and "compartment" in ep.prediction
+    target_comp_name = "CENTRAL"
+    if is_amount_pred:
+        target_comp_name = ep.prediction["compartment"].get("id", "Central")
+    
+    target_node = None
+    if cs_obj:
+        target_node = cs_obj.find_compartment(target_comp_name) or cs_obj.find_compartment(target_comp_name.upper()) or cs_obj.find_compartment("CENTRAL")
+    
+    if is_amount_pred:
+        ipred_expr = target_node.amount if target_node else sympy.Symbol(f"A_{target_comp_name}")
+    else:
+        # Concentration prediction requires dividing by volume
+        v_cand = None
+        for cand in ("V_i", "V", "VC", "V1_i", "V1", "central_volume"):
+            if cand in comp.properties or any(p.id == cand for p in ir.parameters) or any(ip.id == cand for ip in ir.individual_parameters):
+                v_cand = sympy.Symbol(comp.properties.get(cand, cand))
+                break
+        if v_cand is None:
+            # Check if any parameter has role 'structural' and unit 'L'
+            for p in ir.parameters:
+                if p.unit == "L":
+                    v_cand = sympy.Symbol(p.id)
+                    break
+        if v_cand is None:
+            v_cand = sympy.Symbol("V")
+
+        if target_node:
+            ipred_expr = target_node.amount / v_cand
+        else:
+            ipred_expr = sympy.Symbol("A_CENTRAL") / v_cand
+
+    statements_list.append(Assignment.create(sympy.Symbol("IPRED"), ipred_expr))
+
+    # Error models
+    if lh.kind == "additive_normal":
+        add_param = lh.properties.get("sigma_add", "SIGMA_ADD")
+        eps_add_var = f"{add_param}_VAR"
+        param_objects.append(Parameter(name=eps_add_var, init=1.0, fix=True))
+        dist_add = NormalDistribution.create("EPS_ADD", "ruv", 0, sympy.Symbol(eps_add_var))
+        rv_distributions.append(dist_add)
+        y_expr = sympy.Symbol("IPRED") + sympy.Symbol(add_param) * sympy.Symbol("EPS_ADD")
+        statements_list.append(Assignment.create(sympy.Symbol("Y"), y_expr))
+        certificate_entries.append(
+            {
+                "construct": "residual.additive_normal",
+                "class": "exact",
+                "explanation": "additive normal residual error model",
+            }
+        )
+
+    elif lh.kind == "proportional_normal":
+        prop_param = lh.properties.get("sigma_prop", "SIGMA_PROP")
+        eps_prop_var = f"{prop_param}_VAR"
+        param_objects.append(Parameter(name=eps_prop_var, init=1.0, fix=True))
+        dist_prop = NormalDistribution.create("EPS_PROP", "ruv", 0, sympy.Symbol(eps_prop_var))
+        rv_distributions.append(dist_prop)
+        y_expr = sympy.Symbol("IPRED") + sympy.Symbol("IPRED") * sympy.Symbol(prop_param) * sympy.Symbol("EPS_PROP")
+        statements_list.append(Assignment.create(sympy.Symbol("Y"), y_expr))
+        certificate_entries.append(
+            {
+                "construct": "residual.proportional_normal",
+                "class": "exact",
+                "explanation": "proportional normal residual error model",
+            }
+        )
+
+    elif lh.kind == "combined_normal":
+        add_param = lh.properties.get("sigma_add", "SIGMA_ADD")
+        prop_param = lh.properties.get("sigma_prop", "SIGMA_PROP")
+        eps_add_var = f"{add_param}_VAR"
+        eps_prop_var = f"{prop_param}_VAR"
+        param_objects.append(Parameter(name=eps_add_var, init=1.0, fix=True))
+        param_objects.append(Parameter(name=eps_prop_var, init=1.0, fix=True))
+        dist_add = NormalDistribution.create("EPS_ADD", "ruv", 0, sympy.Symbol(eps_add_var))
+        dist_prop = NormalDistribution.create("EPS_PROP", "ruv", 0, sympy.Symbol(eps_prop_var))
+        rv_distributions.append(dist_add)
+        rv_distributions.append(dist_prop)
+        y_expr = (
+            sympy.Symbol("IPRED")
+            + sympy.Symbol("IPRED") * sympy.Symbol(prop_param) * sympy.Symbol("EPS_PROP")
+            + sympy.Symbol(add_param) * sympy.Symbol("EPS_ADD")
+        )
+        statements_list.append(Assignment.create(sympy.Symbol("Y"), y_expr))
+        certificate_entries.append(
+            {
+                "construct": "residual.combined_normal",
+                "class": "exact",
+                "explanation": "combined additive and proportional normal residual error model",
+            }
+        )
+
+    elif lh.kind == "log_normal":
+        sig_param = lh.properties.get("sigma", "SIGMA")
+        eps_var = f"{sig_param}_VAR"
+        param_objects.append(Parameter(name=eps_var, init=1.0, fix=True))
+        dist_eps = NormalDistribution.create("EPS", "ruv", 0, sympy.Symbol(eps_var))
+        rv_distributions.append(dist_eps)
+        y_expr = sympy.Symbol("IPRED") * sympy.exp(sympy.Symbol(sig_param) * sympy.Symbol("EPS"))
+        statements_list.append(Assignment.create(sympy.Symbol("Y"), y_expr))
+        certificate_entries.append(
+            {
+                "construct": "residual.log_normal",
+                "class": "exact",
+                "explanation": "lognormal residual error model",
+            }
+        )
+
+    else:
+        certificate_entries.append(
+            {
+                "construct": f"residual.{lh.kind}",
+                "class": "unsupported",
+                "explanation": f"residual likelihood kind '{lh.kind}' not supported in PharmPy adapter",
+            }
+        )
+        raise ValueError(f"unsupported likelihood kind: {lh.kind}")
+
+    # 6. Assembling the Model Object
+    parameters = Parameters.create(param_objects)
+    random_variables = RandomVariables.create(rv_distributions)
+    statements = Statements.create(statements_list)
+
+    di_col_dict = {"ID": "id", "TIME": "idv", "AMT": "dose", "DV": "dv"}
+    di = DataInfo.create(
+        [
+            ColumnInfo.create(key, DataVariable.create(key, type=value))
+            for key, value in di_col_dict.items()
+        ]
+    )
+
+    import json
+    mantra_meta = {
+        "param_units": {p.id: p.unit for p in ir.parameters if p.unit is not None},
+        "indiv_units": {ip.id: ip.unit for ip in ir.individual_parameters if ip.unit is not None},
+        "capability_requirements": ir.capability_requirements,
+        "components": [{"kind": c.kind, "id": c.id, "properties": c.properties} for c in ir.components],
+        "endpoints": [
+            {
+                "id": e.id,
+                "component": e.component,
+                "prediction": e.prediction,
+                "likelihood": {"kind": e.likelihood.kind, **e.likelihood.properties},
+            }
+            for e in ir.endpoints
+        ],
+    }
+    description_str = "MANTRA-METADATA:" + json.dumps(mantra_meta)
+
+    model = Model.create(
+        name=ir.id,
+        parameters=parameters,
+        random_variables=random_variables,
+        statements=statements,
+        datainfo=di,
+        description=description_str,
+    )
+
+    certificate = {
+        "adapter": "mantra-pharmpy",
+        "adapter_version": "0.2.0",
+        "accepted": all(
+            entry["class"] in ("exact", "equivalent_rewrite") for entry in certificate_entries
+        ),
+        "entries": certificate_entries,
+        "source_map": source_map,
+    }
+
+    return model, certificate

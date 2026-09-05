@@ -62,6 +62,13 @@ validation:
     cargo run -q --release -p mantra-cli -- simulate validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/all_adversarial_population.events.json --with-variability --capture-failures --output validation/error-handling/reports/simulation_total_failure.json
     cargo run -q --release -p mantra-cli -- fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 30 --overwrite --bundle validation/run-bundle/golden_bundle
     cargo run -q --release -p mantra-cli -- verify-bundle validation/run-bundle/golden_bundle
+    uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py
+
+adapter-check:
+    uv run --project adapters/pharmpy pytest -v
+
+adapter-commutability:
+    uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py
 
 # Regenerates validation/solver-spike/assets/*.png from the checked-in JSON
 # only (issue #4's diffsol/pharmsol spike is a one-time decision record, not
