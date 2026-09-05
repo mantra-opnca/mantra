@@ -1,0 +1,327 @@
+//! Monte Carlo expected Fisher Information Matrix (FIM) provider.
+//!
+//! Evaluates the expected Fisher Information under the data-generating distribution:
+//! `I_MC(theta) = E_{Y ~ p(Y|theta)} [ score(Y; theta) score(Y; theta)^T ]`
+//! by drawing S stochastic population data realizations using deterministic keyed RNG
+//! streams, evaluating the exact implicit-function-theorem score vector on each replicate,
+//! and computing the empirical mean and entry-wise Monte Carlo standard errors.
+
+use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
+use mantra_engine::simulate::{simulate_population_stochastic, SimulatedRecord, SimulationConfig};
+use mantra_engine::PredictionRecordState;
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_types::{MantraError, Result};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::population_conditional_nll_closure::population_laplace_nll_implicit_function_theorem_closure;
+use crate::{
+    factorization_status, observation_model_name, parameter_names, zero_matrix, InformationKind,
+    InformationMatrix,
+};
+
+fn default_samples() -> usize {
+    50
+}
+
+fn default_seed() -> u64 {
+    20260904
+}
+
+/// Configuration for Monte Carlo expected information evaluation.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MonteCarloInformationConfig {
+    /// Number of stochastic population data replicates to simulate (S).
+    #[serde(default = "default_samples")]
+    pub samples: usize,
+    /// Master PRNG seed used to deterministically key simulation streams.
+    #[serde(default = "default_seed")]
+    pub seed: u64,
+}
+
+impl Default for MonteCarloInformationConfig {
+    fn default() -> Self {
+        Self {
+            samples: default_samples(),
+            seed: default_seed(),
+        }
+    }
+}
+
+/// The result of a Monte Carlo expected information evaluation.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MonteCarloInformationResult {
+    /// The estimated expected Fisher Information Matrix.
+    pub information: InformationMatrix,
+    /// Entry-wise standard error of the Monte Carlo mean estimator: SE_jk = s_jk / sqrt(S).
+    pub monte_carlo_standard_error: Vec<Vec<f64>>,
+    /// Number of Monte Carlo replicates evaluated.
+    pub samples: usize,
+    /// Seed used for the simulation streams.
+    pub seed: u64,
+}
+
+/// Reconstructs a `SegmentedPopulation` representing a single simulated replicate dataset.
+pub fn construct_replicate_population(
+    template: &SegmentedPopulation,
+    replicate_records: &[SimulatedRecord],
+) -> Result<SegmentedPopulation> {
+    let mut subjects = Vec::with_capacity(template.subjects.len());
+
+    for subject in &template.subjects {
+        let subject_sims: Vec<_> = replicate_records
+            .iter()
+            .filter(|r| r.subject == subject.subject)
+            .collect();
+
+        let mut events = Vec::with_capacity(subject.events.len());
+        for event_rec in &subject.events {
+            let mut new_rec = event_rec.clone();
+            match &event_rec.event {
+                EventKind::Observation { .. } | EventKind::CensoredObservation { .. } => {
+                    let sim = subject_sims
+                        .iter()
+                        .find(|s| s.source_row == event_rec.source_row)
+                        .ok_or_else(|| {
+                            MantraError::Validation(format!(
+                                "missing simulated record for subject {} source row {}",
+                                subject.subject.0, event_rec.source_row
+                            ))
+                        })?;
+                    match sim.record_state {
+                        PredictionRecordState::Observed => {
+                            let value = sim.simulated_observation.ok_or_else(|| {
+                                MantraError::Numerical(format!(
+                                    "simulated observed record missing value for subject {} row {}",
+                                    subject.subject.0, event_rec.source_row
+                                ))
+                            })?;
+                            new_rec.event = EventKind::Observation { value };
+                        }
+                        PredictionRecordState::Censored => {
+                            let lloq = sim.lloq.unwrap_or(0.0);
+                            new_rec.event = EventKind::CensoredObservation { lloq };
+                        }
+                        PredictionRecordState::Missing => {
+                            new_rec.event = EventKind::MissingObservation;
+                        }
+                        PredictionRecordState::Excluded => {
+                            new_rec.event = EventKind::ExcludedObservation {
+                                value: None,
+                                reason: "retained simulated exclusion".into(),
+                            };
+                        }
+                    }
+                }
+                _ => {}
+            }
+            events.push(new_rec);
+        }
+        subjects.push(SubjectEvents {
+            subject: subject.subject.clone(),
+            events,
+        });
+    }
+
+    Ok(SegmentedPopulation {
+        subjects,
+        total_records: template.total_records,
+    })
+}
+
+/// Evaluates the population Monte Carlo expected Fisher Information Matrix.
+///
+/// Simulates `config.samples` population replicates under the model's stochastic generative
+/// distribution, evaluates each replicate's exact score vector via the implicit-function-theorem
+/// closure, and accumulates the empirical score outer product:
+/// `I_MC = (1 / S) * sum_{s=1}^S score(Y^(s)) score(Y^(s))^T`.
+#[allow(clippy::needless_range_loop)]
+pub fn monte_carlo_expected_fim(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &MonteCarloInformationConfig,
+) -> Result<MonteCarloInformationResult> {
+    if config.samples == 0 {
+        return Err(MantraError::Validation(
+            "Monte Carlo expected FIM requires at least 1 sample".into(),
+        ));
+    }
+
+    let p = model.fixed_parameter_ids.len();
+    let sim_config = SimulationConfig {
+        seed: config.seed,
+        replicates: config.samples,
+        with_random_effects: true,
+        with_residual_noise: true,
+        run_id: None,
+        capture_failures: false,
+    };
+
+    let model_hash = "monte_carlo_expected_fim_evaluation";
+    let sim_report =
+        simulate_population_stochastic(model, population, &sim_config, policy, model_hash)?;
+
+    let mut sum_outer = zero_matrix(p);
+    let mut sum_sq_outer = zero_matrix(p);
+
+    for replicate in 0..config.samples {
+        let replicate_records: Vec<SimulatedRecord> = sim_report
+            .records
+            .iter()
+            .filter(|r| r.replicate == replicate)
+            .cloned()
+            .collect();
+
+        let replicate_pop = construct_replicate_population(population, &replicate_records)?;
+        let closure = population_laplace_nll_implicit_function_theorem_closure(
+            model,
+            &replicate_pop,
+            policy,
+        )?;
+
+        let score = &closure.0.gradient.values[..p];
+        for i in 0..p {
+            for j in 0..p {
+                let entry = score[i] * score[j];
+                sum_outer[i][j] += entry;
+                sum_sq_outer[i][j] += entry * entry;
+            }
+        }
+    }
+
+    let s = config.samples as f64;
+    let mut mean_matrix = zero_matrix(p);
+    let mut se_matrix = zero_matrix(p);
+
+    for i in 0..p {
+        for j in 0..p {
+            let mean = sum_outer[i][j] / s;
+            mean_matrix[i][j] = mean;
+            if config.samples > 1 {
+                let var = (sum_sq_outer[i][j] - s * mean * mean) / (s - 1.0);
+                se_matrix[i][j] = (var.max(0.0) / s).sqrt();
+            } else {
+                se_matrix[i][j] = 0.0;
+            }
+        }
+    }
+
+    let information = InformationMatrix {
+        kind: InformationKind::MonteCarloExpectedFim,
+        parameters: parameter_names(model),
+        chart: "log-positive".into(),
+        expectation: format!(
+            "Monte Carlo expectation over {} stochastic population data realizations: E_{{Y ~ p(Y|theta)}} [ score score^T ]",
+            config.samples
+        ),
+        random_effect_treatment:
+            "marginalized via Laplace approximation per replicate; conditional mode differentiated via implicit function theorem".into(),
+        observation_model: observation_model_name(&model.residual).into(),
+        censoring_treatment:
+            "BLQ/M3 records simulated below LLOQ and evaluated via declared likelihood tail integral".into(),
+        missing_treatment: "excluded from likelihood with explicit zero contribution".into(),
+        regularization: 0.0,
+        factorization_status: factorization_status(&mean_matrix),
+        values: mean_matrix,
+    };
+
+    Ok(MonteCarloInformationResult {
+        information,
+        monte_carlo_standard_error: se_matrix,
+        samples: config.samples,
+        seed: config.seed,
+    })
+}
+
+#[cfg(test)]
+#[allow(clippy::needless_range_loop)]
+mod tests {
+    use super::*;
+    use mantra_data::{compile_events, EventKind, EventRecord};
+    use mantra_model::load_model_package;
+    use mantra_types::SubjectId;
+
+    fn test_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json");
+        let package = load_model_package(bytes).unwrap().package;
+        let plan = package.compile().unwrap();
+
+        let records = vec![
+            EventRecord {
+                subject: SubjectId("sub1".into()),
+                time: 0.0,
+                order: None,
+                source_row: 0,
+                event: EventKind::ExtravascularDose { amount: 100.0 },
+            },
+            EventRecord {
+                subject: SubjectId("sub1".into()),
+                time: 1.0,
+                order: None,
+                source_row: 1,
+                event: EventKind::Observation { value: 5.2 },
+            },
+            EventRecord {
+                subject: SubjectId("sub1".into()),
+                time: 4.0,
+                order: None,
+                source_row: 2,
+                event: EventKind::Observation { value: 3.1 },
+            },
+            EventRecord {
+                subject: SubjectId("sub2".into()),
+                time: 0.0,
+                order: None,
+                source_row: 3,
+                event: EventKind::ExtravascularDose { amount: 100.0 },
+            },
+            EventRecord {
+                subject: SubjectId("sub2".into()),
+                time: 2.0,
+                order: None,
+                source_row: 4,
+                event: EventKind::Observation { value: 4.0 },
+            },
+        ];
+        let population = compile_events(&records).unwrap();
+        (plan, population)
+    }
+
+    #[test]
+    fn monte_carlo_expected_fim_computes_psd_matrix_and_valid_standard_errors() {
+        let (model, population) = test_fixture();
+        let policy = RuntimePolicy::default();
+        let config = MonteCarloInformationConfig {
+            samples: 5,
+            seed: 42,
+        };
+
+        let result = monte_carlo_expected_fim(&model, &population, &policy, &config).unwrap();
+
+        assert_eq!(result.samples, 5);
+        assert_eq!(result.seed, 42);
+        assert_eq!(
+            result.information.kind,
+            InformationKind::MonteCarloExpectedFim
+        );
+
+        let p = result.information.parameters.len();
+        assert_eq!(result.information.values.len(), p);
+        assert_eq!(result.monte_carlo_standard_error.len(), p);
+
+        // Check symmetry and non-negativity of diagonals
+        for i in 0..p {
+            assert!(result.information.values[i][i] > 0.0);
+            assert!(result.monte_carlo_standard_error[i][i] >= 0.0);
+            for j in 0..p {
+                assert!(
+                    (result.information.values[i][j] - result.information.values[j][i]).abs()
+                        < 1e-12
+                );
+            }
+        }
+    }
+}

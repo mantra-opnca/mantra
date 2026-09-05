@@ -14,6 +14,7 @@ scientific invariants.
 | [`derivatives/`](derivatives/) | Exact conditional-mode gradient/Hessian vs. independent finite-difference oracle step-size error grid and Gauss-Newton decomposition identities | Every commit |
 | `events/` | Simultaneous-event, infusion, missing, and censoring semantics | Every commit |
 | `likelihood/` | Continuous densities, BLQ CDF contributions, eta prior normalization | Every commit |
+| [`information/`](information/) | Five declared information operators, Monte Carlo expected FIM, matrix-free operators | Every commit |
 | [`population/`](population/) | Eta modes, Hessian status, Laplace decomposition, reduction invariance | Every commit/nightly |
 | [`diagnostics/`](diagnostics/) | Empirical Bayes shrinkage, exact CWRES linearization, decorrelated simulation NPDE, and Fisher-Rao geometry | Every commit |
 | [`simulation/`](simulation/) | Bitwise reproducible keyed ChaCha8 stochastic simulation and empirical moment recovery | Every commit |

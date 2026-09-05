@@ -10,6 +10,20 @@ pub use population_conditional_nll_closure::{
     SubjectImplicitFunctionTheoremClosure, SubjectLaplaceImplicitFunctionTheoremClosure,
 };
 
+pub mod matrix_free;
+pub use matrix_free::{
+    directional_laplace_hessian_vector_product, matrix_free_conditional_gauss_newton,
+    matrix_free_expected_fim_eta_zero, matrix_free_population_observed_hessian,
+    MatrixFreeObservedHessian, MatrixFreeOperator, MatrixFreeWeightedJacobian,
+    WeightedRecordSensitivity,
+};
+
+pub mod monte_carlo;
+pub use monte_carlo::{
+    construct_replicate_population, monte_carlo_expected_fim, MonteCarloInformationConfig,
+    MonteCarloInformationResult,
+};
+
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
     evaluate_subject, simulate_subject_with_sensitivities, solve_cholesky, PredictionRecordState,
@@ -40,6 +54,10 @@ pub enum InformationKind {
     /// `PopulationObservedHessian`'s finite-difference implementation, produced by
     /// `population_laplace_nll_implicit_function_theorem_closure`.
     PopulationLaplaceNllObservedHessian,
+    /// Monte Carlo expected Fisher Information Matrix (Spec §6.2, §7.2, AGENTS.md G0 items 4 and 8),
+    /// evaluating E_{Y ~ p(Y|theta)} [ score(Y; theta) score(Y; theta)^T ] over stochastic population
+    /// replicates drawn with deterministic keyed RNG streams.
+    MonteCarloExpectedFim,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -934,6 +952,19 @@ pub fn information_decomposition(
                 )?
                 .1,
             )
+        }
+        InformationKind::MonteCarloExpectedFim => {
+            let res = monte_carlo_expected_fim(
+                model,
+                population,
+                policy,
+                &MonteCarloInformationConfig::default(),
+            )?;
+            Ok(InformationDecomposition {
+                information: res.information,
+                subjects: Vec::new(),
+                records: Vec::new(),
+            })
         }
     }
 }

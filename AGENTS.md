@@ -134,12 +134,19 @@ remaining work includes:
    deterministic subject scheduling and reductions, and explicit seed/scheduler/
    numerical-mode provenance. The current `simulate` command is a deterministic
    eta-zero prediction path, not simulation with uncertainty.
-4. **Likelihood and information closure:** complete the continuous/censored
-   likelihood registry and subject reference evaluator; add Hessian-vector products,
-   analytic/sensitivity and Monte Carlo expected-information providers, and
-   matrix-free information/operator APIs required by the roadmap. Keep information
-   kinds and their expectation, chart, random-effect treatment, approximation, and
-   provenance distinct.
+4. **Likelihood and information closure (#72):** the continuous/censored
+   likelihood registry and subject reference evaluator are backed by an independent
+   clean-room evaluator in `mantra-reference::likelihood` (continuous normal, BLQ/M3
+   tail integrals, Simpson quadrature with Laplace continued fraction for extreme tails,
+   Gauss-Jordan matrix inversion, central-difference and HVP oracles); Monte Carlo
+   expected Fisher Information Matrix provider in `mantra-information::monte_carlo`
+   evaluates E_{Y ~ p(Y|θ)} [ score scoreᵀ ] with deterministic keyed RNG streams and
+   explicit standard error bounds; and matrix-free operators and directional HVPs in
+   `mantra-information::matrix_free` evaluate v ↦ I v in O(N_records · p) time and
+   O(p) memory without dense matrix allocation. Information kinds keep their
+   expectation, chart, random-effect treatment, approximation, and provenance distinct
+   per AGENTS.md invariant 1, verified in `validation/information/README.md` and
+   `validation/geometry/`.
 5. **Portable result artifacts (#6 and #12):** define and generate atomic,
    schema-validated run bundles containing the model, binding, analysis request,
    runtime policy, estimates, named information results, subject statuses,

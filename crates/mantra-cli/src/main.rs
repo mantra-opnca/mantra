@@ -1,5 +1,6 @@
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
+use mantra_api::information::MatrixFreeOperator;
 use mantra_api::{bundle, data, engine, fit, geometry, information, model};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -86,6 +87,12 @@ enum Command {
         events: PathBuf,
         #[arg(long, default_value = "individual_expected_fim_at_eta_zero")]
         kind: String,
+        #[arg(long, default_value_t = 50)]
+        samples: usize,
+        #[arg(long, default_value_t = 20260904)]
+        seed: u64,
+        #[arg(long)]
+        matrix_free_check: bool,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -350,6 +357,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/geometry/fixtures/oral.geometry-request.conditional-gauss-newton.json",
                     "validation/geometry/fixtures/oral.geometry-request.population-observed-hessian.json",
                     "validation/geometry/fixtures/oral.geometry-request.subject-score-outer-product.json",
+                    "validation/geometry/fixtures/oral.geometry-request.monte-carlo-expected-fim.json",
                 ],
             ),
             (
@@ -359,6 +367,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/geometry/reports/oral_geometry_report.conditional_gauss_newton.json",
                     "validation/geometry/reports/oral_geometry_report.population_observed_hessian.json",
                     "validation/geometry/reports/oral_geometry_report.subject_score_outer_product.json",
+                    "validation/geometry/reports/oral_geometry_report.monte_carlo_expected_fim.json",
                 ],
             ),
             (
@@ -569,20 +578,88 @@ fn main() -> Result<()> {
             model: source,
             events,
             kind,
+            samples,
+            seed,
+            matrix_free_check,
             output,
         } => {
             let (package, population) = load(&source, &events)?;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
             let kind = parse_information_kind(&kind)?;
-            let result = information::information_decomposition(
-                kind,
-                &plan,
-                &population,
-                &model::RuntimePolicy::default(),
-                1e-5,
-            )
-            .map_err(anyhow::Error::msg)?
-            .information;
+            let policy = model::RuntimePolicy::default();
+
+            if matrix_free_check {
+                let assert_matrices_close = |reconstructed: &[Vec<f64>],
+                                             dense: &[Vec<f64>]|
+                 -> Result<()> {
+                    for (row_rec, row_dense) in reconstructed.iter().zip(dense) {
+                        for (val_rec, val_dense) in row_rec.iter().zip(row_dense) {
+                            if (val_rec - val_dense).abs() > 1e-10 {
+                                anyhow::bail!("Matrix-free check failed: {val_rec} vs {val_dense}");
+                            }
+                        }
+                    }
+                    Ok(())
+                };
+
+                match kind {
+                    information::InformationKind::IndividualExpectedFimAtEtaZero => {
+                        let mf = information::matrix_free_expected_fim_eta_zero(&plan, &population)
+                            .map_err(anyhow::Error::msg)?;
+                        let dense = information::expected_fim_eta_zero(&plan, &population, 1e-5)
+                            .map_err(anyhow::Error::msg)?;
+                        let reconstructed = mf.to_explicit_matrix().map_err(anyhow::Error::msg)?;
+                        assert_matrices_close(&reconstructed, &dense.values)?;
+                    }
+                    information::InformationKind::ConditionalGaussNewton => {
+                        let mf = information::matrix_free_conditional_gauss_newton(
+                            &plan,
+                            &population,
+                            &policy,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                        let dense = information::conditional_gauss_newton(
+                            &plan,
+                            &population,
+                            &policy,
+                            1e-5,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                        let reconstructed = mf.to_explicit_matrix().map_err(anyhow::Error::msg)?;
+                        assert_matrices_close(&reconstructed, &dense.values)?;
+                    }
+                    information::InformationKind::PopulationObservedHessian => {
+                        let mf = information::matrix_free_population_observed_hessian(
+                            &plan,
+                            &population,
+                            &policy,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                        let dense = information::population_observed_hessian(
+                            &plan,
+                            &population,
+                            &policy,
+                            1e-5,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                        let reconstructed = mf.to_explicit_matrix().map_err(anyhow::Error::msg)?;
+                        assert_matrices_close(&reconstructed, &dense.values)?;
+                    }
+                    _ => {}
+                }
+            }
+
+            let result = if kind == information::InformationKind::MonteCarloExpectedFim {
+                let mc_config = information::MonteCarloInformationConfig { samples, seed };
+                let mc_res =
+                    information::monte_carlo_expected_fim(&plan, &population, &policy, &mc_config)
+                        .map_err(anyhow::Error::msg)?;
+                mc_res.information
+            } else {
+                information::information_decomposition(kind, &plan, &population, &policy, 1e-5)
+                    .map_err(anyhow::Error::msg)?
+                    .information
+            };
             write_json(&result, output.as_deref())?;
         }
         Command::Geometry {

@@ -1,6 +1,7 @@
 //! Independent closed-form reference functions used only by validation.
 
 pub mod diagnostics;
+pub mod likelihood;
 pub mod nonlinear_ode;
 pub mod ode;
 pub mod optimizers;

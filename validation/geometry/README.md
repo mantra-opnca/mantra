@@ -21,9 +21,9 @@ explicit uncensored continuous-outcome design approximation, its LLOQ is ignored
 and the report status is therefore `warning`. This is not an LLOQ-aware expected
 information calculation.
 
-## The other three declared operators
+## The other four declared operators
 
-Three more `oral.geometry-request.*.json` fixtures run the same oral model and
+Four more `oral.geometry-request.*.json` fixtures run the same oral model and
 event fixture through the remaining `InformationKind` variants, each producing
 its own `oral_geometry_report.*.json` with distinct `expectation` and
 `random_effect_treatment` declarations (AGENTS.md invariant 1 — no report ever
@@ -46,3 +46,10 @@ just says "the FIM"):
   fires. This is not a bug: it is the OPG estimator behaving exactly as it
   must whenever there are fewer subjects than fixed effects, and is shipped
   here as evidence rather than smoothed over.
+- `monte-carlo-expected-fim`: the Monte Carlo expected Fisher information
+  estimator, E_{Y ~ p(Y|θ)} [ score scoreᵀ ], computed over pseudo-random
+  population replicates with deterministic seeding and explicit standard errors.
+  Unlike OPG on a small N=2 sample, the expectation averages score outer products
+  across multiple realizations of the population response, achieving full rank
+  and positive definiteness (`spd_cholesky`).
+
