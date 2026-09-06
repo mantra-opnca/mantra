@@ -510,6 +510,11 @@
           "format": "double",
           "type": "number"
         },
+        "identifiability_threshold": {
+          "default": 0.01,
+          "format": "double",
+          "type": "number"
+        },
         "num_threads": {
           "format": "uint",
           "minimum": 0,
@@ -517,6 +522,10 @@
             "integer",
             "null"
           ]
+        },
+        "unidentifiable_eta_policy": {
+          "$ref": "#/$defs/UnidentifiableEtaPolicy",
+          "default": "ignore"
         }
       },
       "required": [
@@ -640,6 +649,25 @@
         "weak_direction_projections"
       ],
       "type": "object"
+    },
+    "UnidentifiableEtaPolicy": {
+      "oneOf": [
+        {
+          "const": "ignore",
+          "description": "Optimize all random effects unconditionally without identifiability screening.",
+          "type": "string"
+        },
+        {
+          "const": "shrink_to_prior_mean",
+          "description": "Identifies random effect directions with data sensitivity below threshold and projects\nthem onto the conditional prior mean E[eta_U | eta_A] = Omega_UA * Omega_AA^-1 * eta_A.",
+          "type": "string"
+        },
+        {
+          "const": "strict_error",
+          "description": "Strictly fails evaluation if any random effect has data sensitivity below threshold.",
+          "type": "string"
+        }
+      ]
     },
     "WeakDirectionProbe": {
       "additionalProperties": false,

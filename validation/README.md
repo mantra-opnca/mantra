@@ -21,6 +21,7 @@ scientific invariants.
 | [`geometry/`](geometry/) | Declared information spectra/rank, record contributions, weak-direction probes, chart pullbacks, SPD retractions | Every commit |
 | [`error-handling/`](error-handling/) | Opt-in per-subject failure capture, adversarial subject rejection, partial population recovery, and total-failure reporting | Every commit |
 | [`parameter_domains/`](parameter_domains/) | Bounded parameter domains, smooth bijective charts, edge-case derivative recovery, and bound enforcement | Every commit |
+| [`identifiability/`](identifiability/) | Unidentifiable random effect screening ($F_i(0)$), conditional prior projection ($\Omega_{UA}\Omega_{AA}^{-1}$), Schur complement invariance, and strict/ignore policies | Every commit |
 | [`optimizers/`](optimizers/) | Multi-optimizer ablation (Natural Gradient, Fisher scoring, Euclidean steepest descent, BFGS, L-BFGS) convergence benchmarks and phase-space diagnostics | Every commit |
 | [`parallel/`](parallel/) | Strong scaling across core counts (1-14 cores), bitwise numerical agreement, Amdahl efficiency, and optimizer parallelization | Every commit |
 | [`large_scale/`](large_scale/) | 300 subjects, 180 days (4,320 h), 56.4k events, correlated IIV ($r=0.3$), and optimizer robustness from 5 wrong initial regimes | Every commit/nightly |

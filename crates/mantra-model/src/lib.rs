@@ -6353,6 +6353,23 @@ pub enum EtaOptimizerMode {
     FisherScoring,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum UnidentifiableEtaPolicy {
+    /// Optimize all random effects unconditionally without identifiability screening.
+    #[default]
+    Ignore,
+    /// Identifies random effect directions with data sensitivity below threshold and projects
+    /// them onto the conditional prior mean E[eta_U | eta_A] = Omega_UA * Omega_AA^-1 * eta_A.
+    ShrinkToPriorMean,
+    /// Strictly fails evaluation if any random effect has data sensitivity below threshold.
+    StrictError,
+}
+
+pub fn default_identifiability_threshold() -> f64 {
+    0.01
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RuntimePolicy {
@@ -6365,6 +6382,10 @@ pub struct RuntimePolicy {
     pub num_threads: Option<usize>,
     #[serde(default)]
     pub capture_subject_failures: bool,
+    #[serde(default)]
+    pub unidentifiable_eta_policy: UnidentifiableEtaPolicy,
+    #[serde(default = "default_identifiability_threshold")]
+    pub identifiability_threshold: f64,
 }
 
 impl Default for RuntimePolicy {
@@ -6383,6 +6404,8 @@ impl Default for RuntimePolicy {
             eta_optimizer: EtaOptimizerMode::DampedNewton,
             num_threads: None,
             capture_subject_failures: false,
+            unidentifiable_eta_policy: UnidentifiableEtaPolicy::default(),
+            identifiability_threshold: default_identifiability_threshold(),
         }
     }
 }
@@ -7807,6 +7830,8 @@ mod tests {
             eta_optimizer: EtaOptimizerMode::FisherScoring,
             num_threads: Some(4),
             capture_subject_failures: true,
+            unidentifiable_eta_policy: UnidentifiableEtaPolicy::ShrinkToPriorMean,
+            identifiability_threshold: 1e-6,
         };
         assert_ne!(
             serde_json::to_string(&default_policy).unwrap(),

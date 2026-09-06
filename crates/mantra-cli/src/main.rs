@@ -69,6 +69,10 @@ enum Command {
         events: PathBuf,
         #[arg(long)]
         capture_failures: bool,
+        #[arg(long, default_value = "ignore", value_parser = ["ignore", "shrink-to-prior-mean", "strict-error"])]
+        unidentifiable_eta_policy: String,
+        #[arg(long, default_value_t = 0.01)]
+        identifiability_threshold: f64,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -113,6 +117,10 @@ enum Command {
         optimizer: String,
         #[arg(long, default_value = "damped-newton", value_parser = ["damped-newton", "fisher-scoring"])]
         eta_optimizer: String,
+        #[arg(long, default_value = "ignore", value_parser = ["ignore", "shrink-to-prior-mean", "strict-error"])]
+        unidentifiable_eta_policy: String,
+        #[arg(long, default_value_t = 0.01)]
+        identifiability_threshold: f64,
         #[arg(long)]
         threads: Option<usize>,
         #[arg(long)]
@@ -138,6 +146,17 @@ enum Command {
 fn parse_information_kind(value: &str) -> Result<information::InformationKind> {
     serde_json::from_value(json!(value))
         .with_context(|| format!("unknown information kind '{value}'"))
+}
+
+fn parse_unidentifiable_eta_policy(value: &str) -> Result<model::UnidentifiableEtaPolicy> {
+    match value {
+        "ignore" => Ok(model::UnidentifiableEtaPolicy::Ignore),
+        "shrink-to-prior-mean" => Ok(model::UnidentifiableEtaPolicy::ShrinkToPriorMean),
+        "strict-error" => Ok(model::UnidentifiableEtaPolicy::StrictError),
+        _ => Err(anyhow::anyhow!(
+            "unknown unidentifiable-eta-policy '{value}'"
+        )),
+    }
 }
 
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
@@ -536,12 +555,18 @@ fn main() -> Result<()> {
             model: source,
             events,
             capture_failures,
+            unidentifiable_eta_policy,
+            identifiability_threshold,
             output,
         } => {
             let (package, population) = load(&source, &events)?;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
             let policy = model::RuntimePolicy {
                 capture_subject_failures: capture_failures,
+                unidentifiable_eta_policy: parse_unidentifiable_eta_policy(
+                    &unidentifiable_eta_policy,
+                )?,
+                identifiability_threshold,
                 ..model::RuntimePolicy::default()
             };
             let result = engine::evaluate_population(&plan, &population, &policy)
@@ -690,6 +715,8 @@ fn main() -> Result<()> {
             max_iterations,
             optimizer,
             eta_optimizer,
+            unidentifiable_eta_policy,
+            identifiability_threshold,
             threads,
             output,
             bundle,
@@ -709,6 +736,10 @@ fn main() -> Result<()> {
             let policy = model::RuntimePolicy {
                 num_threads: threads,
                 eta_optimizer: eta_mode,
+                unidentifiable_eta_policy: parse_unidentifiable_eta_policy(
+                    &unidentifiable_eta_policy,
+                )?,
+                identifiability_threshold,
                 ..model::RuntimePolicy::default()
             };
             let result = fit::fit_with_optimizer(opt_kind, &plan, &population, &policy, &config)

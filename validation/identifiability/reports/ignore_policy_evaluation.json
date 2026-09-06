@@ -1,0 +1,147 @@
+{
+  "objective_name": "LaplaceContinuous",
+  "status": "converged",
+  "objective": -5.134982514602912,
+  "total_subjects": 3,
+  "evaluated_subjects": 3,
+  "failed_subjects": 0,
+  "subjects": [
+    {
+      "subject": "subject-rich",
+      "eta": [
+        0.010837926109917196,
+        0.008274672599624389,
+        0.0007503814767603797
+      ],
+      "conditional_nll": -6.618627455310273,
+      "laplace_nll": -2.427252862562526,
+      "hessian_log_determinant": 13.89638038472353,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 7.665614590308588e-7,
+      "predictions": [
+        {
+          "subject": "subject-rich",
+          "time": 0.5,
+          "source_row": 1,
+          "prediction": 4.54350192904488,
+          "record_state": "observed",
+          "observation": 4.58,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "subject-rich",
+          "time": 1.0,
+          "source_row": 2,
+          "prediction": 4.1405747380344105,
+          "record_state": "observed",
+          "observation": 4.18,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "subject-rich",
+          "time": 2.0,
+          "source_row": 3,
+          "prediction": 3.3884627727021486,
+          "record_state": "observed",
+          "observation": 3.42,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "subject-rich",
+          "time": 4.0,
+          "source_row": 4,
+          "prediction": 2.2690239149817697,
+          "record_state": "observed",
+          "observation": 2.29,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "subject-rich",
+          "time": 8.0,
+          "source_row": 5,
+          "prediction": 1.017446963301771,
+          "record_state": "observed",
+          "observation": 1.03,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "subject-rich",
+          "time": 12.0,
+          "source_row": 6,
+          "prediction": 0.4562306797635991,
+          "record_state": "observed",
+          "observation": 0.46,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "subject-rich",
+          "time": 24.0,
+          "source_row": 7,
+          "prediction": 0.04113415748846002,
+          "record_state": "observed",
+          "observation": 0.04,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "subject-trough",
+      "eta": [
+        0.0005627200645358227,
+        -0.0008296307891645995,
+        0.0000892349768512393
+      ],
+      "conditional_nll": -5.094490048653535,
+      "laplace_nll": -2.707729652040386,
+      "hessian_log_determinant": 10.287151992454334,
+      "iterations": 12,
+      "converged": true,
+      "gradient_norm": 7.91718077204309e-6,
+      "predictions": [
+        {
+          "subject": "subject-trough",
+          "time": 16.0,
+          "source_row": 9,
+          "prediction": 0.20722258707346453,
+          "record_state": "observed",
+          "observation": 0.21,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "subject-trough",
+          "time": 24.0,
+          "source_row": 10,
+          "prediction": 0.041744353741128025,
+          "record_state": "observed",
+          "observation": 0.04,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "subject-unobserved",
+      "eta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "conditional_nll": -1.025566106849087,
+      "laplace_nll": -4.440892098500626e-16,
+      "hessian_log_determinant": 7.564763412926209,
+      "iterations": 1,
+      "converged": true,
+      "gradient_norm": 0.0,
+      "predictions": []
+    }
+  ]
+}

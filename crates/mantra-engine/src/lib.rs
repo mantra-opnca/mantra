@@ -28,7 +28,7 @@ use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_model::{
     cholesky, AdministrationRoute, CompiledComponent, DualNumber, EtaOptimizerMode,
     ExecutableModelPlan, ForwardValue, HigherOrderDual, ResidualError, RuntimePolicy,
-    SecondOrderDual,
+    SecondOrderDual, UnidentifiableEtaPolicy,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
@@ -83,6 +83,7 @@ pub enum PopulationStatus {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum EvaluationStage {
+    IdentifiabilityCheck,
     ConditionalModeSearch,
     FinalHessian,
     LaplaceLogDeterminant,
@@ -92,6 +93,7 @@ pub enum EvaluationStage {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SubjectErrorKind {
+    UnidentifiableRandomEffect,
     NonPositiveDefiniteHessian,
     NumericalDivergence,
     LineSearchFailed,
@@ -133,6 +135,10 @@ pub struct SubjectEvaluation {
     pub converged: bool,
     pub gradient_norm: f64,
     pub predictions: Vec<Prediction>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identified_dimensions: Option<usize>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub clamped_etas: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1843,15 +1849,10 @@ pub fn conditional_nll_gradient(
     Ok((nll, gradient))
 }
 
-/// Expected (Fisher) information for the conditional mode search: a Gauss-Newton
-/// Jacobian-outer-product term for the observation model (exact forward sensitivity of
-/// predictions w.r.t. eta, weighted by `ResidualError::fisher_weight` at each included
-/// observed/censored row — the same continuous-outcome approximation
-/// `mantra-information::expected_fim_eta_zero_decomposition` already applies to censored rows)
-/// plus the exact `Omega^-1` prior curvature (the Gaussian eta prior's Hessian is exactly
-/// `Omega^-1`, so no finite differencing is needed for that term). SPD by construction whenever
-/// the weights are non-negative and Omega is SPD.
-fn eta_fisher_information(
+/// Individual subject data Fisher Information Matrix F_i = J_i^T \Sigma_i^-1 J_i,
+/// excluding the Omega^-1 prior curvature. Evaluated at a specified eta (typically eta = 0
+/// for identifiability screening).
+pub fn subject_data_fisher_information(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
@@ -1874,6 +1875,24 @@ fn eta_fisher_information(
             }
         }
     }
+    Ok(information)
+}
+
+/// Expected (Fisher) information for the conditional mode search: a Gauss-Newton
+/// Jacobian-outer-product term for the observation model (exact forward sensitivity of
+/// predictions w.r.t. eta, weighted by `ResidualError::fisher_weight` at each included
+/// observed/censored row — the same continuous-outcome approximation
+/// `mantra-information::expected_fim_eta_zero_decomposition` already applies to censored rows)
+/// plus the exact `Omega^-1` prior curvature (the Gaussian eta prior's Hessian is exactly
+/// `Omega^-1`, so no finite differencing is needed for that term). SPD by construction whenever
+/// the weights are non-negative and Omega is SPD.
+fn eta_fisher_information(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<Vec<Vec<f64>>> {
+    let q = eta.len();
+    let mut information = subject_data_fisher_information(model, subject, eta)?;
     let omega_lower = cholesky(&model.omega)?;
     for a in 0..q {
         let mut basis = vec![0.0; q];
@@ -1959,7 +1978,9 @@ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>>(
 fn classify_subject_error(err: &MantraError) -> SubjectErrorKind {
     match err {
         MantraError::Numerical(msg) => {
-            if msg.contains("positive definite") || msg.contains("Cholesky") {
+            if msg.contains("unidentifiable") {
+                SubjectErrorKind::UnidentifiableRandomEffect
+            } else if msg.contains("positive definite") || msg.contains("Cholesky") {
                 SubjectErrorKind::NonPositiveDefiniteHessian
             } else if msg.contains("diverg")
                 || msg.contains("step size")
@@ -1978,6 +1999,118 @@ fn classify_subject_error(err: &MantraError) -> SubjectErrorKind {
     }
 }
 
+struct SubspaceProjection {
+    identified: Vec<usize>,
+    unidentifiable: Vec<usize>,
+    clamped_names: Vec<String>,
+    w: Vec<Vec<f64>>,
+    q: usize,
+    q_a: usize,
+}
+
+impl SubspaceProjection {
+    fn new(
+        model: &ExecutableModelPlan,
+        identified: Vec<usize>,
+        unidentifiable: Vec<usize>,
+    ) -> Result<Self> {
+        let q = model.eta_dimension();
+        let q_a = identified.len();
+        let q_u = unidentifiable.len();
+        let clamped_names = unidentifiable
+            .iter()
+            .map(|&k| model.eta_ids[k].0.clone())
+            .collect();
+
+        if q_u == 0 || q_a == 0 {
+            return Ok(Self {
+                identified,
+                unidentifiable,
+                clamped_names,
+                w: Vec::new(),
+                q,
+                q_a,
+            });
+        }
+
+        // Extract Omega_AA (q_A x q_A)
+        let mut omega_aa = vec![vec![0.0; q_a]; q_a];
+        for (a_idx, &a) in identified.iter().enumerate() {
+            for (b_idx, &b) in identified.iter().enumerate() {
+                omega_aa[a_idx][b_idx] = model.omega[a][b];
+            }
+        }
+        let omega_aa_lower = cholesky(&omega_aa)?;
+
+        let mut w = vec![vec![0.0; q_a]; q_u];
+        for (u_idx, &u) in unidentifiable.iter().enumerate() {
+            let rhs: Vec<f64> = identified.iter().map(|&a| model.omega[u][a]).collect();
+            let solved = solve_cholesky(&omega_aa_lower, &rhs)?;
+            w[u_idx] = solved;
+        }
+
+        Ok(Self {
+            identified,
+            unidentifiable,
+            clamped_names,
+            w,
+            q,
+            q_a,
+        })
+    }
+
+    fn lift(&self, eta_a: &[f64]) -> Vec<f64> {
+        let mut eta = vec![0.0; self.q];
+        for (a_idx, &a) in self.identified.iter().enumerate() {
+            eta[a] = eta_a[a_idx];
+        }
+        for (u_idx, &u) in self.unidentifiable.iter().enumerate() {
+            let mut val = 0.0;
+            for (a_idx, &weight) in self.w[u_idx].iter().enumerate() {
+                val += weight * eta_a[a_idx];
+            }
+            eta[u] = val;
+        }
+        eta
+    }
+
+    fn project_gradient(&self, full_gradient: &[f64]) -> Vec<f64> {
+        let mut g_a = vec![0.0; self.q_a];
+        for (a_idx, &a) in self.identified.iter().enumerate() {
+            let mut val = full_gradient[a];
+            for (u_idx, &u) in self.unidentifiable.iter().enumerate() {
+                val += self.w[u_idx][a_idx] * full_gradient[u];
+            }
+            g_a[a_idx] = val;
+        }
+        g_a
+    }
+
+    fn project_curvature(&self, full_curvature: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        let mut t = vec![vec![0.0; self.q_a]; self.q];
+        for i in 0..self.q {
+            for (b_idx, &b) in self.identified.iter().enumerate() {
+                let mut val = full_curvature[i][b];
+                for (u_idx, &u) in self.unidentifiable.iter().enumerate() {
+                    val += full_curvature[i][u] * self.w[u_idx][b_idx];
+                }
+                t[i][b_idx] = val;
+            }
+        }
+        let mut c_a = vec![vec![0.0; self.q_a]; self.q_a];
+        for (a_idx, &a) in self.identified.iter().enumerate() {
+            for b_idx in 0..self.q_a {
+                let mut val = t[a][b_idx];
+                for (u_idx, &u) in self.unidentifiable.iter().enumerate() {
+                    val += self.w[u_idx][a_idx] * t[u][b_idx];
+                }
+                c_a[a_idx][b_idx] = val;
+            }
+        }
+        c_a
+    }
+}
+
 pub fn evaluate_subject_detailed(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -1985,6 +2118,330 @@ pub fn evaluate_subject_detailed(
 ) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
     let q = model.eta_dimension();
     let mut eta = vec![0.0; q];
+
+    let (identified, unidentifiable) =
+        if policy.unidentifiable_eta_policy != UnidentifiableEtaPolicy::Ignore {
+            let data_info = match subject_data_fisher_information(model, subject, &eta) {
+                Ok(info) => info,
+                Err(err) => {
+                    return Err(SubjectFailure {
+                        subject: subject.subject.clone(),
+                        stage: EvaluationStage::IdentifiabilityCheck,
+                        error_kind: classify_subject_error(&err),
+                        message: err.to_string(),
+                        partial_state: None,
+                    });
+                }
+            };
+            let mut id = Vec::new();
+            let mut unid = Vec::new();
+            for (k, row) in data_info.iter().enumerate().take(q) {
+                if row[k] >= policy.identifiability_threshold {
+                    id.push(k);
+                } else {
+                    unid.push(k);
+                }
+            }
+            (id, unid)
+        } else {
+            ((0..q).collect(), Vec::new())
+        };
+
+    if !unidentifiable.is_empty() {
+        let clamped_etas: Vec<String> = unidentifiable
+            .iter()
+            .map(|&k| model.eta_ids[k].0.clone())
+            .collect();
+
+        if policy.unidentifiable_eta_policy == UnidentifiableEtaPolicy::StrictError {
+            return Err(SubjectFailure {
+                subject: subject.subject.clone(),
+                stage: EvaluationStage::IdentifiabilityCheck,
+                error_kind: SubjectErrorKind::UnidentifiableRandomEffect,
+                message: format!(
+                    "subject {} has unidentifiable random effects along coordinates: {:?}",
+                    subject.subject.0, clamped_etas
+                ),
+                partial_state: Some(SubjectPartialState {
+                    iteration: 0,
+                    eta,
+                    gradient_norm: None,
+                }),
+            });
+        }
+    }
+
+    if policy.unidentifiable_eta_policy == UnidentifiableEtaPolicy::ShrinkToPriorMean
+        && identified.is_empty()
+    {
+        let clamped_etas: Vec<String> = unidentifiable
+            .iter()
+            .map(|&k| model.eta_ids[k].0.clone())
+            .collect();
+        let (conditional, gradient, hessian) =
+            match conditional_nll_gradient_hessian(model, subject, &eta) {
+                Ok(res) => res,
+                Err(err) => {
+                    return Err(SubjectFailure {
+                        subject: subject.subject.clone(),
+                        stage: EvaluationStage::FinalHessian,
+                        error_kind: classify_subject_error(&err),
+                        message: err.to_string(),
+                        partial_state: Some(SubjectPartialState {
+                            iteration: 0,
+                            eta,
+                            gradient_norm: None,
+                        }),
+                    });
+                }
+            };
+        let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let lower = match cholesky(&hessian) {
+            Ok(l) => l,
+            Err(err) => {
+                return Err(SubjectFailure {
+                    subject: subject.subject.clone(),
+                    stage: EvaluationStage::LaplaceLogDeterminant,
+                    error_kind: SubjectErrorKind::NonPositiveDefiniteHessian,
+                    message: err.to_string(),
+                    partial_state: Some(SubjectPartialState {
+                        iteration: 0,
+                        eta,
+                        gradient_norm: Some(gradient_norm),
+                    }),
+                });
+            }
+        };
+        let logdet = logdet_from_cholesky(&lower);
+        let laplace = conditional + 0.5 * logdet - 0.5 * q as f64 * (2.0 * PI).ln();
+        let predictions = match simulate_subject(model, subject, &eta) {
+            Ok(preds) => preds,
+            Err(err) => {
+                return Err(SubjectFailure {
+                    subject: subject.subject.clone(),
+                    stage: EvaluationStage::Predictions,
+                    error_kind: SubjectErrorKind::PredictionFailed,
+                    message: err.to_string(),
+                    partial_state: Some(SubjectPartialState {
+                        iteration: 0,
+                        eta,
+                        gradient_norm: Some(gradient_norm),
+                    }),
+                });
+            }
+        };
+        return Ok(SubjectEvaluation {
+            subject: subject.subject.clone(),
+            eta,
+            conditional_nll: conditional,
+            laplace_nll: laplace,
+            hessian_log_determinant: logdet,
+            iterations: 0,
+            converged: true,
+            gradient_norm,
+            predictions,
+            identified_dimensions: Some(0),
+            clamped_etas,
+        });
+    }
+
+    if policy.unidentifiable_eta_policy == UnidentifiableEtaPolicy::ShrinkToPriorMean
+        && !unidentifiable.is_empty()
+    {
+        let subspace = match SubspaceProjection::new(model, identified, unidentifiable) {
+            Ok(s) => s,
+            Err(err) => {
+                return Err(SubjectFailure {
+                    subject: subject.subject.clone(),
+                    stage: EvaluationStage::ConditionalModeSearch,
+                    error_kind: classify_subject_error(&err),
+                    message: err.to_string(),
+                    partial_state: None,
+                });
+            }
+        };
+        let q_a = subspace.q_a;
+        let mut eta_a = vec![0.0; q_a];
+        let mut converged = false;
+        let mut iterations = 0;
+        let mut last_gradient_norm = None;
+
+        for iteration in 0..policy.eta_max_iterations {
+            iterations = iteration + 1;
+            let current_eta = subspace.lift(&eta_a);
+            let (gradient, curvature) = match policy.eta_optimizer {
+                EtaOptimizerMode::DampedNewton => {
+                    match conditional_nll_gradient_hessian(model, subject, &current_eta) {
+                        Ok((_, grad, hess)) => (grad, hess),
+                        Err(err) => {
+                            return Err(SubjectFailure {
+                                subject: subject.subject.clone(),
+                                stage: EvaluationStage::ConditionalModeSearch,
+                                error_kind: classify_subject_error(&err),
+                                message: err.to_string(),
+                                partial_state: Some(SubjectPartialState {
+                                    iteration: iterations,
+                                    eta: current_eta,
+                                    gradient_norm: last_gradient_norm,
+                                }),
+                            });
+                        }
+                    }
+                }
+                EtaOptimizerMode::FisherScoring => {
+                    let gradient = match conditional_nll_gradient(model, subject, &current_eta) {
+                        Ok((_, grad)) => grad,
+                        Err(err) => {
+                            return Err(SubjectFailure {
+                                subject: subject.subject.clone(),
+                                stage: EvaluationStage::ConditionalModeSearch,
+                                error_kind: classify_subject_error(&err),
+                                message: err.to_string(),
+                                partial_state: Some(SubjectPartialState {
+                                    iteration: iterations,
+                                    eta: current_eta,
+                                    gradient_norm: last_gradient_norm,
+                                }),
+                            });
+                        }
+                    };
+                    let information = match eta_fisher_information(model, subject, &current_eta) {
+                        Ok(info) => info,
+                        Err(err) => {
+                            return Err(SubjectFailure {
+                                subject: subject.subject.clone(),
+                                stage: EvaluationStage::ConditionalModeSearch,
+                                error_kind: classify_subject_error(&err),
+                                message: err.to_string(),
+                                partial_state: Some(SubjectPartialState {
+                                    iteration: iterations,
+                                    eta: current_eta,
+                                    gradient_norm: last_gradient_norm,
+                                }),
+                            });
+                        }
+                    };
+                    (gradient, information)
+                }
+            };
+
+            let g_a = subspace.project_gradient(&gradient);
+            let c_a = subspace.project_curvature(&curvature);
+            let g_a_norm = g_a.iter().map(|v| v * v).sum::<f64>().sqrt();
+            last_gradient_norm = Some(g_a_norm);
+            if g_a_norm <= policy.eta_tolerance {
+                converged = true;
+                break;
+            }
+
+            let direction_a = match damped_newton_direction(&g_a, &c_a) {
+                Ok(dir) => dir,
+                Err(err) => {
+                    return Err(SubjectFailure {
+                        subject: subject.subject.clone(),
+                        stage: EvaluationStage::ConditionalModeSearch,
+                        error_kind: SubjectErrorKind::CurvatureSolveFailed,
+                        message: err.to_string(),
+                        partial_state: Some(SubjectPartialState {
+                            iteration: iterations,
+                            eta: current_eta,
+                            gradient_norm: Some(g_a_norm),
+                        }),
+                    });
+                }
+            };
+
+            let obj_a = |val_a: &[f64]| conditional_nll(model, subject, &subspace.lift(val_a));
+            match backtracking_line_search(obj_a, &eta_a, &direction_a) {
+                Ok(Some(candidate)) => eta_a = candidate,
+                Ok(None) => break,
+                Err(err) => {
+                    return Err(SubjectFailure {
+                        subject: subject.subject.clone(),
+                        stage: EvaluationStage::ConditionalModeSearch,
+                        error_kind: SubjectErrorKind::LineSearchFailed,
+                        message: err.to_string(),
+                        partial_state: Some(SubjectPartialState {
+                            iteration: iterations,
+                            eta: current_eta,
+                            gradient_norm: Some(g_a_norm),
+                        }),
+                    });
+                }
+            }
+        }
+
+        eta = subspace.lift(&eta_a);
+        let (conditional, gradient, hessian) =
+            match conditional_nll_gradient_hessian(model, subject, &eta) {
+                Ok(res) => res,
+                Err(err) => {
+                    return Err(SubjectFailure {
+                        subject: subject.subject.clone(),
+                        stage: EvaluationStage::FinalHessian,
+                        error_kind: classify_subject_error(&err),
+                        message: err.to_string(),
+                        partial_state: Some(SubjectPartialState {
+                            iteration: iterations,
+                            eta,
+                            gradient_norm: last_gradient_norm,
+                        }),
+                    });
+                }
+            };
+
+        let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let lower = match cholesky(&hessian) {
+            Ok(l) => l,
+            Err(err) => {
+                return Err(SubjectFailure {
+                    subject: subject.subject.clone(),
+                    stage: EvaluationStage::LaplaceLogDeterminant,
+                    error_kind: SubjectErrorKind::NonPositiveDefiniteHessian,
+                    message: err.to_string(),
+                    partial_state: Some(SubjectPartialState {
+                        iteration: iterations,
+                        eta,
+                        gradient_norm: Some(gradient_norm),
+                    }),
+                });
+            }
+        };
+
+        let logdet = logdet_from_cholesky(&lower);
+        let laplace = conditional + 0.5 * logdet - 0.5 * q as f64 * (2.0 * PI).ln();
+        let predictions = match simulate_subject(model, subject, &eta) {
+            Ok(preds) => preds,
+            Err(err) => {
+                return Err(SubjectFailure {
+                    subject: subject.subject.clone(),
+                    stage: EvaluationStage::Predictions,
+                    error_kind: SubjectErrorKind::PredictionFailed,
+                    message: err.to_string(),
+                    partial_state: Some(SubjectPartialState {
+                        iteration: iterations,
+                        eta,
+                        gradient_norm: Some(gradient_norm),
+                    }),
+                });
+            }
+        };
+
+        return Ok(SubjectEvaluation {
+            subject: subject.subject.clone(),
+            eta,
+            conditional_nll: conditional,
+            laplace_nll: laplace,
+            hessian_log_determinant: logdet,
+            iterations,
+            converged,
+            gradient_norm,
+            predictions,
+            identified_dimensions: Some(q_a),
+            clamped_etas: subspace.clamped_names,
+        });
+    }
+
     let objective = |value: &[f64]| conditional_nll(model, subject, value);
     let mut converged = false;
     let mut iterations = 0;
@@ -2156,6 +2613,14 @@ pub fn evaluate_subject_detailed(
         converged,
         gradient_norm,
         predictions,
+        identified_dimensions: if policy.unidentifiable_eta_policy
+            != UnidentifiableEtaPolicy::Ignore
+        {
+            Some(q)
+        } else {
+            None
+        },
+        clamped_etas: Vec::new(),
     })
 }
 
