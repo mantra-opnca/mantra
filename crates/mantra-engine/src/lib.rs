@@ -1,5 +1,6 @@
 pub mod diagnostics;
 mod mammillary;
+pub mod matrix_exponential;
 mod michaelis_menten;
 pub mod ode;
 pub mod rng;
@@ -7,6 +8,10 @@ pub mod simulate;
 mod transit_absorption;
 pub mod variability;
 mod zero_order_elimination;
+
+pub use matrix_exponential::{
+    matrix_exp, matrix_exp_sens, LinearCompartmentalSystem, TransferMatrix,
+};
 
 pub use diagnostics::{
     compute_population_diagnostics, DiagnosticsConfig, DiagnosticsProvenance, EpsilonShrinkage,
@@ -387,6 +392,15 @@ pub fn simulate_subject(
             .map(|(prediction, _)| prediction)
             .collect())
         }
+        CompiledComponent::MatrixExponential(_) => {
+            let (fixed, random) = ode::seed_fixed_and_random(model, eta);
+            Ok(
+                matrix_exponential::simulate_subject_forward(model, subject, &fixed, &random)?
+                    .into_iter()
+                    .map(|(prediction, _)| prediction)
+                    .collect(),
+            )
+        }
     }
 }
 
@@ -549,6 +563,20 @@ pub fn simulate_subject_with_sensitivities(
             })
             .collect())
         }
+        CompiledComponent::MatrixExponential(_) => {
+            let p = model.fixed_parameter_ids.len();
+            let (fixed, random) = ode::seed_fixed_and_random(model, eta);
+            Ok(
+                matrix_exponential::simulate_subject_forward(model, subject, &fixed, &random)?
+                    .into_iter()
+                    .map(|(prediction, value)| PredictionSensitivity {
+                        prediction,
+                        fixed_log_derivatives: value.derivatives[..p].to_vec(),
+                        eta_derivatives: value.derivatives[p..].to_vec(),
+                    })
+                    .collect(),
+            )
+        }
     }
 }
 
@@ -704,6 +732,19 @@ pub fn simulate_subject_with_second_order_sensitivities(
                 eta_hessian: value.hessian,
             })
             .collect())
+        }
+        CompiledComponent::MatrixExponential(_) => {
+            let (fixed, random) = ode::seed_eta_second_order(model, eta);
+            Ok(
+                matrix_exponential::simulate_subject_forward(model, subject, &fixed, &random)?
+                    .into_iter()
+                    .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+                        prediction,
+                        eta_gradient: value.gradient,
+                        eta_hessian: value.hessian,
+                    })
+                    .collect(),
+            )
         }
     }
 }
@@ -876,6 +917,21 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
             )
             .collect())
         }
+        CompiledComponent::MatrixExponential(_) => {
+            let (fixed, random) = ode::seed_joint_second_order(model, eta);
+            Ok(
+                matrix_exponential::simulate_subject_forward(model, subject, &fixed, &random)?
+                    .into_iter()
+                    .map(
+                        |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                            prediction,
+                            gradient: value.gradient,
+                            hessian: value.hessian,
+                        },
+                    )
+                    .collect(),
+            )
+        }
     }
 }
 
@@ -986,6 +1042,18 @@ pub fn simulate_subject_with_joint_higher_order_sensitivities(
             .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
             .collect())
         }
+        CompiledComponent::MatrixExponential(_) => {
+            let (fixed, random) = ode::seed_joint_higher_order(model, eta);
+            Ok(
+                matrix_exponential::simulate_subject_forward(model, subject, &fixed, &random)?
+                    .into_iter()
+                    .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
+                        prediction,
+                        dual,
+                    })
+                    .collect(),
+            )
+        }
     }
 }
 
@@ -1002,7 +1070,8 @@ fn simulate_subject_forward<T: DualNumber>(
         | CompiledComponent::MammillaryLinear(_)
         | CompiledComponent::OneCompartmentMichaelisMenten(_)
         | CompiledComponent::OneCompartmentZeroOrderElimination(_)
-        | CompiledComponent::TransitAbsorptionLinear(_) => {
+        | CompiledComponent::TransitAbsorptionLinear(_)
+        | CompiledComponent::MatrixExponential(_) => {
             return Err(MantraError::Unsupported(
                 "simulate_subject_forward requires a one_compartment_linear component".into(),
             ))

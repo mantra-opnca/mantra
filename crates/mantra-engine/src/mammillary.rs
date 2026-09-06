@@ -544,7 +544,8 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         | CompiledComponent::GenericOde(_)
         | CompiledComponent::OneCompartmentMichaelisMenten(_)
         | CompiledComponent::OneCompartmentZeroOrderElimination(_)
-        | CompiledComponent::TransitAbsorptionLinear(_) => {
+        | CompiledComponent::TransitAbsorptionLinear(_)
+        | CompiledComponent::MatrixExponential(_) => {
             return Err(MantraError::Unsupported(
                 "mammillary::simulate_subject_forward requires a mammillary_linear component"
                     .into(),

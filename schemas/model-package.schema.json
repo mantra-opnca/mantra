@@ -832,6 +832,42 @@
       ],
       "type": "object"
     },
+    "LinearElimination": {
+      "additionalProperties": false,
+      "properties": {
+        "compartment": {
+          "type": "string"
+        },
+        "rate": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "compartment",
+        "rate"
+      ],
+      "type": "object"
+    },
+    "LinearTransfer": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "rate": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "rate"
+      ],
+      "type": "object"
+    },
     "ObservationLikelihood": {
       "oneOf": [
         {
@@ -1428,6 +1464,48 @@
             "central_clearance",
             "central_volume",
             "absorption"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A linear compartmental transfer system integrated via matrix exponential (issue #37):\nstate evolves as dx/dt = K x + u, where K is constructed from declared directional\n`transfers` and `eliminations` referencing individual-parameter rate expressions, and u is\nan exogenous constant-rate infusion vector into `dose_compartment`. The resulting rate\nmatrix K is guaranteed to be Metzler with non-positive column sums, ensuring that the\ntransition matrix exp(K * dt) is entrywise non-negative and sub-stochastic (strictly\npreserving positivity and mass conservation).",
+          "properties": {
+            "compartments": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "dose_compartment": {
+              "type": "string"
+            },
+            "eliminations": {
+              "items": {
+                "$ref": "#/$defs/LinearElimination"
+              },
+              "type": "array"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "matrix_exponential",
+              "type": "string"
+            },
+            "transfers": {
+              "items": {
+                "$ref": "#/$defs/LinearTransfer"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "compartments",
+            "transfers",
+            "dose_compartment"
           ],
           "type": "object"
         }

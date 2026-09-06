@@ -1,0 +1,757 @@
+//! Production matrix exponential solver and transfer matrix geometry for linear compartmental systems (issue #37).
+//!
+//! # Method & Algorithm Independence
+//!
+//! Per AGENTS.md ("The production and reference paths may share types, but not scientific algorithms"):
+//! - `mantra-reference::ode::expm` implements a 30-term Taylor series with scaling and squaring.
+//! - This module implements **Higham-style Padé [6/6] scaling and squaring with LU decomposition**
+//!   (Higham 2005 / Al-Mohy & Higham 2009). The rational Padé approximant $R_{6,6}(X) = [Q_6(X)]^{-1} P_6(X)$
+//!   is evaluated via Paterson-Stockmeyer polynomial evaluation and solved via Gaussian elimination with
+//!   partial pivoting, followed by $m$ successive matrix squarings.
+//!
+//! # Transfer Matrix Geometry
+//!
+//! A compartmental transfer matrix $K \in \mathbb{R}^{n \times n}$ has:
+//! - Off-diagonal entries: $K_{ij} = k_{ji} \ge 0$ ($i \neq j$)
+//! - Diagonal entries: $K_{jj} = -\sum_{i \neq j} k_{ij} - \sum_{\mathrm{elim}} k_{0j} \le 0$
+//!
+//! In MANTRA's geometric framework:
+//! 1. $K$ is guaranteed to be a **Metzler matrix** with non-positive column sums $\sum_i K_{ij} \le 0$.
+//! 2. The transition matrix $\Phi(t) = \exp(K t)$ is entrywise non-negative and **sub-stochastic** ($\sum_i \Phi(t)_{ij} \le 1$).
+//! 3. Initial positive amounts $x(0) \ge 0$ strictly remain positive: $x(t) = \Phi(t) x(0) \ge 0$ unconditionally.
+//! 4. If eliminations are zero ($k_{0} = 0$), column sums are exactly 0, and total mass $\sum_i x_i(t) \equiv \sum_i x_i(0)$
+//!    is conserved to machine precision.
+//!
+//! # Affine Inflow via Augmented State
+//!
+//! Exogenous constant infusions with rate vector $u \in \mathbb{R}^n$ satisfy $\dot{x} = K x + u$.
+//! Rather than inverting $K$ (which fails when $K$ has zero elimination), we integrate the $(n+1) \times (n+1)$
+//! augmented system:
+//!
+//! $$\begin{pmatrix} \dot{x} \\ 0 \end{pmatrix} = \begin{pmatrix} K & u \\ 0 & 0 \end{pmatrix} \begin{pmatrix} x \\ 1 \end{pmatrix} \implies \begin{pmatrix} x(t + \Delta t) \\ 1 \end{pmatrix} = \exp\left(\begin{pmatrix} K & u \\ 0 & 0 \end{pmatrix} \Delta t\right) \begin{pmatrix} x(t) \\ 1 \end{pmatrix}$$
+//!
+//! which evaluates the convolution $\int_0^{\Delta t} e^{K(\Delta t - \tau)} u \, d\tau$ exactly and unconditionally.
+
+#![allow(clippy::needless_range_loop)]
+
+use std::collections::BTreeMap;
+
+use nalgebra::DMatrix;
+
+use mantra_data::{EventKind, SubjectEvents};
+use mantra_model::{DualNumber, ExecutableModelPlan, PredictionSource, SemanticId};
+use mantra_types::{MantraError, Result};
+
+use crate::{Prediction, PredictionRecordState};
+
+/// Padé [6/6] coefficients: $c_k = \frac{(12 - k)! 6!}{(12)! k! (6 - k)!}$
+const PADE_C0: f64 = 1.0;
+const PADE_C1: f64 = 0.5;
+const PADE_C2: f64 = 5.0 / 44.0;
+const PADE_C3: f64 = 1.0 / 66.0;
+const PADE_C4: f64 = 1.0 / 792.0;
+const PADE_C5: f64 = 1.0 / 15840.0;
+const PADE_C6: f64 = 1.0 / 665280.0;
+
+/// Padé [6/6] threshold $\theta_6 \approx 1.87$.
+const PADE_THETA: f64 = 1.87;
+
+/// Production matrix exponential for double-precision matrices using Higham Padé [6/6] scaling and squaring.
+pub fn matrix_exp(a: &DMatrix<f64>) -> DMatrix<f64> {
+    let n = a.nrows();
+    assert_eq!(n, a.ncols(), "matrix must be square");
+
+    // 1-norm: max absolute column sum
+    let mut norm = 0.0_f64;
+    for j in 0..n {
+        let mut col_sum = 0.0;
+        for i in 0..n {
+            col_sum += a[(i, j)].abs();
+        }
+        if col_sum > norm {
+            norm = col_sum;
+        }
+    }
+
+    // Determine scaling power m such that 2^-m * norm <= PADE_THETA
+    let mut m = 0;
+    let mut scaled_norm = norm;
+    while scaled_norm > PADE_THETA {
+        scaled_norm *= 0.5;
+        m += 1;
+    }
+
+    let scale = 0.5_f64.powi(m);
+    let x = a * scale;
+
+    // Polynomial powers via Paterson-Stockmeyer
+    let id = DMatrix::<f64>::identity(n, n);
+    let x2 = &x * &x;
+    let x4 = &x2 * &x2;
+    let x6 = &x4 * &x2;
+
+    // Odd terms: U = X * (c1*I + c3*X^2 + c5*X^4)
+    let w = &id * PADE_C1 + &x2 * PADE_C3 + &x4 * PADE_C5;
+    let u = &x * &w;
+
+    // Even terms: V = c0*I + c2*X^2 + c4*X^4 + c6*X^6
+    let v = &id * PADE_C0 + &x2 * PADE_C2 + &x4 * PADE_C4 + &x6 * PADE_C6;
+
+    let p = &v + &u;
+    let q = &v - &u;
+
+    // Solve Q * R = P for R = Q^-1 * P using LU decomposition
+    let lu = q.lu();
+    let mut r = lu.solve(&p).expect("Padé denominator Q must be invertible");
+
+    // Squaring: R <- R^(2^m)
+    for _ in 0..m {
+        r = &r * &r;
+    }
+
+    r
+}
+
+/// Computes matrix exponential and exact directional parameter sensitivities via the block matrix exponential:
+///
+/// $$\exp \begin{pmatrix} A & \frac{\partial A}{\partial p_k} \\ 0 & A \end{pmatrix} = \begin{pmatrix} e^A & \frac{\partial e^A}{\partial p_k} \\ 0 & e^A \end{pmatrix}$$
+pub fn matrix_exp_sens(a: &DMatrix<f64>, da: &[DMatrix<f64>]) -> (DMatrix<f64>, Vec<DMatrix<f64>>) {
+    let n = a.nrows();
+    let exp_a = matrix_exp(a);
+    let mut d_exp_a = Vec::with_capacity(da.len());
+
+    for da_k in da {
+        let mut block = DMatrix::<f64>::zeros(2 * n, 2 * n);
+        // Top-left: A
+        block.view_mut((0, 0), (n, n)).copy_from(a);
+        // Top-right: dA/dp_k
+        block.view_mut((0, n), (n, n)).copy_from(da_k);
+        // Bottom-right: A
+        block.view_mut((n, n), (n, n)).copy_from(a);
+
+        let exp_block = matrix_exp(&block);
+        let sens_k = exp_block.view((0, n), (n, n)).into_owned();
+        d_exp_a.push(sens_k);
+    }
+
+    (exp_a, d_exp_a)
+}
+
+/// Generic matrix-matrix multiplication for 2D vectors over any `T: DualNumber`.
+fn matmul_generic<T: DualNumber>(a: &[Vec<T>], b: &[Vec<T>], dim: usize) -> Vec<Vec<T>> {
+    let n = a.len();
+    let k_len = b.len();
+    let m = b[0].len();
+    let mut c = vec![vec![T::constant(0.0, dim); m]; n];
+
+    for i in 0..n {
+        for l in 0..k_len {
+            let a_il = &a[i][l];
+            if a_il.value() == 0.0 {
+                continue;
+            }
+            for j in 0..m {
+                let term = a_il.multiply(&b[l][j]);
+                c[i][j] = c[i][j].add(&term);
+            }
+        }
+    }
+    c
+}
+
+/// Generic identity matrix of size $n$ over `T: DualNumber`.
+fn identity_generic<T: DualNumber>(n: usize, dim: usize) -> Vec<Vec<T>> {
+    let mut id = vec![vec![T::constant(0.0, dim); n]; n];
+    for i in 0..n {
+        id[i][i] = T::constant(1.0, dim);
+    }
+    id
+}
+
+/// Evaluates the matrix exponential $\exp(A \cdot t)$ for an $n \times n$ matrix over any `T: DualNumber`
+/// using Higham Padé [6/6] scaling and squaring with LU/Gauss-Jordan decomposition.
+///
+/// Because every arithmetic operation is performed over `T: DualNumber`, exact forward sensitivities
+/// of any order (`ForwardValue`, `SecondOrderDual`, `HigherOrderDual`) are evaluated automatically
+/// with machine-precision derivative closure and zero finite-difference error.
+pub fn expm_generic<T: DualNumber>(a: &[Vec<T>], t: f64) -> Result<Vec<Vec<T>>> {
+    let n = a.len();
+    if n == 0 {
+        return Ok(Vec::new());
+    }
+    let dim = a[0][0].dimension();
+
+    // Compute 1-norm of the real value part: ||A * t||_1
+    let mut norm = 0.0_f64;
+    for j in 0..n {
+        let mut col_sum = 0.0;
+        for i in 0..n {
+            col_sum += a[i][j].value().abs() * t.abs();
+        }
+        if col_sum > norm {
+            norm = col_sum;
+        }
+    }
+
+    // Determine scaling power m such that 2^-m * norm <= PADE_THETA
+    let mut m = 0;
+    let mut scaled_norm = norm;
+    while scaled_norm > PADE_THETA {
+        scaled_norm *= 0.5;
+        m += 1;
+    }
+
+    let scale = 0.5_f64.powi(m) * t;
+    let mut x = vec![vec![T::constant(0.0, dim); n]; n];
+    for i in 0..n {
+        for j in 0..n {
+            x[i][j] = a[i][j].scale(scale);
+        }
+    }
+
+    let id = identity_generic::<T>(n, dim);
+    let x2 = matmul_generic(&x, &x, dim);
+    let x4 = matmul_generic(&x2, &x2, dim);
+    let x6 = matmul_generic(&x4, &x2, dim);
+
+    // Odd terms: U = X * (c1*I + c3*X^2 + c5*X^4)
+    let mut w = vec![vec![T::constant(0.0, dim); n]; n];
+    for i in 0..n {
+        for j in 0..n {
+            let term = id[i][j]
+                .scale(PADE_C1)
+                .add(&x2[i][j].scale(PADE_C3))
+                .add(&x4[i][j].scale(PADE_C5));
+            w[i][j] = term;
+        }
+    }
+    let u = matmul_generic(&x, &w, dim);
+
+    // Even terms: V = c0*I + c2*X^2 + c4*X^4 + c6*X^6
+    let mut v = vec![vec![T::constant(0.0, dim); n]; n];
+    for i in 0..n {
+        for j in 0..n {
+            let term = id[i][j]
+                .scale(PADE_C0)
+                .add(&x2[i][j].scale(PADE_C2))
+                .add(&x4[i][j].scale(PADE_C4))
+                .add(&x6[i][j].scale(PADE_C6));
+            v[i][j] = term;
+        }
+    }
+
+    let mut p = vec![vec![T::constant(0.0, dim); n]; n];
+    let mut q = vec![vec![T::constant(0.0, dim); n]; n];
+    for i in 0..n {
+        for j in 0..n {
+            p[i][j] = v[i][j].add(&u[i][j]);
+            q[i][j] = v[i][j].subtract(&u[i][j]);
+        }
+    }
+
+    // Solve Q * R = P in place via Gauss-Jordan elimination with partial pivoting on [Q | P]
+    for k in 0..n {
+        let mut max_val = q[k][k].value().abs();
+        let mut pivot_row = k;
+        for r in (k + 1)..n {
+            let val = q[r][k].value().abs();
+            if val > max_val {
+                max_val = val;
+                pivot_row = r;
+            }
+        }
+        if max_val < 1e-15 {
+            return Err(MantraError::Numerical(
+                "singular matrix encountered in Padé linear solve".into(),
+            ));
+        }
+        if pivot_row != k {
+            q.swap(k, pivot_row);
+            p.swap(k, pivot_row);
+        }
+
+        let pivot = q[k][k].clone();
+        for j in 0..n {
+            q[k][j] = q[k][j].divide(&pivot);
+            p[k][j] = p[k][j].divide(&pivot);
+        }
+
+        for i in 0..n {
+            if i != k {
+                let factor = q[i][k].clone();
+                if factor.value() != 0.0 {
+                    for j in 0..n {
+                        let q_sub = factor.multiply(&q[k][j]);
+                        q[i][j] = q[i][j].subtract(&q_sub);
+                        let p_sub = factor.multiply(&p[k][j]);
+                        p[i][j] = p[i][j].subtract(&p_sub);
+                    }
+                }
+            }
+        }
+    }
+
+    // p is now R = Q^-1 * P
+    let mut r = p;
+
+    // Squaring: R <- R^(2^m)
+    for _ in 0..m {
+        r = matmul_generic(&r, &r, dim);
+    }
+
+    Ok(r)
+}
+
+/// Geometric representation of a compartmental transfer matrix.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TransferMatrix {
+    pub compartment_names: Vec<String>,
+    pub matrix: DMatrix<f64>,
+}
+
+impl TransferMatrix {
+    /// Constructs a transfer matrix from directed transfers and eliminations.
+    pub fn new(
+        compartments: Vec<String>,
+        transfers: Vec<(usize, usize, f64)>,
+        eliminations: Vec<(usize, f64)>,
+    ) -> Result<Self> {
+        let n = compartments.len();
+        if n == 0 {
+            return Err(MantraError::Validation(
+                "transfer matrix requires at least one compartment".into(),
+            ));
+        }
+
+        let mut k = DMatrix::<f64>::zeros(n, n);
+
+        for (from, to, rate) in transfers {
+            if from >= n || to >= n {
+                return Err(MantraError::Validation(
+                    "transfer index exceeds compartment count".into(),
+                ));
+            }
+            if from == to {
+                return Err(MantraError::Validation(
+                    "self-transfer is not allowed".into(),
+                ));
+            }
+            if rate < 0.0 || !rate.is_finite() {
+                return Err(MantraError::Numerical(
+                    "transfer rate must be non-negative and finite".into(),
+                ));
+            }
+            // Flow from `from` into `to` adds to row `to`, col `from`
+            k[(to, from)] += rate;
+            // Outflow from `from` subtracts from row `from`, col `from`
+            k[(from, from)] -= rate;
+        }
+
+        for (comp, rate) in eliminations {
+            if comp >= n {
+                return Err(MantraError::Validation(
+                    "elimination index exceeds compartment count".into(),
+                ));
+            }
+            if rate < 0.0 || !rate.is_finite() {
+                return Err(MantraError::Numerical(
+                    "elimination rate must be non-negative and finite".into(),
+                ));
+            }
+            // Elimination subtracts from row `comp`, col `comp`
+            k[(comp, comp)] -= rate;
+        }
+
+        Ok(Self {
+            compartment_names: compartments,
+            matrix: k,
+        })
+    }
+
+    /// Verifies that the matrix is a Metzler matrix (off-diagonal entries are non-negative).
+    pub fn is_metzler(&self) -> bool {
+        let n = self.matrix.nrows();
+        for i in 0..n {
+            for j in 0..n {
+                if i != j && self.matrix[(i, j)] < -1e-15 {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// Checks if the system strictly conserves mass (all column sums are zero to numerical tolerance).
+    pub fn conserves_mass(&self) -> bool {
+        let n = self.matrix.nrows();
+        for j in 0..n {
+            let mut col_sum = 0.0;
+            for i in 0..n {
+                col_sum += self.matrix[(i, j)];
+            }
+            if col_sum.abs() > 1e-12 {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Checks if the transition matrix $\Phi(\Delta t) = \exp(K \Delta t)$ is sub-stochastic (all entries non-negative, column sums $\le 1$).
+    pub fn is_sub_stochastic(&self, dt: f64) -> bool {
+        let exp_k = matrix_exp(&(&self.matrix * dt));
+        let n = exp_k.nrows();
+        for j in 0..n {
+            let mut col_sum = 0.0;
+            for i in 0..n {
+                let v = exp_k[(i, j)];
+                if v < -1e-14 {
+                    return false;
+                }
+                col_sum += v;
+            }
+            if col_sum > 1.0 + 1e-12 {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+/// A linear compartmental system with input/output event handling.
+#[derive(Debug, Clone)]
+pub struct LinearCompartmentalSystem {
+    pub transfer_matrix: TransferMatrix,
+    pub dose_compartment: usize,
+}
+
+impl LinearCompartmentalSystem {
+    pub fn new(transfer_matrix: TransferMatrix, dose_compartment: usize) -> Result<Self> {
+        if dose_compartment >= transfer_matrix.matrix.nrows() {
+            return Err(MantraError::Validation(
+                "dose compartment index exceeds compartment count".into(),
+            ));
+        }
+        Ok(Self {
+            transfer_matrix,
+            dose_compartment,
+        })
+    }
+
+    /// Advance state from $t$ to $t + \Delta t$ under constant infusion $u$ via augmented state matrix exponential:
+    ///
+    /// $$\exp\left(\begin{pmatrix} K & u \\ 0 & 0 \end{pmatrix} \Delta t\right) \begin{pmatrix} x \\ 1 \end{pmatrix} = \begin{pmatrix} x(t + \Delta t) \\ 1 \end{pmatrix}$$
+    pub fn propagate_state(&self, x: &[f64], u: &[f64], dt: f64) -> Result<Vec<f64>> {
+        let n = self.transfer_matrix.matrix.nrows();
+        if dt <= 0.0 {
+            return Ok(x.to_vec());
+        }
+
+        let mut aug = DMatrix::<f64>::zeros(n + 1, n + 1);
+        aug.view_mut((0, 0), (n, n))
+            .copy_from(&self.transfer_matrix.matrix);
+        for i in 0..n {
+            aug[(i, n)] = u[i];
+        }
+
+        let exp_aug = matrix_exp(&(&aug * dt));
+
+        let mut next_x = vec![0.0; n];
+        for i in 0..n {
+            let mut sum = 0.0;
+            for j in 0..n {
+                sum += exp_aug[(i, j)] * x[j];
+            }
+            sum += exp_aug[(i, n)] * 1.0;
+            next_x[i] = sum;
+        }
+
+        Ok(next_x)
+    }
+
+    /// Computes the state transition matrix $\Phi(\Delta t) = \exp(K \Delta t)$, which can be cached for uniform sampling grids.
+    pub fn transition_matrix(&self, dt: f64) -> DMatrix<f64> {
+        matrix_exp(&(&self.transfer_matrix.matrix * dt))
+    }
+}
+
+/// Generic forward simulation for a compiled `MatrixExponential` model across all sensitivity orders.
+pub fn simulate_subject_forward<T: DualNumber>(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+) -> Result<Vec<(Prediction, T)>> {
+    let kernel = model.matrix_exponential_kernel()?;
+    let values = model.matrix_exponential_values_forward(fixed, random)?;
+    let n = kernel.compartments.len();
+    let dim = fixed.values().next().map(|v| v.dimension()).unwrap_or(0);
+
+    // Build rate matrix K of size n x n
+    let mut k_mat = vec![vec![T::constant(0.0, dim); n]; n];
+    for &(from, to, ref rate) in &values.transfers {
+        k_mat[to][from] = k_mat[to][from].add(rate);
+        k_mat[from][from] = k_mat[from][from].subtract(rate);
+    }
+    for &(comp, ref rate) in &values.eliminations {
+        k_mat[comp][comp] = k_mat[comp][comp].subtract(rate);
+    }
+
+    // Determine dose compartment index
+    let dose_idx = kernel
+        .compartments
+        .iter()
+        .position(|c| c == &kernel.dose_compartment)
+        .ok_or_else(|| {
+            MantraError::Validation(format!(
+                "dose compartment {} not found in compartments",
+                kernel.dose_compartment.0
+            ))
+        })?;
+
+    // Determine observed compartment index
+    let endpoint = &model.model.endpoints[0];
+    let obs_idx = match &endpoint.prediction {
+        PredictionSource::Compartment { id } => kernel
+            .compartments
+            .iter()
+            .position(|c| c == id)
+            .ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "observed compartment {} not found in compartments",
+                    id.0
+                ))
+            })?,
+        PredictionSource::CentralConcentration => {
+            return Err(MantraError::Validation(
+                "matrix_exponential models require endpoint prediction: compartment { id }".into(),
+            ))
+        }
+    };
+
+    let mut amounts = vec![T::constant(0.0, dim); n];
+    let mut infusion_rates = vec![T::constant(0.0, dim); n];
+    let mut current_time = 0.0_f64;
+    let mut predictions = Vec::new();
+
+    for record in &subject.events {
+        let dt = record.time - current_time;
+        if dt > 0.0 {
+            // Build augmented (n + 1) x (n + 1) matrix
+            let mut aug = vec![vec![T::constant(0.0, dim); n + 1]; n + 1];
+            for i in 0..n {
+                for j in 0..n {
+                    aug[i][j] = k_mat[i][j].clone();
+                }
+                aug[i][n] = infusion_rates[i].clone();
+            }
+
+            let exp_aug = expm_generic(&aug, dt)?;
+
+            let mut next_amounts = vec![T::constant(0.0, dim); n];
+            for i in 0..n {
+                let mut sum = T::constant(0.0, dim);
+                for j in 0..n {
+                    let term = exp_aug[i][j].multiply(&amounts[j]);
+                    sum = sum.add(&term);
+                }
+                // Plus inflow integral: exp_aug[i][n] * 1.0
+                sum = sum.add(&exp_aug[i][n]);
+                next_amounts[i] = sum;
+            }
+            amounts = next_amounts;
+            current_time = record.time;
+        }
+
+        match &record.event {
+            EventKind::BolusDose { amount } => {
+                let dose_const = T::constant(*amount, dim);
+                amounts[dose_idx] = amounts[dose_idx].add(&dose_const);
+            }
+            EventKind::InfusionStart { rate } => {
+                let rate_const = T::constant(*rate, dim);
+                infusion_rates[dose_idx] = infusion_rates[dose_idx].add(&rate_const);
+            }
+            EventKind::InfusionStop { rate } => {
+                let current = infusion_rates[dose_idx].value();
+                let next = (current - rate).max(0.0);
+                infusion_rates[dose_idx] = T::constant(next, dim);
+            }
+            EventKind::Observation { value } => {
+                let pred_dual = amounts[obs_idx].clone();
+                let pred_val = pred_dual.value();
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: pred_val,
+                        record_state: PredictionRecordState::Observed,
+                        observation: Some(*value),
+                        lloq: None,
+                        exclusion_reason: None,
+                    },
+                    pred_dual,
+                ));
+            }
+            EventKind::CensoredObservation { lloq } => {
+                let pred_dual = amounts[obs_idx].clone();
+                let pred_val = pred_dual.value();
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: pred_val,
+                        record_state: PredictionRecordState::Censored,
+                        observation: None,
+                        lloq: Some(*lloq),
+                        exclusion_reason: None,
+                    },
+                    pred_dual,
+                ));
+            }
+            EventKind::MissingObservation => {
+                let pred_dual = amounts[obs_idx].clone();
+                let pred_val = pred_dual.value();
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: pred_val,
+                        record_state: PredictionRecordState::Missing,
+                        observation: None,
+                        lloq: None,
+                        exclusion_reason: None,
+                    },
+                    pred_dual,
+                ));
+            }
+            EventKind::ExcludedObservation { value, reason } => {
+                let pred_dual = amounts[obs_idx].clone();
+                let pred_val = pred_dual.value();
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: pred_val,
+                        record_state: PredictionRecordState::Excluded,
+                        observation: *value,
+                        lloq: None,
+                        exclusion_reason: Some(reason.clone()),
+                    },
+                    pred_dual,
+                ));
+            }
+            EventKind::ExtravascularDose { .. } => {
+                return Err(MantraError::Validation(
+                    "matrix_exponential components use bolus or infusion events to designated compartments; extravascular_dose is for absorption models".into(),
+                ));
+            }
+        }
+    }
+
+    Ok(predictions)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expm_scalar_matches_exp_decay() {
+        let k = 0.5;
+        let t = 2.0;
+        let mut a = DMatrix::<f64>::zeros(1, 1);
+        a[(0, 0)] = -k;
+
+        let exp_a = matrix_exp(&(&a * t));
+        let expected = (-k * t).exp();
+        assert!(
+            (exp_a[(0, 0)] - expected).abs() < 1e-13,
+            "expected {expected}, got {}",
+            exp_a[(0, 0)]
+        );
+    }
+
+    #[test]
+    fn expm_two_state_mass_conservation_when_no_elimination() {
+        let k12 = 0.3;
+        let k21 = 0.7;
+        let tm = TransferMatrix::new(
+            vec!["C1".into(), "C2".into()],
+            vec![(0, 1, k12), (1, 0, k21)],
+            vec![],
+        )
+        .unwrap();
+
+        assert!(tm.is_metzler());
+        assert!(tm.conserves_mass());
+
+        for t in [0.1, 1.0, 5.0, 20.0] {
+            assert!(tm.is_sub_stochastic(t));
+            let exp_k = matrix_exp(&(&tm.matrix * t));
+            let col0_sum = exp_k[(0, 0)] + exp_k[(1, 0)];
+            let col1_sum = exp_k[(0, 1)] + exp_k[(1, 1)];
+            assert!((col0_sum - 1.0).abs() < 1e-14);
+            assert!((col1_sum - 1.0).abs() < 1e-14);
+        }
+    }
+
+    #[test]
+    fn matrix_exp_sens_matches_analytical_two_compartment() {
+        // dx1/dt = -k10 x1 - k12 x1 + k21 x2
+        // dx2/dt = k12 x1 - k21 x2
+        let k10 = 0.2;
+        let k12 = 0.4;
+        let k21 = 0.1;
+        let mut a = DMatrix::<f64>::zeros(2, 2);
+        a[(0, 0)] = -(k10 + k12);
+        a[(0, 1)] = k21;
+        a[(1, 0)] = k12;
+        a[(1, 1)] = -k21;
+
+        let mut da_dk10 = DMatrix::<f64>::zeros(2, 2);
+        da_dk10[(0, 0)] = -1.0;
+
+        let (exp_a, d_exp_a) = matrix_exp_sens(&a, &[da_dk10]);
+        assert_eq!(d_exp_a.len(), 1);
+        assert!((exp_a - matrix_exp(&a)).norm() < 1e-14);
+
+        // Finite difference check on d(exp(A))/d(k10)
+        let h = 1e-6;
+        let mut a_plus = a.clone();
+        a_plus[(0, 0)] -= h;
+        let mut a_minus = a.clone();
+        a_minus[(0, 0)] += h;
+        let fd = (matrix_exp(&a_plus) - matrix_exp(&a_minus)) / (2.0 * h);
+
+        for i in 0..2 {
+            for j in 0..2 {
+                let err = (d_exp_a[0][(i, j)] - fd[(i, j)]).abs();
+                assert!(err < 1e-8, "mismatch at ({i}, {j}): err = {err}");
+            }
+        }
+    }
+
+    #[test]
+    fn augmented_state_infusion_matches_analytical_solution() {
+        // 1-compartment constant infusion: dA/dt = -k A + R, A(0) = 0
+        // Analytical: A(t) = (R / k) * (1 - exp(-k * t))
+        let k = 0.25;
+        let r_inf = 50.0;
+        let tm = TransferMatrix::new(vec!["Central".into()], vec![], vec![(0, k)]).unwrap();
+        let sys = LinearCompartmentalSystem::new(tm, 0).unwrap();
+
+        for t in [0.5, 2.0, 10.0] {
+            let state = sys.propagate_state(&[0.0], &[r_inf], t).unwrap();
+            let expected = (r_inf / k) * (1.0 - (-k * t).exp());
+            assert!(
+                (state[0] - expected).abs() < 1e-12,
+                "t={t}: expected {expected}, got {}",
+                state[0]
+            );
+        }
+    }
+}

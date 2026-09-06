@@ -460,6 +460,36 @@ pub enum StructuralComponent {
         peripherals: Vec<PeripheralCompartment>,
         absorption: AbsorptionModel,
     },
+    /// A linear compartmental transfer system integrated via matrix exponential (issue #37):
+    /// state evolves as dx/dt = K x + u, where K is constructed from declared directional
+    /// `transfers` and `eliminations` referencing individual-parameter rate expressions, and u is
+    /// an exogenous constant-rate infusion vector into `dose_compartment`. The resulting rate
+    /// matrix K is guaranteed to be Metzler with non-positive column sums, ensuring that the
+    /// transition matrix exp(K * dt) is entrywise non-negative and sub-stochastic (strictly
+    /// preserving positivity and mass conservation).
+    MatrixExponential {
+        id: SemanticId,
+        compartments: Vec<SemanticId>,
+        transfers: Vec<LinearTransfer>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        eliminations: Vec<LinearElimination>,
+        dose_compartment: SemanticId,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LinearTransfer {
+    pub from: SemanticId,
+    pub to: SemanticId,
+    pub rate: SemanticId,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LinearElimination {
+    pub compartment: SemanticId,
+    pub rate: SemanticId,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -756,6 +786,7 @@ pub enum CompiledComponent {
     OneCompartmentMichaelisMenten(CompiledOneCompartmentMichaelisMenten),
     OneCompartmentZeroOrderElimination(CompiledOneCompartmentZeroOrderElimination),
     TransitAbsorptionLinear(CompiledTransitAbsorptionLinear),
+    MatrixExponential(CompiledMatrixExponential),
 }
 
 impl CompiledComponent {
@@ -767,6 +798,7 @@ impl CompiledComponent {
             Self::OneCompartmentMichaelisMenten(kernel) => &kernel.id,
             Self::OneCompartmentZeroOrderElimination(kernel) => &kernel.id,
             Self::TransitAbsorptionLinear(kernel) => &kernel.id,
+            Self::MatrixExponential(kernel) => &kernel.id,
         }
     }
 }
@@ -822,6 +854,39 @@ pub struct CompiledOneCompartmentZeroOrderElimination {
     pub id: SemanticId,
     pub k0: SemanticId,
     pub volume: SemanticId,
+}
+
+/// The compiled form of `StructuralComponent::MatrixExponential`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledMatrixExponential {
+    pub id: SemanticId,
+    pub compartments: Vec<SemanticId>,
+    pub transfers: Vec<CompiledLinearTransfer>,
+    pub eliminations: Vec<CompiledLinearElimination>,
+    pub dose_compartment: SemanticId,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledLinearTransfer {
+    pub from: SemanticId,
+    pub to: SemanticId,
+    pub from_index: usize,
+    pub to_index: usize,
+    pub rate: SemanticId,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledLinearElimination {
+    pub compartment: SemanticId,
+    pub compartment_index: usize,
+    pub rate: SemanticId,
+}
+
+/// Evaluated transfer rates and elimination rates for a `MatrixExponential` component.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MatrixExponentialValues<T> {
+    pub transfers: Vec<(usize, usize, T)>,
+    pub eliminations: Vec<(usize, T)>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -2994,7 +3059,8 @@ positive and finite"
             | CompiledComponent::GenericOde(_)
             | CompiledComponent::MammillaryLinear(_)
             | CompiledComponent::OneCompartmentMichaelisMenten(_)
-            | CompiledComponent::TransitAbsorptionLinear(_) => Err(MantraError::Unsupported(
+            | CompiledComponent::TransitAbsorptionLinear(_)
+            | CompiledComponent::MatrixExponential(_) => Err(MantraError::Unsupported(
                 "this function requires a one_compartment_zero_order_elimination component".into(),
             )),
         }
@@ -3063,6 +3129,13 @@ second_order_transit_absorption_values/joint_second_order_transit_absorption_val
 higher_order_dual_transit_absorption_values family instead (see issue #62)"
                     .into(),
             )),
+            CompiledComponent::MatrixExponential(_) => Err(MantraError::Unsupported(
+                "matrix_exponential components do not support individual_values, \
+differentiated_individual_values, second_order_individual_values, \
+joint_second_order_individual_values, or joint_higher_order_individual_values; use the \
+matrix_exponential_values family instead (see issue #37)"
+                    .into(),
+            )),
         }
     }
 
@@ -3072,6 +3145,16 @@ higher_order_dual_transit_absorption_values family instead (see issue #62)"
             CompiledComponent::TransitAbsorptionLinear(kernel) => Ok(kernel),
             _ => Err(MantraError::Unsupported(
                 "this function requires a transit_absorption_linear component".into(),
+            )),
+        }
+    }
+
+    /// The compiled `matrix_exponential` kernel, or an explicit `Unsupported` error otherwise.
+    pub fn matrix_exponential_kernel(&self) -> Result<&CompiledMatrixExponential> {
+        match &self.kernel {
+            CompiledComponent::MatrixExponential(kernel) => Ok(kernel),
+            _ => Err(MantraError::Unsupported(
+                "this function requires a matrix_exponential component".into(),
             )),
         }
     }
@@ -3959,7 +4042,8 @@ higher_order_dual_transit_absorption_values family instead (see issue #62)"
             | CompiledComponent::GenericOde(_)
             | CompiledComponent::OneCompartmentMichaelisMenten(_)
             | CompiledComponent::OneCompartmentZeroOrderElimination(_)
-            | CompiledComponent::TransitAbsorptionLinear(_) => Err(MantraError::Unsupported(
+            | CompiledComponent::TransitAbsorptionLinear(_)
+            | CompiledComponent::MatrixExponential(_) => Err(MantraError::Unsupported(
                 "this function requires a mammillary_linear component".into(),
             )),
         }
@@ -3974,7 +4058,8 @@ higher_order_dual_transit_absorption_values family instead (see issue #62)"
             | CompiledComponent::GenericOde(_)
             | CompiledComponent::MammillaryLinear(_)
             | CompiledComponent::OneCompartmentZeroOrderElimination(_)
-            | CompiledComponent::TransitAbsorptionLinear(_) => Err(MantraError::Unsupported(
+            | CompiledComponent::TransitAbsorptionLinear(_)
+            | CompiledComponent::MatrixExponential(_) => Err(MantraError::Unsupported(
                 "this function requires a one_compartment_michaelis_menten component".into(),
             )),
         }
@@ -4023,7 +4108,8 @@ higher_order_dual_transit_absorption_values family instead (see issue #62)"
             | CompiledComponent::MammillaryLinear(_)
             | CompiledComponent::OneCompartmentMichaelisMenten(_)
             | CompiledComponent::OneCompartmentZeroOrderElimination(_)
-            | CompiledComponent::TransitAbsorptionLinear(_) => {
+            | CompiledComponent::TransitAbsorptionLinear(_)
+            | CompiledComponent::MatrixExponential(_) => {
                 return Err(MantraError::Unsupported(
                     "ode_derivative_forward requires a generic_ode component".into(),
                 ))
@@ -4053,6 +4139,108 @@ higher_order_dual_transit_absorption_values family instead (see issue #62)"
             &mut visiting,
             None,
         )
+    }
+
+    /// Evaluates individual parameter values and exact forward sensitivities for a `MatrixExponential`
+    /// component given seeded fixed and random effect maps.
+    pub fn matrix_exponential_values_forward<T: DualNumber>(
+        &self,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+    ) -> Result<MatrixExponentialValues<T>> {
+        let kernel = self.matrix_exponential_kernel()?;
+        let definitions: BTreeMap<_, _> = self
+            .model
+            .individual_parameters
+            .iter()
+            .map(|parameter| (parameter.id.clone(), &parameter.expression))
+            .collect();
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+
+        let mut transfers = Vec::with_capacity(kernel.transfers.len());
+        for t in &kernel.transfers {
+            let rate = evaluate_individual_forward(
+                &t.rate,
+                &definitions,
+                fixed,
+                random,
+                &state,
+                &mut cache,
+                &mut visiting,
+            )?;
+            if !rate.value().is_finite() || rate.value() < 0.0 {
+                return Err(MantraError::Numerical(format!(
+                    "matrix_exponential transfer rate {} must be non-negative and finite; got {}",
+                    t.rate.0,
+                    rate.value()
+                )));
+            }
+            transfers.push((t.from_index, t.to_index, rate));
+        }
+
+        let mut eliminations = Vec::with_capacity(kernel.eliminations.len());
+        for e in &kernel.eliminations {
+            let rate = evaluate_individual_forward(
+                &e.rate,
+                &definitions,
+                fixed,
+                random,
+                &state,
+                &mut cache,
+                &mut visiting,
+            )?;
+            if !rate.value().is_finite() || rate.value() < 0.0 {
+                return Err(MantraError::Numerical(format!(
+                    "matrix_exponential elimination rate {} must be non-negative and finite; got {}",
+                    e.rate.0,
+                    rate.value()
+                )));
+            }
+            eliminations.push((e.compartment_index, rate));
+        }
+
+        Ok(MatrixExponentialValues {
+            transfers,
+            eliminations,
+        })
+    }
+
+    /// Evaluates individual parameter values (value only, no derivatives) for a `MatrixExponential` component.
+    pub fn matrix_exponential_values(&self, eta: &[f64]) -> Result<MatrixExponentialValues<f64>> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let fixed: BTreeMap<_, _> = self
+            .model
+            .parameters
+            .iter()
+            .map(|p| (p.id.clone(), ForwardValue::constant(p.value, 0)))
+            .collect();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .zip(eta.iter().map(|&e| ForwardValue::constant(e, 0)))
+            .collect();
+        let dual_values = self.matrix_exponential_values_forward(&fixed, &random)?;
+        Ok(MatrixExponentialValues {
+            transfers: dual_values
+                .transfers
+                .into_iter()
+                .map(|(from, to, r)| (from, to, r.value))
+                .collect(),
+            eliminations: dual_values
+                .eliminations
+                .into_iter()
+                .map(|(c, r)| (c, r.value))
+                .collect(),
+        })
     }
 }
 
@@ -5572,6 +5760,105 @@ compartments were declared. Use generic_ode instead, which solves this structure
                     absorption: compiled_absorption,
                 })
             }
+            StructuralComponent::MatrixExponential {
+                id,
+                compartments,
+                transfers,
+                eliminations,
+                dose_compartment,
+            } => {
+                require_unique(&mut identifiers, id, "component")?;
+                if compartments.is_empty() {
+                    return Err(MantraError::Validation(
+                        "matrix_exponential component requires at least one compartment".into(),
+                    ));
+                }
+                let mut comp_set = BTreeSet::new();
+                for comp in compartments {
+                    if !comp_set.insert(comp) {
+                        return Err(MantraError::Validation(format!(
+                            "duplicate compartment {} in matrix_exponential component",
+                            comp.0
+                        )));
+                    }
+                }
+                if !comp_set.contains(dose_compartment) {
+                    return Err(MantraError::Validation(format!(
+                        "matrix_exponential dose_compartment {} is not in declared compartments",
+                        dose_compartment.0
+                    )));
+                }
+                let mut compiled_transfers = Vec::new();
+                for transfer in transfers {
+                    let from_index = compartments
+                        .iter()
+                        .position(|c| c == &transfer.from)
+                        .ok_or_else(|| {
+                            MantraError::Validation(format!(
+                                "transfer from {} references undeclared compartment",
+                                transfer.from.0
+                            ))
+                        })?;
+                    let to_index = compartments
+                        .iter()
+                        .position(|c| c == &transfer.to)
+                        .ok_or_else(|| {
+                            MantraError::Validation(format!(
+                                "transfer to {} references undeclared compartment",
+                                transfer.to.0
+                            ))
+                        })?;
+                    if from_index == to_index {
+                        return Err(MantraError::Validation(format!(
+                            "transfer from and to the same compartment {} is not allowed",
+                            transfer.from.0
+                        )));
+                    }
+                    if !definitions.contains_key(&transfer.rate) {
+                        return Err(MantraError::Validation(format!(
+                            "transfer rate references unresolved individual parameter {}",
+                            transfer.rate.0
+                        )));
+                    }
+                    compiled_transfers.push(CompiledLinearTransfer {
+                        from: transfer.from.clone(),
+                        to: transfer.to.clone(),
+                        from_index,
+                        to_index,
+                        rate: transfer.rate.clone(),
+                    });
+                }
+                let mut compiled_eliminations = Vec::new();
+                for elim in eliminations {
+                    let compartment_index = compartments
+                        .iter()
+                        .position(|c| c == &elim.compartment)
+                        .ok_or_else(|| {
+                            MantraError::Validation(format!(
+                                "elimination references undeclared compartment {}",
+                                elim.compartment.0
+                            ))
+                        })?;
+                    if !definitions.contains_key(&elim.rate) {
+                        return Err(MantraError::Validation(format!(
+                            "elimination rate references unresolved individual parameter {}",
+                            elim.rate.0
+                        )));
+                    }
+                    compiled_eliminations.push(CompiledLinearElimination {
+                        compartment: elim.compartment.clone(),
+                        compartment_index,
+                        rate: elim.rate.clone(),
+                    });
+                }
+                CompiledComponent::MatrixExponential(CompiledMatrixExponential {
+                    id: id.clone(),
+                    compartments: compartments.clone(),
+                    transfers: compiled_transfers,
+                    eliminations: compiled_eliminations,
+                    dose_compartment: dose_compartment.clone(),
+                })
+            }
         };
         if self.endpoints.len() != 1 {
             return Err(MantraError::Unsupported(
@@ -5602,7 +5889,18 @@ compartments were declared. Use generic_ode instead, which solves this structure
                     )));
                 }
             }
-            (PredictionSource::CentralConcentration, CompiledComponent::GenericOde(_)) => {
+            (PredictionSource::Compartment { id }, CompiledComponent::MatrixExponential(m)) => {
+                if !m.compartments.contains(id) {
+                    return Err(MantraError::Validation(format!(
+                        "endpoint prediction references unresolved compartment {}",
+                        id.0
+                    )));
+                }
+            }
+            (
+                PredictionSource::CentralConcentration,
+                CompiledComponent::GenericOde(_) | CompiledComponent::MatrixExponential(_),
+            ) => {
                 return Err(MantraError::Validation(
                     "central_concentration prediction requires a one_compartment_linear, \
 mammillary_linear, one_compartment_michaelis_menten, one_compartment_zero_order_elimination, or \
@@ -5619,7 +5917,8 @@ transit_absorption_linear component"
                 | CompiledComponent::TransitAbsorptionLinear(_),
             ) => {
                 return Err(MantraError::Validation(
-                    "compartment prediction requires a generic_ode component".into(),
+                    "compartment prediction requires a generic_ode or matrix_exponential component"
+                        .into(),
                 ));
             }
         }
@@ -5754,6 +6053,9 @@ transit_absorption_linear component"
             }
             CompiledComponent::TransitAbsorptionLinear(_) => {
                 plan.transit_absorption_values(&vec![0.0; plan.eta_dimension()])?;
+            }
+            CompiledComponent::MatrixExponential(_) => {
+                plan.matrix_exponential_values(&vec![0.0; plan.eta_dimension()])?;
             }
             CompiledComponent::GenericOde(ode) => {
                 let fixed: BTreeMap<_, _> = plan
@@ -8258,5 +8560,70 @@ mod tests {
         let json_with_false = r#"{"deterministic":true,"eta_tolerance":1e-5,"eta_max_iterations":200,"retry_captured_subjects":false}"#;
         let parsed_false: RuntimePolicy = serde_json::from_str(json_with_false).unwrap();
         assert!(!parsed_false.retry_captured_subjects);
+    }
+
+    #[test]
+    fn matrix_exponential_compilation_and_values() {
+        let json = r#"{
+            "schema_version": "mantra.model-package/v1alpha2",
+            "scientific_model": {
+                "id": "two-compartment-matrix-exponential",
+                "parameters": [
+                    {"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                    {"id": "V1", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                    {"id": "Q", "value": 8.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                    {"id": "V2", "value": 40.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                    {"id": "SIGMA_ADD", "value": 0.5, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
+                ],
+                "random_effects": [
+                    {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.09]]}
+                ],
+                "individual_parameters": [
+                    {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "CL"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}}]}},
+                    {"id": "V1_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V1"}},
+                    {"id": "Q_i", "unit": {"symbol": "L/h"}, "expression": {"op": "fixed", "id": "Q"}},
+                    {"id": "V2_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V2"}},
+                    {"id": "K10_i", "unit": {"symbol": "1/h"}, "expression": {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"}, "denominator": {"op": "individual", "id": "V1_i"}}},
+                    {"id": "K12_i", "unit": {"symbol": "1/h"}, "expression": {"op": "divide", "numerator": {"op": "individual", "id": "Q_i"}, "denominator": {"op": "individual", "id": "V1_i"}}},
+                    {"id": "K21_i", "unit": {"symbol": "1/h"}, "expression": {"op": "divide", "numerator": {"op": "individual", "id": "Q_i"}, "denominator": {"op": "individual", "id": "V2_i"}}}
+                ],
+                "components": [
+                    {
+                        "kind": "matrix_exponential",
+                        "id": "PK",
+                        "compartments": ["Central", "Peripheral"],
+                        "transfers": [
+                            {"from": "Central", "to": "Peripheral", "rate": "K12_i"},
+                            {"from": "Peripheral", "to": "Central", "rate": "K21_i"}
+                        ],
+                        "eliminations": [
+                            {"compartment": "Central", "rate": "K10_i"}
+                        ],
+                        "dose_compartment": "Central"
+                    }
+                ],
+                "endpoints": [
+                    {"id": "DV", "component": "PK", "prediction": {"compartment": {"id": "Central"}}, "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}
+                ]
+            },
+            "data_bindings": [],
+            "capability_requirements": ["pk.matrix_exponential", "route.iv_bolus", "iiv.lognormal"],
+            "extensions": {}
+        }"#;
+
+        let parsed = load_model_package(json.as_bytes()).expect("load package");
+        let plan = parsed.package.compile().expect("compile plan");
+        assert_eq!(plan.eta_dimension(), 1);
+
+        let values = plan.matrix_exponential_values(&[0.0]).expect("values");
+        assert_eq!(values.transfers.len(), 2);
+        assert_eq!(values.eliminations.len(), 1);
+
+        // K12 = 8 / 20 = 0.4
+        // K21 = 8 / 40 = 0.2
+        // K10 = 4 / 20 = 0.2
+        assert_eq!(values.transfers[0], (0, 1, 0.4));
+        assert_eq!(values.transfers[1], (1, 0, 0.2));
+        assert_eq!(values.eliminations[0], (0, 0.2));
     }
 }

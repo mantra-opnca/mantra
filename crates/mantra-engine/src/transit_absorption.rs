@@ -116,7 +116,8 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         | CompiledComponent::MammillaryLinear(_)
         | CompiledComponent::OneCompartmentMichaelisMenten(_)
         | CompiledComponent::OneCompartmentZeroOrderElimination(_)
-        | CompiledComponent::GenericOde(_) => {
+        | CompiledComponent::GenericOde(_)
+        | CompiledComponent::MatrixExponential(_) => {
             return Err(MantraError::Unsupported(
                 "transit_absorption::simulate_subject_forward requires a transit_absorption_linear component"
                     .into(),

@@ -1,0 +1,114 @@
+{
+  "schema_version": "mantra.model-package/v1alpha2",
+  "scientific_model": {
+    "id": "parent-metabolite-enterohepatic-recirculation",
+    "parameters": [
+      {"id": "KA", "value": 2.5, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
+      {"id": "CL_RENAL", "value": 0.8, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+      {"id": "V_PARENT", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+      {"id": "Q_TISSUE", "value": 2.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+      {"id": "V_TISSUE", "value": 40.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+      {"id": "CL_HEPATIC", "value": 30.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+      {"id": "K_BILIARY", "value": 0.5, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
+      {"id": "K_GALLBLADDER", "value": 0.4, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
+      {"id": "K_EHC", "value": 0.6, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
+      {"id": "K_MET", "value": 0.02, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
+      {"id": "CL_MET", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+      {"id": "V_MET", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+      {"id": "SIGMA_ADD", "value": 0.5, "unit": {"symbol": "mg"}, "domain": "nonnegative", "role": "residual"}
+    ],
+    "random_effects": [
+      {"id": "IIV", "effects": ["ETA_CL_RENAL"], "covariance": [[0.04]]}
+    ],
+    "individual_parameters": [
+      {"id": "KA_i", "unit": {"symbol": "1/h"}, "expression": {"op": "fixed", "id": "KA"}},
+      {"id": "CL_RENAL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "CL_RENAL"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL_RENAL"}}]}},
+      {"id": "V_PARENT_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V_PARENT"}},
+      {"id": "Q_TISSUE_i", "unit": {"symbol": "L/h"}, "expression": {"op": "fixed", "id": "Q_TISSUE"}},
+      {"id": "V_TISSUE_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V_TISSUE"}},
+      {"id": "CL_HEPATIC_i", "unit": {"symbol": "L/h"}, "expression": {"op": "fixed", "id": "CL_HEPATIC"}},
+      {"id": "K_BILIARY_i", "unit": {"symbol": "1/h"}, "expression": {"op": "fixed", "id": "K_BILIARY"}},
+      {"id": "K_GALLBLADDER_i", "unit": {"symbol": "1/h"}, "expression": {"op": "fixed", "id": "K_GALLBLADDER"}},
+      {"id": "K_EHC_i", "unit": {"symbol": "1/h"}, "expression": {"op": "fixed", "id": "K_EHC"}},
+      {"id": "K_MET_i", "unit": {"symbol": "1/h"}, "expression": {"op": "fixed", "id": "K_MET"}},
+      {"id": "CL_MET_i", "unit": {"symbol": "L/h"}, "expression": {"op": "fixed", "id": "CL_MET"}},
+      {"id": "V_MET_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V_MET"}},
+      {"id": "k_a", "unit": {"symbol": "1/h"}, "expression": {"op": "individual", "id": "KA_i"}},
+      {"id": "k_el_p", "unit": {"symbol": "1/h"}, "expression": {"op": "divide", "numerator": {"op": "individual", "id": "CL_RENAL_i"}, "denominator": {"op": "individual", "id": "V_PARENT_i"}}},
+      {"id": "k_dist_p", "unit": {"symbol": "1/h"}, "expression": {"op": "divide", "numerator": {"op": "individual", "id": "Q_TISSUE_i"}, "denominator": {"op": "individual", "id": "V_PARENT_i"}}},
+      {"id": "k_redist_p", "unit": {"symbol": "1/h"}, "expression": {"op": "divide", "numerator": {"op": "individual", "id": "Q_TISSUE_i"}, "denominator": {"op": "individual", "id": "V_TISSUE_i"}}},
+      {"id": "k_hep", "unit": {"symbol": "1/h"}, "expression": {"op": "divide", "numerator": {"op": "individual", "id": "CL_HEPATIC_i"}, "denominator": {"op": "individual", "id": "V_PARENT_i"}}},
+      {"id": "k_biliary", "unit": {"symbol": "1/h"}, "expression": {"op": "individual", "id": "K_BILIARY_i"}},
+      {"id": "k_gallbladder", "unit": {"symbol": "1/h"}, "expression": {"op": "individual", "id": "K_GALLBLADDER_i"}},
+      {"id": "k_ehc", "unit": {"symbol": "1/h"}, "expression": {"op": "individual", "id": "K_EHC_i"}},
+      {"id": "k_met", "unit": {"symbol": "1/h"}, "expression": {"op": "individual", "id": "K_MET_i"}},
+      {"id": "k_el_m", "unit": {"symbol": "1/h"}, "expression": {"op": "divide", "numerator": {"op": "individual", "id": "CL_MET_i"}, "denominator": {"op": "individual", "id": "V_MET_i"}}}
+    ],
+    "components": [
+      {
+        "kind": "matrix_exponential",
+        "id": "PK",
+        "compartments": ["Gut", "CentralParent", "PeripheralTissue", "Liver", "BileDuct", "Gallbladder", "CentralMetabolite"],
+        "transfers": [
+          {
+            "from": "Gut",
+            "to": "CentralParent",
+            "rate": "k_a"
+          },
+          {
+            "from": "CentralParent",
+            "to": "PeripheralTissue",
+            "rate": "k_dist_p"
+          },
+          {
+            "from": "PeripheralTissue",
+            "to": "CentralParent",
+            "rate": "k_redist_p"
+          },
+          {
+            "from": "CentralParent",
+            "to": "Liver",
+            "rate": "k_hep"
+          },
+          {
+            "from": "Liver",
+            "to": "BileDuct",
+            "rate": "k_biliary"
+          },
+          {
+            "from": "BileDuct",
+            "to": "Gallbladder",
+            "rate": "k_gallbladder"
+          },
+          {
+            "from": "Gallbladder",
+            "to": "Gut",
+            "rate": "k_ehc"
+          },
+          {
+            "from": "Liver",
+            "to": "CentralMetabolite",
+            "rate": "k_met"
+          }
+        ],
+        "eliminations": [
+          {
+            "compartment": "CentralParent",
+            "rate": "k_el_p"
+          },
+          {
+            "compartment": "CentralMetabolite",
+            "rate": "k_el_m"
+          }
+        ],
+        "dose_compartment": "Gut"
+      }
+    ],
+    "endpoints": [
+      {"id": "DV_Parent", "component": "PK", "prediction": {"compartment": {"id": "CentralParent"}}, "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": ["pk.matrix_exponential", "route.oral", "iiv.lognormal"],
+  "extensions": {}
+}

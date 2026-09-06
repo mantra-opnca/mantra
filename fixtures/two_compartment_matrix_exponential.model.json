@@ -1,0 +1,57 @@
+{
+  "schema_version": "mantra.model-package/v1alpha2",
+  "scientific_model": {
+    "id": "two-compartment-matrix-exponential",
+    "parameters": [
+      {"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+      {"id": "V1", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+      {"id": "Q", "value": 8.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+      {"id": "V2", "value": 40.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+      {"id": "SIGMA_ADD", "value": 0.5, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
+    ],
+    "random_effects": [
+      {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.09]]}
+    ],
+    "individual_parameters": [
+      {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "CL"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}}]}},
+      {"id": "V1_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V1"}},
+      {"id": "Q_i", "unit": {"symbol": "L/h"}, "expression": {"op": "fixed", "id": "Q"}},
+      {"id": "V2_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V2"}},
+      {"id": "k10_i", "unit": {"symbol": "1/h"}, "expression": {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"}, "denominator": {"op": "individual", "id": "V1_i"}}},
+      {"id": "k12_i", "unit": {"symbol": "1/h"}, "expression": {"op": "divide", "numerator": {"op": "individual", "id": "Q_i"}, "denominator": {"op": "individual", "id": "V1_i"}}},
+      {"id": "k21_i", "unit": {"symbol": "1/h"}, "expression": {"op": "divide", "numerator": {"op": "individual", "id": "Q_i"}, "denominator": {"op": "individual", "id": "V2_i"}}}
+    ],
+    "components": [
+      {
+        "kind": "matrix_exponential",
+        "id": "PK",
+        "compartments": ["Central", "Peripheral"],
+        "transfers": [
+          {
+            "from": "Central",
+            "to": "Peripheral",
+            "rate": "k12_i"
+          },
+          {
+            "from": "Peripheral",
+            "to": "Central",
+            "rate": "k21_i"
+          }
+        ],
+        "eliminations": [
+          {
+            "compartment": "Central",
+            "rate": "k10_i"
+          }
+        ],
+        "dose_compartment": "Central"
+      }
+    ],
+    "endpoints": [
+      {"id": "DV", "component": "PK", "prediction": {"compartment": {"id": "Central"}}, "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": ["pk.matrix_exponential", "route.iv_bolus", "iiv.lognormal"],
+  "extensions": {}
+}

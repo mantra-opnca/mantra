@@ -1,0 +1,17 @@
+{
+  "schema_version": "mantra.events/v1alpha3",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "mg/L"
+  },
+  "records": [
+    {"subject": "subject-1", "time": 0.0, "order": 0, "source_row": 0, "kind": "bolus_dose", "amount": 100.0},
+    {"subject": "subject-1", "time": 0.5, "order": null, "source_row": 1, "kind": "observation", "value": 74.88},
+    {"subject": "subject-1", "time": 1.0, "order": null, "source_row": 2, "kind": "observation", "value": 57.42},
+    {"subject": "subject-1", "time": 2.0, "order": null, "source_row": 3, "kind": "observation", "value": 36.71},
+    {"subject": "subject-1", "time": 4.0, "order": null, "source_row": 4, "kind": "observation", "value": 21.04},
+    {"subject": "subject-1", "time": 8.0, "order": null, "source_row": 5, "kind": "observation", "value": 13.97},
+    {"subject": "subject-1", "time": 16.0, "order": null, "source_row": 6, "kind": "observation", "value": 8.97}
+  ]
+}

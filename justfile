@@ -36,6 +36,10 @@ validation:
     cargo run -q --release -p mantra-engine --example zero_order_elimination_second_order_independent_oracle_validation
     cargo run -q --release -p mantra-engine --example transit_absorption_independent_oracle_validation
     python3 validation/scripts/plot_transit_absorption_diagnostics.py .
+    cargo run -q --release -p mantra-engine --example matrix_exponential_validation
+    cargo run -q --release -p mantra-engine --example matrix_exponential_benchmark
+    python3 validation/scripts/verify_matrix_exponential_oracle.py
+    python3 validation/scripts/plot_matrix_exponential_diagnostics.py .
     cargo run -q --release -p mantra-information --example population_conditional_nll_closure_step_size_grid
     cargo run -q --release -p mantra-information --example population_laplace_nll_closure_step_size_grid
     python3 validation/scripts/plot_derivative_diagnostics.py .
