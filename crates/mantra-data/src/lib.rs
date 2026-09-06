@@ -292,6 +292,25 @@ pub struct SegmentedPopulation {
     pub total_records: usize,
 }
 
+impl SegmentedPopulation {
+    pub fn filter_subjects<F>(&self, predicate: F) -> Self
+    where
+        F: Fn(&SubjectEvents) -> bool,
+    {
+        let subjects: Vec<SubjectEvents> = self
+            .subjects
+            .iter()
+            .filter(|s| predicate(s))
+            .cloned()
+            .collect();
+        let total_records = subjects.iter().map(|s| s.events.len()).sum();
+        SegmentedPopulation {
+            subjects,
+            total_records,
+        }
+    }
+}
+
 pub fn compile_events(records: &[EventRecord]) -> Result<SegmentedPopulation> {
     let mut grouped: BTreeMap<SubjectId, Vec<EventRecord>> = BTreeMap::new();
     for record in records {

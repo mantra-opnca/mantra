@@ -1478,5 +1478,64 @@
     "npde_seed": null,
     "shrinkage_definition": "sd_shrinkage = 1 - SD(EBE)/omega; var_shrinkage = 1 - Var(EBE)/omega^2; epsilon_shrinkage = 1 - SD(IWRES)",
     "geometry_metric": "d_info^2 = eta_hat^T (J^T Sigma^{-1} J) eta_hat; leverage = diag(J (J^T Sigma^{-1} J + Omega^{-1})^{-1} J^T Sigma^{-1})"
-  }
+  },
+  "variability": [
+    {
+      "parameter_id": "CL",
+      "eta_id": "ETA_CL",
+      "domain": "positive",
+      "typical_value": 4.073712923542295,
+      "omega": 0.11580319230375982,
+      "intrinsic_riemannian_dispersion": 0.11580319230375982,
+      "conventional_integration_cv_percent": 11.619252035297608,
+      "conventional_delta_cv_percent": 11.580319230375983,
+      "natural_mean": 4.101119722581425,
+      "natural_variance": 0.2270707736825308,
+      "natural_standard_deviation": 0.4765194368360338,
+      "provenance": {
+        "chart": "log_positive",
+        "quadrature_method": "Gauss-Hermite (Golub-Welsch)",
+        "quadrature_nodes": 32,
+        "literature_reference": "Prybylski (2024) Clin Pharmacokinet, doi:10.1007/s40262-023-01343-2"
+      }
+    },
+    {
+      "parameter_id": "V",
+      "eta_id": "ETA_V",
+      "domain": "positive",
+      "typical_value": 18.11057603177116,
+      "omega": 0.14358104250502396,
+      "intrinsic_riemannian_dispersion": 0.14358104250502396,
+      "conventional_integration_cv_percent": 14.432422988917976,
+      "conventional_delta_cv_percent": 14.358104250502397,
+      "natural_mean": 18.298220902147776,
+      "natural_variance": 6.974229427933096,
+      "natural_standard_deviation": 2.64087664004457,
+      "provenance": {
+        "chart": "log_positive",
+        "quadrature_method": "Gauss-Hermite (Golub-Welsch)",
+        "quadrature_nodes": 32,
+        "literature_reference": "Prybylski (2024) Clin Pharmacokinet, doi:10.1007/s40262-023-01343-2"
+      }
+    },
+    {
+      "parameter_id": "Ka",
+      "eta_id": "ETA_KA",
+      "domain": "positive",
+      "typical_value": 1.0408133101582966,
+      "omega": 0.27866278553091645,
+      "intrinsic_riemannian_dispersion": 0.27866278553091645,
+      "conventional_integration_cv_percent": 28.41610776173261,
+      "conventional_delta_cv_percent": 27.866278553091643,
+      "natural_mean": 1.0820191841619966,
+      "natural_variance": 0.09453640952594422,
+      "natural_standard_deviation": 0.307467737374093,
+      "provenance": {
+        "chart": "log_positive",
+        "quadrature_method": "Gauss-Hermite (Golub-Welsch)",
+        "quadrature_nodes": 32,
+        "literature_reference": "Prybylski (2024) Clin Pharmacokinet, doi:10.1007/s40262-023-01343-2"
+      }
+    }
+  ]
 }

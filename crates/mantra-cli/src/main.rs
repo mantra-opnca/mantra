@@ -128,6 +128,12 @@ enum Command {
         #[arg(long)]
         threads: Option<usize>,
         #[arg(long)]
+        capture_failures: bool,
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        retry_captured_subjects: bool,
+        #[arg(long)]
+        no_retry_captured_subjects: bool,
+        #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
@@ -732,6 +738,9 @@ fn main() -> Result<()> {
             unidentifiable_eta_policy,
             identifiability_threshold,
             threads,
+            capture_failures,
+            retry_captured_subjects,
+            no_retry_captured_subjects,
             output,
             bundle,
             overwrite,
@@ -747,8 +756,11 @@ fn main() -> Result<()> {
                 "fisher-scoring" => model::EtaOptimizerMode::FisherScoring,
                 _ => model::EtaOptimizerMode::DampedNewton,
             };
+            let retry_captured = retry_captured_subjects && !no_retry_captured_subjects;
             let policy = model::RuntimePolicy {
                 num_threads: threads,
+                capture_subject_failures: capture_failures,
+                retry_captured_subjects: retry_captured,
                 eta_optimizer: eta_mode,
                 unidentifiable_eta_policy: parse_unidentifiable_eta_policy(
                     &unidentifiable_eta_policy,

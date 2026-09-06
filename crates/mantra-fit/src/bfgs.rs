@@ -4,10 +4,11 @@
 #![allow(clippy::needless_range_loop)]
 
 use crate::{
-    apply_coordinates, finalize_result, full_gradient, objective, read_coordinates, FitConfig,
-    FitIteration, FitResult,
+    apply_coordinates, clear_closure_cache, finalize_result, full_gradient,
+    is_step_acceptable_armijo, read_coordinates, FitConfig, FitIteration, FitResult,
 };
 use mantra_data::SegmentedPopulation;
+use mantra_engine::evaluate_population;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
@@ -133,6 +134,8 @@ pub(crate) fn run_quasi_newton(
     is_limited_memory: bool,
     history_size: usize,
 ) -> Result<FitResult> {
+    clear_closure_cache();
+
     let omega_dimension = initial.eta_dimension() * (initial.eta_dimension() + 1) / 2;
     if population.subjects.len() < omega_dimension {
         return Err(MantraError::Validation(format!(
@@ -141,6 +144,34 @@ pub(crate) fn run_quasi_newton(
              well-posed with fewer subjects than Omega has free parameters",
             initial.eta_dimension(),
             population.subjects.len()
+        )));
+    }
+
+    let mut permanently_excluded: std::collections::BTreeMap<
+        mantra_types::SubjectId,
+        mantra_engine::SubjectFailure,
+    > = std::collections::BTreeMap::new();
+
+    let mut active_population =
+        if !policy.capture_subject_failures || policy.retry_captured_subjects {
+            population.clone()
+        } else {
+            population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
+        };
+
+    let mut current_eval = evaluate_population(initial, &active_population, policy)?;
+    let mut current_obj = current_eval.objective_value()?;
+
+    if !policy.retry_captured_subjects {
+        for failure in &current_eval.failures {
+            permanently_excluded.insert(failure.subject.clone(), failure.clone());
+        }
+    }
+
+    if current_eval.evaluated_subjects < omega_dimension {
+        return Err(MantraError::Numerical(format!(
+            "only {} subjects successfully evaluated, but Omega estimation requires at least {omega_dimension} subjects",
+            current_eval.evaluated_subjects
         )));
     }
 
@@ -156,8 +187,7 @@ pub(crate) fn run_quasi_newton(
     let mut b_k = eye(dim);
     let mut lbfgs_history: Vec<(Vec<f64>, Vec<f64>, f64)> = Vec::new();
 
-    let mut current_obj = objective(&model, population, policy)?;
-    let current_grad_coords = full_gradient(&model, population, policy, &coordinates)?;
+    let current_grad_coords = full_gradient(&model, &active_population, policy, &coordinates)?;
     let mut g_k = current_grad_coords.to_vec();
     let mut norm = l2_norm(&g_k);
 
@@ -199,17 +229,27 @@ pub(crate) fn run_quasi_newton(
             let candidate_x = axpy_add(&x_k, &p_k, alpha);
             let candidate_coords = coordinates.with_vec(&candidate_x);
             if let Ok(candidate_model) = apply_coordinates(&model, &candidate_coords) {
-                if let Ok(candidate_obj) = objective(&candidate_model, population, policy) {
-                    if candidate_obj.is_finite()
-                        && candidate_obj <= current_obj + c1 * alpha * g_dot_p
-                    {
-                        accepted = Some((
-                            candidate_model,
-                            candidate_coords,
-                            candidate_x,
+                if let Ok(candidate_eval) =
+                    evaluate_population(&candidate_model, &active_population, policy)
+                {
+                    if let Ok(candidate_obj) = candidate_eval.objective_value() {
+                        let arm_threshold = current_obj + c1 * alpha * g_dot_p;
+                        if is_step_acceptable_armijo(
+                            &current_eval,
+                            &candidate_eval,
+                            current_obj,
                             candidate_obj,
-                        ));
-                        break;
+                            arm_threshold,
+                        ) {
+                            accepted = Some((
+                                candidate_model,
+                                candidate_coords,
+                                candidate_x,
+                                candidate_obj,
+                                candidate_eval,
+                            ));
+                            break;
+                        }
                     }
                 }
             }
@@ -223,9 +263,39 @@ pub(crate) fn run_quasi_newton(
             step: if accepted.is_some() { alpha } else { 0.0 },
         });
 
-        if let Some((next_model, next_coords, next_x, next_obj)) = accepted {
+        if let Some((next_model, next_coords, next_x, next_obj, next_eval)) = accepted {
+            let current_common_obj: f64 = current_eval.subjects.iter().map(|s| s.laplace_nll).sum();
+            let current_set: std::collections::BTreeSet<_> =
+                current_eval.subjects.iter().map(|s| &s.subject).collect();
+            let cand_common_obj: f64 = next_eval
+                .subjects
+                .iter()
+                .filter(|s| current_set.contains(&s.subject))
+                .map(|s| s.laplace_nll)
+                .sum();
+            let diff = (current_common_obj - cand_common_obj).abs();
+            if diff <= config.objective_tolerance * (1.0 + current_common_obj.abs()) {
+                converged = true;
+                model = next_model;
+                break;
+            }
+
+            if !policy.retry_captured_subjects {
+                for failure in &next_eval.failures {
+                    permanently_excluded.insert(failure.subject.clone(), failure.clone());
+                }
+            }
+
+            active_population =
+                if !policy.capture_subject_failures || policy.retry_captured_subjects {
+                    population.clone()
+                } else {
+                    population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
+                };
+
             let s_k: Vec<f64> = next_x.iter().zip(&x_k).map(|(nx, x)| nx - x).collect();
-            let next_grad_coords = full_gradient(&next_model, population, policy, &next_coords)?;
+            let next_grad_coords =
+                full_gradient(&next_model, &active_population, policy, &next_coords)?;
             let next_g = next_grad_coords.to_vec();
             let y_k: Vec<f64> = next_g.iter().zip(&g_k).map(|(ng, g)| ng - g).collect();
 
@@ -273,25 +343,27 @@ pub(crate) fn run_quasi_newton(
                 }
             }
 
-            if (current_obj - next_obj).abs()
-                <= config.objective_tolerance * (1.0 + current_obj.abs())
-            {
-                converged = true;
-                model = next_model;
-                break;
-            }
-
             model = next_model;
             x_k = next_x;
             g_k = next_g;
             current_obj = next_obj;
+            current_eval = next_eval;
             norm = l2_norm(&g_k);
         } else {
             break;
         }
     }
 
-    finalize_result(method, model, population, policy, config, converged, trace)
+    finalize_result(
+        method,
+        model,
+        population,
+        policy,
+        config,
+        converged,
+        trace,
+        &permanently_excluded,
+    )
 }
 
 /// Fits a population model using dense Euclidean BFGS with Powell damping

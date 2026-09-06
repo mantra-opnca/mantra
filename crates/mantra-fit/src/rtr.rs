@@ -21,15 +21,15 @@
 #![allow(clippy::needless_range_loop)]
 
 use mantra_data::SegmentedPopulation;
-use mantra_engine::solve_cholesky;
+use mantra_engine::{evaluate_population, solve_cholesky};
 use mantra_information::population_laplace_nll_implicit_function_theorem_closure;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
-use mantra_types::Result;
+use mantra_types::{MantraError, Result};
 
 use crate::rbfgs::{assemble_metric, riemannian_inner_product};
 use crate::{
-    apply_coordinates, block_offsets, finalize_result, objective, read_coordinates, FitConfig,
-    FitIteration, FitResult, JointCoordinates,
+    apply_coordinates, block_offsets, clear_closure_cache, finalize_result, read_coordinates,
+    FitConfig, FitIteration, FitResult, JointCoordinates,
 };
 
 /// Computes the exact population Laplace NLL gradient and Hessian in coordinate order
@@ -192,16 +192,56 @@ pub fn fit_rtr(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
+    clear_closure_cache();
+
+    let omega_dimension = initial.eta_dimension() * (initial.eta_dimension() + 1) / 2;
+    if population.subjects.len() < omega_dimension {
+        return Err(MantraError::Validation(format!(
+            "Omega has {omega_dimension} free log-Cholesky coordinates (eta dimension {}) but the \
+             population has only {} subjects; population Omega/residual estimation is not \
+             well-posed with fewer subjects than Omega has free parameters",
+            initial.eta_dimension(),
+            population.subjects.len()
+        )));
+    }
+
+    let mut permanently_excluded: std::collections::BTreeMap<
+        mantra_types::SubjectId,
+        mantra_engine::SubjectFailure,
+    > = std::collections::BTreeMap::new();
+
+    let mut active_population =
+        if !policy.capture_subject_failures || policy.retry_captured_subjects {
+            population.clone()
+        } else {
+            population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
+        };
+
+    let mut current_eval = evaluate_population(initial, &active_population, policy)?;
+    let mut current_obj = current_eval.objective_value()?;
+
+    if !policy.retry_captured_subjects {
+        for failure in &current_eval.failures {
+            permanently_excluded.insert(failure.subject.clone(), failure.clone());
+        }
+    }
+
+    if current_eval.evaluated_subjects < omega_dimension {
+        return Err(MantraError::Numerical(format!(
+            "only {} subjects successfully evaluated, but Omega estimation requires at least {omega_dimension} subjects",
+            current_eval.evaluated_subjects
+        )));
+    }
+
     let mut model = initial.clone();
     let mut coordinates = read_coordinates(&model)?;
     let mut x_k = coordinates.to_vec();
     let d = x_k.len();
 
-    let mut current_obj = objective(&model, population, policy)?;
     let (mut grad_coords, mut hess_coords) =
-        full_gradient_and_hessian(&model, population, policy, &coordinates)?;
+        full_gradient_and_hessian(&model, &active_population, policy, &coordinates)?;
 
-    let (mut g_k, mut lower_k) = assemble_metric(&model, population, policy, config)?;
+    let (mut g_k, mut lower_k) = assemble_metric(&model, &active_population, policy, config)?;
     let grad_riemann = solve_cholesky(&lower_k, &grad_coords)?;
     let mut grad_norm = riemannian_inner_product(&g_k, &grad_riemann, &grad_riemann)
         .abs()
@@ -248,54 +288,103 @@ pub fn fit_rtr(
         let candidate_coords = coordinates.with_vec(&candidate_x);
 
         let eval_trial = apply_coordinates(&model, &candidate_coords).and_then(|cand_model| {
-            let obj = objective(&cand_model, population, policy)?;
-            Ok((cand_model, obj))
+            let cand_eval = evaluate_population(&cand_model, &active_population, policy)?;
+            let obj = cand_eval.objective_value()?;
+            Ok((cand_model, obj, cand_eval))
         });
 
         let mut step_accepted = false;
         let mut actual_reduction = 0.0;
 
         match eval_trial {
-            Ok((cand_model, cand_obj)) => {
-                actual_reduction = current_obj - cand_obj;
-                let rho = if pred_reduction.abs() > 1e-14 {
-                    actual_reduction / pred_reduction
-                } else if actual_reduction > 0.0 {
-                    1.0
-                } else {
-                    0.0
-                };
+            Ok((cand_model, cand_obj, cand_eval)) => {
+                let current_set: std::collections::BTreeSet<_> =
+                    current_eval.subjects.iter().map(|s| &s.subject).collect();
+                let cand_map: std::collections::BTreeMap<_, _> = cand_eval
+                    .subjects
+                    .iter()
+                    .map(|s| (&s.subject, s.laplace_nll))
+                    .collect();
 
-                // Adjust trust-region radius based on agreement ratio
-                if rho < 0.25 {
-                    delta = (0.25 * delta).max(delta_min);
-                } else if rho > 0.75 && (hit_boundary || step_norm >= 0.8 * delta) {
-                    delta = (2.0 * delta).min(delta_max);
+                let mut all_survived = true;
+                for curr_subj in &current_set {
+                    if !cand_map.contains_key(curr_subj) {
+                        all_survived = false;
+                        break;
+                    }
                 }
 
-                // Step acceptance test
-                if rho > 1e-4 {
-                    step_accepted = true;
-                    model = cand_model;
-                    coordinates = candidate_coords;
-                    x_k = candidate_x;
-                    current_obj = cand_obj;
+                if all_survived {
+                    let curr_common_obj: f64 =
+                        current_eval.subjects.iter().map(|s| s.laplace_nll).sum();
+                    let cand_common_obj: f64 =
+                        current_set.iter().map(|s| cand_map.get(s).unwrap()).sum();
+                    actual_reduction = curr_common_obj - cand_common_obj;
 
-                    // Re-evaluate derivatives at new iterate
-                    let (next_grad, next_hess) =
-                        full_gradient_and_hessian(&model, population, policy, &coordinates)?;
-                    let (next_g, next_lower) = assemble_metric(&model, population, policy, config)?;
-                    let next_grad_riem = solve_cholesky(&next_lower, &next_grad)?;
-                    let next_grad_norm =
-                        riemannian_inner_product(&next_g, &next_grad_riem, &next_grad_riem)
-                            .abs()
-                            .sqrt();
+                    let rho = if pred_reduction.abs() > 1e-14 {
+                        actual_reduction / pred_reduction
+                    } else if actual_reduction > 0.0 {
+                        1.0
+                    } else {
+                        0.0
+                    };
 
-                    grad_coords = next_grad;
-                    hess_coords = next_hess;
-                    g_k = next_g;
-                    lower_k = next_lower;
-                    grad_norm = next_grad_norm;
+                    // Adjust trust-region radius based on agreement ratio
+                    if rho < 0.25 {
+                        delta = (0.25 * delta).max(delta_min);
+                    } else if rho > 0.75 && (hit_boundary || step_norm >= 0.8 * delta) {
+                        delta = (2.0 * delta).min(delta_max);
+                    }
+
+                    // Step acceptance test
+                    if rho > 1e-4 {
+                        step_accepted = true;
+                        model = cand_model;
+                        coordinates = candidate_coords;
+                        x_k = candidate_x;
+                        current_obj = cand_obj;
+                        current_eval = cand_eval;
+
+                        if !policy.retry_captured_subjects {
+                            for failure in &current_eval.failures {
+                                permanently_excluded
+                                    .insert(failure.subject.clone(), failure.clone());
+                            }
+                        }
+
+                        active_population = if !policy.capture_subject_failures
+                            || policy.retry_captured_subjects
+                        {
+                            population.clone()
+                        } else {
+                            population
+                                .filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
+                        };
+
+                        // Re-evaluate derivatives at new iterate
+                        let (next_grad, next_hess) = full_gradient_and_hessian(
+                            &model,
+                            &active_population,
+                            policy,
+                            &coordinates,
+                        )?;
+                        let (next_g, next_lower) =
+                            assemble_metric(&model, &active_population, policy, config)?;
+                        let next_grad_riem = solve_cholesky(&next_lower, &next_grad)?;
+                        let next_grad_norm =
+                            riemannian_inner_product(&next_g, &next_grad_riem, &next_grad_riem)
+                                .abs()
+                                .sqrt();
+
+                        grad_coords = next_grad;
+                        hess_coords = next_hess;
+                        g_k = next_g;
+                        lower_k = next_lower;
+                        grad_norm = next_grad_norm;
+                    }
+                } else {
+                    // Dropped working subjects: shrink trust region and reject step
+                    delta = (0.25 * delta).max(delta_min);
                 }
             }
             Err(_) => {
@@ -338,5 +427,6 @@ pub fn fit_rtr(
         config,
         converged,
         trace,
+        &permanently_excluded,
     )
 }

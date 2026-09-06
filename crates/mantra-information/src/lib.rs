@@ -1,5 +1,7 @@
 //! Explicitly typed information operators.
 
+#![allow(clippy::type_complexity)]
+
 mod population_conditional_nll_closure;
 pub use population_conditional_nll_closure::{
     population_conditional_nll_implicit_function_theorem_closure,
@@ -466,18 +468,66 @@ pub fn population_observed_hessian_decomposition(
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
 
-    let subject_results: Result<Vec<_>> = population
-        .subjects
-        .par_iter()
-        .map(|subject| subject_laplace_hessian(model, subject, policy, step))
-        .collect();
-    let subject_results = subject_results?;
+    let subject_results: Vec<(mantra_data::SubjectEvents, Vec<Vec<f64>>)> = if !policy
+        .capture_subject_failures
+    {
+        let evaluate_all = || -> Result<Vec<(mantra_data::SubjectEvents, Vec<Vec<f64>>)>> {
+            population
+                .subjects
+                .par_iter()
+                .map(|subject| {
+                    let h = subject_laplace_hessian(model, subject, policy, step)?;
+                    Ok((subject.clone(), h))
+                })
+                .collect()
+        };
+        if let Some(threads) = policy.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                })?;
+            pool.install(evaluate_all)?
+        } else {
+            evaluate_all()?
+        }
+    } else {
+        let evaluate_all = || -> Vec<std::result::Result<(mantra_data::SubjectEvents, Vec<Vec<f64>>), MantraError>> {
+                population
+                    .subjects
+                    .par_iter()
+                    .map(|subject| {
+                        subject_laplace_hessian(model, subject, policy, step).map(|h| (subject.clone(), h))
+                    })
+                    .collect()
+            };
+        let results = if let Some(threads) = policy.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                })?;
+            pool.install(evaluate_all)
+        } else {
+            evaluate_all()
+        };
+        let successful: Vec<_> = results.into_iter().flatten().collect();
+        if successful.is_empty() {
+            return Err(MantraError::Numerical(format!(
+                    "all {} subjects in the population failed numerical evaluation during observed Hessian",
+                    population.subjects.len()
+                )));
+        }
+        successful
+    };
 
-    for (subject, subject_values) in population.subjects.iter().zip(subject_results) {
-        add_matrix(&mut values, &subject_values);
+    for (subject, subject_values) in &subject_results {
+        add_matrix(&mut values, subject_values);
         subject_contributions.push(SubjectInformationContribution {
             subject: subject.subject.clone(),
-            values: subject_values,
+            values: subject_values.clone(),
         });
         record_contributions.extend(subject_only_record_contributions(
             subject,
@@ -548,14 +598,64 @@ pub fn subject_score_outer_product_decomposition(
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
 
-    let subject_scores: Result<Vec<_>> = population
-        .subjects
-        .par_iter()
-        .map(|subject| subject_laplace_score(model, subject, policy, step))
-        .collect();
-    let subject_scores = subject_scores?;
+    let subject_scores: Vec<(mantra_data::SubjectEvents, Vec<f64>)> = if !policy
+        .capture_subject_failures
+    {
+        let evaluate_all = || -> Result<Vec<(mantra_data::SubjectEvents, Vec<f64>)>> {
+            population
+                .subjects
+                .par_iter()
+                .map(|subject| {
+                    let score = subject_laplace_score(model, subject, policy, step)?;
+                    Ok((subject.clone(), score))
+                })
+                .collect()
+        };
+        if let Some(threads) = policy.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                })?;
+            pool.install(evaluate_all)?
+        } else {
+            evaluate_all()?
+        }
+    } else {
+        let evaluate_all =
+            || -> Vec<std::result::Result<(mantra_data::SubjectEvents, Vec<f64>), MantraError>> {
+                population
+                    .subjects
+                    .par_iter()
+                    .map(|subject| {
+                        subject_laplace_score(model, subject, policy, step)
+                            .map(|score| (subject.clone(), score))
+                    })
+                    .collect()
+            };
+        let results = if let Some(threads) = policy.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                })?;
+            pool.install(evaluate_all)
+        } else {
+            evaluate_all()
+        };
+        let successful: Vec<_> = results.into_iter().flatten().collect();
+        if successful.is_empty() {
+            return Err(MantraError::Numerical(format!(
+                    "all {} subjects in the population failed numerical evaluation during score outer product",
+                    population.subjects.len()
+                )));
+        }
+        successful
+    };
 
-    for (subject, score) in population.subjects.iter().zip(subject_scores) {
+    for (subject, score) in &subject_scores {
         let mut subject_values = zero_matrix(p);
         for i in 0..p {
             for j in 0..p {
@@ -778,58 +878,126 @@ pub fn expected_information_omega_log_cholesky_decomposition(
         omega_derivatives.push(derivative);
     }
     let mut values = zero_matrix(dimension);
-    let evaluate_all = || -> Result<Vec<(SubjectInformationContribution, Vec<RecordInformationContribution>)>> {
-        population
-            .subjects
-            .par_iter()
-            .map(|subject| {
-                let linearization = subject_linearization_at_conditional_mode(model, subject, policy)?;
-                let m = linearization.jacobian.len();
-                let mut derivatives = Vec::with_capacity(dimension);
-                for domega in &omega_derivatives {
-                    let mut derivative = vec![vec![0.0; m]; m];
-                    for r in 0..m {
-                        for c in 0..m {
-                            let mut value = 0.0;
-                            for k in 0..q {
-                                for l in 0..q {
-                                    value += linearization.jacobian[r][k]
-                                        * domega[k][l]
-                                        * linearization.jacobian[c][l];
+    let subject_results: Vec<(
+        SubjectInformationContribution,
+        Vec<RecordInformationContribution>,
+    )> = if !policy.capture_subject_failures {
+        let evaluate_all = || -> Result<Vec<(SubjectInformationContribution, Vec<RecordInformationContribution>)>> {
+                population
+                    .subjects
+                    .par_iter()
+                    .map(|subject| {
+                        let linearization = subject_linearization_at_conditional_mode(model, subject, policy)?;
+                        let m = linearization.jacobian.len();
+                        let mut derivatives = Vec::with_capacity(dimension);
+                        for domega in &omega_derivatives {
+                            let mut derivative = vec![vec![0.0; m]; m];
+                            for r in 0..m {
+                                for c in 0..m {
+                                    let mut value = 0.0;
+                                    for k in 0..q {
+                                        for l in 0..q {
+                                            value += linearization.jacobian[r][k]
+                                                * domega[k][l]
+                                                * linearization.jacobian[c][l];
+                                        }
+                                    }
+                                    derivative[r][c] = value;
                                 }
                             }
-                            derivative[r][c] = value;
+                            derivatives.push(derivative);
                         }
-                    }
-                    derivatives.push(derivative);
-                }
-                let subject_values =
-                    variance_component_information_contribution(&linearization.covariance, &derivatives)?;
-                let contrib = SubjectInformationContribution {
-                    subject: subject.subject.clone(),
-                    values: subject_values,
-                };
-                let recs = subject_only_record_contributions(
-                    subject,
-                    dimension,
-                    "Omega expected-information decomposition stops at subject granularity; record-level \
-                     attribution is not defined for a linearized-covariance trace quantity",
-                );
-                Ok((contrib, recs))
-            })
-            .collect()
-    };
+                        let subject_values =
+                            variance_component_information_contribution(&linearization.covariance, &derivatives)?;
+                        let contrib = SubjectInformationContribution {
+                            subject: subject.subject.clone(),
+                            values: subject_values,
+                        };
+                        let recs = subject_only_record_contributions(
+                            subject,
+                            dimension,
+                            "Omega expected-information decomposition stops at subject granularity; record-level \
+                             attribution is not defined for a linearized-covariance trace quantity",
+                        );
+                        Ok((contrib, recs))
+                    })
+                    .collect()
+            };
 
-    let subject_results = if let Some(threads) = policy.num_threads {
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(threads)
-            .build()
-            .map_err(|e| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-            })?;
-        pool.install(evaluate_all)?
+        if let Some(threads) = policy.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                })?;
+            pool.install(evaluate_all)?
+        } else {
+            evaluate_all()?
+        }
     } else {
-        evaluate_all()?
+        let evaluate_all = || -> Vec<std::result::Result<(SubjectInformationContribution, Vec<RecordInformationContribution>), MantraError>> {
+                population
+                    .subjects
+                    .par_iter()
+                    .map(|subject| {
+                        let linearization = subject_linearization_at_conditional_mode(model, subject, policy)?;
+                        let m = linearization.jacobian.len();
+                        let mut derivatives = Vec::with_capacity(dimension);
+                        for domega in &omega_derivatives {
+                            let mut derivative = vec![vec![0.0; m]; m];
+                            for r in 0..m {
+                                for c in 0..m {
+                                    let mut value = 0.0;
+                                    for k in 0..q {
+                                        for l in 0..q {
+                                            value += linearization.jacobian[r][k]
+                                                * domega[k][l]
+                                                * linearization.jacobian[c][l];
+                                        }
+                                    }
+                                    derivative[r][c] = value;
+                                }
+                            }
+                            derivatives.push(derivative);
+                        }
+                        let subject_values =
+                            variance_component_information_contribution(&linearization.covariance, &derivatives)?;
+                        let contrib = SubjectInformationContribution {
+                            subject: subject.subject.clone(),
+                            values: subject_values,
+                        };
+                        let recs = subject_only_record_contributions(
+                            subject,
+                            dimension,
+                            "Omega expected-information decomposition stops at subject granularity; record-level \
+                             attribution is not defined for a linearized-covariance trace quantity",
+                        );
+                        Ok((contrib, recs))
+                    })
+                    .collect()
+            };
+
+        let results = if let Some(threads) = policy.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                })?;
+            pool.install(evaluate_all)
+        } else {
+            evaluate_all()
+        };
+
+        let successful: Vec<_> = results.into_iter().flatten().collect();
+        if successful.is_empty() {
+            return Err(MantraError::Numerical(format!(
+                    "all {} subjects in the population failed numerical evaluation during Omega expected information",
+                    population.subjects.len()
+                )));
+        }
+        successful
     };
 
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
@@ -892,56 +1060,122 @@ pub fn expected_information_residual_log_positive_decomposition(
     let coordinates = model.residual_log_coordinates();
     let dimension = coordinates.len();
     let mut values = zero_matrix(dimension);
-    let evaluate_all = || -> Result<Vec<(SubjectInformationContribution, Vec<RecordInformationContribution>)>> {
-        population
-            .subjects
-            .par_iter()
-            .map(|subject| {
-                let linearization = subject_linearization_at_conditional_mode(model, subject, policy)?;
-                let m = linearization.included_predictions.len();
-                let mut derivatives = Vec::with_capacity(dimension);
-                for b in 0..dimension {
-                    let mut plus = coordinates.clone();
-                    let mut minus = coordinates.clone();
-                    plus[b] += step;
-                    minus[b] -= step;
-                    let residual_plus = model.with_residual_log_coordinates(&plus)?.residual;
-                    let residual_minus = model.with_residual_log_coordinates(&minus)?.residual;
-                    let mut derivative = vec![vec![0.0; m]; m];
-                    for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
-                        let r_plus = 1.0 / fisher_weight(&residual_plus, prediction);
-                        let r_minus = 1.0 / fisher_weight(&residual_minus, prediction);
-                        derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
-                    }
-                    derivatives.push(derivative);
-                }
-                let subject_values =
-                    variance_component_information_contribution(&linearization.covariance, &derivatives)?;
-                let contrib = SubjectInformationContribution {
-                    subject: subject.subject.clone(),
-                    values: subject_values,
-                };
-                let recs = subject_only_record_contributions(
-                    subject,
-                    dimension,
-                    "residual-error expected-information decomposition stops at subject granularity; \
-                     record-level attribution is not defined for a linearized-covariance trace quantity",
-                );
-                Ok((contrib, recs))
-            })
-            .collect()
-    };
+    let subject_results: Vec<(
+        SubjectInformationContribution,
+        Vec<RecordInformationContribution>,
+    )> = if !policy.capture_subject_failures {
+        let evaluate_all = || -> Result<Vec<(SubjectInformationContribution, Vec<RecordInformationContribution>)>> {
+                population
+                    .subjects
+                    .par_iter()
+                    .map(|subject| {
+                        let linearization = subject_linearization_at_conditional_mode(model, subject, policy)?;
+                        let m = linearization.included_predictions.len();
+                        let mut derivatives = Vec::with_capacity(dimension);
+                        for b in 0..dimension {
+                            let mut plus = coordinates.clone();
+                            let mut minus = coordinates.clone();
+                            plus[b] += step;
+                            minus[b] -= step;
+                            let residual_plus = model.with_residual_log_coordinates(&plus)?.residual;
+                            let residual_minus = model.with_residual_log_coordinates(&minus)?.residual;
+                            let mut derivative = vec![vec![0.0; m]; m];
+                            for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
+                                let r_plus = 1.0 / fisher_weight(&residual_plus, prediction);
+                                let r_minus = 1.0 / fisher_weight(&residual_minus, prediction);
+                                derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
+                            }
+                            derivatives.push(derivative);
+                        }
+                        let subject_values =
+                            variance_component_information_contribution(&linearization.covariance, &derivatives)?;
+                        let contrib = SubjectInformationContribution {
+                            subject: subject.subject.clone(),
+                            values: subject_values,
+                        };
+                        let recs = subject_only_record_contributions(
+                            subject,
+                            dimension,
+                            "residual-error expected-information decomposition stops at subject granularity; \
+                             record-level attribution is not defined for a linearized-covariance trace quantity",
+                        );
+                        Ok((contrib, recs))
+                    })
+                    .collect()
+            };
 
-    let subject_results = if let Some(threads) = policy.num_threads {
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(threads)
-            .build()
-            .map_err(|e| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-            })?;
-        pool.install(evaluate_all)?
+        if let Some(threads) = policy.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                })?;
+            pool.install(evaluate_all)?
+        } else {
+            evaluate_all()?
+        }
     } else {
-        evaluate_all()?
+        let evaluate_all = || -> Vec<std::result::Result<(SubjectInformationContribution, Vec<RecordInformationContribution>), MantraError>> {
+                population
+                    .subjects
+                    .par_iter()
+                    .map(|subject| {
+                        let linearization = subject_linearization_at_conditional_mode(model, subject, policy)?;
+                        let m = linearization.included_predictions.len();
+                        let mut derivatives = Vec::with_capacity(dimension);
+                        for b in 0..dimension {
+                            let mut plus = coordinates.clone();
+                            let mut minus = coordinates.clone();
+                            plus[b] += step;
+                            minus[b] -= step;
+                            let residual_plus = model.with_residual_log_coordinates(&plus)?.residual;
+                            let residual_minus = model.with_residual_log_coordinates(&minus)?.residual;
+                            let mut derivative = vec![vec![0.0; m]; m];
+                            for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
+                                let r_plus = 1.0 / fisher_weight(&residual_plus, prediction);
+                                let r_minus = 1.0 / fisher_weight(&residual_minus, prediction);
+                                derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
+                            }
+                            derivatives.push(derivative);
+                        }
+                        let subject_values =
+                            variance_component_information_contribution(&linearization.covariance, &derivatives)?;
+                        let contrib = SubjectInformationContribution {
+                            subject: subject.subject.clone(),
+                            values: subject_values,
+                        };
+                        let recs = subject_only_record_contributions(
+                            subject,
+                            dimension,
+                            "residual-error expected-information decomposition stops at subject granularity; \
+                             record-level attribution is not defined for a linearized-covariance trace quantity",
+                        );
+                        Ok((contrib, recs))
+                    })
+                    .collect()
+            };
+
+        let results = if let Some(threads) = policy.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                })?;
+            pool.install(evaluate_all)
+        } else {
+            evaluate_all()
+        };
+
+        let successful: Vec<_> = results.into_iter().flatten().collect();
+        if successful.is_empty() {
+            return Err(MantraError::Numerical(format!(
+                    "all {} subjects in the population failed numerical evaluation during residual expected information",
+                    population.subjects.len()
+                )));
+        }
+        successful
     };
 
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
@@ -2287,5 +2521,51 @@ mod tests {
         assert_eq!(hess_1.information.values, hess_4.information.values);
         assert_eq!(grad_1.subjects, grad_4.subjects);
         assert_eq!(hess_1.subjects, hess_4.subjects);
+    }
+
+    #[test]
+    fn population_closure_captures_subject_failures_when_enabled() {
+        use mantra_data::compile_events;
+        use mantra_model::load_model_package;
+
+        let model_bytes =
+            include_bytes!("../../../validation/error-handling/fixtures/oral_lognormal.model.json");
+        let package = load_model_package(model_bytes).unwrap().package;
+        let plan = package.compile().unwrap();
+
+        let events_bytes = include_bytes!(
+            "../../../validation/error-handling/fixtures/mixed_population.events.json"
+        );
+        let event_doc: mantra_data::CanonicalEventDocument =
+            serde_json::from_slice(events_bytes).unwrap();
+        let population = compile_events(&event_doc.records).unwrap();
+
+        // 1. By default (capture_subject_failures: false), closure fails immediately
+        let default_policy = RuntimePolicy::default();
+        let default_res = population_laplace_nll_implicit_function_theorem_closure(
+            &plan,
+            &population,
+            &default_policy,
+        );
+        assert!(default_res.is_err());
+
+        // 2. With capture_subject_failures: true, closure succeeds on valid subjects
+        let capture_policy = RuntimePolicy {
+            capture_subject_failures: true,
+            ..RuntimePolicy::default()
+        };
+        let (grad, hess) = population_laplace_nll_implicit_function_theorem_closure(
+            &plan,
+            &population,
+            &capture_policy,
+        )
+        .unwrap();
+        assert_eq!(grad.subjects.len(), 2);
+        assert_eq!(hess.subjects.len(), 2);
+        assert_eq!(grad.subjects[0].subject.0, "subject-1");
+        assert_eq!(grad.subjects[1].subject.0, "subject-3");
+        for val in &grad.gradient.values {
+            assert!(val.is_finite());
+        }
     }
 }

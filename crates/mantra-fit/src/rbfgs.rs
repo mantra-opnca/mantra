@@ -14,7 +14,9 @@
 #![allow(clippy::needless_range_loop, clippy::type_complexity)]
 
 use mantra_data::SegmentedPopulation;
-use mantra_engine::{solve_cholesky, solve_cholesky_transpose_back_substitution};
+use mantra_engine::{
+    evaluate_population, solve_cholesky, solve_cholesky_transpose_back_substitution,
+};
 use mantra_information::{
     expected_fim_eta_zero, expected_information_omega_log_cholesky,
     expected_information_residual_log_positive,
@@ -23,8 +25,8 @@ use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
 use crate::{
-    apply_coordinates, finalize_result, full_gradient, objective, read_coordinates, FitConfig,
-    FitIteration, FitResult,
+    apply_coordinates, clear_closure_cache, finalize_result, full_gradient,
+    is_step_acceptable_armijo, read_coordinates, FitConfig, FitIteration, FitResult,
 };
 
 /// Fits the population model using Riemannian BFGS (R-BFGS) on the product manifold.
@@ -34,16 +36,56 @@ pub fn fit_rbfgs(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
+    clear_closure_cache();
+
+    let omega_dimension = initial.eta_dimension() * (initial.eta_dimension() + 1) / 2;
+    if population.subjects.len() < omega_dimension {
+        return Err(MantraError::Validation(format!(
+            "Omega has {omega_dimension} free log-Cholesky coordinates (eta dimension {}) but the \
+             population has only {} subjects; population Omega/residual estimation is not \
+             well-posed with fewer subjects than Omega has free parameters",
+            initial.eta_dimension(),
+            population.subjects.len()
+        )));
+    }
+
+    let mut permanently_excluded: std::collections::BTreeMap<
+        mantra_types::SubjectId,
+        mantra_engine::SubjectFailure,
+    > = std::collections::BTreeMap::new();
+
+    let mut active_population =
+        if !policy.capture_subject_failures || policy.retry_captured_subjects {
+            population.clone()
+        } else {
+            population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
+        };
+
+    let mut current_eval = evaluate_population(initial, &active_population, policy)?;
+    let mut current_obj = current_eval.objective_value()?;
+
+    if !policy.retry_captured_subjects {
+        for failure in &current_eval.failures {
+            permanently_excluded.insert(failure.subject.clone(), failure.clone());
+        }
+    }
+
+    if current_eval.evaluated_subjects < omega_dimension {
+        return Err(MantraError::Numerical(format!(
+            "only {} subjects successfully evaluated, but Omega estimation requires at least {omega_dimension} subjects",
+            current_eval.evaluated_subjects
+        )));
+    }
+
     let mut model = initial.clone();
     let mut coordinates = read_coordinates(&model)?;
     let mut x_k = coordinates.to_vec();
     let d = x_k.len();
 
-    let mut current_obj = objective(&model, population, policy)?;
-    let mut grad_coords = full_gradient(&model, population, policy, &coordinates)?.to_vec();
+    let mut grad_coords = full_gradient(&model, &active_population, policy, &coordinates)?.to_vec();
 
     // Assemble initial Riemannian metric tensor G(x_0) and Cholesky factor L_0
-    let (g_0, mut lower_k) = assemble_metric(&model, population, policy, config)?;
+    let (g_0, mut lower_k) = assemble_metric(&model, &active_population, policy, config)?;
     let mut grad_riemann = solve_cholesky(&lower_k, &grad_coords)?;
     let mut grad_norm = riemannian_norm(&g_0, &grad_riemann);
 
@@ -98,25 +140,36 @@ pub fn fit_rbfgs(
             let candidate_x = axpy_add(&x_k, &p_k, alpha);
             let candidate_coords = coordinates.with_vec(&candidate_x);
             if let Ok(candidate_model) = apply_coordinates(&model, &candidate_coords) {
-                if let Ok(candidate_obj) = objective(&candidate_model, population, policy) {
-                    if candidate_obj.is_finite()
-                        && candidate_obj <= current_obj + c1 * alpha * g_dot_p
-                    {
-                        accepted = Some((
-                            candidate_model,
-                            candidate_coords,
-                            candidate_x,
+                if let Ok(candidate_eval) =
+                    evaluate_population(&candidate_model, &active_population, policy)
+                {
+                    if let Ok(candidate_obj) = candidate_eval.objective_value() {
+                        let arm_threshold = current_obj + c1 * alpha * g_dot_p;
+                        if is_step_acceptable_armijo(
+                            &current_eval,
+                            &candidate_eval,
+                            current_obj,
                             candidate_obj,
-                            alpha,
-                        ));
-                        break;
+                            arm_threshold,
+                        ) {
+                            accepted = Some((
+                                candidate_model,
+                                candidate_coords,
+                                candidate_x,
+                                candidate_obj,
+                                candidate_eval,
+                                alpha,
+                            ));
+                            break;
+                        }
                     }
                 }
             }
             alpha *= 0.5;
         }
 
-        let (next_model, next_coords, next_x, next_obj, accepted_alpha) = match accepted {
+        let (next_model, next_coords, next_x, next_obj, next_eval, accepted_alpha) = match accepted
+        {
             Some(acc) => acc,
             None => {
                 trace.push(FitIteration {
@@ -136,24 +189,47 @@ pub fn fit_rbfgs(
             step: accepted_alpha,
         });
 
+        if !policy.retry_captured_subjects {
+            for failure in &next_eval.failures {
+                permanently_excluded.insert(failure.subject.clone(), failure.clone());
+            }
+        }
+
+        active_population = if !policy.capture_subject_failures || policy.retry_captured_subjects {
+            population.clone()
+        } else {
+            population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
+        };
+
         let next_grad_coords =
-            full_gradient(&next_model, population, policy, &next_coords)?.to_vec();
+            full_gradient(&next_model, &active_population, policy, &next_coords)?.to_vec();
 
         // Assemble G(x_{k+1}) and L_{k+1}
-        let (next_g, next_lower) = match assemble_metric(&next_model, population, policy, config) {
-            Ok(pair) => pair,
-            Err(_) => {
-                // If metric assembly fails at candidate, accept step and terminate gracefully
-                model = next_model;
-                break;
-            }
-        };
+        let (next_g, next_lower) =
+            match assemble_metric(&next_model, &active_population, policy, config) {
+                Ok(pair) => pair,
+                Err(_) => {
+                    // If metric assembly fails at candidate, accept step and terminate gracefully
+                    model = next_model;
+                    break;
+                }
+            };
 
         let next_grad_riemann = solve_cholesky(&next_lower, &next_grad_coords)?;
         let next_grad_norm = riemannian_norm(&next_g, &next_grad_riemann);
 
-        // Check convergence
-        let rel_obj_change = (current_obj - next_obj).abs() / (current_obj.abs() + 1.0);
+        // Check convergence on common subjects
+        let current_common_obj: f64 = current_eval.subjects.iter().map(|s| s.laplace_nll).sum();
+        let current_set: std::collections::BTreeSet<_> =
+            current_eval.subjects.iter().map(|s| &s.subject).collect();
+        let cand_common_obj: f64 = next_eval
+            .subjects
+            .iter()
+            .filter(|s| current_set.contains(&s.subject))
+            .map(|s| s.laplace_nll)
+            .sum();
+        let rel_obj_change =
+            (current_common_obj - cand_common_obj).abs() / (current_common_obj.abs() + 1.0);
         if next_grad_norm < config.gradient_tolerance || rel_obj_change < 1e-9 {
             converged = true;
         }
@@ -254,6 +330,7 @@ pub fn fit_rbfgs(
         coordinates = next_coords;
         x_k = next_x;
         current_obj = next_obj;
+        current_eval = next_eval;
         grad_coords = next_grad_coords;
         grad_riemann = next_grad_riemann;
         grad_norm = next_grad_norm;
@@ -271,6 +348,7 @@ pub fn fit_rbfgs(
         config,
         converged,
         trace,
+        &permanently_excluded,
     )
 }
 

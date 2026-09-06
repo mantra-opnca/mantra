@@ -184,3 +184,87 @@ fn simulate_cli_documents_total_failure_when_all_fail() {
 
     let _ = fs::remove_file(report_path);
 }
+
+#[test]
+fn fit_cli_short_circuits_by_default_on_subject_failure() {
+    let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args([
+            "fit",
+            "validation/error-handling/fixtures/oral_1eta_lognormal.model.json",
+            "validation/error-handling/fixtures/mixed_population.events.json",
+            "--max-iterations",
+            "5",
+        ])
+        .output()
+        .unwrap();
+
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("subject subject-2 failed during ConditionalModeSearch"));
+    assert!(stderr.contains("--capture-failures"));
+    assert!(stderr.contains("capture_subject_failures"));
+}
+
+#[test]
+fn fit_cli_captures_failures_when_flag_provided() {
+    let report_path = temporary_path("fit-capture-failures");
+    let status = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args([
+            "fit",
+            "validation/error-handling/fixtures/oral_1eta_lognormal.model.json",
+            "validation/error-handling/fixtures/mixed_population.events.json",
+            "--max-iterations",
+            "5",
+            "--capture-failures",
+            "--output",
+        ])
+        .arg(&report_path)
+        .status()
+        .unwrap();
+
+    assert!(status.success());
+    let report: Value = serde_json::from_slice(&fs::read(&report_path).unwrap()).unwrap();
+    let pop_eval = &report["population_evaluation"];
+    assert_eq!(pop_eval["total_subjects"], 3);
+    assert_eq!(pop_eval["evaluated_subjects"], 2);
+    assert_eq!(pop_eval["failed_subjects"], 1);
+    let failures = pop_eval["failures"].as_array().unwrap();
+    assert_eq!(failures.len(), 1);
+    assert_eq!(failures[0]["subject"], "subject-2");
+
+    let _ = fs::remove_file(report_path);
+}
+
+#[test]
+fn fit_cli_supports_no_retry_captured_subjects_flag() {
+    let report_path = temporary_path("fit-no-retry-captured");
+    let status = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args([
+            "fit",
+            "validation/error-handling/fixtures/oral_1eta_lognormal.model.json",
+            "validation/error-handling/fixtures/mixed_population.events.json",
+            "--max-iterations",
+            "5",
+            "--capture-failures",
+            "--no-retry-captured-subjects",
+            "--output",
+        ])
+        .arg(&report_path)
+        .status()
+        .unwrap();
+
+    assert!(status.success());
+    let report: Value = serde_json::from_slice(&fs::read(&report_path).unwrap()).unwrap();
+    let pop_eval = &report["population_evaluation"];
+    assert_eq!(pop_eval["total_subjects"], 3);
+    assert_eq!(pop_eval["evaluated_subjects"], 2);
+    assert_eq!(pop_eval["failed_subjects"], 1);
+    let failures = pop_eval["failures"].as_array().unwrap();
+    assert_eq!(failures.len(), 1);
+    assert_eq!(failures[0]["subject"], "subject-2");
+
+    let _ = fs::remove_file(report_path);
+}

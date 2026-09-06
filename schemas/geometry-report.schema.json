@@ -523,6 +523,10 @@
             "null"
           ]
         },
+        "retry_captured_subjects": {
+          "default": true,
+          "type": "boolean"
+        },
         "unidentifiable_eta_policy": {
           "$ref": "#/$defs/UnidentifiableEtaPolicy",
           "default": "ignore"

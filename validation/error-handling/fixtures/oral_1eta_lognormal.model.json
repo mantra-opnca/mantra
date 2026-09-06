@@ -1,0 +1,29 @@
+{
+  "schema_version": "mantra.model-package/v1alpha2",
+  "scientific_model": {
+    "id": "oral-one-compartment-1eta-lognormal",
+    "parameters": [
+      {"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+      {"id": "V", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+      {"id": "Ka", "value": 1.2, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
+      {"id": "SIGMA_LOG", "value": 0.1, "unit": {"symbol": "1"}, "domain": "positive", "role": "residual"}
+    ],
+    "random_effects": [
+      {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.09]]}
+    ],
+    "individual_parameters": [
+      {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "CL"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}}]}},
+      {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}},
+      {"id": "Ka_i", "unit": {"symbol": "1/h"}, "expression": {"op": "fixed", "id": "Ka"}}
+    ],
+    "components": [
+      {"kind": "one_compartment_linear", "id": "PK", "administration": "extravascular_first_order", "clearance": "CL_i", "volume": "V_i", "absorption_rate": "Ka_i"}
+    ],
+    "endpoints": [
+      {"id": "DV", "component": "PK", "prediction": "central_concentration", "likelihood": {"kind": "log_normal", "sigma_log": "SIGMA_LOG"}}
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": ["pk.one_compartment", "route.extravascular_first_order", "iiv.lognormal"],
+  "extensions": {}
+}

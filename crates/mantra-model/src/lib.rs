@@ -6370,6 +6370,10 @@ pub fn default_identifiability_threshold() -> f64 {
     0.01
 }
 
+pub fn default_retry_captured_subjects() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RuntimePolicy {
@@ -6382,6 +6386,8 @@ pub struct RuntimePolicy {
     pub num_threads: Option<usize>,
     #[serde(default)]
     pub capture_subject_failures: bool,
+    #[serde(default = "default_retry_captured_subjects")]
+    pub retry_captured_subjects: bool,
     #[serde(default)]
     pub unidentifiable_eta_policy: UnidentifiableEtaPolicy,
     #[serde(default = "default_identifiability_threshold")]
@@ -6404,6 +6410,7 @@ impl Default for RuntimePolicy {
             eta_optimizer: EtaOptimizerMode::DampedNewton,
             num_threads: None,
             capture_subject_failures: false,
+            retry_captured_subjects: default_retry_captured_subjects(),
             unidentifiable_eta_policy: UnidentifiableEtaPolicy::default(),
             identifiability_threshold: default_identifiability_threshold(),
         }
@@ -7830,6 +7837,7 @@ mod tests {
             eta_optimizer: EtaOptimizerMode::FisherScoring,
             num_threads: Some(4),
             capture_subject_failures: true,
+            retry_captured_subjects: false,
             unidentifiable_eta_policy: UnidentifiableEtaPolicy::ShrinkToPriorMean,
             identifiability_threshold: 1e-6,
         };
@@ -8233,5 +8241,22 @@ mod tests {
             .higher_order_dual_transit_absorption_values(&eta)
             .unwrap();
         assert_eq!(higher_values.transit_shape.value, 2.5);
+    }
+
+    #[test]
+    fn runtime_policy_retry_captured_subjects_serde() {
+        let default_policy = RuntimePolicy::default();
+        assert!(default_policy.retry_captured_subjects);
+
+        // Deserializing without the field defaults to true
+        let json_without =
+            r#"{"deterministic":true,"eta_tolerance":1e-5,"eta_max_iterations":200}"#;
+        let parsed: RuntimePolicy = serde_json::from_str(json_without).unwrap();
+        assert!(parsed.retry_captured_subjects);
+
+        // Deserializing with explicit false is respected
+        let json_with_false = r#"{"deterministic":true,"eta_tolerance":1e-5,"eta_max_iterations":200,"retry_captured_subjects":false}"#;
+        let parsed_false: RuntimePolicy = serde_json::from_str(json_with_false).unwrap();
+        assert!(!parsed_false.retry_captured_subjects);
     }
 }

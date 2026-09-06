@@ -183,6 +183,7 @@ fn observed_uncertainty_provenance(
     }
 }
 
+#[allow(dead_code)]
 pub(crate) fn objective(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -319,6 +320,10 @@ use std::cell::RefCell;
 
 thread_local! {
     static CLOSURE_CACHE: RefCell<Option<(Vec<f64>, mantra_information::PopulationGradientDecomposition, mantra_information::InformationDecomposition)>> = const { RefCell::new(None) };
+}
+
+pub(crate) fn clear_closure_cache() {
+    CLOSURE_CACHE.with(|c| *c.borrow_mut() = None);
 }
 
 fn evaluate_cached_closure(
@@ -721,6 +726,7 @@ fn boundary_diagnostics(
     Ok(diagnostics)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn finalize_result(
     method: (&str, &str),
     model: ExecutableModelPlan,
@@ -729,17 +735,45 @@ pub(crate) fn finalize_result(
     config: &FitConfig,
     converged: bool,
     iterations: Vec<FitIteration>,
+    permanently_excluded: &std::collections::BTreeMap<
+        mantra_types::SubjectId,
+        mantra_engine::SubjectFailure,
+    >,
 ) -> Result<FitResult> {
-    let population_evaluation = evaluate_population(&model, population, policy)?;
-    let (uncertainty, uncertainty_status) =
-        observed_uncertainty(&model, population, policy, config.finite_difference_step);
+    let (active_population, population_evaluation) = if !policy.capture_subject_failures
+        || policy.retry_captured_subjects
+        || permanently_excluded.is_empty()
+    {
+        let eval = evaluate_population(&model, population, policy)?;
+        (population.clone(), eval)
+    } else {
+        let active = population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject));
+        let mut eval = evaluate_population(&model, &active, policy)?;
+        eval.total_subjects = population.subjects.len();
+        for failure in permanently_excluded.values() {
+            eval.failures.push(failure.clone());
+        }
+        eval.failures.sort_by(|a, b| a.subject.cmp(&b.subject));
+        eval.failed_subjects = eval.failures.len();
+        if !eval.failures.is_empty() {
+            eval.status = mantra_engine::PopulationStatus::Failed;
+        }
+        (active, eval)
+    };
+
+    let (uncertainty, uncertainty_status) = observed_uncertainty(
+        &model,
+        &active_population,
+        policy,
+        config.finite_difference_step,
+    );
     let boundary_diagnostics = boundary_diagnostics(&model, &population_evaluation)
         .unwrap_or_else(|error| vec![format!("boundary diagnostics unavailable: {error}")]);
     let diag_config = DiagnosticsConfig::default();
     let model_id = model.model.id.0.clone();
     let diagnostics = compute_population_diagnostics(
         &model,
-        population,
+        &active_population,
         &model_id,
         policy,
         &population_evaluation,
@@ -761,6 +795,76 @@ pub(crate) fn finalize_result(
     })
 }
 
+pub(crate) fn is_step_acceptable(
+    current_eval: &PopulationEvaluation,
+    candidate_eval: &PopulationEvaluation,
+    current_obj: f64,
+    candidate_obj: f64,
+) -> bool {
+    if !candidate_obj.is_finite() {
+        return false;
+    }
+
+    if current_eval.failures.is_empty() && candidate_eval.failures.is_empty() {
+        return candidate_obj < current_obj;
+    }
+
+    let current_set: std::collections::BTreeSet<_> =
+        current_eval.subjects.iter().map(|s| &s.subject).collect();
+    let cand_map: std::collections::BTreeMap<_, _> = candidate_eval
+        .subjects
+        .iter()
+        .map(|s| (&s.subject, s.laplace_nll))
+        .collect();
+
+    for curr_subj in &current_set {
+        if !cand_map.contains_key(curr_subj) {
+            return false;
+        }
+    }
+
+    let curr_common_obj: f64 = current_eval.subjects.iter().map(|s| s.laplace_nll).sum();
+    let cand_common_obj: f64 = current_set.iter().map(|s| cand_map.get(s).unwrap()).sum();
+
+    cand_common_obj < curr_common_obj
+}
+
+pub(crate) fn is_step_acceptable_armijo(
+    current_eval: &PopulationEvaluation,
+    candidate_eval: &PopulationEvaluation,
+    current_obj: f64,
+    candidate_obj: f64,
+    arm_threshold: f64,
+) -> bool {
+    if !candidate_obj.is_finite() {
+        return false;
+    }
+
+    if current_eval.failures.is_empty() && candidate_eval.failures.is_empty() {
+        return candidate_obj <= arm_threshold;
+    }
+
+    let current_set: std::collections::BTreeSet<_> =
+        current_eval.subjects.iter().map(|s| &s.subject).collect();
+    let cand_map: std::collections::BTreeMap<_, _> = candidate_eval
+        .subjects
+        .iter()
+        .map(|s| (&s.subject, s.laplace_nll))
+        .collect();
+
+    for curr_subj in &current_set {
+        if !cand_map.contains_key(curr_subj) {
+            return false;
+        }
+    }
+
+    let curr_common_obj: f64 = current_eval.subjects.iter().map(|s| s.laplace_nll).sum();
+    let cand_common_obj: f64 = current_set.iter().map(|s| cand_map.get(s).unwrap()).sum();
+    let reduction_target = arm_threshold - current_obj;
+
+    cand_common_obj <= curr_common_obj + reduction_target
+}
+
 /// Shared damped-descent loop for both comparators below: they differ only in how a joint
 /// direction is built from the current point and its joint gradient.
 fn run_descent(
@@ -773,8 +877,11 @@ fn run_descent(
         &ExecutableModelPlan,
         &JointCoordinates,
         &JointCoordinates,
+        &SegmentedPopulation,
     ) -> Result<JointCoordinates>,
 ) -> Result<FitResult> {
+    clear_closure_cache();
+
     // Omega's log-Cholesky block has eta_dimension * (eta_dimension + 1) / 2 free coordinates;
     // with fewer subjects than that, population covariance estimation is not well-posed (the
     // objective has an unbounded ascent direction shrinking some Cholesky diagonal to zero) and
@@ -792,10 +899,38 @@ fn run_descent(
     let mut model = initial.clone();
     let mut trace = Vec::new();
     let mut converged = false;
+
+    let mut permanently_excluded: std::collections::BTreeMap<
+        mantra_types::SubjectId,
+        mantra_engine::SubjectFailure,
+    > = std::collections::BTreeMap::new();
+
     for iteration in 0..config.max_iterations {
-        let current = objective(&model, population, policy)?;
+        let active_population =
+            if !policy.capture_subject_failures || policy.retry_captured_subjects {
+                population.clone()
+            } else {
+                population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
+            };
+
+        let current_eval = evaluate_population(&model, &active_population, policy)?;
+        let current = current_eval.objective_value()?;
+
+        if !policy.retry_captured_subjects {
+            for failure in &current_eval.failures {
+                permanently_excluded.insert(failure.subject.clone(), failure.clone());
+            }
+        }
+
+        if current_eval.evaluated_subjects < omega_dimension {
+            return Err(MantraError::Numerical(format!(
+                "only {} subjects successfully evaluated, but Omega estimation requires at least {omega_dimension} subjects",
+                current_eval.evaluated_subjects
+            )));
+        }
+
         let coordinates = read_coordinates(&model)?;
-        let gradient = full_gradient(&model, population, policy, &coordinates)?;
+        let gradient = full_gradient(&model, &active_population, policy, &coordinates)?;
         let norm = joint_norm(&gradient);
         if norm < config.gradient_tolerance {
             converged = true;
@@ -807,30 +942,53 @@ fn run_descent(
             });
             break;
         }
-        let direction = direction_of(&model, &coordinates, &gradient)?;
+
+        let direction = direction_of(&model, &coordinates, &gradient, &active_population)?;
         let mut alpha = config.initial_step;
         let mut accepted = None;
+
         for _ in 0..20 {
             let candidate_coordinates = step_joint(&coordinates, &direction, alpha);
             if let Ok(candidate) = apply_coordinates(&model, &candidate_coordinates) {
-                if let Ok(candidate_objective) = objective(&candidate, population, policy) {
-                    if candidate_objective.is_finite() && candidate_objective < current {
-                        accepted = Some((candidate, candidate_objective));
-                        break;
+                if let Ok(candidate_eval) =
+                    evaluate_population(&candidate, &active_population, policy)
+                {
+                    if let Ok(candidate_objective) = candidate_eval.objective_value() {
+                        if is_step_acceptable(
+                            &current_eval,
+                            &candidate_eval,
+                            current,
+                            candidate_objective,
+                        ) {
+                            accepted = Some((candidate, candidate_objective, candidate_eval));
+                            break;
+                        }
                     }
                 }
             }
             alpha *= 0.5;
         }
+
         trace.push(FitIteration {
             iteration,
             objective: current,
             gradient_norm: norm,
             step: if accepted.is_some() { alpha } else { 0.0 },
         });
-        if let Some((candidate, candidate_objective)) = accepted {
+
+        if let Some((candidate, _candidate_objective, candidate_eval)) = accepted {
             model = candidate;
-            if current - candidate_objective <= config.objective_tolerance * (1.0 + current.abs()) {
+            let current_common_obj: f64 = current_eval.subjects.iter().map(|s| s.laplace_nll).sum();
+            let current_set: std::collections::BTreeSet<_> =
+                current_eval.subjects.iter().map(|s| &s.subject).collect();
+            let cand_common_obj: f64 = candidate_eval
+                .subjects
+                .iter()
+                .filter(|s| current_set.contains(&s.subject))
+                .map(|s| s.laplace_nll)
+                .sum();
+            let diff = current_common_obj - cand_common_obj;
+            if diff <= config.objective_tolerance * (1.0 + current_common_obj.abs()) {
                 converged = true;
                 break;
             }
@@ -838,7 +996,16 @@ fn run_descent(
             break;
         }
     }
-    finalize_result(method, model, population, policy, config, converged, trace)
+    finalize_result(
+        method,
+        model,
+        population,
+        policy,
+        config,
+        converged,
+        trace,
+        &permanently_excluded,
+    )
 }
 
 /// Ridge-regularizes a dense expected-information metric and solves for the natural-gradient
@@ -880,16 +1047,20 @@ pub fn fit_natural_gradient(
              diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature \
              (residual, log-positive); cross-block curvature approximated as zero",
         ),
-        |model, coordinates, gradient| {
+        |model, coordinates, gradient, active_population| {
             let step = config.finite_difference_step;
-            let fixed_metric = expected_fim_eta_zero(model, population, step)?.values;
+            let fixed_metric = expected_fim_eta_zero(model, active_population, step)?.values;
             let fixed_direction = dense_natural_gradient_direction(
                 fixed_metric,
                 &gradient.fixed,
                 config.metric_ridge,
             )?;
-            let (omega_curvature, residual_curvature) =
-                omega_and_residual_diagonal_curvature(model, population, policy, coordinates)?;
+            let (omega_curvature, residual_curvature) = omega_and_residual_diagonal_curvature(
+                model,
+                active_population,
+                policy,
+                coordinates,
+            )?;
             let omega_direction =
                 diagonal_direction(&gradient.omega, &omega_curvature, config.metric_ridge);
             let residual_direction =
@@ -920,7 +1091,7 @@ pub fn fit_euclidean(
             "euclidean_steepest_descent_product_manifold",
             "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual)",
         ),
-        |_model, _coordinates, gradient| {
+        |_model, _coordinates, gradient, _active_population| {
             let scale = joint_norm(gradient).max(1.0);
             Ok(JointCoordinates {
                 fixed: gradient.fixed.iter().map(|value| value / scale).collect(),
@@ -965,17 +1136,17 @@ pub fn fit_fisher(
              linearized expected information (Omega, log-Cholesky, dense) + linearized expected \
              information (residual, log-positive, dense); cross-block curvature approximated as zero",
         ),
-        |model, _coordinates, gradient| {
+        |model, _coordinates, gradient, active_population| {
             let step = config.finite_difference_step;
-            let fixed_metric = expected_fim_eta_zero(model, population, step)?.values;
+            let fixed_metric = expected_fim_eta_zero(model, active_population, step)?.values;
             let fixed_direction =
                 dense_natural_gradient_direction(fixed_metric, &gradient.fixed, config.metric_ridge)?;
             let omega_metric =
-                expected_information_omega_log_cholesky(model, population, policy, step)?.values;
+                expected_information_omega_log_cholesky(model, active_population, policy, step)?.values;
             let omega_direction =
                 dense_natural_gradient_direction(omega_metric, &gradient.omega, config.metric_ridge)?;
             let residual_metric =
-                expected_information_residual_log_positive(model, population, policy, step)?
+                expected_information_residual_log_positive(model, active_population, policy, step)?
                     .values;
             let residual_direction = dense_natural_gradient_direction(
                 residual_metric,
@@ -2010,5 +2181,150 @@ mod tests {
             assert_eq!(it_1.gradient_norm, it_4.gradient_norm);
             assert_eq!(it_1.step, it_4.step);
         }
+    }
+
+    #[test]
+    fn test_dynamic_subject_retry_and_recovery() {
+        use mantra_data::{compile_events, EventKind, EventRecord};
+        use mantra_model::UnidentifiableEtaPolicy;
+
+        let mut records = Vec::new();
+        let mut source_row = 0;
+        let times = [0.5, 1.0, 2.0, 4.0, 8.0];
+        let noise_units = NOISE_UNITS;
+
+        // Subjects 0..5 with standard dose 100.0
+        for (subject_index, (eta_cl, eta_v)) in ETAS.iter().enumerate() {
+            let subject = SubjectId(format!("subject-{subject_index:02}"));
+            records.push(EventRecord {
+                subject: subject.clone(),
+                time: 0.0,
+                order: Some(0),
+                source_row,
+                event: EventKind::BolusDose { amount: 100.0 },
+            });
+            source_row += 1;
+            let cl_i = TRUTH_CL * eta_cl.exp();
+            let v_i = TRUTH_V * eta_v.exp();
+            let k = cl_i / v_i;
+            for (time_index, time) in times.iter().enumerate() {
+                let prediction = 100.0 / v_i * (-k * time).exp();
+                let noise =
+                    noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
+                records.push(EventRecord {
+                    subject: subject.clone(),
+                    time: *time,
+                    order: None,
+                    source_row,
+                    event: EventKind::Observation {
+                        value: prediction + TRUTH_SIGMA_ADD * noise,
+                    },
+                });
+                source_row += 1;
+            }
+        }
+
+        // Subject 6 with smaller dose 60.0, which causes it to have low Fisher info at initial parameters
+        let s6 = SubjectId("subject-06".into());
+        records.push(EventRecord {
+            subject: s6.clone(),
+            time: 0.0,
+            order: Some(0),
+            source_row,
+            event: EventKind::BolusDose { amount: 60.0 },
+        });
+        source_row += 1;
+        let cl_6 = TRUTH_CL;
+        let v_6 = TRUTH_V;
+        let k_6 = cl_6 / v_6;
+        for (time_index, time) in times.iter().enumerate() {
+            let prediction = 60.0 / v_6 * (-k_6 * time).exp();
+            let noise = noise_units[time_index % noise_units.len()];
+            records.push(EventRecord {
+                subject: s6.clone(),
+                time: *time,
+                order: None,
+                source_row,
+                event: EventKind::Observation {
+                    value: prediction + TRUTH_SIGMA_ADD * noise,
+                },
+            });
+            source_row += 1;
+        }
+
+        let population = compile_events(&records).unwrap();
+        assert_eq!(population.subjects.len(), 7);
+
+        let initial = perturbed_initial_model();
+        let config = FitConfig {
+            max_iterations: 30,
+            ..FitConfig::default()
+        };
+
+        // 1. Without capture_subject_failures: fitting fails immediately
+        let default_policy = RuntimePolicy {
+            capture_subject_failures: false,
+            unidentifiable_eta_policy: UnidentifiableEtaPolicy::StrictError,
+            identifiability_threshold: 20.0,
+            ..RuntimePolicy::default()
+        };
+        let res_default = fit_natural_gradient(&initial, &population, &default_policy, &config);
+        assert!(
+            res_default.is_err(),
+            "fitting should fail when a subject fails and capture is disabled"
+        );
+
+        // 2. With capture_subject_failures=true and retry_captured_subjects=true (default):
+        // Subject-06 fails initially, but is retried and recovered as the model moves towards truth.
+        let retry_policy = RuntimePolicy {
+            capture_subject_failures: true,
+            retry_captured_subjects: true,
+            unidentifiable_eta_policy: UnidentifiableEtaPolicy::StrictError,
+            identifiability_threshold: 20.0,
+            ..RuntimePolicy::default()
+        };
+        let res_retry =
+            fit_natural_gradient(&initial, &population, &retry_policy, &config).unwrap();
+        assert_eq!(
+            res_retry.population_evaluation.evaluated_subjects, 7,
+            "Subject-06 should have been retried and recovered"
+        );
+        assert!(
+            res_retry.population_evaluation.failures.is_empty(),
+            "All 7 subjects should evaluate without failure"
+        );
+
+        // 3. With capture_subject_failures=true and retry_captured_subjects=false:
+        // Subject-06 fails initially and remains permanently excluded.
+        let no_retry_policy = RuntimePolicy {
+            capture_subject_failures: true,
+            retry_captured_subjects: false,
+            unidentifiable_eta_policy: UnidentifiableEtaPolicy::StrictError,
+            identifiability_threshold: 20.0,
+            ..RuntimePolicy::default()
+        };
+        let res_no_retry =
+            fit_natural_gradient(&initial, &population, &no_retry_policy, &config).unwrap();
+        assert_eq!(
+            res_no_retry.population_evaluation.evaluated_subjects, 6,
+            "Subject-06 should remain excluded when retry is disabled"
+        );
+        assert_eq!(res_no_retry.population_evaluation.failed_subjects, 1);
+        assert_eq!(res_no_retry.population_evaluation.failures.len(), 1);
+        assert_eq!(
+            res_no_retry.population_evaluation.failures[0].subject.0,
+            "subject-06"
+        );
+
+        // 4. Verify BFGS also respects retry vs permanent exclusion
+        let res_bfgs_retry = fit_bfgs(&initial, &population, &retry_policy, &config).unwrap();
+        assert_eq!(res_bfgs_retry.population_evaluation.evaluated_subjects, 7);
+
+        let res_bfgs_no_retry = fit_bfgs(&initial, &population, &no_retry_policy, &config).unwrap();
+        assert_eq!(
+            res_bfgs_no_retry.population_evaluation.evaluated_subjects,
+            6
+        );
+        assert_eq!(res_bfgs_no_retry.population_evaluation.failures.len(), 1);
     }
 }

@@ -590,27 +590,68 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
     let mut hessian_subjects = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
 
-    let evaluate_all = || -> Result<Vec<SubjectImplicitFunctionTheoremClosure>> {
-        population
-            .subjects
-            .par_iter()
-            .map(|subject| subject_implicit_function_theorem_closure(model, subject, policy))
-            .collect()
-    };
+    let subject_closures: Vec<(
+        mantra_data::SubjectEvents,
+        SubjectImplicitFunctionTheoremClosure,
+    )> = if !policy.capture_subject_failures {
+        let evaluate_all = || -> Result<Vec<(mantra_data::SubjectEvents, SubjectImplicitFunctionTheoremClosure)>> {
+                population
+                    .subjects
+                    .par_iter()
+                    .map(|subject| {
+                        let closure = subject_implicit_function_theorem_closure(model, subject, policy)?;
+                        Ok((subject.clone(), closure))
+                    })
+                    .collect()
+            };
 
-    let subject_closures = if let Some(threads) = policy.num_threads {
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(threads)
-            .build()
-            .map_err(|e| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-            })?;
-        pool.install(evaluate_all)?
+        if let Some(threads) = policy.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                })?;
+            pool.install(evaluate_all)?
+        } else {
+            evaluate_all()?
+        }
     } else {
-        evaluate_all()?
+        let evaluate_all = || -> Vec<std::result::Result<(mantra_data::SubjectEvents, SubjectImplicitFunctionTheoremClosure), MantraError>> {
+                population
+                    .subjects
+                    .par_iter()
+                    .map(|subject| {
+                        subject_implicit_function_theorem_closure(model, subject, policy)
+                            .map(|closure| (subject.clone(), closure))
+                    })
+                    .collect()
+            };
+
+        let results = if let Some(threads) = policy.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                })?;
+            pool.install(evaluate_all)
+        } else {
+            evaluate_all()
+        };
+
+        let successful: Vec<_> = results.into_iter().flatten().collect();
+
+        if successful.is_empty() {
+            return Err(MantraError::Numerical(format!(
+                    "all {} subjects in the population failed numerical evaluation during implicit-function-theorem closure",
+                    population.subjects.len()
+                )));
+        }
+        successful
     };
 
-    for (subject, closure) in population.subjects.iter().zip(&subject_closures) {
+    for (subject, closure) in &subject_closures {
         for (total, value) in gradient_values.iter_mut().zip(&closure.gradient) {
             *total += value;
         }
@@ -714,29 +755,68 @@ pub fn population_laplace_nll_implicit_function_theorem_closure(
     use mantra_types::MantraError;
     use rayon::prelude::*;
 
-    let evaluate_all = || -> Result<Vec<SubjectLaplaceImplicitFunctionTheoremClosure>> {
-        population
-            .subjects
-            .par_iter()
-            .map(|subject| {
-                subject_laplace_implicit_function_theorem_closure(model, subject, policy)
-            })
-            .collect()
-    };
+    let subject_closures: Vec<(
+        mantra_data::SubjectEvents,
+        SubjectLaplaceImplicitFunctionTheoremClosure,
+    )> = if !policy.capture_subject_failures {
+        let evaluate_all = || -> Result<Vec<(mantra_data::SubjectEvents, SubjectLaplaceImplicitFunctionTheoremClosure)>> {
+                population
+                    .subjects
+                    .par_iter()
+                    .map(|subject| {
+                        let closure = subject_laplace_implicit_function_theorem_closure(model, subject, policy)?;
+                        Ok((subject.clone(), closure))
+                    })
+                    .collect()
+            };
 
-    let subject_closures = if let Some(threads) = policy.num_threads {
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(threads)
-            .build()
-            .map_err(|e| {
-                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-            })?;
-        pool.install(evaluate_all)?
+        if let Some(threads) = policy.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                })?;
+            pool.install(evaluate_all)?
+        } else {
+            evaluate_all()?
+        }
     } else {
-        evaluate_all()?
+        let evaluate_all = || -> Vec<std::result::Result<(mantra_data::SubjectEvents, SubjectLaplaceImplicitFunctionTheoremClosure), MantraError>> {
+                population
+                    .subjects
+                    .par_iter()
+                    .map(|subject| {
+                        subject_laplace_implicit_function_theorem_closure(model, subject, policy)
+                            .map(|closure| (subject.clone(), closure))
+                    })
+                    .collect()
+            };
+
+        let results = if let Some(threads) = policy.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                })?;
+            pool.install(evaluate_all)
+        } else {
+            evaluate_all()
+        };
+
+        let successful: Vec<_> = results.into_iter().flatten().collect();
+
+        if successful.is_empty() {
+            return Err(MantraError::Numerical(format!(
+                    "all {} subjects in the population failed numerical evaluation during implicit-function-theorem closure",
+                    population.subjects.len()
+                )));
+        }
+        successful
     };
 
-    for (subject, closure) in population.subjects.iter().zip(&subject_closures) {
+    for (subject, closure) in &subject_closures {
         for (total, value) in gradient_values.iter_mut().zip(&closure.gradient) {
             *total += value;
         }
