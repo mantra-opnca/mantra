@@ -1,0 +1,62 @@
+{
+  "description": "External oracle validation for Omega-inverse log-Cholesky derivatives (Issue #83): SymPy symbolic verification, independent finite-difference oracle, and legacy tensor equivalence across dimensions q in [1, 2, 3, 4, 5, 6, 8].",
+  "symbolic_sympy_verified": true,
+  "results": [
+    {
+      "q": 1,
+      "dim_omega": 1,
+      "d1_fd_max_abs_error": 4.766320671478752e-11,
+      "d2_fd_max_abs_error": 2.0345795048726245e-08,
+      "d1_legacy_equivalence_error": 1.1102230246251565e-16,
+      "d2_legacy_equivalence_error": 2.220446049250313e-16
+    },
+    {
+      "q": 2,
+      "dim_omega": 3,
+      "d1_fd_max_abs_error": 3.6468272845979754e-11,
+      "d2_fd_max_abs_error": 5.551115095370207e-09,
+      "d1_legacy_equivalence_error": 1.1102230246251565e-16,
+      "d2_legacy_equivalence_error": 6.661338147750939e-16
+    },
+    {
+      "q": 3,
+      "dim_omega": 6,
+      "d1_fd_max_abs_error": 4.3079761979925024e-11,
+      "d2_fd_max_abs_error": 1.766366408695319e-08,
+      "d1_legacy_equivalence_error": 1.1102230246251565e-16,
+      "d2_legacy_equivalence_error": 2.6645352591003757e-15
+    },
+    {
+      "q": 4,
+      "dim_omega": 10,
+      "d1_fd_max_abs_error": 4.579903123413942e-11,
+      "d2_fd_max_abs_error": 1.910516268278928e-08,
+      "d1_legacy_equivalence_error": 3.3306690738754696e-16,
+      "d2_legacy_equivalence_error": 1.3322676295501878e-15
+    },
+    {
+      "q": 5,
+      "dim_omega": 15,
+      "d1_fd_max_abs_error": 4.142164389264735e-11,
+      "d2_fd_max_abs_error": 1.2822399919620864e-08,
+      "d1_legacy_equivalence_error": 2.220446049250313e-16,
+      "d2_legacy_equivalence_error": 1.5543122344752192e-15
+    },
+    {
+      "q": 6,
+      "dim_omega": 21,
+      "d1_fd_max_abs_error": 4.462552549711063e-11,
+      "d2_fd_max_abs_error": 1.538336835693599e-08,
+      "d1_legacy_equivalence_error": null,
+      "d2_legacy_equivalence_error": null
+    },
+    {
+      "q": 8,
+      "dim_omega": 36,
+      "d1_fd_max_abs_error": 4.291245137011401e-11,
+      "d2_fd_max_abs_error": 2.8421459031635447e-08,
+      "d1_legacy_equivalence_error": null,
+      "d2_legacy_equivalence_error": null
+    }
+  ]
+}

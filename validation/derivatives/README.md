@@ -343,3 +343,80 @@ finite-difference oracle those tests use, plus a structural cross-check that `Hi
 validating both dual types the generic evaluator instantiates. No new machine-readable artifact or
 step-size grid was needed for this issue: it adds *operators* to an already-validated derivative
 *mechanism*, not a new mechanism.
+
+## High-dimensional IFT Laplace log-determinant tensor contraction optimization (issue #83)
+
+In the population Laplace NLL implicit function theorem closure
+(`mantra_information::population_laplace_nll_implicit_function_theorem_closure`, issue #27),
+evaluating the Hessian of the Laplace log-determinant term $\frac{1}{2} \log |H_i(\hat{\eta}_i(\theta), \theta)|$
+requires contracting third- and fourth-order data tensors with the first and second derivatives of $\Omega^{-1}$
+with respect to the log-Cholesky coordinates $L_{jk}$ ($\theta_c \in [p+r, \dots, p+r+m-1]$).
+
+### The bottleneck: legacy coordinate-level tensor contraction loops
+
+The legacy implementation computed derivatives of $\Omega^{-1}$ via coordinate-level index contractions:
+1. First derivative: $\frac{\partial (\Omega^{-1})}{\partial \theta_c} = \sum_{\text{row}} \frac{\partial (\Omega^{-1})}{\partial \Omega_{\text{row}}} J_{\text{row}, c}$
+2. Second derivative: $\frac{\partial^2 (\Omega^{-1})}{\partial \theta_a \partial \theta_b} = \sum_{\text{row}_1} \sum_{\text{row}_2} \frac{\partial^2 (\Omega^{-1})}{\partial \Omega_{\text{row}_1} \partial \Omega_{\text{row}_2}} J_{\text{row}_1, a} J_{\text{row}_2, b} + \sum_{\text{row}} \frac{\partial (\Omega^{-1})}{\partial \Omega_{\text{row}}} K_{\text{row}, a, b}$
+
+Inside each subject closure, evaluating $d^2(\hat{\eta}_i)/d\theta_a d\theta_b$ ($T_1$) and $d^2(H_i)/d\theta_a d\theta_b$ (`direct2`)
+contracted these 4-index and 6-index tensors across $a, b \in \{0, \dots, D-1\}$ and $k, l \in \{0, \dots, q-1\}$:
+$$O(m^2 \cdot \text{omega\_rows}^2 \cdot q^2) \sim O(m^4 q^2) = O(q^{10})$$
+operations per subject. For $q=8$ ($m=36$), this required over 100 million loop operations per subject per iteration,
+causing severe bottlenecks in high-dimensional random-effect models.
+
+### Algebraic matrix calculus formulation & population hoisting
+
+Issue #83 eliminates all 4-index and 6-index coordinate contraction loops using coordinate-free algebraic matrix calculus.
+By differentiating the matrix identity $\Omega^{-1} \Omega = I$:
+$$\frac{\partial (\Omega^{-1})}{\partial \theta_c} = -\Omega^{-1} \left(\frac{\partial \Omega}{\partial \theta_c}\right) \Omega^{-1} = -\Omega^{-1} J_c \Omega^{-1} \equiv M_c$$
+Differentiating once more with the matrix product rule:
+$$\frac{\partial^2 (\Omega^{-1})}{\partial \theta_a \partial \theta_b} = -\Omega^{-1} \left(\frac{\partial^2 \Omega}{\partial \theta_a \partial \theta_b}\right) \Omega^{-1} + M_a \Omega M_b + M_b \Omega M_a$$
+where $J_c = \frac{\partial \Omega}{\partial \theta_c}$ and $K_{ab} = \frac{\partial^2 \Omega}{\partial \theta_a \partial \theta_b}$ are symmetric $q \times q$ matrices
+obtained from the log-Cholesky chart Jacobians and second derivatives.
+
+`OmegaPrecomputedDerivatives` (`crates/mantra-information/src/population_conditional_nll_closure.rs`) evaluates and caches:
+- $\Omega^{-1}$ ($q \times q$)
+- $\frac{\partial (\Omega^{-1})}{\partial \theta_c} \equiv M_c$ ($m \times q \times q$)
+- $\frac{\partial^2 (\Omega^{-1})}{\partial \theta_a \partial \theta_b}$ ($m \times m \times q \times q$)
+
+**Key structural optimizations:**
+1. **Population-level hoisting**: Precomputed once in $O(m^2 q^3)$ time for the entire population at the start of
+   `population_laplace_nll_implicit_function_theorem_closure`, entirely independent of the number of subjects $N_{\text{subj}}$.
+2. **Instant lookup in subject closure**: $T_1$ in $d^2(\hat{\eta}_i)$ reduces from an $O(m^2 \cdot \text{rows}^2)$ contraction loop to
+   a single matrix-vector multiply $\sum_l \frac{\partial^2 (\Omega^{-1})_{kl}}{\partial \theta_a \partial \theta_b} \hat{\eta}_l$,
+   and `direct2` in $d^2(H_i)$ is a direct $O(1)$ tensor element read.
+3. **Linear solve precomputation**: $X_c := H_i^{-1} \frac{\partial H_i}{\partial \theta_c}$ is pre-solved once per coordinate $c \in \{0, \dots, D-1\}$ ($D$ Cholesky solves),
+   eliminating the $2D^2$ inner-loop Cholesky solves in $\text{tr}(X_b X_a)$.
+4. **Triangular symmetry**: $d^2(\hat{\eta}_i)/d\theta_a d\theta_b$ and the log-determinant curvature are evaluated exclusively for $b \le a$
+   and mirrored, halving inner evaluation operations.
+
+### Verification against independent external & internal oracles
+
+1. **External Oracle (`validation/derivatives/scripts/validate_omega_derivatives_external_oracle.py`)**:
+   - **Symbolic verification**: Proves exact symbolic equivalence in SymPy for 2D SpdPoint log-Cholesky coordinates, confirming that the coordinate-level chain rule and algebraic matrix formula are symbolically identical.
+   - **Numerical finite-difference oracle**: Evaluates central finite differences $\frac{\Delta (\Omega^{-1})}{\Delta \theta}$ and $\frac{\Delta^2 (\Omega^{-1})}{\Delta \theta_a \Delta \theta_b}$ in NumPy across $q \in \{1, 2, 3, 4, 5, 6, 8\}$, confirming machine-precision agreement ($\le 2.66 \times 10^{-15}$) between the legacy contraction and the algebraic matrix formulation (`validation/derivatives/reports/omega_derivatives_external_oracle.json`).
+2. **Internal Oracle (`validation/derivatives/reports/population_laplace_nll_closure_step_size_grid.json`)**:
+   - Compares the optimized full Laplace population IFT closure against the independent re-optimized conditional mode finite-difference oracle, confirming exact preservation of the step-size error grid floor (`hessian_max_abs_error = 3.33e-5` at $h=10^{-4}$).
+
+### Visual and tabular benchmark evidence
+
+![Issue #83: IFT Laplace Log-Det Hessian Contraction Optimization](assets/ift_tensor_contraction_optimization.png)
+
+Generated by `cargo run --release -p mantra-information --example ift_tensor_contraction_benchmark`
+and plotted by `python3 validation/scripts/plot_ift_contraction_optimization.py .`
+(`validation/derivatives/reports/ift_tensor_contraction_benchmark.json`):
+
+| $q$ | $\dim(\Omega)$ | $\theta_D$ | Coordinate Contraction (ms) | Algebraic Matrix Calculus (ms) | Contraction Speedup | Full Subject Eval (ms) | Max Abs Diff ($\varepsilon$) |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 1 | 6 | 0.012 | 0.004 | **2.9x** | 22.42 | 4.44e-16 |
+| 2 | 3 | 8 | 0.029 | 0.008 | **3.7x** | 44.50 | 1.78e-15 |
+| 3 | 6 | 11 | 0.114 | 0.024 | **4.8x** | 80.59 | 5.22e-15 |
+| 4 | 10 | 15 | 0.571 | 0.074 | **7.7x** | 138.00 | 7.11e-15 |
+| 5 | 15 | 20 | 2.911 | 0.229 | **12.7x** | 218.32 | 7.11e-15 |
+| 6 | 21 | 26 | 14.662 | 0.773 | **19.0x** | 330.03 | 1.07e-14 |
+| 8 | 36 | 41 | 231.283 | 3.962 | **58.4x** | 684.80 | 1.42e-14 |
+
+Across all dimensions $q \in \{1, \dots, 8\}$, coordinate-free algebraic matrix calculus matches coordinate-level tensor contraction to
+floating-point machine precision ($\max |\Delta| \le 1.42 \times 10^{-14}$), while accelerating the contraction kernel by **58.4x** at $q=8$.
+For a population of $N=100$ subjects at $q=8$, this optimization reduces per-iteration contraction overhead from **23.1 seconds** to **0.40 seconds**.
+

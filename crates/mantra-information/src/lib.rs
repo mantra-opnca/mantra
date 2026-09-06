@@ -7,9 +7,12 @@ pub use population_conditional_nll_closure::{
     population_conditional_nll_implicit_function_theorem_closure,
     population_laplace_nll_implicit_function_theorem_closure,
     subject_implicit_eta_theta_sensitivity, subject_implicit_function_theorem_closure,
-    subject_laplace_implicit_function_theorem_closure, PopulationGradientDecomposition,
-    PopulationGradientKind, PopulationGradientVector, SubjectGradientContribution,
-    SubjectImplicitFunctionTheoremClosure, SubjectLaplaceImplicitFunctionTheoremClosure,
+    subject_implicit_function_theorem_closure_with_precomputed,
+    subject_laplace_implicit_function_theorem_closure,
+    subject_laplace_implicit_function_theorem_closure_with_precomputed,
+    OmegaPrecomputedDerivatives, PopulationGradientDecomposition, PopulationGradientKind,
+    PopulationGradientVector, SubjectGradientContribution, SubjectImplicitFunctionTheoremClosure,
+    SubjectLaplaceImplicitFunctionTheoremClosure,
 };
 
 pub mod matrix_free;
@@ -2567,5 +2570,93 @@ mod tests {
         for val in &grad.gradient.values {
             assert!(val.is_finite());
         }
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn omega_precomputed_derivatives_matches_coordinate_contractions() {
+        use mantra_engine::{
+            omega_inverse_natural_derivatives, omega_inverse_natural_second_derivatives,
+        };
+
+        // 3x3 SPD matrix
+        let omega = vec![
+            vec![0.16, 0.04, 0.02],
+            vec![0.04, 0.25, 0.05],
+            vec![0.02, 0.05, 0.09],
+        ];
+        let precomputed = OmegaPrecomputedDerivatives::new(&omega).unwrap();
+
+        let inv_first = omega_inverse_natural_derivatives(&omega).unwrap();
+        let inv_second = omega_inverse_natural_second_derivatives(&omega).unwrap();
+
+        let q = omega.len();
+        let m = precomputed.m;
+        let omega_rows = precomputed.omega_rows;
+
+        // Check D1 equivalence
+        for c in 0..m {
+            for k in 0..q {
+                for l in 0..q {
+                    let coord_contraction: f64 = (0..omega_rows)
+                        .map(|row| inv_first[row][k][l] * precomputed.omega_jacobian[row][c])
+                        .sum();
+                    let diff = (precomputed.d1_omega_inv[c][k][l] - coord_contraction).abs();
+                    assert!(
+                        diff < 1e-14,
+                        "D1 mismatch at c={c}, k={k}, l={l}: diff={diff}"
+                    );
+                }
+            }
+        }
+
+        // Check D2 equivalence
+        for a in 0..m {
+            for b in 0..m {
+                for k in 0..q {
+                    for l in 0..q {
+                        let mut coord_contraction = 0.0;
+                        for row in 0..omega_rows {
+                            for row2 in 0..omega_rows {
+                                coord_contraction += inv_second[row][row2][k][l]
+                                    * precomputed.omega_jacobian[row][a]
+                                    * precomputed.omega_jacobian[row2][b];
+                            }
+                            coord_contraction +=
+                                inv_first[row][k][l] * precomputed.omega_second[row][a][b];
+                        }
+                        let diff = (precomputed.d2_omega_inv[a][b][k][l] - coord_contraction).abs();
+                        assert!(
+                            diff < 1e-12,
+                            "D2 mismatch at a={a}, b={b}, k={k}, l={l}: diff={diff}, precomputed={}, coord_contraction={coord_contraction}",
+                            precomputed.d2_omega_inv[a][b][k][l]
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn subject_laplace_closure_with_precomputed_matches_default() {
+        let model = iv_model(0.4);
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        let subject = &population.subjects[0];
+
+        let precomputed = OmegaPrecomputedDerivatives::new(&model.omega).unwrap();
+        let closure_default =
+            subject_laplace_implicit_function_theorem_closure(&model, subject, &policy).unwrap();
+        let closure_with_pre = subject_laplace_implicit_function_theorem_closure_with_precomputed(
+            &model,
+            subject,
+            &policy,
+            &precomputed,
+        )
+        .unwrap();
+
+        assert_eq!(closure_default.eta_hat, closure_with_pre.eta_hat);
+        assert_eq!(closure_default.gradient, closure_with_pre.gradient);
+        assert_eq!(closure_default.hessian, closure_with_pre.hessian);
     }
 }

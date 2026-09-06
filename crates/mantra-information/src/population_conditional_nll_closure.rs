@@ -31,7 +31,7 @@ use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
     conditional_nll_joint_gradient_hessian, conditional_nll_joint_higher_order_derivatives,
     eta_prior_omega_natural_derivatives, eta_prior_omega_natural_hessian, evaluate_subject,
-    omega_inverse_natural_derivatives, omega_inverse_natural_second_derivatives, solve_cholesky,
+    solve_cholesky,
 };
 use mantra_manifolds::SpdPoint;
 use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy};
@@ -123,18 +123,170 @@ pub struct SubjectImplicitFunctionTheoremClosure {
     pub hessian: Vec<Vec<f64>>,
 }
 
-/// Computes `SubjectImplicitFunctionTheoremClosure` for one subject. See the module doc for the
-/// exact math; in short: assembles the joint `theta-theta` Hessian and `theta-eta` cross block
-/// (fixed/residual directly from `conditional_nll_joint_gradient_hessian`; Omega via the eta-prior
-/// closed forms chained through `SpdPoint`'s chart Jacobian and its second-derivative extension),
-/// solves the implicit function theorem against the eta-eta block (`H_i`, bit-identical to
-/// `conditional_nll_gradient_hessian`'s), and applies the envelope theorem (gradient) / chain rule
-/// (Hessian) to get the exact total-derivative closure.
+/// Subject-independent Omega chart and matrix-inverse derivatives, hoisted out of the
+/// per-subject evaluation loop (Issue #83).
+#[derive(Debug, Clone)]
+pub struct OmegaPrecomputedDerivatives {
+    pub omega: Vec<Vec<f64>>,
+    pub omega_inverse: Vec<Vec<f64>>,
+    /// `d(Omega^-1)/d(theta_c)` for each log-Cholesky coordinate c in 0..m (symmetric q x q matrix).
+    pub d1_omega_inv: Vec<Vec<Vec<f64>>>,
+    /// `d²(Omega^-1)/d(theta_a)/d(theta_b)` for each coordinate pair (a, b) in 0..m (symmetric q x q matrix).
+    pub d2_omega_inv: Vec<Vec<Vec<Vec<f64>>>>,
+    /// `SpdPoint` chart Jacobian: `J[row][c] = d(Omega[a][b])/d(theta_c)`.
+    pub omega_jacobian: Vec<Vec<f64>>,
+    /// `SpdPoint` chart Hessian: `S[row][c][e] = d²(Omega[a][b])/d(theta_c)/d(theta_e)`.
+    pub omega_second: Vec<Vec<Vec<f64>>>,
+    pub omega_rows: usize,
+    pub m: usize,
+}
+
+fn matrix_multiply(a: &[Vec<f64>], b: &[Vec<f64>]) -> Vec<Vec<f64>> {
+    let n = a.len();
+    let k_dim = b.len();
+    let m_dim = if k_dim > 0 { b[0].len() } else { 0 };
+    let mut out = vec![vec![0.0; m_dim]; n];
+    for i in 0..n {
+        for k in 0..k_dim {
+            let aik = a[i][k];
+            if aik != 0.0 {
+                for j in 0..m_dim {
+                    out[i][j] += aik * b[k][j];
+                }
+            }
+        }
+    }
+    out
+}
+
+impl OmegaPrecomputedDerivatives {
+    #[allow(clippy::needless_range_loop)]
+    pub fn new(omega: &[Vec<f64>]) -> Result<Self> {
+        let q = omega.len();
+        let omega_point = SpdPoint::new(omega.to_vec())?;
+        let (_, omega_jacobian) = omega_point.natural_lower_triangle_and_coordinate_jacobian()?;
+        let (_, omega_second) =
+            omega_point.natural_lower_triangle_second_coordinate_derivatives()?;
+        let omega_rows = omega_jacobian.len();
+        let m = omega_jacobian.first().map_or(0, |row| row.len());
+
+        let lower = cholesky(omega)?;
+        let mut omega_inverse = vec![vec![0.0; q]; q];
+        for a in 0..q {
+            let mut basis = vec![0.0; q];
+            basis[a] = 1.0;
+            let column = solve_cholesky(&lower, &basis)?;
+            for (row, value) in column.into_iter().enumerate() {
+                omega_inverse[row][a] = value;
+            }
+        }
+
+        // 1. D1: d(Omega^-1)/d(theta_c) = -Omega^-1 * J_c * Omega^-1
+        let mut d1_omega_inv = Vec::with_capacity(m);
+        for c in 0..m {
+            let mut j_c = vec![vec![0.0; q]; q];
+            let mut row_idx = 0;
+            for a in 0..q {
+                for b in 0..=a {
+                    let val = omega_jacobian[row_idx][c];
+                    j_c[a][b] = val;
+                    j_c[b][a] = val;
+                    row_idx += 1;
+                }
+            }
+            let t1 = matrix_multiply(&j_c, &omega_inverse);
+            let mut m_c = matrix_multiply(&omega_inverse, &t1);
+            for i in 0..q {
+                for j in 0..q {
+                    m_c[i][j] = -m_c[i][j];
+                }
+            }
+            for i in 0..q {
+                for j in (i + 1)..q {
+                    let avg = 0.5 * (m_c[i][j] + m_c[j][i]);
+                    m_c[i][j] = avg;
+                    m_c[j][i] = avg;
+                }
+            }
+            d1_omega_inv.push(m_c);
+        }
+
+        // 2. D2: d²(Omega^-1)/d(theta_a)/d(theta_b) = -Omega^-1 * K_ab * Omega^-1 + M_a * Omega * M_b + M_b * Omega * M_a
+        let mut w = Vec::with_capacity(m);
+        for a in 0..m {
+            w.push(matrix_multiply(&d1_omega_inv[a], omega));
+        }
+
+        let mut d2_omega_inv = vec![vec![vec![vec![0.0; q]; q]; m]; m];
+        for a in 0..m {
+            for b in 0..=a {
+                let mut k_ab = vec![vec![0.0; q]; q];
+                let mut row_idx = 0;
+                let mut is_nonzero = false;
+                for i in 0..q {
+                    for j in 0..=i {
+                        let val = omega_second[row_idx][a][b];
+                        if val != 0.0 {
+                            is_nonzero = true;
+                        }
+                        k_ab[i][j] = val;
+                        k_ab[j][i] = val;
+                        row_idx += 1;
+                    }
+                }
+                let term1 = if is_nonzero {
+                    let t_k = matrix_multiply(&k_ab, &omega_inverse);
+                    let mut neg_inv_k_inv = matrix_multiply(&omega_inverse, &t_k);
+                    for i in 0..q {
+                        for j in 0..q {
+                            neg_inv_k_inv[i][j] = -neg_inv_k_inv[i][j];
+                        }
+                    }
+                    neg_inv_k_inv
+                } else {
+                    vec![vec![0.0; q]; q]
+                };
+                let term2 = matrix_multiply(&w[a], &d1_omega_inv[b]);
+                let mut val = vec![vec![0.0; q]; q];
+                for i in 0..q {
+                    for j in 0..q {
+                        val[i][j] = term1[i][j] + term2[i][j] + term2[j][i];
+                    }
+                }
+                for i in 0..q {
+                    for j in (i + 1)..q {
+                        let avg = 0.5 * (val[i][j] + val[j][i]);
+                        val[i][j] = avg;
+                        val[j][i] = avg;
+                    }
+                }
+                d2_omega_inv[a][b] = val.clone();
+                if a != b {
+                    d2_omega_inv[b][a] = val;
+                }
+            }
+        }
+
+        Ok(Self {
+            omega: omega.to_vec(),
+            omega_inverse,
+            d1_omega_inv,
+            d2_omega_inv,
+            omega_jacobian,
+            omega_second,
+            omega_rows,
+            m,
+        })
+    }
+}
+
+/// Computes `SubjectImplicitFunctionTheoremClosure` for one subject using precomputed Omega derivatives.
 #[allow(clippy::needless_range_loop)]
-pub fn subject_implicit_function_theorem_closure(
+pub fn subject_implicit_function_theorem_closure_with_precomputed(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
+    precomputed: &OmegaPrecomputedDerivatives,
 ) -> Result<SubjectImplicitFunctionTheoremClosure> {
     let evaluation = evaluate_subject(model, subject, policy)?;
     let eta_hat = evaluation.eta;
@@ -145,11 +297,10 @@ pub fn subject_implicit_function_theorem_closure(
     let (_, joint_gradient, joint_hessian) =
         conditional_nll_joint_gradient_hessian(model, subject, &eta_hat)?;
 
-    let omega_point = SpdPoint::new(model.omega.clone())?;
-    let (_, omega_jacobian) = omega_point.natural_lower_triangle_and_coordinate_jacobian()?;
-    let (_, omega_second) = omega_point.natural_lower_triangle_second_coordinate_derivatives()?;
-    let omega_rows = omega_jacobian.len();
-    let m = omega_jacobian.first().map_or(0, |row| row.len());
+    let omega_jacobian = &precomputed.omega_jacobian;
+    let omega_second = &precomputed.omega_second;
+    let omega_rows = precomputed.omega_rows;
+    let m = precomputed.m;
 
     let (omega_gradient, omega_eta_cross) =
         eta_prior_omega_natural_derivatives(&eta_hat, &model.omega)?;
@@ -241,6 +392,22 @@ pub fn subject_implicit_function_theorem_closure(
     })
 }
 
+/// Computes `SubjectImplicitFunctionTheoremClosure` for one subject. See the module doc for the
+/// exact math; in short: assembles the joint `theta-theta` Hessian and `theta-eta` cross block
+/// (fixed/residual directly from `conditional_nll_joint_gradient_hessian`; Omega via the eta-prior
+/// closed forms chained through `SpdPoint`'s chart Jacobian and its second-derivative extension),
+/// solves the implicit function theorem against the eta-eta block (`H_i`, bit-identical to
+/// `conditional_nll_gradient_hessian`'s), and applies the envelope theorem (gradient) / chain rule
+/// (Hessian) to get the exact total-derivative closure.
+pub fn subject_implicit_function_theorem_closure(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+) -> Result<SubjectImplicitFunctionTheoremClosure> {
+    let precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+    subject_implicit_function_theorem_closure_with_precomputed(model, subject, policy, &precomputed)
+}
+
 /// Exact `d(eta_hat)/d(theta)` for one subject (implicit function theorem), for direct validation
 /// or use without also paying for the gradient/Hessian assembly.
 pub fn subject_implicit_eta_theta_sensitivity(
@@ -289,17 +456,23 @@ pub struct SubjectLaplaceImplicitFunctionTheoremClosure {
 }
 
 #[allow(clippy::needless_range_loop)]
-pub fn subject_laplace_implicit_function_theorem_closure(
+pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
+    precomputed: &OmegaPrecomputedDerivatives,
 ) -> Result<SubjectLaplaceImplicitFunctionTheoremClosure> {
-    let base = subject_implicit_function_theorem_closure(model, subject, policy)?;
+    let base = subject_implicit_function_theorem_closure_with_precomputed(
+        model,
+        subject,
+        policy,
+        precomputed,
+    )?;
     let eta_hat = base.eta_hat.clone();
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta_hat.len();
-    let m = q * (q + 1) / 2;
+    let m = precomputed.m;
     let theta_dim = p + r + m;
     let eta_pos = |k: usize| p + r + k;
 
@@ -319,30 +492,6 @@ pub fn subject_laplace_implicit_function_theorem_closure(
     }
 
     let higher = conditional_nll_joint_higher_order_derivatives(model, subject, &eta_hat)?;
-
-    let omega_point = SpdPoint::new(model.omega.clone())?;
-    let (_, omega_jacobian) = omega_point.natural_lower_triangle_and_coordinate_jacobian()?;
-    let (_, omega_second) = omega_point.natural_lower_triangle_second_coordinate_derivatives()?;
-    let omega_rows = omega_jacobian.len();
-    let (_, omega_eta_cross) = eta_prior_omega_natural_derivatives(&eta_hat, &model.omega)?;
-    let omega_inv_first = omega_inverse_natural_derivatives(&model.omega)?;
-    let omega_inv_second = omega_inverse_natural_second_derivatives(&model.omega)?;
-    // `d²(eta_prior_grad_k)/d(omega_natural_row)/d(omega_natural_row2)`, contracted with
-    // `eta_hat` — the natural-scale piece of `T1`'s omega-omega closed form below (the eta-prior
-    // is exactly quadratic in eta, so its gradient is linear in eta with `Omega^-1` coefficients;
-    // one more natural-scale omega-derivative of those coefficients, contracted with eta, is
-    // `omega_inv_second` contracted with eta directly).
-    let mut omega_eta_second_cross = vec![vec![vec![0.0; q]; omega_rows]; omega_rows];
-    for row in 0..omega_rows {
-        for row2 in 0..omega_rows {
-            for k in 0..q {
-                omega_eta_second_cross[row][row2][k] = (0..q)
-                    .map(|l| omega_inv_second[row][row2][k][l] * eta_hat[l])
-                    .sum();
-            }
-        }
-    }
-
     let is_omega = |c: usize| c >= p + r;
 
     // `dH_i/d(theta_c)`, a `q x q` matrix per `theta_c`.
@@ -350,14 +499,12 @@ pub fn subject_laplace_implicit_function_theorem_closure(
     for c in 0..theta_dim {
         let mut matrix = vec![vec![0.0; q]; q];
         for k in 0..q {
-            for l in 0..q {
+            for l in 0..=k {
                 let direct = if !is_omega(c) {
                     higher.d3[eta_pos(k)][eta_pos(l)][c]
                 } else {
                     let co = c - (p + r);
-                    (0..omega_rows)
-                        .map(|row| omega_inv_first[row][k][l] * omega_jacobian[row][co])
-                        .sum()
+                    precomputed.d1_omega_inv[co][k][l]
                 };
                 let chain: f64 = (0..q)
                     .map(|mm| {
@@ -365,7 +512,9 @@ pub fn subject_laplace_implicit_function_theorem_closure(
                             * base.eta_theta_sensitivity[mm][c]
                     })
                     .sum();
-                matrix[k][l] = direct + chain;
+                let val = direct + chain;
+                matrix[k][l] = val;
+                matrix[l][k] = val;
             }
         }
         d_h_dtheta.push(matrix);
@@ -393,7 +542,7 @@ pub fn subject_laplace_implicit_function_theorem_closure(
     // identity once more (see this function's own doc comment for the term-by-term derivation).
     let mut d2_eta_hat: Vec<Vec<Vec<f64>>> = vec![vec![vec![0.0; q]; theta_dim]; theta_dim];
     for a in 0..theta_dim {
-        for b in 0..theta_dim {
+        for b in 0..=a {
             let mut rhs = vec![0.0; q];
             for k in 0..q {
                 // T1: direct 1-eta + 2-theta term.
@@ -403,13 +552,8 @@ pub fn subject_laplace_implicit_function_theorem_closure(
                     let co_a = a - (p + r);
                     let co_b = b - (p + r);
                     let mut value = 0.0;
-                    for row in 0..omega_rows {
-                        for row2 in 0..omega_rows {
-                            value += omega_eta_second_cross[row][row2][k]
-                                * omega_jacobian[row][co_a]
-                                * omega_jacobian[row2][co_b];
-                        }
-                        value += omega_eta_cross[row][k] * omega_second[row][co_a][co_b];
+                    for l in 0..q {
+                        value += precomputed.d2_omega_inv[co_a][co_b][k][l] * eta_hat[l];
                     }
                     value
                 } else {
@@ -422,9 +566,7 @@ pub fn subject_laplace_implicit_function_theorem_closure(
                             higher.d3[eta_pos(k)][eta_pos(nn)][a]
                         } else {
                             let co_a = a - (p + r);
-                            (0..omega_rows)
-                                .map(|row| omega_inv_first[row][k][nn] * omega_jacobian[row][co_a])
-                                .sum()
+                            precomputed.d1_omega_inv[co_a][k][nn]
                         };
                         raw * base.eta_theta_sensitivity[nn][b]
                     })
@@ -436,9 +578,7 @@ pub fn subject_laplace_implicit_function_theorem_closure(
                             higher.d3[eta_pos(k)][eta_pos(mm)][b]
                         } else {
                             let co_b = b - (p + r);
-                            (0..omega_rows)
-                                .map(|row| omega_inv_first[row][k][mm] * omega_jacobian[row][co_b])
-                                .sum()
+                            precomputed.d1_omega_inv[co_b][k][mm]
                         };
                         raw * base.eta_theta_sensitivity[mm][a]
                     })
@@ -458,13 +598,31 @@ pub fn subject_laplace_implicit_function_theorem_closure(
             for (k, value) in solved.into_iter().enumerate() {
                 d2_eta_hat[a][b][k] = -value;
             }
+            if a != b {
+                d2_eta_hat[b][a] = d2_eta_hat[a][b].clone();
+            }
         }
+    }
+
+    // Precompute X_c := H_i^-1 * dH_i/d(theta_c) once for each c in 0..theta_dim
+    // rather than solving 2 * theta_dim^2 times inside the nested loop.
+    let mut x = Vec::with_capacity(theta_dim);
+    for c in 0..theta_dim {
+        let mut x_c = vec![vec![0.0; q]; q];
+        for col in 0..q {
+            let rhs: Vec<f64> = (0..q).map(|row| d_h_dtheta[c][row][col]).collect();
+            let solved = solve_cholesky(&h_lower, &rhs)?;
+            for (row, value) in solved.into_iter().enumerate() {
+                x_c[row][col] = value;
+            }
+        }
+        x.push(x_c);
     }
 
     // `d²(H_i)/d(theta_a)/d(theta_b)` (total, through the implicit `eta_hat(theta)` path).
     let mut total_hessian = base.hessian.clone();
     for a in 0..theta_dim {
-        for b in 0..theta_dim {
+        for b in 0..=a {
             let mut d2_g = vec![vec![0.0; q]; q];
             for k in 0..q {
                 for l in 0..q {
@@ -473,16 +631,7 @@ pub fn subject_laplace_implicit_function_theorem_closure(
                     } else if is_omega(a) && is_omega(b) {
                         let co_a = a - (p + r);
                         let co_b = b - (p + r);
-                        let mut value = 0.0;
-                        for row in 0..omega_rows {
-                            for row2 in 0..omega_rows {
-                                value += omega_inv_second[row][row2][k][l]
-                                    * omega_jacobian[row][co_a]
-                                    * omega_jacobian[row2][co_b];
-                            }
-                            value += omega_inv_first[row][k][l] * omega_second[row][co_a][co_b];
-                        }
-                        value
+                        precomputed.d2_omega_inv[co_a][co_b][k][l]
                     } else {
                         0.0
                     };
@@ -522,25 +671,10 @@ pub fn subject_laplace_implicit_function_theorem_closure(
                     d2_g[k][l] = direct2 + term2 + term3 + term4 + term5;
                 }
             }
-            // `tr(H_i^-1 * dH_i/d(theta_b) * H_i^-1 * dH_i/d(theta_a))`, via `X_c := H_i^-1 *
-            // dH_i/d(theta_c)`, so this trace is `tr(X_b * X_a)`.
-            let solve_matrix = |source: &Vec<Vec<f64>>| -> Result<Vec<Vec<f64>>> {
-                let mut out = vec![vec![0.0; q]; q];
-                for col in 0..q {
-                    let rhs: Vec<f64> = (0..q).map(|row| source[row][col]).collect();
-                    let solved = solve_cholesky(&h_lower, &rhs)?;
-                    for (row, value) in solved.into_iter().enumerate() {
-                        out[row][col] = value;
-                    }
-                }
-                Ok(out)
-            };
-            let x_a = solve_matrix(&d_h_dtheta[a])?;
-            let x_b = solve_matrix(&d_h_dtheta[b])?;
             let mut trace_xbxa = 0.0;
             for k in 0..q {
                 for l in 0..q {
-                    trace_xbxa += x_b[k][l] * x_a[l][k];
+                    trace_xbxa += x[b][k][l] * x[a][l][k];
                 }
             }
             let mut trace_h_inv_d2g = 0.0;
@@ -551,6 +685,9 @@ pub fn subject_laplace_implicit_function_theorem_closure(
             }
             let logdet_hessian_ab = -trace_xbxa + trace_h_inv_d2g;
             total_hessian[a][b] += 0.5 * logdet_hessian_ab;
+            if a != b {
+                total_hessian[b][a] += 0.5 * logdet_hessian_ab;
+            }
         }
     }
     // Symmetrize: the true composite Hessian is symmetric by Clairaut's theorem, but the chain
@@ -572,6 +709,20 @@ pub fn subject_laplace_implicit_function_theorem_closure(
     })
 }
 
+pub fn subject_laplace_implicit_function_theorem_closure(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+) -> Result<SubjectLaplaceImplicitFunctionTheoremClosure> {
+    let precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+    subject_laplace_implicit_function_theorem_closure_with_precomputed(
+        model,
+        subject,
+        policy,
+        &precomputed,
+    )
+}
+
 /// Exact population-level gradient and curvature of the `conditional_nll`-only term of the
 /// Laplace objective, summed additively across subjects (same separability `PopulationObservedHessian`
 /// relies on). See the module doc for what's deliberately excluded (the Laplace log-determinant
@@ -590,6 +741,8 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
     let mut hessian_subjects = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
 
+    let omega_precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+
     let subject_closures: Vec<(
         mantra_data::SubjectEvents,
         SubjectImplicitFunctionTheoremClosure,
@@ -599,7 +752,7 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
                     .subjects
                     .par_iter()
                     .map(|subject| {
-                        let closure = subject_implicit_function_theorem_closure(model, subject, policy)?;
+                        let closure = subject_implicit_function_theorem_closure_with_precomputed(model, subject, policy, &omega_precomputed)?;
                         Ok((subject.clone(), closure))
                     })
                     .collect()
@@ -622,7 +775,7 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
                     .subjects
                     .par_iter()
                     .map(|subject| {
-                        subject_implicit_function_theorem_closure(model, subject, policy)
+                        subject_implicit_function_theorem_closure_with_precomputed(model, subject, policy, &omega_precomputed)
                             .map(|closure| (subject.clone(), closure))
                     })
                     .collect()
@@ -755,6 +908,8 @@ pub fn population_laplace_nll_implicit_function_theorem_closure(
     use mantra_types::MantraError;
     use rayon::prelude::*;
 
+    let omega_precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+
     let subject_closures: Vec<(
         mantra_data::SubjectEvents,
         SubjectLaplaceImplicitFunctionTheoremClosure,
@@ -764,7 +919,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure(
                     .subjects
                     .par_iter()
                     .map(|subject| {
-                        let closure = subject_laplace_implicit_function_theorem_closure(model, subject, policy)?;
+                        let closure = subject_laplace_implicit_function_theorem_closure_with_precomputed(model, subject, policy, &omega_precomputed)?;
                         Ok((subject.clone(), closure))
                     })
                     .collect()
@@ -787,7 +942,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure(
                     .subjects
                     .par_iter()
                     .map(|subject| {
-                        subject_laplace_implicit_function_theorem_closure(model, subject, policy)
+                        subject_laplace_implicit_function_theorem_closure_with_precomputed(model, subject, policy, &omega_precomputed)
                             .map(|closure| (subject.clone(), closure))
                     })
                     .collect()

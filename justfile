@@ -39,6 +39,9 @@ validation:
     cargo run -q --release -p mantra-information --example population_conditional_nll_closure_step_size_grid
     cargo run -q --release -p mantra-information --example population_laplace_nll_closure_step_size_grid
     python3 validation/scripts/plot_derivative_diagnostics.py .
+    python3 validation/derivatives/scripts/validate_omega_derivatives_external_oracle.py
+    cargo run -q --release -p mantra-information --example ift_tensor_contraction_benchmark
+    python3 validation/scripts/plot_ift_contraction_optimization.py .
     cargo run -q --release -p mantra-engine --example parameter_domain_step_size_grid
     python3 validation/scripts/plot_parameter_domain_diagnostics.py .
     cargo run -q --release -p mantra-engine --example custom_likelihood_oracle_validation
