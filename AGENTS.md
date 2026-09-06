@@ -176,9 +176,14 @@ remaining work includes:
    Carlo expected information, observed Hessian and score products with distinct
    provenance, ordered sampling/allocation optimization, eigenspectrum/rank/
    contribution/boundary/curvature reports, and simulation-estimation verification.
-9. **Automated gates (#13):** run Rust formatting/Clippy/tests, schema and validation
-   drift checks, adapter tests, R checks, and authenticated private-submodule checks
-   in CI. Until then, record local `just check`, `just schemas-check`, and
+9. **Automated gates (#13, deferred to G2):** #13 (Rust formatting/Clippy/tests,
+   schema and validation drift checks, adapter tests, R checks, and authenticated
+   private-submodule checks in CI) was reclassified from `gen:G0` to `gen:G2` —
+   G0/G1 are engine-foundation and scientific generations, and CI's main value
+   (cross-platform coverage, environmental-bias reduction, submodule/release
+   gating) is load-bearing closer to the G2 design-and-screening release, not
+   while laying kernel foundations. It is therefore not a G0 exit criterion.
+   Until CI lands, record local `just check`, `just schemas-check`, and
    `just validation` execution rather than implying an automated gate exists.
 
 Custom scripting (#19) and user-defined likelihoods (#15) are `roadmap:unscheduled`
