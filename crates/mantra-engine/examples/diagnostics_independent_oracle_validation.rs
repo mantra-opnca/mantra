@@ -41,6 +41,7 @@ fn main() {
     let config = DiagnosticsConfig {
         npde_replicates: 500,
         npde_seed: Some(20260901),
+        enable_shash: None,
     };
 
     let prod_diagnostics = compute_population_diagnostics(

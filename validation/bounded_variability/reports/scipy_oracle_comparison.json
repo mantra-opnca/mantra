@@ -1,0 +1,18 @@
+{
+  "schema_version": "mantra.validation.scipy-oracle-comparison/v1alpha1",
+  "unit_interval_grid_points": 77,
+  "max_unit_cv_abs_error_percent": 5.352101169364687e-06,
+  "max_unit_mean_abs_error": 7.290990033936851e-10,
+  "max_unit_delta_formula_error": 2.842170943040401e-14,
+  "wide_interval_grid_points": 21,
+  "max_wide_cv_abs_error_percent": 8.57980353430321e-11,
+  "iov_decomposition_count": 9,
+  "max_iov_total_variance_discrepancy": 0.0,
+  "total_boundary_breaches": 0,
+  "shash_chi2_p_value_errors": {
+    "cohort_a_gaussian": 5.551115123125783e-17,
+    "cohort_b_skewed": 1.3234889800848443e-23,
+    "cohort_c_heavy_tail": 0.0
+  },
+  "status": "PASSED_ALL_SCIPY_ORACLES"
+}

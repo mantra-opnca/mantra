@@ -84,6 +84,10 @@ enum Command {
         #[arg(long)]
         seed: Option<u64>,
         #[arg(long)]
+        enable_shash: bool,
+        #[arg(long)]
+        disable_shash: bool,
+        #[arg(long)]
         output: Option<PathBuf>,
     },
     Information {
@@ -578,6 +582,8 @@ fn main() -> Result<()> {
             events,
             npde_replicates,
             seed,
+            enable_shash,
+            disable_shash,
             output,
         } => {
             let (package, population) = load(&source, &events)?;
@@ -586,9 +592,17 @@ fn main() -> Result<()> {
             let eval = engine::evaluate_population(&plan, &population, &policy)
                 .map_err(anyhow::Error::msg)?;
             let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+            let shash_toggle = if disable_shash {
+                Some(false)
+            } else if enable_shash {
+                Some(true)
+            } else {
+                None
+            };
             let config = engine::DiagnosticsConfig {
                 npde_replicates,
                 npde_seed: seed,
+                enable_shash: shash_toggle,
             };
             let result = engine::compute_population_diagnostics(
                 &plan,

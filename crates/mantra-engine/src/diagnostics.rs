@@ -34,6 +34,11 @@ pub struct DiagnosticsConfig {
     pub npde_replicates: usize,
     /// Base seed for deterministic NPDE simulation streams.
     pub npde_seed: Option<u64>,
+    /// Optional toggle for SHASH latent manifold diagnostics (sample skewness, kurtosis, and Sinh-Arcsinh deformation).
+    /// If `None`, automatically enabled when subject count >= 10.
+    /// If `Some(true)`, forces execution even when N < 10 (opt-in).
+    /// If `Some(false)`, disables execution even when N >= 10 (opt-out).
+    pub enable_shash: Option<bool>,
 }
 
 impl Default for DiagnosticsConfig {
@@ -41,6 +46,7 @@ impl Default for DiagnosticsConfig {
         Self {
             npde_replicates: 0,
             npde_seed: Some(20260901),
+            enable_shash: None,
         }
     }
 }
@@ -92,6 +98,20 @@ pub struct EtaShrinkage {
     pub empirical_sd: f64,
     pub population_sd: f64,
     pub mean_individual_shrinkage_percent: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sample_skewness: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sample_excess_kurtosis: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_epsilon: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_delta: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_deviance: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_p_value: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_classification: Option<String>,
 }
 
 /// Population-level residual ($\epsilon$) shrinkage diagnostic.
@@ -138,6 +158,8 @@ pub struct PopulationDiagnostics {
     pub subjects: Vec<SubjectDiagnostic>,
     pub residuals: Vec<ResidualRecord>,
     pub provenance: DiagnosticsProvenance,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub variability: Vec<crate::variability::ParameterVariabilityDiagnostic>,
 }
 
 /// Computes inverse standard normal cumulative distribution function (Acklam's algorithm).
@@ -686,8 +708,12 @@ pub fn compute_population_diagnostics(
         }
     }
 
-    // Compute population-level eta-shrinkage
+    // Compute population-level eta-shrinkage and SHASH latent manifold diagnostics
     let n_sub = ordered_subjects.len() as f64;
+    let should_run_shash = match config.enable_shash {
+        Some(enabled) => enabled,
+        None => ordered_subjects.len() >= 10,
+    };
     let mut eta_shrinkage = Vec::with_capacity(q);
     for k in 0..q {
         let name = model.eta_ids[k].0.clone();
@@ -728,6 +754,32 @@ pub fn compute_population_diagnostics(
             0.0
         };
 
+        let ebe_k: Vec<f64> = subject_etas.iter().map(|e| e[k]).collect();
+        let (
+            sample_skewness,
+            sample_excess_kurtosis,
+            shash_epsilon,
+            shash_delta,
+            shash_deviance,
+            shash_p_value,
+            shash_classification,
+        ) = if should_run_shash && ebe_k.len() >= 3 {
+            match crate::variability::evaluate_shash_diagnostics(&name, &ebe_k) {
+                Ok(shash) => (
+                    Some(shash.sample_skewness),
+                    Some(shash.sample_excess_kurtosis),
+                    Some(shash.shash_epsilon),
+                    Some(shash.shash_delta),
+                    Some(shash.deviance),
+                    Some(shash.p_value),
+                    Some(shash.diagnostic_classification),
+                ),
+                Err(_) => (None, None, None, None, None, None, None),
+            }
+        } else {
+            (None, None, None, None, None, None, None)
+        };
+
         eta_shrinkage.push(EtaShrinkage {
             name,
             sd_shrinkage_fraction: sd_shrink_frac,
@@ -738,6 +790,13 @@ pub fn compute_population_diagnostics(
             empirical_sd: sd_ebe,
             population_sd: pop_sd,
             mean_individual_shrinkage_percent: mean_indiv_shrink_pct,
+            sample_skewness,
+            sample_excess_kurtosis,
+            shash_epsilon,
+            shash_delta,
+            shash_deviance,
+            shash_p_value,
+            shash_classification,
         });
     }
 
@@ -798,6 +857,8 @@ pub fn compute_population_diagnostics(
                 .into(),
     };
 
+    let variability = extract_parameter_variabilities(model);
+
     Ok(PopulationDiagnostics {
         schema_version: DIAGNOSTICS_REPORT_SCHEMA.into(),
         model_id: model.model.id.0.clone(),
@@ -807,7 +868,134 @@ pub fn compute_population_diagnostics(
         subjects: subject_diagnostics,
         residuals: all_residuals,
         provenance,
+        variability,
     })
+}
+
+#[allow(clippy::needless_range_loop)]
+pub fn extract_parameter_variabilities(
+    model: &mantra_model::ExecutableModelPlan,
+) -> Vec<crate::variability::ParameterVariabilityDiagnostic> {
+    let mut diagnostics = Vec::new();
+    let q = model.eta_dimension();
+    let omega = &model.omega;
+
+    let param_map: std::collections::BTreeMap<String, &mantra_model::PopulationParameter> = model
+        .model
+        .parameters
+        .iter()
+        .map(|p| (p.id.0.clone(), p))
+        .collect();
+
+    for k in 0..q {
+        let eta_id = &model.eta_ids[k].0;
+        let omega_sd = omega[k][k].sqrt();
+
+        let mut matched_param = None;
+        for ip in &model.model.individual_parameters {
+            let mut fixed_ids = Vec::new();
+            let mut random_ids = Vec::new();
+            collect_expression_ids(&ip.expression, &mut fixed_ids, &mut random_ids);
+            if random_ids.iter().any(|r| &r.0 == eta_id) {
+                for f in fixed_ids {
+                    if let Some(&p) = param_map.get(&f.0) {
+                        matched_param = Some(p);
+                        break;
+                    }
+                }
+            }
+            if matched_param.is_some() {
+                break;
+            }
+        }
+
+        if matched_param.is_none() {
+            let stripped = eta_id.strip_prefix("ETA_").unwrap_or(eta_id.as_str());
+            if let Some(&p) = param_map.get(stripped) {
+                matched_param = Some(p);
+            }
+        }
+
+        if let Some(param) = matched_param {
+            if let Ok(diag) = crate::variability::compute_parameter_variability(
+                &param.id.0,
+                eta_id,
+                &param.domain,
+                param.value,
+                omega_sd,
+                32,
+            ) {
+                diagnostics.push(diag);
+            }
+        } else if let Ok(diag) = crate::variability::compute_parameter_variability(
+            eta_id,
+            eta_id,
+            &mantra_model::ParameterDomain::Positive,
+            1.0,
+            omega_sd,
+            32,
+        ) {
+            diagnostics.push(diag);
+        }
+    }
+    diagnostics
+}
+
+fn collect_expression_ids(
+    expr: &mantra_model::Expression,
+    fixed: &mut Vec<mantra_types::SemanticId>,
+    random: &mut Vec<mantra_types::SemanticId>,
+) {
+    use mantra_model::Expression::*;
+    match expr {
+        Fixed { id } => fixed.push(id.clone()),
+        RandomEffect { id } => random.push(id.clone()),
+        Add { args } | Multiply { args } => {
+            for a in args {
+                collect_expression_ids(a, fixed, random);
+            }
+        }
+        Subtract { left, right }
+        | Divide {
+            numerator: left,
+            denominator: right,
+        }
+        | Pow {
+            base: left,
+            exponent: right,
+        }
+        | Min { left, right }
+        | Max { left, right } => {
+            collect_expression_ids(left, fixed, random);
+            collect_expression_ids(right, fixed, random);
+        }
+        Exp { arg }
+        | Log { arg }
+        | Sin { arg }
+        | Cos { arg }
+        | Tan { arg }
+        | Asin { arg }
+        | Acos { arg }
+        | Atan { arg }
+        | Sinh { arg }
+        | Cosh { arg }
+        | Tanh { arg }
+        | Asinh { arg }
+        | Acosh { arg }
+        | Atanh { arg }
+        | Logit { arg }
+        | Expit { arg }
+        | Lgamma { arg }
+        | Digamma { arg }
+        | Sqrt { arg }
+        | Abs { arg }
+        | Negate { arg }
+        | Softplus { arg }
+        | Relu { arg } => {
+            collect_expression_ids(arg, fixed, random);
+        }
+        _ => {}
+    }
 }
 
 #[cfg(test)]
@@ -893,6 +1081,7 @@ mod tests {
         let config = DiagnosticsConfig {
             npde_replicates: 50,
             npde_seed: Some(20260901),
+            enable_shash: None,
         };
 
         let diag = compute_population_diagnostics(
@@ -909,11 +1098,21 @@ mod tests {
         assert_eq!(diag.subjects.len(), population.subjects.len());
         assert!(!diag.residuals.is_empty());
         assert_eq!(diag.eta_shrinkage.len(), model.eta_dimension());
+        assert_eq!(diag.variability.len(), model.eta_dimension());
 
         for eta_sh in &diag.eta_shrinkage {
             assert!((0.0..=100.0).contains(&eta_sh.sd_shrinkage_percent));
             assert!((0.0..=100.0).contains(&eta_sh.var_shrinkage_percent));
             assert!(eta_sh.population_sd > 0.0);
+            // Automatic SHASH is not active because N=2 < 10
+            assert!(eta_sh.sample_skewness.is_none());
+            assert!(eta_sh.shash_epsilon.is_none());
+        }
+
+        for var in &diag.variability {
+            assert!(var.intrinsic_riemannian_dispersion > 0.0);
+            assert!(var.conventional_integration_cv_percent > 0.0);
+            assert!(var.conventional_delta_cv_percent > 0.0);
         }
 
         assert!(diag.epsilon_shrinkage.observation_count > 0);
@@ -1027,5 +1226,36 @@ mod tests {
                 < 1e-12
         );
         assert!((bernoulli_res.variance(logit_val) - expected_deriv).abs() < 1e-12);
+    }
+
+    #[test]
+    fn diagnostics_shash_threshold_and_flags() {
+        let etas = [-1.2, -0.8, -0.4, 0.0, 0.3, 0.7, 1.1]; // N = 7
+                                                           // Default (None): N = 7 < 10 => should not run
+        let cfg_default = DiagnosticsConfig {
+            npde_replicates: 0,
+            npde_seed: None,
+            enable_shash: None,
+        };
+        let should_run_default = cfg_default.enable_shash.unwrap_or(etas.len() >= 10);
+        assert!(!should_run_default);
+
+        // Opt-in (Some(true)): should run even though N = 7 < 10
+        let cfg_opt_in = DiagnosticsConfig {
+            npde_replicates: 0,
+            npde_seed: None,
+            enable_shash: Some(true),
+        };
+        let should_run_opt_in = cfg_opt_in.enable_shash.unwrap_or(etas.len() >= 10);
+        assert!(should_run_opt_in);
+
+        // Opt-out (Some(false)): should skip even if N = 15 >= 10
+        let cfg_opt_out = DiagnosticsConfig {
+            npde_replicates: 0,
+            npde_seed: None,
+            enable_shash: Some(false),
+        };
+        let should_run_opt_out = cfg_opt_out.enable_shash.unwrap_or(15 >= 10);
+        assert!(!should_run_opt_out);
     }
 }

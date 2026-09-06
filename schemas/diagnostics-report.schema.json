@@ -97,6 +97,20 @@
           "format": "double",
           "type": "number"
         },
+        "sample_excess_kurtosis": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sample_skewness": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "sd_shrinkage_fraction": {
           "format": "double",
           "type": "number"
@@ -104,6 +118,40 @@
         "sd_shrinkage_percent": {
           "format": "double",
           "type": "number"
+        },
+        "shash_classification": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "shash_delta": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shash_deviance": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shash_epsilon": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shash_p_value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "var_shrinkage_fraction": {
           "format": "double",
@@ -124,6 +172,109 @@
         "empirical_sd",
         "population_sd",
         "mean_individual_shrinkage_percent"
+      ],
+      "type": "object"
+    },
+    "ParameterDomain": {
+      "oneOf": [
+        {
+          "enum": [
+            "real",
+            "nonnegative",
+            "positive"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "bounded": {
+              "properties": {
+                "lower": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "upper": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "lower",
+                "upper"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "bounded"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ParameterVariabilityDiagnostic": {
+      "additionalProperties": false,
+      "description": "Comprehensive variability diagnostic for an individual random effect and its associated structural parameter.",
+      "properties": {
+        "conventional_delta_cv_percent": {
+          "format": "double",
+          "type": "number"
+        },
+        "conventional_integration_cv_percent": {
+          "format": "double",
+          "type": "number"
+        },
+        "domain": {
+          "$ref": "#/$defs/ParameterDomain"
+        },
+        "eta_id": {
+          "type": "string"
+        },
+        "intrinsic_riemannian_dispersion": {
+          "format": "double",
+          "type": "number"
+        },
+        "natural_mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "natural_standard_deviation": {
+          "format": "double",
+          "type": "number"
+        },
+        "natural_variance": {
+          "format": "double",
+          "type": "number"
+        },
+        "omega": {
+          "format": "double",
+          "type": "number"
+        },
+        "parameter_id": {
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/VariabilityProvenance"
+        },
+        "typical_value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "parameter_id",
+        "eta_id",
+        "domain",
+        "typical_value",
+        "omega",
+        "intrinsic_riemannian_dispersion",
+        "conventional_integration_cv_percent",
+        "conventional_delta_cv_percent",
+        "natural_mean",
+        "natural_variance",
+        "natural_standard_deviation",
+        "provenance"
       ],
       "type": "object"
     },
@@ -321,6 +472,33 @@
         "value"
       ],
       "type": "object"
+    },
+    "VariabilityProvenance": {
+      "additionalProperties": false,
+      "description": "Declares provenance for a parameter variability report.",
+      "properties": {
+        "chart": {
+          "type": "string"
+        },
+        "literature_reference": {
+          "type": "string"
+        },
+        "quadrature_method": {
+          "type": "string"
+        },
+        "quadrature_nodes": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "chart",
+        "quadrature_method",
+        "quadrature_nodes",
+        "literature_reference"
+      ],
+      "type": "object"
     }
   },
   "$id": "mantra.diagnostics-report/v1alpha1",
@@ -358,6 +536,12 @@
     "subjects": {
       "items": {
         "$ref": "#/$defs/SubjectDiagnostic"
+      },
+      "type": "array"
+    },
+    "variability": {
+      "items": {
+        "$ref": "#/$defs/ParameterVariabilityDiagnostic"
       },
       "type": "array"
     }

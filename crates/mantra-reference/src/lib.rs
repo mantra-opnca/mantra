@@ -8,6 +8,7 @@ pub mod ode;
 pub mod optimizers;
 pub mod parameter_domains;
 pub mod transit_absorption;
+pub mod variability;
 pub mod zero_order_elimination;
 
 pub use manifolds::*;

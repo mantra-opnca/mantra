@@ -1,0 +1,321 @@
+//! Independent clean-room reference oracles for bounded parameter variability,
+//! moments, CV% reporting, and SHASH manifold diagnostics.
+//!
+//! Per MANTRA scientific constraints (AGENTS.md invariant 2), these reference functions
+//! do not share any algorithmic code or quadrature strategies with `mantra-engine`:
+//! - Uses composite Simpson's rule rather than Gauss-Hermite quadrature.
+//! - Uses Box-Muller Monte Carlo sampling with standard error tracking.
+//! - Uses alternating 1D golden-section search for SHASH optimization rather than Nelder-Mead.
+
+type Result<T> = std::result::Result<T, String>;
+
+/// Clean-room evaluation of standard normal probability density function: $\phi(z) = \frac{1}{\sqrt{2\pi}} e^{-z^2/2}$.
+pub fn reference_normal_pdf(z: f64) -> f64 {
+    const INV_SQRT_2PI: f64 = 0.398942280401432677939946059934;
+    INV_SQRT_2PI * (-0.5 * z * z).exp()
+}
+
+/// Composite Simpson's rule numerical integration of $f(z) \phi(z)$ over $[-A, A]$.
+pub fn reference_simpson_normal_expectation<F: Fn(f64) -> f64>(
+    f: F,
+    a: f64,
+    intervals: usize,
+) -> f64 {
+    let n = if intervals % 2 != 0 {
+        intervals + 1
+    } else {
+        intervals
+    };
+    let h = (2.0 * a) / (n as f64);
+
+    let mut sum = f(-a) * reference_normal_pdf(-a) + f(a) * reference_normal_pdf(a);
+    for i in 1..n {
+        let z = -a + (i as f64) * h;
+        let weight = if i % 2 == 1 { 4.0 } else { 2.0 };
+        sum += weight * f(z) * reference_normal_pdf(z);
+    }
+    (h / 3.0) * sum
+}
+
+/// Bounded retraction map for clean-room oracle:
+/// $p(\theta) = L + (U - L) / (1 + e^{-\theta})$.
+pub fn reference_bounded_retraction(theta: f64, lower: f64, upper: f64) -> f64 {
+    let range = upper - lower;
+    let s = if theta >= 0.0 {
+        1.0 / (1.0 + (-theta).exp())
+    } else {
+        let e = theta.exp();
+        e / (1.0 + e)
+    };
+    lower + range * s
+}
+
+/// Logit chart coordinate for clean-room oracle:
+/// $\theta(p) = \ln((p - L) / (U - p))$.
+pub fn reference_bounded_to_coordinate(value: f64, lower: f64, upper: f64) -> Result<f64> {
+    if value <= lower || value >= upper {
+        return Err(format!("value {value} outside bounds ({lower}, {upper})"));
+    }
+    let num = value - lower;
+    let den = upper - value;
+    Ok((num / den).ln())
+}
+
+/// Clean-room reference moments and CV% for a bounded parameter via composite Simpson's rule.
+pub fn reference_bounded_moments_simpson(
+    typical_value: f64,
+    omega: f64,
+    lower: f64,
+    upper: f64,
+    n_intervals: usize,
+) -> Result<(f64, f64, f64)> {
+    let theta_pop = reference_bounded_to_coordinate(typical_value, lower, upper)?;
+    let p_of_z = |z: f64| -> f64 {
+        let theta = theta_pop + omega * z;
+        reference_bounded_retraction(theta, lower, upper)
+    };
+
+    let mean = reference_simpson_normal_expectation(p_of_z, 8.0, n_intervals);
+    let mean_sq = reference_simpson_normal_expectation(
+        |z| {
+            let p = p_of_z(z);
+            p * p
+        },
+        8.0,
+        n_intervals,
+    );
+
+    let variance = (mean_sq - mean * mean).max(0.0);
+    let sd = variance.sqrt();
+    let cv_pct = if mean > 1e-12 {
+        100.0 * (sd / mean)
+    } else {
+        0.0
+    };
+
+    Ok((mean, variance, cv_pct))
+}
+
+/// Clean-room Monte Carlo reference sampler ($N$ draws via Box-Muller transform)
+/// returning empirical mean, variance, CV%, and standard error of the mean.
+pub fn reference_bounded_moments_monte_carlo(
+    typical_value: f64,
+    omega: f64,
+    lower: f64,
+    upper: f64,
+    n_samples: usize,
+    seed: u64,
+) -> Result<(f64, f64, f64, f64)> {
+    let theta_pop = reference_bounded_to_coordinate(typical_value, lower, upper)?;
+
+    // Linear congruential generator for clean-room self-containment
+    let mut rng_state = seed.wrapping_add(1);
+    let mut lcg_rand = || -> f64 {
+        rng_state = rng_state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        let val = (rng_state >> 11) as f64 / (1u64 << 53) as f64;
+        val.clamp(1e-15, 1.0 - 1e-15)
+    };
+
+    let mut sum_p = 0.0;
+    let mut sum_p_sq = 0.0;
+
+    let n_pairs = n_samples.div_ceil(2);
+    let mut count = 0;
+
+    for _ in 0..n_pairs {
+        let u1 = lcg_rand();
+        let u2 = lcg_rand();
+        let r = (-2.0 * u1.ln()).sqrt();
+        let theta = 2.0 * std::f64::consts::PI * u2;
+        let z1 = r * theta.cos();
+        let z2 = r * theta.sin();
+
+        for z in [z1, z2] {
+            if count >= n_samples {
+                break;
+            }
+            let p = reference_bounded_retraction(theta_pop + omega * z, lower, upper);
+            sum_p += p;
+            sum_p_sq += p * p;
+            count += 1;
+        }
+    }
+
+    let n_f = count as f64;
+    let mean = sum_p / n_f;
+    let variance = (sum_p_sq / n_f - mean * mean).max(0.0);
+    let sd = variance.sqrt();
+    let cv_pct = 100.0 * (sd / mean);
+    let se_mean = sd / n_f.sqrt();
+
+    Ok((mean, variance, cv_pct, se_mean))
+}
+
+/// Clean-room evaluation of SHASH negative log-likelihood over 4 parameters (mu, sigma, epsilon, delta).
+pub fn reference_shash_nll(mu: f64, sigma: f64, epsilon: f64, delta: f64, etas: &[f64]) -> f64 {
+    if sigma <= 1e-5 || delta <= 1e-5 {
+        return 1e12;
+    }
+    let mut log_sum = 0.0;
+    for &e in etas {
+        let r = (e - mu) / sigma;
+        let asinh_r = r.asinh();
+        let z = (delta * asinh_r - epsilon).sinh();
+        let log_c = (1.0 + z * z).sqrt().ln();
+        let log_d = (1.0 + r * r).sqrt().ln();
+        let log_jac = delta.ln() + log_c - log_d - sigma.ln();
+        let log_norm = -0.5 * (2.0 * std::f64::consts::PI).ln() - 0.5 * z * z;
+        log_sum += log_norm + log_jac;
+    }
+    -log_sum
+}
+
+/// Clean-room 4D optimization using alternating golden-section 1D line searches
+/// to find SHASH parameters $(\mu, \sigma, \epsilon, \delta)$ minimizing NLL.
+pub fn reference_fit_shash_golden_section(etas: &[f64]) -> (f64, f64, f64, f64, f64) {
+    let n = etas.len() as f64;
+    let mean = etas.iter().sum::<f64>() / n;
+    let var = etas.iter().map(|&e| (e - mean).powi(2)).sum::<f64>() / (n - 1.0);
+    let sd = var.sqrt().max(1e-4);
+
+    let mut mu = mean;
+    let mut sigma = sd;
+    let mut eps = 0.0;
+    let mut del = 1.0;
+
+    let golden_ratio = 0.618033988749895;
+
+    for _ in 0..25 {
+        // 1. Optimize mu in [mu - 1.5*sigma, mu + 1.5*sigma]
+        let mut a = mu - 1.5 * sigma;
+        let mut b = mu + 1.5 * sigma;
+        let mut c = b - golden_ratio * (b - a);
+        let mut d = a + golden_ratio * (b - a);
+        let mut fc = reference_shash_nll(c, sigma, eps, del, etas);
+        let mut fd = reference_shash_nll(d, sigma, eps, del, etas);
+        for _ in 0..15 {
+            if fc < fd {
+                b = d;
+                d = c;
+                fd = fc;
+                c = b - golden_ratio * (b - a);
+                fc = reference_shash_nll(c, sigma, eps, del, etas);
+            } else {
+                a = c;
+                c = d;
+                fc = fd;
+                d = a + golden_ratio * (b - a);
+                fd = reference_shash_nll(d, sigma, eps, del, etas);
+            }
+        }
+        mu = 0.5 * (a + b);
+
+        // 2. Optimize sigma in [0.2*sd, 2.5*sd]
+        let mut a = 0.2 * sd;
+        let mut b = 2.5 * sd;
+        let mut c = b - golden_ratio * (b - a);
+        let mut d = a + golden_ratio * (b - a);
+        let mut fc = reference_shash_nll(mu, c, eps, del, etas);
+        let mut fd = reference_shash_nll(mu, d, eps, del, etas);
+        for _ in 0..15 {
+            if fc < fd {
+                b = d;
+                d = c;
+                fd = fc;
+                c = b - golden_ratio * (b - a);
+                fc = reference_shash_nll(mu, c, eps, del, etas);
+            } else {
+                a = c;
+                c = d;
+                fc = fd;
+                d = a + golden_ratio * (b - a);
+                fd = reference_shash_nll(mu, d, eps, del, etas);
+            }
+        }
+        sigma = 0.5 * (a + b);
+
+        // 3. Optimize eps in [-3.0, 3.0]
+        let mut a = -3.0;
+        let mut b = 3.0;
+        let mut c = b - golden_ratio * (b - a);
+        let mut d = a + golden_ratio * (b - a);
+        let mut fc = reference_shash_nll(mu, sigma, c, del, etas);
+        let mut fd = reference_shash_nll(mu, sigma, d, del, etas);
+        for _ in 0..15 {
+            if fc < fd {
+                b = d;
+                d = c;
+                fd = fc;
+                c = b - golden_ratio * (b - a);
+                fc = reference_shash_nll(mu, sigma, c, del, etas);
+            } else {
+                a = c;
+                c = d;
+                fc = fd;
+                d = a + golden_ratio * (b - a);
+                fd = reference_shash_nll(mu, sigma, d, del, etas);
+            }
+        }
+        eps = 0.5 * (a + b);
+
+        // 4. Optimize del in [0.2, 3.5]
+        let mut a = 0.2;
+        let mut b = 3.5;
+        let mut c = b - golden_ratio * (b - a);
+        let mut d = a + golden_ratio * (b - a);
+        let mut fc = reference_shash_nll(mu, sigma, eps, c, etas);
+        let mut fd = reference_shash_nll(mu, sigma, eps, d, etas);
+        for _ in 0..15 {
+            if fc < fd {
+                b = d;
+                d = c;
+                fd = fc;
+                c = b - golden_ratio * (b - a);
+                fc = reference_shash_nll(mu, sigma, eps, c, etas);
+            } else {
+                a = c;
+                c = d;
+                fc = fd;
+                d = a + golden_ratio * (b - a);
+                fd = reference_shash_nll(mu, sigma, eps, d, etas);
+            }
+        }
+        del = 0.5 * (a + b);
+    }
+
+    let min_nll = reference_shash_nll(mu, sigma, eps, del, etas);
+    (mu, sigma, eps, del, min_nll)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_simpson_vs_analytical_normal_moments() {
+        let m0 = reference_simpson_normal_expectation(|_| 1.0, 8.0, 1000);
+        assert!((m0 - 1.0).abs() < 1e-10);
+
+        let m2 = reference_simpson_normal_expectation(|z| z * z, 8.0, 1000);
+        assert!((m2 - 1.0).abs() < 1e-10);
+    }
+
+    #[test]
+    fn test_reference_monte_carlo_agreement() {
+        let (simpson_mean, _, simpson_cv) =
+            reference_bounded_moments_simpson(0.5, 0.4, 0.0, 1.0, 2000).unwrap();
+        let (mc_mean, _, mc_cv, se) =
+            reference_bounded_moments_monte_carlo(0.5, 0.4, 0.0, 1.0, 100_000, 42).unwrap();
+
+        assert!(
+            (simpson_mean - mc_mean).abs() < 3.0 * se,
+            "MC mean should match Simpson within 3 SEs"
+        );
+        assert!(
+            (simpson_cv - mc_cv).abs() < 1.0,
+            "MC CV% should match Simpson within 1%"
+        );
+    }
+}

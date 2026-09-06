@@ -5,6 +5,7 @@ pub mod ode;
 pub mod rng;
 pub mod simulate;
 mod transit_absorption;
+pub mod variability;
 mod zero_order_elimination;
 
 pub use diagnostics::{
@@ -18,6 +19,11 @@ pub use simulate::{
     simulate_population_stochastic_with_replicate_models, simulate_subject_stochastic,
     SimulatedRecord, SimulationConfig, SimulationErrorKind, SimulationFailure,
     SimulationProvenance, SimulationReport, SIMULATION_REPORT_SCHEMA,
+};
+pub use variability::{
+    compute_iov_variance_decomposition, compute_parameter_variability, evaluate_shash_diagnostics,
+    GaussHermiteRule, IovVarianceDecomposition, ParameterVariabilityDiagnostic, ShashEbeDiagnostic,
+    VariabilityProvenance,
 };
 
 pub mod custom_likelihood;
