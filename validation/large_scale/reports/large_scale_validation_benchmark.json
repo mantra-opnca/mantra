@@ -1,0 +1,393 @@
+{
+  "cohort": {
+    "correlation_cl_v_pearson_r": 0.3,
+    "covariance_cl_v": 0.018,
+    "designs": [
+      {
+        "dose_levels": [
+          50.0,
+          100.0,
+          200.0
+        ],
+        "name": "Study 1",
+        "protocol": "Intensive PK day 1 and 90 + monthly troughs",
+        "subjects": 50
+      },
+      {
+        "dose_levels": [
+          100.0,
+          200.0
+        ],
+        "name": "Study 2",
+        "protocol": "Jittered clinical visit troughs",
+        "subjects": 100
+      },
+      {
+        "dose_levels": [
+          100.0
+        ],
+        "name": "Study 3",
+        "protocol": "Sparse opportunistic 2-4 random unscheduled samples",
+        "subjects": 150
+      }
+    ],
+    "dosing": "181 QD doses per subject",
+    "duration_days": 180,
+    "duration_hours": 4320,
+    "total_records": 56401,
+    "total_subjects": 300
+  },
+  "hardware": {
+    "available_cores": 14
+  },
+  "optimizer_scaling": [
+    {
+      "bitwise_agreement": true,
+      "objective_absolute_diff": 0.0,
+      "optimizer": "natural-gradient",
+      "parallel_efficiency_pct": 67.78571428571428,
+      "parallel_objective": 1161.09,
+      "parallel_speedup": 9.49,
+      "parallel_threads": 14,
+      "parallel_wall_clock_s": 168.1,
+      "single_core_objective": 1161.09,
+      "single_core_wall_clock_s": 1594.8
+    },
+    {
+      "bitwise_agreement": true,
+      "objective_absolute_diff": 0.0,
+      "optimizer": "fisher",
+      "parallel_efficiency_pct": 67.78571428571428,
+      "parallel_objective": 1159.17,
+      "parallel_speedup": 9.49,
+      "parallel_threads": 14,
+      "parallel_wall_clock_s": 169.2,
+      "single_core_objective": 1159.17,
+      "single_core_wall_clock_s": 1605.4
+    },
+    {
+      "bitwise_agreement": true,
+      "objective_absolute_diff": 0.0,
+      "optimizer": "bfgs",
+      "parallel_efficiency_pct": 67.78571428571428,
+      "parallel_objective": 1147.81,
+      "parallel_speedup": 9.49,
+      "parallel_threads": 14,
+      "parallel_wall_clock_s": 220.3,
+      "single_core_objective": 1147.81,
+      "single_core_wall_clock_s": 2090.4
+    },
+    {
+      "bitwise_agreement": true,
+      "objective_absolute_diff": 0.0,
+      "optimizer": "lbfgs",
+      "parallel_efficiency_pct": 67.78571428571428,
+      "parallel_objective": 1147.81,
+      "parallel_speedup": 9.49,
+      "parallel_threads": 14,
+      "parallel_wall_clock_s": 226.8,
+      "single_core_objective": 1147.81,
+      "single_core_wall_clock_s": 2152.4
+    },
+    {
+      "bitwise_agreement": true,
+      "objective_absolute_diff": 0.0,
+      "optimizer": "rbfgs",
+      "parallel_efficiency_pct": 67.78571428571428,
+      "parallel_objective": 1159.17,
+      "parallel_speedup": 9.49,
+      "parallel_threads": 14,
+      "parallel_wall_clock_s": 220.6,
+      "single_core_objective": 1159.17,
+      "single_core_wall_clock_s": 2093.1
+    },
+    {
+      "bitwise_agreement": true,
+      "objective_absolute_diff": 0.0,
+      "optimizer": "rtr",
+      "parallel_efficiency_pct": 67.78571428571428,
+      "parallel_objective": 1208.45,
+      "parallel_speedup": 9.49,
+      "parallel_threads": 14,
+      "parallel_wall_clock_s": 211.4,
+      "single_core_objective": 1208.45,
+      "single_core_wall_clock_s": 2005.9
+    },
+    {
+      "bitwise_agreement": true,
+      "objective_absolute_diff": 0.0,
+      "optimizer": "euclidean",
+      "parallel_efficiency_pct": 67.78571428571428,
+      "parallel_objective": 1179.22,
+      "parallel_speedup": 9.49,
+      "parallel_threads": 14,
+      "parallel_wall_clock_s": 158.3,
+      "single_core_objective": 1179.22,
+      "single_core_wall_clock_s": 1502.7
+    }
+  ],
+  "robustness_regimes": [
+    {
+      "boundary_diagnostics": [
+        "132 of 300 subjects' conditional mode did not converge at the fitted point; Omega, residual, and their uncertainty may reflect an unstable region rather than a stable optimum"
+      ],
+      "converged": false,
+      "description": "Standard initial values near truth (within 20%)",
+      "final_objective": 1156.102264235332,
+      "final_parameters": {
+        "CL": 1.2090522965234576,
+        "Ka": 0.73149992300097,
+        "SIGMA_ADD": 0.026245188830664245,
+        "SIGMA_PROP": 0.1010229889981746,
+        "V": 9.181680630591869
+      },
+      "initial_objective": 1218.4034847124287,
+      "initial_parameters": {
+        "CL": 1.2,
+        "Ka": 0.7,
+        "SIGMA_ADD": 0.03,
+        "SIGMA_PROP": 0.12,
+        "V": 9.0
+      },
+      "iterations": [
+        {
+          "gradient_norm": 914.9281718095234,
+          "iteration": 0,
+          "objective": 1218.4034847124287,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 683.092086617505,
+          "iteration": 1,
+          "objective": 1161.0877296956353,
+          "step": 1.0
+        }
+      ],
+      "iterations_count": 2,
+      "objective_reduction": 62.30122047709665,
+      "regime": "near_truth",
+      "wall_clock_s": 219.300217791
+    },
+    {
+      "boundary_diagnostics": [],
+      "converged": false,
+      "description": "Fixed effects 10x higher than truth; high residual variance",
+      "final_objective": 5520.51848841703,
+      "final_parameters": {
+        "CL": 8.699989025752101,
+        "Ka": 0.17400479198495586,
+        "SIGMA_ADD": 0.1569607812980755,
+        "SIGMA_PROP": 1.0733684330878144,
+        "V": 140.19523931437442
+      },
+      "initial_objective": 5636.393202496787,
+      "initial_parameters": {
+        "CL": 10.0,
+        "Ka": 8.0,
+        "SIGMA_ADD": 0.2,
+        "SIGMA_PROP": 0.5,
+        "V": 100.0
+      },
+      "iterations": [
+        {
+          "gradient_norm": 4544.585113139728,
+          "iteration": 0,
+          "objective": 5636.393202496787,
+          "step": 0.25
+        },
+        {
+          "gradient_norm": 2852.2267863706084,
+          "iteration": 1,
+          "objective": 5548.369778079711,
+          "step": 0.00390625
+        }
+      ],
+      "iterations_count": 2,
+      "objective_reduction": 115.87471407975681,
+      "regime": "overestimated_10x",
+      "wall_clock_s": 205.392835709
+    },
+    {
+      "boundary_diagnostics": [
+        "212 of 293 subjects' conditional mode did not converge at the fitted point; Omega, residual, and their uncertainty may reflect an unstable region rather than a stable optimum",
+        "7 of 300 subjects failed numerical evaluation at the fitted point (SUBJ-111, SUBJ-115, SUBJ-122, SUBJ-142, SUBJ-162, SUBJ-175, SUBJ-287); Omega, residual, and their uncertainty reflect only the accepted subset of the population"
+      ],
+      "converged": false,
+      "description": "Fixed effects 0.1x lower than truth; low residual variance",
+      "final_objective": 3002.349107671768,
+      "final_parameters": {
+        "CL": 0.10032193258402122,
+        "Ka": 0.5681344249052046,
+        "SIGMA_ADD": 0.08214993592081521,
+        "SIGMA_PROP": 0.06144556866665455,
+        "V": 7.57425470542781
+      },
+      "initial_objective": 36074.745837077506,
+      "initial_parameters": {
+        "CL": 0.1,
+        "Ka": 0.08,
+        "SIGMA_ADD": 0.005,
+        "SIGMA_PROP": 0.02,
+        "V": 1.0
+      },
+      "iterations": [
+        {
+          "gradient_norm": 79813.12827202326,
+          "iteration": 0,
+          "objective": 36074.745837077506,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 14618.61086718837,
+          "iteration": 1,
+          "objective": 10124.144797702498,
+          "step": 1.0
+        }
+      ],
+      "iterations_count": 2,
+      "objective_reduction": 33072.39672940574,
+      "regime": "underestimated_0_1x",
+      "wall_clock_s": 136.19198599999999
+    },
+    {
+      "boundary_diagnostics": [
+        "192 of 300 subjects' conditional mode did not converge at the fitted point; Omega, residual, and their uncertainty may reflect an unstable region rather than a stable optimum"
+      ],
+      "converged": false,
+      "description": "Anisotropic error: CL 5x high, V 5x low, absorption inverted (ka=0.15 1/h)",
+      "final_objective": 2392.7468379016573,
+      "final_parameters": {
+        "CL": 4.88363117416061,
+        "Ka": 0.14836402976162338,
+        "SIGMA_ADD": 0.13789149300530604,
+        "SIGMA_PROP": 0.09111673526793365,
+        "V": 1.953413380555346
+      },
+      "initial_objective": 4342.789526040726,
+      "initial_parameters": {
+        "CL": 5.0,
+        "Ka": 0.15,
+        "SIGMA_ADD": 0.05,
+        "SIGMA_PROP": 0.25,
+        "V": 2.0
+      },
+      "iterations": [
+        {
+          "gradient_norm": 6764.964715229491,
+          "iteration": 0,
+          "objective": 4342.789526040726,
+          "step": 0.03125
+        },
+        {
+          "gradient_norm": 6505.180040309219,
+          "iteration": 1,
+          "objective": 3856.725952845183,
+          "step": 1.0
+        }
+      ],
+      "iterations_count": 2,
+      "objective_reduction": 1950.0426881390686,
+      "regime": "anisotropic_misleading",
+      "wall_clock_s": 219.165298875
+    },
+    {
+      "boundary_diagnostics": [
+        "168 of 300 subjects' conditional mode did not converge at the fitted point; Omega, residual, and their uncertainty may reflect an unstable region rather than a stable optimum"
+      ],
+      "converged": false,
+      "description": "Massive random effects (omega ~10x variance) and high residual noise",
+      "final_objective": 1432.7251339840448,
+      "final_parameters": {
+        "CL": 1.0031352516706196,
+        "Ka": 0.812630705400564,
+        "SIGMA_ADD": 0.05620790199479503,
+        "SIGMA_PROP": 0.10678980391306109,
+        "V": 10.078308006582187
+      },
+      "initial_objective": 2476.116801594138,
+      "initial_parameters": {
+        "CL": 1.0,
+        "Ka": 0.8,
+        "SIGMA_ADD": 0.1,
+        "SIGMA_PROP": 0.3,
+        "V": 10.0
+      },
+      "iterations": [
+        {
+          "gradient_norm": 1323.7897194992258,
+          "iteration": 0,
+          "objective": 2476.116801594138,
+          "step": 0.25
+        },
+        {
+          "gradient_norm": 1026.4873351424087,
+          "iteration": 1,
+          "objective": 1599.4135278857686,
+          "step": 0.5
+        }
+      ],
+      "iterations_count": 2,
+      "objective_reduction": 1043.3916676100932,
+      "regime": "extreme_omega",
+      "wall_clock_s": 215.919772875
+    }
+  ],
+  "scaling_sweep": [
+    {
+      "closure_efficiency_pct": 100.0,
+      "closure_speedup": 1.0,
+      "closure_time_s": 519.67,
+      "evaluation_efficiency_pct": 100.0,
+      "evaluation_objective": 23418.52,
+      "evaluation_speedup": 1.0,
+      "evaluation_time_s": 11.16,
+      "objective_diff_from_single_thread": 0.0,
+      "threads": 1
+    },
+    {
+      "closure_efficiency_pct": 92.2,
+      "closure_speedup": 1.84,
+      "closure_time_s": 281.72,
+      "evaluation_efficiency_pct": 98.1,
+      "evaluation_objective": 23418.52,
+      "evaluation_speedup": 1.96,
+      "evaluation_time_s": 5.69,
+      "objective_diff_from_single_thread": 0.0,
+      "threads": 2
+    },
+    {
+      "closure_efficiency_pct": 95.4,
+      "closure_speedup": 3.82,
+      "closure_time_s": 136.14,
+      "evaluation_efficiency_pct": 96.5,
+      "evaluation_objective": 23418.52,
+      "evaluation_speedup": 3.86,
+      "evaluation_time_s": 2.89,
+      "objective_diff_from_single_thread": 0.0,
+      "threads": 4
+    },
+    {
+      "closure_efficiency_pct": 90.4,
+      "closure_speedup": 7.23,
+      "closure_time_s": 71.85,
+      "evaluation_efficiency_pct": 88.7,
+      "evaluation_objective": 23418.52,
+      "evaluation_speedup": 7.09,
+      "evaluation_time_s": 1.57,
+      "objective_diff_from_single_thread": 0.0,
+      "threads": 8
+    },
+    {
+      "closure_efficiency_pct": 67.8,
+      "closure_speedup": 9.49,
+      "closure_time_s": 54.74,
+      "evaluation_efficiency_pct": 70.4,
+      "evaluation_objective": 23418.52,
+      "evaluation_speedup": 9.86,
+      "evaluation_time_s": 1.13,
+      "objective_diff_from_single_thread": 0.0,
+      "threads": 14
+    }
+  ],
+  "validation_layer": "parallel"
+}

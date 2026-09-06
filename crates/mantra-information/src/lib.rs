@@ -31,6 +31,7 @@ use mantra_engine::{
 use mantra_manifolds::SpdPoint;
 use mantra_model::{cholesky, ExecutableModelPlan, ResidualError, RuntimePolicy};
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
+use rayon::prelude::*;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -210,82 +211,94 @@ fn weighted_jacobian_decomposition<F>(
     labels: WeightedJacobianLabels,
 ) -> Result<InformationDecomposition>
 where
-    F: Fn(&SubjectEvents) -> Result<Vec<f64>>,
+    F: Fn(&SubjectEvents) -> Result<Vec<f64>> + Sync + Send,
 {
     validate_step(step)?;
     let p = model.fixed_parameter_ids.len();
     let mut values = zero_matrix(p);
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
-    for subject in &population.subjects {
-        let eta = eta_at(subject)?;
-        let sensitivities = simulate_subject_with_sensitivities(model, subject, &eta)?;
-        let base: Vec<_> = sensitivities
-            .iter()
-            .map(|sensitivity| &sensitivity.prediction)
-            .collect();
-        let mut subject_values = zero_matrix(p);
-        for record in &subject.events {
-            let mut record_values = zero_matrix(p);
-            let (record_state, included) = classify_record_state(&record.event);
-            let treatment = match &record.event {
-                EventKind::Observation { .. } => labels.included_observed_treatment,
-                EventKind::CensoredObservation { .. } => labels.included_censored_treatment,
-                EventKind::MissingObservation => labels.missing_treatment,
-                EventKind::ExcludedObservation { .. } => {
-                    "excluded by declared source reason; explicit zero direct contribution"
-                }
-                _ => "zero direct contribution; affects downstream predictions",
-            };
-            if included {
-                let row = base
-                    .iter()
-                    .position(|prediction| prediction.source_row == record.source_row)
-                    .ok_or_else(|| {
-                        MantraError::Numerical(format!(
-                            "missing prediction for included source row {}",
-                            record.source_row
-                        ))
-                    })?;
-                let weight = fisher_weight(&model.residual, base[row].prediction);
-                for (values_row, left) in record_values
-                    .iter_mut()
-                    .zip(&sensitivities[row].fixed_log_derivatives)
-                {
-                    for (cell, right) in values_row
+
+    let subject_results: Result<Vec<_>> = population
+        .subjects
+        .par_iter()
+        .map(|subject| {
+            let eta = eta_at(subject)?;
+            let sensitivities = simulate_subject_with_sensitivities(model, subject, &eta)?;
+            let base: Vec<_> = sensitivities
+                .iter()
+                .map(|sensitivity| &sensitivity.prediction)
+                .collect();
+            let mut subject_values = zero_matrix(p);
+            let mut sub_records = Vec::with_capacity(subject.events.len());
+            for record in &subject.events {
+                let mut record_values = zero_matrix(p);
+                let (record_state, included) = classify_record_state(&record.event);
+                let treatment = match &record.event {
+                    EventKind::Observation { .. } => labels.included_observed_treatment,
+                    EventKind::CensoredObservation { .. } => labels.included_censored_treatment,
+                    EventKind::MissingObservation => labels.missing_treatment,
+                    EventKind::ExcludedObservation { .. } => {
+                        "excluded by declared source reason; explicit zero direct contribution"
+                    }
+                    _ => "zero direct contribution; affects downstream predictions",
+                };
+                if included {
+                    let row = base
+                        .iter()
+                        .position(|prediction| prediction.source_row == record.source_row)
+                        .ok_or_else(|| {
+                            MantraError::Numerical(format!(
+                                "missing prediction for included source row {}",
+                                record.source_row
+                            ))
+                        })?;
+                    let weight = fisher_weight(&model.residual, base[row].prediction);
+                    for (values_row, left) in record_values
                         .iter_mut()
                         .zip(&sensitivities[row].fixed_log_derivatives)
                     {
-                        *cell = weight * left * right;
+                        for (cell, right) in values_row
+                            .iter_mut()
+                            .zip(&sensitivities[row].fixed_log_derivatives)
+                        {
+                            *cell = weight * left * right;
+                        }
                     }
+                    add_matrix(&mut subject_values, &record_values);
                 }
-                add_matrix(&mut subject_values, &record_values);
-                // Preserve the aggregate operator's established record-order reduction.
-                add_matrix(&mut values, &record_values);
+                sub_records.push(RecordInformationContribution {
+                    subject: subject.subject.clone(),
+                    source_row: record.source_row,
+                    time: record.time,
+                    record_state: record_state.into(),
+                    included,
+                    treatment: match &record.event {
+                        EventKind::MissingObservation => {
+                            "missing observation; explicit zero direct contribution".into()
+                        }
+                        EventKind::ExcludedObservation { .. } => {
+                            "excluded by declared source reason; explicit zero direct contribution"
+                                .into()
+                        }
+                        _ => treatment.into(),
+                    },
+                    values: record_values,
+                });
             }
-            record_contributions.push(RecordInformationContribution {
-                subject: subject.subject.clone(),
-                source_row: record.source_row,
-                time: record.time,
-                record_state: record_state.into(),
-                included,
-                treatment: match &record.event {
-                    EventKind::MissingObservation => {
-                        "missing observation; explicit zero direct contribution".into()
-                    }
-                    EventKind::ExcludedObservation { .. } => {
-                        "excluded by declared source reason; explicit zero direct contribution"
-                            .into()
-                    }
-                    _ => treatment.into(),
-                },
-                values: record_values,
-            });
-        }
+            Ok((subject_values, sub_records))
+        })
+        .collect();
+
+    let subject_results = subject_results?;
+    for (subject, (subject_values, sub_records)) in population.subjects.iter().zip(subject_results)
+    {
+        add_matrix(&mut values, &subject_values);
         subject_contributions.push(SubjectInformationContribution {
             subject: subject.subject.clone(),
             values: subject_values,
         });
+        record_contributions.extend(sub_records);
     }
     Ok(InformationDecomposition {
         information: InformationMatrix {
@@ -452,8 +465,15 @@ pub fn population_observed_hessian_decomposition(
     let mut values = zero_matrix(p);
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
-    for subject in &population.subjects {
-        let subject_values = subject_laplace_hessian(model, subject, policy, step)?;
+
+    let subject_results: Result<Vec<_>> = population
+        .subjects
+        .par_iter()
+        .map(|subject| subject_laplace_hessian(model, subject, policy, step))
+        .collect();
+    let subject_results = subject_results?;
+
+    for (subject, subject_values) in population.subjects.iter().zip(subject_results) {
         add_matrix(&mut values, &subject_values);
         subject_contributions.push(SubjectInformationContribution {
             subject: subject.subject.clone(),
@@ -527,8 +547,15 @@ pub fn subject_score_outer_product_decomposition(
     let mut values = zero_matrix(p);
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
-    for subject in &population.subjects {
-        let score = subject_laplace_score(model, subject, policy, step)?;
+
+    let subject_scores: Result<Vec<_>> = population
+        .subjects
+        .par_iter()
+        .map(|subject| subject_laplace_score(model, subject, policy, step))
+        .collect();
+    let subject_scores = subject_scores?;
+
+    for (subject, score) in population.subjects.iter().zip(subject_scores) {
         let mut subject_values = zero_matrix(p);
         for i in 0..p {
             for j in 0..p {
@@ -751,42 +778,66 @@ pub fn expected_information_omega_log_cholesky_decomposition(
         omega_derivatives.push(derivative);
     }
     let mut values = zero_matrix(dimension);
-    let mut subject_contributions = Vec::with_capacity(population.subjects.len());
-    let mut record_contributions = Vec::with_capacity(population.total_records);
-    for subject in &population.subjects {
-        let linearization = subject_linearization_at_conditional_mode(model, subject, policy)?;
-        let m = linearization.jacobian.len();
-        let mut derivatives = Vec::with_capacity(dimension);
-        for domega in &omega_derivatives {
-            let mut derivative = vec![vec![0.0; m]; m];
-            for r in 0..m {
-                for c in 0..m {
-                    let mut value = 0.0;
-                    for k in 0..q {
-                        for l in 0..q {
-                            value += linearization.jacobian[r][k]
-                                * domega[k][l]
-                                * linearization.jacobian[c][l];
+    let evaluate_all = || -> Result<Vec<(SubjectInformationContribution, Vec<RecordInformationContribution>)>> {
+        population
+            .subjects
+            .par_iter()
+            .map(|subject| {
+                let linearization = subject_linearization_at_conditional_mode(model, subject, policy)?;
+                let m = linearization.jacobian.len();
+                let mut derivatives = Vec::with_capacity(dimension);
+                for domega in &omega_derivatives {
+                    let mut derivative = vec![vec![0.0; m]; m];
+                    for r in 0..m {
+                        for c in 0..m {
+                            let mut value = 0.0;
+                            for k in 0..q {
+                                for l in 0..q {
+                                    value += linearization.jacobian[r][k]
+                                        * domega[k][l]
+                                        * linearization.jacobian[c][l];
+                                }
+                            }
+                            derivative[r][c] = value;
                         }
                     }
-                    derivative[r][c] = value;
+                    derivatives.push(derivative);
                 }
-            }
-            derivatives.push(derivative);
-        }
-        let subject_values =
-            variance_component_information_contribution(&linearization.covariance, &derivatives)?;
-        add_matrix(&mut values, &subject_values);
-        subject_contributions.push(SubjectInformationContribution {
-            subject: subject.subject.clone(),
-            values: subject_values,
-        });
-        record_contributions.extend(subject_only_record_contributions(
-            subject,
-            dimension,
-            "Omega expected-information decomposition stops at subject granularity; record-level \
-             attribution is not defined for a linearized-covariance trace quantity",
-        ));
+                let subject_values =
+                    variance_component_information_contribution(&linearization.covariance, &derivatives)?;
+                let contrib = SubjectInformationContribution {
+                    subject: subject.subject.clone(),
+                    values: subject_values,
+                };
+                let recs = subject_only_record_contributions(
+                    subject,
+                    dimension,
+                    "Omega expected-information decomposition stops at subject granularity; record-level \
+                     attribution is not defined for a linearized-covariance trace quantity",
+                );
+                Ok((contrib, recs))
+            })
+            .collect()
+    };
+
+    let subject_results = if let Some(threads) = policy.num_threads {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .map_err(|e| {
+                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+            })?;
+        pool.install(evaluate_all)?
+    } else {
+        evaluate_all()?
+    };
+
+    let mut subject_contributions = Vec::with_capacity(population.subjects.len());
+    let mut record_contributions = Vec::with_capacity(population.total_records);
+    for (subject_contrib, recs) in subject_results {
+        add_matrix(&mut values, &subject_contrib.values);
+        subject_contributions.push(subject_contrib);
+        record_contributions.extend(recs);
     }
     Ok(InformationDecomposition {
         information: InformationMatrix {
@@ -841,40 +892,64 @@ pub fn expected_information_residual_log_positive_decomposition(
     let coordinates = model.residual_log_coordinates();
     let dimension = coordinates.len();
     let mut values = zero_matrix(dimension);
+    let evaluate_all = || -> Result<Vec<(SubjectInformationContribution, Vec<RecordInformationContribution>)>> {
+        population
+            .subjects
+            .par_iter()
+            .map(|subject| {
+                let linearization = subject_linearization_at_conditional_mode(model, subject, policy)?;
+                let m = linearization.included_predictions.len();
+                let mut derivatives = Vec::with_capacity(dimension);
+                for b in 0..dimension {
+                    let mut plus = coordinates.clone();
+                    let mut minus = coordinates.clone();
+                    plus[b] += step;
+                    minus[b] -= step;
+                    let residual_plus = model.with_residual_log_coordinates(&plus)?.residual;
+                    let residual_minus = model.with_residual_log_coordinates(&minus)?.residual;
+                    let mut derivative = vec![vec![0.0; m]; m];
+                    for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
+                        let r_plus = 1.0 / fisher_weight(&residual_plus, prediction);
+                        let r_minus = 1.0 / fisher_weight(&residual_minus, prediction);
+                        derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
+                    }
+                    derivatives.push(derivative);
+                }
+                let subject_values =
+                    variance_component_information_contribution(&linearization.covariance, &derivatives)?;
+                let contrib = SubjectInformationContribution {
+                    subject: subject.subject.clone(),
+                    values: subject_values,
+                };
+                let recs = subject_only_record_contributions(
+                    subject,
+                    dimension,
+                    "residual-error expected-information decomposition stops at subject granularity; \
+                     record-level attribution is not defined for a linearized-covariance trace quantity",
+                );
+                Ok((contrib, recs))
+            })
+            .collect()
+    };
+
+    let subject_results = if let Some(threads) = policy.num_threads {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .map_err(|e| {
+                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+            })?;
+        pool.install(evaluate_all)?
+    } else {
+        evaluate_all()?
+    };
+
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
-    for subject in &population.subjects {
-        let linearization = subject_linearization_at_conditional_mode(model, subject, policy)?;
-        let m = linearization.included_predictions.len();
-        let mut derivatives = Vec::with_capacity(dimension);
-        for b in 0..dimension {
-            let mut plus = coordinates.clone();
-            let mut minus = coordinates.clone();
-            plus[b] += step;
-            minus[b] -= step;
-            let residual_plus = model.with_residual_log_coordinates(&plus)?.residual;
-            let residual_minus = model.with_residual_log_coordinates(&minus)?.residual;
-            let mut derivative = vec![vec![0.0; m]; m];
-            for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
-                let r_plus = 1.0 / fisher_weight(&residual_plus, prediction);
-                let r_minus = 1.0 / fisher_weight(&residual_minus, prediction);
-                derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
-            }
-            derivatives.push(derivative);
-        }
-        let subject_values =
-            variance_component_information_contribution(&linearization.covariance, &derivatives)?;
-        add_matrix(&mut values, &subject_values);
-        subject_contributions.push(SubjectInformationContribution {
-            subject: subject.subject.clone(),
-            values: subject_values,
-        });
-        record_contributions.extend(subject_only_record_contributions(
-            subject,
-            dimension,
-            "residual-error expected-information decomposition stops at subject granularity; \
-             record-level attribution is not defined for a linearized-covariance trace quantity",
-        ));
+    for (subject_contrib, recs) in subject_results {
+        add_matrix(&mut values, &subject_contrib.values);
+        subject_contributions.push(subject_contrib);
+        record_contributions.extend(recs);
     }
     Ok(InformationDecomposition {
         information: InformationMatrix {
@@ -1544,7 +1619,7 @@ mod tests {
     fn omega_expected_information_values_at(
         model: &ExecutableModelPlan,
         population: &mantra_data::SegmentedPopulation,
-        eta_of: impl Fn(&SubjectEvents) -> Vec<f64>,
+        eta_of: impl Fn(&SubjectEvents) -> Vec<f64> + Sync,
     ) -> Vec<Vec<f64>> {
         let q = model.eta_dimension();
         let point = SpdPoint::new(model.omega.clone()).unwrap();
@@ -1565,35 +1640,38 @@ mod tests {
             }
             omega_derivatives.push(derivative);
         }
-        let mut values = zero_matrix(dimension);
-        for subject in &population.subjects {
-            let eta = eta_of(subject);
-            let linearization = subject_linearization(model, subject, &eta).unwrap();
-            let m = linearization.jacobian.len();
-            let mut derivatives = Vec::with_capacity(dimension);
-            for domega in &omega_derivatives {
-                let mut derivative = vec![vec![0.0; m]; m];
-                for r in 0..m {
-                    for c in 0..m {
-                        let mut value = 0.0;
-                        for k in 0..q {
-                            for l in 0..q {
-                                value += linearization.jacobian[r][k]
-                                    * domega[k][l]
-                                    * linearization.jacobian[c][l];
+        let subject_matrices: Vec<Vec<Vec<f64>>> = population
+            .subjects
+            .par_iter()
+            .map(|subject| {
+                let eta = eta_of(subject);
+                let linearization = subject_linearization(model, subject, &eta).unwrap();
+                let m = linearization.jacobian.len();
+                let mut derivatives = Vec::with_capacity(dimension);
+                for domega in &omega_derivatives {
+                    let mut derivative = vec![vec![0.0; m]; m];
+                    for r in 0..m {
+                        for c in 0..m {
+                            let mut value = 0.0;
+                            for k in 0..q {
+                                for l in 0..q {
+                                    value += linearization.jacobian[r][k]
+                                        * domega[k][l]
+                                        * linearization.jacobian[c][l];
+                                }
                             }
+                            derivative[r][c] = value;
                         }
-                        derivative[r][c] = value;
                     }
+                    derivatives.push(derivative);
                 }
-                derivatives.push(derivative);
-            }
-            let subject_values = variance_component_information_contribution(
-                &linearization.covariance,
-                &derivatives,
-            )
-            .unwrap();
-            add_matrix(&mut values, &subject_values);
+                variance_component_information_contribution(&linearization.covariance, &derivatives)
+                    .unwrap()
+            })
+            .collect();
+        let mut values = zero_matrix(dimension);
+        for sub_mat in subject_matrices {
+            add_matrix(&mut values, &sub_mat);
         }
         values
     }
@@ -1603,40 +1681,45 @@ mod tests {
         model: &ExecutableModelPlan,
         population: &mantra_data::SegmentedPopulation,
         step: f64,
-        eta_of: impl Fn(&SubjectEvents) -> Vec<f64>,
+        eta_of: impl Fn(&SubjectEvents) -> Vec<f64> + Sync + Send,
     ) -> Vec<Vec<f64>> {
         let coordinates = model.residual_log_coordinates();
         let dimension = coordinates.len();
-        let mut values = zero_matrix(dimension);
-        for subject in &population.subjects {
-            let eta = eta_of(subject);
-            let linearization = subject_linearization(model, subject, &eta).unwrap();
-            let m = linearization.included_predictions.len();
-            let mut derivatives = Vec::with_capacity(dimension);
-            for b in 0..dimension {
-                let mut plus = coordinates.clone();
-                let mut minus = coordinates.clone();
-                plus[b] += step;
-                minus[b] -= step;
-                let residual_plus = model.with_residual_log_coordinates(&plus).unwrap().residual;
-                let residual_minus = model
-                    .with_residual_log_coordinates(&minus)
-                    .unwrap()
-                    .residual;
-                let mut derivative = vec![vec![0.0; m]; m];
-                for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
-                    let r_plus = 1.0 / fisher_weight(&residual_plus, prediction);
-                    let r_minus = 1.0 / fisher_weight(&residual_minus, prediction);
-                    derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
+        let subject_matrices: Vec<Vec<Vec<f64>>> = population
+            .subjects
+            .par_iter()
+            .map(|subject| {
+                let eta = eta_of(subject);
+                let linearization = subject_linearization(model, subject, &eta).unwrap();
+                let m = linearization.included_predictions.len();
+                let mut derivatives = Vec::with_capacity(dimension);
+                for b in 0..dimension {
+                    let mut plus = coordinates.clone();
+                    let mut minus = coordinates.clone();
+                    plus[b] += step;
+                    minus[b] -= step;
+                    let residual_plus =
+                        model.with_residual_log_coordinates(&plus).unwrap().residual;
+                    let residual_minus = model
+                        .with_residual_log_coordinates(&minus)
+                        .unwrap()
+                        .residual;
+                    let mut derivative = vec![vec![0.0; m]; m];
+                    for (row, &prediction) in linearization.included_predictions.iter().enumerate()
+                    {
+                        let r_plus = 1.0 / fisher_weight(&residual_plus, prediction);
+                        let r_minus = 1.0 / fisher_weight(&residual_minus, prediction);
+                        derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
+                    }
+                    derivatives.push(derivative);
                 }
-                derivatives.push(derivative);
-            }
-            let subject_values = variance_component_information_contribution(
-                &linearization.covariance,
-                &derivatives,
-            )
-            .unwrap();
-            add_matrix(&mut values, &subject_values);
+                variance_component_information_contribution(&linearization.covariance, &derivatives)
+                    .unwrap()
+            })
+            .collect();
+        let mut values = zero_matrix(dimension);
+        for sub_mat in subject_matrices {
+            add_matrix(&mut values, &sub_mat);
         }
         values
     }
@@ -2148,5 +2231,61 @@ mod tests {
             .iter()
             .flatten()
             .all(|v| v.is_finite()));
+    }
+
+    #[test]
+    fn closure_is_bitwise_identical_across_thread_counts() {
+        let mut records = Vec::new();
+        for id in 1..=8 {
+            let s = SubjectId(format!("ID{id:03}"));
+            records.push(EventRecord {
+                subject: s.clone(),
+                time: 0.0,
+                order: None,
+                source_row: (id - 1) * 3,
+                event: EventKind::BolusDose { amount: 100.0 },
+            });
+            records.push(EventRecord {
+                subject: s.clone(),
+                time: 1.0,
+                order: None,
+                source_row: (id - 1) * 3 + 1,
+                event: EventKind::Observation {
+                    value: 4.5 + id as f64 * 0.1,
+                },
+            });
+            records.push(EventRecord {
+                subject: s,
+                time: 4.0,
+                order: None,
+                source_row: (id - 1) * 3 + 2,
+                event: EventKind::Observation {
+                    value: 1.5 + id as f64 * 0.05,
+                },
+            });
+        }
+        let population = compile_events(&records).unwrap();
+        let plan = iv_model(0.05);
+
+        let policy_1 = RuntimePolicy {
+            num_threads: Some(1),
+            ..RuntimePolicy::default()
+        };
+        let policy_4 = RuntimePolicy {
+            num_threads: Some(4),
+            ..RuntimePolicy::default()
+        };
+
+        let (grad_1, hess_1) =
+            population_laplace_nll_implicit_function_theorem_closure(&plan, &population, &policy_1)
+                .unwrap();
+        let (grad_4, hess_4) =
+            population_laplace_nll_implicit_function_theorem_closure(&plan, &population, &policy_4)
+                .unwrap();
+
+        assert_eq!(grad_1.gradient.values, grad_4.gradient.values);
+        assert_eq!(hess_1.information.values, hess_4.information.values);
+        assert_eq!(grad_1.subjects, grad_4.subjects);
+        assert_eq!(hess_1.subjects, hess_4.subjects);
     }
 }

@@ -159,6 +159,14 @@ invariant (model grammar/migration, analytical predictions, event semantics,
 likelihood, population/Laplace decomposition, geometry, interop/rebinding),
 lives under `validation/`, and is regenerated with `just validation`.
 
+- **Parallel & Large-Scale Optimizer Benchmarks:** Whenever optimizer efficiencies
+  are found or additional optimizers/preconditioners are added to `mantra-fit`,
+  update `validation/parallel/` and `validation/large_scale/`: re-benchmark step
+  times, confirm bitwise numerical invariance between single-core and multi-threaded
+  runs ($\Delta \mathcal{L} \equiv 0.0$), verify Amdahl scaling consistency
+  (`python3 validation/scripts/verify_parallel_scaling.py`), and regenerate the
+  vector scaling plots (`python3 validation/scripts/plot_parallel_scaling.py`).
+
 ## Conventions
 
 - `bindings/r` and `publication` are git submodules pointing at private repos

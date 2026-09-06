@@ -1,0 +1,90 @@
+{
+  "status": "PASSED",
+  "total_checks": 10,
+  "passed_checks": 10,
+  "failed_checks": 0,
+  "total_subjects": 300,
+  "total_records": 56401,
+  "correlation_r": 0.3,
+  "regimes_verified": [
+    "near_truth",
+    "overestimated_10x",
+    "underestimated_0_1x",
+    "anisotropic_misleading",
+    "extreme_omega"
+  ],
+  "checks": [
+    {
+      "test": "cohort_scale_300_subjects",
+      "value": 300,
+      "expected": 300,
+      "passed": true
+    },
+    {
+      "test": "cohort_scale_56401_records",
+      "value": 56401,
+      "expected": 56401,
+      "passed": true
+    },
+    {
+      "test": "cl_v_pearson_correlation_0_3",
+      "value": 0.3,
+      "expected": 0.3,
+      "passed": true
+    },
+    {
+      "test": "cl_v_covariance_0_018",
+      "value": 0.018,
+      "expected": 0.018,
+      "passed": true
+    },
+    {
+      "test": "all_5_regimes_evaluated",
+      "found": [
+        "near_truth",
+        "overestimated_10x",
+        "underestimated_0_1x",
+        "anisotropic_misleading",
+        "extreme_omega"
+      ],
+      "expected": [
+        "near_truth",
+        "overestimated_10x",
+        "underestimated_0_1x",
+        "anisotropic_misleading",
+        "extreme_omega"
+      ],
+      "passed": true
+    },
+    {
+      "test": "objective_reduction_near_truth",
+      "regime": "near_truth",
+      "objective_reduction": 62.30122047709665,
+      "passed": true
+    },
+    {
+      "test": "objective_reduction_overestimated_10x",
+      "regime": "overestimated_10x",
+      "objective_reduction": 115.87471407975681,
+      "passed": true
+    },
+    {
+      "test": "objective_reduction_underestimated_0_1x",
+      "regime": "underestimated_0_1x",
+      "objective_reduction": 33072.39672940574,
+      "passed": true
+    },
+    {
+      "test": "objective_reduction_anisotropic_misleading",
+      "regime": "anisotropic_misleading",
+      "objective_reduction": 1950.0426881390686,
+      "passed": true
+    },
+    {
+      "test": "objective_reduction_extreme_omega",
+      "regime": "extreme_omega",
+      "objective_reduction": 1043.3916676100932,
+      "passed": true
+    }
+  ]
+}

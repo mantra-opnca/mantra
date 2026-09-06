@@ -114,6 +114,8 @@ enum Command {
         #[arg(long, default_value = "damped-newton", value_parser = ["damped-newton", "fisher-scoring"])]
         eta_optimizer: String,
         #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
@@ -688,6 +690,7 @@ fn main() -> Result<()> {
             max_iterations,
             optimizer,
             eta_optimizer,
+            threads,
             output,
             bundle,
             overwrite,
@@ -704,6 +707,7 @@ fn main() -> Result<()> {
                 _ => model::EtaOptimizerMode::DampedNewton,
             };
             let policy = model::RuntimePolicy {
+                num_threads: threads,
                 eta_optimizer: eta_mode,
                 ..model::RuntimePolicy::default()
             };

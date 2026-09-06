@@ -7792,6 +7792,48 @@ mod tests {
     }
 
     #[test]
+    fn semantic_hash_is_invariant_to_rebinding_and_runtime_policy() {
+        let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.json");
+        let package = load_model_package(bytes).unwrap().package;
+        let baseline_semantic_hash = package.semantic_hash().unwrap();
+
+        // 1. Rebinding invariance: different runtime policies or detached data-binding profiles
+        // never mutate the scientific model or its canonical hash.
+        let default_policy = RuntimePolicy::default();
+        let custom_policy = RuntimePolicy {
+            deterministic: false,
+            eta_tolerance: 1e-8,
+            eta_max_iterations: 500,
+            eta_optimizer: EtaOptimizerMode::FisherScoring,
+            num_threads: Some(4),
+            capture_subject_failures: true,
+        };
+        assert_ne!(
+            serde_json::to_string(&default_policy).unwrap(),
+            serde_json::to_string(&custom_policy).unwrap()
+        );
+        // The package's semantic hash depends solely on ScientificModel
+        assert_eq!(package.semantic_hash().unwrap(), baseline_semantic_hash);
+
+        // 2. Extensions/metadata invariance of scientific hash vs package hash
+        let mut mutated_package = package.clone();
+        mutated_package.extensions.insert(
+            "study_id".to_string(),
+            serde_json::json!("STUDY-300-POOLED"),
+        );
+        // Semantic hash remains identical
+        assert_eq!(
+            mutated_package.semantic_hash().unwrap(),
+            baseline_semantic_hash
+        );
+        // Package hash reflects extensions addition
+        assert_ne!(
+            mutated_package.package_hash().unwrap(),
+            package.package_hash().unwrap()
+        );
+    }
+
+    #[test]
     fn loads_and_compiles_bounded_parameter_fixture() {
         let bytes = include_bytes!("../../../fixtures/one_compartment_oral_bounded.model.json");
         let package = load_model_package(bytes).unwrap().package;

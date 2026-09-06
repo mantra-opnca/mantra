@@ -72,6 +72,10 @@ validation:
     cargo run -q --release -p mantra-cli -- simulate validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/all_adversarial_population.events.json --with-variability --capture-failures --output validation/error-handling/reports/simulation_total_failure.json
     cargo run -q --release -p mantra-cli -- fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 30 --overwrite --bundle validation/run-bundle/golden_bundle
     cargo run -q --release -p mantra-cli -- verify-bundle validation/run-bundle/golden_bundle
+    cargo run -q --release -p mantra-fit --example large_scale_sparse_multidose_validation
+    python3 validation/scripts/plot_parallel_scaling.py .
+    python3 validation/scripts/verify_parallel_scaling.py .
+    python3 validation/scripts/verify_large_scale_fit.py .
     uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py
 
 adapter-check:

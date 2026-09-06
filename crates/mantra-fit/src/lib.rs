@@ -95,7 +95,7 @@ pub fn fit_with_optimizer(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
-    match optimizer {
+    let run = || match optimizer {
         OptimizerKind::NaturalGradient => fit_natural_gradient(initial, population, policy, config),
         OptimizerKind::Fisher => fit_fisher(initial, population, policy, config),
         OptimizerKind::Euclidean => fit_euclidean(initial, population, policy, config),
@@ -103,6 +103,18 @@ pub fn fit_with_optimizer(
         OptimizerKind::Lbfgs => fit_lbfgs(initial, population, policy, config),
         OptimizerKind::Rbfgs => fit_rbfgs(initial, population, policy, config),
         OptimizerKind::Rtr => fit_rtr(initial, population, policy, config),
+    };
+
+    if let Some(threads) = policy.num_threads {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .map_err(|e| {
+                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+            })?;
+        pool.install(run)
+    } else {
+        run()
     }
 }
 
@@ -303,6 +315,46 @@ fn block_offsets(model: &ExecutableModelPlan) -> (usize, usize) {
 /// #27) — the exact closed-form replacement for this function's former finite-difference body
 /// (which separately central-differenced each block). `base` is applied to `model` first since the
 /// closure evaluates at a single point, not perturbations of it.
+use std::cell::RefCell;
+
+thread_local! {
+    static CLOSURE_CACHE: RefCell<Option<(Vec<f64>, mantra_information::PopulationGradientDecomposition, mantra_information::InformationDecomposition)>> = const { RefCell::new(None) };
+}
+
+fn evaluate_cached_closure(
+    candidate: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    base: &JointCoordinates,
+) -> Result<(
+    mantra_information::PopulationGradientDecomposition,
+    mantra_information::InformationDecomposition,
+)> {
+    let flat = base.to_vec();
+    let cached = CLOSURE_CACHE.with(|c| {
+        if let Some((cached_coords, grad, hess)) = &*c.borrow() {
+            if cached_coords == &flat {
+                return Some((grad.clone(), hess.clone()));
+            }
+        }
+        None
+    });
+    if let Some((grad, hess)) = cached {
+        return Ok((grad, hess));
+    }
+    let res =
+        population_laplace_nll_implicit_function_theorem_closure(candidate, population, policy)?;
+    CLOSURE_CACHE.with(|c| {
+        *c.borrow_mut() = Some((flat, res.0.clone(), res.1.clone()));
+    });
+    Ok(res)
+}
+
+/// Exact gradient of the population `laplace_nll` objective, split into `JointCoordinates`'s three
+/// blocks, via a *single* `population_laplace_nll_implicit_function_theorem_closure` call (issue
+/// #27) — the exact closed-form replacement for this function's former finite-difference body
+/// (which separately central-differenced each block). `base` is applied to `model` first since the
+/// closure evaluates at a single point, not perturbations of it.
 pub(crate) fn full_gradient(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -312,7 +364,7 @@ pub(crate) fn full_gradient(
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
     let (gradient_decomposition, _) =
-        population_laplace_nll_implicit_function_theorem_closure(&candidate, population, policy)?;
+        evaluate_cached_closure(&candidate, population, policy, base)?;
     let theta = &gradient_decomposition.gradient.values;
     Ok(JointCoordinates {
         fixed: theta[..p].to_vec(),
@@ -337,8 +389,7 @@ pub(crate) fn block_diagonal_curvature(
 ) -> Result<Vec<f64>> {
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
-    let (_, hessian_decomposition) =
-        population_laplace_nll_implicit_function_theorem_closure(&candidate, population, policy)?;
+    let (_, hessian_decomposition) = evaluate_cached_closure(&candidate, population, policy, base)?;
     let hessian = &hessian_decomposition.information.values;
     let offset = match block {
         Block::Residual => p,
@@ -365,8 +416,7 @@ fn omega_and_residual_diagonal_curvature(
 ) -> Result<(Vec<f64>, Vec<f64>)> {
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
-    let (_, hessian_decomposition) =
-        population_laplace_nll_implicit_function_theorem_closure(&candidate, population, policy)?;
+    let (_, hessian_decomposition) = evaluate_cached_closure(&candidate, population, policy, base)?;
     let hessian = &hessian_decomposition.information.values;
     let residual = (0..r).map(|i| hessian[p + i][p + i]).collect();
     let omega = (0..base.omega.len())
@@ -1899,5 +1949,66 @@ mod tests {
             initial_obj
         );
         assert!(!result.iterations.is_empty());
+    }
+
+    #[test]
+    fn fit_is_bitwise_identical_across_thread_counts() {
+        let true_cl = 4.0;
+        let true_v = 20.0;
+        let true_sigma = 0.5;
+        let etas = [
+            (0.1, -0.05),
+            (-0.08, 0.12),
+            (0.05, 0.03),
+            (-0.15, -0.02),
+            (0.02, 0.09),
+        ];
+        let noise = [0.1, -0.2, 0.3, -0.1, 0.2];
+        let population = synthetic_population(true_cl, true_v, &etas, true_sigma, &noise);
+        let initial_model = iv_model(3.5, 22.0, [[0.05, 0.0], [0.0, 0.05]], 0.6);
+
+        let config = FitConfig {
+            max_iterations: 2,
+            gradient_tolerance: 1e-4,
+            objective_tolerance: 1e-4,
+            initial_step: 1.0,
+            ..FitConfig::default()
+        };
+
+        let policy_1 = RuntimePolicy {
+            num_threads: Some(1),
+            ..RuntimePolicy::default()
+        };
+        let policy_4 = RuntimePolicy {
+            num_threads: Some(4),
+            ..RuntimePolicy::default()
+        };
+
+        let fit_1 = fit_with_optimizer(
+            OptimizerKind::NaturalGradient,
+            &initial_model,
+            &population,
+            &policy_1,
+            &config,
+        )
+        .unwrap();
+
+        let fit_4 = fit_with_optimizer(
+            OptimizerKind::NaturalGradient,
+            &initial_model,
+            &population,
+            &policy_4,
+            &config,
+        )
+        .unwrap();
+
+        assert_eq!(fit_1.objective, fit_4.objective);
+        assert_eq!(fit_1.converged, fit_4.converged);
+        assert_eq!(fit_1.iterations.len(), fit_4.iterations.len());
+        for (it_1, it_4) in fit_1.iterations.iter().zip(&fit_4.iterations) {
+            assert_eq!(it_1.objective, it_4.objective);
+            assert_eq!(it_1.gradient_norm, it_4.gradient_norm);
+            assert_eq!(it_1.step, it_4.step);
+        }
     }
 }

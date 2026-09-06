@@ -13,6 +13,7 @@ mantra-engine = { path = "../mantra-engine" }
 mantra-manifolds = { path = "../mantra-manifolds" }
 mantra-model = { path = "../mantra-model" }
 mantra-types = { path = "../mantra-types" }
+rayon.workspace = true
 schemars.workspace = true
 serde.workspace = true
 

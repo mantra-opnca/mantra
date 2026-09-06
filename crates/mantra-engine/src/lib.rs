@@ -1946,8 +1946,10 @@ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>>(
             .zip(direction)
             .map(|(x, d)| x - alpha * d)
             .collect();
-        if objective(&candidate)? < current {
-            return Ok(Some(candidate));
+        if let Ok(cand_obj) = objective(&candidate) {
+            if cand_obj.is_finite() && cand_obj < current {
+                return Ok(Some(candidate));
+            }
         }
         alpha *= 0.5;
     }

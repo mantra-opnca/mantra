@@ -162,7 +162,12 @@ remaining work includes:
    and product-manifold factors; vector transports and boundary diagnostics;
    natural-gradient line search, trust-region, Euclidean/BFGS, and Fisher-scoring
    comparators; plus coordinate/unit reparameterization and geometric-initialization
-   evidence.
+   evidence. Whenever new optimizer efficiencies are discovered or additional
+   optimizers/preconditioners are added to `mantra-fit`, update the parallel and
+   large-scale validation layers (`validation/parallel/` and `validation/large_scale/`):
+   re-benchmark execution times, re-verify bitwise numerical invariance across thread
+   counts ($\Delta \mathcal{L} \equiv 0.0$), confirm Amdahl scaling consistency ($p \ge 0.95$),
+   and regenerate the validation assets (`plot_parallel_scaling.py`).
 8. **Information, design, and diagnostics:** add analytic/sensitivity and Monte
    Carlo expected information, observed Hessian and score products with distinct
    provenance, ordered sampling/allocation optimization, eigenspectrum/rank/
