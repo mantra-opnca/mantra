@@ -1,0 +1,230 @@
+{
+  "schema_version": "mantra.model-package/v1alpha2",
+  "scientific_model": {
+    "id": "tier4_2cmt_mammillary_initial",
+    "parameters": [
+      {
+        "id": "CL",
+        "value": 2.1,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 14.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "Q1",
+        "value": 2.8,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V2",
+        "value": 20.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "Ka",
+        "value": 0.85,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_ADD",
+        "value": 0.05,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "SIGMA_PROP",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_KA"
+        ],
+        "covariance": [
+          [
+            0.11,
+            0.01,
+            0.0
+          ],
+          [
+            0.01,
+            0.05,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.05
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "CL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "V"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_V"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "Q1_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "Q1"
+        }
+      },
+      {
+        "id": "V2_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "V2"
+        }
+      },
+      {
+        "id": "Ka_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "Ka"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_KA"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "mammillary_linear",
+        "id": "PK",
+        "administration": "iv_bolus",
+        "central_clearance": "CL_i",
+        "central_volume": "V_i",
+        "peripherals": [
+          {
+            "clearance": "Q1_i",
+            "volume": "V2_i"
+          }
+        ],
+        "depots": [
+          {
+            "rate_constant": "Ka_i",
+            "dosing": "bolus",
+            "dose_fraction": null
+          }
+        ]
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "PK",
+        "prediction": "central_concentration",
+        "likelihood": {
+          "kind": "combined_normal",
+          "sigma_add": "SIGMA_ADD",
+          "sigma_prop": "SIGMA_PROP"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.mammillary_n_compartment",
+    "pk.depot_absorption",
+    "iiv.lognormal"
+  ],
+  "extensions": {
+    "tier": 4,
+    "description": "2-compartment mammillary (p=5 fixed, q=3 random, r=2 residual -> D=13)"
+  }
+}

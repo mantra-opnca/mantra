@@ -52,6 +52,9 @@ validation:
     cargo run -q --release -p mantra-fit --example optimizer_ablation_benchmark
     python3 validation/scripts/verify_optimizer_oracles.py .
     python3 validation/scripts/plot_optimizer_diagnostics.py .
+    cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark
+    python3 validation/scripts/verify_optimizer_scaling.py .
+    python3 validation/scripts/plot_optimizer_scaling.py .
     cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.json --output validation/geometry/reports/oral_geometry_report.json
     cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.conditional-gauss-newton.json --output validation/geometry/reports/oral_geometry_report.conditional_gauss_newton.json
     cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.population-observed-hessian.json --output validation/geometry/reports/oral_geometry_report.population_observed_hessian.json
@@ -104,4 +107,10 @@ adapter-commutability:
 # and the pharmsol harness that produced the other half was never committed.
 validation-solver-spike-plots:
     python3 validation/scripts/plot_solver_spike_diagnostics.py .
+
+optimizer-scaling:
+    python3 validation/scripts/generate_optimizer_scaling_study.py .
+    cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark
+    python3 validation/scripts/verify_optimizer_scaling.py .
+    python3 validation/scripts/plot_optimizer_scaling.py .
 

@@ -162,7 +162,11 @@ remaining work includes:
    and product-manifold factors; vector transports and boundary diagnostics;
    natural-gradient line search, trust-region, Euclidean/BFGS, and Fisher-scoring
    comparators; plus coordinate/unit reparameterization and geometric-initialization
-   evidence. Whenever new optimizer efficiencies are discovered or additional
+   evidence. Benchmark population optimizer scaling with number of fixed, random,
+   and residual effect parameters (Issue #75) across structured dimension tiers
+   ($D=5, 8, 11, 13$), validating monotonic objective decrease ($\Delta\text{NLL} > 0$),
+   parameter recovery error, and empirical step complexity across all 7 optimizers
+   (`validation/optimizer_scaling/`). Whenever new optimizer efficiencies are discovered or additional
    optimizers/preconditioners are added to `mantra-fit`, update the parallel and
    large-scale validation layers (`validation/parallel/` and `validation/large_scale/`):
    re-benchmark execution times, re-verify bitwise numerical invariance across thread

@@ -96,7 +96,44 @@ Every population optimizer in `mantra-fit` consumes parallelized gradient and He
 
 ---
 
-## 5. Numerical Agreement Audit
+## 5. Comparative Optimization Dynamics: Pre-Asymptotic vs. Asymptotic Regimes
+
+Across empirical benchmarks in `validation/parallel/`, `validation/optimizers/`, and `validation/optimizer_scaling/`, practitioners frequently observe two apparent paradoxes:
+1. In `validation/optimizers/`, **Riemannian Trust-Region (RTR)** is the clear winner, converging in just 7 iterations to $\|\nabla \mathcal{L}\| = 3.18 \times 10^{-8}$, whereas in large-scale multi-dose tests and high-dimensional parameter sweeps, RTR exhibits per-step runtimes and early objective reductions comparable to (or slightly slower than) first-order and quasi-Newton methods.
+2. **Euclidean steepest descent** often achieves surprisingly strong initial objective reduction ($\Delta \mathcal{L}$) in the first 5–10 iterations, despite failing or stalling severely in late-stage convergence.
+
+These observations reflect fundamental mathematical dynamics of non-convex optimization on Riemannian manifolds:
+
+### A. Pre-Asymptotic Transient vs. Asymptotic Quadratic Convergence (Why RTR Dominates Late, Not Early)
+
+The optimization trajectory decomposes into two distinct phases:
+
+1. **Pre-Asymptotic Phase (Global Exploration & Non-Convex Transients):**
+   - When starting away from the true mode (or on complex multidose/multi-compartment likelihood surfaces), the local quadratic Taylor model $m_k(\eta) = f(x_k) + \langle g_k, \eta \rangle + \frac{1}{2} \langle \mathcal{H}_k \eta, \eta \rangle$ exhibits imperfect agreement with the non-linear objective ($\rho_k = \frac{\Delta f}{\Delta m} < 0.75$).
+   - The trust-region radius $\Delta_k$ remains constrained. The Steihaug-Toint truncated CG step hits the trust-region boundary ($\|\eta_k\|_G \equiv \Delta_k$), producing a step aligned with the Riemannian Cauchy point.
+   - In this regime, RTR acts essentially as a safeguarded gradient-type step. Its objective reduction per step ($\Delta \mathcal{L}$) is comparable to a line-search quasi-Newton step, but every iteration must still compute the **full implicit-function-theorem population Hessian** across all subjects plus multiple inner Steihaug-CG matrix-vector products.
+   - Consequently, when benchmarks evaluate only the first 5–10 iterations, RTR's heavier second-order computational cost does not yet translate into faster convergence.
+
+2. **Asymptotic Quadratic Phase (Terminal Convergence Basin):**
+   - Once iterates enter the local convexity basin of the optimum (as occurred in `validation/optimizers/`), agreement between the quadratic model and the true likelihood becomes near-perfect ($\rho_k \approx 1.0$).
+   - The trust-region radius expands geometrically ($\Delta_{k+1} = 2 \Delta_k$), unconstraining the Steihaug subproblem and taking **pure unconstrained Newton steps**:
+     $$\eta_k = - \mathcal{H}_k^{-1} g_k$$
+   - Because MANTRA utilizes the exact population Hessian without finite differencing, Newton steps achieve **quadratic convergence** ($e_{k+1} \le C e_k^2$). The gradient norm collapses from $O(1)$ to $10^{-8}$ in 3–4 steps, terminating well before quasi-Newton (BFGS/L-BFGS) can build sufficient secant rank.
+
+### B. The Canyon Wall Effect and Natural Log Scaling (Why Euclidean Succeeds Early and Stalls Late)
+
+In early iterations from misspecified parameters, Euclidean steepest descent performs remarkably well due to two factors:
+1. **The Canyon Wall Descent**: NLME likelihood surfaces typically form long, curved, steep-sided valleys (analogous to the Rosenbrock banana surface). When initialized on steep canyon walls, the Euclidean negative gradient $-\nabla \mathcal{L}$ points almost directly toward the valley floor, producing a massive initial drop in negative log-likelihood.
+2. **Implicit Scaling in Log Coordinates**: MANTRA maps strictly positive structural parameters and residual scales to unconstrained logarithmic coordinates ($\theta_{\text{fixed}} = \ln p$, $\theta_{\text{residual}} = \ln \sigma$). In log coordinates, gradient components represent *relative/fractional* sensitivities rather than absolute dimensional units, naturally mitigating severe scale disparities.
+
+However, once the iterate reaches the curved valley floor:
+- The true minimum lies along a curved, ill-conditioned ridge.
+- Euclidean steepest descent suffers from the textbook **orthogonal zig-zagging pathology**, taking infinitesimally small steps across the canyon walls rather than moving along the floor, stalling with high gradient norms (e.g. $\|\nabla f\| = 30.5$ in `validation/optimizers/`).
+- Conditioned methods (Natural Gradient, R-BFGS, RTR) rotate the step direction using the metric tensor or Hessian, navigating the curved valley floor where Euclidean descent fails.
+
+---
+
+## 6. Numerical Agreement Audit
 
 To verify that parallel scheduling does not alter optimization trajectories:
 1. **Gradient Norm Agreement**: The parallel gradient vector $\nabla \mathcal{L}_{14}$ matches the sequential gradient $\nabla \mathcal{L}_1$ with max absolute coordinate difference:
@@ -108,7 +145,7 @@ To verify that parallel scheduling does not alter optimization trajectories:
 
 ---
 
-## 6. Reproducibility
+## 7. Reproducibility
 
 To re-run the parallel scaling sweep and regenerate all visual assets:
 

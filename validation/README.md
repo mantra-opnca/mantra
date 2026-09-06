@@ -23,6 +23,7 @@ scientific invariants.
 | [`parameter_domains/`](parameter_domains/) | Bounded parameter domains, smooth bijective charts, edge-case derivative recovery, and bound enforcement | Every commit |
 | [`identifiability/`](identifiability/) | Unidentifiable random effect screening ($F_i(0)$), conditional prior projection ($\Omega_{UA}\Omega_{AA}^{-1}$), Schur complement invariance, and strict/ignore policies | Every commit |
 | [`optimizers/`](optimizers/) | Multi-optimizer ablation (Natural Gradient, Fisher scoring, Euclidean steepest descent, BFGS, L-BFGS) convergence benchmarks and phase-space diagnostics | Every commit |
+| [`optimizer_scaling/`](optimizer_scaling/) | Parameter dimension scaling ($D=5, 8, 11, 13$) across 7 population optimizers, asymptotic $O(D^k)$ step complexity, and high-dimensional NLME convergence | Every commit |
 | [`parallel/`](parallel/) | Strong scaling across core counts (1-14 cores), bitwise numerical agreement, Amdahl efficiency, and optimizer parallelization | Every commit |
 | [`large_scale/`](large_scale/) | 300 subjects, 180 days (4,320 h), 56.4k events, correlated IIV ($r=0.3$), and optimizer robustness from 5 wrong initial regimes | Every commit/nightly |
 | [`run-bundle/`](run-bundle/) | Portable result artifacts, atomic staging/commit guarantees, and cryptographic SHA-256 verification | Every commit |
