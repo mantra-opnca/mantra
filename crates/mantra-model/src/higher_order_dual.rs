@@ -59,6 +59,7 @@ pub struct HigherOrderDual {
     pub d2: Vec<Vec<f64>>,
     pub d3: Vec<Vec<Vec<f64>>>,
     pub d4: Vec<Vec<Vec<Vec<f64>>>>,
+    pub max_order: u8,
 }
 
 /// Reads the tensor entry at `idx` (order = `idx.len()`, 0..=4).
@@ -153,8 +154,8 @@ fn composed_derivative(phi_prime: &HigherOrderDual, f: &HigherOrderDual, idx: &[
 /// special-casing here.
 fn compose_scalar(f: &HigherOrderDual, outer: &[f64]) -> HigherOrderDual {
     let n = f.dimension();
-    let max_order = outer.len() - 1;
-    let mut h = HigherOrderDual::constant(outer[0], n);
+    let max_order = (outer.len() - 1).min(f.max_order as usize);
+    let mut h = HigherOrderDual::constant_through_order(outer[0], n, max_order as u8);
     if max_order == 0 {
         return h;
     }
@@ -211,14 +212,32 @@ fn standard_normal_density_derivatives(x: f64) -> [f64; 4] {
 }
 
 impl HigherOrderDual {
-    fn dimension_zeros(dimension: usize) -> Self {
+    fn dimension_zeros(dimension: usize, max_order: u8) -> Self {
         HigherOrderDual {
             value: 0.0,
             d1: vec![0.0; dimension],
             d2: vec![vec![0.0; dimension]; dimension],
             d3: vec![vec![vec![0.0; dimension]; dimension]; dimension],
-            d4: vec![vec![vec![vec![0.0; dimension]; dimension]; dimension]; dimension],
+            d4: if max_order >= 4 {
+                vec![vec![vec![vec![0.0; dimension]; dimension]; dimension]; dimension]
+            } else {
+                Vec::new()
+            },
+            max_order,
         }
+    }
+
+    pub fn constant_through_order(value: f64, dimension: usize, max_order: u8) -> Self {
+        assert!(max_order <= 4);
+        let mut out = Self::dimension_zeros(dimension, max_order);
+        out.value = value;
+        out
+    }
+
+    pub fn truncate_to_third_order(mut self) -> Self {
+        self.d4.clear();
+        self.max_order = 3;
+        self
     }
 
     /// `1/self`, via the recursion obtained by differentiating `r*self = 1` (a constant): at
@@ -227,7 +246,7 @@ impl HigherOrderDual {
     /// (already computed by the preceding order's loop) and `self`'s tensor.
     pub fn reciprocal(&self) -> Self {
         let n = self.dimension();
-        let mut r = HigherOrderDual::constant(1.0 / self.value, n);
+        let mut r = HigherOrderDual::constant_through_order(1.0 / self.value, n, self.max_order);
         for i in 0..n {
             r.d1[i] = -leibniz_sum(&r, self, &[i], true) / self.value;
         }
@@ -243,11 +262,14 @@ impl HigherOrderDual {
                 }
             }
         }
-        for i in 0..n {
-            for j in 0..n {
-                for k in 0..n {
-                    for l in 0..n {
-                        r.d4[i][j][k][l] = -leibniz_sum(&r, self, &[i, j, k, l], true) / self.value;
+        if self.max_order >= 4 {
+            for i in 0..n {
+                for j in 0..n {
+                    for k in 0..n {
+                        for l in 0..n {
+                            r.d4[i][j][k][l] =
+                                -leibniz_sum(&r, self, &[i, j, k, l], true) / self.value;
+                        }
                     }
                 }
             }
@@ -276,7 +298,7 @@ impl HigherOrderDual {
 
 impl DualNumber for HigherOrderDual {
     fn constant(value: f64, dimension: usize) -> Self {
-        let mut out = HigherOrderDual::dimension_zeros(dimension);
+        let mut out = HigherOrderDual::dimension_zeros(dimension, 4);
         out.value = value;
         out
     }
@@ -291,7 +313,8 @@ impl DualNumber for HigherOrderDual {
 
     fn add(&self, other: &Self) -> Self {
         let n = self.dimension();
-        let mut out = HigherOrderDual::dimension_zeros(n);
+        let order = self.max_order.min(other.max_order);
+        let mut out = HigherOrderDual::dimension_zeros(n, order);
         out.value = self.value + other.value;
         for i in 0..n {
             out.d1[i] = self.d1[i] + other.d1[i];
@@ -299,8 +322,10 @@ impl DualNumber for HigherOrderDual {
                 out.d2[i][j] = self.d2[i][j] + other.d2[i][j];
                 for k in 0..n {
                     out.d3[i][j][k] = self.d3[i][j][k] + other.d3[i][j][k];
-                    for l in 0..n {
-                        out.d4[i][j][k][l] = self.d4[i][j][k][l] + other.d4[i][j][k][l];
+                    if order >= 4 {
+                        for l in 0..n {
+                            out.d4[i][j][k][l] = self.d4[i][j][k][l] + other.d4[i][j][k][l];
+                        }
                     }
                 }
             }
@@ -310,7 +335,8 @@ impl DualNumber for HigherOrderDual {
 
     fn subtract(&self, other: &Self) -> Self {
         let n = self.dimension();
-        let mut out = HigherOrderDual::dimension_zeros(n);
+        let order = self.max_order.min(other.max_order);
+        let mut out = HigherOrderDual::dimension_zeros(n, order);
         out.value = self.value - other.value;
         for i in 0..n {
             out.d1[i] = self.d1[i] - other.d1[i];
@@ -318,8 +344,10 @@ impl DualNumber for HigherOrderDual {
                 out.d2[i][j] = self.d2[i][j] - other.d2[i][j];
                 for k in 0..n {
                     out.d3[i][j][k] = self.d3[i][j][k] - other.d3[i][j][k];
-                    for l in 0..n {
-                        out.d4[i][j][k][l] = self.d4[i][j][k][l] - other.d4[i][j][k][l];
+                    if order >= 4 {
+                        for l in 0..n {
+                            out.d4[i][j][k][l] = self.d4[i][j][k][l] - other.d4[i][j][k][l];
+                        }
                     }
                 }
             }
@@ -329,7 +357,8 @@ impl DualNumber for HigherOrderDual {
 
     fn multiply(&self, other: &Self) -> Self {
         let n = self.dimension();
-        let mut out = HigherOrderDual::dimension_zeros(n);
+        let order = self.max_order.min(other.max_order);
+        let mut out = HigherOrderDual::dimension_zeros(n, order);
         out.value = self.value * other.value;
         for i in 0..n {
             set(&mut out, &[i], leibniz_sum(self, other, &[i], false));
@@ -350,15 +379,17 @@ impl DualNumber for HigherOrderDual {
                 }
             }
         }
-        for i in 0..n {
-            for j in 0..n {
-                for k in 0..n {
-                    for l in 0..n {
-                        set(
-                            &mut out,
-                            &[i, j, k, l],
-                            leibniz_sum(self, other, &[i, j, k, l], false),
-                        );
+        if order >= 4 {
+            for i in 0..n {
+                for j in 0..n {
+                    for k in 0..n {
+                        for l in 0..n {
+                            set(
+                                &mut out,
+                                &[i, j, k, l],
+                                leibniz_sum(self, other, &[i, j, k, l], false),
+                            );
+                        }
                     }
                 }
             }
@@ -372,7 +403,7 @@ impl DualNumber for HigherOrderDual {
 
     fn scale(&self, factor: f64) -> Self {
         let n = self.dimension();
-        let mut out = HigherOrderDual::dimension_zeros(n);
+        let mut out = HigherOrderDual::dimension_zeros(n, self.max_order);
         out.value = self.value * factor;
         for i in 0..n {
             out.d1[i] = self.d1[i] * factor;
@@ -380,8 +411,10 @@ impl DualNumber for HigherOrderDual {
                 out.d2[i][j] = self.d2[i][j] * factor;
                 for k in 0..n {
                     out.d3[i][j][k] = self.d3[i][j][k] * factor;
-                    for l in 0..n {
-                        out.d4[i][j][k][l] = self.d4[i][j][k][l] * factor;
+                    if self.max_order >= 4 {
+                        for l in 0..n {
+                            out.d4[i][j][k][l] = self.d4[i][j][k][l] * factor;
+                        }
                     }
                 }
             }

@@ -3,6 +3,7 @@
   "eta_tolerance": 0.00001,
   "eta_max_iterations": 200,
   "eta_optimizer": "damped_newton",
+  "laplace_gradient_backend": "full_implicit_closure",
   "capture_subject_failures": false,
   "retry_captured_subjects": true,
   "unidentifiable_eta_policy": "ignore",

@@ -37,8 +37,8 @@
   },
   "runtime_policy": {
     "path": "runtime-policy.json",
-    "sha256": "6bb55e6fae86bb162df678ccbe0f203ef0b7ef3a0f4cd7d5f039c17315ecfe86",
-    "size_bytes": 270
+    "sha256": "a5e22d281e4fde5d9fdc39812b40760cbc6acd5b2eda53e48c37852960daf086",
+    "size_bytes": 325
   },
   "artifacts": [
     {

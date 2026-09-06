@@ -30,8 +30,8 @@
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
     conditional_nll_joint_gradient_hessian, conditional_nll_joint_higher_order_derivatives,
-    eta_prior_omega_natural_derivatives, eta_prior_omega_natural_hessian, evaluate_subject,
-    solve_cholesky,
+    conditional_nll_joint_third_order_derivatives, eta_prior_omega_natural_derivatives,
+    eta_prior_omega_natural_hessian, evaluate_subject, solve_cholesky,
 };
 use mantra_manifolds::SpdPoint;
 use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy};
@@ -53,6 +53,8 @@ pub enum PopulationGradientKind {
     /// Exact **full** `laplace_nll` gradient (`conditional_nll` plus the log-determinant term)
     /// via the implicit function theorem (issue #27).
     PopulationLaplaceNllGradientViaImplicitFunctionTheorem,
+    /// Exact full `laplace_nll` gradient obtained with the conditional-mode adjoint equation.
+    PopulationLaplaceNllGradientViaImplicitAdjoint,
 }
 
 /// The vector-shaped analogue of `InformationMatrix`: same declared-treatment metadata
@@ -453,6 +455,158 @@ pub struct SubjectLaplaceImplicitFunctionTheoremClosure {
     pub eta_hat: Vec<f64>,
     pub gradient: Vec<f64>,
     pub hessian: Vec<Vec<f64>>,
+}
+
+/// Exact subject-level gradient-only adjoint result. `stop_gradient` holds the mode fixed during
+/// outer differentiation; `ebe_sensitivity_correction` is the omitted term, so their elementwise
+/// sum is `gradient`. The STOP quantity is exposed for diagnostics only and is not an estimator
+/// backend.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectLaplaceAdjointGradient {
+    pub subject: SubjectId,
+    pub eta_hat: Vec<f64>,
+    pub gradient: Vec<f64>,
+    pub stop_gradient: Vec<f64>,
+    pub ebe_sensitivity_correction: Vec<f64>,
+    pub adjoint: Vec<f64>,
+    pub adjoint_solve_relative_residual: f64,
+}
+
+/// Population aggregation of exact subject adjoint gradients, retaining the diagnostic STOP
+/// decomposition and the largest subject linear-solve residual.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PopulationLaplaceAdjointGradient {
+    pub total_subjects: usize,
+    pub evaluated_subjects: usize,
+    pub failed_subjects: Vec<SubjectId>,
+    pub gradient: PopulationGradientDecomposition,
+    pub stop_values: Vec<f64>,
+    pub ebe_sensitivity_correction: Vec<f64>,
+    pub max_adjoint_solve_relative_residual: f64,
+    pub subjects: Vec<SubjectLaplaceAdjointGradient>,
+}
+
+#[allow(clippy::needless_range_loop)]
+pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    precomputed: &OmegaPrecomputedDerivatives,
+) -> Result<SubjectLaplaceAdjointGradient> {
+    let evaluation = evaluate_subject(model, subject, policy)?;
+    let eta_hat = evaluation.eta;
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
+    let q = eta_hat.len();
+    let m = precomputed.m;
+    let theta_dim = p + r + m;
+    let eta_pos = |k: usize| p + r + k;
+
+    let (_, joint_gradient, joint_hessian) =
+        conditional_nll_joint_gradient_hessian(model, subject, &eta_hat)?;
+    let higher = conditional_nll_joint_third_order_derivatives(model, subject, &eta_hat)?;
+    let h: Vec<Vec<f64>> = (0..q)
+        .map(|i| joint_hessian[eta_pos(i)][eta_pos(0)..eta_pos(0) + q].to_vec())
+        .collect();
+    let h_lower = cholesky(&h)?;
+    let mut h_inverse = vec![vec![0.0; q]; q];
+    for col in 0..q {
+        let mut basis = vec![0.0; q];
+        basis[col] = 1.0;
+        let solved = solve_cholesky(&h_lower, &basis)?;
+        for row in 0..q {
+            h_inverse[row][col] = solved[row];
+        }
+    }
+
+    let (omega_gradient, omega_eta_cross) =
+        eta_prior_omega_natural_derivatives(&eta_hat, &model.omega)?;
+    let mut q_theta_gradient = vec![0.0; theta_dim];
+    let mut q_eta_theta = vec![vec![0.0; q]; theta_dim];
+    for c in 0..p + r {
+        q_theta_gradient[c] = joint_gradient[c];
+        for k in 0..q {
+            q_eta_theta[c][k] = joint_hessian[c][eta_pos(k)];
+        }
+    }
+    for c in 0..m {
+        for row in 0..precomputed.omega_rows {
+            q_theta_gradient[p + r + c] += omega_gradient[row] * precomputed.omega_jacobian[row][c];
+            for k in 0..q {
+                q_eta_theta[p + r + c][k] +=
+                    omega_eta_cross[row][k] * precomputed.omega_jacobian[row][c];
+            }
+        }
+    }
+
+    let trace_derivative = |direction: Option<usize>, omega_coordinate: Option<usize>| {
+        let mut trace = 0.0;
+        for k in 0..q {
+            for l in 0..q {
+                let dh = if let Some(c) = direction {
+                    higher.d3[eta_pos(k)][eta_pos(l)][c]
+                } else if let Some(c) = omega_coordinate {
+                    precomputed.d1_omega_inv[c][k][l]
+                } else {
+                    0.0
+                };
+                trace += h_inverse[k][l] * dh;
+            }
+        }
+        trace
+    };
+
+    let mut stop_gradient = q_theta_gradient;
+    for c in 0..theta_dim {
+        let trace = if c < p + r {
+            trace_derivative(Some(c), None)
+        } else {
+            trace_derivative(None, Some(c - (p + r)))
+        };
+        stop_gradient[c] += 0.5 * trace;
+    }
+    let mut phi_eta = vec![0.0; q];
+    for a in 0..q {
+        phi_eta[a] = 0.5 * trace_derivative(Some(eta_pos(a)), None);
+    }
+    let adjoint = solve_cholesky(&h_lower, &phi_eta)?;
+    let mut residual_sq = 0.0;
+    let mut rhs_sq = 0.0;
+    for i in 0..q {
+        let lhs: f64 = (0..q).map(|j| h[i][j] * adjoint[j]).sum();
+        residual_sq += (lhs - phi_eta[i]).powi(2);
+        rhs_sq += phi_eta[i].powi(2);
+    }
+    let adjoint_solve_relative_residual = residual_sq.sqrt() / rhs_sq.sqrt().max(1.0);
+    let ebe_sensitivity_correction: Vec<f64> = (0..theta_dim)
+        .map(|c| -(0..q).map(|k| adjoint[k] * q_eta_theta[c][k]).sum::<f64>())
+        .collect();
+    let gradient = stop_gradient
+        .iter()
+        .zip(&ebe_sensitivity_correction)
+        .map(|(stop, correction)| stop + correction)
+        .collect();
+
+    Ok(SubjectLaplaceAdjointGradient {
+        subject: subject.subject.clone(),
+        eta_hat,
+        gradient,
+        stop_gradient,
+        ebe_sensitivity_correction,
+        adjoint,
+        adjoint_solve_relative_residual,
+    })
+}
+
+pub fn subject_laplace_implicit_adjoint_gradient(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+) -> Result<SubjectLaplaceAdjointGradient> {
+    let precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+    subject_laplace_implicit_adjoint_gradient_with_precomputed(model, subject, policy, &precomputed)
 }
 
 #[allow(clippy::needless_range_loop)]
@@ -1049,4 +1203,106 @@ pub fn population_laplace_nll_implicit_function_theorem_closure(
         records: record_contributions,
     };
     Ok((gradient, hessian))
+}
+
+/// Exact population `LaplaceContinuous` gradient using one conditional-mode adjoint solve per
+/// subject. Unlike the full closure this function intentionally computes no population Hessian.
+pub fn population_laplace_nll_implicit_adjoint_gradient(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> Result<PopulationLaplaceAdjointGradient> {
+    let names = theta_parameter_names(model);
+    let theta_dim = names.len();
+    let precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+    let evaluate_all = || {
+        population
+            .subjects
+            .par_iter()
+            .map(|subject| {
+                let subject_id = subject.subject.clone();
+                let result = subject_laplace_implicit_adjoint_gradient_with_precomputed(
+                    model,
+                    subject,
+                    policy,
+                    &precomputed,
+                );
+                (subject_id, result)
+            })
+            .collect::<Vec<_>>()
+    };
+    let results = if let Some(threads) = policy.num_threads {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .map_err(|e| {
+                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+            })?;
+        pool.install(evaluate_all)
+    } else {
+        evaluate_all()
+    };
+
+    let mut accepted = Vec::new();
+    let mut failed_subjects = Vec::new();
+    for (subject_id, result) in results {
+        match result {
+            Ok(value) => accepted.push(value),
+            Err(error) if policy.capture_subject_failures => {
+                let _ = error;
+                failed_subjects.push(subject_id);
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    if accepted.is_empty() {
+        return Err(MantraError::Numerical(format!(
+            "all {} subjects in the population failed numerical evaluation during implicit-adjoint gradient evaluation",
+            population.subjects.len()
+        )));
+    }
+
+    let mut values = vec![0.0; theta_dim];
+    let mut stop_values = vec![0.0; theta_dim];
+    let mut correction = vec![0.0; theta_dim];
+    let mut contributions = Vec::with_capacity(accepted.len());
+    let mut subjects = Vec::with_capacity(accepted.len());
+    let mut max_residual = 0.0_f64;
+    for result in accepted {
+        for i in 0..theta_dim {
+            values[i] += result.gradient[i];
+            stop_values[i] += result.stop_gradient[i];
+            correction[i] += result.ebe_sensitivity_correction[i];
+        }
+        max_residual = max_residual.max(result.adjoint_solve_relative_residual);
+        contributions.push(SubjectGradientContribution {
+            subject: result.subject.clone(),
+            values: result.gradient.clone(),
+        });
+        subjects.push(result);
+    }
+    let gradient = PopulationGradientDecomposition {
+        gradient: PopulationGradientVector {
+            kind: PopulationGradientKind::PopulationLaplaceNllGradientViaImplicitAdjoint,
+            parameters: names,
+            chart: "parameter-domain charts (fixed effects); log-positive (residual parameters); log-cholesky (Omega)".into(),
+            expectation: "none - exact total derivative of the full laplace_nll objective at the realized data and current theta".into(),
+            random_effect_treatment: "conditional modes differentiated exactly through one adjoint solve per subject; Laplace log-determinant included; no d(eta_hat)/d(theta) matrix or population Hessian formed".into(),
+            observation_model: observation_model_name(&model.residual).into(),
+            censoring_treatment: "BLQ/M3 likelihood contribution included via the declared conditional likelihood; not separately decomposed by record for this profiled gradient".into(),
+            missing_treatment: "missing and excluded observations contribute zero likelihood directly while dose events retain their downstream prediction effects".into(),
+            values,
+        },
+        subjects: contributions,
+    };
+    Ok(PopulationLaplaceAdjointGradient {
+        total_subjects: population.subjects.len(),
+        evaluated_subjects: subjects.len(),
+        failed_subjects,
+        gradient,
+        stop_values,
+        ebe_sensitivity_correction: correction,
+        max_adjoint_solve_relative_residual: max_residual,
+        subjects,
+    })
 }

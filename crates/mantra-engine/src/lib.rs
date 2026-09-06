@@ -959,22 +959,56 @@ pub fn simulate_subject_with_joint_higher_order_sensitivities(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
+    simulate_subject_with_joint_derivatives_through_order(model, subject, eta, 4)
+}
+
+/// Third-order-only sibling used by the implicit-adjoint Laplace gradient. It deliberately omits
+/// fourth-order storage and ODE augmentation because a gradient of the Laplace log-determinant
+/// needs third derivatives, while fourth derivatives are required only by its Hessian.
+pub fn simulate_subject_with_joint_third_order_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
+    simulate_subject_with_joint_derivatives_through_order(model, subject, eta, 3)
+}
+
+fn simulate_subject_with_joint_derivatives_through_order(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    max_order: u8,
+) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
             let individual = model.joint_higher_order_individual_values(eta)?;
             Ok(simulate_subject_forward(
                 model,
                 subject,
-                individual.clearance,
-                individual.volume,
-                individual.absorption_rate,
+                if max_order == 3 {
+                    individual.clearance.truncate_to_third_order()
+                } else {
+                    individual.clearance
+                },
+                if max_order == 3 {
+                    individual.volume.truncate_to_third_order()
+                } else {
+                    individual.volume
+                },
+                individual.absorption_rate.map(|value| {
+                    if max_order == 3 {
+                        value.truncate_to_third_order()
+                    } else {
+                        value
+                    }
+                }),
             )?
             .into_iter()
             .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
             .collect())
         }
         CompiledComponent::GenericOde(_) => {
-            let (fixed, random) = ode::seed_joint_higher_order(model, eta);
+            let (fixed, random) = ode::seed_joint_higher_order_through(model, eta, max_order);
             Ok(
                 ode::simulate_subject_ode_forward_higher_order(model, subject, &fixed, &random)?
                     .into_iter()
@@ -997,7 +1031,14 @@ pub fn simulate_subject_with_joint_higher_order_sensitivities(
                 depots,
             )?
             .into_iter()
-            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
+            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
+                prediction,
+                dual: if max_order == 3 {
+                    dual.truncate_to_third_order()
+                } else {
+                    dual
+                },
+            })
             .collect())
         }
         CompiledComponent::OneCompartmentMichaelisMenten(_) => {
@@ -1008,7 +1049,11 @@ pub fn simulate_subject_with_joint_higher_order_sensitivities(
                     .into_iter()
                     .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
                         prediction,
-                        dual,
+                        dual: if max_order == 3 {
+                            dual.truncate_to_third_order()
+                        } else {
+                            dual
+                        },
                     })
                     .collect(),
             )
@@ -1021,7 +1066,11 @@ pub fn simulate_subject_with_joint_higher_order_sensitivities(
                     .into_iter()
                     .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
                         prediction,
-                        dual,
+                        dual: if max_order == 3 {
+                            dual.truncate_to_third_order()
+                        } else {
+                            dual
+                        },
                     })
                     .collect(),
             )
@@ -1039,17 +1088,28 @@ pub fn simulate_subject_with_joint_higher_order_sensitivities(
                 values.bioavailability,
             )?
             .into_iter()
-            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
+            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
+                prediction,
+                dual: if max_order == 3 {
+                    dual.truncate_to_third_order()
+                } else {
+                    dual
+                },
+            })
             .collect())
         }
         CompiledComponent::MatrixExponential(_) => {
-            let (fixed, random) = ode::seed_joint_higher_order(model, eta);
+            let (fixed, random) = ode::seed_joint_higher_order_through(model, eta, max_order);
             Ok(
                 matrix_exponential::simulate_subject_forward(model, subject, &fixed, &random)?
                     .into_iter()
                     .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
                         prediction,
-                        dual,
+                        dual: if max_order == 3 {
+                            dual.truncate_to_third_order()
+                        } else {
+                            dual
+                        },
                     })
                     .collect(),
             )
@@ -1756,7 +1816,7 @@ pub fn conditional_nll_joint_gradient_hessian(
 fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> HigherOrderDual {
     let n = p + r + q;
     let struct_index = |k: usize| if k < p { k } else { p + r + (k - p) };
-    let mut out = HigherOrderDual::constant(dual.value, n);
+    let mut out = HigherOrderDual::constant_through_order(dual.value, n, dual.max_order);
     let m = p + q;
     for i in 0..m {
         let si = struct_index(i);
@@ -1767,9 +1827,11 @@ fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> Hig
             for k in 0..m {
                 let sk = struct_index(k);
                 out.d3[si][sj][sk] = dual.d3[i][j][k];
-                for l in 0..m {
-                    let sl = struct_index(l);
-                    out.d4[si][sj][sk][sl] = dual.d4[i][j][k][l];
+                if dual.max_order >= 4 {
+                    for l in 0..m {
+                        let sl = struct_index(l);
+                        out.d4[si][sj][sk][sl] = dual.d4[i][j][k][l];
+                    }
                 }
             }
         }
@@ -1782,12 +1844,19 @@ fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> Hig
 /// (`d^k(sigma)/d(log sigma)^k = sigma` for all `k`, the same fixed-point identity
 /// `joint_higher_order_individual_values` uses for fixed effects) — residual parameters never flow
 /// through the AD kernel, so this seeding is applied directly rather than via the generic evaluator.
-fn seed_residual_log_positive(n: usize, position: usize, value: f64) -> HigherOrderDual {
-    let mut d = HigherOrderDual::constant(value, n);
+fn seed_residual_log_positive_through(
+    n: usize,
+    position: usize,
+    value: f64,
+    max_order: u8,
+) -> HigherOrderDual {
+    let mut d = HigherOrderDual::constant_through_order(value, n, max_order);
     d.d1[position] = value;
     d.d2[position][position] = value;
     d.d3[position][position][position] = value;
-    d.d4[position][position][position][position] = value;
+    if max_order >= 4 {
+        d.d4[position][position][position][position] = value;
+    }
     d
 }
 
@@ -1861,6 +1930,23 @@ pub fn conditional_nll_joint_higher_order_derivatives(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<HigherOrderDual> {
+    conditional_nll_joint_derivatives_through_order(model, subject, eta, 4)
+}
+
+pub fn conditional_nll_joint_third_order_derivatives(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<HigherOrderDual> {
+    conditional_nll_joint_derivatives_through_order(model, subject, eta, 3)
+}
+
+fn conditional_nll_joint_derivatives_through_order(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    max_order: u8,
+) -> Result<HigherOrderDual> {
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta.len();
@@ -1873,11 +1959,14 @@ pub fn conditional_nll_joint_higher_order_derivatives(
     let sigma_duals: Vec<HigherOrderDual> = sigma
         .iter()
         .enumerate()
-        .map(|(a, &value)| seed_residual_log_positive(n, p + a, value))
+        .map(|(a, &value)| seed_residual_log_positive_through(n, p + a, value, max_order))
         .collect();
-    let sensitivities =
-        simulate_subject_with_joint_higher_order_sensitivities(model, subject, eta)?;
-    let mut total = HigherOrderDual::constant(0.0, n);
+    let sensitivities = if max_order >= 4 {
+        simulate_subject_with_joint_higher_order_sensitivities(model, subject, eta)?
+    } else {
+        simulate_subject_with_joint_third_order_sensitivities(model, subject, eta)?
+    };
+    let mut total = HigherOrderDual::constant_through_order(0.0, n, max_order);
     for sensitivity in &sensitivities {
         let pred = widen_structural(&sensitivity.dual, p, r, q);
         let Some(local) = record_nll_dual(

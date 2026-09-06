@@ -58,6 +58,97 @@
       ],
       "type": "object"
     },
+    "EbeSensitivityGeometry": {
+      "additionalProperties": false,
+      "properties": {
+        "chart": {
+          "type": "string"
+        },
+        "correction_covector": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "correction_dual_metric_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "correction_to_full_ratio": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "full_dual_metric_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "full_gradient_covector": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "full_stop_dual_metric_cosine": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "interpretation": {
+          "type": "string"
+        },
+        "max_adjoint_solve_relative_residual": {
+          "format": "double",
+          "type": "number"
+        },
+        "metric_information_kind": {
+          "$ref": "#/$defs/InformationKind"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "resolved_metric_rank": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "stop_dual_metric_norm": {
+          "format": "double",
+          "type": "number"
+        },
+        "stop_gradient_covector": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "parameters",
+        "chart",
+        "metric_information_kind",
+        "full_gradient_covector",
+        "stop_gradient_covector",
+        "correction_covector",
+        "full_dual_metric_norm",
+        "stop_dual_metric_norm",
+        "correction_dual_metric_norm",
+        "resolved_metric_rank",
+        "max_adjoint_solve_relative_residual",
+        "interpretation"
+      ],
+      "type": "object"
+    },
     "EigenDirection": {
       "additionalProperties": false,
       "properties": {
@@ -95,6 +186,11 @@
     "GeometryRequest": {
       "additionalProperties": false,
       "properties": {
+        "ebe_sensitivity_diagnostic": {
+          "default": false,
+          "description": "Compare the exact implicit-adjoint gradient with the approximation that holds the\nconditional mode fixed, measured in the dual of this report's declared information metric.",
+          "type": "boolean"
+        },
         "finite_difference_step": {
           "format": "double",
           "type": "number"
@@ -236,6 +332,14 @@
         "values"
       ],
       "type": "object"
+    },
+    "LaplaceGradientBackend": {
+      "description": "Selects the exact algorithm used when only the population `LaplaceContinuous` gradient is\nrequired. Both variants differentiate the same objective and retain the conditional mode's\ndependence on population parameters. `ImplicitAdjoint` uses the mode equation's adjoint\nlinear solve and does not form `d(eta_hat)/d(theta)` or the population Hessian.",
+      "enum": [
+        "full_implicit_closure",
+        "implicit_adjoint"
+      ],
+      "type": "string"
     },
     "NamedValue": {
       "additionalProperties": false,
@@ -515,6 +619,10 @@
           "format": "double",
           "type": "number"
         },
+        "laplace_gradient_backend": {
+          "$ref": "#/$defs/LaplaceGradientBackend",
+          "default": "full_implicit_closure"
+        },
         "num_threads": {
           "format": "uint",
           "minimum": 0,
@@ -732,6 +840,16 @@
         "$ref": "#/$defs/Diagnostic"
       },
       "type": "array"
+    },
+    "ebe_sensitivity": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EbeSensitivityGeometry"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "evaluation_coordinates": {
       "items": {

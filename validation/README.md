@@ -12,6 +12,7 @@ scientific invariants.
 | [`ode/`](ode/) | `GenericOde` (diffsol) state/sensitivities vs. independent matrix-exponential/Lambert-W oracles, linear and nonlinear fixtures | Every commit |
 | [`mammillary/`](mammillary/) | `mammillary_linear` (1-3 peripheral compartments) state/sensitivities vs. independent matrix-exponential oracle, arbitrary multi-dose fixtures | Every commit |
 | [`derivatives/`](derivatives/) | Exact conditional-mode gradient/Hessian vs. independent finite-difference oracle step-size error grid and Gauss-Newton decomposition identities | Every commit |
+| [`adjoint_laplace/`](adjoint_laplace/) | Exact gradient-only implicit adjoint vs. full IFT closure, solve residual, STOP correction geometry, and derivative-storage/timing evidence | Every commit |
 | `events/` | Simultaneous-event, infusion, missing, and censoring semantics | Every commit |
 | `likelihood/` | Continuous densities, BLQ CDF contributions, eta prior normalization | Every commit |
 | [`information/`](information/) | Five declared information operators, Monte Carlo expected FIM, matrix-free operators | Every commit |

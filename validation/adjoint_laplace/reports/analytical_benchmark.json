@@ -1,0 +1,88 @@
+{
+  "canonical_fourth_order_scalars_avoided": 330,
+  "canonical_third_order_scalars": 120,
+  "fixture": "one_compartment_oral",
+  "full_ift_gradient_hessian_mean_ms": 156.3237208,
+  "gradient_speedup": 8.884909210177083,
+  "highest_derivative_storage_ratio_full_over_adjoint": 3.75,
+  "implicit_adjoint_gradient_mean_ms": 17.5942958,
+  "joint_derivative_dimension": 8,
+  "max_abs_gradient_difference": 6.661338147750939e-16,
+  "max_adjoint_solve_relative_residual": 1.1492634583137878e-16,
+  "notes": [
+    "Both methods differentiate the identical LaplaceContinuous objective.",
+    "The adjoint path computes no population Hessian and carries derivatives only through order three.",
+    "Timing is fixture evidence, not a universal performance claim."
+  ],
+  "repeats": 10,
+  "schema_version": "mantra.validation/adjoint-laplace/v1alpha1",
+  "subjects": 2,
+  "validation_only_full_unroll": {
+    "fixture": "scalar_quartic_conditional_objective",
+    "implicit_gradient": 0.4620205393563044,
+    "interpretation": "Exact forward differentiation of each frozen Newton trace; disagreement tracks the mode stationarity residual and demonstrates iteration-path dependence.",
+    "iteration_grid": [
+      {
+        "absolute_error_vs_implicit": 0.20227947409307856,
+        "gradient": 0.6643000134493829,
+        "mode_stationarity_residual": 0.12851887255210248,
+        "newton_steps": 1
+      },
+      {
+        "absolute_error_vs_implicit": 0.013183521447960145,
+        "gradient": 0.4752040608042645,
+        "mode_stationarity_residual": 0.005095817678933828,
+        "newton_steps": 2
+      },
+      {
+        "absolute_error_vs_implicit": 2.6569407785004273e-10,
+        "gradient": 0.46202053962199846,
+        "mode_stationarity_residual": 2.5917226698091156e-11,
+        "newton_steps": 4
+      },
+      {
+        "absolute_error_vs_implicit": 0.0,
+        "gradient": 0.4620205393563044,
+        "mode_stationarity_residual": 4.163336342344337e-17,
+        "newton_steps": 8
+      },
+      {
+        "absolute_error_vs_implicit": 0.0,
+        "gradient": 0.4620205393563044,
+        "mode_stationarity_residual": 4.163336342344337e-17,
+        "newton_steps": 16
+      }
+    ],
+    "mode_tolerance_grid": [
+      {
+        "absolute_error_vs_implicit": 0.013183521447960145,
+        "gradient": 0.4752040608042645,
+        "mode_stationarity_residual": 0.005095817678933828,
+        "mode_tolerance": 0.1,
+        "realized_newton_steps": 2
+      },
+      {
+        "absolute_error_vs_implicit": 0.000044865775882474423,
+        "gradient": 0.46206540513218686,
+        "mode_stationarity_residual": 8.752737384709608e-6,
+        "mode_tolerance": 0.001,
+        "realized_newton_steps": 3
+      },
+      {
+        "absolute_error_vs_implicit": 2.6569407785004273e-10,
+        "gradient": 0.46202053962199846,
+        "mode_stationarity_residual": 2.5917226698091156e-11,
+        "mode_tolerance": 1e-6,
+        "realized_newton_steps": 4
+      },
+      {
+        "absolute_error_vs_implicit": 2.6569407785004273e-10,
+        "gradient": 0.46202053962199846,
+        "mode_stationarity_residual": 2.5917226698091156e-11,
+        "mode_tolerance": 1e-10,
+        "realized_newton_steps": 4
+      }
+    ],
+    "theta": 0.8
+  }
+}

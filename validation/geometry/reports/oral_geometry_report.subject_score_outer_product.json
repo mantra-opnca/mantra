@@ -33,13 +33,15 @@
     "fixed_chart_radius": 0.1,
     "information_distance": 1.0,
     "information_scaled_chart_radius_cap": 0.5,
-    "weak_direction_count": 1
+    "weak_direction_count": 1,
+    "ebe_sensitivity_diagnostic": false
   },
   "runtime_policy": {
     "deterministic": true,
     "eta_tolerance": 0.00001,
     "eta_max_iterations": 200,
     "eta_optimizer": "damped_newton",
+    "laplace_gradient_backend": "full_implicit_closure",
     "capture_subject_failures": false,
     "retry_captured_subjects": true,
     "unidentifiable_eta_policy": "ignore",

@@ -35,6 +35,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "ebe_sensitivity_diagnostic": {
+      "default": false,
+      "description": "Compare the exact implicit-adjoint gradient with the approximation that holds the\nconditional mode fixed, measured in the dual of this report's declared information metric.",
+      "type": "boolean"
+    },
     "finite_difference_step": {
       "format": "double",
       "type": "number"

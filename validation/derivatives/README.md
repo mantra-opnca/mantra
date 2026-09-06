@@ -1,5 +1,8 @@
 # Conditional-mode derivative closure fixtures
 
+The complementary gradient-only implicit-adjoint implementation and its STOP-correction geometry
+diagnostic are documented under [`validation/adjoint_laplace/`](../adjoint_laplace/README.md).
+
 The per-subject conditional-mode (Laplace) objective's gradient and Hessian in eta are computed
 exactly (second-order forward-mode AD, `mantra_engine::conditional_nll_gradient_hessian`), not by
 finite-differencing `conditional_nll` — see `docs/architecture.md`. This directory holds the
@@ -419,4 +422,3 @@ and plotted by `python3 validation/scripts/plot_ift_contraction_optimization.py 
 Across all dimensions $q \in \{1, \dots, 8\}$, coordinate-free algebraic matrix calculus matches coordinate-level tensor contraction to
 floating-point machine precision ($\max |\Delta| \le 1.42 \times 10^{-14}$), while accelerating the contraction kernel by **58.4x** at $q=8$.
 For a population of $N=100$ subjects at $q=8$, this optimization reduces per-iteration contraction overhead from **23.1 seconds** to **0.40 seconds**.
-

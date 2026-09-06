@@ -121,6 +121,8 @@ enum Command {
         optimizer: String,
         #[arg(long, default_value = "damped-newton", value_parser = ["damped-newton", "fisher-scoring"])]
         eta_optimizer: String,
+        #[arg(long, default_value = "full-implicit-closure", value_parser = ["full-implicit-closure", "implicit-adjoint"])]
+        laplace_gradient_backend: String,
         #[arg(long, default_value = "ignore", value_parser = ["ignore", "shrink-to-prior-mean", "strict-error"])]
         unidentifiable_eta_policy: String,
         #[arg(long, default_value_t = 0.01)]
@@ -735,6 +737,7 @@ fn main() -> Result<()> {
             max_iterations,
             optimizer,
             eta_optimizer,
+            laplace_gradient_backend,
             unidentifiable_eta_policy,
             identifiability_threshold,
             threads,
@@ -756,12 +759,17 @@ fn main() -> Result<()> {
                 "fisher-scoring" => model::EtaOptimizerMode::FisherScoring,
                 _ => model::EtaOptimizerMode::DampedNewton,
             };
+            let gradient_backend = match laplace_gradient_backend.as_str() {
+                "implicit-adjoint" => model::LaplaceGradientBackend::ImplicitAdjoint,
+                _ => model::LaplaceGradientBackend::FullImplicitClosure,
+            };
             let retry_captured = retry_captured_subjects && !no_retry_captured_subjects;
             let policy = model::RuntimePolicy {
                 num_threads: threads,
                 capture_subject_failures: capture_failures,
                 retry_captured_subjects: retry_captured,
                 eta_optimizer: eta_mode,
+                laplace_gradient_backend: gradient_backend,
                 unidentifiable_eta_policy: parse_unidentifiable_eta_policy(
                     &unidentifiable_eta_policy,
                 )?,

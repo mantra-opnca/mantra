@@ -45,6 +45,7 @@ validation:
     python3 validation/scripts/plot_derivative_diagnostics.py .
     python3 validation/derivatives/scripts/validate_omega_derivatives_external_oracle.py
     cargo run -q --release -p mantra-information --example ift_tensor_contraction_benchmark
+    cargo run -q --release -p mantra-information --example adjoint_laplace_benchmark > validation/adjoint_laplace/reports/analytical_benchmark.json
     python3 validation/scripts/plot_ift_contraction_optimization.py .
     cargo run -q --release -p mantra-engine --example parameter_domain_step_size_grid
     python3 validation/scripts/plot_parameter_domain_diagnostics.py .
@@ -67,6 +68,8 @@ validation:
     cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.population-observed-hessian.json --output validation/geometry/reports/oral_geometry_report.population_observed_hessian.json
     cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.subject-score-outer-product.json --output validation/geometry/reports/oral_geometry_report.subject_score_outer_product.json
     cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.monte-carlo-expected-fim.json --output validation/geometry/reports/oral_geometry_report.monte_carlo_expected_fim.json
+    cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.ebe-sensitivity.json --output validation/adjoint_laplace/reports/oral_ebe_sensitivity_geometry.json
+    python3 validation/scripts/plot_adjoint_laplace.py .
     cargo run -q --release -p mantra-cli -- fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 100 --output validation/basic/reports/simple_population_fit.json
     python3 validation/scripts/plot_simple_diagnostics.py .
     cargo run -q --release -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --replicates 10 --seed 20260901 --with-variability --output validation/simulation/reports/oral_simulation_replicates.json
@@ -120,4 +123,3 @@ optimizer-scaling:
     cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark
     python3 validation/scripts/verify_optimizer_scaling.py .
     python3 validation/scripts/plot_optimizer_scaling.py .
-

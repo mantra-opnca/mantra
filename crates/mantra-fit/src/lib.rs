@@ -24,11 +24,14 @@ use mantra_engine::{
 use mantra_information::{
     expected_fim_eta_zero, expected_information_omega_log_cholesky,
     expected_information_residual_log_positive, fixed_log_coordinates,
+    population_laplace_nll_implicit_adjoint_gradient,
     population_laplace_nll_implicit_function_theorem_closure,
     population_observed_hessian_decomposition,
 };
 use mantra_manifolds::{symmetric_eigenvalues, SpdPoint};
-use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy, ScientificModel};
+use mantra_model::{
+    cholesky, ExecutableModelPlan, LaplaceGradientBackend, RuntimePolicy, ScientificModel,
+};
 use mantra_types::{MantraError, Result, SemanticId};
 use serde::{Deserialize, Serialize};
 
@@ -368,9 +371,18 @@ pub(crate) fn full_gradient(
 ) -> Result<JointCoordinates> {
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
-    let (gradient_decomposition, _) =
-        evaluate_cached_closure(&candidate, population, policy, base)?;
-    let theta = &gradient_decomposition.gradient.values;
+    let theta = match policy.laplace_gradient_backend {
+        LaplaceGradientBackend::FullImplicitClosure => {
+            let (gradient_decomposition, _) =
+                evaluate_cached_closure(&candidate, population, policy, base)?;
+            gradient_decomposition.gradient.values
+        }
+        LaplaceGradientBackend::ImplicitAdjoint => {
+            let adjoint =
+                population_laplace_nll_implicit_adjoint_gradient(&candidate, population, policy)?;
+            adjoint.gradient.gradient.values
+        }
+    };
     Ok(JointCoordinates {
         fixed: theta[..p].to_vec(),
         residual: theta[p..p + r].to_vec(),

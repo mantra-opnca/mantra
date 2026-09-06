@@ -1,0 +1,12 @@
+{
+  "schema_version": "mantra.geometry-request/v1alpha1",
+  "information_kind": "individual_expected_fim_at_eta_zero",
+  "finite_difference_step": 0.00001,
+  "rank_relative_tolerance": 1e-10,
+  "ill_condition_threshold": 100000000.0,
+  "fixed_chart_radius": 0.1,
+  "information_distance": 1.0,
+  "information_scaled_chart_radius_cap": 0.5,
+  "weak_direction_count": 1,
+  "ebe_sensitivity_diagnostic": true
+}

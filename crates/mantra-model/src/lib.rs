@@ -6655,6 +6655,18 @@ pub enum EtaOptimizerMode {
     FisherScoring,
 }
 
+/// Selects the exact algorithm used when only the population `LaplaceContinuous` gradient is
+/// required. Both variants differentiate the same objective and retain the conditional mode's
+/// dependence on population parameters. `ImplicitAdjoint` uses the mode equation's adjoint
+/// linear solve and does not form `d(eta_hat)/d(theta)` or the population Hessian.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum LaplaceGradientBackend {
+    #[default]
+    FullImplicitClosure,
+    ImplicitAdjoint,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum UnidentifiableEtaPolicy {
@@ -6684,6 +6696,8 @@ pub struct RuntimePolicy {
     pub eta_max_iterations: usize,
     #[serde(default)]
     pub eta_optimizer: EtaOptimizerMode,
+    #[serde(default)]
+    pub laplace_gradient_backend: LaplaceGradientBackend,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub num_threads: Option<usize>,
     #[serde(default)]
@@ -6710,6 +6724,7 @@ impl Default for RuntimePolicy {
             // jointly estimate Omega and the residual scales, not just the fixed effects).
             eta_max_iterations: 200,
             eta_optimizer: EtaOptimizerMode::DampedNewton,
+            laplace_gradient_backend: LaplaceGradientBackend::FullImplicitClosure,
             num_threads: None,
             capture_subject_failures: false,
             retry_captured_subjects: default_retry_captured_subjects(),
@@ -8137,6 +8152,7 @@ mod tests {
             eta_tolerance: 1e-8,
             eta_max_iterations: 500,
             eta_optimizer: EtaOptimizerMode::FisherScoring,
+            laplace_gradient_backend: LaplaceGradientBackend::ImplicitAdjoint,
             num_threads: Some(4),
             capture_subject_failures: true,
             retry_captured_subjects: false,

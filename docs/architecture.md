@@ -107,3 +107,14 @@ log-determinant's third/fourth-order sensitivity — wired into `mantra-fit`'s
 `block_gradient`/`block_diagonal_curvature` and `mantra-information`'s
 `PopulationObservedHessian`/`SubjectScoreOuterProduct`, replacing their former finite-difference
 implementations. No finite differencing remains anywhere in this chain.
+
+For consumers that request only the full `LaplaceContinuous` gradient, runtime policy may opt into
+`laplace_gradient_backend: implicit_adjoint` (issue #36). This computes the identical exact
+differential with one conditional-mode adjoint solve per subject, carries structural derivatives
+only through third order, and does not materialize `d(eta_hat)/d(theta)` or the population
+Hessian. The default remains `full_implicit_closure`; observed-Hessian consumers always retain the
+fourth-order full closure. The adjoint result is a covector in the declared parameter charts and
+is kept separate from any expected/observed information metric used by an optimizer or geometry
+analysis. An opt-in geometry diagnostic reports the dual-metric magnitude and angle of the
+published STOP approximation's omitted EBE-sensitivity correction, but never selects that
+approximation automatically. See `validation/adjoint_laplace/`.

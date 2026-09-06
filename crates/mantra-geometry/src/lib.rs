@@ -3,7 +3,8 @@
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{evaluate_population, simulate_subject, Prediction};
 use mantra_information::{
-    fixed_log_coordinates, information_decomposition, InformationDecomposition, InformationKind,
+    fixed_log_coordinates, information_decomposition,
+    population_laplace_nll_implicit_adjoint_gradient, InformationDecomposition, InformationKind,
     InformationMatrix, RecordInformationContribution, SubjectInformationContribution,
 };
 use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
@@ -26,6 +27,10 @@ pub struct GeometryRequest {
     pub information_distance: f64,
     pub information_scaled_chart_radius_cap: f64,
     pub weak_direction_count: usize,
+    /// Compare the exact implicit-adjoint gradient with the approximation that holds the
+    /// conditional mode fixed, measured in the dual of this report's declared information metric.
+    #[serde(default)]
+    pub ebe_sensitivity_diagnostic: bool,
 }
 
 impl Default for GeometryRequest {
@@ -40,6 +45,7 @@ impl Default for GeometryRequest {
             information_distance: 1.0,
             information_scaled_chart_radius_cap: 0.5,
             weak_direction_count: 1,
+            ebe_sensitivity_diagnostic: false,
         }
     }
 }
@@ -208,6 +214,27 @@ pub struct GeometryReport {
     pub subject_contributions: Vec<SubjectGeometryContribution>,
     pub record_contributions: Vec<RecordGeometryContribution>,
     pub weak_direction_probes: Vec<WeakDirectionProbe>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ebe_sensitivity: Option<EbeSensitivityGeometry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EbeSensitivityGeometry {
+    pub parameters: Vec<String>,
+    pub chart: String,
+    pub metric_information_kind: InformationKind,
+    pub full_gradient_covector: Vec<f64>,
+    pub stop_gradient_covector: Vec<f64>,
+    pub correction_covector: Vec<f64>,
+    pub full_dual_metric_norm: f64,
+    pub stop_dual_metric_norm: f64,
+    pub correction_dual_metric_norm: f64,
+    pub correction_to_full_ratio: Option<f64>,
+    pub full_stop_dual_metric_cosine: Option<f64>,
+    pub resolved_metric_rank: usize,
+    pub max_adjoint_solve_relative_residual: f64,
+    pub interpretation: String,
 }
 
 #[derive(Debug)]
@@ -344,6 +371,25 @@ fn quadratic(matrix: &[Vec<f64>], vector: &[f64]) -> f64 {
                 .zip(vector)
                 .map(|(value, right)| value * right)
                 .sum::<f64>()
+        })
+        .sum()
+}
+
+fn dual_metric_inner(
+    left: &[f64],
+    right: &[f64],
+    eigensystem: &EigenSystem,
+    tolerance: f64,
+) -> f64 {
+    eigensystem
+        .values
+        .iter()
+        .zip(&eigensystem.vectors)
+        .filter(|(value, _)| **value > tolerance)
+        .map(|(value, vector)| {
+            let l: f64 = left.iter().zip(vector).map(|(a, b)| a * b).sum();
+            let r: f64 = right.iter().zip(vector).map(|(a, b)| a * b).sum();
+            l * r / value
         })
         .sum()
 }
@@ -838,6 +884,56 @@ pub fn analyze_geometry(
             context: Default::default(),
         });
     }
+    let ebe_sensitivity = if request.ebe_sensitivity_diagnostic {
+        let adjoint = population_laplace_nll_implicit_adjoint_gradient(&model, population, policy)?;
+        let p = information.parameters.len();
+        if adjoint.gradient.gradient.parameters.len() < p
+            || adjoint.gradient.gradient.parameters[..p] != information.parameters
+        {
+            return Err(MantraError::Validation(
+                "EBE-sensitivity geometry requires the declared information operator and the Laplace gradient to have identical parameter order".into(),
+            ));
+        }
+        if materially_indefinite {
+            return Err(MantraError::Validation(
+                "EBE-sensitivity dual norms require a positive-semidefinite declared information operator".into(),
+            ));
+        }
+        let full = adjoint.gradient.gradient.values[..p].to_vec();
+        let stop = adjoint.stop_values[..p].to_vec();
+        let correction = adjoint.ebe_sensitivity_correction[..p].to_vec();
+        let inner = |a: &[f64], b: &[f64]| {
+            dual_metric_inner(
+                a,
+                b,
+                &eigensystem,
+                spectral_summary.absolute_eigenvalue_tolerance,
+            )
+        };
+        let full_norm = inner(&full, &full).max(0.0).sqrt();
+        let stop_norm = inner(&stop, &stop).max(0.0).sqrt();
+        let correction_norm = inner(&correction, &correction).max(0.0).sqrt();
+        let cosine = (full_norm > 0.0 && stop_norm > 0.0)
+            .then(|| (inner(&full, &stop) / (full_norm * stop_norm)).clamp(-1.0, 1.0));
+        Some(EbeSensitivityGeometry {
+            parameters: information.parameters.clone(),
+            chart: information.chart.clone(),
+            metric_information_kind: information.kind,
+            full_gradient_covector: full,
+            stop_gradient_covector: stop,
+            correction_covector: correction,
+            full_dual_metric_norm: full_norm,
+            stop_dual_metric_norm: stop_norm,
+            correction_dual_metric_norm: correction_norm,
+            correction_to_full_ratio: (full_norm > 0.0).then_some(correction_norm / full_norm),
+            full_stop_dual_metric_cosine: cosine,
+            resolved_metric_rank: spectral_summary.numerical_rank,
+            max_adjoint_solve_relative_residual: adjoint.max_adjoint_solve_relative_residual,
+            interpretation: "diagnostic only: STOP holds conditional modes fixed and is not an exact LaplaceContinuous gradient; norms use the pseudoinverse on the declared metric's resolved positive eigenspace".into(),
+        })
+    } else {
+        None
+    };
     Ok(GeometryReport {
         schema_version: GEOMETRY_REPORT_SCHEMA.into(),
         status,
@@ -872,6 +968,7 @@ pub fn analyze_geometry(
         ),
         record_contributions: record_geometry(&records, total_trace, &weak_indices, &eigensystem),
         weak_direction_probes,
+        ebe_sensitivity,
     })
 }
 
@@ -1033,6 +1130,39 @@ mod tests {
             .diagnostics
             .iter()
             .any(|diagnostic| diagnostic.code == "information_distance_probe_capped"));
+    }
+
+    #[test]
+    fn ebe_sensitivity_geometry_reports_dual_metric_stop_correction() {
+        let package: ModelPackage = serde_json::from_str(include_str!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        let loaded = load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        let population = compile_events(&loaded.document.records).unwrap();
+        let request = GeometryRequest {
+            ebe_sensitivity_diagnostic: true,
+            ..GeometryRequest::default()
+        };
+        let report =
+            analyze_geometry(&package, &population, &RuntimePolicy::default(), &request).unwrap();
+        let diagnostic = report.ebe_sensitivity.unwrap();
+        assert_eq!(diagnostic.parameters, report.information.parameters);
+        assert!(diagnostic.full_dual_metric_norm.is_finite());
+        assert!(diagnostic.correction_dual_metric_norm.is_finite());
+        assert!(diagnostic.max_adjoint_solve_relative_residual < 1e-10);
+        for i in 0..diagnostic.parameters.len() {
+            assert!(
+                (diagnostic.full_gradient_covector[i]
+                    - diagnostic.stop_gradient_covector[i]
+                    - diagnostic.correction_covector[i])
+                    .abs()
+                    < 1e-10
+            );
+        }
     }
 
     #[test]

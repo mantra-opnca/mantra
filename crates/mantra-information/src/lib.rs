@@ -5,13 +5,17 @@
 mod population_conditional_nll_closure;
 pub use population_conditional_nll_closure::{
     population_conditional_nll_implicit_function_theorem_closure,
+    population_laplace_nll_implicit_adjoint_gradient,
     population_laplace_nll_implicit_function_theorem_closure,
     subject_implicit_eta_theta_sensitivity, subject_implicit_function_theorem_closure,
     subject_implicit_function_theorem_closure_with_precomputed,
+    subject_laplace_implicit_adjoint_gradient,
+    subject_laplace_implicit_adjoint_gradient_with_precomputed,
     subject_laplace_implicit_function_theorem_closure,
     subject_laplace_implicit_function_theorem_closure_with_precomputed,
     OmegaPrecomputedDerivatives, PopulationGradientDecomposition, PopulationGradientKind,
-    PopulationGradientVector, SubjectGradientContribution, SubjectImplicitFunctionTheoremClosure,
+    PopulationGradientVector, PopulationLaplaceAdjointGradient, SubjectGradientContribution,
+    SubjectImplicitFunctionTheoremClosure, SubjectLaplaceAdjointGradient,
     SubjectLaplaceImplicitFunctionTheoremClosure,
 };
 
@@ -34,7 +38,9 @@ use mantra_engine::{
     evaluate_subject, simulate_subject_with_sensitivities, solve_cholesky, PredictionRecordState,
 };
 use mantra_manifolds::SpdPoint;
-use mantra_model::{cholesky, ExecutableModelPlan, ResidualError, RuntimePolicy};
+use mantra_model::{
+    cholesky, ExecutableModelPlan, LaplaceGradientBackend, ResidualError, RuntimePolicy,
+};
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use rayon::prelude::*;
 use schemars::JsonSchema;
@@ -580,8 +586,17 @@ fn subject_laplace_score(
     _step: f64,
 ) -> Result<Vec<f64>> {
     let p = fixed_log_coordinates(model).len();
-    let closure = subject_laplace_implicit_function_theorem_closure(model, subject, policy)?;
-    Ok(closure.gradient[..p].to_vec())
+    match policy.laplace_gradient_backend {
+        LaplaceGradientBackend::FullImplicitClosure => {
+            let closure =
+                subject_laplace_implicit_function_theorem_closure(model, subject, policy)?;
+            Ok(closure.gradient[..p].to_vec())
+        }
+        LaplaceGradientBackend::ImplicitAdjoint => {
+            let gradient = subject_laplace_implicit_adjoint_gradient(model, subject, policy)?;
+            Ok(gradient.gradient[..p].to_vec())
+        }
+    }
 }
 
 /// The outer-product-of-gradients (sandwich/OPG) estimator: the sum, over subjects, of the
@@ -2423,6 +2438,42 @@ mod tests {
         }
     }
 
+    #[test]
+    fn implicit_adjoint_matches_full_ift_and_exposes_exact_stop_decomposition() {
+        let model = iv_model_combined_residual();
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        let subject = &population.subjects[0];
+        let full =
+            subject_laplace_implicit_function_theorem_closure(&model, subject, &policy).unwrap();
+        let adjoint = subject_laplace_implicit_adjoint_gradient(&model, subject, &policy).unwrap();
+        assert!(adjoint.adjoint_solve_relative_residual < 1e-10);
+        for i in 0..full.gradient.len() {
+            assert!(
+                (full.gradient[i] - adjoint.gradient[i]).abs()
+                    < 1e-9 * full.gradient[i].abs().max(1.0),
+                "coordinate {i}: full={}, adjoint={}",
+                full.gradient[i],
+                adjoint.gradient[i]
+            );
+            assert!(
+                (adjoint.gradient[i]
+                    - adjoint.stop_gradient[i]
+                    - adjoint.ebe_sensitivity_correction[i])
+                    .abs()
+                    < 1e-12
+            );
+        }
+
+        let population_adjoint =
+            population_laplace_nll_implicit_adjoint_gradient(&model, &population, &policy).unwrap();
+        assert_eq!(population_adjoint.subjects.len(), 1);
+        assert_eq!(
+            population_adjoint.gradient.gradient.kind,
+            PopulationGradientKind::PopulationLaplaceNllGradientViaImplicitAdjoint
+        );
+    }
+
     /// `subject_implicit_function_theorem_closure` (second-order joint closure, issue #30
     /// milestone 2) and `subject_laplace_implicit_function_theorem_closure` (third-/fourth-order
     /// closure, milestone 3) both now succeed end to end for a `GenericOde`-backed model — the
@@ -2468,6 +2519,15 @@ mod tests {
             .iter()
             .flatten()
             .all(|v| v.is_finite()));
+
+        let adjoint = subject_laplace_implicit_adjoint_gradient(&model, subject, &policy).unwrap();
+        assert!(adjoint.adjoint_solve_relative_residual < 1e-8);
+        for (full, via_adjoint) in laplace_closure.gradient.iter().zip(&adjoint.gradient) {
+            assert!(
+                (full - via_adjoint).abs() < 1e-8 * full.abs().max(1.0),
+                "full={full}, adjoint={via_adjoint}"
+            );
+        }
     }
 
     #[test]

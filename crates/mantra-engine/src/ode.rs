@@ -1132,7 +1132,7 @@ struct SymmetricIndex {
 }
 
 impl SymmetricIndex {
-    fn build(dimension: usize) -> Self {
+    fn build(dimension: usize, max_order: u8) -> Self {
         let order2: Vec<[usize; 2]> = canonical_tuples(dimension, 2)
             .into_iter()
             .map(|v| [v[0], v[1]])
@@ -1141,10 +1141,14 @@ impl SymmetricIndex {
             .into_iter()
             .map(|v| [v[0], v[1], v[2]])
             .collect();
-        let order4: Vec<[usize; 4]> = canonical_tuples(dimension, 4)
-            .into_iter()
-            .map(|v| [v[0], v[1], v[2], v[3]])
-            .collect();
+        let order4: Vec<[usize; 4]> = if max_order >= 4 {
+            canonical_tuples(dimension, 4)
+                .into_iter()
+                .map(|v| [v[0], v[1], v[2], v[3]])
+                .collect()
+        } else {
+            Vec::new()
+        };
 
         let mut order2_of = vec![vec![0usize; dimension]; dimension];
         for (slot, idx) in order2.iter().enumerate() {
@@ -1227,27 +1231,32 @@ impl SymmetricIndex {
             })
             .collect();
         let base4 = base3 + self.order3.len();
-        let d4: Vec<Vec<Vec<Vec<f64>>>> = (0..dim)
-            .map(|i| {
-                (0..dim)
-                    .map(|j| {
-                        (0..dim)
-                            .map(|k| {
-                                (0..dim)
-                                    .map(|l| chunk[base4 + self.order4_of[i][j][k][l]])
-                                    .collect()
-                            })
-                            .collect()
-                    })
-                    .collect()
-            })
-            .collect();
+        let d4: Vec<Vec<Vec<Vec<f64>>>> = if self.order4.is_empty() {
+            Vec::new()
+        } else {
+            (0..dim)
+                .map(|i| {
+                    (0..dim)
+                        .map(|j| {
+                            (0..dim)
+                                .map(|k| {
+                                    (0..dim)
+                                        .map(|l| chunk[base4 + self.order4_of[i][j][k][l]])
+                                        .collect()
+                                })
+                                .collect()
+                        })
+                        .collect()
+                })
+                .collect()
+        };
         HigherOrderDual {
             value,
             d1,
             d2,
             d3,
             d4,
+            max_order: if self.order4.is_empty() { 3 } else { 4 },
         }
     }
 }
@@ -1292,7 +1301,8 @@ fn solve_ode_segment_higher_order(
 
     let n = ode.compartments.len();
     let dimension = fixed.values().next().map_or(0, |value| value.d1.len());
-    let index = Rc::new(SymmetricIndex::build(dimension));
+    let max_order = fixed.values().next().map_or(4, |value| value.max_order);
+    let index = Rc::new(SymmetricIndex::build(dimension, max_order));
     let chunk_len = index.chunk_len();
     let augmented_len = augmented_higher_order_len(n, &index);
 
@@ -1443,9 +1453,10 @@ fn solve_ode_segment_higher_order(
 /// the log-positive chart's exact derivative at *every* order (`d^n(exp(theta))/d(theta)^n =
 /// parameter` for all `n`, the same fixed-point identity `seed_joint_second_order` uses at orders
 /// 1-2, extended without new derivation); eta carries an identity first derivative and zero beyond.
-pub(crate) fn seed_joint_higher_order(
+pub(crate) fn seed_joint_higher_order_through(
     model: &ExecutableModelPlan,
     eta: &[f64],
+    max_order: u8,
 ) -> (
     BTreeMap<SemanticId, HigherOrderDual>,
     BTreeMap<SemanticId, HigherOrderDual>,
@@ -1457,7 +1468,8 @@ pub(crate) fn seed_joint_higher_order(
         .parameters
         .iter()
         .map(|parameter| {
-            let mut dual = HigherOrderDual::constant(parameter.value, dimension);
+            let mut dual =
+                HigherOrderDual::constant_through_order(parameter.value, dimension, max_order);
             if let Some(index) = model
                 .fixed_parameter_ids
                 .iter()
@@ -1467,7 +1479,9 @@ pub(crate) fn seed_joint_higher_order(
                 dual.d1[index] = d1;
                 dual.d2[index][index] = d2;
                 dual.d3[index][index][index] = d3;
-                dual.d4[index][index][index][index] = d4;
+                if max_order >= 4 {
+                    dual.d4[index][index][index][index] = d4;
+                }
             }
             (parameter.id.clone(), dual)
         })
@@ -1478,7 +1492,8 @@ pub(crate) fn seed_joint_higher_order(
         .cloned()
         .enumerate()
         .map(|(index, id)| {
-            let mut dual = HigherOrderDual::constant(eta[index], dimension);
+            let mut dual =
+                HigherOrderDual::constant_through_order(eta[index], dimension, max_order);
             dual.d1[p + index] = 1.0;
             (id, dual)
         })
@@ -1517,7 +1532,14 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
 
     let plan = Rc::new(model.clone());
     let mut state = OdeStateHigherOrder {
-        compartments: vec![HigherOrderDual::constant(0.0, dimension); n],
+        compartments: vec![
+            HigherOrderDual::constant_through_order(
+                0.0,
+                dimension,
+                fixed.values().next().map_or(4, |value| value.max_order),
+            );
+            n
+        ],
         infusion_rate: 0.0,
         time: 0.0,
     };
