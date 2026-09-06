@@ -1,0 +1,110 @@
+{
+  "converged": false,
+  "final_objective": 1156.1022642353325,
+  "max_iterations": 2,
+  "optimizer": "natural-gradient",
+  "target": "large_scale_closure_phase",
+  "threads": 1,
+  "top_self_time_frames": [
+    {
+      "function": "alloc::alloc::dealloc_nonnull",
+      "samples": 234279
+    },
+    {
+      "function": "alloc::alloc::alloc",
+      "samples": 197389
+    },
+    {
+      "function": "mantra_model::higher_order_dual::leibniz_sum",
+      "samples": 43681
+    },
+    {
+      "function": "<alloc::raw_vec::RawVecInner>::try_allocate_in",
+      "samples": 18578
+    },
+    {
+      "function": "mantra_model::higher_order_dual::composed_derivative",
+      "samples": 6588
+    },
+    {
+      "function": "<mantra_model::higher_order_dual::HigherOrderDual as mantra_model::DualNumber>::multiply",
+      "samples": 2900
+    },
+    {
+      "function": "alloc::vec::from_elem::<alloc::vec::Vec<f64>>",
+      "samples": 2744
+    },
+    {
+      "function": "core::ptr::copy_nonoverlapping::<f64>",
+      "samples": 2694
+    },
+    {
+      "function": "_open$NOCANCEL",
+      "samples": 1508
+    },
+    {
+      "function": "mantra_engine::propagate::<mantra_model::ForwardValue>",
+      "samples": 1491
+    },
+    {
+      "function": "alloc::alloc::alloc_zeroed",
+      "samples": 1469
+    },
+    {
+      "function": "mantra_model::higher_order_dual::compose_scalar",
+      "samples": 1199
+    },
+    {
+      "function": "core::ptr::drop_glue::<mantra_model::higher_order_dual::HigherOrderDual>",
+      "samples": 1042
+    },
+    {
+      "function": "<mantra_model::higher_order_dual::HigherOrderDual>::reciprocal",
+      "samples": 957
+    },
+    {
+      "function": "mantra_engine::simulate_subject_forward::<mantra_model::ForwardValue>",
+      "samples": 669
+    },
+    {
+      "function": "<f64>::exp",
+      "samples": 485
+    },
+    {
+      "function": "mantra_engine::propagate::<mantra_model::SecondOrderDual>",
+      "samples": 362
+    },
+    {
+      "function": "<mantra_types::SubjectId as core::clone::Clone>::clone",
+      "samples": 230
+    },
+    {
+      "function": "<alloc::raw_vec::RawVecInner>::finish_grow",
+      "samples": 137
+    },
+    {
+      "function": "<alloc::vec::Vec<alloc::vec::Vec<f64>> as alloc::vec::spec_from_iter::SpecFromIter<alloc::vec::Vec<f64>, core::iter::adapters::map::Map<core::slice::iter::Iter<alloc::vec::Vec<f64>>, <mantra_model::SecondOrderDual as mantra_model::DualNumber>::scale::{closure#1}>>>::from_iter",
+      "samples": 135
+    },
+    {
+      "function": "<alloc::vec::Vec<alloc::vec::Vec<f64>> as <[_]>::to_vec_in::ConvertVec>::to_vec::<alloc::alloc::Global>",
+      "samples": 130
+    },
+    {
+      "function": "<alloc::vec::Vec<f64> as alloc::vec::spec_from_iter::SpecFromIter<f64, core::iter::adapters::map::Map<core::ops::range::Range<usize>, <mantra_model::SecondOrderDual as mantra_model::DualNumber>::multiply::{closure#0}>>>::from_iter",
+      "samples": 119
+    },
+    {
+      "function": "<mantra_model::higher_order_dual::HigherOrderDual>::dimension_zeros",
+      "samples": 90
+    },
+    {
+      "function": "<alloc::vec::Vec<f64> as alloc::vec::spec_from_iter::SpecFromIter<f64, core::iter::adapters::map::Map<core::ops::range::Range<usize>, <mantra_model::SecondOrderDual as mantra_model::DualNumber>::divide::{closure#0}>>>::from_iter",
+      "samples": 81
+    },
+    {
+      "function": "core::ptr::drop_glue::<mantra_information::RecordInformationContribution>",
+      "samples": 65
+    }
+  ]
+}

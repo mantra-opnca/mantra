@@ -1,0 +1,770 @@
+{
+  "dimension": {
+    "d_total": 13,
+    "dim_omega": 6,
+    "p_fixed": 5,
+    "q_random": 3,
+    "r_residual": 2
+  },
+  "max_iterations": 4,
+  "optimizers": [
+    {
+      "converged": false,
+      "error": null,
+      "final_objective": -6.339597024081982,
+      "optimizer": "natural-gradient",
+      "top_self_time_frames": [
+        {
+          "function": "alloc::alloc::dealloc_nonnull",
+          "samples": 34546
+        },
+        {
+          "function": "alloc::alloc::alloc",
+          "samples": 29315
+        },
+        {
+          "function": "mantra_model::higher_order_dual::leibniz_sum",
+          "samples": 7187
+        },
+        {
+          "function": "<alloc::raw_vec::RawVecInner>::try_allocate_in",
+          "samples": 2749
+        },
+        {
+          "function": "<mantra_model::higher_order_dual::HigherOrderDual as mantra_model::DualNumber>::multiply",
+          "samples": 454
+        },
+        {
+          "function": "mantra_model::higher_order_dual::composed_derivative",
+          "samples": 382
+        },
+        {
+          "function": "_open$NOCANCEL",
+          "samples": 259
+        },
+        {
+          "function": "core::ptr::copy_nonoverlapping::<f64>",
+          "samples": 142
+        },
+        {
+          "function": "<mantra_model::higher_order_dual::HigherOrderDual>::reciprocal",
+          "samples": 80
+        },
+        {
+          "function": "core::ptr::drop_glue::<mantra_model::higher_order_dual::HigherOrderDual>",
+          "samples": 69
+        },
+        {
+          "function": "core::ptr::drop_glue::<alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<f64>>>>>",
+          "samples": 61
+        },
+        {
+          "function": "mantra_model::higher_order_dual::compose_scalar",
+          "samples": 50
+        },
+        {
+          "function": "alloc::vec::from_elem::<alloc::vec::Vec<f64>>",
+          "samples": 26
+        },
+        {
+          "function": "alloc::alloc::alloc_zeroed",
+          "samples": 18
+        },
+        {
+          "function": "<alloc::raw_vec::RawVecInner>::finish_grow",
+          "samples": 13
+        },
+        {
+          "function": "__pthread_atfork_parent_handlers",
+          "samples": 13
+        },
+        {
+          "function": "<mantra_model::higher_order_dual::HigherOrderDual>::dimension_zeros",
+          "samples": 11
+        },
+        {
+          "function": "<alloc::vec::Vec<alloc::vec::Vec<f64>> as <[_]>::to_vec_in::ConvertVec>::to_vec::<alloc::alloc::Global>",
+          "samples": 9
+        },
+        {
+          "function": "_mach_ports_lookup_legacy",
+          "samples": 8
+        },
+        {
+          "function": "mantra_engine::mammillary::propagate::<mantra_model::ForwardValue>",
+          "samples": 7
+        },
+        {
+          "function": "mantra_engine::mammillary::propagate::<mantra_model::higher_order_dual::HigherOrderDual>",
+          "samples": 4
+        },
+        {
+          "function": "mantra_engine::mammillary::segment_convolution::<mantra_model::ForwardValue>",
+          "samples": 4
+        },
+        {
+          "function": "mantra_engine::mammillary::mat_mul::<mantra_model::ForwardValue>::{closure#0}::{closure#0}",
+          "samples": 4
+        },
+        {
+          "function": "<alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<f64>>>>::extend_with",
+          "samples": 4
+        },
+        {
+          "function": "<f64>::exp",
+          "samples": 3
+        }
+      ]
+    },
+    {
+      "converged": true,
+      "error": null,
+      "final_objective": -4.602314395565876,
+      "optimizer": "fisher",
+      "top_self_time_frames": [
+        {
+          "function": "alloc::alloc::dealloc_nonnull",
+          "samples": 29570
+        },
+        {
+          "function": "alloc::alloc::alloc",
+          "samples": 25908
+        },
+        {
+          "function": "mantra_model::higher_order_dual::leibniz_sum",
+          "samples": 5889
+        },
+        {
+          "function": "<alloc::raw_vec::RawVecInner>::try_allocate_in",
+          "samples": 2002
+        },
+        {
+          "function": "<mantra_model::higher_order_dual::HigherOrderDual as mantra_model::DualNumber>::multiply",
+          "samples": 403
+        },
+        {
+          "function": "mantra_model::higher_order_dual::composed_derivative",
+          "samples": 308
+        },
+        {
+          "function": "_open$NOCANCEL",
+          "samples": 280
+        },
+        {
+          "function": "mantra_engine::mammillary::propagate::<mantra_model::ForwardValue>",
+          "samples": 185
+        },
+        {
+          "function": "mantra_engine::mammillary::mat_mul::<mantra_model::ForwardValue>::{closure#0}::{closure#0}",
+          "samples": 152
+        },
+        {
+          "function": "core::ptr::copy_nonoverlapping::<f64>",
+          "samples": 141
+        },
+        {
+          "function": "alloc::alloc::alloc_zeroed",
+          "samples": 93
+        },
+        {
+          "function": "<mantra_model::higher_order_dual::HigherOrderDual>::reciprocal",
+          "samples": 68
+        },
+        {
+          "function": "mantra_model::higher_order_dual::compose_scalar",
+          "samples": 62
+        },
+        {
+          "function": "mantra_engine::mammillary::segment_convolution::<mantra_model::ForwardValue>",
+          "samples": 53
+        },
+        {
+          "function": "core::ptr::drop_glue::<alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<f64>>>>>",
+          "samples": 48
+        },
+        {
+          "function": "core::ptr::drop_glue::<mantra_model::higher_order_dual::HigherOrderDual>",
+          "samples": 42
+        },
+        {
+          "function": "<f64>::exp",
+          "samples": 36
+        },
+        {
+          "function": "<u8 as core::slice::cmp::SliceOrd>::compare",
+          "samples": 30
+        },
+        {
+          "function": "<alloc::raw_vec::RawVecInner>::finish_grow",
+          "samples": 28
+        },
+        {
+          "function": "mantra_engine::mammillary::faddeev_leverrier_coefficients::<mantra_model::ForwardValue>",
+          "samples": 28
+        },
+        {
+          "function": "mantra_engine::mammillary::projectors::<mantra_model::ForwardValue>::{closure#0}::{closure#0}::{closure#0}",
+          "samples": 27
+        },
+        {
+          "function": "<core::iter::adapters::map::Map<core::ops::range::Range<usize>, mantra_engine::mammillary::mat_mul<mantra_model::ForwardValue>::{closure#0}::{closure#0}> as core::iter::traits::iterator::Iterator>::for_each::<<alloc::vec::Vec<mantra_model::ForwardValue>>::extend_trusted<core::iter::adapters::map::Map<core::ops::range::Range<usize>, mantra_engine::mammillary::mat_mul<mantra_model::ForwardValue>::{closure#0}::{closure#0}>>::{closure#0}>",
+          "samples": 24
+        },
+        {
+          "function": "__pthread_atfork_parent_handlers",
+          "samples": 24
+        },
+        {
+          "function": "<alloc::vec::Vec<mantra_model::ForwardValue> as core::iter::traits::collect::FromIterator<mantra_model::ForwardValue>>::from_iter::<core::iter::adapters::map::Map<core::ops::range::Range<usize>, mantra_engine::mammillary::mat_mul<mantra_model::ForwardValue>::{closure#0}::{closure#0}>>",
+          "samples": 23
+        },
+        {
+          "function": "mantra_engine::mammillary::projectors::<mantra_model::ForwardValue>::{closure#0}",
+          "samples": 21
+        }
+      ]
+    },
+    {
+      "converged": false,
+      "error": null,
+      "final_objective": -2.7812602867495815,
+      "optimizer": "bfgs",
+      "top_self_time_frames": [
+        {
+          "function": "alloc::alloc::dealloc_nonnull",
+          "samples": 38896
+        },
+        {
+          "function": "alloc::alloc::alloc",
+          "samples": 33385
+        },
+        {
+          "function": "mantra_model::higher_order_dual::leibniz_sum",
+          "samples": 8015
+        },
+        {
+          "function": "<alloc::raw_vec::RawVecInner>::try_allocate_in",
+          "samples": 2959
+        },
+        {
+          "function": "<mantra_model::higher_order_dual::HigherOrderDual as mantra_model::DualNumber>::multiply",
+          "samples": 495
+        },
+        {
+          "function": "mantra_model::higher_order_dual::composed_derivative",
+          "samples": 436
+        },
+        {
+          "function": "core::ptr::copy_nonoverlapping::<f64>",
+          "samples": 309
+        },
+        {
+          "function": "_open$NOCANCEL",
+          "samples": 308
+        },
+        {
+          "function": "alloc::vec::from_elem::<alloc::vec::Vec<f64>>",
+          "samples": 272
+        },
+        {
+          "function": "alloc::alloc::alloc_zeroed",
+          "samples": 176
+        },
+        {
+          "function": "core::ptr::drop_glue::<mantra_model::higher_order_dual::HigherOrderDual>",
+          "samples": 95
+        },
+        {
+          "function": "core::ptr::drop_glue::<alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<f64>>>>>",
+          "samples": 87
+        },
+        {
+          "function": "<mantra_model::higher_order_dual::HigherOrderDual>::reciprocal",
+          "samples": 79
+        },
+        {
+          "function": "mantra_model::higher_order_dual::compose_scalar",
+          "samples": 60
+        },
+        {
+          "function": "mantra_engine::mammillary::propagate::<mantra_model::ForwardValue>",
+          "samples": 49
+        },
+        {
+          "function": "mantra_engine::mammillary::mat_mul::<mantra_model::ForwardValue>::{closure#0}::{closure#0}",
+          "samples": 43
+        },
+        {
+          "function": "__pthread_atfork_parent_handlers",
+          "samples": 25
+        },
+        {
+          "function": "<alloc::vec::Vec<alloc::vec::Vec<f64>> as <[_]>::to_vec_in::ConvertVec>::to_vec::<alloc::alloc::Global>",
+          "samples": 21
+        },
+        {
+          "function": "<alloc::raw_vec::RawVecInner>::finish_grow",
+          "samples": 16
+        },
+        {
+          "function": "<alloc::vec::Vec<f64> as alloc::vec::spec_from_iter::SpecFromIter<f64, core::iter::adapters::map::Map<core::ops::range::Range<usize>, <mantra_model::SecondOrderDual as mantra_model::DualNumber>::multiply::{closure#0}>>>::from_iter",
+          "samples": 14
+        },
+        {
+          "function": "<f64>::exp",
+          "samples": 14
+        },
+        {
+          "function": "mantra_engine::mammillary::faddeev_leverrier_coefficients::<mantra_model::ForwardValue>",
+          "samples": 14
+        },
+        {
+          "function": "mantra_engine::mammillary::segment_convolution::<mantra_model::ForwardValue>",
+          "samples": 14
+        },
+        {
+          "function": "mantra_engine::mammillary::mat_mul::<mantra_model::SecondOrderDual>::{closure#0}::{closure#0}",
+          "samples": 13
+        },
+        {
+          "function": "<u8 as core::slice::cmp::SliceOrd>::compare",
+          "samples": 11
+        }
+      ]
+    },
+    {
+      "converged": false,
+      "error": null,
+      "final_objective": -7.304259902098979,
+      "optimizer": "lbfgs",
+      "top_self_time_frames": [
+        {
+          "function": "alloc::alloc::dealloc_nonnull",
+          "samples": 33453
+        },
+        {
+          "function": "alloc::alloc::alloc",
+          "samples": 28833
+        },
+        {
+          "function": "mantra_model::higher_order_dual::leibniz_sum",
+          "samples": 6574
+        },
+        {
+          "function": "<alloc::raw_vec::RawVecInner>::try_allocate_in",
+          "samples": 2344
+        },
+        {
+          "function": "<mantra_model::higher_order_dual::HigherOrderDual as mantra_model::DualNumber>::multiply",
+          "samples": 436
+        },
+        {
+          "function": "mantra_model::higher_order_dual::composed_derivative",
+          "samples": 336
+        },
+        {
+          "function": "_open$NOCANCEL",
+          "samples": 330
+        },
+        {
+          "function": "core::ptr::copy_nonoverlapping::<f64>",
+          "samples": 209
+        },
+        {
+          "function": "alloc::vec::from_elem::<alloc::vec::Vec<f64>>",
+          "samples": 133
+        },
+        {
+          "function": "alloc::alloc::alloc_zeroed",
+          "samples": 97
+        },
+        {
+          "function": "<mantra_model::higher_order_dual::HigherOrderDual>::reciprocal",
+          "samples": 82
+        },
+        {
+          "function": "core::ptr::drop_glue::<alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<f64>>>>>",
+          "samples": 77
+        },
+        {
+          "function": "mantra_model::higher_order_dual::compose_scalar",
+          "samples": 60
+        },
+        {
+          "function": "core::ptr::drop_glue::<mantra_model::higher_order_dual::HigherOrderDual>",
+          "samples": 58
+        },
+        {
+          "function": "mantra_engine::mammillary::propagate::<mantra_model::ForwardValue>",
+          "samples": 40
+        },
+        {
+          "function": "mantra_engine::mammillary::mat_mul::<mantra_model::ForwardValue>::{closure#0}::{closure#0}",
+          "samples": 27
+        },
+        {
+          "function": "<alloc::raw_vec::RawVecInner>::finish_grow",
+          "samples": 25
+        },
+        {
+          "function": "__pthread_atfork_parent_handlers",
+          "samples": 16
+        },
+        {
+          "function": "<f64>::exp",
+          "samples": 15
+        },
+        {
+          "function": "<alloc::vec::Vec<alloc::vec::Vec<f64>> as <[_]>::to_vec_in::ConvertVec>::to_vec::<alloc::alloc::Global>",
+          "samples": 12
+        },
+        {
+          "function": "_mach_ports_lookup_legacy",
+          "samples": 12
+        },
+        {
+          "function": "<mantra_model::higher_order_dual::HigherOrderDual>::dimension_zeros",
+          "samples": 8
+        },
+        {
+          "function": "mantra_engine::mammillary::segment_convolution::<mantra_model::ForwardValue>",
+          "samples": 8
+        },
+        {
+          "function": "mantra_engine::one_minus_exp_neg_over::<mantra_model::ForwardValue>",
+          "samples": 7
+        },
+        {
+          "function": "mantra_engine::mammillary::projectors::<mantra_model::ForwardValue>::{closure#0}",
+          "samples": 7
+        }
+      ]
+    },
+    {
+      "converged": false,
+      "error": null,
+      "final_objective": -2.5631420455976093,
+      "optimizer": "rbfgs",
+      "top_self_time_frames": [
+        {
+          "function": "alloc::alloc::dealloc_nonnull",
+          "samples": 31058
+        },
+        {
+          "function": "alloc::alloc::alloc",
+          "samples": 25912
+        },
+        {
+          "function": "mantra_model::higher_order_dual::leibniz_sum",
+          "samples": 6029
+        },
+        {
+          "function": "<alloc::raw_vec::RawVecInner>::try_allocate_in",
+          "samples": 2496
+        },
+        {
+          "function": "alloc::vec::from_elem::<alloc::vec::Vec<f64>>",
+          "samples": 464
+        },
+        {
+          "function": "core::ptr::copy_nonoverlapping::<f64>",
+          "samples": 396
+        },
+        {
+          "function": "<mantra_model::higher_order_dual::HigherOrderDual as mantra_model::DualNumber>::multiply",
+          "samples": 393
+        },
+        {
+          "function": "mantra_model::higher_order_dual::composed_derivative",
+          "samples": 302
+        },
+        {
+          "function": "_open$NOCANCEL",
+          "samples": 234
+        },
+        {
+          "function": "alloc::alloc::alloc_zeroed",
+          "samples": 227
+        },
+        {
+          "function": "mantra_engine::mammillary::propagate::<mantra_model::ForwardValue>",
+          "samples": 113
+        },
+        {
+          "function": "mantra_engine::mammillary::mat_mul::<mantra_model::ForwardValue>::{closure#0}::{closure#0}",
+          "samples": 95
+        },
+        {
+          "function": "core::ptr::drop_glue::<mantra_model::higher_order_dual::HigherOrderDual>",
+          "samples": 76
+        },
+        {
+          "function": "core::ptr::drop_glue::<alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<f64>>>>>",
+          "samples": 75
+        },
+        {
+          "function": "<mantra_model::higher_order_dual::HigherOrderDual>::reciprocal",
+          "samples": 72
+        },
+        {
+          "function": "mantra_model::higher_order_dual::compose_scalar",
+          "samples": 66
+        },
+        {
+          "function": "mantra_engine::mammillary::segment_convolution::<mantra_model::ForwardValue>",
+          "samples": 44
+        },
+        {
+          "function": "<alloc::vec::Vec<f64> as alloc::vec::spec_from_iter::SpecFromIter<f64, core::iter::adapters::map::Map<core::ops::range::Range<usize>, <mantra_model::SecondOrderDual as mantra_model::DualNumber>::multiply::{closure#0}>>>::from_iter",
+          "samples": 44
+        },
+        {
+          "function": "<f64>::exp",
+          "samples": 39
+        },
+        {
+          "function": "<alloc::raw_vec::RawVecInner>::finish_grow",
+          "samples": 28
+        },
+        {
+          "function": "__pthread_atfork_parent_handlers",
+          "samples": 28
+        },
+        {
+          "function": "mantra_engine::mammillary::propagate::<mantra_model::SecondOrderDual>",
+          "samples": 26
+        },
+        {
+          "function": "<mantra_model::SecondOrderDual as core::clone::Clone>::clone",
+          "samples": 24
+        },
+        {
+          "function": "mantra_engine::mammillary::faddeev_leverrier_coefficients::<mantra_model::ForwardValue>",
+          "samples": 19
+        },
+        {
+          "function": "mantra_engine::mammillary::mat_mul::<mantra_model::SecondOrderDual>::{closure#0}::{closure#0}",
+          "samples": 18
+        }
+      ]
+    },
+    {
+      "converged": false,
+      "error": null,
+      "final_objective": -7.822168001265343,
+      "optimizer": "rtr",
+      "top_self_time_frames": [
+        {
+          "function": "alloc::alloc::dealloc_nonnull",
+          "samples": 45236
+        },
+        {
+          "function": "alloc::alloc::alloc",
+          "samples": 38429
+        },
+        {
+          "function": "mantra_model::higher_order_dual::leibniz_sum",
+          "samples": 10667
+        },
+        {
+          "function": "<alloc::raw_vec::RawVecInner>::try_allocate_in",
+          "samples": 4983
+        },
+        {
+          "function": "<mantra_model::higher_order_dual::HigherOrderDual as mantra_model::DualNumber>::multiply",
+          "samples": 679
+        },
+        {
+          "function": "mantra_model::higher_order_dual::composed_derivative",
+          "samples": 535
+        },
+        {
+          "function": "_open$NOCANCEL",
+          "samples": 276
+        },
+        {
+          "function": "core::ptr::copy_nonoverlapping::<f64>",
+          "samples": 212
+        },
+        {
+          "function": "<mantra_model::higher_order_dual::HigherOrderDual>::reciprocal",
+          "samples": 117
+        },
+        {
+          "function": "core::ptr::drop_glue::<alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<f64>>>>>",
+          "samples": 100
+        },
+        {
+          "function": "mantra_model::higher_order_dual::compose_scalar",
+          "samples": 98
+        },
+        {
+          "function": "core::ptr::drop_glue::<mantra_model::higher_order_dual::HigherOrderDual>",
+          "samples": 92
+        },
+        {
+          "function": "alloc::vec::from_elem::<alloc::vec::Vec<f64>>",
+          "samples": 24
+        },
+        {
+          "function": "__pthread_atfork_parent_handlers",
+          "samples": 16
+        },
+        {
+          "function": "alloc::alloc::alloc_zeroed",
+          "samples": 13
+        },
+        {
+          "function": "<alloc::vec::Vec<alloc::vec::Vec<f64>> as <[_]>::to_vec_in::ConvertVec>::to_vec::<alloc::alloc::Global>",
+          "samples": 13
+        },
+        {
+          "function": "_mach_ports_lookup_legacy",
+          "samples": 11
+        },
+        {
+          "function": "<mantra_model::higher_order_dual::HigherOrderDual>::dimension_zeros",
+          "samples": 10
+        },
+        {
+          "function": "<alloc::raw_vec::RawVecInner>::finish_grow",
+          "samples": 7
+        },
+        {
+          "function": "mantra_engine::mammillary::propagate::<mantra_model::ForwardValue>",
+          "samples": 7
+        },
+        {
+          "function": "<alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<f64>>>>::extend_with",
+          "samples": 6
+        },
+        {
+          "function": "mantra_engine::mammillary::mat_mul::<mantra_model::ForwardValue>::{closure#0}::{closure#0}",
+          "samples": 6
+        },
+        {
+          "function": "__kernelrpc_mach_vm_allocate_trap",
+          "samples": 4
+        },
+        {
+          "function": "<alloc::vec::Vec<f64> as alloc::vec::spec_from_iter::SpecFromIter<f64, core::iter::adapters::map::Map<core::ops::range::Range<usize>, <mantra_model::SecondOrderDual as mantra_model::DualNumber>::multiply::{closure#0}>>>::from_iter",
+          "samples": 4
+        },
+        {
+          "function": "_mach_ports_register_legacy",
+          "samples": 4
+        }
+      ]
+    },
+    {
+      "converged": false,
+      "error": null,
+      "final_objective": -7.2417201388106225,
+      "optimizer": "euclidean",
+      "top_self_time_frames": [
+        {
+          "function": "alloc::alloc::dealloc_nonnull",
+          "samples": 48576
+        },
+        {
+          "function": "alloc::alloc::alloc",
+          "samples": 40861
+        },
+        {
+          "function": "mantra_model::higher_order_dual::leibniz_sum",
+          "samples": 11558
+        },
+        {
+          "function": "<alloc::raw_vec::RawVecInner>::try_allocate_in",
+          "samples": 5168
+        },
+        {
+          "function": "<mantra_model::higher_order_dual::HigherOrderDual as mantra_model::DualNumber>::multiply",
+          "samples": 760
+        },
+        {
+          "function": "mantra_model::higher_order_dual::composed_derivative",
+          "samples": 572
+        },
+        {
+          "function": "core::ptr::copy_nonoverlapping::<f64>",
+          "samples": 286
+        },
+        {
+          "function": "_open$NOCANCEL",
+          "samples": 235
+        },
+        {
+          "function": "<mantra_model::higher_order_dual::HigherOrderDual>::reciprocal",
+          "samples": 144
+        },
+        {
+          "function": "alloc::vec::from_elem::<alloc::vec::Vec<f64>>",
+          "samples": 135
+        },
+        {
+          "function": "core::ptr::drop_glue::<alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<f64>>>>>",
+          "samples": 119
+        },
+        {
+          "function": "mantra_model::higher_order_dual::compose_scalar",
+          "samples": 114
+        },
+        {
+          "function": "core::ptr::drop_glue::<mantra_model::higher_order_dual::HigherOrderDual>",
+          "samples": 113
+        },
+        {
+          "function": "alloc::alloc::alloc_zeroed",
+          "samples": 69
+        },
+        {
+          "function": "mantra_engine::mammillary::propagate::<mantra_model::ForwardValue>",
+          "samples": 28
+        },
+        {
+          "function": "<mantra_model::higher_order_dual::HigherOrderDual>::dimension_zeros",
+          "samples": 24
+        },
+        {
+          "function": "mantra_engine::mammillary::mat_mul::<mantra_model::ForwardValue>::{closure#0}::{closure#0}",
+          "samples": 22
+        },
+        {
+          "function": "<alloc::vec::Vec<alloc::vec::Vec<f64>> as <[_]>::to_vec_in::ConvertVec>::to_vec::<alloc::alloc::Global>",
+          "samples": 18
+        },
+        {
+          "function": "__pthread_atfork_parent_handlers",
+          "samples": 14
+        },
+        {
+          "function": "_mach_ports_lookup_legacy",
+          "samples": 13
+        },
+        {
+          "function": "<alloc::vec::Vec<f64> as alloc::vec::spec_from_iter::SpecFromIter<f64, core::iter::adapters::map::Map<core::ops::range::Range<usize>, <mantra_model::SecondOrderDual as mantra_model::DualNumber>::multiply::{closure#0}>>>::from_iter",
+          "samples": 12
+        },
+        {
+          "function": "<alloc::raw_vec::RawVecInner>::finish_grow",
+          "samples": 10
+        },
+        {
+          "function": "mantra_engine::mammillary::mat_mul::<mantra_model::SecondOrderDual>::{closure#0}::{closure#0}",
+          "samples": 8
+        },
+        {
+          "function": "<f64>::exp",
+          "samples": 7
+        },
+        {
+          "function": "<alloc::vec::Vec<alloc::vec::Vec<alloc::vec::Vec<f64>>>>::extend_with",
+          "samples": 7
+        }
+      ]
+    }
+  ],
+  "target": "optimizer_scaling_tier4",
+  "threads": 1
+}

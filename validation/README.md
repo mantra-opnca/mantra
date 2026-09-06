@@ -27,6 +27,7 @@ scientific invariants.
 | [`optimizer_scaling/`](optimizer_scaling/) | Parameter dimension scaling ($D=5, 8, 11, 13$) across 7 population optimizers, asymptotic $O(D^k)$ step complexity, and high-dimensional NLME convergence | Every commit |
 | [`parallel/`](parallel/) | Strong scaling across core counts (1-14 cores), bitwise numerical agreement, Amdahl efficiency, and optimizer parallelization | Every commit |
 | [`large_scale/`](large_scale/) | 300 subjects, 180 days (4,320 h), 56.4k events, correlated IIV ($r=0.3$), and optimizer robustness from 5 wrong initial regimes | Every commit/nightly |
+| [`profiling/`](profiling/) | pprof/flamegraph sampling of the large_scale closure-heavy fit phase and optimizer_scaling tier4 (D=13), attributing wall time to concrete functions (issue #90) | On demand (`just profile-large-scale`, `just profile-optimizer-scaling-tier4`) — exploratory, not a correctness gate |
 | [`run-bundle/`](run-bundle/) | Portable result artifacts, atomic staging/commit guarantees, and cryptographic SHA-256 verification | Every commit |
 | `interop/` | Package serialization, rebinding hashes, PharmPy certificates | Every commit/nightly |
 Regenerate the basic fixtures, reports, fit, and visual with `just validation`.

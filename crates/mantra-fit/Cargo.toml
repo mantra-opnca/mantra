@@ -21,4 +21,5 @@ rayon.workspace = true
 
 [dev-dependencies]
 mantra-reference = { path = "../mantra-reference" }
+pprof = { version = "0.15.0", features = ["flamegraph"] }
 

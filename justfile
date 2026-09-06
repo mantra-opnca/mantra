@@ -123,3 +123,15 @@ optimizer-scaling:
     cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark
     python3 validation/scripts/verify_optimizer_scaling.py .
     python3 validation/scripts/plot_optimizer_scaling.py .
+
+# Regenerates validation/profiling/assets/*.svg and validation/profiling/reports/*.json
+# via pprof/flamegraph sampling (issue #90) of the large_scale closure-heavy
+# fit phase and optimizer_scaling tier4 (D=13). Exploratory investigation, not
+# a correctness/scientific-invariant gate — deliberately not part of
+# `just validation` (same rationale as validation-solver-spike-plots; see
+# validation/profiling/README.md).
+profile-large-scale:
+    cargo run -q --profile profiling -p mantra-fit --example profile_large_scale
+
+profile-optimizer-scaling-tier4:
+    cargo run -q --profile profiling -p mantra-fit --example profile_optimizer_scaling_tier4

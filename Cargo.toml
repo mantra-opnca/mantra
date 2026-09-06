@@ -42,3 +42,14 @@ thiserror = "2"
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
+# Used only by `just profile-large-scale` / `just profile-optimizer-scaling-tier4`
+# (issue #90). Keeps opt-level = 3 from `release` but turns debug symbols back
+# on (release has none, which would prevent flamegraph symbolication) and
+# backs off thin-LTO/codegen-units=1's aggressive inlining, which would
+# otherwise collapse the function boundaries a flamegraph is meant to show.
+[profile.profiling]
+inherits = "release"
+debug = true
+lto = false
+codegen-units = 16
