@@ -4,7 +4,7 @@ This layer provides theoretical analysis, rigorous numerical proof, and empirica
 
 It validates that:
 1. **Perfect Numerical Invariance**: Multi-threaded execution across any number of CPU cores produces identical results to single-core execution within floating-point machine precision ($\Delta \mathcal{L} \equiv 0.0$).
-2. **Consistent Strong Scaling**: Speedup follows Amdahl's Law with parallel fraction $p > 0.97$, achieving near-linear speedup on lower core counts and $\sim 9.5\times$ speedup on 14 cores on large-scale multidose cohorts.
+2. **Consistent Strong Scaling**: Speedup follows Amdahl's Law with parallel fraction $p \ge 0.95$ (measured $p = 0.9614$), achieving near-linear speedup on lower core counts and $\sim 9.5\times$ speedup on 14 cores on large-scale multidose cohorts.
 3. **Universal Optimizer Parallelization**: All 7 population optimizers in `mantra-fit` (`natural-gradient`, `fisher`, `bfgs`, `lbfgs`, `rbfgs`, `rtr`, `euclidean`) parallelize across CPU cores, controlled deterministically by `RuntimePolicy.num_threads`.
 
 ---
