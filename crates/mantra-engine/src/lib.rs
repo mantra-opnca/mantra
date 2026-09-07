@@ -205,14 +205,14 @@ fn one_minus_exp_neg_over<T: DualNumber>(value: &T) -> T {
         let square = value.multiply(value);
         let cube = square.multiply(value);
         let fourth = cube.multiply(value);
-        one.add(&value.scale(-0.5))
-            .add(&square.scale(1.0 / 6.0))
-            .add(&cube.scale(-1.0 / 24.0))
-            .add(&fourth.scale(1.0 / 120.0))
+        one.add_owned(&value.scale(-0.5))
+            .add_owned(&square.scale(1.0 / 6.0))
+            .add_owned(&cube.scale(-1.0 / 24.0))
+            .add_owned(&fourth.scale(1.0 / 120.0))
     } else {
         T::constant(1.0, value.dimension())
-            .subtract(&value.scale(-1.0).exp())
-            .divide(value)
+            .subtract_owned(&value.scale(-1.0).exp())
+            .divide_owned(value)
     }
 }
 
@@ -243,28 +243,28 @@ fn propagate<T: DualNumber>(
     let dimension = cl.dimension();
     let one = T::constant(1.0, dimension);
     let k = cl.divide(v);
-    let exp_k = k.scale(-dt).exp();
+    let exp_k = k.scale(-dt).exp_owned();
     let infusion = if k.value() > 0.0 {
         state
             .infusion_rate
             .divide(&k)
-            .multiply(&one.subtract(&exp_k))
+            .multiply_owned(&one.subtract(&exp_k))
     } else {
         state.infusion_rate.scale(dt)
     };
     let absorption = if let Some(ka) = ka {
-        let scaled_rate_difference = ka.subtract(&k).scale(dt);
+        let scaled_rate_difference = ka.subtract(&k).scale_owned(dt);
         if scaled_rate_difference.value().abs() <= 1e-4 {
             ka.multiply(&state.gut)
-                .multiply(&exp_k)
-                .scale(dt)
-                .multiply(&one_minus_exp_neg_over(&scaled_rate_difference))
+                .multiply_owned(&exp_k)
+                .scale_owned(dt)
+                .multiply_owned(&one_minus_exp_neg_over(&scaled_rate_difference))
         } else {
             // Preserve the established analytical evaluation order away from the cancellation
             // boundary; forward arithmetic still differentiates this expression exactly.
             ka.multiply(&state.gut)
-                .multiply(&exp_k.subtract(&ka.scale(-dt).exp()))
-                .divide(&ka.subtract(&k))
+                .multiply_owned(&exp_k.subtract(&ka.scale(-dt).exp()))
+                .divide_owned(&ka.subtract(&k))
         }
     } else {
         T::constant(0.0, dimension)
@@ -272,8 +272,8 @@ fn propagate<T: DualNumber>(
     state.central = state
         .central
         .multiply(&exp_k)
-        .add(&infusion)
-        .add(&absorption);
+        .add_owned(&infusion)
+        .add_owned(&absorption);
     if let Some(ka) = ka {
         state.gut = state.gut.multiply(&ka.scale(-dt).exp());
     }
@@ -1830,14 +1830,15 @@ fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> Hig
     for i in 0..m {
         let si = struct_index(i);
         out.d1[si] = dual.d1[i];
-        for j in 0..m {
+        for j in i..m {
             let sj = struct_index(j);
             out.d2[si][sj] = dual.d2[i][j];
-            for k in 0..m {
+            out.d2[sj][si] = dual.d2[j][i];
+            for k in j..m {
                 let sk = struct_index(k);
                 out.d3[[si, sj, sk]] = dual.d3[[i, j, k]];
                 if dual.max_order >= 4 {
-                    for l in 0..m {
+                    for l in k..m {
                         let sl = struct_index(l);
                         out.d4[[si, sj, sk, sl]] = dual.d4[[i, j, k, l]];
                     }
@@ -1918,12 +1919,12 @@ fn record_nll_dual(
 /// log-determinant's exact `theta`-sensitivity (`d(logdet H_i)/d(theta)`,
 /// `crates/mantra-information/src/population_conditional_nll_closure.rs`).
 ///
-/// Returns the **full data-term `HigherOrderDual`** (value/gradient/Hessian/third/fourth tensors,
-/// all dimension `n = p+r+q`) rather than just the third-order tensor and a fourth-order
-/// sub-block: computing the full dense fourth-order tensor is no more complex to implement than a
-/// restricted slice (this crate's coordinate dimension is small enough that the extra entries cost
-/// nothing material), and callers needing only specific slices (e.g. the `(eta,eta,A,A)` sub-block
-/// `d(logdet H_i)/d(theta)`'s curvature term needs) can index into the returned tensors directly.
+/// Returns the **full data-term `HigherOrderDual`** (value/gradient/dense Hessian and symmetric
+/// packed third/fourth tensors, all dimension `n = p+r+q`) rather than just a restricted slice.
+/// Callers retain tuple indexing for any mixed partial they need (for example the
+/// `(eta,eta,A,A)` sub-block used by `d(logdet H_i)/d(theta)` curvature). Full fourth-order
+/// materialization remains quartic in `n`; `validation/profiling/README.md` publishes exact byte
+/// projections so callers can assess the method against their own workstation or HPC capacity.
 ///
 /// Does **not** add the eta-prior term `conditional_nll_joint_gradient_hessian` adds after its own
 /// record loop: the eta-prior is exactly quadratic in `eta` with `Omega^-1` coefficients, so its
@@ -1987,7 +1988,7 @@ fn conditional_nll_joint_derivatives_through_order(
         else {
             continue;
         };
-        total = total.add(&local);
+        total = total.add_owned(&local);
     }
     Ok(total)
 }

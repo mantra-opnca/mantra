@@ -1,5 +1,7 @@
-//! Dense, single-allocation tensor storage for [`crate::HigherOrderDual`]'s order-2/3/4
-//! derivative tensors. Replaces nested `Vec<Vec<...>>` (which allocates once per row at every
+//! Single-allocation tensor storage for [`crate::HigherOrderDual`]'s order-2/3/4 derivative
+//! tensors. Order two remains dense (preserving row-slice indexing); orders three and four store
+//! only canonical non-decreasing multi-indices because exact mixed derivatives are symmetric.
+//! This replaces nested `Vec<Vec<...>>` (which allocates once per row at every
 //! nesting level — O(dimension^3) separate heap allocations for a single tensor) with one flat
 //! `Vec<f64>` per tensor, indexed by a manually-computed row-major stride offset. See issue #94
 //! and `validation/profiling/` for the allocation-storm evidence this fixes.
@@ -50,6 +52,14 @@ impl Tensor2 {
     pub fn is_finite(&self) -> bool {
         self.data.iter().all(|x| x.is_finite())
     }
+
+    pub fn as_flat_slice(&self) -> &[f64] {
+        &self.data
+    }
+
+    pub fn as_flat_mut_slice(&mut self) -> &mut [f64] {
+        &mut self.data
+    }
 }
 
 impl Index<usize> for Tensor2 {
@@ -69,26 +79,64 @@ impl IndexMut<usize> for Tensor2 {
 impl Tensor3 {
     pub fn zeros(dim: usize) -> Self {
         Tensor3 {
-            data: vec![0.0; dim * dim * dim],
+            data: vec![0.0; symmetric_len(dim, 3)],
             dim,
         }
     }
 
+    /// Constructs from the legacy dense row-major representation, retaining one canonical value
+    /// for every permutation-equivalence class.
     pub fn from_flat(data: Vec<f64>, dim: usize) -> Self {
-        debug_assert_eq!(
+        assert_eq!(
             data.len(),
             dim * dim * dim,
             "Tensor3::from_flat length mismatch"
         );
+        let mut packed = Self::zeros(dim);
+        for i in 0..dim {
+            for j in i..dim {
+                for k in j..dim {
+                    packed[[i, j, k]] = data[(i * dim + j) * dim + k];
+                }
+            }
+        }
+        packed
+    }
+
+    pub fn from_packed(data: Vec<f64>, dim: usize) -> Self {
+        assert_eq!(
+            data.len(),
+            symmetric_len(dim, 3),
+            "Tensor3::from_packed length mismatch"
+        );
         Tensor3 { data, dim }
+    }
+
+    pub fn packed_len(&self) -> usize {
+        self.data.len()
+    }
+
+    pub fn as_packed_slice(&self) -> &[f64] {
+        &self.data
+    }
+
+    pub fn as_packed_mut_slice(&mut self) -> &mut [f64] {
+        &mut self.data
     }
 
     pub fn is_finite(&self) -> bool {
         self.data.iter().all(|x| x.is_finite())
     }
 
-    fn offset(&self, [i, j, k]: [usize; 3]) -> usize {
-        (i * self.dim + j) * self.dim + k
+    fn offset(&self, mut idx: [usize; 3]) -> usize {
+        assert!(
+            idx.iter().all(|&i| i < self.dim),
+            "Tensor3 index out of bounds"
+        );
+        idx.sort_unstable();
+        // Combinations-with-repetition become ordinary combinations after adding the position;
+        // the combinatorial number system then gives a compact colexicographic rank.
+        binomial(idx[0], 1) + binomial(idx[1] + 1, 2) + binomial(idx[2] + 2, 3)
     }
 }
 
@@ -110,26 +158,109 @@ impl IndexMut<[usize; 3]> for Tensor3 {
 impl Tensor4 {
     pub fn zeros(dim: usize) -> Self {
         Tensor4 {
-            data: vec![0.0; dim * dim * dim * dim],
+            data: vec![0.0; symmetric_len(dim, 4)],
             dim,
         }
     }
 
+    /// Constructs from the legacy dense row-major representation, retaining one canonical value
+    /// for every permutation-equivalence class.
     pub fn from_flat(data: Vec<f64>, dim: usize) -> Self {
-        debug_assert_eq!(
+        assert_eq!(
             data.len(),
             dim * dim * dim * dim,
             "Tensor4::from_flat length mismatch"
         );
+        let mut packed = Self::zeros(dim);
+        for i in 0..dim {
+            for j in i..dim {
+                for k in j..dim {
+                    for l in k..dim {
+                        packed[[i, j, k, l]] = data[((i * dim + j) * dim + k) * dim + l];
+                    }
+                }
+            }
+        }
+        packed
+    }
+
+    pub fn from_packed(data: Vec<f64>, dim: usize) -> Self {
+        assert_eq!(
+            data.len(),
+            symmetric_len(dim, 4),
+            "Tensor4::from_packed length mismatch"
+        );
         Tensor4 { data, dim }
+    }
+
+    pub fn packed_len(&self) -> usize {
+        self.data.len()
+    }
+
+    pub fn as_packed_slice(&self) -> &[f64] {
+        &self.data
+    }
+
+    pub fn as_packed_mut_slice(&mut self) -> &mut [f64] {
+        &mut self.data
     }
 
     pub fn is_finite(&self) -> bool {
         self.data.iter().all(|x| x.is_finite())
     }
 
-    fn offset(&self, [i, j, k, l]: [usize; 4]) -> usize {
-        ((i * self.dim + j) * self.dim + k) * self.dim + l
+    fn offset(&self, mut idx: [usize; 4]) -> usize {
+        assert!(
+            idx.iter().all(|&i| i < self.dim),
+            "Tensor4 index out of bounds"
+        );
+        idx.sort_unstable();
+        binomial(idx[0], 1)
+            + binomial(idx[1] + 1, 2)
+            + binomial(idx[2] + 2, 3)
+            + binomial(idx[3] + 3, 4)
+    }
+}
+
+fn symmetric_len(dim: usize, order: usize) -> usize {
+    if dim == 0 {
+        0
+    } else {
+        binomial(dim + order - 1, order)
+    }
+}
+
+fn binomial(n: usize, k: usize) -> usize {
+    if k > n {
+        return 0;
+    }
+    match k.min(n - k) {
+        0 => 1,
+        1 => n,
+        2 => {
+            n.checked_mul(n - 1)
+                .expect("symmetric tensor dimension overflow")
+                / 2
+        }
+        3 => {
+            n.checked_mul(n - 1)
+                .and_then(|v| v.checked_mul(n - 2))
+                .expect("symmetric tensor dimension overflow")
+                / 6
+        }
+        4 => {
+            n.checked_mul(n - 1)
+                .and_then(|v| v.checked_mul(n - 2))
+                .and_then(|v| v.checked_mul(n - 3))
+                .expect("symmetric tensor dimension overflow")
+                / 24
+        }
+        k => (0..k).fold(1usize, |value, i| {
+            value
+                .checked_mul(n - i)
+                .expect("symmetric tensor dimension overflow")
+                / (i + 1)
+        }),
     }
 }
 
@@ -176,7 +307,9 @@ mod tests {
             for i in 0..dim {
                 for j in 0..dim {
                     for k in 0..dim {
-                        t[[i, j, k]] = (i * 10000 + j * 100 + k) as f64;
+                        let mut idx = [i, j, k];
+                        idx.sort_unstable();
+                        t[[i, j, k]] = (idx[0] * 10000 + idx[1] * 100 + idx[2]) as f64;
                     }
                 }
             }
@@ -185,7 +318,11 @@ mod tests {
                     for k in 0..dim {
                         assert_eq!(
                             t[[i, j, k]],
-                            (i * 10000 + j * 100 + k) as f64,
+                            {
+                                let mut idx = [i, j, k];
+                                idx.sort_unstable();
+                                (idx[0] * 10000 + idx[1] * 100 + idx[2]) as f64
+                            },
                             "dim={dim} i={i} j={j} k={k}"
                         );
                     }
@@ -202,7 +339,11 @@ mod tests {
                 for j in 0..dim {
                     for k in 0..dim {
                         for l in 0..dim {
-                            t[[i, j, k, l]] = (i * 1_000_000 + j * 10_000 + k * 100 + l) as f64;
+                            let mut idx = [i, j, k, l];
+                            idx.sort_unstable();
+                            t[[i, j, k, l]] =
+                                (idx[0] * 1_000_000 + idx[1] * 10_000 + idx[2] * 100 + idx[3])
+                                    as f64;
                         }
                     }
                 }
@@ -213,7 +354,12 @@ mod tests {
                         for l in 0..dim {
                             assert_eq!(
                                 t[[i, j, k, l]],
-                                (i * 1_000_000 + j * 10_000 + k * 100 + l) as f64,
+                                {
+                                    let mut idx = [i, j, k, l];
+                                    idx.sort_unstable();
+                                    (idx[0] * 1_000_000 + idx[1] * 10_000 + idx[2] * 100 + idx[3])
+                                        as f64
+                                },
                                 "dim={dim} i={i} j={j} k={k} l={l}"
                             );
                         }
@@ -231,6 +377,18 @@ mod tests {
         assert_eq!(t[0][1], 2.0);
         assert_eq!(t[1][0], 3.0);
         assert_eq!(t[1][1], 4.0);
+    }
+
+    #[test]
+    fn symmetric_storage_has_binomial_size_and_aliases_permutations() {
+        let mut t3 = Tensor3::zeros(13);
+        let mut t4 = Tensor4::zeros(13);
+        assert_eq!(t3.packed_len(), 455);
+        assert_eq!(t4.packed_len(), 1820);
+        t3[[1, 7, 3]] = 4.5;
+        t4[[9, 2, 5, 2]] = 8.25;
+        assert_eq!(t3[[7, 3, 1]], 4.5);
+        assert_eq!(t4[[2, 9, 2, 5]], 8.25);
     }
 
     #[test]

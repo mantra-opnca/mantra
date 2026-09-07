@@ -1,0 +1,138 @@
+{
+  "benchmark": "higher_order_dual_storage_and_allocation_scaling",
+  "budget_interpretation": "illustrative per-carrier marker, not a MANTRA limit; compare exact bytes and live-carrier count with the user's workstation or HPC capacity",
+  "derivative_order": 4,
+  "measured": [
+    {
+      "borrowed_multiply_allocated_bytes": 2160,
+      "borrowed_multiply_allocations": 8,
+      "dense_bytes": 6248,
+      "dense_entries": 781,
+      "dimension": 5,
+      "owned_composite_allocated_bytes": 0,
+      "owned_composite_allocations": 0,
+      "owned_composite_elapsed_ms": 0.032916999999999995,
+      "owned_multiply_allocated_bytes": 0,
+      "owned_multiply_allocations": 0,
+      "packed_bytes": 1088,
+      "packed_entries": 136,
+      "storage_reduction_ratio": 5.742647058823529
+    },
+    {
+      "borrowed_multiply_allocated_bytes": 16720,
+      "borrowed_multiply_allocations": 8,
+      "dense_bytes": 88888,
+      "dense_entries": 11111,
+      "dimension": 10,
+      "owned_composite_allocated_bytes": 0,
+      "owned_composite_allocations": 0,
+      "owned_composite_elapsed_ms": 0.256916,
+      "owned_multiply_allocated_bytes": 0,
+      "owned_multiply_allocations": 0,
+      "packed_bytes": 8368,
+      "packed_entries": 1046,
+      "storage_reduction_ratio": 10.622370936902486
+    },
+    {
+      "borrowed_multiply_allocated_bytes": 39312,
+      "borrowed_multiply_allocations": 8,
+      "dense_bytes": 247528,
+      "dense_entries": 30941,
+      "dimension": 13,
+      "owned_composite_allocated_bytes": 0,
+      "owned_composite_allocations": 0,
+      "owned_composite_elapsed_ms": 0.634709,
+      "owned_multiply_allocated_bytes": 0,
+      "owned_multiply_allocations": 0,
+      "packed_bytes": 19664,
+      "packed_entries": 2458,
+      "storage_reduction_ratio": 12.587876322213182
+    },
+    {
+      "borrowed_multiply_allocated_bytes": 173040,
+      "borrowed_multiply_allocations": 8,
+      "dense_bytes": 1347368,
+      "dense_entries": 168421,
+      "dimension": 20,
+      "owned_composite_allocated_bytes": 0,
+      "owned_composite_allocations": 0,
+      "owned_composite_elapsed_ms": 3.048,
+      "owned_multiply_allocated_bytes": 0,
+      "owned_multiply_allocations": 0,
+      "packed_bytes": 86528,
+      "packed_entries": 10816,
+      "storage_reduction_ratio": 15.571468195266272
+    },
+    {
+      "borrowed_multiply_allocated_bytes": 950400,
+      "borrowed_multiply_allocations": 8,
+      "dense_bytes": 8659208,
+      "dense_entries": 1082401,
+      "dimension": 32,
+      "owned_composite_allocated_bytes": 0,
+      "owned_composite_allocations": 0,
+      "owned_composite_elapsed_ms": 19.794791999999998,
+      "owned_multiply_allocated_bytes": 0,
+      "owned_multiply_allocations": 0,
+      "packed_bytes": 475208,
+      "packed_entries": 59401,
+      "storage_reduction_ratio": 18.221932290702178
+    },
+    {
+      "borrowed_multiply_allocated_bytes": 7826784,
+      "borrowed_multiply_allocations": 8,
+      "dense_bytes": 80106440,
+      "dense_entries": 10013305,
+      "dimension": 56,
+      "owned_composite_allocated_bytes": 0,
+      "owned_composite_allocations": 0,
+      "owned_composite_elapsed_ms": 102.576666,
+      "owned_multiply_allocated_bytes": 0,
+      "owned_multiply_allocations": 0,
+      "packed_bytes": 3913400,
+      "packed_entries": 489175,
+      "storage_reduction_ratio": 20.46978075330914
+    }
+  ],
+  "projected": [
+    {
+      "dimension": 64,
+      "exceeds_256_mib_reference_single_dual_budget": false,
+      "packed_bytes": 6531208,
+      "packed_entries": 816401
+    },
+    {
+      "dimension": 128,
+      "exceeds_256_mib_reference_single_dual_budget": false,
+      "packed_bytes": 96727304,
+      "packed_entries": 12090913
+    },
+    {
+      "dimension": 192,
+      "exceeds_256_mib_reference_single_dual_budget": true,
+      "packed_bytes": 477157768,
+      "packed_entries": 59644721
+    },
+    {
+      "dimension": 256,
+      "exceeds_256_mib_reference_single_dual_budget": true,
+      "packed_bytes": 1488609800,
+      "packed_entries": 186076225
+    },
+    {
+      "dimension": 512,
+      "exceeds_256_mib_reference_single_dual_budget": true,
+      "packed_bytes": 23357998088,
+      "packed_entries": 2919749761
+    },
+    {
+      "dimension": 1024,
+      "exceeds_256_mib_reference_single_dual_budget": true,
+      "packed_bytes": 370099456008,
+      "packed_entries": 46262432001
+    }
+  ],
+  "reference_single_dual_budget_bytes": 268435456,
+  "storage_contract": "dense d2 plus permutation-unique symmetric d3/d4",
+  "timing_policy": "informational_only"
+}

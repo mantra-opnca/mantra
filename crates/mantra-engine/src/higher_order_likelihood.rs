@@ -33,21 +33,23 @@ use super::normal_cdf;
 /// log-normal observed branches — the dual-arithmetic mirror of
 /// `likelihood_derivatives::gaussian_style_nll_sensitivities`'s formula (not its hand-derived
 /// partials).
-fn gaussian_dual(r: &HigherOrderDual, v: &HigherOrderDual) -> Result<HigherOrderDual> {
-    let two_pi_v = v.scale(2.0 * std::f64::consts::PI);
-    let log_term = two_pi_v.log()?;
-    let ratio = r.multiply(r).divide(v);
-    Ok(log_term.add(&ratio).scale(0.5))
+fn gaussian_dual(r: HigherOrderDual, v: HigherOrderDual) -> Result<HigherOrderDual> {
+    let log_term = v
+        .clone()
+        .scale_owned(2.0 * std::f64::consts::PI)
+        .log_owned()?;
+    let ratio = r.clone().multiply_owned(&r).divide_owned(&v);
+    Ok(log_term.add_owned(&ratio).scale_owned(0.5))
 }
 
 /// `nll = -ln(Phi(z))`, the censored/BLQ link shared by every residual kernel — the
 /// dual-arithmetic mirror of `likelihood_derivatives::censored_link_derivatives`'s formula, using
 /// `HigherOrderDual::standard_normal_cdf`'s exact `Phi' = phi` derivative identity (see that
 /// method's doc) rather than differentiating `normal_cdf`'s rational approximation.
-fn censored_link_dual(z: &HigherOrderDual) -> Result<HigherOrderDual> {
+fn censored_link_dual(z: HigherOrderDual) -> Result<HigherOrderDual> {
     let capital_phi_value = normal_cdf(z.value).max(1e-300);
-    let capital_phi = z.standard_normal_cdf(capital_phi_value);
-    Ok(capital_phi.log()?.scale(-1.0))
+    let capital_phi = z.standard_normal_cdf_owned(capital_phi_value);
+    Ok(capital_phi.log_owned()?.scale_owned(-1.0))
 }
 
 /// Matches `d.value` up to a floor, leaving every derivative tensor untouched — the dual-number
@@ -71,16 +73,16 @@ fn variance_dual(
     sigma_duals: &[HigherOrderDual],
 ) -> HigherOrderDual {
     match residual {
-        ResidualError::Additive { .. } => sigma_duals[0].multiply(&sigma_duals[0]),
+        ResidualError::Additive { .. } => sigma_duals[0].clone().multiply_owned(&sigma_duals[0]),
         ResidualError::Proportional { .. } => {
             let sp = &sigma_duals[0];
-            sp.multiply(sp).multiply(pred).multiply(pred)
+            sp.multiply(sp).multiply_owned(pred).multiply_owned(pred)
         }
         ResidualError::Combined { .. } => {
             let sa = &sigma_duals[0];
             let sp = &sigma_duals[1];
-            sa.multiply(sa)
-                .add(&sp.multiply(sp).multiply(pred).multiply(pred))
+            let proportional = sp.multiply(sp).multiply_owned(pred).multiply_owned(pred);
+            sa.multiply(sa).add_owned(&proportional)
         }
         ResidualError::LogNormal { .. } => {
             unreachable!("log-normal variance is handled directly by its callers")
@@ -112,14 +114,14 @@ pub(crate) fn observed_nll_dual(
             }
             let sigma_log = &sigma_duals[0];
             let variance = sigma_log.multiply(sigma_log);
-            let u = HigherOrderDual::constant(observation.ln(), n).subtract(&pred.log()?);
-            let nll = gaussian_dual(&u, &variance)?;
-            Ok(nll.add(&HigherOrderDual::constant(observation.ln(), n)))
+            let u = HigherOrderDual::constant(observation.ln(), n).subtract_owned(&pred.log()?);
+            let nll = gaussian_dual(u, variance)?;
+            Ok(nll.add_owned(&HigherOrderDual::constant(observation.ln(), n)))
         }
         _ => {
             let variance = floor_value(variance_dual(residual, pred, sigma_duals), 1e-24);
-            let r = HigherOrderDual::constant(observation, n).subtract(pred);
-            gaussian_dual(&r, &variance)
+            let r = HigherOrderDual::constant(observation, n).subtract_owned(pred);
+            gaussian_dual(r, variance)
         }
     }
 }
@@ -141,16 +143,16 @@ pub(crate) fn censored_nll_dual(
                 ));
             }
             let sigma_log = &sigma_duals[0];
-            let w = HigherOrderDual::constant(lloq.ln(), n).subtract(&pred.log()?);
-            let z = w.divide(sigma_log);
-            censored_link_dual(&z)
+            let w = HigherOrderDual::constant(lloq.ln(), n).subtract_owned(&pred.log()?);
+            let z = w.divide_owned(sigma_log);
+            censored_link_dual(z)
         }
         _ => {
             let variance = floor_value(variance_dual(residual, pred, sigma_duals), 1e-24);
-            let w = HigherOrderDual::constant(lloq, n).subtract(pred);
-            let s = variance.sqrt()?;
-            let z = w.divide(&s);
-            censored_link_dual(&z)
+            let w = HigherOrderDual::constant(lloq, n).subtract_owned(pred);
+            let s = variance.sqrt_owned()?;
+            let z = w.divide_owned(&s);
+            censored_link_dual(z)
         }
     }
 }

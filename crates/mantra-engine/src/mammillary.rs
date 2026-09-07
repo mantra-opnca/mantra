@@ -164,20 +164,22 @@ impl<'a, T: DualNumber> SourceCursor<'a, T> {
 }
 
 fn positive_elapsed<T: DualNumber>(time: f64, dose_time: f64, lag: &T) -> Option<T> {
-    let elapsed = T::constant(time - dose_time, lag.dimension()).subtract(lag);
+    let elapsed = T::constant(time - dose_time, lag.dimension()).subtract_owned(lag);
     (elapsed.value() > 0.0).then_some(elapsed)
 }
 
 fn modal_first_order<T: DualNumber>(lambda: &T, elapsed: &T, amount: &T, rate: &T) -> T {
-    let exp_lambda = lambda.multiply(elapsed).exp();
-    let exp_rate = rate.scale(-1.0).multiply(elapsed).exp();
+    let exp_lambda = lambda.multiply(elapsed).exp_owned();
+    let exp_rate = rate.scale(-1.0).multiply_owned(elapsed).exp_owned();
     let denominator = lambda.add(rate);
     let convolution = if denominator.value().abs() < 1e-8 {
         elapsed.multiply(&exp_lambda)
     } else {
-        exp_lambda.subtract(&exp_rate).divide(&denominator)
+        exp_lambda
+            .subtract_owned(&exp_rate)
+            .divide_owned(&denominator)
     };
-    amount.multiply(rate).multiply(&convolution)
+    amount.multiply(rate).multiply_owned(&convolution)
 }
 
 fn modal_zero_order<T: DualNumber>(lambda: &T, elapsed: &T, amount: &T, duration: &T) -> Result<T> {
@@ -217,7 +219,7 @@ fn absorption_central_response<T: DualNumber>(
     let mut modal_sum = |modal: &dyn Fn(&T, &Matrix<T>) -> Result<T>| -> Result<T> {
         let mut total = zero.clone();
         for (lambda, projector) in eigenvalues.iter().zip(projectors) {
-            total = total.add(&projector[0][0].multiply(&modal(lambda, projector)?));
+            total = total.add_owned(&projector[0][0].multiply(&modal(lambda, projector)?));
         }
         Ok(total)
     };
@@ -482,7 +484,7 @@ fn mat_mul<T: DualNumber>(a: &Matrix<T>, b: &Matrix<T>) -> Matrix<T> {
                 .map(|j| {
                     let mut sum = T::constant(0.0, dimension);
                     for k in 0..n {
-                        sum = sum.add(&a[i][k].multiply(&b[k][j]));
+                        sum = sum.add_owned(&a[i][k].multiply(&b[k][j]));
                     }
                     sum
                 })
@@ -495,7 +497,7 @@ fn mat_mul<T: DualNumber>(a: &Matrix<T>, b: &Matrix<T>) -> Matrix<T> {
 fn shifted<T: DualNumber>(a: &Matrix<T>, lambda: &T) -> Matrix<T> {
     let mut result = a.clone();
     for (i, row) in result.iter_mut().enumerate() {
-        row[i] = row[i].subtract(lambda);
+        row[i] = row[i].clone().subtract_owned(lambda);
     }
     result
 }
@@ -512,13 +514,13 @@ fn faddeev_leverrier_coefficients<T: DualNumber>(a: &Matrix<T>) -> Vec<T> {
         let am = mat_mul(a, &m);
         let mut trace = T::constant(0.0, dimension);
         for (i, row) in am.iter().enumerate() {
-            trace = trace.add(&row[i]);
+            trace = trace.add_owned(&row[i]);
         }
-        let c = trace.scale(-1.0 / k as f64);
+        let c = trace.scale_owned(-1.0 / k as f64);
         coefficients.push(c.clone());
         let mut next = am;
         for (i, row) in next.iter_mut().enumerate() {
-            row[i] = row[i].add(&c);
+            row[i] = row[i].clone().add_owned(&c);
         }
         m = next;
     }
@@ -716,11 +718,15 @@ fn projectors<T: DualNumber>(a: &Matrix<T>, eigenvalues: &[T]) -> Vec<Matrix<T>>
                     continue;
                 }
                 projector = mat_mul(&projector, &shifted(a, lambda_j));
-                denominator = denominator.multiply(&lambda_i.subtract(lambda_j));
+                denominator = denominator.multiply_owned(&lambda_i.subtract(lambda_j));
             }
             projector
                 .into_iter()
-                .map(|row| row.into_iter().map(|v| v.divide(&denominator)).collect())
+                .map(|row| {
+                    row.into_iter()
+                        .map(|v| v.divide_owned(&denominator))
+                        .collect()
+                })
                 .collect()
         })
         .collect()
@@ -742,14 +748,16 @@ fn projectors<T: DualNumber>(a: &Matrix<T>, eigenvalues: &[T]) -> Vec<Matrix<T>>
 ///   can underflow but never overflow.
 fn segment_convolution<T: DualNumber>(lambda: &T, mu: &T, dt: f64, exp_lambda_dt: &T) -> T {
     let denominator = lambda.add(mu);
-    let scaled = denominator.scale(dt);
+    let scaled = denominator.clone().scale_owned(dt);
     if scaled.value().abs() <= 1e-4 {
         exp_lambda_dt
             .multiply(&one_minus_exp_neg_over(&scaled))
-            .scale(dt)
+            .scale_owned(dt)
     } else {
         let exp_neg_mu_dt = mu.scale(-dt).exp();
-        exp_lambda_dt.subtract(&exp_neg_mu_dt).divide(&denominator)
+        exp_lambda_dt
+            .subtract(&exp_neg_mu_dt)
+            .divide_owned(&denominator)
     }
 }
 
@@ -795,9 +803,9 @@ pub(crate) fn mammillary_rate_matrix<T: DualNumber>(
     let mut a = vec![vec![T::constant(0.0, dimension); size]; size];
     let mut central_outflow = k10;
     for outflow in &outflows {
-        central_outflow = central_outflow.add(outflow);
+        central_outflow = central_outflow.add_owned(outflow);
     }
-    a[0][0] = central_outflow.scale(-1.0);
+    a[0][0] = central_outflow.scale_owned(-1.0);
     for i in 0..peripherals.len() {
         a[0][i + 1] = inflows[i].clone();
         a[i + 1][0] = outflows[i].clone();
@@ -846,29 +854,31 @@ fn propagate<T: DualNumber>(
         for (k, row) in projector.iter().enumerate() {
             let mut homogeneous = zero.clone();
             for (j, entry) in row.iter().enumerate() {
-                homogeneous = homogeneous.add(&entry.multiply(&state.compartments[j]));
+                homogeneous = homogeneous.add_owned(&entry.multiply(&state.compartments[j]));
             }
-            new_state[k] = new_state[k].add(&homogeneous.multiply(&exp_lambda_dt));
+            new_state[k] = new_state[k]
+                .clone()
+                .add_owned(&homogeneous.multiply(&exp_lambda_dt));
 
             let infusion_term = row[0]
                 .multiply(&state.infusion_rate)
-                .multiply(&infusion_convolution);
-            new_state[k] = new_state[k].add(&infusion_term);
+                .multiply_owned(&infusion_convolution);
+            new_state[k] = new_state[k].clone().add_owned(&infusion_term);
 
             for (i, depot) in depots.iter().enumerate() {
                 let depot_convolution =
                     segment_convolution(lambda, &depot.rate_constant, dt, &exp_lambda_dt);
                 let bolus_term = row[0]
                     .multiply(&depot.rate_constant)
-                    .multiply(&state.depot_amounts[i])
-                    .multiply(&depot_convolution);
-                new_state[k] = new_state[k].add(&bolus_term);
+                    .multiply_owned(&state.depot_amounts[i])
+                    .multiply_owned(&depot_convolution);
+                new_state[k] = new_state[k].clone().add_owned(&bolus_term);
 
                 let forcing_diff = infusion_convolution.subtract(&depot_convolution);
                 let forcing_term = row[0]
                     .multiply(&state.depot_forcing_rate[i])
-                    .multiply(&forcing_diff);
-                new_state[k] = new_state[k].add(&forcing_term);
+                    .multiply_owned(&forcing_diff);
+                new_state[k] = new_state[k].clone().add_owned(&forcing_term);
             }
         }
     }
@@ -880,8 +890,11 @@ fn propagate<T: DualNumber>(
         let decay = depot.rate_constant.scale(-dt).exp();
         let steady_state = state.depot_forcing_rate[i]
             .multiply(&one_minus_exp_neg_over(&depot.rate_constant.scale(dt)))
-            .scale(dt);
-        state.depot_amounts[i] = state.depot_amounts[i].multiply(&decay).add(&steady_state);
+            .scale_owned(dt);
+        state.depot_amounts[i] = state.depot_amounts[i]
+            .clone()
+            .multiply_owned(&decay)
+            .add_owned(&steady_state);
     }
     state.time = target;
     Ok(())

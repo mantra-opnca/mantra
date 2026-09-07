@@ -78,6 +78,11 @@ Regime: 'extreme_omega'
   Recovered: CL=1.003 (truth 1.00), V=10.08 (truth 10.0), Ka=0.813 (truth 0.80)
 ```
 
+The rerun after issue #96 measured 14-thread wall clocks of 15.51 s (`near_truth`),
+6.43 s (`overestimated_10x`), 24.88 s (`underestimated_0_1x`), 23.91 s
+(`anisotropic_misleading`), and 21.78 s (`extreme_omega`). These machine-specific timings are
+recorded in `reports/large_scale_validation_benchmark.json` and are not portable guarantees.
+
 ### Accounting for Subject Failures and Denominator Integrity
 
 In accordance with MANTRA's scientific invariants (*"Estimator failures and failed simulation replicates remain in denominators and reports"*), population evaluations record `total_subjects`, `evaluated_subjects`, and `failed_subjects`:
@@ -91,7 +96,7 @@ In accordance with MANTRA's scientific invariants (*"Estimator failures and fail
 | **`extreme_omega`** | 300 | 300 | **0** | 1,043.39 | 1,043.39 | **0.00%** |
 
 #### Key Observations:
-1. **Zero Dropped Subjects Across All 5 Regimes**: Following the Issue #83 Laplace IFT acceleration, all 300 subjects are successfully evaluated at every iteration across all five initialization regimes. **100.0% of the documented NLL reduction is genuine parameter recovery** in every case. Prior to Issue #83, the `underestimated_0_1x` regime produced 7 conditional-mode failures at the fitted point due to numerical underflow; the accelerated kernel eliminates this instability.
+1. **Zero Dropped Subjects Across All 5 Regimes**: All 300 subjects remain in every objective denominator, so **100.0% of the documented NLL reduction is on the complete population**. This does not mean every conditional-mode solve converged: the final reports retain warnings for 132, 0, 229, 192, and 168 non-converged subject modes respectively across the five regimes. Those warnings are not silently converted into exclusions.
 2. **`underestimated_0_1x` Convergence Change**: With all 300 subjects now evaluated at the final point (compared to 293 previously), the final population NLL includes 7 previously-excluded subjects whose conditional modes were numerically unstable at the old kernel's tolerance. Including their NLL contributions raises the total final NLL to 8,453.67 (vs. the prior 3,002.35 on 293 subjects), for a raw $\Delta\text{NLL}$ of 27,621.07 — a genuinely larger absolute descent on the complete population than the previous 32,254.23 on shared subjects alone.
 
 ---

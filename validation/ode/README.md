@@ -112,11 +112,11 @@ Errors land at the same 1e-7-1e-6 scale as the lower-order comparisons above. Th
 composed with a chart-conversion step, the way the second-order example does): re-expressing each
 of `A`'s monomial terms as a pure exponential of a linear functional of the joint coordinate makes
 every mixed partial a simple product of rates — see the example's module doc for the full
-derivation. On the production side, the augmented diffsol state at this order is packed via
-`ode::SymmetricIndex`'s canonical (non-decreasing) multi-indices rather than `HigherOrderDual`'s
-own dense tensors: dense packing at this fixture's joint dimension (5) makes the augmented state
-781 entries per compartment and the diffsol solve did not finish in five minutes; the equivalent
-symmetric-packed solve (126 entries per compartment) finishes in low single-digit seconds — see
+derivation. On the production side, the augmented diffsol state and `HigherOrderDual` now share
+canonical (non-decreasing) multi-indices for third-/fourth-order mixed partials. Dense packing at
+this fixture's joint dimension (5) made the augmented d0-d4 state 781 entries per compartment and
+the diffsol solve did not finish in five minutes; the derivative-only order-3/order-4 portion is
+126 symmetric entries, and the equivalent packed solve finishes in low single-digit seconds — see
 `ode.rs`'s module doc for the full rationale.
 
 ## Nonlinear GenericOde fixture (Michaelis-Menten elimination)

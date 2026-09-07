@@ -7,22 +7,29 @@ This validation layer documents the empirical and asymptotic scaling of populati
 
 ## 1. Multi-Tier Parameter Hierarchy
 
-The benchmark evaluates all seven population optimizers across four nested, structurally identifiable extravascular pharmacokinetic tiers designed to systematically isolate and measure scaling with respect to fixed effects ($p$), random effects ($q$), and residual error parameters ($r$).
+The benchmark evaluates all seven population optimizers across four nested, structurally identifiable extravascular pharmacokinetic tiers designed to systematically isolate and measure scaling with respect to population fixed effects ($p_\theta$), each individual's random-effect vector ($q_\eta$), and residual variance/error-model parameters ($r_\sigma$).
 
-On the unconstrained product manifold $\mathcal{M} = \mathbb{R}^p \times \operatorname{SPD}(q) \times \mathbb{R}_+^r$, parameter coordinates decompose into:
-$$\theta = \begin{bmatrix} \theta_{\text{fixed}} \\ \theta_{\Omega} \\ \theta_{\text{residual}} \end{bmatrix} \in \mathbb{R}^D, \quad D = p + \frac{q(q+1)}{2} + r$$
+On the unconstrained population product manifold $\mathcal{M} = \mathbb{R}^{p_\theta} \times \operatorname{SPD}(q_\eta) \times \mathbb{R}_+^{r_\sigma}$, parameter coordinates decompose into:
+$$\theta_{\mathrm{population}} = \begin{bmatrix} \theta_{\text{fixed}} \\ \theta_{\Omega} \\ \theta_{\sigma} \end{bmatrix} \in \mathbb{R}^D, \quad D = p_\theta + \frac{q_\eta(q_\eta+1)}{2} + r_\sigma$$
 
-| Tier | Structural Model | Fixed Effects ($p$) | Random Effects ($q$) | $\dim(\Omega) = \frac{q(q+1)}{2}$ | Residual ($r$) | Total Manifold Dimension ($D$) |
-|:---|:---|:---:|:---:|:---:|:---:|:---:|
-| **Tier 1** | 1-compartment additive | 3 (`CL`, `V`, `Ka`) | 1 (`ETA_CL`) | 1 | 1 (Additive) | **5** |
-| **Tier 2** | 1-compartment combined | 3 (`CL`, `V`, `Ka`) | 2 (`ETA_CL`, `ETA_V`) | 3 | 2 (Add + Prop) | **8** |
-| **Tier 3** | 1-compartment full IIV | 3 (`CL`, `V`, `Ka`) | 3 (`ETA_CL`, `ETA_V`, `ETA_KA`) | 6 | 2 (Add + Prop) | **11** |
-| **Tier 4** | 2-compartment mammillary | 5 (`CL`, `V`, `Q1`, `V2`, `Ka`) | 3 (`ETA_CL`, `ETA_V`, `ETA_KA`) | 6 | 2 (Add + Prop) | **13** |
+For $N$ subjects there are $Nq_\eta$ realized individual eta values in the dataset, but they are
+not one population optimization block. Each subject mode is solved and differentiated separately,
+so its exact higher-order carrier has $n=p_\theta+r_\sigma+q_\eta$ coordinates. Patient count
+scales total work and concurrency-dependent memory, not $n$. The same $q_\eta$ is the row/column
+dimension of the shared population covariance $\Omega$: a diagonal $\Omega$ has $q_\eta$ fitted
+variance terms, whereas the dense chart has $q_\eta(q_\eta+1)/2$ fitted covariance coordinates.
+
+| Tier | Structural Model | Population Fixed Effects ($p_\theta$) | Per-Subject $\eta_i$ Dimension ($q_\eta$) | $\dim(\Omega) = \frac{q_\eta(q_\eta+1)}{2}$ | Residual $\sigma$ Parameters ($r_\sigma$) | Per-Subject AD Dimension ($n=p_\theta+r_\sigma+q_\eta$) | Total Manifold Dimension ($D$) |
+|:---|:---|:---:|:---:|:---:|:---:|:---:|:---:|
+| **Tier 1** | 1-compartment additive | 3 (`CL`, `V`, `Ka`) | 1 (`ETA_CL`) | 1 | 1 (Additive) | **5** | **5** |
+| **Tier 2** | 1-compartment combined | 3 (`CL`, `V`, `Ka`) | 2 (`ETA_CL`, `ETA_V`) | 3 | 2 (Add + Prop) | **7** | **8** |
+| **Tier 3** | 1-compartment full IIV | 3 (`CL`, `V`, `Ka`) | 3 (`ETA_CL`, `ETA_V`, `ETA_KA`) | 6 | 2 (Add + Prop) | **8** | **11** |
+| **Tier 4** | 2-compartment mammillary | 5 (`CL`, `V`, `Q1`, `V2`, `Ka`) | 3 (`ETA_CL`, `ETA_V`, `ETA_KA`) | 6 | 2 (Add + Prop) | **10** | **13** |
 
 ### Parameter Scaling Dimensions:
-1. **Tier 1 $\to$ Tier 2**: Scales residual error parameters ($r = 1 \to 2$) and IIV covariance ($q = 1 \to 2, \dim(\Omega) = 1 \to 3$).
-2. **Tier 2 $\to$ Tier 3**: Scales IIV covariance to full 3-parameter random effect block ($q = 2 \to 3, \dim(\Omega) = 3 \to 6$).
-3. **Tier 3 $\to$ Tier 4**: Scales structural fixed effects ($p = 3 \to 5$) via peripheral clearance $Q_1$ and volume $V_2$.
+1. **Tier 1 $\to$ Tier 2**: Scales residual $\sigma$ parameters ($r_\sigma = 1 \to 2$) and the individual eta/covariance model ($q_\eta = 1 \to 2, \dim(\Omega) = 1 \to 3$).
+2. **Tier 2 $\to$ Tier 3**: Scales to three individual eta coordinates and their full population covariance ($q_\eta = 2 \to 3, \dim(\Omega) = 3 \to 6$).
+3. **Tier 3 $\to$ Tier 4**: Scales structural population fixed effects ($p_\theta = 3 \to 5$) via peripheral clearance $Q_1$ and volume $V_2$.
 
 Overall manifold dimension nearly triples ($D=5 \to 13$), and metric tensor entries increase by nearly a factor of 7 ($5^2 = 25 \to 13^2 = 169$). All four tiers utilize closed-form analytical kernels (Tiers 1–3: scalar exponential; Tier 4: $2 \times 2$ quadratic roots), eliminating transcendental numerical ODE overhead and isolating pure population optimizer geometry.
 
@@ -76,18 +83,18 @@ To ensure fair benchmarks where optimizers converge rather than stalling in unid
    - For parameter dimensions $D \le 13$, the linear-algebra step update (matrix inversion, two-loop recursion, or vector transport) takes $< 0.1$ ms.
    - Over 99.9% of wall-clock time per iteration is consumed by individual conditional-mode solves ($\hat{\eta}_i$) and the exact implicit-function-theorem (IFT) gradient and Hessian evaluations across the cohort.
    - Consequently, all 7 optimizers exhibit closely clustered per-step runtimes within each structural class:
-     - **Tier 1 ($D=5$, 1-cmt)**: ~9.7–14.9 ms/step
-     - **Tier 2 ($D=8$, 1-cmt)**: ~32.0–48.0 ms/step
-     - **Tier 3 ($D=11$, 1-cmt)**: ~61.0–122.0 ms/step
-     - **Tier 4 ($D=13$, 2-cmt)**: ~0.72–1.79 s/step
+     - **Tier 1 ($D=5$, $n=5$, 1-cmt)**: 5.0–9.2 ms/step
+     - **Tier 2 ($D=8$, $n=7$, 1-cmt)**: 12.1–26.3 ms/step
+     - **Tier 3 ($D=11$, $n=8$, 1-cmt)**: 22.5–80.3 ms/step
+     - **Tier 4 ($D=13$, $n=10$, 2-cmt)**: 0.236–1.363 s/step
 
 3. **Line-Search Overhead vs Preconditioned Direct Steps**:
    - Natural Gradient and Fisher Scoring require fewer trial evaluations per step because their metric-guided directions are well-scaled along principal curvature axes, resulting in ~10–15% lower per-step wall-clock time than quasi-Newton methods (BFGS, L-BFGS, RBFGS), which evaluate additional back-tracking test points during Armijo line search.
    - Euclidean steepest descent is computationally fast per step (~11.4 ms at $D=5$, ~32.0 ms at $D=8$, ~65.1 ms at $D=11$), but lacks curvature preconditioning.
 
 4. **Structural State Complexity vs Parameter Dimension Scaling**:
-   - In Tiers 1–3, the structural model remains a 1-compartment analytical kernel while parameter dimensions scale from $D=5 \to 8 \to 11$ through residual and random effect covariance structures. Per-step time scales smoothly with coordinate dimensions (~9.7–14.9 ms $\to$ ~32.0–48.0 ms $\to$ ~61.0–122.0 ms).
-   - In Tier 4, adding an intercompartmental distribution clearance and volume ($Q_1, V_2$) transitions the state kernel to a $2 \times 2$ mammillary matrix requiring quadratic eigenvalue and spectral projector evaluations on forward dual numbers at every event boundary, increasing step time to ~0.72–1.79 s. The dominant cost at this tier remains the higher-order IFT closure's own $O(D^4)$ tensor footprint (see `validation/profiling/README.md`), not the structural ODE kernel itself.
+   - In Tiers 1–3, the structural model remains a 1-compartment analytical kernel while parameter dimensions scale from $D=5 \to 8 \to 11$ and joint AD dimensions from $n=5 \to 7 \to 8$. Per-step ranges are 5.0–9.2 ms, 12.1–26.3 ms, and 22.5–80.3 ms.
+   - Tier 4 adds intercompartmental clearance and volume ($Q_1, V_2$), moving to a $2 \times 2$ mammillary spectral kernel and $n=10$ exact joint derivatives. After issue #96's symmetric packing and buffer reuse, its range is 0.236–1.363 s/step. The remaining dominant work is exact higher-order contraction and packed indexing; storage grows as $O(n^4)$, not $O(D^4)$ because Omega coordinates are handled separately by the IFT closure (see `validation/profiling/README.md`).
 
 5. **Parameter Recovery Across Dimensions**:
    - Mean relative parameter estimation error against ground truth across all identifiable parameters remained tightly bounded between 4.5% and 22.0% across all tiers within just 4 iterations.

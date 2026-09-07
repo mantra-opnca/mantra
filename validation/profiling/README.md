@@ -78,6 +78,7 @@ reproducible numbers to assert equality against. There is deliberately no
 ```sh
 just profile-large-scale
 just profile-optimizer-scaling-tier4
+just higher-order-dual-scaling
 ```
 
 Each writes a flamegraph SVG per fit to `assets/` and a JSON summary of the
@@ -87,6 +88,10 @@ correctness/scientific-invariant gate, the same rationale
 `validation/solver-spike/README.md` already documents for its own
 `validation-solver-spike-plots` recipe.
 
+The first two recipes are sampling profiles. `higher-order-dual-scaling` is a deterministic
+representation/allocation contract plus a timing characterization; it writes
+`reports/higher_order_dual_scaling.json` and is part of `just validation`.
+
 ## Findings
 
 - **Issue #94** (fixed): the first-pass flamegraphs showed allocator functions
@@ -94,16 +99,100 @@ correctness/scientific-invariant gate, the same rationale
   targets, traced to `HigherOrderDual`'s O(dimension^3) nested-`Vec` tensor
   allocations and heap-allocated index buffers in `leibniz_sum`/
   `composed_derivative`. Both are now flat, single-allocation buffers and
-  fixed-size stack arrays respectively; re-running `just profile-large-scale`
-  and `just profile-optimizer-scaling-tier4` after the fix shows neither
-  function appearing in either flamegraph's hot path any longer.
-- **Issue #96** (open): at tier4 (D=13), `HigherOrderDual::dimension_zeros`
-  is now the dominant self-time function (~79% of the top 15 samples for
-  `natural-gradient`) — the still-necessary O(dimension^4) allocation per
-  elementary dual-number operation, not the allocation-storm bug issue #94
-  fixed. Worth its own follow-up (buffer reuse across elementary operations)
-  if tier4-scale dimensions become a common case rather than a scaling-limit
-  stress test.
+  fixed-size stack arrays respectively. The issue #96 rerun still contains allocator frames from
+  other fit-wide values and contains `leibniz_sum` computation itself, but not the nested tensor
+  allocation scheme or heap-allocated Leibniz index buffers that issue #94 removed.
+- **Issue #96** (fixed): `Tensor3` and `Tensor4` now retain only permutation-unique
+  mixed partials, and consuming arithmetic/composition reuses the left-hand derivative buffers.
+  The tuple-indexed API and exact derivative values are unchanged. In the rerun profiles,
+  `HigherOrderDual::dimension_zeros` has disappeared from the reported hot frames. At tier4,
+  the full optimizer manifold has `D=13`, while the joint higher-order carrier has
+  `n=p+r+q=10`; Omega chart coordinates enter the IFT closure separately.
+- The new dominant exact higher-order frames are contraction and packed-index work
+  (`leibniz_sum`, `Tensor3::offset`, and `Tensor4::offset`). Allocator frames remain in the
+  whole-fit profiles because fitting still constructs other vectors and derivative carriers;
+  the deterministic microbenchmark confirms that a consuming `HigherOrderDual` multiply and
+  composite expression perform zero heap allocations after their inputs exist.
+- The same tier4 benchmark before/after issue #96 shows material end-to-end improvement despite
+  normal timing noise:
+
+  | Optimizer | Before (ms/step) | After (ms/step) | Speedup |
+  |---|---:|---:|---:|
+  | Natural gradient | 718.9 | 236.2 | 3.04x |
+  | Fisher scoring | 1,025.4 | 584.7 | 1.75x |
+  | BFGS | 1,249.9 | 741.5 | 1.69x |
+  | L-BFGS | 987.7 | 429.8 | 2.30x |
+  | R-BFGS | 1,787.0 | 1,363.2 | 1.31x |
+  | RTR | 844.6 | 243.3 | 3.47x |
+  | Euclidean | 806.0 | 287.9 | 2.80x |
+
+  These are whole-step measurements on the same checked-in tier4 fixture, not an isolated tensor
+  claim. The q=8 IFT contraction microbenchmark became slower in isolation because packed tuple
+  canonicalization adds indexing cost; `validation/derivatives/README.md` reports that regression
+  explicitly alongside the nearly unchanged full-subject time.
 - Re-running `validation/large_scale`'s benchmark after issue #94's fix also
   surfaced a real (reproducible) Amdahl parallel-fraction dip at low thread
   counts, tracked separately in issue #95 and `validation/parallel/README.md`.
+
+### Exact fourth-order storage and allocation benchmark
+
+The dimension controlling `HigherOrderDual` storage is
+
+$$
+n_{\mathrm{per\ subject}}=p_\theta+r_\sigma+q_\eta,
+$$
+
+because each subject's conditional objective is differentiated separately in
+`[fixed_log; residual_log; eta_i]` coordinates and subject contributions are then summed. Here
+$\theta$ means population fixed effects; $q_\eta$ is both the length of subject $i$'s individual
+random-effect vector $\eta_i$ and the row/column dimension of the shared population covariance
+matrix $\Omega$; and $\sigma$ means residual variance/error-model parameters. If $\Omega$ is
+diagonal, $q_\eta$ is also the number of fitted random-effect variances often informally called
+"the omegas." A dense $\Omega$ instead has $q_\eta(q_\eta+1)/2$ fitted covariance coordinates.
+Although $N$ subjects
+contain $Nq_\eta$ realized eta values altogether, MANTRA does not construct one joint derivative
+carrier over them: patient count increases total work approximately linearly and peak memory with
+the number of concurrently evaluated subjects, not the dimension of each carrier. Realized
+individual observation errors $\epsilon$ are not derivative coordinates.
+
+Neural-network weights used as population-level structural parameters are part of $p_\theta$ and
+therefore count individually. The $q_\eta(q_\eta+1)/2$ log-Cholesky coordinates of the population
+random-effect covariance $\Omega$ do **not** occupy this carrier; they are handled separately by
+analytic matrix calculus in the IFT closure. They do still contribute to the outer optimizer
+manifold dimension $D=p_\theta+\dim(\Omega)+r_\sigma$. Model states and observations affect
+evaluation work and carrier lifetimes, not the number of independent derivative coordinates.
+
+For joint derivative dimension `n`, one carrier stores dense value/gradient/Hessian terms and
+packed symmetric third/fourth derivatives:
+
+$$
+1+n+n^2+{n+2 \choose 3}+{n+3 \choose 4}\quad\mathrm{f64\ entries}.
+$$
+
+| `n` | Dense d0-d4 bytes | Packed bytes | Reduction | Owned composite time | Owned multiply/composite allocations |
+|---:|---:|---:|---:|---:|---:|
+| 5 | 6,248 | 1,088 | 5.74x | 0.033 ms | 0 / 0 |
+| 10 | 88,888 | 8,368 | 10.62x | 0.257 ms | 0 / 0 |
+| 13 | 247,528 | 19,664 | 12.59x | 0.635 ms | 0 / 0 |
+| 20 | 1,347,368 | 86,528 | 15.57x | 3.048 ms | 0 / 0 |
+| 32 | 8,659,208 | 475,208 | 18.22x | 19.795 ms | 0 / 0 |
+| 56 | 80,106,440 | 3,913,400 | 20.47x | 102.577 ms | 0 / 0 |
+
+Timings are characterization data from this machine, not a portable performance guarantee.
+Numeric payload counts are exact and hardware-independent. They exclude small `Vec`/struct metadata
+and allocator bookkeeping. Projected `f64` payload bytes for one carrier are:
+
+| `n` | Packed entries | Packed bytes | Approximate binary size |
+|---:|---:|---:|---:|
+| 64 | 816,401 | 6,531,208 | 6.23 MiB |
+| 128 | 12,090,913 | 96,727,304 | 92.25 MiB |
+| 192 | 59,644,721 | 477,157,768 | 455.05 MiB |
+| 256 | 186,076,225 | 1,488,609,800 | 1.39 GiB |
+| 512 | 2,919,749,761 | 23,357,998,088 | 21.75 GiB |
+| 1,024 | 46,262,432,001 | 370,099,456,008 | 344.68 GiB |
+
+The report's 256 MiB marker is only a representative per-carrier numeric-payload budget used by the automated
+check; it is not a MANTRA limit. Users should combine the exact byte counts with the number of
+simultaneously live carriers and their own workstation or HPC capacity. The scientific limitation
+is the remaining quartic growth, which makes full materialization unsuitable for neural-scale
+parameter counts regardless of the substantial constant-factor reduction here.

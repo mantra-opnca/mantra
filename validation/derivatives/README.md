@@ -411,14 +411,14 @@ and plotted by `python3 validation/scripts/plot_ift_contraction_optimization.py 
 
 | $q$ | $\dim(\Omega)$ | $\theta_D$ | Coordinate Contraction (ms) | Algebraic Matrix Calculus (ms) | Contraction Speedup | Full Subject Eval (ms) | Max Abs Diff ($\varepsilon$) |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 1 | 6 | 0.010 | 0.004 | **2.7x** | 1.59 | 4.44e-16 |
-| 2 | 3 | 8 | 0.029 | 0.008 | **3.6x** | 3.25 | 1.78e-15 |
-| 3 | 6 | 11 | 0.126 | 0.025 | **5.1x** | 7.40 | 5.22e-15 |
-| 4 | 10 | 15 | 0.585 | 0.075 | **7.8x** | 12.23 | 7.11e-15 |
-| 5 | 15 | 20 | 3.055 | 0.223 | **13.7x** | 18.32 | 7.11e-15 |
-| 6 | 21 | 26 | 15.159 | 1.128 | **13.4x** | 27.76 | 1.07e-14 |
-| 8 | 36 | 41 | 233.352 | 3.553 | **65.7x** | 56.36 | 1.42e-14 |
+| 1 | 1 | 6 | 0.033 | 0.013 | **2.6x** | 0.80 | 2.22e-16 |
+| 2 | 3 | 8 | 0.100 | 0.041 | **2.4x** | 1.51 | 8.88e-16 |
+| 3 | 6 | 11 | 0.362 | 0.136 | **2.7x** | 2.45 | 3.66e-15 |
+| 4 | 10 | 15 | 1.401 | 0.452 | **3.1x** | 5.28 | 1.68e-14 |
+| 5 | 15 | 20 | 6.591 | 1.751 | **3.8x** | 8.64 | 1.07e-14 |
+| 6 | 21 | 26 | 27.791 | 5.859 | **4.7x** | 14.69 | 7.11e-15 |
+| 8 | 36 | 41 | 343.348 | 42.660 | **8.0x** | 56.48 | 9.77e-15 |
 
 Across all dimensions $q \in \{1, \dots, 8\}$, coordinate-free algebraic matrix calculus matches coordinate-level tensor contraction to
-floating-point machine precision ($\max |\Delta| \le 1.42 \times 10^{-14}$), while accelerating the contraction kernel by **65.7x** at $q=8$.
-For a population of $N=100$ subjects at $q=8$, this optimization reduces per-iteration contraction overhead from **23.3 seconds** to **0.36 seconds**.
+floating-point machine precision ($\max |\Delta| \le 1.68 \times 10^{-14}$), while accelerating the contraction kernel by **8.0x** at $q=8$ in this rerun.
+For a population of $N=100$ subjects at $q=8$, the isolated contraction timings correspond to **34.3 seconds** for coordinate contraction versus **4.27 seconds** for matrix calculus. Packed third-/fourth-order storage greatly reduces the full closure's memory and total evaluation cost, but tuple canonicalization changes the constant factors of this older microbenchmark; both results are retained rather than presenting the storage optimization as a universal speedup for every isolated kernel.

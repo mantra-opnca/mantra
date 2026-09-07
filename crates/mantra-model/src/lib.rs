@@ -4423,6 +4423,60 @@ pub trait DualNumber: Clone {
     fn min(&self, other: &Self) -> Self;
     fn max(&self, other: &Self) -> Self;
     fn is_finite(&self) -> bool;
+
+    // Ownership-aware counterparts let large derivative carriers reuse the consumed left-hand
+    // side's storage. Defaults preserve the existing contract for lightweight implementors.
+    fn add_owned(self, other: &Self) -> Self {
+        self.add(other)
+    }
+    fn subtract_owned(self, other: &Self) -> Self {
+        self.subtract(other)
+    }
+    fn multiply_owned(self, other: &Self) -> Self {
+        self.multiply(other)
+    }
+    fn divide_owned(self, other: &Self) -> Self {
+        self.divide(other)
+    }
+    fn scale_owned(self, factor: f64) -> Self {
+        self.scale(factor)
+    }
+    fn exp_owned(self) -> Self {
+        self.exp()
+    }
+    fn log_owned(self) -> Result<Self> {
+        self.log()
+    }
+    fn sin_owned(self) -> Self {
+        self.sin()
+    }
+    fn cos_owned(self) -> Self {
+        self.cos()
+    }
+    fn asin_owned(self) -> Result<Self> {
+        self.asin()
+    }
+    fn atan_owned(self) -> Self {
+        self.atan()
+    }
+    fn sqrt_owned(self) -> Result<Self> {
+        self.sqrt()
+    }
+    fn abs_owned(self) -> Self {
+        self.abs()
+    }
+    fn lgamma_owned(self) -> Result<Self> {
+        self.lgamma()
+    }
+    fn digamma_owned(self) -> Result<Self> {
+        self.digamma()
+    }
+    fn min_owned(self, other: &Self) -> Self {
+        self.min(other)
+    }
+    fn max_owned(self, other: &Self) -> Self {
+        self.max(other)
+    }
 }
 
 /// Closed-form derivative sequences `[phi(x0), phi'(x0), phi''(x0), phi'''(x0), phi''''(x0)]` for
@@ -5038,7 +5092,7 @@ pub struct LikelihoodLeaves<T> {
 /// compositions below, which all need unary negation and have no `DualNumber` trait method for it
 /// (there's no need for one — this one-liner is all any of them require).
 fn negate<T: DualNumber>(x: &T, dimension: usize) -> T {
-    T::constant(0.0, dimension).subtract(x)
+    T::constant(0.0, dimension).subtract_owned(x)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -5114,20 +5168,20 @@ fn evaluate_expression_forward<T: DualNumber>(
             let mut total = T::constant(0.0, dimension);
             for arg in args {
                 let value = evaluate(arg, cache, visiting)?;
-                total = total.add(&value);
+                total = total.add_owned(&value);
             }
             total
         }
         Expression::Subtract { left, right } => {
             let left = evaluate(left, cache, visiting)?;
             let right = evaluate(right, cache, visiting)?;
-            left.subtract(&right)
+            left.subtract_owned(&right)
         }
         Expression::Multiply { args } => {
             let mut product = T::constant(1.0, dimension);
             for arg in args {
                 let factor = evaluate(arg, cache, visiting)?;
-                product = product.multiply(&factor);
+                product = product.multiply_owned(&factor);
             }
             product
         }
@@ -5137,71 +5191,82 @@ fn evaluate_expression_forward<T: DualNumber>(
         } => {
             let numerator = evaluate(numerator, cache, visiting)?;
             let denominator = evaluate(denominator, cache, visiting)?;
-            numerator.divide(&denominator)
+            numerator.divide_owned(&denominator)
         }
-        Expression::Exp { arg } => evaluate(arg, cache, visiting)?.exp(),
-        Expression::Log { arg } => evaluate(arg, cache, visiting)?.log()?,
-        Expression::Sin { arg } => evaluate(arg, cache, visiting)?.sin(),
-        Expression::Cos { arg } => evaluate(arg, cache, visiting)?.cos(),
+        Expression::Exp { arg } => evaluate(arg, cache, visiting)?.exp_owned(),
+        Expression::Log { arg } => evaluate(arg, cache, visiting)?.log_owned()?,
+        Expression::Sin { arg } => evaluate(arg, cache, visiting)?.sin_owned(),
+        Expression::Cos { arg } => evaluate(arg, cache, visiting)?.cos_owned(),
         Expression::Tan { arg } => {
             let x = evaluate(arg, cache, visiting)?;
-            x.sin().divide(&x.cos())
+            let cosine = x.cos();
+            x.sin_owned().divide_owned(&cosine)
         }
-        Expression::Asin { arg } => evaluate(arg, cache, visiting)?.asin()?,
+        Expression::Asin { arg } => evaluate(arg, cache, visiting)?.asin_owned()?,
         Expression::Acos { arg } => {
             let x = evaluate(arg, cache, visiting)?.asin()?;
-            T::constant(std::f64::consts::FRAC_PI_2, dimension).subtract(&x)
+            T::constant(std::f64::consts::FRAC_PI_2, dimension).subtract_owned(&x)
         }
-        Expression::Atan { arg } => evaluate(arg, cache, visiting)?.atan(),
+        Expression::Atan { arg } => evaluate(arg, cache, visiting)?.atan_owned(),
         Expression::Sinh { arg } => {
             let x = evaluate(arg, cache, visiting)?;
             let neg_x = negate(&x, dimension);
-            x.exp().subtract(&neg_x.exp()).scale(0.5)
+            x.exp_owned()
+                .subtract_owned(&neg_x.exp_owned())
+                .scale_owned(0.5)
         }
         Expression::Cosh { arg } => {
             let x = evaluate(arg, cache, visiting)?;
             let neg_x = negate(&x, dimension);
-            x.exp().add(&neg_x.exp()).scale(0.5)
+            x.exp_owned().add_owned(&neg_x.exp_owned()).scale_owned(0.5)
         }
         Expression::Tanh { arg } => {
             let x = evaluate(arg, cache, visiting)?;
             let neg_x = negate(&x, dimension);
-            let (e_pos, e_neg) = (x.exp(), neg_x.exp());
-            e_pos.subtract(&e_neg).divide(&e_pos.add(&e_neg))
+            let (e_pos, e_neg) = (x.exp_owned(), neg_x.exp_owned());
+            let denominator = e_pos.add(&e_neg);
+            e_pos.subtract_owned(&e_neg).divide_owned(&denominator)
         }
         Expression::Asinh { arg } => {
             let x = evaluate(arg, cache, visiting)?;
-            let inner = x.multiply(&x).add(&T::constant(1.0, dimension)).sqrt()?;
-            x.add(&inner).log()?
+            let inner = x
+                .multiply(&x)
+                .add_owned(&T::constant(1.0, dimension))
+                .sqrt_owned()?;
+            x.add_owned(&inner).log_owned()?
         }
         Expression::Acosh { arg } => {
             let x = evaluate(arg, cache, visiting)?;
             let inner = x
                 .multiply(&x)
-                .subtract(&T::constant(1.0, dimension))
-                .sqrt()?;
-            x.add(&inner).log()?
+                .subtract_owned(&T::constant(1.0, dimension))
+                .sqrt_owned()?;
+            x.add_owned(&inner).log_owned()?
         }
         Expression::Atanh { arg } => {
             let x = evaluate(arg, cache, visiting)?;
-            let numerator = T::constant(1.0, dimension).add(&x);
-            let denominator = T::constant(1.0, dimension).subtract(&x);
-            numerator.divide(&denominator).log()?.scale(0.5)
+            let numerator = T::constant(1.0, dimension).add_owned(&x);
+            let denominator = T::constant(1.0, dimension).subtract_owned(&x);
+            numerator
+                .divide_owned(&denominator)
+                .log_owned()?
+                .scale_owned(0.5)
         }
         Expression::Logit { arg } => {
             let x = evaluate(arg, cache, visiting)?;
-            let denominator = T::constant(1.0, dimension).subtract(&x);
-            x.divide(&denominator).log()?
+            let denominator = T::constant(1.0, dimension).subtract_owned(&x);
+            x.divide_owned(&denominator).log_owned()?
         }
         Expression::Expit { arg } => {
             let x = evaluate(arg, cache, visiting)?;
             let neg_x = negate(&x, dimension);
-            T::constant(1.0, dimension).divide(&T::constant(1.0, dimension).add(&neg_x.exp()))
+            let denominator = T::constant(1.0, dimension).add_owned(&neg_x.exp_owned());
+            T::constant(1.0, dimension).divide_owned(&denominator)
         }
-        Expression::Lgamma { arg } => evaluate(arg, cache, visiting)?.lgamma()?,
-        Expression::Digamma { arg } => evaluate(arg, cache, visiting)?.digamma()?,
-        Expression::Sqrt { arg } => evaluate(arg, cache, visiting)?.sqrt()?,
-        Expression::Abs { arg } => evaluate(arg, cache, visiting)?.abs(),
+        Expression::Lgamma { arg } => evaluate(arg, cache, visiting)?.lgamma_owned()?,
+        Expression::Digamma { arg } => evaluate(arg, cache, visiting)?.digamma_owned()?,
+        Expression::Sqrt { arg } => evaluate(arg, cache, visiting)?.sqrt_owned()?,
+        Expression::Abs { arg } => evaluate(arg, cache, visiting)?.abs_owned(),
         Expression::Negate { arg } => negate(&evaluate(arg, cache, visiting)?, dimension),
         Expression::Pow { base, exponent } => {
             let base = evaluate(base, cache, visiting)?;
@@ -5211,20 +5276,22 @@ fn evaluate_expression_forward<T: DualNumber>(
                 ));
             }
             let exponent = evaluate(exponent, cache, visiting)?;
-            exponent.multiply(&base.log()?).exp()
+            exponent.multiply_owned(&base.log()?).exp_owned()
         }
         Expression::Softplus { arg } => {
             let x = evaluate(arg, cache, visiting)?;
-            T::constant(1.0, dimension).add(&x.exp()).log()?
+            T::constant(1.0, dimension)
+                .add_owned(&x.exp_owned())
+                .log_owned()?
         }
         Expression::Relu { arg } => {
-            evaluate(arg, cache, visiting)?.max(&T::constant(0.0, dimension))
+            evaluate(arg, cache, visiting)?.max_owned(&T::constant(0.0, dimension))
         }
         Expression::Min { left, right } => {
-            evaluate(left, cache, visiting)?.min(&evaluate(right, cache, visiting)?)
+            evaluate(left, cache, visiting)?.min_owned(&evaluate(right, cache, visiting)?)
         }
         Expression::Max { left, right } => {
-            evaluate(left, cache, visiting)?.max(&evaluate(right, cache, visiting)?)
+            evaluate(left, cache, visiting)?.max_owned(&evaluate(right, cache, visiting)?)
         }
     };
     if result.is_finite() {

@@ -21,10 +21,10 @@
 //! *plain* (non-`_sens`) implicit solver (`solve_ode_segment_second_order`/
 //! `solve_ode_segment_higher_order`), using a block-diagonal, order-broadcast Newton preconditioner
 //! (see those functions' doc comments) rather than diffsol's own sensitivity machinery. At third/
-//! fourth order the augmented state is packed via `SymmetricIndex`'s canonical (non-decreasing)
-//! multi-indices rather than `HigherOrderDual`'s own dense tensors — an exact derivative tensor is
-//! invariant under index permutation (Clairaut's theorem), and dense packing at this crate's
-//! typical joint dimensions is numerically intractable (confirmed empirically: a two-compartment,
+//! fourth order the augmented state uses the same canonical (non-decreasing) multi-indices as
+//! `HigherOrderDual`'s symmetric packed tensors. An exact derivative tensor is invariant under
+//! index permutation (Clairaut's theorem), and dense packing at this crate's typical joint
+//! dimensions is numerically intractable (confirmed empirically: a two-compartment,
 //! joint-dimension-5 fixture's augmented diffsol solve did not finish in five minutes with dense
 //! packing, and finishes in low single-digit seconds with symmetric packing).
 //!
@@ -1097,24 +1097,6 @@ fn canonical_tuples(dimension: usize, order: usize) -> Vec<Vec<usize>> {
     out
 }
 
-/// All permutations of `items` (duplicates included when `items` has repeats — harmless, since
-/// every permutation of a repeated tuple maps to the same canonical slot).
-fn permutations_of(items: &[usize]) -> Vec<Vec<usize>> {
-    if items.len() <= 1 {
-        return vec![items.to_vec()];
-    }
-    let mut out = Vec::new();
-    for i in 0..items.len() {
-        let mut rest = items.to_vec();
-        let head = rest.remove(i);
-        for mut perm in permutations_of(&rest) {
-            perm.insert(0, head);
-            out.push(perm);
-        }
-    }
-    out
-}
-
 /// A canonical symmetric-index scheme for packing a `HigherOrderDual`'s second-/third-/
 /// fourth-order tensors into `solve_ode_segment_higher_order`'s augmented diffsol state. An exact
 /// derivative tensor is invariant under permutation of its indices (Clairaut's theorem), so
@@ -1122,17 +1104,13 @@ fn permutations_of(items: &[usize]) -> Vec<Vec<usize>> {
 /// loses no information while cutting the per-compartment chunk from a dense `dimension^4`-scaling
 /// count down to a `binomial(dimension+3, 4)`-scaling one (126 vs. 781 at this fixture's joint
 /// dimension 5 — the difference between a diffsol solve that finishes in seconds and one that
-/// doesn't finish in five minutes, confirmed empirically while implementing this). `*_of` are
-/// dense-index -> canonical-slot lookup tables, built once per `dimension` and reused by every
-/// `rhs`/`jac`/`init` closure invocation within one `solve_ode_segment_higher_order` call.
+/// doesn't finish in five minutes, confirmed empirically while implementing this). The canonical
+/// tuple lists are built once per `dimension`; `Tensor3`/`Tensor4` use the identical packed rank.
 struct SymmetricIndex {
     dimension: usize,
     order2: Vec<[usize; 2]>,
     order3: Vec<[usize; 3]>,
     order4: Vec<[usize; 4]>,
-    order2_of: Vec<Vec<usize>>,
-    order3_of: Vec<Vec<Vec<usize>>>,
-    order4_of: Vec<Vec<Vec<Vec<usize>>>>,
 }
 
 impl SymmetricIndex {
@@ -1154,34 +1132,11 @@ impl SymmetricIndex {
             Vec::new()
         };
 
-        let mut order2_of = vec![vec![0usize; dimension]; dimension];
-        for (slot, idx) in order2.iter().enumerate() {
-            for perm in permutations_of(idx) {
-                order2_of[perm[0]][perm[1]] = slot;
-            }
-        }
-        let mut order3_of = vec![vec![vec![0usize; dimension]; dimension]; dimension];
-        for (slot, idx) in order3.iter().enumerate() {
-            for perm in permutations_of(idx) {
-                order3_of[perm[0]][perm[1]][perm[2]] = slot;
-            }
-        }
-        let mut order4_of =
-            vec![vec![vec![vec![0usize; dimension]; dimension]; dimension]; dimension];
-        for (slot, idx) in order4.iter().enumerate() {
-            for perm in permutations_of(idx) {
-                order4_of[perm[0]][perm[1]][perm[2]][perm[3]] = slot;
-            }
-        }
-
         Self {
             dimension,
             order2,
             order3,
             order4,
-            order2_of,
-            order3_of,
-            order4_of,
         }
     }
 
@@ -1207,48 +1162,29 @@ impl SymmetricIndex {
         packed
     }
 
-    /// Inverse of `pack`: broadcasts each canonical-slot value to every dense tensor position
-    /// permutation-equivalent to it, reconstructing the full dense `HigherOrderDual`
-    /// `ode_derivative_forward` needs as input.
+    /// Inverse of `pack`: writes each canonical-slot value directly into the symmetric tensor
+    /// representation used by `HigherOrderDual`.
     fn unpack(&self, chunk: &[f64]) -> HigherOrderDual {
         let dim = self.dimension;
         let value = chunk[0];
         let d1 = chunk[1..1 + dim].to_vec();
         let base2 = 1 + dim;
-        let d2 = Tensor2::from_flat(
-            (0..dim)
-                .flat_map(|i| (0..dim).map(move |j| chunk[base2 + self.order2_of[i][j]]))
-                .collect(),
-            dim,
-        );
+        let mut d2 = Tensor2::zeros(dim);
+        for (slot, &[i, j]) in self.order2.iter().enumerate() {
+            let entry = chunk[base2 + slot];
+            d2[i][j] = entry;
+            d2[j][i] = entry;
+        }
         let base3 = base2 + self.order2.len();
-        let d3 = Tensor3::from_flat(
-            (0..dim)
-                .flat_map(|i| {
-                    (0..dim).flat_map(move |j| {
-                        (0..dim).map(move |k| chunk[base3 + self.order3_of[i][j][k]])
-                    })
-                })
-                .collect(),
-            dim,
-        );
+        let mut d3 = Tensor3::zeros(dim);
+        for (slot, &idx) in self.order3.iter().enumerate() {
+            d3[idx] = chunk[base3 + slot];
+        }
         let base4 = base3 + self.order3.len();
-        let d4 = if self.order4.is_empty() {
-            Tensor4::from_flat(Vec::new(), 0)
-        } else {
-            Tensor4::from_flat(
-                (0..dim)
-                    .flat_map(|i| {
-                        (0..dim).flat_map(move |j| {
-                            (0..dim).flat_map(move |k| {
-                                (0..dim).map(move |l| chunk[base4 + self.order4_of[i][j][k][l]])
-                            })
-                        })
-                    })
-                    .collect(),
-                dim,
-            )
-        };
+        let mut d4 = Tensor4::zeros(if self.order4.is_empty() { 0 } else { dim });
+        for (slot, &idx) in self.order4.iter().enumerate() {
+            d4[idx] = chunk[base4 + slot];
+        }
         HigherOrderDual {
             value,
             d1,

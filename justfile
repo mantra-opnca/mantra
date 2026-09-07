@@ -48,6 +48,8 @@ validation:
     python3 validation/scripts/plot_derivative_diagnostics.py .
     python3 validation/derivatives/scripts/validate_omega_derivatives_external_oracle.py
     cargo run -q --release -p mantra-information --example ift_tensor_contraction_benchmark
+    cargo run -q --release -p mantra-model --example higher_order_dual_scaling
+    python3 validation/scripts/verify_higher_order_dual_scaling.py .
     cargo run -q --release -p mantra-information --example adjoint_laplace_benchmark > validation/adjoint_laplace/reports/analytical_benchmark.json
     python3 validation/scripts/plot_ift_contraction_optimization.py .
     cargo run -q --release -p mantra-engine --example parameter_domain_step_size_grid
@@ -138,3 +140,7 @@ profile-large-scale:
 
 profile-optimizer-scaling-tier4:
     cargo run -q --profile profiling -p mantra-fit --example profile_optimizer_scaling_tier4
+
+higher-order-dual-scaling:
+    cargo run -q --release -p mantra-model --example higher_order_dual_scaling
+    python3 validation/scripts/verify_higher_order_dual_scaling.py .

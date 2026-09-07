@@ -178,7 +178,7 @@ def create_model_package(tier_idx, is_truth=True):
     model_id = f"{tier['name']}_{'truth' if is_truth else 'initial'}"
 
     return {
-        "schema_version": "mantra.model-package/v1alpha2",
+        "schema_version": "mantra.model-package/v1alpha3",
         "scientific_model": {
             "id": model_id,
             "parameters": params,

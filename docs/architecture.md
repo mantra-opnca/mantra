@@ -7,9 +7,9 @@ model, detachable data binding, analysis request, and runtime policy.
 The population target is named `LaplaceContinuous`. For subject \(i\), MANTRA
 minimizes the normalized conditional negative log density \(Q_i(\eta)\) and uses
 
-\[
+$$
 Q_i(\hat\eta_i) + \tfrac12\log|H_i| - \tfrac{q}{2}\log(2\pi).
-\]
+$$
 
 This name is deliberate: it is not a claim of behavioral equivalence to any
 external FOCE/FOCEI implementation.
@@ -61,11 +61,27 @@ log-determinant's own `theta`-sensitivity
 `population_laplace_nll_implicit_function_theorem_closure`) and, through it, `mantra-fit`'s
 gradient/curvature and `mantra-information`'s observed-information reports — is likewise supported
 for `generic_ode`, via `mantra_engine::ode::solve_ode_segment_higher_order`'s same seeded-state
-technique at fourth order. At this order the augmented diffsol state is packed via canonical
-(non-decreasing) multi-indices rather than `HigherOrderDual`'s own dense tensors — dense packing at
-this crate's typical joint dimensions proved numerically intractable (confirmed empirically), while
-the canonical packing (exploiting that an exact derivative tensor is invariant under index
-permutation, Clairaut's theorem) keeps every fixture-scale solve to low single-digit seconds.
+technique at fourth order. `HigherOrderDual` and the augmented diffsol state both store third- and
+fourth-order derivatives by canonical non-decreasing multi-index. This is exact because mixed
+partials are permutation-invariant (Clairaut's theorem), while reducing storage from $n^3+n^4$
+to ${n+2 \choose 3}+{n+3 \choose 4}$. Ownership-aware arithmetic and scalar composition reuse
+these packed buffers; the public tuple-indexed derivative API remains unchanged. The representation
+dimension is $n_{\mathrm{per\ subject}}=p_\theta+r_\sigma+q_\eta$ for each subject's
+`[fixed_log; residual_log; eta_i]` carrier—not $p_\theta+r_\sigma+Nq_\eta$. Subject closures are
+evaluated separately and summed, so $N$ patients increase work and concurrency-dependent peak
+memory but not one carrier's dimension. It is also not the total outer manifold dimension
+$D=p_\theta+\dim(\Omega)+r_\sigma$, because the population random-effect covariance $\Omega$ chart
+derivatives are applied separately by the IFT matrix calculus. Here $q_\eta$ is both the length of
+each subject's $\eta_i$ vector and the row/column dimension of $\Omega$; a diagonal $\Omega$ has
+$q_\eta$ fitted variances, while a dense one has $q_\eta(q_\eta+1)/2$ fitted covariance
+coordinates. $\sigma$ denotes residual variance/error-model parameters; realized
+observation errors $\epsilon$ are not derivative coordinates. Neural weights used as structural
+population fixed effects $\theta$ therefore increase $n$ directly.
+
+The representation is practical for the current exact Laplace closure, but its quartic asymptote remains a declared
+boundary: neural-scale models require matrix-free directional derivatives, implicit-adjoint/reverse
+products, or an explicitly named approximation rather than materialized full third-/fourth-order
+tensors (see `validation/profiling/README.md`).
 
 A third component executor, `mammillary_linear` (issue #32,
 [`validation/mammillary/README.md`](../validation/mammillary/README.md)), is a second concrete

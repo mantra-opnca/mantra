@@ -135,7 +135,7 @@
       "description": "Standard initial values near truth (within 20%)",
       "final_objective": 1156.1022642353325,
       "final_parameters": {
-        "CL": 1.2090522965234574,
+        "CL": 1.2090522965234576,
         "Ka": 0.73149992300097,
         "SIGMA_ADD": 0.026245188830664165,
         "SIGMA_PROP": 0.1010229889981746,
@@ -151,34 +151,34 @@
       },
       "iterations": [
         {
-          "gradient_norm": 914.9281718095235,
+          "gradient_norm": 914.9281718095232,
           "iteration": 0,
           "objective": 1218.4034847124287,
           "step": 1.0
         },
         {
-          "gradient_norm": 683.0920866175048,
+          "gradient_norm": 683.0920866175055,
           "iteration": 1,
-          "objective": 1161.087729695635,
+          "objective": 1161.0877296956355,
           "step": 1.0
         }
       ],
       "iterations_count": 2,
       "objective_reduction": 62.301220477096194,
       "regime": "near_truth",
-      "wall_clock_s": 24.770121584
+      "wall_clock_s": 15.513587708
     },
     {
       "boundary_diagnostics": [],
       "converged": false,
       "description": "Fixed effects 10x higher than truth; high residual variance",
-      "final_objective": 5520.518488412389,
+      "final_objective": 5520.5184888637405,
       "final_parameters": {
-        "CL": 8.699989025752483,
-        "Ka": 0.17400479197455795,
-        "SIGMA_ADD": 0.15696078129807514,
-        "SIGMA_PROP": 1.0733684330878526,
-        "V": 140.19523930581948
+        "CL": 8.699989025719029,
+        "Ka": 0.1740047928757963,
+        "SIGMA_ADD": 0.15696078129809338,
+        "SIGMA_PROP": 1.0733684330736566,
+        "V": 140.19524004730593
       },
       "initial_objective": 5636.393202496787,
       "initial_parameters": {
@@ -196,30 +196,30 @@
           "step": 0.25
         },
         {
-          "gradient_norm": 2852.226786370176,
+          "gradient_norm": 2852.2267864062383,
           "iteration": 1,
-          "objective": 5548.369778079703,
+          "objective": 5548.369778079931,
           "step": 0.00390625
         }
       ],
       "iterations_count": 2,
-      "objective_reduction": 115.87471408439797,
+      "objective_reduction": 115.87471363304667,
       "regime": "overestimated_10x",
-      "wall_clock_s": 16.464803875
+      "wall_clock_s": 6.434722667
     },
     {
       "boundary_diagnostics": [
-        "227 of 300 subjects' conditional mode did not converge at the fitted point; Omega, residual, and their uncertainty may reflect an unstable region rather than a stable optimum"
+        "229 of 300 subjects' conditional mode did not converge at the fitted point; Omega, residual, and their uncertainty may reflect an unstable region rather than a stable optimum"
       ],
       "converged": false,
       "description": "Fixed effects 0.1x lower than truth; low residual variance",
-      "final_objective": 8453.67248101138,
+      "final_objective": 8453.672482253805,
       "final_parameters": {
-        "CL": 0.10004952832944075,
-        "Ka": 0.5600073675135928,
-        "SIGMA_ADD": 0.020414923261332464,
-        "SIGMA_PROP": 0.037944463318196286,
-        "V": 7.5348749931420915
+        "CL": 0.10004952832955427,
+        "Ka": 0.5600073675482065,
+        "SIGMA_ADD": 0.020414923261620147,
+        "SIGMA_PROP": 0.03794446331827524,
+        "V": 7.534874993344615
       },
       "initial_objective": 36074.745837077506,
       "initial_parameters": {
@@ -237,16 +237,16 @@
           "step": 1.0
         },
         {
-          "gradient_norm": 14618.610866934467,
+          "gradient_norm": 14618.610867796286,
           "iteration": 1,
-          "objective": 10124.144797702056,
+          "objective": 10124.144797703257,
           "step": 0.125
         }
       ],
       "iterations_count": 2,
-      "objective_reduction": 27621.073356066125,
+      "objective_reduction": 27621.0733548237,
       "regime": "underestimated_0_1x",
-      "wall_clock_s": 33.351056666
+      "wall_clock_s": 24.875724625
     },
     {
       "boundary_diagnostics": [
@@ -254,13 +254,13 @@
       ],
       "converged": false,
       "description": "Anisotropic error: CL 5x high, V 5x low, absorption inverted (ka=0.15 1/h)",
-      "final_objective": 2392.7468379016414,
+      "final_objective": 2392.74683790166,
       "final_parameters": {
-        "CL": 4.88363117416061,
+        "CL": 4.883631174160607,
         "Ka": 0.14836402976162338,
-        "SIGMA_ADD": 0.137891493005306,
-        "SIGMA_PROP": 0.09111673526793365,
-        "V": 1.9534133805553462
+        "SIGMA_ADD": 0.13789149300529316,
+        "SIGMA_PROP": 0.09111673526793405,
+        "V": 1.9534133805553477
       },
       "initial_objective": 4342.789526040726,
       "initial_parameters": {
@@ -278,16 +278,16 @@
           "step": 0.03125
         },
         {
-          "gradient_norm": 6505.18004030922,
+          "gradient_norm": 6505.180040309208,
           "iteration": 1,
-          "objective": 3856.725952845183,
+          "objective": 3856.725952845172,
           "step": 1.0
         }
       ],
       "iterations_count": 2,
-      "objective_reduction": 1950.0426881390845,
+      "objective_reduction": 1950.0426881390658,
       "regime": "anisotropic_misleading",
-      "wall_clock_s": 32.517514167
+      "wall_clock_s": 23.91365175
     },
     {
       "boundary_diagnostics": [
@@ -295,12 +295,12 @@
       ],
       "converged": false,
       "description": "Massive random effects (omega ~10x variance) and high residual noise",
-      "final_objective": 1432.7251339839725,
+      "final_objective": 1432.7251339839904,
       "final_parameters": {
         "CL": 1.0031352516706193,
-        "Ka": 0.8126307054005637,
-        "SIGMA_ADD": 0.05620790199479498,
-        "SIGMA_PROP": 0.10678980391306118,
+        "Ka": 0.8126307054005636,
+        "SIGMA_ADD": 0.056207901994795056,
+        "SIGMA_PROP": 0.10678980391306109,
         "V": 10.078308006582182
       },
       "initial_objective": 2476.116801594138,
@@ -313,22 +313,22 @@
       },
       "iterations": [
         {
-          "gradient_norm": 1323.7897194992258,
+          "gradient_norm": 1323.7897194992247,
           "iteration": 0,
           "objective": 2476.116801594138,
           "step": 0.25
         },
         {
-          "gradient_norm": 1026.487335142398,
+          "gradient_norm": 1026.4873351424162,
           "iteration": 1,
-          "objective": 1599.4135278857698,
+          "objective": 1599.4135278857732,
           "step": 0.5
         }
       ],
       "iterations_count": 2,
-      "objective_reduction": 1043.3916676101655,
+      "objective_reduction": 1043.3916676101476,
       "regime": "extreme_omega",
-      "wall_clock_s": 30.747712458
+      "wall_clock_s": 21.7812095
     }
   ],
   "scaling_sweep": [

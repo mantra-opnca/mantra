@@ -11,12 +11,12 @@
 //!    idx[complement(S)])`. This is the ordinary two-term product rule applied one derivative at
 //!    a time, generalized; [`leibniz_sum`] implements it directly by enumerating the (at most
 //!    `2^4 = 16`) subsets.
-//! 2. **Faà di Bruno via a first-derivative recursion**: for `h = phi(f)` where `phi` is a scalar
+//! 2. **Faà di Bruno composition**: for `h = phi(f)` where `phi` is a scalar
 //!    function whose own derivative sequence `[phi(x0), phi'(x0), phi''(x0), ...]` at the base
 //!    point is known in closed form, `dh/dx_{i0} = phi'(f) * df/dx_{i0}` lets every higher mixed
-//!    partial of `h` be written as a Leibniz product of `phi'(f)` (itself composed recursively,
-//!    one order shallower) and a "shifted" copy of `f`'s own tensor. [`compose_scalar`]
-//!    implements this once, generically; `exp`, `log`, `sin`, `cos`, `asin`, `atan`, `sqrt`,
+//!    partial of `h` be written as sums over set partitions. [`compose_scalar_owned`] implements
+//!    the order-at-most-four expansion once, overwriting an owned input from highest derivative
+//!    order to lowest without allocating scratch tensors; `exp`, `log`, `sin`, `cos`, `asin`, `atan`, `sqrt`,
 //!    `abs`, `lgamma`, and `digamma` are each just a 5-element derivative-sequence closed form fed
 //!    into it (the `sin_outer`/`cos_outer`/etc. functions in `crate::lib`, shared with
 //!    `ForwardValue`/`SecondOrderDual` so each closed form is derived once, not per type). The
@@ -26,19 +26,14 @@
 //!    inherent method, not part of the `DualNumber` trait, since the expression grammar has no use
 //!    for it.
 //!
-//! `reciprocal` (needed for `divide` and for `sqrt`'s use inside the censored-likelihood
-//! composition) is its own small recursion: differentiating `r*g = 1` (a constant, so all
-//! derivatives above order 0 vanish) isolates each order of `r` in terms of *strictly lower*
-//! orders of `r` and `g`'s own tensor, computed order-by-order.
+//! `divide_owned` differentiates `h*g=f` order-by-order in place; `reciprocal_owned` is the scalar
+//! composition with `phi(x)=1/x`.
 //!
-//! This design deliberately trades a larger, denser data structure (dense `d1`/`d2`/`d3`/`d4`
-//! tensors, `O(dimension^4)`) for a *smaller, single, independently-checkable combinatorial core*
-//! — appropriate here because this crate's coordinate dimension (fixed effects + residual
-//! parameters + random effects) is small for the one-compartment vertical slice, and because
-//! validated correctness matters far more than asymptotic cost (see `AGENTS.md`, `CLAUDE.md`
-//! testing philosophy). See `docs/architecture.md` and `validation/derivatives/README.md` for the
-//! validation evidence (index-symmetry/Clairaut checks, an independent finite-difference oracle,
-//! and cross-checks against the already-shipped `SecondOrderDual`-based order-0/1/2 results).
+//! `d2` remains dense, while `d3` and `d4` store only non-decreasing multi-indices, respectively
+//! `binomial(n+2,3)` and `binomial(n+3,4)` entries. Tuple indexing canonicalizes permutations, so
+//! the public exact-symmetric tensor contract is unchanged. This substantially extends the useful
+//! dimension range but remains combinatorial and is not a neural-scale derivative strategy; see
+//! `validation/profiling/README.md` for measured timings and exact capacity-planning byte counts.
 
 use mantra_types::{MantraError, Result};
 
@@ -49,8 +44,8 @@ use crate::{
 
 /// A value together with its exact derivative tensors up to fourth order with respect to a
 /// declared coordinate vector. `d1[i]` is `d(value)/dx_i`; `d2[i][j]` is `d²(value)/dx_i/dx_j`;
-/// `d3`/`d4` continue the pattern. All tensors are dense and, for an exact function, symmetric
-/// under permutation of their indices (Clairaut's theorem) — see the `tests` module for the
+/// `d3`/`d4` continue the pattern. `d2` is dense; `d3`/`d4` are symmetric packed tensors whose
+/// tuple index canonicalizes permutations (Clairaut's theorem). See the `tests` module for the
 /// symmetry checks that guard the propagation rules below.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HigherOrderDual {
@@ -74,22 +69,11 @@ fn get(t: &HigherOrderDual, idx: &[usize]) -> f64 {
     }
 }
 
-/// Writes the tensor entry at `idx` (order = `idx.len()`, 1..=4; order 0 is `t.value` itself).
-fn set(t: &mut HigherOrderDual, idx: &[usize], value: f64) {
-    match idx.len() {
-        1 => t.d1[idx[0]] = value,
-        2 => t.d2[idx[0]][idx[1]] = value,
-        3 => t.d3[[idx[0], idx[1], idx[2]]] = value,
-        4 => t.d4[[idx[0], idx[1], idx[2], idx[3]]] = value,
-        _ => unreachable!("set only used for orders 1..=4"),
-    }
-}
-
 /// The generalized Leibniz product-rule sum for `h = f*g` at index list `idx`: sums, over every
 /// subset `S` of the `idx` positions, `(f at idx[S]) * (g at idx[complement(S)])`. When
 /// `exclude_full_set` is set, the `S = idx` term (which would read `g`'s order-0 value only when
-/// `idx` is nonempty) is skipped — used by [`reciprocal`], which needs exactly this sum's "all
-/// strictly lower order" part to isolate its own unknown highest-order term.
+/// `idx` is nonempty) is skipped — used by `divide_owned`, which differentiates `h*g=f` and needs
+/// exactly this sum's lower-order part to isolate `h`'s unknown derivative at the current order.
 fn leibniz_sum(
     f: &HigherOrderDual,
     g: &HigherOrderDual,
@@ -121,87 +105,84 @@ fn leibniz_sum(
     total
 }
 
-/// The Faà-di-Bruno recursion term for `h = phi(f)` at index list `idx = [i0, rest...]`:
-/// `dh/dx_{i0} = phi'(f) * df/dx_{i0}`, so `h` at `idx` equals the Leibniz product of
-/// `phi_prime` (`phi'(f)`, already computed one order shallower by the caller) and `f`'s own
-/// tensor "shifted" by `i0` (i.e. read at `[i0] ++ (a subset of rest)`), summed over subsets of
-/// `rest`.
-fn composed_derivative(phi_prime: &HigherOrderDual, f: &HigherOrderDual, idx: &[usize]) -> f64 {
-    let i0 = idx[0];
-    let rest = &idx[1..];
-    let m = rest.len();
-    let limit: u32 = 1 << m;
-    let mut total = 0.0;
-    for mask in 0..limit {
-        let mut phi_idx = [0usize; 4];
-        let mut phi_len = 0;
-        let mut f_idx = [0usize; 4];
-        let mut f_len = 1;
-        f_idx[0] = i0;
-        for (position, &direction) in rest.iter().enumerate() {
-            if (mask >> position) & 1 == 1 {
-                phi_idx[phi_len] = direction;
-                phi_len += 1;
-            } else {
-                f_idx[f_len] = direction;
-                f_len += 1;
-            }
-        }
-        total += get(phi_prime, &phi_idx[..phi_len]) * get(f, &f_idx[..f_len]);
-    }
-    total
-}
-
 /// Composes a scalar function `phi` with `f`, given `phi`'s own derivative sequence
 /// `outer = [phi(x0), phi'(x0), phi''(x0), ...]` at `x0 = f.value`, up to order `outer.len() - 1`.
-/// Implements every transcendental operation this type needs (`exp`, `log`, `sqrt`,
-/// `standard_normal_cdf`) through one recursive mechanism: order-`k` entries of `h = phi(f)` are
-/// a Leibniz product of `phi'(f)` (recursively composed, one order shallower — `phi'`'s own
-/// derivative sequence is just `outer` shifted by one) and `f`'s own tensor. `exp` is the
-/// self-referential special case `outer = [e^x0, e^x0, ...]` (since `exp' = exp`), needing no
-/// special-casing here.
+/// The explicit order-at-most-four Faà di Bruno expansion lets an owned input be overwritten from
+/// highest to lowest order: an order-k output reads only the same input entry at order k and lower
+/// input orders, so no scratch tensor or recursively allocated `phi'(f)` dual is required.
 fn compose_scalar(f: &HigherOrderDual, outer: &[f64]) -> HigherOrderDual {
+    compose_scalar_owned(f.clone(), outer)
+}
+
+fn compose_scalar_owned(mut f: HigherOrderDual, outer: &[f64]) -> HigherOrderDual {
     let n = f.dimension();
-    let max_order = (outer.len() - 1).min(f.max_order as usize);
-    let mut h = HigherOrderDual::constant_through_order(outer[0], n, max_order as u8);
-    if max_order == 0 {
-        return h;
+    let order = (outer.len() - 1).min(f.max_order as usize) as u8;
+    if order < 4 && f.max_order >= 4 {
+        f = f.truncate_to_third_order();
     }
-    let phi_prime = compose_scalar(f, &outer[1..]);
-    for i in 0..n {
-        h.d1[i] = composed_derivative(&phi_prime, f, &[i]);
-    }
-    if max_order == 1 {
-        return h;
-    }
-    for i in 0..n {
-        for j in 0..n {
-            h.d2[i][j] = composed_derivative(&phi_prime, f, &[i, j]);
-        }
-    }
-    if max_order == 2 {
-        return h;
-    }
-    for i in 0..n {
-        for j in 0..n {
-            for k in 0..n {
-                h.d3[[i, j, k]] = composed_derivative(&phi_prime, f, &[i, j, k]);
-            }
-        }
-    }
-    if max_order == 3 {
-        return h;
-    }
-    for i in 0..n {
-        for j in 0..n {
-            for k in 0..n {
-                for l in 0..n {
-                    h.d4[[i, j, k, l]] = composed_derivative(&phi_prime, f, &[i, j, k, l]);
+    f.max_order = order;
+
+    if order >= 4 {
+        for i in 0..n {
+            for j in i..n {
+                for k in j..n {
+                    for l in k..n {
+                        let fi = f.d1[i];
+                        let fj = f.d1[j];
+                        let fk = f.d1[k];
+                        let fl = f.d1[l];
+                        let value = outer[1] * f.d4[[i, j, k, l]]
+                            + outer[2]
+                                * (f.d3[[i, j, k]] * fl
+                                    + f.d3[[i, j, l]] * fk
+                                    + f.d3[[i, k, l]] * fj
+                                    + f.d3[[j, k, l]] * fi
+                                    + f.d2[i][j] * f.d2[k][l]
+                                    + f.d2[i][k] * f.d2[j][l]
+                                    + f.d2[i][l] * f.d2[j][k])
+                            + outer[3]
+                                * (f.d2[i][j] * fk * fl
+                                    + f.d2[i][k] * fj * fl
+                                    + f.d2[i][l] * fj * fk
+                                    + f.d2[j][k] * fi * fl
+                                    + f.d2[j][l] * fi * fk
+                                    + f.d2[k][l] * fi * fj)
+                            + outer[4] * fi * fj * fk * fl;
+                        f.d4[[i, j, k, l]] = value;
+                    }
                 }
             }
         }
     }
-    h
+    if order >= 3 {
+        for i in 0..n {
+            for j in i..n {
+                for k in j..n {
+                    let value = outer[1] * f.d3[[i, j, k]]
+                        + outer[2]
+                            * (f.d2[i][j] * f.d1[k] + f.d2[i][k] * f.d1[j] + f.d2[j][k] * f.d1[i])
+                        + outer[3] * f.d1[i] * f.d1[j] * f.d1[k];
+                    f.d3[[i, j, k]] = value;
+                }
+            }
+        }
+    }
+    if order >= 2 {
+        for i in 0..n {
+            for j in i..n {
+                let value = outer[1] * f.d2[i][j] + outer[2] * f.d1[i] * f.d1[j];
+                f.d2[i][j] = value;
+                f.d2[j][i] = value;
+            }
+        }
+    }
+    if order >= 1 {
+        for derivative in &mut f.d1 {
+            *derivative *= outer[1];
+        }
+    }
+    f.value = outer[0];
+    f
 }
 
 /// The standard-normal density `phi(x0)` and its next three derivatives, via the closed-form
@@ -248,41 +229,25 @@ impl HigherOrderDual {
         self
     }
 
-    /// `1/self`, via the recursion obtained by differentiating `r*self = 1` (a constant): at
-    /// index `idx`, the `S = idx` Leibniz term (`r`'s own unknown value at `idx`, times `self`'s
-    /// value) is isolated and solved for, using only `r`'s *strictly lower* order entries
-    /// (already computed by the preceding order's loop) and `self`'s tensor.
+    /// `1/self`, evaluated as a scalar composition with the exact first-through-fourth
+    /// derivatives of the reciprocal. The owned form reuses this value's packed derivative
+    /// buffers in place.
     pub fn reciprocal(&self) -> Self {
-        let n = self.dimension();
-        let mut r = HigherOrderDual::constant_through_order(1.0 / self.value, n, self.max_order);
-        for i in 0..n {
-            r.d1[i] = -leibniz_sum(&r, self, &[i], true) / self.value;
-        }
-        for i in 0..n {
-            for j in 0..n {
-                r.d2[i][j] = -leibniz_sum(&r, self, &[i, j], true) / self.value;
-            }
-        }
-        for i in 0..n {
-            for j in 0..n {
-                for k in 0..n {
-                    r.d3[[i, j, k]] = -leibniz_sum(&r, self, &[i, j, k], true) / self.value;
-                }
-            }
-        }
-        if self.max_order >= 4 {
-            for i in 0..n {
-                for j in 0..n {
-                    for k in 0..n {
-                        for l in 0..n {
-                            r.d4[[i, j, k, l]] =
-                                -leibniz_sum(&r, self, &[i, j, k, l], true) / self.value;
-                        }
-                    }
-                }
-            }
-        }
-        r
+        self.clone().reciprocal_owned()
+    }
+
+    pub fn reciprocal_owned(self) -> Self {
+        let x = self.value;
+        compose_scalar_owned(
+            self,
+            &[
+                1.0 / x,
+                -1.0 / x.powi(2),
+                2.0 / x.powi(3),
+                -6.0 / x.powi(4),
+                24.0 / x.powi(5),
+            ],
+        )
     }
 
     /// The standard normal CDF `Phi(self)`, order-0 value from `mantra_engine::normal_cdf`'s own
@@ -294,9 +259,13 @@ impl HigherOrderDual {
     /// closed-form Hermite identity. `normal_cdf_value` is passed in by the caller (mantra-engine
     /// owns `normal_cdf`; this crate doesn't depend on it) rather than duplicated here.
     pub fn standard_normal_cdf(&self, normal_cdf_value: f64) -> Self {
+        self.clone().standard_normal_cdf_owned(normal_cdf_value)
+    }
+
+    pub fn standard_normal_cdf_owned(self, normal_cdf_value: f64) -> Self {
         let [phi0, phi1, phi2, phi3] = standard_normal_density_derivatives(self.value);
         let outer = [normal_cdf_value, phi0, phi1, phi2, phi3];
-        compose_scalar(self, &outer)
+        compose_scalar_owned(self, &outer)
     }
 
     pub fn dimension(&self) -> usize {
@@ -320,114 +289,23 @@ impl DualNumber for HigherOrderDual {
     }
 
     fn add(&self, other: &Self) -> Self {
-        let n = self.dimension();
-        let order = self.max_order.min(other.max_order);
-        let mut out = HigherOrderDual::dimension_zeros(n, order);
-        out.value = self.value + other.value;
-        for i in 0..n {
-            out.d1[i] = self.d1[i] + other.d1[i];
-            for j in 0..n {
-                out.d2[i][j] = self.d2[i][j] + other.d2[i][j];
-                for k in 0..n {
-                    out.d3[[i, j, k]] = self.d3[[i, j, k]] + other.d3[[i, j, k]];
-                    if order >= 4 {
-                        for l in 0..n {
-                            out.d4[[i, j, k, l]] = self.d4[[i, j, k, l]] + other.d4[[i, j, k, l]];
-                        }
-                    }
-                }
-            }
-        }
-        out
+        self.clone().add_owned(other)
     }
 
     fn subtract(&self, other: &Self) -> Self {
-        let n = self.dimension();
-        let order = self.max_order.min(other.max_order);
-        let mut out = HigherOrderDual::dimension_zeros(n, order);
-        out.value = self.value - other.value;
-        for i in 0..n {
-            out.d1[i] = self.d1[i] - other.d1[i];
-            for j in 0..n {
-                out.d2[i][j] = self.d2[i][j] - other.d2[i][j];
-                for k in 0..n {
-                    out.d3[[i, j, k]] = self.d3[[i, j, k]] - other.d3[[i, j, k]];
-                    if order >= 4 {
-                        for l in 0..n {
-                            out.d4[[i, j, k, l]] = self.d4[[i, j, k, l]] - other.d4[[i, j, k, l]];
-                        }
-                    }
-                }
-            }
-        }
-        out
+        self.clone().subtract_owned(other)
     }
 
     fn multiply(&self, other: &Self) -> Self {
-        let n = self.dimension();
-        let order = self.max_order.min(other.max_order);
-        let mut out = HigherOrderDual::dimension_zeros(n, order);
-        out.value = self.value * other.value;
-        for i in 0..n {
-            set(&mut out, &[i], leibniz_sum(self, other, &[i], false));
-        }
-        for i in 0..n {
-            for j in 0..n {
-                set(&mut out, &[i, j], leibniz_sum(self, other, &[i, j], false));
-            }
-        }
-        for i in 0..n {
-            for j in 0..n {
-                for k in 0..n {
-                    set(
-                        &mut out,
-                        &[i, j, k],
-                        leibniz_sum(self, other, &[i, j, k], false),
-                    );
-                }
-            }
-        }
-        if order >= 4 {
-            for i in 0..n {
-                for j in 0..n {
-                    for k in 0..n {
-                        for l in 0..n {
-                            set(
-                                &mut out,
-                                &[i, j, k, l],
-                                leibniz_sum(self, other, &[i, j, k, l], false),
-                            );
-                        }
-                    }
-                }
-            }
-        }
-        out
+        self.clone().multiply_owned(other)
     }
 
     fn divide(&self, other: &Self) -> Self {
-        self.multiply(&other.reciprocal())
+        self.clone().divide_owned(other)
     }
 
     fn scale(&self, factor: f64) -> Self {
-        let n = self.dimension();
-        let mut out = HigherOrderDual::dimension_zeros(n, self.max_order);
-        out.value = self.value * factor;
-        for i in 0..n {
-            out.d1[i] = self.d1[i] * factor;
-            for j in 0..n {
-                out.d2[i][j] = self.d2[i][j] * factor;
-                for k in 0..n {
-                    out.d3[[i, j, k]] = self.d3[[i, j, k]] * factor;
-                    if self.max_order >= 4 {
-                        for l in 0..n {
-                            out.d4[[i, j, k, l]] = self.d4[[i, j, k, l]] * factor;
-                        }
-                    }
-                }
-            }
-        }
-        out
+        self.clone().scale_owned(factor)
     }
 
     fn exp(&self) -> Self {
@@ -504,6 +382,272 @@ impl DualNumber for HigherOrderDual {
         }
     }
 
+    fn add_owned(mut self, other: &Self) -> Self {
+        assert_eq!(self.dimension(), other.dimension());
+        self.max_order = self.max_order.min(other.max_order);
+        if self.max_order < 4 && self.d4.packed_len() != 0 {
+            self.d4 = Tensor4::zeros(0);
+        }
+        self.value += other.value;
+        for (left, right) in self.d1.iter_mut().zip(&other.d1) {
+            *left += right;
+        }
+        for (left, right) in self
+            .d2
+            .as_flat_mut_slice()
+            .iter_mut()
+            .zip(other.d2.as_flat_slice())
+        {
+            *left += right;
+        }
+        for (left, right) in self
+            .d3
+            .as_packed_mut_slice()
+            .iter_mut()
+            .zip(other.d3.as_packed_slice())
+        {
+            *left += right;
+        }
+        if self.max_order >= 4 {
+            for (left, right) in self
+                .d4
+                .as_packed_mut_slice()
+                .iter_mut()
+                .zip(other.d4.as_packed_slice())
+            {
+                *left += right;
+            }
+        }
+        self
+    }
+
+    fn subtract_owned(mut self, other: &Self) -> Self {
+        assert_eq!(self.dimension(), other.dimension());
+        self.max_order = self.max_order.min(other.max_order);
+        if self.max_order < 4 && self.d4.packed_len() != 0 {
+            self.d4 = Tensor4::zeros(0);
+        }
+        self.value -= other.value;
+        for (left, right) in self.d1.iter_mut().zip(&other.d1) {
+            *left -= right;
+        }
+        for (left, right) in self
+            .d2
+            .as_flat_mut_slice()
+            .iter_mut()
+            .zip(other.d2.as_flat_slice())
+        {
+            *left -= right;
+        }
+        for (left, right) in self
+            .d3
+            .as_packed_mut_slice()
+            .iter_mut()
+            .zip(other.d3.as_packed_slice())
+        {
+            *left -= right;
+        }
+        if self.max_order >= 4 {
+            for (left, right) in self
+                .d4
+                .as_packed_mut_slice()
+                .iter_mut()
+                .zip(other.d4.as_packed_slice())
+            {
+                *left -= right;
+            }
+        }
+        self
+    }
+
+    fn multiply_owned(mut self, other: &Self) -> Self {
+        assert_eq!(self.dimension(), other.dimension());
+        let n = self.dimension();
+        self.max_order = self.max_order.min(other.max_order);
+        if self.max_order < 4 && self.d4.packed_len() != 0 {
+            self.d4 = Tensor4::zeros(0);
+        }
+        if self.max_order >= 4 {
+            for i in 0..n {
+                for j in i..n {
+                    for k in j..n {
+                        for l in k..n {
+                            let value = leibniz_sum(&self, other, &[i, j, k, l], false);
+                            self.d4[[i, j, k, l]] = value;
+                        }
+                    }
+                }
+            }
+        }
+        for i in 0..n {
+            for j in i..n {
+                for k in j..n {
+                    let value = leibniz_sum(&self, other, &[i, j, k], false);
+                    self.d3[[i, j, k]] = value;
+                }
+            }
+        }
+        for i in 0..n {
+            for j in i..n {
+                let value = leibniz_sum(&self, other, &[i, j], false);
+                self.d2[i][j] = value;
+                self.d2[j][i] = value;
+            }
+        }
+        for i in 0..n {
+            self.d1[i] = leibniz_sum(&self, other, &[i], false);
+        }
+        self.value *= other.value;
+        self
+    }
+
+    fn divide_owned(mut self, other: &Self) -> Self {
+        assert_eq!(self.dimension(), other.dimension());
+        let n = self.dimension();
+        self.max_order = self.max_order.min(other.max_order);
+        if self.max_order < 4 && self.d4.packed_len() != 0 {
+            self.d4 = Tensor4::zeros(0);
+        }
+        self.value /= other.value;
+        for i in 0..n {
+            let numerator = self.d1[i];
+            self.d1[i] = (numerator - leibniz_sum(&self, other, &[i], true)) / other.value;
+        }
+        for i in 0..n {
+            for j in i..n {
+                let numerator = self.d2[i][j];
+                let value = (numerator - leibniz_sum(&self, other, &[i, j], true)) / other.value;
+                self.d2[i][j] = value;
+                self.d2[j][i] = value;
+            }
+        }
+        for i in 0..n {
+            for j in i..n {
+                for k in j..n {
+                    let numerator = self.d3[[i, j, k]];
+                    self.d3[[i, j, k]] =
+                        (numerator - leibniz_sum(&self, other, &[i, j, k], true)) / other.value;
+                }
+            }
+        }
+        if self.max_order >= 4 {
+            for i in 0..n {
+                for j in i..n {
+                    for k in j..n {
+                        for l in k..n {
+                            let numerator = self.d4[[i, j, k, l]];
+                            self.d4[[i, j, k, l]] = (numerator
+                                - leibniz_sum(&self, other, &[i, j, k, l], true))
+                                / other.value;
+                        }
+                    }
+                }
+            }
+        }
+        self
+    }
+
+    fn scale_owned(mut self, factor: f64) -> Self {
+        self.value *= factor;
+        for value in &mut self.d1 {
+            *value *= factor;
+        }
+        for value in self.d2.as_flat_mut_slice() {
+            *value *= factor;
+        }
+        for value in self.d3.as_packed_mut_slice() {
+            *value *= factor;
+        }
+        for value in self.d4.as_packed_mut_slice() {
+            *value *= factor;
+        }
+        self
+    }
+
+    fn exp_owned(self) -> Self {
+        let e = self.value.exp();
+        compose_scalar_owned(self, &[e, e, e, e, e])
+    }
+
+    fn log_owned(self) -> Result<Self> {
+        if self.value <= 0.0 {
+            return Err(MantraError::Numerical(
+                "log expression received a non-positive value".into(),
+            ));
+        }
+        let x = self.value;
+        Ok(compose_scalar_owned(
+            self,
+            &[
+                x.ln(),
+                1.0 / x,
+                -1.0 / x.powi(2),
+                2.0 / x.powi(3),
+                -6.0 / x.powi(4),
+            ],
+        ))
+    }
+
+    fn sin_owned(self) -> Self {
+        let outer = sin_outer(self.value);
+        compose_scalar_owned(self, &outer)
+    }
+
+    fn cos_owned(self) -> Self {
+        let outer = cos_outer(self.value);
+        compose_scalar_owned(self, &outer)
+    }
+
+    fn asin_owned(self) -> Result<Self> {
+        let outer = asin_outer(self.value)?;
+        Ok(compose_scalar_owned(self, &outer))
+    }
+
+    fn atan_owned(self) -> Self {
+        let outer = atan_outer(self.value);
+        compose_scalar_owned(self, &outer)
+    }
+
+    fn sqrt_owned(self) -> Result<Self> {
+        let outer = sqrt_outer(self.value)?;
+        Ok(compose_scalar_owned(self, &outer))
+    }
+
+    fn abs_owned(self) -> Self {
+        let outer = abs_outer(self.value);
+        compose_scalar_owned(self, &outer)
+    }
+
+    fn lgamma_owned(self) -> Result<Self> {
+        let outer = lgamma_outer(self.value)?;
+        Ok(compose_scalar_owned(self, &outer))
+    }
+
+    fn digamma_owned(self) -> Result<Self> {
+        let outer = digamma_outer(self.value)?;
+        Ok(compose_scalar_owned(self, &outer))
+    }
+
+    fn min_owned(self, other: &Self) -> Self {
+        if self.value < other.value {
+            self
+        } else if other.value < self.value {
+            other.clone()
+        } else {
+            self.add_owned(other).scale_owned(0.5)
+        }
+    }
+
+    fn max_owned(self, other: &Self) -> Self {
+        if self.value > other.value {
+            self
+        } else if other.value > self.value {
+            other.clone()
+        } else {
+            self.add_owned(other).scale_owned(0.5)
+        }
+    }
+
     fn is_finite(&self) -> bool {
         self.value.is_finite()
             && self.d1.iter().all(|x| x.is_finite())
@@ -521,6 +665,20 @@ mod tests {
         let mut d = HigherOrderDual::constant(value, n);
         d.d1[index] = 1.0;
         d
+    }
+
+    #[test]
+    fn consuming_operations_match_borrowed_compatibility_surface() {
+        let x = seeded(4, 1, 1.7);
+        let y = seeded(4, 3, 0.8);
+        assert_eq!(x.add(&y), x.clone().add_owned(&y));
+        assert_eq!(x.subtract(&y), x.clone().subtract_owned(&y));
+        assert_eq!(x.multiply(&y), x.clone().multiply_owned(&y));
+        assert_eq!(x.divide(&y), x.clone().divide_owned(&y));
+        assert_eq!(x.exp(), x.clone().exp_owned());
+        assert_eq!(x.log().unwrap(), x.clone().log_owned().unwrap());
+        assert_eq!(x.sin(), x.clone().sin_owned());
+        assert_eq!(x.sqrt().unwrap(), x.clone().sqrt_owned().unwrap());
     }
 
     fn assert_symmetric(d: &HigherOrderDual, tolerance: f64) {

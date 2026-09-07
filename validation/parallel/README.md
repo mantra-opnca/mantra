@@ -27,7 +27,7 @@ where each subject contribution $\mathcal{L}_i(\theta) = Q_i(\theta, \hat{\eta}_
 - Profiling the conditional mode $\hat{\eta}_i = \arg\min_\eta Q_i(\theta, \eta)$ via per-subject damped Newton or Fisher scoring.
 - Differentiating the profiled mode through the implicit function theorem:
   $$\frac{\mathrm{d} \hat{\eta}_i}{\mathrm{d} \theta} = - \left[ \nabla_{\eta\eta}^2 Q_i \right]^{-1} \nabla_{\eta\theta}^2 Q_i$$
-- Exact higher-order dual tensor calculations (`HigherOrderDual<8>`, order 4) to differentiate the Laplace determinant term $\frac{1}{2} \log \det H_i$.
+- Exact order-4 higher-order dual calculations at joint dimension $n=p+r+q=8$ to differentiate the Laplace determinant term $\frac{1}{2} \log \det H_i$. Third- and fourth-order mixed partials use symmetric packed storage; see `validation/profiling/README.md` for the byte-growth curve.
 
 Because no subject's evaluation depends on or communicates with any other subject during a likelihood or gradient pass, the theoretical parallel fraction is essentially unity ($p \approx 0.9999$).
 
@@ -64,7 +64,7 @@ The scaling benchmark evaluates a large-scale chronic multidose cohort:
 2. **Sub-Second Population Evaluation**: On 14 threads, full population evaluation of 300 subjects and 56.4k events executes in **1.12 seconds** (9.93x speedup).
 3. **Exact 4th-Order Tensor Closure**: The full population gradient and observed Hessian closure drops from **43.17 s** on 1 core to **4.60 s** on 14 cores (9.38x speedup).
 4. **Efficiency Profile**: Closure efficiency is uneven across thread counts (84.0% at 2, 83.2% at 4, a **92.9% peak at 8**, 67.0% at 14): with the closure call itself this fast, rayon's fixed per-call thread-pool/synchronization overhead is a measurably larger share of wall time at low thread counts than it was before, which the aggregate Amdahl fraction below quantifies directly.
-5. **Amdahl Parallel Fraction Below the $p \ge 0.95$ Target**: The estimated parallel fraction is $p = 0.9235$ — comfortably above `verify_parallel_scaling.py`'s $p \ge 0.90$ gate, but below the $p \ge 0.95$ figure this layer previously reported. Tracked in [issue #95](https://github.com/jprybylski/mantra/issues/95): investigate the fixed, effectively-serial per-call overhead (thread-pool spin-up/synchronization) that now dominates a larger share of the much-shorter closure call.
+5. **Amdahl Parallel Fraction Below the $p \ge 0.95$ Target**: The estimated parallel fraction remains $p = 0.9235$ after issue #96 — above `verify_parallel_scaling.py`'s current $p \ge 0.90$ gate, but below the repository's $p \ge 0.95$ target. Issue #95 therefore remains unresolved; packed higher-order storage does not by itself remove fixed thread-pool/synchronization overhead.
 
 ---
 

@@ -99,8 +99,8 @@ The log-log error grid demonstrates:
 
 ![Accuracy & Performance](assets/custom-likelihood-accuracy-performance.png)
 
-- **Record Throughput**: Scalar NLL evaluates at **20.1 million evaluations/second** (49.7 ns/eval). Second-order AD evaluates at **1.0 million evals/second**. Fourth-order AD (all of $d_1$..$d_4$) evaluates at **0.6 million evals/second** (1.59 µs/eval).
-- **Subject Conditional-Mode Solve**: Exact AD computes the conditional-mode gradient and Hessian in **21.1 µs/eval**, running **1.18x faster** than central finite differences while delivering exact, noise-free derivatives.
+- **Record Throughput**: Scalar NLL evaluates at **12.0 million evaluations/second** (83.4 ns/eval). Second-order AD evaluates at **0.9 million evals/second**. Fourth-order AD (all of $d_1$..$d_4$) evaluates at **1.0 million evals/second** (1.052 µs/eval).
+- **Subject Conditional-Mode Solve**: Exact AD computes the conditional-mode gradient and Hessian in **21.41 µs/eval**, running **1.27x faster** than central finite differences while delivering exact, noise-free derivatives.
 
 ---
 
