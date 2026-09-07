@@ -12,3 +12,4 @@ spikes/*/target/
 run/
 Rplots.pdf
 refs/
+validation/large_scale/.DS_Store
