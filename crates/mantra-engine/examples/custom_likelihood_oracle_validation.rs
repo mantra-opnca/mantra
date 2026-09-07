@@ -87,8 +87,8 @@ fn main() {
     let pred_dual = seed_higher_order_1d(lambda);
     let ad_dual = evaluate_custom_nll_dual(&pred_poisson, poisson_custom, &pred_dual, &[])
         .expect("poisson higher order dual");
-    let ad_d3 = ad_dual.d3[0][0][0];
-    let ad_d4 = ad_dual.d4[0][0][0][0];
+    let ad_d3 = ad_dual.d3[[0, 0, 0]];
+    let ad_d4 = ad_dual.d4[[0, 0, 0, 0]];
 
     // Reference analytical oracle
     let (ref_nll, ref_d1, ref_d2, ref_d3, ref_d4) =
@@ -225,8 +225,8 @@ fn main() {
     let b_dual = seed_higher_order_1d(eta_val);
     let ad_b_higher = evaluate_custom_nll_dual(&pred_bernoulli, bernoulli_custom, &b_dual, &[])
         .expect("bernoulli dual");
-    let ad_b_d3 = ad_b_higher.d3[0][0][0];
-    let ad_b_d4 = ad_b_higher.d4[0][0][0][0];
+    let ad_b_d3 = ad_b_higher.d3[[0, 0, 0]];
+    let ad_b_d4 = ad_b_higher.d4[[0, 0, 0, 0]];
 
     let (ref_b_nll, ref_b_d1, ref_b_d2, ref_b_d3, ref_b_d4) =
         reference_bernoulli_logit_analytical_derivatives(eta_val, y_binary);
@@ -270,8 +270,8 @@ fn main() {
     let tte_dual = seed_higher_order_1d(hazard);
     let ad_tte_higher = evaluate_custom_nll_dual(&pred_tte_uncensored, tte_custom, &tte_dual, &[])
         .expect("tte uncensored dual");
-    let ad_tte_d3 = ad_tte_higher.d3[0][0][0];
-    let ad_tte_d4 = ad_tte_higher.d4[0][0][0][0];
+    let ad_tte_d3 = ad_tte_higher.d3[[0, 0, 0]];
+    let ad_tte_d4 = ad_tte_higher.d4[[0, 0, 0, 0]];
 
     let (ref_tte_nll, ref_tte_d1, ref_tte_d2, ref_tte_d3, ref_tte_d4) =
         reference_exponential_tte_analytical_derivatives(hazard, time, false);

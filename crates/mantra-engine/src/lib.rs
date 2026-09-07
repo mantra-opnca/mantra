@@ -1826,11 +1826,11 @@ fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> Hig
             out.d2[si][sj] = dual.d2[i][j];
             for k in 0..m {
                 let sk = struct_index(k);
-                out.d3[si][sj][sk] = dual.d3[i][j][k];
+                out.d3[[si, sj, sk]] = dual.d3[[i, j, k]];
                 if dual.max_order >= 4 {
                     for l in 0..m {
                         let sl = struct_index(l);
-                        out.d4[si][sj][sk][sl] = dual.d4[i][j][k][l];
+                        out.d4[[si, sj, sk, sl]] = dual.d4[[i, j, k, l]];
                     }
                 }
             }
@@ -1853,9 +1853,9 @@ fn seed_residual_log_positive_through(
     let mut d = HigherOrderDual::constant_through_order(value, n, max_order);
     d.d1[position] = value;
     d.d2[position][position] = value;
-    d.d3[position][position][position] = value;
+    d.d3[[position, position, position]] = value;
     if max_order >= 4 {
-        d.d4[position][position][position][position] = value;
+        d.d4[[position, position, position, position]] = value;
     }
     d
 }
@@ -3921,9 +3921,9 @@ mod tests {
             }
             let fd = third_fd(i, j, k);
             assert!(
-                (higher.d3[i][j][k] - fd).abs() < 5e-2 * fd.abs().max(1.0),
+                (higher.d3[[i, j, k]] - fd).abs() < 5e-2 * fd.abs().max(1.0),
                 "d3[{i}][{j}][{k}]={}, fd={fd}",
-                higher.d3[i][j][k]
+                higher.d3[[i, j, k]]
             );
         }
     }

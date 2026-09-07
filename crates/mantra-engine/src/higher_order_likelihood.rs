@@ -313,9 +313,9 @@ mod tests {
                     - value_at(&xmm))
                     / (2.0 * h * h * h);
                 assert!(
-                    (dual.d3[i][i][i] - fd3).abs() < 5e-2 * fd3.abs().max(1.0),
+                    (dual.d3[[i, i, i]] - fd3).abs() < 5e-2 * fd3.abs().max(1.0),
                     "{residual:?}: d3[{i}][{i}][{i}]={}, fd={fd3}",
-                    dual.d3[i][i][i]
+                    dual.d3[[i, i, i]]
                 );
             }
         }

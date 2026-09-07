@@ -546,7 +546,7 @@ pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed(
         for k in 0..q {
             for l in 0..q {
                 let dh = if let Some(c) = direction {
-                    higher.d3[eta_pos(k)][eta_pos(l)][c]
+                    higher.d3[[eta_pos(k), eta_pos(l), c]]
                 } else if let Some(c) = omega_coordinate {
                     precomputed.d1_omega_inv[c][k][l]
                 } else {
@@ -655,14 +655,14 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed(
         for k in 0..q {
             for l in 0..=k {
                 let direct = if !is_omega(c) {
-                    higher.d3[eta_pos(k)][eta_pos(l)][c]
+                    higher.d3[[eta_pos(k), eta_pos(l), c]]
                 } else {
                     let co = c - (p + r);
                     precomputed.d1_omega_inv[co][k][l]
                 };
                 let chain: f64 = (0..q)
                     .map(|mm| {
-                        higher.d3[eta_pos(k)][eta_pos(l)][eta_pos(mm)]
+                        higher.d3[[eta_pos(k), eta_pos(l), eta_pos(mm)]]
                             * base.eta_theta_sensitivity[mm][c]
                     })
                     .sum();
@@ -701,7 +701,7 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed(
             for k in 0..q {
                 // T1: direct 1-eta + 2-theta term.
                 let t1 = if !is_omega(a) && !is_omega(b) {
-                    higher.d3[eta_pos(k)][a][b]
+                    higher.d3[[eta_pos(k), a, b]]
                 } else if is_omega(a) && is_omega(b) {
                     let co_a = a - (p + r);
                     let co_b = b - (p + r);
@@ -717,7 +717,7 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed(
                 let t2: f64 = (0..q)
                     .map(|nn| {
                         let raw = if !is_omega(a) {
-                            higher.d3[eta_pos(k)][eta_pos(nn)][a]
+                            higher.d3[[eta_pos(k), eta_pos(nn), a]]
                         } else {
                             let co_a = a - (p + r);
                             precomputed.d1_omega_inv[co_a][k][nn]
@@ -729,7 +729,7 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed(
                 let t3: f64 = (0..q)
                     .map(|mm| {
                         let raw = if !is_omega(b) {
-                            higher.d3[eta_pos(k)][eta_pos(mm)][b]
+                            higher.d3[[eta_pos(k), eta_pos(mm), b]]
                         } else {
                             let co_b = b - (p + r);
                             precomputed.d1_omega_inv[co_b][k][mm]
@@ -741,7 +741,7 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed(
                 let t4: f64 = (0..q)
                     .flat_map(|mm| (0..q).map(move |nn| (mm, nn)))
                     .map(|(mm, nn)| {
-                        higher.d3[eta_pos(k)][eta_pos(mm)][eta_pos(nn)]
+                        higher.d3[[eta_pos(k), eta_pos(mm), eta_pos(nn)]]
                             * base.eta_theta_sensitivity[mm][a]
                             * base.eta_theta_sensitivity[nn][b]
                     })
@@ -781,7 +781,7 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed(
             for k in 0..q {
                 for l in 0..q {
                     let direct2 = if !is_omega(a) && !is_omega(b) {
-                        higher.d4[eta_pos(k)][eta_pos(l)][a][b]
+                        higher.d4[[eta_pos(k), eta_pos(l), a, b]]
                     } else if is_omega(a) && is_omega(b) {
                         let co_a = a - (p + r);
                         let co_b = b - (p + r);
@@ -792,7 +792,7 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed(
                     let term2: f64 = if !is_omega(a) {
                         (0..q)
                             .map(|nn| {
-                                higher.d4[eta_pos(k)][eta_pos(l)][a][eta_pos(nn)]
+                                higher.d4[[eta_pos(k), eta_pos(l), a, eta_pos(nn)]]
                                     * base.eta_theta_sensitivity[nn][b]
                             })
                             .sum()
@@ -802,7 +802,7 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed(
                     let term3: f64 = if !is_omega(b) {
                         (0..q)
                             .map(|mm| {
-                                higher.d4[eta_pos(k)][eta_pos(l)][eta_pos(mm)][b]
+                                higher.d4[[eta_pos(k), eta_pos(l), eta_pos(mm), b]]
                                     * base.eta_theta_sensitivity[mm][a]
                             })
                             .sum()
@@ -812,14 +812,14 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed(
                     let term4: f64 = (0..q)
                         .flat_map(|mm| (0..q).map(move |nn| (mm, nn)))
                         .map(|(mm, nn)| {
-                            higher.d4[eta_pos(k)][eta_pos(l)][eta_pos(mm)][eta_pos(nn)]
+                            higher.d4[[eta_pos(k), eta_pos(l), eta_pos(mm), eta_pos(nn)]]
                                 * base.eta_theta_sensitivity[mm][a]
                                 * base.eta_theta_sensitivity[nn][b]
                         })
                         .sum();
                     let term5: f64 = (0..q)
                         .map(|mm| {
-                            higher.d3[eta_pos(k)][eta_pos(l)][eta_pos(mm)] * d2_eta_hat[a][b][mm]
+                            higher.d3[[eta_pos(k), eta_pos(l), eta_pos(mm)]] * d2_eta_hat[a][b][mm]
                         })
                         .sum();
                     d2_g[k][l] = direct2 + term2 + term3 + term4 + term5;

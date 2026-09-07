@@ -44,7 +44,7 @@ use mantra_types::{MantraError, Result};
 
 use crate::{
     abs_outer, asin_outer, atan_outer, cos_outer, digamma_outer, lgamma_outer, sin_outer,
-    sqrt_outer, DualNumber,
+    sqrt_outer, DualNumber, Tensor2, Tensor3, Tensor4,
 };
 
 /// A value together with its exact derivative tensors up to fourth order with respect to a
@@ -56,9 +56,9 @@ use crate::{
 pub struct HigherOrderDual {
     pub value: f64,
     pub d1: Vec<f64>,
-    pub d2: Vec<Vec<f64>>,
-    pub d3: Vec<Vec<Vec<f64>>>,
-    pub d4: Vec<Vec<Vec<Vec<f64>>>>,
+    pub d2: Tensor2,
+    pub d3: Tensor3,
+    pub d4: Tensor4,
     pub max_order: u8,
 }
 
@@ -68,8 +68,8 @@ fn get(t: &HigherOrderDual, idx: &[usize]) -> f64 {
         0 => t.value,
         1 => t.d1[idx[0]],
         2 => t.d2[idx[0]][idx[1]],
-        3 => t.d3[idx[0]][idx[1]][idx[2]],
-        4 => t.d4[idx[0]][idx[1]][idx[2]][idx[3]],
+        3 => t.d3[[idx[0], idx[1], idx[2]]],
+        4 => t.d4[[idx[0], idx[1], idx[2], idx[3]]],
         _ => unreachable!("HigherOrderDual only supports orders 0..=4"),
     }
 }
@@ -79,8 +79,8 @@ fn set(t: &mut HigherOrderDual, idx: &[usize], value: f64) {
     match idx.len() {
         1 => t.d1[idx[0]] = value,
         2 => t.d2[idx[0]][idx[1]] = value,
-        3 => t.d3[idx[0]][idx[1]][idx[2]] = value,
-        4 => t.d4[idx[0]][idx[1]][idx[2]][idx[3]] = value,
+        3 => t.d3[[idx[0], idx[1], idx[2]]] = value,
+        4 => t.d4[[idx[0], idx[1], idx[2], idx[3]]] = value,
         _ => unreachable!("set only used for orders 1..=4"),
     }
 }
@@ -103,16 +103,20 @@ fn leibniz_sum(
         if exclude_full_set && mask == limit - 1 {
             continue;
         }
-        let mut f_idx = Vec::with_capacity(k);
-        let mut g_idx = Vec::with_capacity(k);
+        let mut f_idx = [0usize; 4];
+        let mut f_len = 0;
+        let mut g_idx = [0usize; 4];
+        let mut g_len = 0;
         for (position, &direction) in idx.iter().enumerate() {
             if (mask >> position) & 1 == 1 {
-                f_idx.push(direction);
+                f_idx[f_len] = direction;
+                f_len += 1;
             } else {
-                g_idx.push(direction);
+                g_idx[g_len] = direction;
+                g_len += 1;
             }
         }
-        total += get(f, &f_idx) * get(g, &g_idx);
+        total += get(f, &f_idx[..f_len]) * get(g, &g_idx[..g_len]);
     }
     total
 }
@@ -129,17 +133,21 @@ fn composed_derivative(phi_prime: &HigherOrderDual, f: &HigherOrderDual, idx: &[
     let limit: u32 = 1 << m;
     let mut total = 0.0;
     for mask in 0..limit {
-        let mut phi_idx = Vec::with_capacity(m);
-        let mut f_idx = Vec::with_capacity(m + 1);
-        f_idx.push(i0);
+        let mut phi_idx = [0usize; 4];
+        let mut phi_len = 0;
+        let mut f_idx = [0usize; 4];
+        let mut f_len = 1;
+        f_idx[0] = i0;
         for (position, &direction) in rest.iter().enumerate() {
             if (mask >> position) & 1 == 1 {
-                phi_idx.push(direction);
+                phi_idx[phi_len] = direction;
+                phi_len += 1;
             } else {
-                f_idx.push(direction);
+                f_idx[f_len] = direction;
+                f_len += 1;
             }
         }
-        total += get(phi_prime, &phi_idx) * get(f, &f_idx);
+        total += get(phi_prime, &phi_idx[..phi_len]) * get(f, &f_idx[..f_len]);
     }
     total
 }
@@ -177,7 +185,7 @@ fn compose_scalar(f: &HigherOrderDual, outer: &[f64]) -> HigherOrderDual {
     for i in 0..n {
         for j in 0..n {
             for k in 0..n {
-                h.d3[i][j][k] = composed_derivative(&phi_prime, f, &[i, j, k]);
+                h.d3[[i, j, k]] = composed_derivative(&phi_prime, f, &[i, j, k]);
             }
         }
     }
@@ -188,7 +196,7 @@ fn compose_scalar(f: &HigherOrderDual, outer: &[f64]) -> HigherOrderDual {
         for j in 0..n {
             for k in 0..n {
                 for l in 0..n {
-                    h.d4[i][j][k][l] = composed_derivative(&phi_prime, f, &[i, j, k, l]);
+                    h.d4[[i, j, k, l]] = composed_derivative(&phi_prime, f, &[i, j, k, l]);
                 }
             }
         }
@@ -216,12 +224,12 @@ impl HigherOrderDual {
         HigherOrderDual {
             value: 0.0,
             d1: vec![0.0; dimension],
-            d2: vec![vec![0.0; dimension]; dimension],
-            d3: vec![vec![vec![0.0; dimension]; dimension]; dimension],
+            d2: Tensor2::zeros(dimension),
+            d3: Tensor3::zeros(dimension),
             d4: if max_order >= 4 {
-                vec![vec![vec![vec![0.0; dimension]; dimension]; dimension]; dimension]
+                Tensor4::zeros(dimension)
             } else {
-                Vec::new()
+                Tensor4::zeros(0)
             },
             max_order,
         }
@@ -235,7 +243,7 @@ impl HigherOrderDual {
     }
 
     pub fn truncate_to_third_order(mut self) -> Self {
-        self.d4.clear();
+        self.d4 = Tensor4::zeros(0);
         self.max_order = 3;
         self
     }
@@ -258,7 +266,7 @@ impl HigherOrderDual {
         for i in 0..n {
             for j in 0..n {
                 for k in 0..n {
-                    r.d3[i][j][k] = -leibniz_sum(&r, self, &[i, j, k], true) / self.value;
+                    r.d3[[i, j, k]] = -leibniz_sum(&r, self, &[i, j, k], true) / self.value;
                 }
             }
         }
@@ -267,7 +275,7 @@ impl HigherOrderDual {
                 for j in 0..n {
                     for k in 0..n {
                         for l in 0..n {
-                            r.d4[i][j][k][l] =
+                            r.d4[[i, j, k, l]] =
                                 -leibniz_sum(&r, self, &[i, j, k, l], true) / self.value;
                         }
                     }
@@ -321,10 +329,10 @@ impl DualNumber for HigherOrderDual {
             for j in 0..n {
                 out.d2[i][j] = self.d2[i][j] + other.d2[i][j];
                 for k in 0..n {
-                    out.d3[i][j][k] = self.d3[i][j][k] + other.d3[i][j][k];
+                    out.d3[[i, j, k]] = self.d3[[i, j, k]] + other.d3[[i, j, k]];
                     if order >= 4 {
                         for l in 0..n {
-                            out.d4[i][j][k][l] = self.d4[i][j][k][l] + other.d4[i][j][k][l];
+                            out.d4[[i, j, k, l]] = self.d4[[i, j, k, l]] + other.d4[[i, j, k, l]];
                         }
                     }
                 }
@@ -343,10 +351,10 @@ impl DualNumber for HigherOrderDual {
             for j in 0..n {
                 out.d2[i][j] = self.d2[i][j] - other.d2[i][j];
                 for k in 0..n {
-                    out.d3[i][j][k] = self.d3[i][j][k] - other.d3[i][j][k];
+                    out.d3[[i, j, k]] = self.d3[[i, j, k]] - other.d3[[i, j, k]];
                     if order >= 4 {
                         for l in 0..n {
-                            out.d4[i][j][k][l] = self.d4[i][j][k][l] - other.d4[i][j][k][l];
+                            out.d4[[i, j, k, l]] = self.d4[[i, j, k, l]] - other.d4[[i, j, k, l]];
                         }
                     }
                 }
@@ -410,10 +418,10 @@ impl DualNumber for HigherOrderDual {
             for j in 0..n {
                 out.d2[i][j] = self.d2[i][j] * factor;
                 for k in 0..n {
-                    out.d3[i][j][k] = self.d3[i][j][k] * factor;
+                    out.d3[[i, j, k]] = self.d3[[i, j, k]] * factor;
                     if self.max_order >= 4 {
                         for l in 0..n {
-                            out.d4[i][j][k][l] = self.d4[i][j][k][l] * factor;
+                            out.d4[[i, j, k, l]] = self.d4[[i, j, k, l]] * factor;
                         }
                     }
                 }
@@ -499,15 +507,9 @@ impl DualNumber for HigherOrderDual {
     fn is_finite(&self) -> bool {
         self.value.is_finite()
             && self.d1.iter().all(|x| x.is_finite())
-            && self.d2.iter().all(|row| row.iter().all(|x| x.is_finite()))
-            && self
-                .d3
-                .iter()
-                .all(|a| a.iter().all(|row| row.iter().all(|x| x.is_finite())))
-            && self.d4.iter().all(|a| {
-                a.iter()
-                    .all(|b| b.iter().all(|row| row.iter().all(|x| x.is_finite())))
-            })
+            && self.d2.is_finite()
+            && self.d3.is_finite()
+            && self.d4.is_finite()
     }
 }
 
@@ -531,16 +533,16 @@ mod tests {
                 );
                 for k in 0..n {
                     let perms = [
-                        d.d3[i][j][k],
-                        d.d3[i][k][j],
-                        d.d3[j][i][k],
-                        d.d3[j][k][i],
-                        d.d3[k][i][j],
-                        d.d3[k][j][i],
+                        d.d3[[i, j, k]],
+                        d.d3[[i, k, j]],
+                        d.d3[[j, i, k]],
+                        d.d3[[j, k, i]],
+                        d.d3[[k, i, j]],
+                        d.d3[[k, j, i]],
                     ];
                     for p in perms {
                         assert!(
-                            (p - d.d3[i][j][k]).abs() < tolerance,
+                            (p - d.d3[[i, j, k]]).abs() < tolerance,
                             "d3 asymmetric at ({i},{j},{k})"
                         );
                     }
@@ -620,9 +622,9 @@ mod tests {
         }
         // Third derivative of x0*x1*x2 along (0,1,2) is exactly 1 everywhere; a strong,
         // hand-checkable closed-form target independent of any FD stencil.
-        assert!((product.d3[0][1][2] - 1.0).abs() < 1e-10);
-        assert!((product.d3[0][0][0]).abs() < 1e-10);
-        assert!((product.d4[0][1][2][0]).abs() < 1e-10);
+        assert!((product.d3[[0, 1, 2]] - 1.0).abs() < 1e-10);
+        assert!((product.d3[[0, 0, 0]]).abs() < 1e-10);
+        assert!((product.d4[[0, 1, 2, 0]]).abs() < 1e-10);
     }
 
     #[test]
@@ -679,7 +681,7 @@ mod tests {
             );
         }
         // exp is its own fourth derivative along a pure direction.
-        assert!((h.d4[0][0][0][0] - h.value).abs() < 1e-6);
+        assert!((h.d4[[0, 0, 0, 0]] - h.value).abs() < 1e-6);
     }
 
     #[test]
@@ -773,7 +775,7 @@ mod tests {
             }
         }
         // sin is its own fourth derivative along a pure direction.
-        assert!((h.d4[0][0][0][0] - x.value.sin()).abs() < 1e-6);
+        assert!((h.d4[[0, 0, 0, 0]] - x.value.sin()).abs() < 1e-6);
     }
 
     #[test]
@@ -875,8 +877,8 @@ mod tests {
         let fd1 = fd_partial(f, &[2.5], &[0], 1e-4);
         assert!((h.d1[0] - fd1).abs() < 1e-6);
         assert!((h.d2[0][0]).abs() < 1e-12);
-        assert!((h.d3[0][0][0]).abs() < 1e-12);
-        assert!((h.d4[0][0][0][0]).abs() < 1e-12);
+        assert!((h.d3[[0, 0, 0]]).abs() < 1e-12);
+        assert!((h.d4[[0, 0, 0, 0]]).abs() < 1e-12);
     }
 
     #[test]

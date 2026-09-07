@@ -59,7 +59,7 @@ use diffsol::{
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
     CompiledComponent, CompiledOdeComponent, DualNumber, ExecutableModelPlan, ForwardValue,
-    HigherOrderDual, PredictionSource, SecondOrderDual,
+    HigherOrderDual, PredictionSource, SecondOrderDual, Tensor2, Tensor3, Tensor4,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
@@ -1195,10 +1195,10 @@ impl SymmetricIndex {
             packed.push(dual.d2[idx[0]][idx[1]]);
         }
         for idx in &self.order3 {
-            packed.push(dual.d3[idx[0]][idx[1]][idx[2]]);
+            packed.push(dual.d3[*idx]);
         }
         for idx in &self.order4 {
-            packed.push(dual.d4[idx[0]][idx[1]][idx[2]][idx[3]]);
+            packed.push(dual.d4[*idx]);
         }
         packed
     }
@@ -1211,44 +1211,39 @@ impl SymmetricIndex {
         let value = chunk[0];
         let d1 = chunk[1..1 + dim].to_vec();
         let base2 = 1 + dim;
-        let d2: Vec<Vec<f64>> = (0..dim)
-            .map(|i| {
-                (0..dim)
-                    .map(|j| chunk[base2 + self.order2_of[i][j]])
-                    .collect()
-            })
-            .collect();
-        let base3 = base2 + self.order2.len();
-        let d3: Vec<Vec<Vec<f64>>> = (0..dim)
-            .map(|i| {
-                (0..dim)
-                    .map(|j| {
-                        (0..dim)
-                            .map(|k| chunk[base3 + self.order3_of[i][j][k]])
-                            .collect()
-                    })
-                    .collect()
-            })
-            .collect();
-        let base4 = base3 + self.order3.len();
-        let d4: Vec<Vec<Vec<Vec<f64>>>> = if self.order4.is_empty() {
-            Vec::new()
-        } else {
+        let d2 = Tensor2::from_flat(
             (0..dim)
-                .map(|i| {
-                    (0..dim)
-                        .map(|j| {
-                            (0..dim)
-                                .map(|k| {
-                                    (0..dim)
-                                        .map(|l| chunk[base4 + self.order4_of[i][j][k][l]])
-                                        .collect()
-                                })
-                                .collect()
-                        })
-                        .collect()
+                .flat_map(|i| (0..dim).map(move |j| chunk[base2 + self.order2_of[i][j]]))
+                .collect(),
+            dim,
+        );
+        let base3 = base2 + self.order2.len();
+        let d3 = Tensor3::from_flat(
+            (0..dim)
+                .flat_map(|i| {
+                    (0..dim).flat_map(move |j| {
+                        (0..dim).map(move |k| chunk[base3 + self.order3_of[i][j][k]])
+                    })
                 })
-                .collect()
+                .collect(),
+            dim,
+        );
+        let base4 = base3 + self.order3.len();
+        let d4 = if self.order4.is_empty() {
+            Tensor4::from_flat(Vec::new(), 0)
+        } else {
+            Tensor4::from_flat(
+                (0..dim)
+                    .flat_map(|i| {
+                        (0..dim).flat_map(move |j| {
+                            (0..dim).flat_map(move |k| {
+                                (0..dim).map(move |l| chunk[base4 + self.order4_of[i][j][k][l]])
+                            })
+                        })
+                    })
+                    .collect(),
+                dim,
+            )
         };
         HigherOrderDual {
             value,
@@ -1478,9 +1473,9 @@ pub(crate) fn seed_joint_higher_order_through(
                 let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
                 dual.d1[index] = d1;
                 dual.d2[index][index] = d2;
-                dual.d3[index][index][index] = d3;
+                dual.d3[[index, index, index]] = d3;
                 if max_order >= 4 {
-                    dual.d4[index][index][index][index] = d4;
+                    dual.d4[[index, index, index, index]] = d4;
                 }
             }
             (parameter.id.clone(), dual)
@@ -2281,12 +2276,12 @@ mod tests {
                 for &j in &directions {
                     for &k in &directions {
                         assert!(
-                            (ode.dual.d3[i][j][k] / v - analytical.dual.d3[i][j][k]).abs()
-                                / scale(analytical.dual.d3[i][j][k])
+                            (ode.dual.d3[[i, j, k]] / v - analytical.dual.d3[[i, j, k]]).abs()
+                                / scale(analytical.dual.d3[[i, j, k]])
                                 < 1e-3,
                             "d3[{i}][{j}][{k}]: ode/v={} analytical={}",
-                            ode.dual.d3[i][j][k] / v,
-                            analytical.dual.d3[i][j][k]
+                            ode.dual.d3[[i, j, k]] / v,
+                            analytical.dual.d3[[i, j, k]]
                         );
                     }
                 }
@@ -2296,13 +2291,13 @@ mod tests {
                     for &k in &directions {
                         for &l in &directions {
                             assert!(
-                                (ode.dual.d4[i][j][k][l] / v - analytical.dual.d4[i][j][k][l])
+                                (ode.dual.d4[[i, j, k, l]] / v - analytical.dual.d4[[i, j, k, l]])
                                     .abs()
-                                    / scale(analytical.dual.d4[i][j][k][l])
+                                    / scale(analytical.dual.d4[[i, j, k, l]])
                                     < 1e-2,
                                 "d4[{i}][{j}][{k}][{l}]: ode/v={} analytical={}",
-                                ode.dual.d4[i][j][k][l] / v,
-                                analytical.dual.d4[i][j][k][l]
+                                ode.dual.d4[[i, j, k, l]] / v,
+                                analytical.dual.d4[[i, j, k, l]]
                             );
                         }
                     }

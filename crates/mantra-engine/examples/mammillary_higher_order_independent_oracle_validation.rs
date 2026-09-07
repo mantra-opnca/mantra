@@ -104,8 +104,8 @@ fn production_entry(dual: &HigherOrderDual, idx: &[usize]) -> f64 {
         0 => dual.value,
         1 => dual.d1[idx[0]],
         2 => dual.d2[idx[0]][idx[1]],
-        3 => dual.d3[idx[0]][idx[1]][idx[2]],
-        4 => dual.d4[idx[0]][idx[1]][idx[2]][idx[3]],
+        3 => dual.d3[[idx[0], idx[1], idx[2]]],
+        4 => dual.d4[[idx[0], idx[1], idx[2], idx[3]]],
         _ => unreachable!(),
     }
 }

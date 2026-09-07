@@ -327,8 +327,8 @@ mod tests {
         assert_eq!(after.value, 0.0);
         assert_eq!(after.d1[0], 0.0);
         assert_eq!(after.d2[0][0], 0.0);
-        assert_eq!(after.d3[0][0][0], 0.0);
-        assert_eq!(after.d4[0][0][0][0], 0.0);
+        assert_eq!(after.d3[[0, 0, 0]], 0.0);
+        assert_eq!(after.d4[[0, 0, 0, 0]], 0.0);
         assert!(after.is_finite());
     }
 }

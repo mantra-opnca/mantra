@@ -324,13 +324,13 @@ mod tests {
         let mut z = HigherOrderDual::constant(2.0, dimension);
         z.d1[0] = 1.0;
         z.d2[0][0] = 1.0;
-        z.d3[0][0][0] = 1.0;
-        z.d4[0][0][0][0] = 1.0;
+        z.d3[[0, 0, 0]] = 1.0;
+        z.d4[[0, 0, 0, 0]] = 1.0;
 
         let fewer = lambert_w0_with_iterations(&z, 8);
         let more = lambert_w0_with_iterations(&z, HALLEY_ITERATIONS);
-        assert!((fewer.d3[0][0][0] - more.d3[0][0][0]).abs() < 1e-10);
-        assert!((fewer.d4[0][0][0][0] - more.d4[0][0][0][0]).abs() < 1e-9);
+        assert!((fewer.d3[[0, 0, 0]] - more.d3[[0, 0, 0]]).abs() < 1e-10);
+        assert!((fewer.d4[[0, 0, 0, 0]] - more.d4[[0, 0, 0, 0]]).abs() < 1e-9);
     }
 
     /// Test-only variant of `lambert_w0` with a caller-supplied iteration count, to compare

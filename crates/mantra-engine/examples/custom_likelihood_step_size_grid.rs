@@ -66,8 +66,8 @@ fn main() {
     let pred_dual = seed_higher_order_1d(lambda);
     let ad_dual = evaluate_custom_nll_dual(&pred_record, poisson_custom, &pred_dual, &[])
         .expect("exact higher order dual");
-    let exact_d3 = ad_dual.d3[0][0][0];
-    let exact_d4 = ad_dual.d4[0][0][0][0];
+    let exact_d3 = ad_dual.d3[[0, 0, 0]];
+    let exact_d4 = ad_dual.d4[[0, 0, 0, 0]];
 
     let steps = [1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8];
     let mut record_rows = Vec::new();

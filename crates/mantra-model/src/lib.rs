@@ -2,8 +2,10 @@
 
 mod higher_order_dual;
 mod special_functions;
+mod tensor;
 
 pub use higher_order_dual::HigherOrderDual;
+pub use tensor::{Tensor2, Tensor3, Tensor4};
 
 pub use mantra_types::{MantraError, Result, SemanticId, Unit};
 use schemars::JsonSchema;
@@ -1649,8 +1651,8 @@ impl ExecutableModelPlan {
                     let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
                     dual.d1[index] = d1;
                     dual.d2[index][index] = d2;
-                    dual.d3[index][index][index] = d3;
-                    dual.d4[index][index][index][index] = d4;
+                    dual.d3[[index, index, index]] = d3;
+                    dual.d4[[index, index, index, index]] = d4;
                 }
                 (parameter.id.clone(), dual)
             })
@@ -2110,8 +2112,8 @@ dose fractions must be positive and finite"
                     let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
                     dual.d1[index] = d1;
                     dual.d2[index][index] = d2;
-                    dual.d3[index][index][index] = d3;
-                    dual.d4[index][index][index][index] = d4;
+                    dual.d3[[index, index, index]] = d3;
+                    dual.d4[[index, index, index, index]] = d4;
                 }
                 (parameter.id.clone(), dual)
             })
@@ -2554,8 +2556,8 @@ positive and finite"
                     let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
                     dual.d1[index] = d1;
                     dual.d2[index][index] = d2;
-                    dual.d3[index][index][index] = d3;
-                    dual.d4[index][index][index][index] = d4;
+                    dual.d3[[index, index, index]] = d3;
+                    dual.d4[[index, index, index, index]] = d4;
                 }
                 (parameter.id.clone(), dual)
             })
@@ -2996,8 +2998,8 @@ positive and finite"
                     let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
                     dual.d1[index] = d1;
                     dual.d2[index][index] = d2;
-                    dual.d3[index][index][index] = d3;
-                    dual.d4[index][index][index][index] = d4;
+                    dual.d3[[index, index, index]] = d3;
+                    dual.d4[[index, index, index, index]] = d4;
                 }
                 (parameter.id.clone(), dual)
             })
@@ -3891,8 +3893,8 @@ matrix_exponential_values family instead (see issue #37)"
                     let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
                     dual.d1[index] = d1;
                     dual.d2[index][index] = d2;
-                    dual.d3[index][index][index] = d3;
-                    dual.d4[index][index][index][index] = d4;
+                    dual.d3[[index, index, index]] = d3;
+                    dual.d4[[index, index, index, index]] = d4;
                 }
                 (parameter.id.clone(), dual)
             })
@@ -7557,9 +7559,9 @@ mod tests {
             }
             let fd = third_fd(i, j, k);
             assert!(
-                (higher.d3[i][j][k] - fd).abs() < 1e-2 * fd.abs().max(1.0),
+                (higher.d3[[i, j, k]] - fd).abs() < 1e-2 * fd.abs().max(1.0),
                 "d3[{i}][{j}][{k}]={}, fd={fd}",
-                higher.d3[i][j][k]
+                higher.d3[[i, j, k]]
             );
         }
     }
