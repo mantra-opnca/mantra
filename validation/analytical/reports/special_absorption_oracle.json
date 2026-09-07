@@ -14,6 +14,18 @@
       "max_absolute_error": 5.764277943853813e-13,
       "tolerance": 5e-10,
       "passed": true
+    },
+    "k0ka_single": {
+      "observations": 14,
+      "max_absolute_error": 5.999645225074346e-13,
+      "tolerance": 5e-10,
+      "passed": true
+    },
+    "k0ka_star_single": {
+      "observations": 14,
+      "max_absolute_error": 6.057376822354854e-13,
+      "tolerance": 5e-10,
+      "passed": true
     }
   },
   "passed": true

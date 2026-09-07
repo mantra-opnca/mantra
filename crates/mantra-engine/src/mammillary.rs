@@ -1363,9 +1363,66 @@ mod tests {
         );
     }
 
+    /// Issue #102: a single K0KA dose must produce a smooth unimodal profile —
+    /// an approximation to Michaelis-Menten absorption that should never exhibit
+    /// double peaks.  The `mammillary_k0ka_single.events.json` fixture supplies
+    /// one 100 mg dose with 14 dense observations spanning lag, zero-order,
+    /// transition, first-order, and elimination phases.
+    #[test]
+    fn k0ka_single_dose_has_exactly_one_peak() {
+        let (model, _) = k0ka_fixture(false);
+        let events = load_event_document(include_bytes!(
+            "../../../fixtures/mammillary_k0ka_single.events.json"
+        ))
+        .unwrap();
+        let population = compile_events(&events.document.records).unwrap();
+        let subject = &population.subjects[0];
+        let predictions = crate::simulate_subject(&model, subject, &[0.0, 0.0, 0.0]).unwrap();
+        // Formula agreement at every observation.
+        for p in &predictions {
+            let expected = one_compartment_k0ka_dose_formula(p.time, 0.0, 100.0, false);
+            assert!(
+                (p.prediction - expected).abs() < 2e-12,
+                "time {}: production {} vs independent formula {}",
+                p.time,
+                p.prediction,
+                expected
+            );
+        }
+        // Unimodal check: after the global peak the profile must not rise again.
+        // Observations are in time order; find the index of the maximum.
+        let concs: Vec<f64> = predictions.iter().map(|p| p.prediction).collect();
+        let times: Vec<f64> = predictions.iter().map(|p| p.time).collect();
+        let peak_idx = concs
+            .iter()
+            .enumerate()
+            .max_by(|a, b| a.1.partial_cmp(b.1).unwrap())
+            .map(|(i, _)| i)
+            .unwrap();
+        // Confirm the peak is in the post-transition window (not at t=0).
+        assert!(
+            times[peak_idx] > 3.1,
+            "K0KA single-dose peak must be after Tlag + TK0 = 3.1 h, got t = {}",
+            times[peak_idx]
+        );
+        // Every observation after the peak must be strictly lower (no second hump).
+        for (i, window) in concs[peak_idx..].windows(2).enumerate() {
+            assert!(
+                window[1] <= window[0],
+                "K0KA single dose must decline after peak: found rise from t={} to t={} \
+                 (concentrations {:.6} → {:.6})",
+                times[peak_idx + i],
+                times[peak_idx + i + 1],
+                window[0],
+                window[1],
+            );
+        }
+    }
+
     #[test]
     fn fitted_duration_iiv_sensitivity_matches_nontrivial_finite_difference() {
         let (model, subject) = k0ka_fixture(false);
+
         let exact = crate::simulate_subject_with_sensitivities(&model, &subject, &[0.0, 0.0, 0.0])
             .unwrap()
             .into_iter()

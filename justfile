@@ -31,6 +31,8 @@ validation:
     cargo run -q --release -p mantra-engine --example mammillary_higher_order_independent_oracle_validation
     cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka.model.json fixtures/mammillary_k0ka.events.json --output validation/analytical/reports/k0ka_predictions.json
     cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka_linked.model.json fixtures/mammillary_k0ka.events.json --output validation/analytical/reports/k0ka_linked_predictions.json
+    cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka.model.json fixtures/mammillary_k0ka_single.events.json --output validation/analytical/reports/k0ka_single_predictions.json
+    cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka_linked.model.json fixtures/mammillary_k0ka_single.events.json --output validation/analytical/reports/k0ka_star_single_predictions.json
     MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/verify_special_absorption_oracle.py .
     python3 validation/scripts/plot_mammillary_diagnostics.py .
     cargo run -q --release -p mantra-engine --example michaelis_menten_independent_oracle_validation
