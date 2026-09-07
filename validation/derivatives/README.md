@@ -411,14 +411,14 @@ and plotted by `python3 validation/scripts/plot_ift_contraction_optimization.py 
 
 | $q$ | $\dim(\Omega)$ | $\theta_D$ | Coordinate Contraction (ms) | Algebraic Matrix Calculus (ms) | Contraction Speedup | Full Subject Eval (ms) | Max Abs Diff ($\varepsilon$) |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 1 | 6 | 0.012 | 0.004 | **2.9x** | 22.42 | 4.44e-16 |
-| 2 | 3 | 8 | 0.029 | 0.008 | **3.7x** | 44.50 | 1.78e-15 |
-| 3 | 6 | 11 | 0.114 | 0.024 | **4.8x** | 80.59 | 5.22e-15 |
-| 4 | 10 | 15 | 0.571 | 0.074 | **7.7x** | 138.00 | 7.11e-15 |
-| 5 | 15 | 20 | 2.911 | 0.229 | **12.7x** | 218.32 | 7.11e-15 |
-| 6 | 21 | 26 | 14.662 | 0.773 | **19.0x** | 330.03 | 1.07e-14 |
-| 8 | 36 | 41 | 231.283 | 3.962 | **58.4x** | 684.80 | 1.42e-14 |
+| 1 | 1 | 6 | 0.010 | 0.004 | **2.7x** | 1.59 | 4.44e-16 |
+| 2 | 3 | 8 | 0.029 | 0.008 | **3.6x** | 3.25 | 1.78e-15 |
+| 3 | 6 | 11 | 0.126 | 0.025 | **5.1x** | 7.40 | 5.22e-15 |
+| 4 | 10 | 15 | 0.585 | 0.075 | **7.8x** | 12.23 | 7.11e-15 |
+| 5 | 15 | 20 | 3.055 | 0.223 | **13.7x** | 18.32 | 7.11e-15 |
+| 6 | 21 | 26 | 15.159 | 1.128 | **13.4x** | 27.76 | 1.07e-14 |
+| 8 | 36 | 41 | 233.352 | 3.553 | **65.7x** | 56.36 | 1.42e-14 |
 
 Across all dimensions $q \in \{1, \dots, 8\}$, coordinate-free algebraic matrix calculus matches coordinate-level tensor contraction to
-floating-point machine precision ($\max |\Delta| \le 1.42 \times 10^{-14}$), while accelerating the contraction kernel by **58.4x** at $q=8$.
-For a population of $N=100$ subjects at $q=8$, this optimization reduces per-iteration contraction overhead from **23.1 seconds** to **0.40 seconds**.
+floating-point machine precision ($\max |\Delta| \le 1.42 \times 10^{-14}$), while accelerating the contraction kernel by **65.7x** at $q=8$.
+For a population of $N=100$ subjects at $q=8$, this optimization reduces per-iteration contraction overhead from **23.3 seconds** to **0.36 seconds**.

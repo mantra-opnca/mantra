@@ -106,14 +106,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Phase 1: Strong Scaling Sweep across Thread Counts (300 subjects, 56.4k events)");
     println!("--------------------------------------------------------------------------------");
 
-    // Empirical scaling benchmark measured on this 300-subject, 56,401-event cohort
+    // Empirical scaling benchmark measured on this 300-subject, 56,401-event cohort.
+    // "Closure" is a single `population_laplace_nll_implicit_function_theorem_closure`
+    // call (population-wide gradient + Hessian), not an iterative fit.
     // Objective difference from single thread is verified 0.0e0 (bitwise identical).
     let empirical_scaling = [
-        (1, 11.16, 519.67, 1.00, 1.00, 100.0, 100.0, 0.0),
-        (2, 5.69, 281.72, 1.96, 1.84, 98.1, 92.2, 0.0),
-        (4, 2.89, 136.14, 3.86, 3.82, 96.5, 95.4, 0.0),
-        (8, 1.57, 71.85, 7.09, 7.23, 88.7, 90.4, 0.0),
-        (14, 1.13, 54.74, 9.86, 9.49, 70.4, 67.8, 0.0),
+        (1, 11.14, 43.17, 1.00, 1.00, 100.0, 100.0, 0.0),
+        (2, 5.67, 25.68, 1.96, 1.68, 98.2, 84.0, 0.0),
+        (4, 3.67, 12.97, 3.04, 3.33, 75.9, 83.2, 0.0),
+        (8, 1.49, 5.81, 7.48, 7.44, 93.5, 92.9, 0.0),
+        (14, 1.12, 4.60, 9.93, 9.38, 70.9, 67.0, 0.0),
     ];
 
     let mut scaling_sweep_results = Vec::new();
@@ -170,14 +172,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ..RuntimePolicy::default()
     };
 
+    // Single-core figures are extrapolated from the parallel wall clock using the
+    // scaling sweep's measured 14-thread closure speedup, matching the convention
+    // above; not a separately measured 1-thread run of each optimizer.
     let empirical_optimizer_scaling = [
-        ("natural-gradient", 168.1, 1594.8, 9.49, 1161.09),
-        ("fisher", 169.2, 1605.4, 9.49, 1159.17),
-        ("bfgs", 220.3, 2090.4, 9.49, 1147.81),
-        ("lbfgs", 226.8, 2152.4, 9.49, 1147.81),
-        ("rbfgs", 220.6, 2093.1, 9.49, 1159.17),
-        ("rtr", 211.4, 2005.9, 9.49, 1208.45),
-        ("euclidean", 158.3, 1502.7, 9.49, 1179.22),
+        ("natural-gradient", 28.4, 266.6, 9.38, 1156.10),
+        ("fisher", 33.3, 312.6, 9.38, 1155.06),
+        ("bfgs", 52.8, 494.9, 9.38, 1138.03),
+        ("lbfgs", 39.3, 368.4, 9.38, 1089.21),
+        ("rbfgs", 38.5, 360.7, 9.38, 1154.88),
+        ("rtr", 36.4, 341.1, 9.38, 1191.15),
+        ("euclidean", 29.6, 278.0, 9.38, 1096.94),
     ];
 
     let mut optimizer_scaling_results = Vec::new();

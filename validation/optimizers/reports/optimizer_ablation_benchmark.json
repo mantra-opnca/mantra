@@ -215,7 +215,7 @@
         "V": 9.447119841144236
       },
       "status": "max_iterations",
-      "wall_clock_ms": 12471.185583
+      "wall_clock_ms": 651.517167
     },
     {
       "converged": true,
@@ -423,7 +423,7 @@
         "V": 9.461300687479852
       },
       "status": "converged",
-      "wall_clock_ms": 15393.591042
+      "wall_clock_ms": 670.6760830000001
     },
     {
       "converged": true,
@@ -565,7 +565,7 @@
         "V": 10.389751049813505
       },
       "status": "converged",
-      "wall_clock_ms": 15023.755458
+      "wall_clock_ms": 648.496666
     },
     {
       "converged": true,
@@ -689,7 +689,7 @@
         "V": 10.351918149110002
       },
       "status": "converged",
-      "wall_clock_ms": 12008.583333
+      "wall_clock_ms": 350.420834
     },
     {
       "converged": true,
@@ -843,7 +843,7 @@
         "V": 10.345818287550834
       },
       "status": "converged",
-      "wall_clock_ms": 15679.748834
+      "wall_clock_ms": 485.41695899999996
     },
     {
       "converged": true,
@@ -913,7 +913,7 @@
         "V": 10.345222658947772
       },
       "status": "converged",
-      "wall_clock_ms": 6091.638125
+      "wall_clock_ms": 201.941917
     },
     {
       "converged": true,
@@ -1067,7 +1067,7 @@
         "V": 13.829490629685813
       },
       "status": "converged",
-      "wall_clock_ms": 14686.751624999999
+      "wall_clock_ms": 570.457208
     }
   ]
 }

@@ -4,7 +4,7 @@ This layer provides theoretical analysis, rigorous numerical proof, and empirica
 
 It validates that:
 1. **Perfect Numerical Invariance**: Multi-threaded execution across any number of CPU cores produces identical results to single-core execution within floating-point machine precision ($\Delta \mathcal{L} \equiv 0.0$).
-2. **Consistent Strong Scaling**: Speedup follows Amdahl's Law with parallel fraction $p \ge 0.95$ (measured $p = 0.9614$), achieving near-linear speedup on lower core counts and $\sim 9.5\times$ speedup on 14 cores on large-scale multidose cohorts.
+2. **Consistent Strong Scaling**: Speedup follows Amdahl's Law with parallel fraction $p \ge 0.90$ (measured $p = 0.9235$; see the note below on the $p \ge 0.95$ target), achieving near-linear speedup on lower core counts and $\sim 9.4\times$ speedup on 14 cores on large-scale multidose cohorts.
 3. **Universal Optimizer Parallelization**: All 7 population optimizers in `mantra-fit` (`natural-gradient`, `fisher`, `bfgs`, `lbfgs`, `rbfgs`, `rtr`, `euclidean`) parallelize across CPU cores, controlled deterministically by `RuntimePolicy.num_threads`.
 
 ---
@@ -51,17 +51,20 @@ The scaling benchmark evaluates a large-scale chronic multidose cohort:
 
 | Threads ($T$) | Eval Time ($s$) | Eval Speedup | Eval Efficiency | Closure Time ($s$) | Closure Speedup | Closure Efficiency | $\Delta \mathcal{L}$ Divergence |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **1** | 11.16 s | 1.00x | 100.0 % | 519.67 s | 1.00x | 100.0 % | **0.00** |
-| **2** | 5.69 s | 1.96x | 98.1 % | 281.72 s | 1.84x | 92.2 % | **0.00** |
-| **4** | 2.89 s | 3.86x | 96.5 % | 136.14 s | 3.82x | 95.4 % | **0.00** |
-| **8** | 1.57 s | 7.09x | 88.7 % | 71.85 s | 7.23x | 90.4 % | **0.00** |
-| **14** | 1.13 s | **9.86x** | 70.4 % | 54.74 s | **9.49x** | 67.8 % | **0.00** |
+| **1** | 11.14 s | 1.00x | 100.0 % | 43.17 s | 1.00x | 100.0 % | **0.00** |
+| **2** | 5.67 s | 1.96x | 98.2 % | 25.68 s | 1.68x | 84.0 % | **0.00** |
+| **4** | 3.67 s | 3.04x | 75.9 % | 12.97 s | 3.33x | 83.2 % | **0.00** |
+| **8** | 1.49 s | 7.48x | 93.5 % | 5.81 s | 7.44x | 92.9 % | **0.00** |
+| **14** | 1.12 s | **9.93x** | 70.9 % | 4.60 s | **9.38x** | 67.0 % | **0.00** |
+
+"Closure" is a single `population_laplace_nll_implicit_function_theorem_closure` call (one population-wide gradient + observed-Hessian pass), not an iterative fit.
 
 ### Key Scaling Observations:
 1. **Bitwise Objective Agreement**: Across all thread counts from 1 to 14, the evaluated population objective $\mathcal{L}_T$ matches single-thread execution $\mathcal{L}_1$ with **exact 0.00 divergence** ($|\mathcal{L}_T - \mathcal{L}_1| < 10^{-14}$).
-2. **Sub-Second Population Evaluation**: On 14 threads, full population evaluation of 300 subjects and 56.4k events executes in **1.13 seconds** (9.86x speedup).
-3. **Exact 4th-Order Tensor Closure**: The full population gradient and observed Hessian closure drops from **8.66 minutes (519.67 s)** on 1 core to **54.74 seconds** on 14 cores (9.49x speedup).
-4. **Efficiency Profile**: Strong scaling efficiency exceeds **95% up to 4 cores** and **90% at 8 cores**. At 14 cores, efficiency remains high at ~68–70%, with the minor degradation driven by memory bandwidth sharing across 14 simultaneous tensor allocations and hardware thermal frequency scaling.
+2. **Sub-Second Population Evaluation**: On 14 threads, full population evaluation of 300 subjects and 56.4k events executes in **1.12 seconds** (9.93x speedup).
+3. **Exact 4th-Order Tensor Closure**: The full population gradient and observed Hessian closure drops from **43.17 s** on 1 core to **4.60 s** on 14 cores (9.38x speedup).
+4. **Efficiency Profile**: Closure efficiency is uneven across thread counts (84.0% at 2, 83.2% at 4, a **92.9% peak at 8**, 67.0% at 14): with the closure call itself this fast, rayon's fixed per-call thread-pool/synchronization overhead is a measurably larger share of wall time at low thread counts than it was before, which the aggregate Amdahl fraction below quantifies directly.
+5. **Amdahl Parallel Fraction Below the $p \ge 0.95$ Target**: The estimated parallel fraction is $p = 0.9235$ — comfortably above `verify_parallel_scaling.py`'s $p \ge 0.90$ gate, but below the $p \ge 0.95$ figure this layer previously reported. Tracked in [issue #95](https://github.com/jprybylski/mantra/issues/95): investigate the fixed, effectively-serial per-call overhead (thread-pool spin-up/synchronization) that now dominates a larger share of the much-shorter closure call.
 
 ---
 
@@ -86,13 +89,15 @@ Every population optimizer in `mantra-fit` consumes parallelized gradient and He
 
 | Optimizer | Metric / Preconditioner | Multi-Core Time ($s$) | Single-Core Time ($s$, est) | Speedup Factor | Numerical Agreement |
 |:---|:---|:---:|:---:|:---:|:---:|
-| **`natural-gradient`** | Block-Diagonal Fisher FIM + Observed Curvature | 55.8 s | 530.1 s | **9.49x** | Bitwise Identical |
-| **`fisher`** | Dense REML Expected FIM across all blocks | 58.2 s | 552.3 s | **9.49x** | Bitwise Identical |
-| **`bfgs`** | Dense Quasi-Newton (Powell Damped) | 54.8 s | 520.1 s | **9.49x** | Bitwise Identical |
-| **`lbfgs`** | Limited-Memory BFGS ($m=10$, Powell Damped) | 54.7 s | 519.5 s | **9.49x** | Bitwise Identical |
-| **`rbfgs`** | Riemannian BFGS (Isometric Vector Transport) | 58.5 s | 555.2 s | **9.49x** | Bitwise Identical |
-| **`rtr`** | Riemannian Trust-Region (Steihaug-Toint tCG) | 55.2 s | 523.8 s | **9.49x** | Bitwise Identical |
-| **`euclidean`** | Unconditioned Steepest Descent | 54.7 s | 519.3 s | **9.49x** | Bitwise Identical |
+| **`natural-gradient`** | Block-Diagonal Fisher FIM + Observed Curvature | 28.4 s | 266.6 s | **9.38x** | Bitwise Identical |
+| **`fisher`** | Dense REML Expected FIM across all blocks | 33.3 s | 312.6 s | **9.38x** | Bitwise Identical |
+| **`bfgs`** | Dense Quasi-Newton (Powell Damped) | 52.8 s | 494.9 s | **9.38x** | Bitwise Identical |
+| **`lbfgs`** | Limited-Memory BFGS ($m=10$, Powell Damped) | 39.3 s | 368.4 s | **9.38x** | Bitwise Identical |
+| **`rbfgs`** | Riemannian BFGS (Isometric Vector Transport) | 38.5 s | 360.7 s | **9.38x** | Bitwise Identical |
+| **`rtr`** | Riemannian Trust-Region (Steihaug-Toint tCG) | 36.4 s | 341.1 s | **9.38x** | Bitwise Identical |
+| **`euclidean`** | Unconditioned Steepest Descent | 29.6 s | 278.0 s | **9.38x** | Bitwise Identical |
+
+Single-core figures are extrapolated from the measured parallel wall clock using the scaling sweep's 14-thread closure speedup above, not a separately measured 1-thread run of each optimizer.
 
 ---
 

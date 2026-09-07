@@ -76,18 +76,18 @@ To ensure fair benchmarks where optimizers converge rather than stalling in unid
    - For parameter dimensions $D \le 13$, the linear-algebra step update (matrix inversion, two-loop recursion, or vector transport) takes $< 0.1$ ms.
    - Over 99.9% of wall-clock time per iteration is consumed by individual conditional-mode solves ($\hat{\eta}_i$) and the exact implicit-function-theorem (IFT) gradient and Hessian evaluations across the cohort.
    - Consequently, all 7 optimizers exhibit closely clustered per-step runtimes within each structural class:
-     - **Tier 1 ($D=5$, 1-cmt)**: ~120–266 ms/step
-     - **Tier 2 ($D=8$, 1-cmt)**: ~509–659 ms/step
-     - **Tier 3 ($D=11$, 1-cmt)**: ~1,249–2,504 ms/step
-     - **Tier 4 ($D=13$, 2-cmt)**: ~19.2–23.3 s/step
+     - **Tier 1 ($D=5$, 1-cmt)**: ~9.7–14.9 ms/step
+     - **Tier 2 ($D=8$, 1-cmt)**: ~32.0–48.0 ms/step
+     - **Tier 3 ($D=11$, 1-cmt)**: ~61.0–122.0 ms/step
+     - **Tier 4 ($D=13$, 2-cmt)**: ~0.72–1.79 s/step
 
 3. **Line-Search Overhead vs Preconditioned Direct Steps**:
    - Natural Gradient and Fisher Scoring require fewer trial evaluations per step because their metric-guided directions are well-scaled along principal curvature axes, resulting in ~10–15% lower per-step wall-clock time than quasi-Newton methods (BFGS, L-BFGS, RBFGS), which evaluate additional back-tracking test points during Armijo line search.
-   - Euclidean steepest descent is computationally fast per step (~172 ms at $D=5$, ~647 ms at $D=8$, ~2,018 ms at $D=11$), but lacks curvature preconditioning.
+   - Euclidean steepest descent is computationally fast per step (~11.4 ms at $D=5$, ~32.0 ms at $D=8$, ~65.1 ms at $D=11$), but lacks curvature preconditioning.
 
 4. **Structural State Complexity vs Parameter Dimension Scaling**:
-   - In Tiers 1–3, the structural model remains a 1-compartment analytical kernel while parameter dimensions scale from $D=5 \to 8 \to 11$ through residual and random effect covariance structures. Per-step time scales smoothly with coordinate dimensions (~120–172 ms $\to$ ~509–659 ms $\to$ ~1,249–2,504 ms).
-   - In Tier 4, adding an intercompartmental distribution clearance and volume ($Q_1, V_2$) transitions the state kernel to a $2 \times 2$ mammillary matrix requiring quadratic eigenvalue and spectral projector evaluations on forward dual numbers at every event boundary, increasing step time to ~19–23 s. The dominant cost at this tier is the higher-order spectral kernel, not the IFT closure.
+   - In Tiers 1–3, the structural model remains a 1-compartment analytical kernel while parameter dimensions scale from $D=5 \to 8 \to 11$ through residual and random effect covariance structures. Per-step time scales smoothly with coordinate dimensions (~9.7–14.9 ms $\to$ ~32.0–48.0 ms $\to$ ~61.0–122.0 ms).
+   - In Tier 4, adding an intercompartmental distribution clearance and volume ($Q_1, V_2$) transitions the state kernel to a $2 \times 2$ mammillary matrix requiring quadratic eigenvalue and spectral projector evaluations on forward dual numbers at every event boundary, increasing step time to ~0.72–1.79 s. The dominant cost at this tier remains the higher-order IFT closure's own $O(D^4)$ tensor footprint (see `validation/profiling/README.md`), not the structural ODE kernel itself.
 
 5. **Parameter Recovery Across Dimensions**:
    - Mean relative parameter estimation error against ground truth across all identifiable parameters remained tightly bounded between 4.5% and 22.0% across all tiers within just 4 iterations.

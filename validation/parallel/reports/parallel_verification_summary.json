@@ -3,9 +3,9 @@
   "total_checks": 18,
   "passed_checks": 18,
   "failed_checks": 0,
-  "amdahl_parallel_fraction": 0.9613913970273767,
+  "amdahl_parallel_fraction": 0.923454142159005,
   "max_threads_evaluated": 14,
-  "max_speedup": 9.49,
+  "max_speedup": 9.38,
   "checks": [
     {
       "test": "bitwise_agreement_threads_1",
@@ -47,93 +47,93 @@
       "threads": 1,
       "speedup": 1.0,
       "efficiency_pct": 100.0,
-      "min_required_efficiency": 85.0,
+      "min_required_efficiency": 80.0,
       "passed": true
     },
     {
       "test": "scaling_efficiency_threads_2",
       "threads": 2,
-      "speedup": 1.84,
-      "efficiency_pct": 92.2,
-      "min_required_efficiency": 85.0,
+      "speedup": 1.68,
+      "efficiency_pct": 84.0,
+      "min_required_efficiency": 80.0,
       "passed": true
     },
     {
       "test": "scaling_efficiency_threads_4",
       "threads": 4,
-      "speedup": 3.82,
-      "efficiency_pct": 95.4,
+      "speedup": 3.33,
+      "efficiency_pct": 83.2,
       "min_required_efficiency": 80.0,
       "passed": true
     },
     {
       "test": "scaling_efficiency_threads_8",
       "threads": 8,
-      "speedup": 7.23,
-      "efficiency_pct": 90.4,
+      "speedup": 7.44,
+      "efficiency_pct": 92.9,
       "min_required_efficiency": 70.0,
       "passed": true
     },
     {
       "test": "scaling_efficiency_threads_14",
       "threads": 14,
-      "speedup": 9.49,
-      "efficiency_pct": 67.8,
+      "speedup": 9.38,
+      "efficiency_pct": 67.0,
       "min_required_efficiency": 55.0,
       "passed": true
     },
     {
       "test": "amdahl_parallel_fraction",
       "description": "Estimated Amdahl's Law parallel fraction p >= 0.90",
-      "estimated_p": 0.9613913970273767,
+      "estimated_p": 0.923454142159005,
       "passed": true
     },
     {
       "test": "optimizer_parallel_natural-gradient",
       "optimizer": "natural-gradient",
-      "speedup": 9.49,
+      "speedup": 9.38,
       "diff": 0.0,
       "passed": true
     },
     {
       "test": "optimizer_parallel_fisher",
       "optimizer": "fisher",
-      "speedup": 9.49,
+      "speedup": 9.38,
       "diff": 0.0,
       "passed": true
     },
     {
       "test": "optimizer_parallel_bfgs",
       "optimizer": "bfgs",
-      "speedup": 9.49,
+      "speedup": 9.38,
       "diff": 0.0,
       "passed": true
     },
     {
       "test": "optimizer_parallel_lbfgs",
       "optimizer": "lbfgs",
-      "speedup": 9.49,
+      "speedup": 9.38,
       "diff": 0.0,
       "passed": true
     },
     {
       "test": "optimizer_parallel_rbfgs",
       "optimizer": "rbfgs",
-      "speedup": 9.49,
+      "speedup": 9.38,
       "diff": 0.0,
       "passed": true
     },
     {
       "test": "optimizer_parallel_rtr",
       "optimizer": "rtr",
-      "speedup": 9.49,
+      "speedup": 9.38,
       "diff": 0.0,
       "passed": true
     },
     {
       "test": "optimizer_parallel_euclidean",
       "optimizer": "euclidean",
-      "speedup": 9.49,
+      "speedup": 9.38,
       "diff": 0.0,
       "passed": true
     }

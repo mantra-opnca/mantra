@@ -15,10 +15,11 @@ a new correctness gate. Existing timing evidence already hints at where to
 look: `validation/large_scale`'s checked-in single-thread numbers show the
 population Laplace closure (`population_laplace_nll_implicit_function_theorem_closure`,
 in-repo commented as doing "third/fourth-order tensor work per subject")
-costing ~46x more than `evaluate_population`; `validation/optimizer_scaling`'s
-tier4 (D=13 parameters, only 16 subjects) costs 68-93s for 4 iterations vs.
-0.5-10s for tiers 1-3 — cost explodes with parameter dimension, not subject
-count. Neither existing benchmark measures anything more granular than "whole
+costing ~3.9x more than `evaluate_population`; `validation/optimizer_scaling`'s
+tier4 (D=13 parameters, only 16 subjects) costs ~2.9-5.4s for 4 iterations vs.
+under 0.5s for tiers 1-3 — cost still grows sharply with parameter dimension,
+not subject count, even after issue #94's fix (see Findings below). Neither
+existing benchmark measures anything more granular than "whole
 evaluate_population call" / "whole closure call" / "whole fit" — this layer
 exists to see inside those lump sums.
 
@@ -88,5 +89,21 @@ correctness/scientific-invariant gate, the same rationale
 
 ## Findings
 
-See linked GitHub issues (filed per CLAUDE.md's side-discovery protocol) for
-any actionable inefficiency the first-pass flamegraphs surfaced.
+- **Issue #94** (fixed): the first-pass flamegraphs showed allocator functions
+  (`alloc`, `dealloc_nonnull`) consuming over 85% of self-time samples in both
+  targets, traced to `HigherOrderDual`'s O(dimension^3) nested-`Vec` tensor
+  allocations and heap-allocated index buffers in `leibniz_sum`/
+  `composed_derivative`. Both are now flat, single-allocation buffers and
+  fixed-size stack arrays respectively; re-running `just profile-large-scale`
+  and `just profile-optimizer-scaling-tier4` after the fix shows neither
+  function appearing in either flamegraph's hot path any longer.
+- **Issue #96** (open): at tier4 (D=13), `HigherOrderDual::dimension_zeros`
+  is now the dominant self-time function (~79% of the top 15 samples for
+  `natural-gradient`) — the still-necessary O(dimension^4) allocation per
+  elementary dual-number operation, not the allocation-storm bug issue #94
+  fixed. Worth its own follow-up (buffer reuse across elementary operations)
+  if tier4-scale dimensions become a common case rather than a scaling-limit
+  stress test.
+- Re-running `validation/large_scale`'s benchmark after issue #94's fix also
+  surfaced a real (reproducible) Amdahl parallel-fraction dip at low thread
+  counts, tracked separately in issue #95 and `validation/parallel/README.md`.

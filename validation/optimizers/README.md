@@ -81,15 +81,15 @@ The benchmark is executed automatically via `cargo run --release -p mantra-fit -
 
 ### Summary Table
 
-| Optimizer | Metric / Preconditioner | Iterations | Status | Final Laplace NLL | Final $\|\nabla f\|_2$ | Wall-Clock (s) | $CL$ Error vs. Truth (%) |
+| Optimizer | Metric / Preconditioner | Iterations | Status | Final Laplace NLL | Final $\|\nabla f\|_2$ | Wall-Clock (ms) | $CL$ Error vs. Truth (%) |
 |:---|:---|:---:|:---:|:---:|:---:|:---:|:---:|
-| **`rtr`** | **Riemannian Trust-Region (Steihaug-Toint tCG)** | **7** | **Converged** | **-32.9843** | **$3.18 \times 10^{-8}$** | **6.1 s** | **0.67 %** |
-| **`lbfgs`** | **Euclidean L-BFGS ($m=10$, Powell Damped)** | **16** | **Converged** | **-32.9836** | **0.490** | **12.0 s** | **0.68 %** |
-| **`bfgs`** | **Euclidean BFGS (Powell Damped)** | **19** | **Converged** | **-32.9840** | **0.765** | **15.0 s** | **0.70 %** |
-| **`rbfgs`** | **Riemannian BFGS (Isometric Transport)** | **21** | **Converged** | **-32.9843** | **0.748** | **15.7 s** | **0.70 %** |
-| **`fisher`** | Riemannian REML Expected Info | 30 | Converged | -32.9390 | 6.753 | 15.4 s | 1.84 % |
-| **`natural-gradient`** | Riemannian Block-Diagonal FIM | 30 | Max Iters | -32.9379 | 6.744 | 12.5 s | 1.84 % |
-| **`euclidean`** | Unconditioned Steepest Descent | 21 | Stalled | -31.1338 | 30.494 | 14.7 s | 5.66 % |
+| **`rtr`** | **Riemannian Trust-Region (Steihaug-Toint tCG)** | **7** | **Converged** | **-32.9843** | **$3.18 \times 10^{-8}$** | **202 ms** | **0.67 %** |
+| **`lbfgs`** | **Euclidean L-BFGS ($m=10$, Powell Damped)** | **16** | **Converged** | **-32.9836** | **0.490** | **350 ms** | **0.68 %** |
+| **`bfgs`** | **Euclidean BFGS (Powell Damped)** | **19** | **Converged** | **-32.9840** | **0.765** | **649 ms** | **0.70 %** |
+| **`rbfgs`** | **Riemannian BFGS (Isometric Transport)** | **21** | **Converged** | **-32.9843** | **0.748** | **485 ms** | **0.70 %** |
+| **`fisher`** | Riemannian REML Expected Info | 30 | Converged | -32.9390 | 6.753 | 671 ms | 1.84 % |
+| **`natural-gradient`** | Riemannian Block-Diagonal FIM | 30 | Max Iters | -32.9379 | 6.744 | 652 ms | 1.84 % |
+| **`euclidean`** | Unconditioned Steepest Descent | 21 | Stalled | -31.1338 | 30.494 | 571 ms | 5.66 % |
 
 *Note: Initial NLL from perturbed starting point: $-26.7652$. Ground truth parameters: $CL = 4.0, V = 20.0, Ka = 1.2$.*
 
@@ -121,7 +121,7 @@ Machine-readable verification report: [`validation/optimizers/reports/oracle_ver
 ![Optimizer Convergence](assets/optimizer-convergence.png)
 
 1. **Objective Trajectories**:
-   - **RTR** converges to the lowest overall Laplace negative log-likelihood ($-32.9843$) in just **7 iterations** and **6.1 s**, outperforming all quasi-Newton and first-order methods by a factor of 2x to 2.6x.
+   - **RTR** converges to the lowest overall Laplace negative log-likelihood ($-32.9843$) in just **7 iterations** and **202 ms**, outperforming all quasi-Newton and first-order methods by a factor of 1.7x to 3.3x.
    - **R-BFGS, BFGS, and L-BFGS** achieve superlinear convergence past iteration 10.
    - **Riemannian Natural Gradient and Fisher Scoring** make large initial progress but slow down in the ill-conditioned valley.
    - **Steepest Descent** stalls early at $-31.13$.
