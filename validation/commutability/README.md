@@ -29,7 +29,7 @@ The adapter is engineered to decouple internal model semantics from external JSO
 ```
                           ┌────────────────────────┐
                           │  Wire Schema (JSON)    │
-                          │  (v1alpha2, v1beta1,…) │
+                          │  (v1alpha3, future…)   │
                           └───────────┬────────────┘
                                       │ load_mantra_ir()
                                       ▼

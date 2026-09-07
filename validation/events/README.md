@@ -2,22 +2,21 @@
 
 Executable fixtures in `mantra-data` and `mantra-engine` cover:
 
-- deterministic migration from the v1alpha1 bare record array and v1alpha2 document to
-  `mantra.events/v1alpha3` without dropping, merging, or reordering records;
+- deterministic migration from v1alpha1-v1alpha3 inputs to `mantra.events/v1alpha4`, replacing
+  legacy route-specific dose kinds with one `dose` contract while retaining source rows;
 - exact compilation of the checked-in long-form oral CSV through the standalone
   `mantra.data-binding/v1alpha1` profile to the canonical oral event fixture;
 - semantic fingerprints that ignore CSV row layout while retaining multiplicity, explicit
   event order, units, values, routes, and observation states;
-- zero-based source-row lineage, including both canonical indices and derivations for an
-  expanded infusion start/stop pair;
+- zero-based source-row lineage and explicit derivations for amount/rate/duration calculations;
 - declared multiplicative time, amount, concentration/LLOQ, and rate conversions, with
   profile validation before CSV ingestion and rejection of nonpositive factors or nonfinite
   results;
 - explicit pre-dose and post-dose observations at one timestamp;
 - rejection of ambiguous action/observation ties and duplicate explicit order keys;
 - retention and additive execution of repeated simultaneous doses;
-- observations tied to infusion start and stop, checked against a piecewise closed form;
-- rejection of nonpositive rates and stops larger than the active infusion rate; and
+- observations at finite-dose boundaries, checked against a piecewise closed form;
+- rejection of nonpositive rates and inconsistent amount/rate/duration triples; and
 - preservation of observed, censored, missing, and excluded observations as distinct
   prediction and information-report records. Missing and excluded records contribute exactly
   zero likelihood and direct information; censored records retain their declared likelihood.

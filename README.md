@@ -37,15 +37,15 @@ flowchart LR
 
 | Capability | Implemented contract |
 |---|---|
-| Structural model | One-compartment and mammillary (1-3 peripheral compartment) linear PK; IV bolus, infusion, first-order extravascular (oral, subcutaneous, intramuscular, etc.) |
+| Structural model | One-compartment and mammillary (0-3 peripheral) linear PK; unified IV/extravascular doses; first-order, zero-order, parallel, K0KA, and K0KA* absorption; generic and specialized nonlinear kernels |
 | Sensitivities | Exact forward derivatives in compiled fixed-log and eta coordinate orders |
-| Population model | Lognormal IIV on CL/V/Ka with dense SPD `Omega` |
+| Population model | Expression-defined IIV on structural and dose-input parameters with dense SPD `Omega`; dose-input IOV remains a separate follow-up |
 | Data ingestion | Versioned long-form CSV bindings, explicit code maps, unit conversions, lineage and semantic fingerprints |
 | Observations | Additive, proportional, combined-normal, lognormal, left-censored, missing, excluded |
 | Objective | Explicit normalized conditional density and `LaplaceContinuous` marginal approximation |
 | Geometry | Log-positive charts, log-Cholesky SPD chart, expected-information natural direction |
 | Diagnostics | Declared expected-information eigenspectrum, effective rank, additive contributions, weak-direction probes |
-| Interfaces | Rust API, `mantra` CLI, native `extendr` R package, bounded PharmPy transport envelope |
+| Interfaces | Rust API, `mantra` CLI, native `extendr` R package, and certified bounded PharmPy model-object adapter |
 | Evidence | Analytical/property tests plus checked-in JSON reports under `validation/` |
 
 ## Goal and scope

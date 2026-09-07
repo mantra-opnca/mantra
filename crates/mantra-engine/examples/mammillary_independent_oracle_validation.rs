@@ -297,7 +297,8 @@ fn validate_two_compartment() -> FixtureReport {
     let production = simulate_subject_with_sensitivities(&plan, subject, &eta)
         .expect("production prediction + sensitivities");
 
-    let dose_events: Vec<(f64, f64)> = subject
+    let lowered = mantra_data::lower_doses_for_execution(subject).expect("lower unified doses");
+    let dose_events: Vec<(f64, f64)> = lowered
         .events
         .iter()
         .filter_map(|record| match record.event {
@@ -393,7 +394,8 @@ fn validate_three_compartment() -> FixtureReport {
     let mut time = 0.0;
     let mut infusion_rate = 0.0_f64;
     let mut oracle_states = Vec::new();
-    for record in &subject.events {
+    let lowered = mantra_data::lower_doses_for_execution(subject).expect("lower unified doses");
+    for record in &lowered.events {
         let dt = record.time - time;
         if dt > 0.0 {
             let augmented = augment_with_constant_source(&a, 0, infusion_rate);
@@ -407,6 +409,7 @@ fn validate_three_compartment() -> FixtureReport {
         }
         time = record.time;
         match record.event {
+            EventKind::Dose { .. } => unreachable!("doses are lowered above"),
             EventKind::InfusionStart { rate } => infusion_rate += rate,
             EventKind::InfusionStop { rate } => infusion_rate -= rate,
             EventKind::Observation { .. }
@@ -528,7 +531,8 @@ fn validate_four_compartment_extravascular() -> FixtureReport {
     let production = simulate_subject_with_sensitivities(&plan, subject, &eta)
         .expect("production prediction + sensitivities");
 
-    let dose_events: Vec<(f64, f64)> = subject
+    let lowered = mantra_data::lower_doses_for_execution(subject).expect("lower unified doses");
+    let dose_events: Vec<(f64, f64)> = lowered
         .events
         .iter()
         .filter_map(|record| match record.event {
@@ -652,7 +656,8 @@ fn oracle_depot_state_trajectory(
     let mut time = 0.0;
     let mut forcing_rate = vec![0.0; n];
     let mut results = Vec::new();
-    for record in &subject.events {
+    let lowered = mantra_data::lower_doses_for_execution(subject).expect("lower unified doses");
+    for record in &lowered.events {
         let dt = record.time - time;
         if dt > 0.0 {
             let mut augmented_with_forcing = augmented.clone();
@@ -672,6 +677,7 @@ fn oracle_depot_state_trajectory(
         }
         time = record.time;
         match record.event {
+            EventKind::Dose { .. } => unreachable!("doses are lowered above"),
             EventKind::ExtravascularDose { amount } | EventKind::BolusDose { amount } => {
                 for (index, fraction) in route_bolus(amount) {
                     state[index] += amount * fraction;

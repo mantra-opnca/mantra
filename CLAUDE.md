@@ -31,7 +31,7 @@ never share the scientific algorithm being checked.
 
 ## The grammar boundary
 
-The portable model boundary is `mantra.model-package/v1alpha2`, documented in
+The portable model boundary is `mantra.model-package/v1alpha3`, documented in
 [`docs/model-ir.md`](docs/model-ir.md) and [`docs/architecture.md`](docs/architecture.md).
 It's a typed JSON graph, not embedded source code or a DSL:
 
@@ -52,9 +52,9 @@ It's a typed JSON graph, not embedded source code or a DSL:
   the first one.
 - `v1alpha1` (the original one-compartment-only representation) is a
   supported **read-only migration input**. Loading it must produce the
-  equivalent v1alpha2 graph with zero dropped records, zero semantic changes,
+  equivalent current graph with zero dropped records and zero semantic changes,
   and identical scientific hash/predictions/objective/information/geometry to
-  the checked-in v1alpha2 fixture. New output is always v1alpha2.
+  the checked-in current fixture. New output is always v1alpha3.
 - Lua/custom scripting, arbitrary ODEs, multi-component composition, and
   user-defined likelihoods are explicitly unsupported today (see open issues
   #19, #46, #15) — don't half-implement these; either build the full
@@ -65,7 +65,7 @@ It's a typed JSON graph, not embedded source code or a DSL:
 ```text
 crates/
   mantra-types        shared primitive types, error types
-  mantra-model        v1alpha2 grammar, compiler, ExecutableModelPlan, canonical hashing
+  mantra-model        v1alpha3 grammar, compiler, ExecutableModelPlan, canonical hashing
   mantra-data          canonical event/data types built on mantra-types
   mantra-engine        analytical PK kernels, conditional eta modes (damped Newton)
   mantra-information    expected information, eigenspectrum/rank diagnostics
@@ -83,7 +83,7 @@ adapters/pharmpy/    bounded, certificate-producing PharmPy transport adapter (P
 bindings/r/          git submodule (private repo mantra-r) — native extendr R package
 publication/         git submodule (private repo mantra-pub) — manuscript scaffold
 schemas/             generated Draft 2020-12 JSON schemas + README
-fixtures/            small canonical model/event inputs (v1alpha1 and v1alpha2)
+fixtures/            small canonical model/event inputs (legacy and current schema versions)
 validation/          checked-in machine-readable validation evidence, layered by
                       scientific invariant (see Testing philosophy below)
 ```

@@ -94,15 +94,376 @@
 //! handling, a materially different closed form.
 
 use crate::{one_minus_exp_neg_over, Prediction, PredictionRecordState};
-use mantra_data::{EventKind, SubjectEvents};
+use mantra_data::{DoseAdministration, EventKind, SubjectEvents};
 use mantra_model::{
-    AdministrationRoute, CompiledComponent, CompiledMammillaryLinear, DepotDosing, DualNumber,
-    ExecutableModelPlan,
+    AbsorptionModel, AdministrationRoute, CompiledComponent, CompiledMammillaryLinear, DepotDosing,
+    DoseValueSource, DualNumber, ExecutableModelPlan, ParallelAbsorptionPathway,
 };
 use mantra_types::{MantraError, Result};
 use std::f64::consts::{FRAC_PI_2, PI};
 
 type Matrix<T> = Vec<Vec<T>>;
+
+#[derive(Clone)]
+struct DoseHistory {
+    time: f64,
+    amount: Option<f64>,
+    rate: Option<f64>,
+    duration: Option<f64>,
+    lag: Option<f64>,
+    bioavailability: Option<f64>,
+}
+
+struct SourceCursor<'a, T: DualNumber> {
+    individual: &'a [T],
+    index: usize,
+    dimension: usize,
+}
+
+impl<'a, T: DualNumber> SourceCursor<'a, T> {
+    fn resolve(&mut self, source: &DoseValueSource, event: Option<f64>, name: &str) -> Result<T> {
+        let value = match source {
+            DoseValueSource::Event => T::constant(
+                event.ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "dose field {name} is declared event-supplied but is missing"
+                    ))
+                })?,
+                self.dimension,
+            ),
+            DoseValueSource::Individual { .. } => {
+                let value = self.individual.get(self.index).cloned().ok_or_else(|| {
+                    MantraError::Validation(
+                        "absorption individual-value layout does not match compiled sources".into(),
+                    )
+                })?;
+                self.index += 1;
+                value
+            }
+            DoseValueSource::Literal { value } => T::constant(*value, self.dimension),
+        };
+        if !value.is_finite() {
+            return Err(MantraError::Numerical(format!(
+                "resolved dose {name} is not finite"
+            )));
+        }
+        let valid = match name {
+            "amount" | "rate" | "duration" => value.value() > 0.0,
+            "lag" => value.value() >= 0.0,
+            "bioavailability" => value.value() > 0.0 && value.value() <= 1.0,
+            "fraction" | "zero_order_fraction" => value.value() > 0.0 && value.value() < 1.0,
+            _ => true,
+        };
+        if !valid {
+            return Err(MantraError::Validation(format!(
+                "resolved dose {name} is outside its admissible domain"
+            )));
+        }
+        Ok(value)
+    }
+}
+
+fn positive_elapsed<T: DualNumber>(time: f64, dose_time: f64, lag: &T) -> Option<T> {
+    let elapsed = T::constant(time - dose_time, lag.dimension()).subtract(lag);
+    (elapsed.value() > 0.0).then_some(elapsed)
+}
+
+fn modal_first_order<T: DualNumber>(lambda: &T, elapsed: &T, amount: &T, rate: &T) -> T {
+    let exp_lambda = lambda.multiply(elapsed).exp();
+    let exp_rate = rate.scale(-1.0).multiply(elapsed).exp();
+    let denominator = lambda.add(rate);
+    let convolution = if denominator.value().abs() < 1e-8 {
+        elapsed.multiply(&exp_lambda)
+    } else {
+        exp_lambda.subtract(&exp_rate).divide(&denominator)
+    };
+    amount.multiply(rate).multiply(&convolution)
+}
+
+fn modal_zero_order<T: DualNumber>(lambda: &T, elapsed: &T, amount: &T, duration: &T) -> Result<T> {
+    if duration.value() <= 0.0 {
+        return Err(MantraError::Validation(
+            "zero-order duration must be positive".into(),
+        ));
+    }
+    let rate = amount.divide(duration);
+    let end = if elapsed.value() < duration.value() {
+        T::constant(0.0, elapsed.dimension())
+    } else {
+        elapsed.subtract(duration)
+    };
+    let numerator = lambda
+        .multiply(elapsed)
+        .exp()
+        .subtract(&lambda.multiply(&end).exp());
+    Ok(rate.multiply(&numerator.divide(lambda)))
+}
+
+fn absorption_central_response<T: DualNumber>(
+    absorption: &AbsorptionModel,
+    individual_values: &[T],
+    dose: &DoseHistory,
+    observation_time: f64,
+    eigenvalues: &[T],
+    projectors: &[Matrix<T>],
+) -> Result<T> {
+    let dimension = eigenvalues[0].dimension();
+    let mut cursor = SourceCursor {
+        individual: individual_values,
+        index: 0,
+        dimension,
+    };
+    let zero = T::constant(0.0, dimension);
+    let mut modal_sum = |modal: &dyn Fn(&T, &Matrix<T>) -> Result<T>| -> Result<T> {
+        let mut total = zero.clone();
+        for (lambda, projector) in eigenvalues.iter().zip(projectors) {
+            total = total.add(&projector[0][0].multiply(&modal(lambda, projector)?));
+        }
+        Ok(total)
+    };
+    match absorption {
+        AbsorptionModel::Transit { .. } => Err(MantraError::Validation(
+            "transit absorption cannot execute through mammillary_linear".into(),
+        )),
+        AbsorptionModel::FirstOrder {
+            amount,
+            rate,
+            lag,
+            bioavailability,
+        } => {
+            let amount = cursor.resolve(amount, dose.amount, "amount")?;
+            let rate = cursor.resolve(rate, dose.rate, "rate")?;
+            let lag = cursor.resolve(lag, dose.lag, "lag")?;
+            let bio = cursor.resolve(bioavailability, dose.bioavailability, "bioavailability")?;
+            if rate.value() <= 0.0
+                || lag.value() < 0.0
+                || !(0.0 < bio.value() && bio.value() <= 1.0)
+            {
+                return Err(MantraError::Validation(
+                    "invalid first-order dose parameters".into(),
+                ));
+            }
+            let Some(elapsed) = positive_elapsed(observation_time, dose.time, &lag) else {
+                return Ok(zero);
+            };
+            let delivered = amount.multiply(&bio);
+            modal_sum(&|lambda, _| Ok(modal_first_order(lambda, &elapsed, &delivered, &rate)))
+        }
+        AbsorptionModel::ZeroOrder {
+            amount,
+            rate,
+            duration,
+            lag,
+            bioavailability,
+        } => {
+            let nominal_amount = cursor.resolve(amount, dose.amount, "amount")?;
+            let resolved_rate = rate
+                .as_ref()
+                .map(|source| cursor.resolve(source, dose.rate, "rate"))
+                .transpose()?;
+            let resolved_duration = duration
+                .as_ref()
+                .map(|source| cursor.resolve(source, dose.duration, "duration"))
+                .transpose()?;
+            let lag = cursor.resolve(lag, dose.lag, "lag")?;
+            let bio = cursor.resolve(bioavailability, dose.bioavailability, "bioavailability")?;
+            let duration = match (resolved_rate, resolved_duration) {
+                (Some(rate), None) if rate.value() > 0.0 => nominal_amount.divide(&rate),
+                (None, Some(duration)) => duration,
+                _ => {
+                    return Err(MantraError::Validation(
+                        "zero-order input needs rate or duration".into(),
+                    ))
+                }
+            };
+            let Some(elapsed) = positive_elapsed(observation_time, dose.time, &lag) else {
+                return Ok(zero);
+            };
+            let delivered = nominal_amount.multiply(&bio);
+            modal_sum(&|lambda, _| modal_zero_order(lambda, &elapsed, &delivered, &duration))
+        }
+        AbsorptionModel::Parallel {
+            amount,
+            pathways,
+            bioavailability,
+        } => {
+            let amount = cursor.resolve(amount, dose.amount, "amount")?;
+            let bio = cursor.resolve(bioavailability, dose.bioavailability, "bioavailability")?;
+            let delivered = amount.multiply(&bio);
+            let mut total = zero.clone();
+            let mut fraction_sum = 0.0;
+            for pathway in pathways {
+                match pathway {
+                    ParallelAbsorptionPathway::FirstOrder {
+                        fraction,
+                        rate,
+                        lag,
+                    } => {
+                        let fraction = cursor.resolve(fraction, None, "fraction")?;
+                        let rate = cursor.resolve(rate, dose.rate, "rate")?;
+                        let lag = cursor.resolve(lag, dose.lag, "lag")?;
+                        fraction_sum += fraction.value();
+                        if let Some(elapsed) = positive_elapsed(observation_time, dose.time, &lag) {
+                            let pathway_amount = delivered.multiply(&fraction);
+                            total = total.add(&modal_sum(&|lambda, _| {
+                                Ok(modal_first_order(lambda, &elapsed, &pathway_amount, &rate))
+                            })?);
+                        }
+                    }
+                    ParallelAbsorptionPathway::ZeroOrder {
+                        fraction,
+                        duration,
+                        lag,
+                    } => {
+                        let fraction = cursor.resolve(fraction, None, "fraction")?;
+                        let duration = cursor.resolve(duration, dose.duration, "duration")?;
+                        let lag = cursor.resolve(lag, dose.lag, "lag")?;
+                        fraction_sum += fraction.value();
+                        if let Some(elapsed) = positive_elapsed(observation_time, dose.time, &lag) {
+                            let pathway_amount = delivered.multiply(&fraction);
+                            total = total.add(&modal_sum(&|lambda, _| {
+                                modal_zero_order(lambda, &elapsed, &pathway_amount, &duration)
+                            })?);
+                        }
+                    }
+                }
+            }
+            if (fraction_sum - 1.0).abs() > 1e-9 {
+                return Err(MantraError::Validation(format!(
+                    "parallel absorption fractions sum to {fraction_sum}, not 1"
+                )));
+            }
+            Ok(total)
+        }
+        AbsorptionModel::SequentialZeroThenFirstOrder {
+            amount,
+            zero_order_fraction,
+            duration,
+            rate,
+            lag,
+            bioavailability,
+        } => {
+            let amount = cursor.resolve(amount, dose.amount, "amount")?;
+            let fraction = cursor.resolve(zero_order_fraction, None, "zero_order_fraction")?;
+            let duration = cursor.resolve(duration, dose.duration, "duration")?;
+            let rate = cursor.resolve(rate, dose.rate, "rate")?;
+            let lag = cursor.resolve(lag, dose.lag, "lag")?;
+            let bio = cursor.resolve(bioavailability, dose.bioavailability, "bioavailability")?;
+            sequential_response(
+                &mut modal_sum,
+                dose,
+                observation_time,
+                amount,
+                fraction,
+                duration,
+                rate,
+                lag,
+                bio,
+            )
+        }
+        AbsorptionModel::SequentialLinkedZeroThenFirstOrder {
+            amount,
+            zero_order_fraction,
+            duration,
+            lag,
+            bioavailability,
+        } => {
+            let amount = cursor.resolve(amount, dose.amount, "amount")?;
+            let fraction = cursor.resolve(zero_order_fraction, None, "zero_order_fraction")?;
+            let duration = cursor.resolve(duration, dose.duration, "duration")?;
+            let lag = cursor.resolve(lag, dose.lag, "lag")?;
+            let bio = cursor.resolve(bioavailability, dose.bioavailability, "bioavailability")?;
+            let one = T::constant(1.0, dimension);
+            let rate = fraction.divide(&one.subtract(&fraction).multiply(&duration));
+            sequential_response(
+                &mut modal_sum,
+                dose,
+                observation_time,
+                amount,
+                fraction,
+                duration,
+                rate,
+                lag,
+                bio,
+            )
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+#[allow(clippy::type_complexity)]
+fn sequential_response<T: DualNumber>(
+    modal_sum: &mut dyn FnMut(&dyn Fn(&T, &Matrix<T>) -> Result<T>) -> Result<T>,
+    dose: &DoseHistory,
+    observation_time: f64,
+    amount: T,
+    fraction: T,
+    duration: T,
+    rate: T,
+    lag: T,
+    bio: T,
+) -> Result<T> {
+    let dimension = amount.dimension();
+    if !(0.0 < fraction.value() && fraction.value() < 1.0)
+        || duration.value() <= 0.0
+        || rate.value() <= 0.0
+        || lag.value() < 0.0
+        || !(0.0 < bio.value() && bio.value() <= 1.0)
+    {
+        return Err(MantraError::Validation(
+            "invalid sequential absorption parameters".into(),
+        ));
+    }
+    let Some(elapsed) = positive_elapsed(observation_time, dose.time, &lag) else {
+        return Ok(T::constant(0.0, dimension));
+    };
+    let delivered = amount.multiply(&bio);
+    let zero_amount = delivered.multiply(&fraction);
+    let mut total =
+        modal_sum(&|lambda, _| modal_zero_order(lambda, &elapsed, &zero_amount, &duration))?;
+    let first_elapsed = elapsed.subtract(&duration);
+    if first_elapsed.value() > 0.0 {
+        let first_amount = delivered.multiply(&T::constant(1.0, dimension).subtract(&fraction));
+        total = total.add(&modal_sum(&|lambda, _| {
+            Ok(modal_first_order(
+                lambda,
+                &first_elapsed,
+                &first_amount,
+                &rate,
+            ))
+        })?);
+    }
+    Ok(total)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn concentration_with_absorption<T: DualNumber>(
+    state: &MammillaryState<T>,
+    absorption: Option<&AbsorptionModel>,
+    absorption_values: &[T],
+    histories: &[DoseHistory],
+    time: f64,
+    central_clearance: &T,
+    central_volume: &T,
+    peripherals: &[(T, T)],
+) -> Result<T> {
+    let mut central = state.compartments[0].clone();
+    if let Some(absorption) = absorption {
+        let (eigenvalues, projectors) =
+            mammillary_spectral_decomposition(central_clearance, central_volume, peripherals)?;
+        for dose in histories {
+            central = central.add(&absorption_central_response(
+                absorption,
+                absorption_values,
+                dose,
+                time,
+                &eigenvalues,
+                &projectors,
+            )?);
+        }
+    }
+    Ok(central.divide(central_volume))
+}
 
 fn identity<T: DualNumber>(size: usize, dimension: usize) -> Matrix<T> {
     let mut m = vec![vec![T::constant(0.0, dimension); size]; size];
@@ -537,9 +898,12 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     central_volume: T,
     peripherals: Vec<(T, T)>,
     depots: Vec<DepotSpec<T>>,
+    absorption_values: Vec<T>,
 ) -> Result<Vec<(Prediction, T)>> {
-    let administration = match &model.kernel {
-        CompiledComponent::MammillaryLinear(kernel) => kernel.administration,
+    let (administration, absorption) = match &model.kernel {
+        CompiledComponent::MammillaryLinear(kernel) => {
+            (kernel.administration, kernel.absorption.as_ref())
+        }
         CompiledComponent::OneCompartmentLinear(_)
         | CompiledComponent::GenericOde(_)
         | CompiledComponent::OneCompartmentMichaelisMenten(_)
@@ -585,7 +949,13 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     let central_is_zero_order_target =
         depots.is_empty() && administration == AdministrationRoute::Infusion;
     let mut predictions = Vec::new();
-    for record in &subject.events {
+    let lowered = if absorption.is_some() {
+        subject.clone()
+    } else {
+        mantra_data::lower_doses_for_execution(subject)?
+    };
+    let mut dose_histories = Vec::new();
+    for record in &lowered.events {
         propagate(
             &mut state,
             record.time,
@@ -595,6 +965,27 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
             &depots,
         )?;
         match record.event {
+            EventKind::Dose {
+                administration: DoseAdministration::Extravascular,
+                amount,
+                rate,
+                duration,
+                lag,
+                bioavailability,
+            } if absorption.is_some() => dose_histories.push(DoseHistory {
+                time: record.time,
+                amount,
+                rate,
+                duration,
+                lag,
+                bioavailability,
+            }),
+            EventKind::Dose { .. } => {
+                return Err(MantraError::Validation(
+                    "dose administration is incompatible with the mammillary absorption model"
+                        .into(),
+                ))
+            }
             EventKind::BolusDose { amount } => {
                 if !depots.is_empty() {
                     return Err(MantraError::Validation(
@@ -667,7 +1058,16 @@ extravascular_dose instead"
                 }
             }
             EventKind::Observation { value } => {
-                let ratio = state.compartments[0].divide(&central_volume);
+                let ratio = concentration_with_absorption(
+                    &state,
+                    absorption,
+                    &absorption_values,
+                    &dose_histories,
+                    record.time,
+                    &central_clearance,
+                    &central_volume,
+                    &peripherals,
+                )?;
                 predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
@@ -683,7 +1083,16 @@ extravascular_dose instead"
                 ));
             }
             EventKind::CensoredObservation { lloq } => {
-                let ratio = state.compartments[0].divide(&central_volume);
+                let ratio = concentration_with_absorption(
+                    &state,
+                    absorption,
+                    &absorption_values,
+                    &dose_histories,
+                    record.time,
+                    &central_clearance,
+                    &central_volume,
+                    &peripherals,
+                )?;
                 predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
@@ -699,7 +1108,16 @@ extravascular_dose instead"
                 ));
             }
             EventKind::MissingObservation => {
-                let ratio = state.compartments[0].divide(&central_volume);
+                let ratio = concentration_with_absorption(
+                    &state,
+                    absorption,
+                    &absorption_values,
+                    &dose_histories,
+                    record.time,
+                    &central_clearance,
+                    &central_volume,
+                    &peripherals,
+                )?;
                 predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
@@ -715,7 +1133,16 @@ extravascular_dose instead"
                 ));
             }
             EventKind::ExcludedObservation { value, ref reason } => {
-                let ratio = state.compartments[0].divide(&central_volume);
+                let ratio = concentration_with_absorption(
+                    &state,
+                    absorption,
+                    &absorption_values,
+                    &dose_histories,
+                    record.time,
+                    &central_clearance,
+                    &central_volume,
+                    &peripherals,
+                )?;
                 predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
@@ -744,7 +1171,14 @@ extravascular_dose instead"
 pub(crate) fn unpack<T: DualNumber>(
     mut values: Vec<T>,
     kernel: &CompiledMammillaryLinear,
-) -> (T, T, Vec<(T, T)>, Vec<DepotSpec<T>>) {
+) -> (T, T, Vec<(T, T)>, Vec<DepotSpec<T>>, Vec<T>) {
+    let base_count = 2 + 2 * kernel.peripherals.len();
+    let depot_count: usize = kernel
+        .depots
+        .iter()
+        .map(|depot| 1 + usize::from(depot.dose_fraction.is_some()))
+        .sum();
+    let absorption_values = values.split_off(base_count + depot_count);
     let mut depots = Vec::with_capacity(kernel.depots.len());
     for depot_kernel in kernel.depots.iter().rev() {
         let dose_fraction = if depot_kernel.dose_fraction.is_some() {
@@ -769,16 +1203,281 @@ pub(crate) fn unpack<T: DualNumber>(
     while let (Some(clearance), Some(volume)) = (rest.next(), rest.next()) {
         peripherals.push((clearance, volume));
     }
-    (central_clearance, central_volume, peripherals, depots)
+    (
+        central_clearance,
+        central_volume,
+        peripherals,
+        depots,
+        absorption_values,
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mantra_model::ForwardValue;
+    use mantra_data::{compile_events, load_event_document};
+    use mantra_model::{
+        load_model_package, AbsorptionModel, DoseValueSource, ForwardValue,
+        ParallelAbsorptionPathway, StructuralComponent,
+    };
+    use mantra_types::SemanticId;
 
     fn value(x: f64) -> ForwardValue {
         ForwardValue::constant(x, 0)
+    }
+
+    fn k0ka_fixture(linked: bool) -> (ExecutableModelPlan, SubjectEvents) {
+        let model = if linked {
+            load_model_package(include_bytes!(
+                "../../../fixtures/mammillary_k0ka_linked.model.json"
+            ))
+        } else {
+            load_model_package(include_bytes!(
+                "../../../fixtures/mammillary_k0ka.model.json"
+            ))
+        }
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let events = load_event_document(include_bytes!(
+            "../../../fixtures/mammillary_k0ka.events.json"
+        ))
+        .unwrap();
+        let population = compile_events(&events.document.records).unwrap();
+        (model, population.subjects[0].clone())
+    }
+
+    fn one_compartment_k0ka_dose_formula(
+        time: f64,
+        dose_time: f64,
+        dose: f64,
+        linked: bool,
+    ) -> f64 {
+        let (bio, fraction, duration, lag) = (0.8, 0.65, 2.5, 0.6);
+        let elimination = 1.4 / 12.0;
+        let elapsed = time - dose_time - lag;
+        if elapsed <= 0.0 {
+            return 0.0;
+        }
+        let zero_rate = dose * bio * fraction / duration;
+        let zero = if elapsed <= duration {
+            zero_rate * (1.0 - (-elimination * elapsed).exp()) / elimination
+        } else {
+            zero_rate
+                * ((-elimination * (elapsed - duration)).exp() - (-elimination * elapsed).exp())
+                / elimination
+        };
+        let first_elapsed = elapsed - duration;
+        let first = if first_elapsed > 0.0 {
+            let ka = if linked {
+                fraction / ((1.0 - fraction) * duration)
+            } else {
+                0.45
+            };
+            dose * bio
+                * (1.0 - fraction)
+                * ka
+                * ((-elimination * first_elapsed).exp() - (-ka * first_elapsed).exp())
+                / (ka - elimination)
+        } else {
+            0.0
+        };
+        (zero + first) / 12.0
+    }
+
+    fn one_compartment_k0ka_formula(time: f64, linked: bool) -> f64 {
+        one_compartment_k0ka_dose_formula(time, 0.0, 100.0, linked)
+            + one_compartment_k0ka_dose_formula(time, 10.0, 60.0, linked)
+    }
+
+    #[test]
+    fn k0ka_matches_independently_derived_sequential_formula() {
+        let (model, subject) = k0ka_fixture(false);
+        let predictions = crate::simulate_subject(&model, &subject, &[0.0, 0.0, 0.0]).unwrap();
+        for prediction in &predictions {
+            let expected = one_compartment_k0ka_formula(prediction.time, false);
+            assert!(
+                (prediction.prediction - expected).abs() < 2e-12,
+                "time {}: production {} vs independent formula {}",
+                prediction.time,
+                prediction.prediction,
+                expected
+            );
+        }
+        // At t=2 the first-order remainder must not have started: an incorrect parallel
+        // implementation produces a materially larger concentration, so this cannot pass merely
+        // because both paths return finite numbers.
+        let at_two = predictions_at(&model, &subject, &[0.0, 0.0, 0.0], 2.0);
+        let elapsed = 2.0 - 0.6;
+        let wrong_parallel_first = 100.0
+            * 0.8
+            * 0.35
+            * 0.45
+            * ((-(1.4_f64 / 12.0) * elapsed).exp() - (-0.45_f64 * elapsed).exp())
+            / (0.45 - 1.4 / 12.0)
+            / 12.0;
+        assert!(wrong_parallel_first > 0.5);
+        assert!((at_two - one_compartment_k0ka_formula(2.0, false)).abs() < 2e-12);
+    }
+
+    fn predictions_at(
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        time: f64,
+    ) -> f64 {
+        crate::simulate_subject(model, subject, eta)
+            .unwrap()
+            .into_iter()
+            .find(|prediction| prediction.time == time)
+            .unwrap()
+            .prediction
+    }
+
+    #[test]
+    fn k0ka_linked_derives_transition_matched_rate_and_differs_from_independent_model() {
+        let (linked, subject) = k0ka_fixture(true);
+        let linked_at_four = predictions_at(&linked, &subject, &[0.0, 0.0], 4.0);
+        let expected = one_compartment_k0ka_formula(4.0, true);
+        assert!((linked_at_four - expected).abs() < 2e-12);
+        let (independent, independent_subject) = k0ka_fixture(false);
+        let independent_at_four =
+            predictions_at(&independent, &independent_subject, &[0.0, 0.0, 0.0], 4.0);
+        assert!(
+            (linked_at_four - independent_at_four).abs() > 0.3,
+            "test parameters must distinguish derived and independent ka"
+        );
+    }
+
+    #[test]
+    fn fitted_duration_iiv_sensitivity_matches_nontrivial_finite_difference() {
+        let (model, subject) = k0ka_fixture(false);
+        let exact = crate::simulate_subject_with_sensitivities(&model, &subject, &[0.0, 0.0, 0.0])
+            .unwrap()
+            .into_iter()
+            .find(|prediction| prediction.prediction.time == 4.0)
+            .unwrap()
+            .eta_derivatives[0];
+        let step = 1e-5;
+        let plus = predictions_at(&model, &subject, &[step, 0.0, 0.0], 4.0);
+        let minus = predictions_at(&model, &subject, &[-step, 0.0, 0.0], 4.0);
+        let finite_difference = (plus - minus) / (2.0 * step);
+        assert!(
+            exact.abs() > 0.1,
+            "duration sensitivity must be informative"
+        );
+        assert!((exact - finite_difference).abs() < 1e-8);
+    }
+
+    #[test]
+    fn model_resolved_amount_does_not_require_an_event_amount() {
+        let mut package = load_model_package(include_bytes!(
+            "../../../fixtures/mammillary_k0ka.model.json"
+        ))
+        .unwrap()
+        .package;
+        let StructuralComponent::MammillaryLinear {
+            absorption:
+                Some(AbsorptionModel::SequentialZeroThenFirstOrder {
+                    amount,
+                    bioavailability,
+                    ..
+                }),
+            ..
+        } = &mut package.scientific_model.components[0]
+        else {
+            panic!("K0KA fixture structure changed")
+        };
+        *amount = DoseValueSource::Individual {
+            id: SemanticId("F_i".into()),
+        };
+        *bioavailability = DoseValueSource::Literal { value: 1.0 };
+        let model = package.compile().unwrap();
+        let mut events = load_event_document(include_bytes!(
+            "../../../fixtures/mammillary_k0ka.events.json"
+        ))
+        .unwrap()
+        .document;
+        for record in &mut events.records {
+            if let EventKind::Dose { amount, .. } = &mut record.event {
+                *amount = None;
+            }
+        }
+        let population = compile_events(&events.records).unwrap();
+        let prediction = predictions_at(&model, &population.subjects[0], &[0.0, 0.0, 0.0], 4.0);
+        let expected = one_compartment_k0ka_dose_formula(4.0, 0.0, 1.0, false);
+        assert!((prediction - expected).abs() < 2e-12);
+        assert!(
+            prediction > 0.04,
+            "model-resolved fitted amount must affect output"
+        );
+    }
+
+    #[test]
+    fn parallel_absorption_splits_one_dose_across_distinct_lagged_paths() {
+        let mut package = load_model_package(include_bytes!(
+            "../../../fixtures/mammillary_k0ka.model.json"
+        ))
+        .unwrap()
+        .package;
+        let StructuralComponent::MammillaryLinear { absorption, .. } =
+            &mut package.scientific_model.components[0]
+        else {
+            panic!("K0KA fixture structure changed")
+        };
+        *absorption = Some(AbsorptionModel::Parallel {
+            amount: DoseValueSource::Event,
+            bioavailability: DoseValueSource::Individual {
+                id: SemanticId("F_i".into()),
+            },
+            pathways: vec![
+                ParallelAbsorptionPathway::ZeroOrder {
+                    fraction: DoseValueSource::Individual {
+                        id: SemanticId("FK0_i".into()),
+                    },
+                    duration: DoseValueSource::Individual {
+                        id: SemanticId("TK0_i".into()),
+                    },
+                    lag: DoseValueSource::Individual {
+                        id: SemanticId("TLAG_i".into()),
+                    },
+                },
+                ParallelAbsorptionPathway::FirstOrder {
+                    fraction: DoseValueSource::Literal { value: 0.35 },
+                    rate: DoseValueSource::Individual {
+                        id: SemanticId("KA_i".into()),
+                    },
+                    lag: DoseValueSource::Literal { value: 1.2 },
+                },
+            ],
+        });
+        let model = package.compile().unwrap();
+        let events = load_event_document(include_bytes!(
+            "../../../fixtures/mammillary_k0ka.events.json"
+        ))
+        .unwrap();
+        let population = compile_events(&events.document.records).unwrap();
+        let actual = predictions_at(&model, &population.subjects[0], &[0.0, 0.0, 0.0], 4.0);
+        let elimination = 1.4_f64 / 12.0;
+        let zero_elapsed = 4.0 - 0.6;
+        let zero_rate = 100.0 * 0.8 * 0.65 / 2.5;
+        let zero_amount = zero_rate
+            * ((-elimination * (zero_elapsed - 2.5)).exp() - (-elimination * zero_elapsed).exp())
+            / elimination;
+        let first_elapsed = 4.0 - 1.2;
+        let first_amount = 100.0
+            * 0.8
+            * 0.35
+            * 0.45
+            * ((-elimination * first_elapsed).exp() - (-0.45 * first_elapsed).exp())
+            / (0.45 - elimination);
+        let expected = (zero_amount + first_amount) / 12.0;
+        assert!((actual - expected).abs() < 2e-12);
+        assert!(
+            (actual - one_compartment_k0ka_formula(4.0, false)).abs() > 0.5,
+            "parallel and sequential paths must not collapse to the same curve"
+        );
     }
 
     /// `mammillary_matrix(0.3, [(0.5, 0.2)])` from the Python verification harness used to derive

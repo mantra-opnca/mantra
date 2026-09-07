@@ -173,31 +173,7 @@
     "EventPriorities": {
       "additionalProperties": false,
       "properties": {
-        "bolus_dose": {
-          "default": null,
-          "format": "int32",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "extravascular_dose": {
-          "default": null,
-          "format": "int32",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "infusion_start": {
-          "default": null,
-          "format": "int32",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "infusion_stop": {
+        "dose": {
           "default": null,
           "format": "int32",
           "type": [
@@ -283,10 +259,7 @@
     "event_priorities": {
       "$ref": "#/$defs/EventPriorities",
       "default": {
-        "bolus_dose": null,
-        "extravascular_dose": null,
-        "infusion_start": null,
-        "infusion_stop": null,
+        "dose": null,
         "observation": null
       }
     },

@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.run-bundle/v1alpha1",
-  "bundle_id": "run-20260906154410",
-  "created_at": "2026-09-06T15:44:10Z",
+  "bundle_id": "run-20260907161303",
+  "created_at": "2026-09-07T16:13:03Z",
   "engine_version": "0.1.0",
   "command": "fit",
   "status": "partial",
@@ -25,13 +25,13 @@
     "path": "model/package.json",
     "model_id": "simple-population-initial",
     "semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
-    "sha256": "d3cd073ac3cfe9bb09db79d64c73b76ef2f7d856dffab40de0dcce38095c6ac5",
+    "sha256": "38ed1b265d9518a568722db2926f6d30f636641cd89ebd627d44eccaffb4ae75",
     "size_bytes": 3536
   },
   "events": {
     "path": "events.json",
-    "sha256": "c118be96981578b70a3d7a0625441c690c53d4655dc8cdf5343eecef15f4b556",
-    "size_bytes": 11826,
+    "sha256": "380b5a59efcd579a56c5407cfa5b076641e273a9028e3ff3d75fae0799faa9bc",
+    "size_bytes": 12042,
     "record_count": 72,
     "subject_count": 8
   },
@@ -45,8 +45,8 @@
       "name": "estimates",
       "path": "estimates.json",
       "kind": "fit_estimates",
-      "sha256": "d19fb643b569f4bf48b8868aecdabf0b7127da1c095400d234098b99df761afc",
-      "size_bytes": 88044
+      "sha256": "7d5e0bb122b6b1d5aca84f0c545a355450813ad4d6e9d7003c670c65474af330",
+      "size_bytes": 88056
     },
     {
       "name": "configuration",
@@ -59,15 +59,15 @@
       "name": "subject-results",
       "path": "subject-results.json",
       "kind": "population_evaluation",
-      "sha256": "cc8cd313e22aeda50a608f411e2d4d50ca4b51aec385f896c579238d14f7cb3e",
-      "size_bytes": 21731
+      "sha256": "29871ffab307f0aa0f1ded36f1c7f0dadffce9b752869a67d6cff872303b231e",
+      "size_bytes": 21733
     },
     {
       "name": "diagnostics",
       "path": "diagnostics.json",
       "kind": "population_diagnostics",
-      "sha256": "b63a674ac0cac54d6f8932d1e94a1b906d825c9789e795ae317e3995aaa8637e",
-      "size_bytes": 44870
+      "sha256": "cc72e7087404a523da1f738d3bff01726447087e1bb4dfb8cc48c0f217e3e5d9",
+      "size_bytes": 44878
     }
   ],
   "warnings_count": 0,

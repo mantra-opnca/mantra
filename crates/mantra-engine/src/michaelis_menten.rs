@@ -129,7 +129,8 @@ one_compartment_michaelis_menten component"
     let mut central = T::constant(0.0, dimension);
     let mut time = 0.0;
     let mut predictions = Vec::new();
-    for record in &subject.events {
+    let lowered = mantra_data::lower_doses_for_execution(subject)?;
+    for record in &lowered.events {
         let dt = record.time - time;
         if dt < 0.0 {
             return Err(MantraError::Validation(
@@ -141,6 +142,7 @@ one_compartment_michaelis_menten component"
         }
         time = record.time;
         match record.event {
+            EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),
             EventKind::BolusDose { amount } => {
                 central = central.add(&T::constant(amount, dimension));
             }

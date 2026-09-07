@@ -1,0 +1,20 @@
+{
+  "schema_version": "mantra.validation.special-absorption/v1alpha1",
+  "oracle": "scipy.integrate.solve_ivp/DOP853",
+  "production_algorithm": "closed-form mammillary spectral convolution",
+  "models": {
+    "k0ka": {
+      "observations": 8,
+      "max_absolute_error": 5.737632591262809e-13,
+      "tolerance": 5e-10,
+      "passed": true
+    },
+    "k0ka_linked": {
+      "observations": 8,
+      "max_absolute_error": 5.764277943853813e-13,
+      "tolerance": 5e-10,
+      "passed": true
+    }
+  },
+  "passed": true
+}

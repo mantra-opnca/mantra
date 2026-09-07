@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.events/v1alpha3",
+  "schema_version": "mantra.events/v1alpha4",
   "units": {
     "time": "h",
     "amount": "mg",
@@ -11,7 +11,8 @@
       "time": 0.0,
       "order": 0,
       "source_row": 0,
-      "kind": "extravascular_dose",
+      "kind": "dose",
+      "administration": "extravascular",
       "amount": 100.0
     },
     {
@@ -83,7 +84,8 @@
       "time": 0.0,
       "order": 0,
       "source_row": 9,
-      "kind": "extravascular_dose",
+      "kind": "dose",
+      "administration": "extravascular",
       "amount": 100.0
     },
     {
@@ -155,7 +157,8 @@
       "time": 0.0,
       "order": 0,
       "source_row": 18,
-      "kind": "extravascular_dose",
+      "kind": "dose",
+      "administration": "extravascular",
       "amount": 100.0
     },
     {
@@ -227,7 +230,8 @@
       "time": 0.0,
       "order": 0,
       "source_row": 27,
-      "kind": "extravascular_dose",
+      "kind": "dose",
+      "administration": "extravascular",
       "amount": 100.0
     },
     {
@@ -299,7 +303,8 @@
       "time": 0.0,
       "order": 0,
       "source_row": 36,
-      "kind": "extravascular_dose",
+      "kind": "dose",
+      "administration": "extravascular",
       "amount": 100.0
     },
     {
@@ -371,7 +376,8 @@
       "time": 0.0,
       "order": 0,
       "source_row": 45,
-      "kind": "extravascular_dose",
+      "kind": "dose",
+      "administration": "extravascular",
       "amount": 100.0
     },
     {
@@ -443,7 +449,8 @@
       "time": 0.0,
       "order": 0,
       "source_row": 54,
-      "kind": "extravascular_dose",
+      "kind": "dose",
+      "administration": "extravascular",
       "amount": 100.0
     },
     {
@@ -515,7 +522,8 @@
       "time": 0.0,
       "order": 0,
       "source_row": 63,
-      "kind": "extravascular_dose",
+      "kind": "dose",
+      "administration": "extravascular",
       "amount": 100.0
     },
     {

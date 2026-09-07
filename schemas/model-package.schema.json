@@ -28,6 +28,178 @@
             "n"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "amount": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "bioavailability": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "lag": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "model": {
+              "const": "first_order",
+              "type": "string"
+            },
+            "rate": {
+              "$ref": "#/$defs/DoseValueSource"
+            }
+          },
+          "required": [
+            "model",
+            "amount",
+            "rate",
+            "lag",
+            "bioavailability"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "amount": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "bioavailability": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "duration": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DoseValueSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lag": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "model": {
+              "const": "zero_order",
+              "type": "string"
+            },
+            "rate": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DoseValueSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "model",
+            "amount",
+            "lag",
+            "bioavailability"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "amount": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "bioavailability": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "model": {
+              "const": "parallel",
+              "type": "string"
+            },
+            "pathways": {
+              "items": {
+                "$ref": "#/$defs/ParallelAbsorptionPathway"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "model",
+            "amount",
+            "pathways",
+            "bioavailability"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "amount": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "bioavailability": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "duration": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "lag": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "model": {
+              "const": "k0ka",
+              "type": "string"
+            },
+            "rate": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "zero_order_fraction": {
+              "$ref": "#/$defs/DoseValueSource"
+            }
+          },
+          "required": [
+            "model",
+            "amount",
+            "zero_order_fraction",
+            "duration",
+            "rate",
+            "lag",
+            "bioavailability"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "amount": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "bioavailability": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "duration": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "lag": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "model": {
+              "const": "k0ka_star",
+              "type": "string"
+            },
+            "zero_order_fraction": {
+              "$ref": "#/$defs/DoseValueSource"
+            }
+          },
+          "required": [
+            "model",
+            "amount",
+            "zero_order_fraction",
+            "duration",
+            "lag",
+            "bioavailability"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -117,6 +289,59 @@
         "both"
       ],
       "type": "string"
+    },
+    "DoseValueSource": {
+      "description": "A dose quantity has exactly one declared source. Event-supplied and fitted quantities use\nidentical scientific names; no `infusion_*`/`bolus_*` parameter convention is involved.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "event",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "source": {
+              "const": "individual",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "literal",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "source",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Endpoint": {
       "additionalProperties": false,
@@ -1059,6 +1284,60 @@
         }
       ]
     },
+    "ParallelAbsorptionPathway": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "fraction": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "kind": {
+              "const": "first_order",
+              "type": "string"
+            },
+            "lag": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "rate": {
+              "$ref": "#/$defs/DoseValueSource"
+            }
+          },
+          "required": [
+            "kind",
+            "fraction",
+            "rate",
+            "lag"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "duration": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "fraction": {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            "kind": {
+              "const": "zero_order",
+              "type": "string"
+            },
+            "lag": {
+              "$ref": "#/$defs/DoseValueSource"
+            }
+          },
+          "required": [
+            "kind",
+            "fraction",
+            "duration",
+            "lag"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "ParameterDomain": {
       "oneOf": [
         {
@@ -1335,6 +1614,16 @@
           "additionalProperties": false,
           "description": "A central compartment plus `peripherals.len()` distributional peripheral compartments\n(connected only to central — no peripheral-peripheral coupling, reversible exchange) and\n`depots.len()` absorption compartments (each connected only to central by a\n*one-directional* edge — depots never target each other; there is no transit-chain support\nhere, see below). `peripherals.len()` must be <= 3: the central+peripheral rate matrix's\ncharacteristic polynomial has degree `1 + peripherals.len()`, and by the Abel-Ruffini\ntheorem only degree <= 4 admits a general closed-form (radical) root solution — more than\nthat has no analytical kernel here (use `generic_ode`, solved numerically). `depots.len()`\nis **not** bounded by that theorem: because depot edges are one-directional, the augmented\ncentral+peripheral+depot rate matrix is block-triangular in that ordering, so its spectrum\nis exactly the central+peripheral block's (root-solved as above) union each depot's own\nrate constant (trivially an eigenvalue already, no root-finding needed) — solved via\nvariation-of-parameters against the central+peripheral eigendecomposition without folding\ndepots into it. See `docs/model-ir.md`.\n\n`administration` selects `Central`'s own direct dosing mode (`IvBolus` or `Infusion`) and\nis used only when `depots` is empty; `ExtravascularFirstOrder` is rejected here (that case\nis expressed as a single `DepotCompartment` with `dosing: Bolus` instead). When `depots`\nis non-empty, `administration` is ignored for dosing routing — `BolusDose` events are\nrejected (central cannot be dosed directly in the same model as a depot; combining\ncentral-direct and depot dosing is an explicit, documented capability boundary) and\n`administration` must be set to `IvBolus` as a neutral placeholder;\n`ExtravascularDose`/`InfusionStart`/`InfusionStop` events route to whichever depot(s)\ndeclare a matching `dosing` mode, split by `dose_fraction` when more than one is eligible.\n\nMulti-compartment transit absorption (Savic-style continuous-shape or fixed-N Erlang) is\n**not** representable here even by chaining depots — it isn't a compartment-graph\nextension at all, it's a different closed form (the regularized incomplete gamma function\nwith a continuous shape parameter) with its own multi-dose-history handling; see issue #32\nfollow-ups.",
           "properties": {
+            "absorption": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AbsorptionModel"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "administration": {
               "$ref": "#/$defs/AdministrationRoute"
             },
@@ -1537,7 +1826,7 @@
       "type": "object"
     }
   },
-  "$id": "mantra.model-package/v1alpha2",
+  "$id": "mantra.model-package/v1alpha3",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -1561,7 +1850,7 @@
       "type": "object"
     },
     "schema_version": {
-      "const": "mantra.model-package/v1alpha2"
+      "const": "mantra.model-package/v1alpha3"
     },
     "scientific_model": {
       "$ref": "#/$defs/ScientificModel"

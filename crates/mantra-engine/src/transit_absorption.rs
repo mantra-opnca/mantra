@@ -146,7 +146,8 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     let mut predictions = Vec::new();
     let mut current_time = 0.0;
 
-    for record in &subject.events {
+    let lowered = mantra_data::lower_doses_for_execution(subject)?;
+    for record in &lowered.events {
         if record.time < current_time {
             return Err(MantraError::Validation(
                 "events are not time ordered".into(),
@@ -155,6 +156,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         current_time = record.time;
 
         match record.event {
+            EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),
             EventKind::ExtravascularDose { amount } | EventKind::BolusDose { amount } => {
                 historical_doses.push((record.time, amount));
             }
@@ -354,7 +356,7 @@ mod tests {
 
     fn make_test_plan(periph: bool, shape: TransitShape) -> ExecutableModelPlan {
         let pkg_str = r#"{
-            "schema_version": "mantra.model-package/v1alpha2",
+            "schema_version": "mantra.model-package/v1alpha3",
             "scientific_model": {
                 "id": "m1",
                 "parameters": [

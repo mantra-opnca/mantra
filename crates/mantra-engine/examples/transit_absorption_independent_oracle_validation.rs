@@ -40,7 +40,8 @@ fn validate_fixed_n() -> FixtureReport {
     let production = simulate_subject_with_sensitivities(&plan, subject, &eta)
         .expect("production prediction + sensitivities");
 
-    let dose_events: Vec<(f64, f64)> = subject
+    let lowered = mantra_data::lower_doses_for_execution(subject).expect("lower unified doses");
+    let dose_events: Vec<(f64, f64)> = lowered
         .events
         .iter()
         .filter_map(|record| match record.event {
@@ -143,7 +144,8 @@ fn validate_savic() -> FixtureReport {
     let production = simulate_subject_with_sensitivities(&plan, subject, &eta)
         .expect("production prediction + sensitivities");
 
-    let dose_events: Vec<(f64, f64)> = subject
+    let lowered = mantra_data::lower_doses_for_execution(subject).expect("lower unified doses");
+    let dose_events: Vec<(f64, f64)> = lowered
         .events
         .iter()
         .filter_map(|record| match record.event {

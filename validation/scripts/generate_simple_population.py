@@ -63,7 +63,7 @@ def residual_variance(residual, prediction):
 
 def package(identifier, parameters, omega, residual):
     return {
-        "schema_version": "mantra.model-package/v1alpha2",
+        "schema_version": "mantra.model-package/v1alpha3",
         "scientific_model": {
             "id": identifier,
             "parameters": [
@@ -112,7 +112,8 @@ for subject_index in range(1, SUBJECT_COUNT + 1):
             "time": 0.0,
             "order": 0,
             "source_row": source_row,
-            "kind": "extravascular_dose",
+            "kind": "dose",
+            "administration": "extravascular",
             "amount": 100.0,
         }
     )
@@ -146,7 +147,7 @@ for subject_index in range(1, SUBJECT_COUNT + 1):
 (FIXTURES / "simple_population.events.json").write_text(
     json.dumps(
         {
-            "schema_version": "mantra.events/v1alpha3",
+            "schema_version": "mantra.events/v1alpha4",
             "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
             "records": events,
         },

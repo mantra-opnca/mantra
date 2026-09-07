@@ -6,15 +6,41 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const EVENTS_SCHEMA: &str = "mantra.events/v1alpha3";
-pub const PREVIOUS_EVENTS_SCHEMA: &str = "mantra.events/v1alpha2";
+pub const EVENTS_SCHEMA: &str = "mantra.events/v1alpha4";
+pub const PREVIOUS_EVENTS_SCHEMA: &str = "mantra.events/v1alpha3";
+pub const OLDER_EVENTS_SCHEMA: &str = "mantra.events/v1alpha2";
 pub const LEGACY_EVENTS_SCHEMA: &str = "mantra.events/v1alpha1";
 pub const DATA_BINDING_SCHEMA: &str = "mantra.data-binding/v1alpha1";
 pub const DATA_BINDING_REPORT_SCHEMA: &str = "mantra.data-binding-report/v1alpha1";
 
+/// The scientific administration route of a canonical dose. Whether an IV dose is
+/// instantaneous or finite-duration is determined by its common amount/rate/duration
+/// fields, not by a different event kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DoseAdministration {
+    Iv,
+    Extravascular,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum EventKind {
+    Dose {
+        administration: DoseAdministration,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        amount: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rate: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        duration: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lag: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bioavailability: Option<f64>,
+    },
+    /// Legacy migration input only. Current documents serialize `Dose`.
+    #[schemars(skip)]
     BolusDose {
         amount: f64,
     },
@@ -23,12 +49,15 @@ pub enum EventKind {
     /// oral-specific). `oral_dose` is accepted as a deserialization alias for documents written
     /// before this was renamed.
     #[serde(alias = "oral_dose")]
+    #[schemars(skip)]
     ExtravascularDose {
         amount: f64,
     },
+    #[schemars(skip)]
     InfusionStart {
         rate: f64,
     },
+    #[schemars(skip)]
     InfusionStop {
         rate: f64,
     },
@@ -48,6 +77,58 @@ pub enum EventKind {
 impl EventKind {
     fn validate(&self) -> Result<()> {
         match self {
+            Self::Dose {
+                amount,
+                rate,
+                duration,
+                lag,
+                bioavailability,
+                ..
+            } => {
+                for (name, value) in [
+                    ("amount", *amount),
+                    ("rate", *rate),
+                    ("duration", *duration),
+                ] {
+                    if value.is_some_and(|value| !value.is_finite() || value <= 0.0) {
+                        return Err(MantraError::Validation(format!(
+                            "dose {name} must be positive and finite"
+                        )));
+                    }
+                }
+                if lag.is_some_and(|value| !value.is_finite() || value < 0.0) {
+                    return Err(MantraError::Validation(
+                        "dose lag must be non-negative and finite".into(),
+                    ));
+                }
+                if bioavailability
+                    .is_some_and(|value| !value.is_finite() || value <= 0.0 || value > 1.0)
+                {
+                    return Err(MantraError::Validation(
+                        "dose bioavailability must lie in (0, 1]".into(),
+                    ));
+                }
+                let supplied = [amount, rate, duration]
+                    .into_iter()
+                    .filter(|value| value.is_some())
+                    .count();
+                if supplied == 1 && amount.is_none() {
+                    return Err(MantraError::Validation(
+                        "dose may omit model-resolved fields, but an event-supplied rate or duration requires a second amount/rate/duration field".into(),
+                    ));
+                }
+                if supplied == 3 {
+                    let amount = amount.expect("counted");
+                    let implied = rate.expect("counted") * duration.expect("counted");
+                    let tolerance = 1e-9 * amount.abs().max(implied.abs()).max(1.0);
+                    if (amount - implied).abs() > tolerance {
+                        return Err(MantraError::Validation(
+                            "inconsistent dose amount/rate/duration triple".into(),
+                        ));
+                    }
+                }
+                Ok(())
+            }
             Self::BolusDose { amount } | Self::ExtravascularDose { amount }
                 if !amount.is_finite() || *amount <= 0.0 =>
             {
@@ -130,6 +211,7 @@ impl<'de> Deserialize<'de> for EventRecord {
             .and_then(serde_json::Value::as_str)
             .ok_or_else(|| serde::de::Error::custom("event record requires string kind"))?;
         let payload = match kind {
+            "dose" => None,
             "bolus_dose" | "oral_dose" | "extravascular_dose" => Some("amount"),
             "infusion_start" | "infusion_stop" => Some("rate"),
             "observation" => Some("value"),
@@ -147,6 +229,16 @@ impl<'de> Deserialize<'de> for EventRecord {
                 key.as_str(),
                 "subject" | "time" | "order" | "source_row" | "kind"
             ) || payload == Some(key.as_str())
+                || (kind == "dose"
+                    && matches!(
+                        key.as_str(),
+                        "administration"
+                            | "amount"
+                            | "rate"
+                            | "duration"
+                            | "lag"
+                            | "bioavailability"
+                    ))
                 || (kind == "excluded_observation" && matches!(key.as_str(), "value" | "reason"));
             if !permitted {
                 return Err(serde::de::Error::custom(format!(
@@ -200,8 +292,122 @@ impl CanonicalEventDocument {
                 "canonical event units cannot be empty".into(),
             ));
         }
+        if self.records.iter().any(|record| {
+            matches!(
+                record.event,
+                EventKind::BolusDose { .. }
+                    | EventKind::ExtravascularDose { .. }
+                    | EventKind::InfusionStart { .. }
+                    | EventKind::InfusionStop { .. }
+            )
+        }) {
+            return Err(MantraError::Validation(
+                "current event documents must use the unified dose event".into(),
+            ));
+        }
+        for record in &self.records {
+            record.event.validate()?;
+        }
         Ok(())
     }
+}
+
+fn migrate_legacy_dose_events(records: Vec<EventRecord>) -> Result<Vec<EventRecord>> {
+    let mut migrated = Vec::with_capacity(records.len());
+    // Legacy start/stop records described changes in total input rate, so matching only equal
+    // rates is incorrect when concurrent infusions stop partially. Consume active starts FIFO;
+    // each consumed portion becomes one finite unified dose and no source action is discarded.
+    let mut active: BTreeMap<SubjectId, Vec<(EventRecord, f64)>> = BTreeMap::new();
+    for mut record in records {
+        match record.event {
+            EventKind::BolusDose { amount } => {
+                record.event = EventKind::Dose {
+                    administration: DoseAdministration::Iv,
+                    amount: Some(amount),
+                    rate: None,
+                    duration: None,
+                    lag: None,
+                    bioavailability: None,
+                };
+                migrated.push(record);
+            }
+            EventKind::ExtravascularDose { amount } => {
+                record.event = EventKind::Dose {
+                    administration: DoseAdministration::Extravascular,
+                    amount: Some(amount),
+                    rate: None,
+                    duration: None,
+                    lag: None,
+                    bioavailability: None,
+                };
+                migrated.push(record);
+            }
+            EventKind::InfusionStart { rate } => {
+                active
+                    .entry(record.subject.clone())
+                    .or_default()
+                    .push((record, rate));
+            }
+            EventKind::InfusionStop { rate } => {
+                let starts = active.get_mut(&record.subject).ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "legacy infusion stop at source row {} exceeds the active rate",
+                        record.source_row
+                    ))
+                })?;
+                let mut remaining_stop = rate;
+                while remaining_stop > 1e-12 && !starts.is_empty() {
+                    let consumed = remaining_stop.min(starts[0].1);
+                    let (mut start, _) = starts[0].clone();
+                    let duration = record.time - start.time;
+                    if !duration.is_finite() || duration <= 0.0 {
+                        return Err(MantraError::Validation(format!(
+                            "legacy infusion stop at source row {} must follow its start",
+                            record.source_row
+                        )));
+                    }
+                    start.event = EventKind::Dose {
+                        administration: DoseAdministration::Iv,
+                        amount: Some(consumed * duration),
+                        rate: Some(consumed),
+                        duration: Some(duration),
+                        lag: None,
+                        bioavailability: None,
+                    };
+                    migrated.push(start);
+                    starts[0].1 -= consumed;
+                    remaining_stop -= consumed;
+                    if starts[0].1 <= 1e-12 {
+                        starts.remove(0);
+                    }
+                }
+                if remaining_stop > 1e-12 {
+                    return Err(MantraError::Validation(format!(
+                        "legacy infusion stop at source row {} exceeds the active rate",
+                        record.source_row
+                    )));
+                }
+                if starts.is_empty() {
+                    active.remove(&record.subject);
+                }
+            }
+            _ => migrated.push(record),
+        }
+    }
+    if let Some((_, starts)) = active.into_iter().next() {
+        return Err(MantraError::Validation(format!(
+            "legacy infusion start at source row {} has no matching stop",
+            starts[0].0.source_row
+        )));
+    }
+    migrated.sort_by(|left, right| {
+        left.subject
+            .cmp(&right.subject)
+            .then_with(|| left.time.total_cmp(&right.time))
+            .then_with(|| left.order.unwrap_or(0).cmp(&right.order.unwrap_or(0)))
+            .then_with(|| left.source_row.cmp(&right.source_row))
+    });
+    Ok(migrated)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -217,7 +423,7 @@ pub struct EventLoadResult {
     pub migration: EventMigrationProvenance,
 }
 
-/// Loads v1alpha3 or deterministically migrates the read-only v1alpha1/v1alpha2 inputs.
+/// Loads v1alpha4 or deterministically migrates the read-only v1alpha1-v1alpha3 inputs.
 pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
     let value: serde_json::Value = serde_json::from_slice(bytes)
         .map_err(|error| MantraError::Serialization(error.to_string()))?;
@@ -225,16 +431,21 @@ pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
         serde_json::Value::Array(_) => {
             let records: Vec<EventRecord> = serde_json::from_value(value)
                 .map_err(|error| MantraError::Serialization(error.to_string()))?;
+            let document = CanonicalEventDocument {
+                schema_version: EVENTS_SCHEMA.into(),
+                units: None,
+                records: migrate_legacy_dose_events(records)?,
+            };
+            document.validate_version()?;
             Ok(EventLoadResult {
-                document: CanonicalEventDocument {
-                    schema_version: EVENTS_SCHEMA.into(),
-                    units: None,
-                    records,
-                },
+                document,
                 migration: EventMigrationProvenance {
                     source_version: LEGACY_EVENTS_SCHEMA.into(),
                     target_version: EVENTS_SCHEMA.into(),
-                    applied_steps: vec!["wrap_bare_record_array".into()],
+                    applied_steps: vec![
+                        "wrap_bare_record_array".into(),
+                        "unify_legacy_dose_events".into(),
+                    ],
                 },
             })
         }
@@ -245,26 +456,35 @@ pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
                 .ok_or_else(|| {
                     MantraError::Validation("event document lacks schema_version".into())
                 })?;
-            if !matches!(version, EVENTS_SCHEMA | PREVIOUS_EVENTS_SCHEMA) {
+            if !matches!(
+                version,
+                EVENTS_SCHEMA | PREVIOUS_EVENTS_SCHEMA | OLDER_EVENTS_SCHEMA
+            ) {
                 return Err(MantraError::Validation(format!(
                     "unsupported events schema version {version}"
                 )));
             }
             let source_version = version.to_owned();
-            let is_previous = version == PREVIOUS_EVENTS_SCHEMA;
+            let is_previous = version != EVENTS_SCHEMA;
             let mut migrated = value;
             if is_previous {
                 migrated["schema_version"] = serde_json::Value::String(EVENTS_SCHEMA.into());
             }
-            let document: CanonicalEventDocument = serde_json::from_value(migrated)
+            let mut document: CanonicalEventDocument = serde_json::from_value(migrated)
                 .map_err(|error| MantraError::Serialization(error.to_string()))?;
+            if is_previous {
+                document.records = migrate_legacy_dose_events(document.records)?;
+            }
             document.validate_version()?;
             Ok(EventLoadResult {
                 migration: EventMigrationProvenance {
                     source_version,
                     target_version: EVENTS_SCHEMA.into(),
                     applied_steps: if is_previous {
-                        vec!["upgrade_document_version".into()]
+                        vec![
+                            "upgrade_document_version".into(),
+                            "unify_legacy_dose_events".into(),
+                        ]
                     } else {
                         Vec::new()
                     },
@@ -273,7 +493,7 @@ pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
             })
         }
         _ => Err(MantraError::Serialization(
-            "event document must be a v1alpha3/v1alpha2 object or v1alpha1 array".into(),
+            "event document must be a v1alpha4/v1alpha3/v1alpha2 object or v1alpha1 array".into(),
         )),
     }
 }
@@ -283,6 +503,87 @@ pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
 pub struct SubjectEvents {
     pub subject: SubjectId,
     pub events: Vec<EventRecord>,
+}
+
+/// Lowers the unified scientific dose record into the boundary actions used by the current
+/// numerical executors. This representation is runtime-private: schemas and serialized event
+/// documents never expose start/stop actions.
+pub fn lower_doses_for_execution(subject: &SubjectEvents) -> Result<SubjectEvents> {
+    let mut events = Vec::with_capacity(subject.events.len());
+    for record in &subject.events {
+        let EventKind::Dose {
+            administration,
+            amount,
+            rate,
+            duration,
+            lag,
+            bioavailability,
+        } = record.event
+        else {
+            events.push(record.clone());
+            continue;
+        };
+        let lag = lag.unwrap_or(0.0);
+        let bioavailability = bioavailability.unwrap_or(1.0);
+        let time = record.time + lag;
+        let finite = rate.is_some() || duration.is_some();
+        if !finite {
+            let amount = amount.ok_or_else(|| {
+                MantraError::Validation("instantaneous dose requires amount".into())
+            })? * bioavailability;
+            let event = match administration {
+                DoseAdministration::Iv => EventKind::BolusDose { amount },
+                DoseAdministration::Extravascular => EventKind::ExtravascularDose { amount },
+            };
+            events.push(EventRecord {
+                time,
+                event,
+                ..record.clone()
+            });
+            continue;
+        }
+        let (rate, duration) = match (amount, rate, duration) {
+            (_, Some(rate), Some(duration)) => (rate, duration),
+            (Some(amount), Some(rate), None) => (rate, amount / rate),
+            (Some(amount), None, Some(duration)) => (amount / duration, duration),
+            _ => {
+                return Err(MantraError::Validation(
+                    "finite dose requires at least two of amount/rate/duration".into(),
+                ))
+            }
+        };
+        let rate = rate * bioavailability;
+        events.push(EventRecord {
+            time,
+            event: EventKind::InfusionStart { rate },
+            ..record.clone()
+        });
+        events.push(EventRecord {
+            time: time + duration,
+            order: None,
+            event: EventKind::InfusionStop { rate },
+            ..record.clone()
+        });
+    }
+    events.sort_by(|left, right| {
+        left.time
+            .total_cmp(&right.time)
+            .then_with(|| left.order.unwrap_or(0).cmp(&right.order.unwrap_or(0)))
+            .then_with(|| left.source_row.cmp(&right.source_row))
+            .then_with(|| match (&left.event, &right.event) {
+                (EventKind::InfusionStop { .. }, EventKind::InfusionStart { .. }) => {
+                    std::cmp::Ordering::Less
+                }
+                (EventKind::InfusionStart { .. }, EventKind::InfusionStop { .. }) => {
+                    std::cmp::Ordering::Greater
+                }
+                _ => std::cmp::Ordering::Equal,
+            })
+    });
+    Ok(SubjectEvents {
+        subject: subject.subject.clone(),
+        events,
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -534,12 +835,18 @@ pub struct BindingUnits {
 #[serde(deny_unknown_fields)]
 pub struct EventPriorities {
     #[serde(default)]
+    pub dose: Option<i32>,
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
     pub bolus_dose: Option<i32>,
-    #[serde(default, alias = "oral_dose")]
+    #[serde(default, alias = "oral_dose", skip_serializing)]
+    #[schemars(skip)]
     pub extravascular_dose: Option<i32>,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
     pub infusion_start: Option<i32>,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
     pub infusion_stop: Option<i32>,
     #[serde(default)]
     pub observation: Option<i32>,
@@ -548,6 +855,10 @@ pub struct EventPriorities {
 impl EventPriorities {
     fn for_event(&self, event: &EventKind) -> Option<i32> {
         match event {
+            EventKind::Dose { administration, .. } => self.dose.or(match administration {
+                DoseAdministration::Iv => self.bolus_dose.or(self.infusion_start),
+                DoseAdministration::Extravascular => self.extravascular_dose,
+            }),
             EventKind::BolusDose { .. } => self.bolus_dose,
             EventKind::ExtravascularDose { .. } => self.extravascular_dose,
             EventKind::InfusionStart { .. } => self.infusion_start,
@@ -871,6 +1182,7 @@ fn resolve_route(
 
 fn event_state(event: &EventKind) -> &'static str {
     match event {
+        EventKind::Dose { .. } => "dose",
         EventKind::BolusDose { .. } => "bolus_dose",
         EventKind::ExtravascularDose { .. } => "extravascular_dose",
         EventKind::InfusionStart { .. } => "infusion_start",
@@ -1123,7 +1435,24 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                         ));
                     }
                     let route = resolve_route(profile, &record, &indices)?;
-                    if route == BindingRoute::Infusion || rate.is_some() || duration.is_some() {
+                    if route == BindingRoute::Infusion && rate.is_none() && duration.is_none() {
+                        output.push((
+                            EventKind::Dose {
+                                administration: DoseAdministration::Iv,
+                                amount,
+                                rate: None,
+                                duration: None,
+                                lag: None,
+                                bioavailability: None,
+                            },
+                            time,
+                            order.or(profile.event_priorities.infusion_start),
+                            Some("missing dose fields are resolved by the scientific model".into()),
+                        ));
+                    } else if route == BindingRoute::Infusion
+                        || rate.is_some()
+                        || duration.is_some()
+                    {
                         if route != BindingRoute::Infusion {
                             return Err(MantraError::Validation(
                                 "RATE/DUR require an infusion route".into(),
@@ -1176,27 +1505,37 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                                 "derived infusion RATE and DUR must be positive and finite".into(),
                             ));
                         }
-                        let start = EventKind::InfusionStart { rate };
-                        let stop = EventKind::InfusionStop { rate };
                         output.push((
-                            start,
+                            EventKind::Dose {
+                                administration: DoseAdministration::Iv,
+                                amount: Some(rate * duration),
+                                rate: Some(rate),
+                                duration: Some(duration),
+                                lag: None,
+                                bioavailability: None,
+                            },
                             time,
                             order.or(profile.event_priorities.infusion_start),
                             Some(derivation),
                         ));
-                        output.push((
-                            stop,
-                            time + duration,
-                            order.or(profile.event_priorities.infusion_stop),
-                            Some("derived infusion stop time = TIME + DUR".into()),
-                        ));
                     } else {
-                        let amount = amount.ok_or_else(|| {
-                            MantraError::Validation("bolus/extravascular dose requires AMT".into())
-                        })?;
                         let event = match route {
-                            BindingRoute::Bolus => EventKind::BolusDose { amount },
-                            BindingRoute::Extravascular => EventKind::ExtravascularDose { amount },
+                            BindingRoute::Bolus => EventKind::Dose {
+                                administration: DoseAdministration::Iv,
+                                amount,
+                                rate: None,
+                                duration: None,
+                                lag: None,
+                                bioavailability: None,
+                            },
+                            BindingRoute::Extravascular => EventKind::Dose {
+                                administration: DoseAdministration::Extravascular,
+                                amount,
+                                rate: None,
+                                duration: None,
+                                lag: None,
+                                bioavailability: None,
+                            },
                             BindingRoute::Infusion => unreachable!(),
                         };
                         output.push((
@@ -1431,15 +1770,26 @@ mod tests {
     }
 
     #[test]
-    fn migrates_v1alpha1_without_dropping_merging_or_reordering() {
+    fn migrates_v1alpha1_without_dropping_or_reordering_records() {
         let bytes = include_bytes!("../../../fixtures/one_compartment_oral.events.v1alpha1.json");
         let source: Vec<EventRecord> = serde_json::from_slice(bytes).unwrap();
         let loaded = load_event_document(bytes).unwrap();
-        assert_eq!(loaded.document.records, source);
         assert_eq!(loaded.document.records.len(), source.len());
+        assert_eq!(loaded.document.records[0].source_row, source[0].source_row);
+        assert!(matches!(
+            loaded.document.records[0].event,
+            EventKind::Dose {
+                administration: DoseAdministration::Extravascular,
+                amount: Some(100.0),
+                ..
+            }
+        ));
         assert_eq!(loaded.migration.source_version, LEGACY_EVENTS_SCHEMA);
         assert_eq!(loaded.migration.target_version, EVENTS_SCHEMA);
-        assert_eq!(loaded.migration.applied_steps, ["wrap_bare_record_array"]);
+        assert_eq!(
+            loaded.migration.applied_steps,
+            ["wrap_bare_record_array", "unify_legacy_dose_events"]
+        );
     }
 
     #[test]
@@ -1458,8 +1808,11 @@ mod tests {
         let loaded = load_event_document(bytes).unwrap();
         assert_eq!(loaded.document.records.len(), 1);
         assert_eq!(loaded.document.records[0].source_row, 7);
-        assert_eq!(loaded.migration.source_version, PREVIOUS_EVENTS_SCHEMA);
-        assert_eq!(loaded.migration.applied_steps, ["upgrade_document_version"]);
+        assert_eq!(loaded.migration.source_version, OLDER_EVENTS_SCHEMA);
+        assert_eq!(
+            loaded.migration.applied_steps,
+            ["upgrade_document_version", "unify_legacy_dose_events"]
+        );
     }
 
     #[test]
@@ -1485,6 +1838,54 @@ mod tests {
             .unwrap_err()
             .to_string()
             .contains("ambiguous action/observation ordering"));
+    }
+
+    #[test]
+    fn migration_preserves_overlapping_and_partial_legacy_infusions() {
+        let bytes = br#"{"schema_version":"mantra.events/v1alpha3","records":[
+            {"subject":"s1","time":0.0,"order":0,"source_row":0,"kind":"infusion_start","rate":10.0},
+            {"subject":"s1","time":1.0,"order":0,"source_row":1,"kind":"infusion_start","rate":5.0},
+            {"subject":"s1","time":2.0,"order":0,"source_row":2,"kind":"infusion_stop","rate":12.0},
+            {"subject":"s1","time":3.0,"order":0,"source_row":3,"kind":"infusion_stop","rate":3.0}
+        ]}"#;
+        let loaded = load_event_document(bytes).unwrap();
+        let doses: Vec<_> = loaded
+            .document
+            .records
+            .iter()
+            .filter_map(|record| match record.event {
+                EventKind::Dose {
+                    amount: Some(amount),
+                    rate: Some(rate),
+                    duration: Some(duration),
+                    ..
+                } => Some((record.source_row, amount, rate, duration)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            doses,
+            vec![(0, 20.0, 10.0, 2.0), (1, 2.0, 2.0, 1.0), (1, 6.0, 3.0, 2.0)]
+        );
+        assert_eq!(doses.iter().map(|dose| dose.1).sum::<f64>(), 28.0);
+    }
+
+    #[test]
+    fn current_dose_rejects_inconsistent_common_fields_and_legacy_kind() {
+        let inconsistent = br#"{"schema_version":"mantra.events/v1alpha4","records":[
+            {"subject":"s1","time":0.0,"order":0,"source_row":0,"kind":"dose","administration":"iv","amount":100.0,"rate":40.0,"duration":2.0}
+        ]}"#;
+        assert!(load_event_document(inconsistent)
+            .unwrap_err()
+            .to_string()
+            .contains("inconsistent dose amount/rate/duration"));
+        let legacy_current = br#"{"schema_version":"mantra.events/v1alpha4","records":[
+            {"subject":"s1","time":0.0,"order":0,"source_row":0,"kind":"infusion_start","rate":10.0}
+        ]}"#;
+        assert!(load_event_document(legacy_current)
+            .unwrap_err()
+            .to_string()
+            .contains("unified dose event"));
     }
 
     fn oral_profile() -> DataBindingProfile {
@@ -1589,23 +1990,24 @@ s1,3,0,,,,,1,0,,,\n\
 s1,4,0,,,,3,0,0,,,protocol deviation\n";
         let outcome = bind_csv(&profile, source);
         assert_eq!(outcome.report.status, BindingReportStatus::Success);
-        assert_eq!(outcome.report.canonical_record_count, 6);
-        assert_eq!(outcome.report.state_counts["infusion_start"], 1);
-        assert_eq!(outcome.report.state_counts["infusion_stop"], 1);
+        assert_eq!(outcome.report.canonical_record_count, 5);
+        assert_eq!(outcome.report.state_counts["dose"], 1);
         assert_eq!(outcome.report.state_counts["observed"], 1);
         assert_eq!(outcome.report.state_counts["censored"], 1);
         assert_eq!(outcome.report.state_counts["missing"], 1);
         assert_eq!(outcome.report.state_counts["excluded"], 1);
-        assert_eq!(outcome.report.lineage[0].canonical_indices.len(), 2);
+        assert_eq!(outcome.report.lineage[0].canonical_indices.len(), 1);
         assert!(outcome.report.lineage[0].derivations[0].contains("DUR"));
         let records = &outcome.document.unwrap().records;
         assert!(records.iter().any(|record| matches!(
             record.event,
-            EventKind::InfusionStart { rate } if rate == 100.0
-        )));
-        assert!(records.iter().any(|record| matches!(
-            record.event,
-            EventKind::InfusionStop { rate } if rate == 100.0
+            EventKind::Dose {
+                administration: DoseAdministration::Iv,
+                amount: Some(100.0),
+                rate: Some(100.0),
+                duration: Some(1.0),
+                ..
+            }
         )));
     }
 
@@ -1639,7 +2041,7 @@ s1,6,1,100,,2,,0,0,,0\n\
 s1,9,1,,50,2,,0,0,,0\n";
         let outcome = bind_csv(&profile, source);
         assert_eq!(outcome.report.status, BindingReportStatus::Success);
-        assert_eq!(outcome.report.canonical_record_count, 8);
+        assert_eq!(outcome.report.canonical_record_count, 4);
         let derivations: Vec<_> = outcome
             .report
             .lineage
@@ -1681,7 +2083,7 @@ s1,0,1,100,40,2,,0,0,,0\n";
     }
 
     #[test]
-    fn rejects_unknown_routes_incomplete_infusions_and_nonfinite_conversions() {
+    fn rejects_unknown_routes_and_nonfinite_conversions_but_allows_model_resolved_dose() {
         let mut route_profile = oral_profile();
         route_profile.columns.route = Some("ROUTE".into());
         route_profile.default_route = None;
@@ -1703,10 +2105,16 @@ s1,0,1,100,,0,0,,,MAGIC\n";
         let incomplete = b"ID,TIME,EVID,AMT,RATE,DUR,DV,MDV,CENS,LLOQ,ORDER\n\
 s1,0,1,100,,,,0,0,,0\n";
         let outcome = bind_csv(&infusion_profile, incomplete);
-        assert_eq!(outcome.report.status, BindingReportStatus::Failed);
-        assert!(outcome.report.diagnostics[0]
-            .message
-            .contains("at least two of AMT, RATE, and DUR"));
+        assert_eq!(outcome.report.status, BindingReportStatus::Success);
+        assert!(matches!(
+            outcome.document.unwrap().records[0].event,
+            EventKind::Dose {
+                amount: Some(100.0),
+                rate: None,
+                duration: None,
+                ..
+            }
+        ));
 
         let mut overflowing_profile = oral_profile();
         overflowing_profile.units.amount.factor = f64::MAX;

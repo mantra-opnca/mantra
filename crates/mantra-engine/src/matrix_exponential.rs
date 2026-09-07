@@ -533,7 +533,8 @@ pub fn simulate_subject_forward<T: DualNumber>(
     let mut current_time = 0.0_f64;
     let mut predictions = Vec::new();
 
-    for record in &subject.events {
+    let lowered = mantra_data::lower_doses_for_execution(subject)?;
+    for record in &lowered.events {
         let dt = record.time - current_time;
         if dt > 0.0 {
             // Build augmented (n + 1) x (n + 1) matrix
@@ -563,6 +564,7 @@ pub fn simulate_subject_forward<T: DualNumber>(
         }
 
         match &record.event {
+            EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),
             EventKind::BolusDose { amount } => {
                 let dose_const = T::constant(*amount, dim);
                 amounts[dose_idx] = amounts[dose_idx].add(&dose_const);

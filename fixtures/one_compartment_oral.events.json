@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.events/v1alpha3",
+  "schema_version": "mantra.events/v1alpha4",
   "units": {
     "time": "h",
     "amount": "mg",
@@ -11,7 +11,8 @@
       "time": 0.0,
       "order": 0,
       "source_row": 0,
-      "kind": "extravascular_dose",
+      "kind": "dose",
+      "administration": "extravascular",
       "amount": 100.0
     },
     {
@@ -67,7 +68,8 @@
       "time": 0.0,
       "order": 0,
       "source_row": 7,
-      "kind": "extravascular_dose",
+      "kind": "dose",
+      "administration": "extravascular",
       "amount": 100.0
     },
     {

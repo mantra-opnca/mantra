@@ -13,7 +13,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha2";
+pub const MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha3";
+pub const PREVIOUS_MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha2";
 pub const LEGACY_MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -353,6 +354,31 @@ pub struct DepotCompartment {
     pub dose_fraction: Option<SemanticId>,
 }
 
+/// A dose quantity has exactly one declared source. Event-supplied and fitted quantities use
+/// identical scientific names; no `infusion_*`/`bolus_*` parameter convention is involved.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "source", rename_all = "snake_case", deny_unknown_fields)]
+pub enum DoseValueSource {
+    Event,
+    Individual { id: SemanticId },
+    Literal { value: f64 },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ParallelAbsorptionPathway {
+    FirstOrder {
+        fraction: DoseValueSource,
+        rate: DoseValueSource,
+        lag: DoseValueSource,
+    },
+    ZeroOrder {
+        fraction: DoseValueSource,
+        duration: DoseValueSource,
+        lag: DoseValueSource,
+    },
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum StructuralComponent {
@@ -414,6 +440,8 @@ pub enum StructuralComponent {
         central_volume: SemanticId,
         peripherals: Vec<PeripheralCompartment>,
         depots: Vec<DepotCompartment>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        absorption: Option<AbsorptionModel>,
     },
     /// A single compartment eliminating by genuinely nonlinear Michaelis-Menten kinetics,
     /// `dA/dt = -Vmax*A/(Km+A)`, solved in closed form via the Lambert W function (`A(t) =
@@ -514,6 +542,112 @@ pub enum AbsorptionModel {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         bioavailability: Option<SemanticId>,
     },
+    FirstOrder {
+        amount: DoseValueSource,
+        rate: DoseValueSource,
+        lag: DoseValueSource,
+        bioavailability: DoseValueSource,
+    },
+    ZeroOrder {
+        amount: DoseValueSource,
+        rate: Option<DoseValueSource>,
+        duration: Option<DoseValueSource>,
+        lag: DoseValueSource,
+        bioavailability: DoseValueSource,
+    },
+    Parallel {
+        amount: DoseValueSource,
+        pathways: Vec<ParallelAbsorptionPathway>,
+        bioavailability: DoseValueSource,
+    },
+    #[serde(rename = "k0ka")]
+    SequentialZeroThenFirstOrder {
+        amount: DoseValueSource,
+        zero_order_fraction: DoseValueSource,
+        duration: DoseValueSource,
+        rate: DoseValueSource,
+        lag: DoseValueSource,
+        bioavailability: DoseValueSource,
+    },
+    #[serde(rename = "k0ka_star")]
+    SequentialLinkedZeroThenFirstOrder {
+        amount: DoseValueSource,
+        zero_order_fraction: DoseValueSource,
+        duration: DoseValueSource,
+        lag: DoseValueSource,
+        bioavailability: DoseValueSource,
+    },
+}
+
+impl AbsorptionModel {
+    pub fn dose_value_sources(&self) -> Vec<&DoseValueSource> {
+        match self {
+            Self::Transit { .. } => Vec::new(),
+            Self::FirstOrder {
+                amount,
+                rate,
+                lag,
+                bioavailability,
+            } => vec![amount, rate, lag, bioavailability],
+            Self::ZeroOrder {
+                amount,
+                rate,
+                duration,
+                lag,
+                bioavailability,
+            } => {
+                let mut values = vec![amount];
+                values.extend(rate.iter());
+                values.extend(duration.iter());
+                values.extend([lag, bioavailability]);
+                values
+            }
+            Self::Parallel {
+                amount,
+                pathways,
+                bioavailability,
+            } => {
+                let mut values = vec![amount, bioavailability];
+                for pathway in pathways {
+                    match pathway {
+                        ParallelAbsorptionPathway::FirstOrder {
+                            fraction,
+                            rate,
+                            lag,
+                        } => values.extend([fraction, rate, lag]),
+                        ParallelAbsorptionPathway::ZeroOrder {
+                            fraction,
+                            duration,
+                            lag,
+                        } => values.extend([fraction, duration, lag]),
+                    }
+                }
+                values
+            }
+            Self::SequentialZeroThenFirstOrder {
+                amount,
+                zero_order_fraction,
+                duration,
+                rate,
+                lag,
+                bioavailability,
+            } => vec![
+                amount,
+                zero_order_fraction,
+                duration,
+                rate,
+                lag,
+                bioavailability,
+            ],
+            Self::SequentialLinkedZeroThenFirstOrder {
+                amount,
+                zero_order_fraction,
+                duration,
+                lag,
+                bioavailability,
+            } => vec![amount, zero_order_fraction, duration, lag, bioavailability],
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -775,6 +909,7 @@ pub struct CompiledMammillaryLinear {
     pub central_volume: SemanticId,
     pub peripherals: Vec<CompiledPeripheralCompartment>,
     pub depots: Vec<CompiledDepotCompartment>,
+    pub absorption: Option<AbsorptionModel>,
 }
 
 /// The compiled component kernel: exactly one structural-component kind, resolved from the
@@ -4088,6 +4223,13 @@ matrix_exponential_values family instead (see issue #37)"
                 ids.push(dose_fraction.clone());
             }
         }
+        if let Some(absorption) = &kernel.absorption {
+            for source in absorption.dose_value_sources() {
+                if let DoseValueSource::Individual { id } = source {
+                    ids.push(id.clone());
+                }
+            }
+        }
         ids
     }
 
@@ -5539,9 +5681,10 @@ impl ScientificModel {
                 central_volume,
                 peripherals,
                 depots,
+                absorption,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
-                if peripherals.is_empty() && depots.is_empty() {
+                if peripherals.is_empty() && depots.is_empty() && absorption.is_none() {
                     return Err(MantraError::Validation(
                         "mammillary_linear component must declare at least one peripheral or \
 depot compartment; a model with neither should use one_compartment_linear instead"
@@ -5559,12 +5702,58 @@ generic_ode instead, which solves this structure numerically.",
                         peripherals.len()
                     )));
                 }
-                if *administration == AdministrationRoute::ExtravascularFirstOrder {
+                if *administration == AdministrationRoute::ExtravascularFirstOrder
+                    && absorption.is_none()
+                {
                     return Err(MantraError::Validation(
                         "mammillary_linear does not use extravascular_first_order administration; \
 declare a depot compartment (dosing: bolus) instead"
                             .into(),
                     ));
+                }
+                if absorption.is_some() && !depots.is_empty() {
+                    return Err(MantraError::Validation(
+                        "mammillary_linear cannot combine legacy depots with an absorption model"
+                            .into(),
+                    ));
+                }
+                if let Some(absorption) = absorption {
+                    if matches!(absorption, AbsorptionModel::Transit { .. }) {
+                        return Err(MantraError::Validation(
+                            "transit absorption requires transit_absorption_linear".into(),
+                        ));
+                    }
+                    for source in absorption.dose_value_sources() {
+                        match source {
+                            DoseValueSource::Individual { id } if !definitions.contains_key(id) => {
+                                return Err(MantraError::Validation(format!(
+                                    "absorption references unresolved individual parameter {}",
+                                    id.0
+                                )))
+                            }
+                            DoseValueSource::Literal { value } if !value.is_finite() => {
+                                return Err(MantraError::Validation(
+                                    "dose literal values must be finite".into(),
+                                ))
+                            }
+                            _ => {}
+                        }
+                    }
+                    if let AbsorptionModel::ZeroOrder { rate, duration, .. } = absorption {
+                        if rate.is_some() == duration.is_some() {
+                            return Err(MantraError::Validation(
+                                "zero_order absorption requires exactly one of rate or duration"
+                                    .into(),
+                            ));
+                        }
+                    }
+                    if let AbsorptionModel::Parallel { pathways, .. } = absorption {
+                        if pathways.len() < 2 {
+                            return Err(MantraError::Validation(
+                                "parallel absorption requires at least two pathways".into(),
+                            ));
+                        }
+                    }
                 }
                 if !depots.is_empty() && *administration != AdministrationRoute::IvBolus {
                     return Err(MantraError::Validation(
@@ -5623,6 +5812,7 @@ each needs an explicit dose_fraction to split the dose between them",
                             dose_fraction: d.dose_fraction.clone(),
                         })
                         .collect(),
+                    absorption: absorption.clone(),
                 })
             }
             StructuralComponent::OneCompartmentMichaelisMenten {
@@ -5746,6 +5936,11 @@ compartments were declared. Use generic_ode instead, which solves this structure
                             n: compiled_n,
                             bioavailability: bioavailability.clone(),
                         }
+                    }
+                    _ => {
+                        return Err(MantraError::Validation(
+                            "transit_absorption_linear requires model: transit".into(),
+                        ))
                     }
                 };
                 CompiledComponent::TransitAbsorptionLinear(CompiledTransitAbsorptionLinear {
@@ -6790,6 +6985,7 @@ pub struct ModelMigration {
     pub to_schema: String,
     pub records_dropped: usize,
     pub semantic_changes: Vec<String>,
+    pub applied_steps: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -6858,6 +7054,23 @@ pub fn load_model_package(bytes: &[u8]) -> Result<ModelLoadResult> {
                 migration: None,
             })
         }
+        PREVIOUS_MODEL_PACKAGE_SCHEMA => {
+            let mut migrated = value;
+            migrated["schema_version"] = serde_json::Value::String(MODEL_PACKAGE_SCHEMA.into());
+            let package: ModelPackage = serde_json::from_value(migrated)
+                .map_err(|e| MantraError::Serialization(e.to_string()))?;
+            package.validate()?;
+            Ok(ModelLoadResult {
+                package,
+                migration: Some(ModelMigration {
+                    from_schema: PREVIOUS_MODEL_PACKAGE_SCHEMA.into(),
+                    to_schema: MODEL_PACKAGE_SCHEMA.into(),
+                    records_dropped: 0,
+                    semantic_changes: Vec::new(),
+                    applied_steps: vec!["upgrade_document_version".into()],
+                }),
+            })
+        }
         LEGACY_MODEL_PACKAGE_SCHEMA => {
             let legacy: LegacyModelPackage = serde_json::from_value(value)
                 .map_err(|e| MantraError::Serialization(e.to_string()))?;
@@ -6869,6 +7082,10 @@ pub fn load_model_package(bytes: &[u8]) -> Result<ModelLoadResult> {
                     to_schema: MODEL_PACKAGE_SCHEMA.into(),
                     records_dropped: 0,
                     semantic_changes: Vec::new(),
+                    applied_steps: vec![
+                        "expand_v1alpha1_scientific_model".into(),
+                        "upgrade_document_version".into(),
+                    ],
                 }),
             })
         }
@@ -7132,6 +7349,24 @@ mod tests {
         assert_eq!(legacy.scientific_model, current.scientific_model);
         assert_eq!(
             legacy.semantic_hash().unwrap(),
+            current.semantic_hash().unwrap()
+        );
+    }
+
+    #[test]
+    fn v1alpha2_migration_is_additive_and_semantically_stable() {
+        let current_bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.json");
+        let current = load_model_package(current_bytes).unwrap().package;
+        let mut previous_value: serde_json::Value = serde_json::from_slice(current_bytes).unwrap();
+        previous_value["schema_version"] =
+            serde_json::Value::String(PREVIOUS_MODEL_PACKAGE_SCHEMA.into());
+        let loaded = load_model_package(&serde_json::to_vec(&previous_value).unwrap()).unwrap();
+        let migration = loaded.migration.as_ref().unwrap();
+        assert_eq!(migration.records_dropped, 0);
+        assert!(migration.semantic_changes.is_empty());
+        assert_eq!(migration.applied_steps, ["upgrade_document_version"]);
+        assert_eq!(
+            loaded.package.semantic_hash().unwrap(),
             current.semantic_hash().unwrap()
         );
     }

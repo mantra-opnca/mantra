@@ -176,6 +176,7 @@ fn parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
 
 fn classify_record_state(event: &EventKind) -> (&'static str, bool) {
     match event {
+        EventKind::Dose { .. } => ("dose", false),
         EventKind::Observation { .. } => ("observed", true),
         EventKind::CensoredObservation { .. } => ("censored", true),
         EventKind::MissingObservation => ("missing", false),

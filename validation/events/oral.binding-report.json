@@ -3,12 +3,12 @@
   "status": "success",
   "profile_hash": "243525a487a432fcf2bd566c5f1f7c8e831a0248bd4b3b9866233cf3670cff9f",
   "source_hash": "e3c12829e290862872f9b952c6e9017609a99df1b2338827b39b8663845e61cc",
-  "semantic_event_fingerprint": "a9b009e84122c4a5b07b9264cc87f1f4b898ef06950bd178cb3afdd58e6b615f",
+  "semantic_event_fingerprint": "e0c537972c6f94c81b629d7b37d01ac589f09a8f85a9f5d0ca3ab12ee33977e3",
   "source_record_count": 14,
   "canonical_record_count": 14,
   "state_counts": {
     "censored": 1,
-    "extravascular_dose": 2,
+    "dose": 2,
     "missing": 1,
     "observed": 10
   },

@@ -12,7 +12,7 @@ map, testing philosophy). This file is the tool-agnostic list of invariants.
 - Lossy model translation is rejected unless a caller explicitly opts in.
 - Estimator failures and failed simulation replicates remain in denominators and reports.
 - Do not claim NONMEM/FOCEI compatibility; the initial objective is `LaplaceContinuous`.
-- The model grammar (`mantra.model-package/v1alpha2`) is the executable contract;
+- The model grammar (`mantra.model-package/v1alpha3`) is the executable contract;
   production algorithms consume compiled `ExecutableModelPlan`s, not source graphs
   or hard-coded fields directly.
 
@@ -49,7 +49,7 @@ current.
 section 6 of
 [`docs/fim_riemannian_nlme_engine_scientific_development_spec.md`](docs/fim_riemannian_nlme_engine_scientific_development_spec.md),
 not the narrower one-compartment vertical slice described elsewhere in the
-repository. The current v1alpha2 implementation is partial G0 progress; it must
+repository. The current v1alpha3 implementation is partial G0 progress; it must
 not be presented as a complete G0 release.
 
 At commit `ad091cf`, implemented progress includes the v1alpha2 model compiler and

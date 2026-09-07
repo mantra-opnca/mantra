@@ -29,6 +29,9 @@ validation:
     cargo run -q --release -p mantra-engine --example mammillary_independent_oracle_validation
     cargo run -q --release -p mantra-engine --example mammillary_second_order_independent_oracle_validation
     cargo run -q --release -p mantra-engine --example mammillary_higher_order_independent_oracle_validation
+    cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka.model.json fixtures/mammillary_k0ka.events.json --output validation/analytical/reports/k0ka_predictions.json
+    cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka_linked.model.json fixtures/mammillary_k0ka.events.json --output validation/analytical/reports/k0ka_linked_predictions.json
+    MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/verify_special_absorption_oracle.py .
     python3 validation/scripts/plot_mammillary_diagnostics.py .
     cargo run -q --release -p mantra-engine --example michaelis_menten_independent_oracle_validation
     cargo run -q --release -p mantra-engine --example michaelis_menten_second_order_independent_oracle_validation
@@ -95,7 +98,7 @@ validation:
     cargo run -q --release -p mantra-cli -- verify-bundle validation/run-bundle/golden_bundle
     python3 validation/scripts/verify_parallel_scaling.py .
     python3 validation/scripts/verify_large_scale_fit.py .
-    uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py
+    UV_CACHE_DIR=/tmp/mantra-uv-cache uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py
 
 validation-large-scale:
     cargo run -q --release -p mantra-fit --example large_scale_sparse_multidose_validation

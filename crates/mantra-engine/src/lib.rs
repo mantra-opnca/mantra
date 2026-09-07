@@ -317,13 +317,14 @@ pub fn simulate_subject(
         }
         CompiledComponent::MammillaryLinear(kernel) => {
             let values = model.mammillary_values(eta)?;
-            let (central_cl, central_v, peripherals, depots) = mammillary::unpack(
-                values
-                    .into_iter()
-                    .map(|value| ForwardValue::constant(value, 0))
-                    .collect(),
-                kernel,
-            );
+            let (central_cl, central_v, peripherals, depots, absorption_values) =
+                mammillary::unpack(
+                    values
+                        .into_iter()
+                        .map(|value| ForwardValue::constant(value, 0))
+                        .collect(),
+                    kernel,
+                );
             Ok(mammillary::simulate_subject_forward(
                 model,
                 subject,
@@ -331,6 +332,7 @@ pub fn simulate_subject(
                 central_v,
                 peripherals,
                 depots,
+                absorption_values,
             )?
             .into_iter()
             .map(|(prediction, _)| prediction)
@@ -458,7 +460,7 @@ pub fn simulate_subject_with_sensitivities(
                     .collect(),
             };
             let values = model.differentiated_mammillary_values(eta)?;
-            let (central_cl, central_v, peripherals, depots) =
+            let (central_cl, central_v, peripherals, depots, absorption_values) =
                 mammillary::unpack(values.into_iter().map(join).collect(), kernel);
             Ok(mammillary::simulate_subject_forward(
                 model,
@@ -467,6 +469,7 @@ pub fn simulate_subject_with_sensitivities(
                 central_v,
                 peripherals,
                 depots,
+                absorption_values,
             )?
             .into_iter()
             .map(|(prediction, value)| PredictionSensitivity {
@@ -640,7 +643,7 @@ pub fn simulate_subject_with_second_order_sensitivities(
                 hessian: value.eta_hessian,
             };
             let values = model.second_order_mammillary_values(eta)?;
-            let (central_cl, central_v, peripherals, depots) =
+            let (central_cl, central_v, peripherals, depots, absorption_values) =
                 mammillary::unpack(values.into_iter().map(join).collect(), kernel);
             Ok(mammillary::simulate_subject_forward(
                 model,
@@ -649,6 +652,7 @@ pub fn simulate_subject_with_second_order_sensitivities(
                 central_v,
                 peripherals,
                 depots,
+                absorption_values,
             )?
             .into_iter()
             .map(|(prediction, value)| PredictionSecondOrderSensitivity {
@@ -816,7 +820,7 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
                 hessian: value.hessian,
             };
             let values = model.joint_second_order_mammillary_values(eta)?;
-            let (central_cl, central_v, peripherals, depots) =
+            let (central_cl, central_v, peripherals, depots, absorption_values) =
                 mammillary::unpack(values.into_iter().map(join).collect(), kernel);
             Ok(mammillary::simulate_subject_forward(
                 model,
@@ -825,6 +829,7 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
                 central_v,
                 peripherals,
                 depots,
+                absorption_values,
             )?
             .into_iter()
             .map(
@@ -1021,7 +1026,8 @@ fn simulate_subject_with_joint_derivatives_through_order(
         }
         CompiledComponent::MammillaryLinear(kernel) => {
             let values = model.joint_higher_order_mammillary_values(eta)?;
-            let (central_cl, central_v, peripherals, depots) = mammillary::unpack(values, kernel);
+            let (central_cl, central_v, peripherals, depots, absorption_values) =
+                mammillary::unpack(values, kernel);
             Ok(mammillary::simulate_subject_forward(
                 model,
                 subject,
@@ -1029,6 +1035,7 @@ fn simulate_subject_with_joint_derivatives_through_order(
                 central_v,
                 peripherals,
                 depots,
+                absorption_values,
             )?
             .into_iter()
             .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
@@ -1145,9 +1152,11 @@ fn simulate_subject_forward<T: DualNumber>(
         time: 0.0,
     };
     let mut predictions = Vec::new();
-    for record in &subject.events {
+    let lowered = mantra_data::lower_doses_for_execution(subject)?;
+    for record in &lowered.events {
         propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
         match record.event {
+            EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),
             EventKind::BolusDose { amount } => {
                 if administration == AdministrationRoute::ExtravascularFirstOrder {
                     return Err(MantraError::Validation(

@@ -463,7 +463,8 @@ pub(crate) fn simulate_subject_ode_forward(
         time: 0.0,
     };
     let mut predictions = Vec::new();
-    for record in &subject.events {
+    let lowered = mantra_data::lower_doses_for_execution(subject)?;
+    for record in &lowered.events {
         state = solve_ode_segment(
             ode,
             &plan,
@@ -474,6 +475,7 @@ pub(crate) fn simulate_subject_ode_forward(
             &coordinate_of,
         )?;
         match record.event {
+            EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),
             EventKind::BolusDose { amount } => {
                 let dose_index = ode
                     .compartments
@@ -969,9 +971,11 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
         time: 0.0,
     };
     let mut predictions = Vec::new();
-    for record in &subject.events {
+    let lowered = mantra_data::lower_doses_for_execution(subject)?;
+    for record in &lowered.events {
         state = solve_ode_segment_second_order(ode, &plan, &state, record.time, fixed, random)?;
         match record.event {
+            EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),
             EventKind::BolusDose { amount } => {
                 let dose_index = ode
                     .compartments
@@ -1539,9 +1543,11 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
         time: 0.0,
     };
     let mut predictions = Vec::new();
-    for record in &subject.events {
+    let lowered = mantra_data::lower_doses_for_execution(subject)?;
+    for record in &lowered.events {
         state = solve_ode_segment_higher_order(ode, &plan, &state, record.time, fixed, random)?;
         match record.event {
+            EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),
             EventKind::BolusDose { amount } => {
                 let dose_index = ode
                     .compartments

@@ -1,6 +1,6 @@
 # Model grammar and executable boundary
 
-`mantra.model-package/v1alpha2` is the stable JSON representation of the current
+`mantra.model-package/v1alpha3` is the stable JSON representation of the current
 scientific model. It is a typed graph rather than source code embedded in an
 estimator. Dataset bindings, analysis requests, and runtime policy remain separate
 artifacts and are excluded from the scientific-model hash.
@@ -55,13 +55,12 @@ never drops them or executes only the first one.
 A `mammillary_linear` component generalizes `one_compartment_linear` to a central
 compartment plus `peripherals` (an ordered list of `{clearance, volume}` pairs, one
 per peripheral compartment connected only to the central compartment — no
-peripheral-peripheral coupling), reusing the same `administration`/
-`absorption_rate` fields and `AdministrationRoute` values. `peripherals.len()` must
-be `1..=3`: the central+peripheral rate matrix's characteristic polynomial has
+peripheral-peripheral coupling). `peripherals.len()` must be `0..=3`: the
+central+peripheral rate matrix's characteristic polynomial has
 degree `1 + peripherals.len()`, and by the Abel-Ruffini theorem only degree ≤ 4
 admits a general closed-form (radical) root solution, so this bound is
-mathematically forced, not a convenience cutoff. Zero peripherals should use
-`one_compartment_linear` instead; more than three should use `generic_ode`, which
+mathematically forced, not a convenience cutoff. Zero peripherals are accepted when
+the component declares the v1alpha3 `absorption` contract; more than three should use `generic_ode`, which
 solves the same structure numerically with no such bound. Production execution
 (`mantra_engine::mammillary`, `validation/mammillary/README.md`) is a closed-form
 evaluation generic over the same `DualNumber` contract as the one-compartment
@@ -71,6 +70,21 @@ degree-specific step), and Sylvester's spectral-projector formula for propagatio
 (dimension-generic again) — giving the full first-through-fourth-order sensitivity
 closure `DampedNewton`/`LaplaceContinuous` need, matching both other kernels'
 capability.
+
+The absorption contract uses the same fit-capable vocabulary as dose data:
+`amount`, `rate`, `duration`, `lag`, and `bioavailability`. Each value has an explicit
+source: `{ "source": "event" }`, `{ "source": "individual", "id": ... }`, or
+`{ "source": "literal", "value": ... }`. There is no override precedence and no
+model parameter named `infusion_*` or `bolus_*`. Supported forms are first-order,
+zero-order, parallel pathways, `k0ka`, and `k0ka_star`. K0KA applies zero-order absorption to fraction
+`f0` for `duration`, then starts first-order absorption of `1-f0`; K0KA* derives
+`rate = f0 / ((1-f0) duration)`. Fractions and bioavailability are applied once,
+and every dose creates its own lagged history, so repeated and overlapping doses
+remain distinct.
+
+An `individual` dose-value source participates in the existing individual-parameter expression
+graph and therefore supports fixed effects and IIV at this landing. Occasion-keyed IOV is not
+silently approximated as IIV; it remains a separate event/runtime contract follow-up.
 
 A `generic_ode` component names its state vector (`compartments`, an ordered list of
 ids), one right-hand-side `derivatives[i]` expression per compartment (aligned 1:1,
@@ -96,11 +110,11 @@ second-/third-/fourth-order closure `DampedNewton`/`LaplaceContinuous` and
 population-level fitting/information need, matching the analytical kernel's
 capability (see `docs/architecture.md`'s capability-boundary note).
 
-The existing `mantra.model-package/v1alpha1` one-compartment representation is a
-supported read-only migration input. Loading it constructs the equivalent v1alpha2
+The existing `mantra.model-package/v1alpha1` one-compartment representation and
+v1alpha2 graph are supported read-only migration inputs. Loading them constructs the equivalent v1alpha3
 graph, reports zero dropped records and zero semantic changes, and produces the same
-scientific hash and executable results as the checked-in v1alpha2 fixture. New output
-is always v1alpha2.
+scientific hash and executable results as the checked-in current fixture. New output
+is always v1alpha3.
 
 The retained `data_bindings` array is a deprecated, non-executable wire-compatibility
 placeholder. Current packages must leave it empty. A nonempty array is rejected with an

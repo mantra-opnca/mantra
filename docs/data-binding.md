@@ -1,7 +1,7 @@
 # Executable CSV data bindings
 
 `mantra.data-binding/v1alpha1` is a standalone executable artifact. It maps common
-long-form pharmacometric CSV columns to `mantra.events/v1alpha3` without becoming part of
+long-form pharmacometric CSV columns to `mantra.events/v1alpha4` without becoming part of
 the scientific model package or its semantic hash.
 
 The profile declares column roles, EVID classes, boolean MDV/CENS codes, route and
@@ -12,9 +12,10 @@ contradictory observation states, and ambiguous simultaneous actions/observation
 Unknown profile fields are rejected.
 
 Each observation source row compiles to exactly one observed, censored, missing, or excluded
-event. A dose row compiles to one bolus/extravascular event or to an infusion start/stop pair. With
-AMT plus either RATE or DUR, the missing infusion quantity is derived; a supplied AMT/RATE/DUR
-triple must agree within a scale-aware numerical tolerance. No source row is skipped.
+event. Every dose row compiles to exactly one `dose` event using the common `amount`, `rate`, and
+`duration` fields; its `administration` is `iv` or `extravascular`. With AMT plus either RATE or
+DUR, the missing quantity is derived; a supplied triple must agree within a scale-aware numerical
+tolerance. AMT alone is retained for a model-resolved dose. No source row is skipped.
 
 `mantra bind-data SOURCE.csv --binding PROFILE.json` writes canonical events to stdout, or
 atomically to `--output`. `--report-output` atomically writes a

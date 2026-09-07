@@ -30,7 +30,7 @@ The adapter is designed with an intermediate domain layer that decouples model s
 ```
                           ┌────────────────────────┐
                           │   MANTRA Wire JSON     │
-                          │ (v1alpha2, future...)  │
+                          │ (v1alpha3, future...)  │
                           └───────────┬────────────┘
                                       │ load_mantra_ir()
                                       ▼

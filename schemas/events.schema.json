@@ -20,74 +20,64 @@
       ],
       "type": "object"
     },
+    "DoseAdministration": {
+      "description": "The scientific administration route of a canonical dose. Whether an IV dose is\ninstantaneous or finite-duration is determined by its common amount/rate/duration\nfields, not by a different event kind.",
+      "enum": [
+        "iv",
+        "extravascular"
+      ],
+      "type": "string"
+    },
     "EventRecord": {
       "oneOf": [
         {
           "properties": {
+            "administration": {
+              "$ref": "#/$defs/DoseAdministration"
+            },
             "amount": {
               "format": "double",
-              "type": "number"
+              "type": [
+                "number",
+                "null"
+              ]
             },
-            "kind": {
-              "const": "bolus_dose",
-              "type": "string"
-            }
-          },
-          "required": [
-            "kind",
-            "amount"
-          ],
-          "type": "object"
-        },
-        {
-          "description": "First-order absorption from an extravascular depot (oral, subcutaneous, intramuscular,\netc. — the kinetics are identical regardless of the physical route, so this is not\noral-specific). `oral_dose` is accepted as a deserialization alias for documents written\nbefore this was renamed.",
-          "properties": {
-            "amount": {
+            "bioavailability": {
               "format": "double",
-              "type": "number"
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "duration": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
             },
             "kind": {
-              "const": "extravascular_dose",
+              "const": "dose",
               "type": "string"
-            }
-          },
-          "required": [
-            "kind",
-            "amount"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "kind": {
-              "const": "infusion_start",
-              "type": "string"
+            },
+            "lag": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
             },
             "rate": {
               "format": "double",
-              "type": "number"
+              "type": [
+                "number",
+                "null"
+              ]
             }
           },
           "required": [
             "kind",
-            "rate"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "kind": {
-              "const": "infusion_stop",
-              "type": "string"
-            },
-            "rate": {
-              "format": "double",
-              "type": "number"
-            }
-          },
-          "required": [
-            "kind",
-            "rate"
+            "administration"
           ],
           "type": "object"
         },
@@ -192,7 +182,7 @@
       "unevaluatedProperties": false
     }
   },
-  "$id": "mantra.events/v1alpha3",
+  "$id": "mantra.events/v1alpha4",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -203,7 +193,7 @@
       "type": "array"
     },
     "schema_version": {
-      "const": "mantra.events/v1alpha3"
+      "const": "mantra.events/v1alpha4"
     },
     "units": {
       "anyOf": [
