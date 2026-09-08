@@ -1,0 +1,129 @@
+{
+  "gradient_dimension": 11,
+  "hessian_dimension": 11,
+  "target": "population_laplace_nll_implicit_function_theorem_closure",
+  "threads": 4,
+  "top_self_time_frames": [
+    {
+      "function": "alloc::alloc::dealloc_nonnull",
+      "samples": 1351
+    },
+    {
+      "function": "alloc::alloc::alloc",
+      "samples": 1234
+    },
+    {
+      "function": "<mantra_model::higher_order_dual::HigherOrderDual as core::clone::Clone>::clone",
+      "samples": 881
+    },
+    {
+      "function": "mantra_model::higher_order_dual::leibniz_sum",
+      "samples": 838
+    },
+    {
+      "function": "<mantra_model::tensor::Tensor3>::offset",
+      "samples": 600
+    },
+    {
+      "function": "alloc::vec::from_elem::<alloc::vec::Vec<f64>>",
+      "samples": 311
+    },
+    {
+      "function": "core::ptr::copy_nonoverlapping::<f64>",
+      "samples": 160
+    },
+    {
+      "function": "<mantra_model::tensor::Tensor4>::offset",
+      "samples": 157
+    },
+    {
+      "function": "alloc::alloc::alloc_zeroed",
+      "samples": 155
+    },
+    {
+      "function": "mantra_engine::propagate::<mantra_model::SecondOrderDual>",
+      "samples": 100
+    },
+    {
+      "function": "mantra_engine::propagate::<mantra_model::ForwardValue>",
+      "samples": 83
+    },
+    {
+      "function": "<f64>::exp",
+      "samples": 50
+    },
+    {
+      "function": "<mantra_data::EventRecord as core::clone::Clone>::clone",
+      "samples": 36
+    },
+    {
+      "function": "<alloc::raw_vec::RawVecInner>::try_allocate_in",
+      "samples": 32
+    },
+    {
+      "function": "<mantra_model::tensor::Tensor4 as core::ops::index::Index<[usize; 4]>>::index",
+      "samples": 31
+    },
+    {
+      "function": "mantra_engine::simulate_subject_forward::<mantra_model::ForwardValue>",
+      "samples": 23
+    },
+    {
+      "function": "<mantra_model::ForwardValue as mantra_model::DualNumber>::divide_owned",
+      "samples": 20
+    },
+    {
+      "function": "<mantra_model::ForwardValue as mantra_model::DualNumber>::add_owned",
+      "samples": 17
+    },
+    {
+      "function": "core::ptr::copy_nonoverlapping::<u8>",
+      "samples": 17
+    },
+    {
+      "function": "<alloc::vec::Vec<alloc::vec::Vec<f64>> as alloc::vec::spec_from_iter::SpecFromIter<alloc::vec::Vec<f64>, core::iter::adapters::map::Map<core::slice::iter::Iter<alloc::vec::Vec<f64>>, <mantra_model::SecondOrderDual as mantra_model::DualNumber>::scale::{closure#1}>>>::from_iter",
+      "samples": 14
+    },
+    {
+      "function": "<mantra_model::ForwardValue as mantra_model::DualNumber>::multiply_owned",
+      "samples": 14
+    },
+    {
+      "function": "<alloc::vec::Vec<f64> as alloc::vec::spec_from_iter::SpecFromIter<f64, core::iter::adapters::map::Map<core::ops::range::Range<usize>, <mantra_model::SecondOrderDual as mantra_model::DualNumber>::divide::{closure#0}>>>::from_iter",
+      "samples": 13
+    },
+    {
+      "function": "<alloc::vec::Vec<f64> as alloc::vec::spec_from_iter::SpecFromIter<f64, core::iter::adapters::map::Map<core::ops::range::Range<usize>, <mantra_model::SecondOrderDual as mantra_model::DualNumber>::multiply::{closure#0}>>>::from_iter",
+      "samples": 13
+    },
+    {
+      "function": "<mantra_types::SubjectId as core::clone::Clone>::clone",
+      "samples": 11
+    },
+    {
+      "function": "<mantra_model::higher_order_dual::HigherOrderDual>::dimension_zeros",
+      "samples": 10
+    },
+    {
+      "function": "<mantra_model::ForwardValue as mantra_model::DualNumber>::scale_owned",
+      "samples": 9
+    },
+    {
+      "function": "mantra_engine::simulate_subject_forward::<mantra_model::SecondOrderDual>",
+      "samples": 8
+    },
+    {
+      "function": "<alloc::raw_vec::RawVecInner>::finish_grow",
+      "samples": 7
+    },
+    {
+      "function": "<mantra_model::SecondOrderDual as mantra_model::DualNumber>::multiply_owned",
+      "samples": 5
+    },
+    {
+      "function": "<mantra_model::higher_order_dual::HigherOrderDual as mantra_model::DualNumber>::subtract",
+      "samples": 5
+    }
+  ],
+  "wall_clock_s": 7.151957666
+}

@@ -101,13 +101,17 @@ validation:
     cargo run -q --release -p mantra-cli -- fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 30 --overwrite --bundle validation/run-bundle/golden_bundle
     cargo run -q --release -p mantra-cli -- verify-bundle validation/run-bundle/golden_bundle
     python3 validation/scripts/verify_parallel_scaling.py .
+    PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_verify_parallel_scaling.py
     python3 validation/scripts/verify_large_scale_fit.py .
     UV_CACHE_DIR=/tmp/mantra-uv-cache uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py
 
 validation-large-scale:
     cargo run -q --release -p mantra-fit --example large_scale_sparse_multidose_validation
+    cargo run -q --release -p mantra-fit --features memory-benchmark --example large_scale_sparse_multidose_validation
+    python3 validation/scripts/merge_benchmark_memory.py .
     python3 validation/scripts/plot_parallel_scaling.py .
     python3 validation/scripts/verify_parallel_scaling.py .
+    PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_verify_parallel_scaling.py
     python3 validation/scripts/verify_large_scale_fit.py .
 
 adapter-check:
@@ -128,6 +132,8 @@ validation-solver-spike-plots:
 optimizer-scaling:
     python3 validation/scripts/generate_optimizer_scaling_study.py .
     cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark
+    cargo run -q --release -p mantra-fit --features memory-benchmark --example optimizer_scaling_benchmark
+    python3 validation/scripts/merge_benchmark_memory.py .
     python3 validation/scripts/verify_optimizer_scaling.py .
     python3 validation/scripts/plot_optimizer_scaling.py .
 
@@ -142,6 +148,9 @@ profile-large-scale:
 
 profile-optimizer-scaling-tier4:
     cargo run -q --profile profiling -p mantra-fit --example profile_optimizer_scaling_tier4
+
+profile-parallel-closure:
+    cargo run -q --profile profiling -p mantra-fit --example profile_parallel_closure
 
 higher-order-dual-scaling:
     cargo run -q --release -p mantra-model --example higher_order_dual_scaling

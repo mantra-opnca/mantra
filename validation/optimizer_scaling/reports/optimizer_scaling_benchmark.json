@@ -7,6 +7,17 @@
     "objective_tolerance": 0.0001
   },
   "description": "Empirical scaling of 6 population optimizers with parameter dimensionality D (Issue #75)",
+  "memory_measurement": {
+    "excludes": [
+      "thread stacks",
+      "native-library allocations",
+      "allocator bookkeeping",
+      "process RSS"
+    ],
+    "metric": "peak live Rust heap",
+    "scope": "each fit after model and population fixture loading",
+    "timing_note": "memory-instrumented timings are not performance evidence"
+  },
   "tiers": [
     {
       "description": "1-compartment additive error",
@@ -20,7 +31,7 @@
       "name": "tier1_1cmt_add",
       "optimizers": [
         {
-          "avg_step_time_ms": 9.19477075,
+          "avg_step_time_ms": 9.31884375,
           "converged": false,
           "delta_nll": 197.22791196308376,
           "final_gradient_norm": 205.58923690202334,
@@ -63,10 +74,16 @@
             "SIGMA_ADD": 12.146768996064758,
             "V": 0.9232802127374096
           },
-          "wall_clock_ms": 36.779083
+          "wall_clock_ms": 37.275375,
+          "memory": {
+            "baseline_live_bytes": 111276,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 561227,
+            "peak_live_bytes": 672503
+          }
         },
         {
-          "avg_step_time_ms": 5.7926667499999995,
+          "avg_step_time_ms": 5.87464575,
           "converged": false,
           "delta_nll": 192.9117465659483,
           "final_gradient_norm": 113.98232630457672,
@@ -109,10 +126,16 @@
             "SIGMA_ADD": 35.37791425348028,
             "V": 0.8665076537978988
           },
-          "wall_clock_ms": 23.170666999999998
+          "wall_clock_ms": 23.498583,
+          "memory": {
+            "baseline_live_bytes": 352970,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 326313,
+            "peak_live_bytes": 679283
+          }
         },
         {
-          "avg_step_time_ms": 7.31780225,
+          "avg_step_time_ms": 7.479698,
           "converged": false,
           "delta_nll": 171.3488362175296,
           "final_gradient_norm": 703.2120399256185,
@@ -124,7 +147,7 @@
               "gradient_norm": 4509.1552067615485,
               "iteration": 0,
               "objective": 81.8993419591982,
-              "step": 0.0000152587890625
+              "step": 1.52587890625e-05
             },
             {
               "gradient_norm": 2015.0004301079455,
@@ -155,10 +178,16 @@
             "SIGMA_ADD": 69.47236197797865,
             "V": 2.41942895240439
           },
-          "wall_clock_ms": 29.271209
+          "wall_clock_ms": 29.918792,
+          "memory": {
+            "baseline_live_bytes": 359641,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 396402,
+            "peak_live_bytes": 756043
+          }
         },
         {
-          "avg_step_time_ms": 4.9616039999999995,
+          "avg_step_time_ms": 4.986958250000001,
           "converged": false,
           "delta_nll": 170.02147473551344,
           "final_gradient_norm": 859.5630435754183,
@@ -170,7 +199,7 @@
               "gradient_norm": 4509.1552067615485,
               "iteration": 0,
               "objective": 81.8993419591982,
-              "step": 0.0000152587890625
+              "step": 1.52587890625e-05
             },
             {
               "gradient_norm": 2015.0004301079455,
@@ -201,10 +230,16 @@
             "SIGMA_ADD": 27.256155767836127,
             "V": 5.349659209735725
           },
-          "wall_clock_ms": 19.846415999999998
+          "wall_clock_ms": 19.947833000000003,
+          "memory": {
+            "baseline_live_bytes": 366139,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 368593,
+            "peak_live_bytes": 734732
+          }
         },
         {
-          "avg_step_time_ms": 5.93611475,
+          "avg_step_time_ms": 5.9056355,
           "converged": false,
           "delta_nll": 175.92488374003983,
           "final_gradient_norm": 12.919777774703837,
@@ -247,10 +282,16 @@
             "SIGMA_ADD": 72.06432258331562,
             "V": 2.1751842030141244
           },
-          "wall_clock_ms": 23.744459
+          "wall_clock_ms": 23.622542,
+          "memory": {
+            "baseline_live_bytes": 372657,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 396698,
+            "peak_live_bytes": 769355
+          }
         },
         {
-          "avg_step_time_ms": 5.62147925,
+          "avg_step_time_ms": 5.7735312500000004,
           "converged": false,
           "delta_nll": 153.44902558527383,
           "final_gradient_norm": 4.347851485170365,
@@ -293,10 +334,16 @@
             "SIGMA_ADD": 59.73863559713246,
             "V": 0.8287098879748878
           },
-          "wall_clock_ms": 22.485917
+          "wall_clock_ms": 23.094125000000002,
+          "memory": {
+            "baseline_live_bytes": 379288,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 271293,
+            "peak_live_bytes": 650581
+          }
         },
         {
-          "avg_step_time_ms": 6.091625,
+          "avg_step_time_ms": 6.0785105,
           "converged": false,
           "delta_nll": 149.8327045907133,
           "final_gradient_norm": 1344.5431623024522,
@@ -339,7 +386,13 @@
             "SIGMA_ADD": 26.570127743277222,
             "V": 6.9496938505051675
           },
-          "wall_clock_ms": 24.3665
+          "wall_clock_ms": 24.314042,
+          "memory": {
+            "baseline_live_bytes": 385841,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 326313,
+            "peak_live_bytes": 712154
+          }
         }
       ],
       "tier": 1
@@ -356,7 +409,7 @@
       "name": "tier2_1cmt_comb",
       "optimizers": [
         {
-          "avg_step_time_ms": 12.144103999999999,
+          "avg_step_time_ms": 12.811031250000001,
           "converged": false,
           "delta_nll": 25.557094560881236,
           "final_gradient_norm": 29.770523920521825,
@@ -400,10 +453,16 @@
             "SIGMA_PROP": 4.937305090297675,
             "V": 4.775137396126484
           },
-          "wall_clock_ms": 48.576415999999995
+          "wall_clock_ms": 51.244125000000004,
+          "memory": {
+            "baseline_live_bytes": 395938,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 613883,
+            "peak_live_bytes": 1009821
+          }
         },
         {
-          "avg_step_time_ms": 14.473198,
+          "avg_step_time_ms": 13.259698,
           "converged": false,
           "delta_nll": 25.56715993261782,
           "final_gradient_norm": 29.72511651153693,
@@ -447,10 +506,16 @@
             "SIGMA_PROP": 4.988322549256876,
             "V": 4.85281542462176
           },
-          "wall_clock_ms": 57.892792
+          "wall_clock_ms": 53.038792,
+          "memory": {
+            "baseline_live_bytes": 483676,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 524713,
+            "peak_live_bytes": 1008389
+          }
         },
         {
-          "avg_step_time_ms": 26.28264575,
+          "avg_step_time_ms": 25.52732275,
           "converged": false,
           "delta_nll": 14.03806455188673,
           "final_gradient_norm": 152.473296549408,
@@ -494,10 +559,16 @@
             "SIGMA_PROP": 10.662193210353305,
             "V": 6.74456307268787
           },
-          "wall_clock_ms": 105.130583
+          "wall_clock_ms": 102.109291,
+          "memory": {
+            "baseline_live_bytes": 490357,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 650442,
+            "peak_live_bytes": 1140799
+          }
         },
         {
-          "avg_step_time_ms": 15.5713335,
+          "avg_step_time_ms": 15.328802000000001,
           "converged": false,
           "delta_nll": 25.01902766763998,
           "final_gradient_norm": 39.21454701745408,
@@ -541,10 +612,16 @@
             "SIGMA_PROP": 1.7553364661875015,
             "V": 0.8070756457010497
           },
-          "wall_clock_ms": 62.285334
+          "wall_clock_ms": 61.315208000000005,
+          "memory": {
+            "baseline_live_bytes": 496938,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 703522,
+            "peak_live_bytes": 1200460
+          }
         },
         {
-          "avg_step_time_ms": 13.791729,
+          "avg_step_time_ms": 13.92245825,
           "converged": false,
           "delta_nll": 25.57592689613262,
           "final_gradient_norm": 0.38937935895610326,
@@ -588,10 +665,16 @@
             "SIGMA_PROP": 4.671143012008015,
             "V": 4.8945314685968295
           },
-          "wall_clock_ms": 55.166916
+          "wall_clock_ms": 55.689833,
+          "memory": {
+            "baseline_live_bytes": 503393,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 631090,
+            "peak_live_bytes": 1134483
+          }
         },
         {
-          "avg_step_time_ms": 13.5961355,
+          "avg_step_time_ms": 14.06803125,
           "converged": false,
           "delta_nll": 21.204900684596463,
           "final_gradient_norm": 0.6463273605991589,
@@ -635,10 +718,16 @@
             "SIGMA_PROP": 3.001615779460575,
             "V": 4.844291339251994
           },
-          "wall_clock_ms": 54.384542
+          "wall_clock_ms": 56.272125,
+          "memory": {
+            "baseline_live_bytes": 510034,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 486420,
+            "peak_live_bytes": 996454
+          }
         },
         {
-          "avg_step_time_ms": 12.217,
+          "avg_step_time_ms": 12.312802,
           "converged": false,
           "delta_nll": 24.2415037494376,
           "final_gradient_norm": 58.33144954614102,
@@ -682,7 +771,13 @@
             "SIGMA_PROP": 3.3648526023286225,
             "V": 4.225367059099783
           },
-          "wall_clock_ms": 48.868
+          "wall_clock_ms": 49.251208,
+          "memory": {
+            "baseline_live_bytes": 516597,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 629465,
+            "peak_live_bytes": 1146062
+          }
         }
       ],
       "tier": 2
@@ -699,7 +794,7 @@
       "name": "tier3_1cmt_full_iiv",
       "optimizers": [
         {
-          "avg_step_time_ms": 22.452541749999998,
+          "avg_step_time_ms": 23.158177,
           "converged": false,
           "delta_nll": 18.2967876905426,
           "final_gradient_norm": 81.43376045633818,
@@ -743,10 +838,16 @@
             "SIGMA_PROP": 8.81424501450529,
             "V": 9.066116487764164
           },
-          "wall_clock_ms": 89.81016699999999
+          "wall_clock_ms": 92.632708,
+          "memory": {
+            "baseline_live_bytes": 525979,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 845722,
+            "peak_live_bytes": 1371701
+          }
         },
         {
-          "avg_step_time_ms": 27.858801999999997,
+          "avg_step_time_ms": 23.709531249999998,
           "converged": false,
           "delta_nll": 18.636686004334482,
           "final_gradient_norm": 61.35998282370493,
@@ -790,10 +891,16 @@
             "SIGMA_PROP": 8.290539765679547,
             "V": 8.46153101896765
           },
-          "wall_clock_ms": 111.43520799999999
+          "wall_clock_ms": 94.83812499999999,
+          "memory": {
+            "baseline_live_bytes": 643902,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 966475,
+            "peak_live_bytes": 1610377
+          }
         },
         {
-          "avg_step_time_ms": 80.32733325,
+          "avg_step_time_ms": 79.13285425,
           "converged": false,
           "delta_nll": 15.88743216747709,
           "final_gradient_norm": 41.61683781507806,
@@ -837,10 +944,16 @@
             "SIGMA_PROP": 5.039666524025415,
             "V": 4.460252210059634
           },
-          "wall_clock_ms": 321.309333
+          "wall_clock_ms": 316.531417,
+          "memory": {
+            "baseline_live_bytes": 650583,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 784493,
+            "peak_live_bytes": 1435076
+          }
         },
         {
-          "avg_step_time_ms": 36.646375,
+          "avg_step_time_ms": 36.65473975,
           "converged": false,
           "delta_nll": 22.38434994752508,
           "final_gradient_norm": 32.99219408964609,
@@ -884,10 +997,16 @@
             "SIGMA_PROP": 10.170198482584974,
             "V": 4.802448924301617
           },
-          "wall_clock_ms": 146.5855
+          "wall_clock_ms": 146.618959,
+          "memory": {
+            "baseline_live_bytes": 657091,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 785195,
+            "peak_live_bytes": 1442286
+          }
         },
         {
-          "avg_step_time_ms": 27.52296875,
+          "avg_step_time_ms": 27.752447999999998,
           "converged": false,
           "delta_nll": 18.843273809768114,
           "final_gradient_norm": 1.5459665795139577,
@@ -931,10 +1050,16 @@
             "SIGMA_PROP": 8.358591267737264,
             "V": 7.856964801969168
           },
-          "wall_clock_ms": 110.091875
+          "wall_clock_ms": 111.00979199999999,
+          "memory": {
+            "baseline_live_bytes": 663546,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 837666,
+            "peak_live_bytes": 1501212
+          }
         },
         {
-          "avg_step_time_ms": 25.31629175,
+          "avg_step_time_ms": 25.35229175,
           "converged": false,
           "delta_nll": 11.662849968116454,
           "final_gradient_norm": 1.9726463134496484,
@@ -978,10 +1103,16 @@
             "SIGMA_PROP": 4.961454832127701,
             "V": 8.764049849947453
           },
-          "wall_clock_ms": 101.265167
+          "wall_clock_ms": 101.409167,
+          "memory": {
+            "baseline_live_bytes": 670260,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 471435,
+            "peak_live_bytes": 1141695
+          }
         },
         {
-          "avg_step_time_ms": 27.28214575,
+          "avg_step_time_ms": 28.16692725,
           "converged": false,
           "delta_nll": 21.738394897339294,
           "final_gradient_norm": 80.21991688339632,
@@ -1025,7 +1156,13 @@
             "SIGMA_PROP": 3.126964665499058,
             "V": 10.01465313931047
           },
-          "wall_clock_ms": 109.128583
+          "wall_clock_ms": 112.667709,
+          "memory": {
+            "baseline_live_bytes": 676823,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 712140,
+            "peak_live_bytes": 1388963
+          }
         }
       ],
       "tier": 3
@@ -1042,7 +1179,7 @@
       "name": "tier4_2cmt_mammillary",
       "optimizers": [
         {
-          "avg_step_time_ms": 236.19858325,
+          "avg_step_time_ms": 235.14598975,
           "converged": false,
           "delta_nll": 22.583781748950777,
           "final_gradient_norm": 44.29611321009583,
@@ -1088,10 +1225,16 @@
             "V": 13.784717221011233,
             "V2": 1.5650828456415262
           },
-          "wall_clock_ms": 944.794333
+          "wall_clock_ms": 940.583959,
+          "memory": {
+            "baseline_live_bytes": 688168,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 1807822,
+            "peak_live_bytes": 2495990
+          }
         },
         {
-          "avg_step_time_ms": 584.70752075,
+          "avg_step_time_ms": 561.1709687499999,
           "converged": true,
           "delta_nll": 20.84650020862221,
           "final_gradient_norm": 39.18233134120851,
@@ -1137,10 +1280,16 @@
             "V": 7.752954727012751,
             "V2": 1.5828881904558962
           },
-          "wall_clock_ms": 2338.830083
+          "wall_clock_ms": 2244.6838749999997,
+          "memory": {
+            "baseline_live_bytes": 785585,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 2653281,
+            "peak_live_bytes": 3438866
+          }
         },
         {
-          "avg_step_time_ms": 741.5358855000001,
+          "avg_step_time_ms": 722.9324897500001,
           "converged": false,
           "delta_nll": 19.025445011618892,
           "final_gradient_norm": 81.36175012295915,
@@ -1186,10 +1335,16 @@
             "V": 5.122454690142075,
             "V2": 6.118390900472238
           },
-          "wall_clock_ms": 2966.1435420000003
+          "wall_clock_ms": 2891.7299590000002,
+          "memory": {
+            "baseline_live_bytes": 792270,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 1609610,
+            "peak_live_bytes": 2401880
+          }
         },
         {
-          "avg_step_time_ms": 429.78980225,
+          "avg_step_time_ms": 428.44680199999993,
           "converged": false,
           "delta_nll": 23.5484446269677,
           "final_gradient_norm": 28.939721612853372,
@@ -1235,10 +1390,16 @@
             "V": 17.581437127682086,
             "V2": 0.563108187816678
           },
-          "wall_clock_ms": 1719.159209
+          "wall_clock_ms": 1713.7872079999997,
+          "memory": {
+            "baseline_live_bytes": 798782,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 1376844,
+            "peak_live_bytes": 2175626
+          }
         },
         {
-          "avg_step_time_ms": 1363.2462083333332,
+          "avg_step_time_ms": 1311.3038193333334,
           "converged": false,
           "delta_nll": 18.807326770466602,
           "final_gradient_norm": 2.835752065388497,
@@ -1278,10 +1439,16 @@
             "V": 10.161036728752615,
             "V2": 3.7524574753189675
           },
-          "wall_clock_ms": 4089.738625
+          "wall_clock_ms": 3933.911458,
+          "memory": {
+            "baseline_live_bytes": 805314,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 2813614,
+            "peak_live_bytes": 3618928
+          }
         },
         {
-          "avg_step_time_ms": 243.2759375,
+          "avg_step_time_ms": 268.4744895,
           "converged": false,
           "delta_nll": 18.03555776651076,
           "final_gradient_norm": 1.8693379729856037,
@@ -1327,10 +1494,16 @@
             "V": 7.104770102518576,
             "V2": 0.013919744893072425
           },
-          "wall_clock_ms": 973.10375
+          "wall_clock_ms": 1073.897958,
+          "memory": {
+            "baseline_live_bytes": 811333,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 2528775,
+            "peak_live_bytes": 3340108
+          }
         },
         {
-          "avg_step_time_ms": 287.92703125,
+          "avg_step_time_ms": 295.1685625,
           "converged": false,
           "delta_nll": 23.48590486367924,
           "final_gradient_norm": 17.378450145693943,
@@ -1376,7 +1549,13 @@
             "V": 17.187784729771483,
             "V2": 1.1856398326542876
           },
-          "wall_clock_ms": 1151.708125
+          "wall_clock_ms": 1180.67425,
+          "memory": {
+            "baseline_live_bytes": 817900,
+            "metric": "rust_global_allocator_live_bytes",
+            "peak_incremental_bytes": 1288858,
+            "peak_live_bytes": 2106758
+          }
         }
       ],
       "tier": 4

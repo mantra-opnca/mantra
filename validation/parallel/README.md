@@ -4,7 +4,7 @@ This layer provides theoretical analysis, rigorous numerical proof, and empirica
 
 It validates that:
 1. **Perfect Numerical Invariance**: Multi-threaded execution across any number of CPU cores produces identical results to single-core execution within floating-point machine precision ($\Delta \mathcal{L} \equiv 0.0$).
-2. **Consistent Strong Scaling**: Speedup follows Amdahl's Law with parallel fraction $p \ge 0.90$ (measured $p = 0.9235$; see the note below on the $p \ge 0.95$ target), achieving near-linear speedup on lower core counts and $\sim 9.4\times$ speedup on 14 cores on large-scale multidose cohorts.
+2. **Consistent Strong Scaling**: A least-squares fit of the measured median wall times to Amdahl's model gives parallel fraction $p = 0.9615$, above the repository's $p \ge 0.95$ target, with a $10.31\times$ exact-closure speedup on 14 threads.
 3. **Universal Optimizer Parallelization**: All 7 population optimizers in `mantra-fit` (`natural-gradient`, `fisher`, `bfgs`, `lbfgs`, `rbfgs`, `rtr`, `euclidean`) parallelize across CPU cores, controlled deterministically by `RuntimePolicy.num_threads`.
 
 ---
@@ -51,20 +51,24 @@ The scaling benchmark evaluates a large-scale chronic multidose cohort:
 
 | Threads ($T$) | Eval Time ($s$) | Eval Speedup | Eval Efficiency | Closure Time ($s$) | Closure Speedup | Closure Efficiency | $\Delta \mathcal{L}$ Divergence |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **1** | 11.14 s | 1.00x | 100.0 % | 43.17 s | 1.00x | 100.0 % | **0.00** |
-| **2** | 5.67 s | 1.96x | 98.2 % | 25.68 s | 1.68x | 84.0 % | **0.00** |
-| **4** | 3.67 s | 3.04x | 75.9 % | 12.97 s | 3.33x | 83.2 % | **0.00** |
-| **8** | 1.49 s | 7.48x | 93.5 % | 5.81 s | 7.44x | 92.9 % | **0.00** |
-| **14** | 1.12 s | **9.93x** | 70.9 % | 4.60 s | **9.38x** | 67.0 % | **0.00** |
+| **1** | 11.46 s | 1.00x | 100.0 % | 20.07 s | 1.00x | 100.0 % | **0.00** |
+| **2** | 5.84 s | 1.96x | 98.2 % | 13.45 s | 1.49x | 74.6 % | **0.00** |
+| **4** | 3.81 s | 3.01x | 75.2 % | 5.30 s | 3.79x | 94.6 % | **0.00** |
+| **8** | 1.54 s | 7.43x | 92.8 % | 2.74 s | 7.33x | 91.6 % | **0.00** |
+| **14** | 1.13 s | **10.13x** | 72.3 % | 1.95 s | **10.31x** | 73.6 % | **0.00** |
 
 "Closure" is a single `population_laplace_nll_implicit_function_theorem_closure` call (one population-wide gradient + observed-Hessian pass), not an iterative fit.
 
 ### Key Scaling Observations:
 1. **Bitwise Objective Agreement**: Across all thread counts from 1 to 14, the evaluated population objective $\mathcal{L}_T$ matches single-thread execution $\mathcal{L}_1$ with **exact 0.00 divergence** ($|\mathcal{L}_T - \mathcal{L}_1| < 10^{-14}$).
-2. **Sub-Second Population Evaluation**: On 14 threads, full population evaluation of 300 subjects and 56.4k events executes in **1.12 seconds** (9.93x speedup).
-3. **Exact 4th-Order Tensor Closure**: The full population gradient and observed Hessian closure drops from **43.17 s** on 1 core to **4.60 s** on 14 cores (9.38x speedup).
-4. **Efficiency Profile**: Closure efficiency is uneven across thread counts (84.0% at 2, 83.2% at 4, a **92.9% peak at 8**, 67.0% at 14): with the closure call itself this fast, rayon's fixed per-call thread-pool/synchronization overhead is a measurably larger share of wall time at low thread counts than it was before, which the aggregate Amdahl fraction below quantifies directly.
-5. **Amdahl Parallel Fraction Below the $p \ge 0.95$ Target**: The estimated parallel fraction remains $p = 0.9235$ after issue #96 — above `verify_parallel_scaling.py`'s current $p \ge 0.90$ gate, but below the repository's $p \ge 0.95$ target. Issue #95 therefore remains unresolved; packed higher-order storage does not by itself remove fixed thread-pool/synchronization overhead.
+2. **Population Evaluation**: On 14 threads, full population evaluation of 300 subjects and 56.4k events executes in **1.13 seconds** (10.13x speedup).
+3. **Exact 4th-Order Closure**: The full population gradient and observed Hessian closure drops from **20.07 s** on 1 thread to **1.95 s** on 14 threads (10.31x speedup).
+4. **Measured, Not Embedded**: Each time is the median of three runs emitted with its raw samples by the benchmark executable. Objectives, gradients, and the declared observed Hessian agree bitwise at every thread count.
+5. **Amdahl Fit**: Fitting $T(n)=T_{serial}+T_{parallel}/n$ to all median closure times gives $T_{serial}=0.811$ s, $T_{parallel}=20.272$ s, $p=0.9615$, and $R^2=0.9669$. The earlier $p=0.9235$ result averaged a nonlinear per-speedup transformation and used hard-coded timing observations; issue #95 replaced that evidence path.
+
+### Peak Rust-heap characterization
+
+The separate allocator-instrumented 1-thread pass measured **0.57 MiB** incremental peak live Rust heap for population evaluation and **89.90 MiB** for the exact full closure. It runs separately because allocation accounting perturbs time. These values exclude thread stacks, native-library allocations, allocator bookkeeping, and process RSS; they are memory characterization, not a system-memory limit.
 
 ---
 
@@ -89,15 +93,15 @@ Every population optimizer in `mantra-fit` consumes parallelized gradient and He
 
 | Optimizer | Metric / Preconditioner | Multi-Core Time ($s$) | Single-Core Time ($s$, est) | Speedup Factor | Numerical Agreement |
 |:---|:---|:---:|:---:|:---:|:---:|
-| **`natural-gradient`** | Block-Diagonal Fisher FIM + Observed Curvature | 28.4 s | 266.6 s | **9.38x** | Bitwise Identical |
-| **`fisher`** | Dense REML Expected FIM across all blocks | 33.3 s | 312.6 s | **9.38x** | Bitwise Identical |
-| **`bfgs`** | Dense Quasi-Newton (Powell Damped) | 52.8 s | 494.9 s | **9.38x** | Bitwise Identical |
-| **`lbfgs`** | Limited-Memory BFGS ($m=10$, Powell Damped) | 39.3 s | 368.4 s | **9.38x** | Bitwise Identical |
-| **`rbfgs`** | Riemannian BFGS (Isometric Vector Transport) | 38.5 s | 360.7 s | **9.38x** | Bitwise Identical |
-| **`rtr`** | Riemannian Trust-Region (Steihaug-Toint tCG) | 36.4 s | 341.1 s | **9.38x** | Bitwise Identical |
-| **`euclidean`** | Unconditioned Steepest Descent | 29.6 s | 278.0 s | **9.38x** | Bitwise Identical |
+| **`natural-gradient`** | Block-Diagonal Fisher FIM + Observed Curvature | 10.40 s | 106.08 s | **10.20x** | Bitwise Identical |
+| **`fisher`** | Dense REML Expected FIM across all blocks | 13.17 s | 128.08 s | **9.73x** | Bitwise Identical |
+| **`bfgs`** | Dense Quasi-Newton (Powell Damped) | 21.82 s | 218.85 s | **10.03x** | Bitwise Identical |
+| **`lbfgs`** | Limited-Memory BFGS ($m=10$, Powell Damped) | 21.86 s | 219.20 s | **10.03x** | Bitwise Identical |
+| **`rbfgs`** | Riemannian BFGS (Isometric Vector Transport) | 17.53 s | 179.21 s | **10.22x** | Bitwise Identical |
+| **`rtr`** | Riemannian Trust-Region (Steihaug-Toint tCG) | 15.99 s | 163.09 s | **10.20x** | Bitwise Identical |
+| **`euclidean`** | Unconditioned Steepest Descent | 10.83 s | 112.06 s | **10.35x** | Bitwise Identical |
 
-Single-core figures are extrapolated from the measured parallel wall clock using the scaling sweep's 14-thread closure speedup above, not a separately measured 1-thread run of each optimizer.
+Both columns are separately measured one-iteration fits; no single-core time or optimizer speedup is extrapolated.
 
 ---
 

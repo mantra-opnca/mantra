@@ -65,6 +65,12 @@ def main():
             step_ms = opt.get("avg_step_time_ms", 0.0)
             step_times[name].append((dim, step_ms))
 
+            memory = opt.get("memory", {})
+            peak_incremental = memory.get("peak_incremental_bytes")
+            if not isinstance(peak_incremental, int) or peak_incremental <= 0:
+                print(f"Error: Optimizer {name} at D={dim} lacks a positive peak Rust-heap measurement", file=sys.stderr)
+                sys.exit(1)
+
             print(f"  {name:<18} | Iters: {iters:>2} | Step: {step_ms:>6.1f} ms | ΔNLL: {delta_nll:>8.2f} | Error: {opt.get('mean_parameter_rel_error_pct', 0.0):>5.1f}%")
 
             # Check monotonic decrease (Euclidean descent or conditioned steps should reduce NLL)

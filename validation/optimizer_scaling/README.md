@@ -83,19 +83,24 @@ To ensure fair benchmarks where optimizers converge rather than stalling in unid
    - For parameter dimensions $D \le 13$, the linear-algebra step update (matrix inversion, two-loop recursion, or vector transport) takes $< 0.1$ ms.
    - Over 99.9% of wall-clock time per iteration is consumed by individual conditional-mode solves ($\hat{\eta}_i$) and the exact implicit-function-theorem (IFT) gradient and Hessian evaluations across the cohort.
    - Consequently, all 7 optimizers exhibit closely clustered per-step runtimes within each structural class:
-     - **Tier 1 ($D=5$, $n=5$, 1-cmt)**: 5.0–9.2 ms/step
-     - **Tier 2 ($D=8$, $n=7$, 1-cmt)**: 12.1–26.3 ms/step
-     - **Tier 3 ($D=11$, $n=8$, 1-cmt)**: 22.5–80.3 ms/step
-     - **Tier 4 ($D=13$, $n=10$, 2-cmt)**: 0.236–1.363 s/step
+     - **Tier 1 ($D=5$, $n=5$, 1-cmt)**: 5.0–9.3 ms/step
+     - **Tier 2 ($D=8$, $n=7$, 1-cmt)**: 12.3–25.5 ms/step
+     - **Tier 3 ($D=11$, $n=8$, 1-cmt)**: 23.2–79.1 ms/step
+     - **Tier 4 ($D=13$, $n=10$, 2-cmt)**: 0.235–1.311 s/step
 
 3. **Line-Search Overhead vs Preconditioned Direct Steps**:
    - Natural Gradient and Fisher Scoring require fewer trial evaluations per step because their metric-guided directions are well-scaled along principal curvature axes, resulting in ~10–15% lower per-step wall-clock time than quasi-Newton methods (BFGS, L-BFGS, RBFGS), which evaluate additional back-tracking test points during Armijo line search.
-   - Euclidean steepest descent is computationally fast per step (~11.4 ms at $D=5$, ~32.0 ms at $D=8$, ~65.1 ms at $D=11$), but lacks curvature preconditioning.
+   - Euclidean steepest descent is computationally fast per step (6.1 ms at $D=5$, 12.3 ms at $D=8$, 28.2 ms at $D=11$), but lacks curvature preconditioning.
 
 4. **Structural State Complexity vs Parameter Dimension Scaling**:
-   - In Tiers 1–3, the structural model remains a 1-compartment analytical kernel while parameter dimensions scale from $D=5 \to 8 \to 11$ and joint AD dimensions from $n=5 \to 7 \to 8$. Per-step ranges are 5.0–9.2 ms, 12.1–26.3 ms, and 22.5–80.3 ms.
-   - Tier 4 adds intercompartmental clearance and volume ($Q_1, V_2$), moving to a $2 \times 2$ mammillary spectral kernel and $n=10$ exact joint derivatives. After issue #96's symmetric packing and buffer reuse, its range is 0.236–1.363 s/step. The remaining dominant work is exact higher-order contraction and packed indexing; storage grows as $O(n^4)$, not $O(D^4)$ because Omega coordinates are handled separately by the IFT closure (see `validation/profiling/README.md`).
+   - In Tiers 1–3, the structural model remains a 1-compartment analytical kernel while parameter dimensions scale from $D=5 \to 8 \to 11$ and joint AD dimensions from $n=5 \to 7 \to 8$. Per-step ranges are 5.0–9.3 ms, 12.3–25.5 ms, and 23.2–79.1 ms.
+   - Tier 4 adds intercompartmental clearance and volume ($Q_1, V_2$), moving to a $2 \times 2$ mammillary spectral kernel and $n=10$ exact joint derivatives. After issue #96's symmetric packing and buffer reuse, its range is 0.235–1.311 s/step. The remaining dominant work is exact higher-order contraction and packed indexing; storage grows as $O(n^4)$, not $O(D^4)$ because Omega coordinates are handled separately by the IFT closure (see `validation/profiling/README.md`).
 
 5. **Parameter Recovery Across Dimensions**:
    - Mean relative parameter estimation error against ground truth across all identifiable parameters remained tightly bounded between 4.5% and 22.0% across all tiers within just 4 iterations.
    - Fisher Scoring successfully converged within tolerance on Tier 4 within 4 iterations.
+
+6. **Measured Peak Rust Heap**:
+   - Memory is collected in a separate allocator-instrumented pass, so its overhead does not affect timing evidence. Incremental peak live Rust heap across all seven optimizers was **0.26–0.54 MiB** at $D=5$, **0.46–0.67 MiB** at $D=8$, **0.45–0.92 MiB** at $D=11$, and **1.23–2.68 MiB** at $D=13$.
+   - At $D=13$, the measurements were 1.72 MiB (Natural Gradient), 2.53 MiB (Fisher), 1.54 MiB (BFGS), 1.31 MiB (L-BFGS), 2.68 MiB (R-BFGS), 2.41 MiB (RTR), and 1.23 MiB (Euclidean). These are whole-fit heap peaks above the loaded-fixture baseline, not just optimizer state size.
+   - The metric excludes thread stacks, native-library allocations, allocator bookkeeping, and process RSS. Raw byte counts are stored per optimizer/tier in `reports/optimizer_scaling_benchmark.json`.

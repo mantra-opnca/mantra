@@ -1064,20 +1064,27 @@ pub fn population_laplace_nll_implicit_function_theorem_closure(
 
     let omega_precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
 
-    let subject_closures: Vec<(
-        mantra_data::SubjectEvents,
+    type SubjectClosureWithRecords = (
+        SubjectId,
         SubjectLaplaceImplicitFunctionTheoremClosure,
-    )> = if !policy.capture_subject_failures {
-        let evaluate_all = || -> Result<Vec<(mantra_data::SubjectEvents, SubjectLaplaceImplicitFunctionTheoremClosure)>> {
-                population
+        Vec<crate::RecordInformationContribution>,
+    );
+    let subject_closures: Vec<SubjectClosureWithRecords> = if !policy.capture_subject_failures {
+        let evaluate_all = || -> Result<Vec<SubjectClosureWithRecords>> {
+            population
                     .subjects
                     .par_iter()
                     .map(|subject| {
                         let closure = subject_laplace_implicit_function_theorem_closure_with_precomputed(model, subject, policy, &omega_precomputed)?;
-                        Ok((subject.clone(), closure))
+                        let records = subject_only_record_contributions(
+                            subject,
+                            theta_dim,
+                            "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
+                        );
+                        Ok((subject.subject.clone(), closure, records))
                     })
                     .collect()
-            };
+        };
 
         if let Some(threads) = policy.num_threads {
             let pool = rayon::ThreadPoolBuilder::new()
@@ -1091,13 +1098,21 @@ pub fn population_laplace_nll_implicit_function_theorem_closure(
             evaluate_all()?
         }
     } else {
-        let evaluate_all = || -> Vec<std::result::Result<(mantra_data::SubjectEvents, SubjectLaplaceImplicitFunctionTheoremClosure), MantraError>> {
+        let evaluate_all =
+            || -> Vec<std::result::Result<SubjectClosureWithRecords, MantraError>> {
                 population
                     .subjects
                     .par_iter()
                     .map(|subject| {
                         subject_laplace_implicit_function_theorem_closure_with_precomputed(model, subject, policy, &omega_precomputed)
-                            .map(|closure| (subject.clone(), closure))
+                            .map(|closure| {
+                                let records = subject_only_record_contributions(
+                                    subject,
+                                    theta_dim,
+                                    "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
+                                );
+                                (subject.subject.clone(), closure, records)
+                            })
                     })
                     .collect()
             };
@@ -1125,24 +1140,20 @@ pub fn population_laplace_nll_implicit_function_theorem_closure(
         successful
     };
 
-    for (subject, closure) in &subject_closures {
+    for (subject, closure, records) in subject_closures {
         for (total, value) in gradient_values.iter_mut().zip(&closure.gradient) {
             *total += value;
         }
         add_matrix(&mut hessian_values, &closure.hessian);
         gradient_subjects.push(SubjectGradientContribution {
-            subject: subject.subject.clone(),
+            subject: subject.clone(),
             values: closure.gradient.clone(),
         });
         hessian_subjects.push(SubjectInformationContribution {
-            subject: subject.subject.clone(),
+            subject,
             values: closure.hessian.clone(),
         });
-        record_contributions.extend(subject_only_record_contributions(
-            subject,
-            theta_dim,
-            "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
-        ));
+        record_contributions.extend(records);
     }
 
     let random_effect_treatment_gradient = "conditional mode differentiated exactly: the \

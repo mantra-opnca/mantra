@@ -25,6 +25,25 @@ use mantra_data::compile_events;
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_model::{load_model_package, RuntimePolicy};
 
+#[cfg(feature = "memory-benchmark")]
+#[path = "support/heap.rs"]
+mod heap;
+
+#[cfg(feature = "memory-benchmark")]
+#[global_allocator]
+static GLOBAL_ALLOCATOR: heap::TrackingAllocator = heap::TrackingAllocator;
+
+#[cfg(feature = "memory-benchmark")]
+fn run_benchmark<T>(operation: impl FnOnce() -> T) -> (T, Option<serde_json::Value>) {
+    let (result, memory) = heap::measure(operation);
+    (result, Some(memory))
+}
+
+#[cfg(not(feature = "memory-benchmark"))]
+fn run_benchmark<T>(operation: impl FnOnce() -> T) -> (T, Option<serde_json::Value>) {
+    (operation(), None)
+}
+
 struct TierMeta {
     tier_idx: usize,
     name: &'static str,
@@ -43,6 +62,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let assets_dir = root.join("validation/optimizer_scaling/assets");
     fs::create_dir_all(&reports_dir)?;
     fs::create_dir_all(&assets_dir)?;
+    let timing_report_path = reports_dir.join("optimizer_scaling_benchmark.json");
+    let mut previous_memory = BTreeMap::new();
+    let mut previous_memory_measurement = serde_json::Value::Null;
+    if !cfg!(feature = "memory-benchmark") && timing_report_path.exists() {
+        let previous: serde_json::Value = serde_json::from_slice(&fs::read(&timing_report_path)?)?;
+        previous_memory_measurement = previous
+            .get("memory_measurement")
+            .cloned()
+            .unwrap_or(serde_json::Value::Null);
+        if let Some(tiers) = previous.get("tiers").and_then(|value| value.as_array()) {
+            for tier in tiers {
+                let tier_number = tier.get("tier").and_then(|value| value.as_u64());
+                let optimizers = tier.get("optimizers").and_then(|value| value.as_array());
+                if let (Some(tier_number), Some(optimizers)) = (tier_number, optimizers) {
+                    for optimizer in optimizers {
+                        if let (Some(name), Some(memory)) = (
+                            optimizer.get("optimizer").and_then(|value| value.as_str()),
+                            optimizer.get("memory"),
+                        ) {
+                            previous_memory
+                                .insert((tier_number as usize, name.to_string()), memory.clone());
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     let tiers = [
         TierMeta {
@@ -168,7 +214,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
 
             let start = Instant::now();
-            let fit_res = fit_with_optimizer(kind, &initial_plan, &population, pol, &config);
+            let (fit_res, measured_memory) = run_benchmark(|| {
+                fit_with_optimizer(kind, &initial_plan, &population, pol, &config)
+            });
+            let memory = measured_memory.or_else(|| {
+                previous_memory
+                    .get(&(tier.tier_idx, label.to_string()))
+                    .cloned()
+            });
             let elapsed = start.elapsed();
             let wall_ms = elapsed.as_secs_f64() * 1000.0;
 
@@ -219,7 +272,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         0.0
                     };
 
-                    optimizer_results.push(serde_json::json!({
+                    let mut entry = serde_json::json!({
                         "optimizer": label,
                         "internal_name": result.optimizer,
                         "metric": result.metric,
@@ -234,17 +287,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         "mean_parameter_rel_error_pct": mean_rel_error,
                         "parameter_relative_errors": rel_errors,
                         "iterations": result.iterations,
-                    }));
+                    });
+                    if let Some(memory) = memory {
+                        entry["memory"] = memory;
+                    }
+                    optimizer_results.push(entry);
                 }
                 Err(err) => {
                     println!("failed in {:>6.1} ms with error: {err}", wall_ms);
-                    optimizer_results.push(serde_json::json!({
+                    let mut entry = serde_json::json!({
                         "optimizer": label,
                         "converged": false,
                         "status": "failed_numerical",
                         "wall_clock_ms": wall_ms,
                         "error": err.to_string(),
-                    }));
+                    });
+                    if let Some(memory) = memory {
+                        entry["memory"] = memory;
+                    }
+                    optimizer_results.push(entry);
                 }
             }
         }
@@ -264,10 +325,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }));
     }
 
-    let report_path = reports_dir.join("optimizer_scaling_benchmark.json");
+    let report_path = if cfg!(feature = "memory-benchmark") {
+        reports_dir.join("optimizer_scaling_memory.json")
+    } else {
+        timing_report_path
+    };
     let summary_payload = serde_json::json!({
         "benchmark": "population_optimizer_parameter_scaling",
         "description": "Empirical scaling of 6 population optimizers with parameter dimensionality D (Issue #75)",
+        "memory_measurement": if cfg!(feature = "memory-benchmark") {
+            serde_json::json!({
+                "metric": "peak live Rust heap",
+                "scope": "each fit after model and population fixture loading",
+                "excludes": ["thread stacks", "native-library allocations", "allocator bookkeeping", "process RSS"],
+                "timing_note": "memory-instrumented timings are not performance evidence"
+            })
+        } else {
+            previous_memory_measurement
+        },
         "config": {
             "max_iterations": config.max_iterations,
             "gradient_tolerance": config.gradient_tolerance,

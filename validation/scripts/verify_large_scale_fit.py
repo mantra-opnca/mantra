@@ -32,6 +32,16 @@ def main():
     cohort = data.get("cohort", {})
     checks = []
 
+    one_thread = next((entry for entry in data.get("scaling_sweep", []) if entry.get("threads") == 1), {})
+    for operation in ("evaluation", "closure"):
+        memory = one_thread.get(f"{operation}_memory", {})
+        peak = memory.get("peak_incremental_bytes")
+        checks.append({
+            "test": f"{operation}_peak_rust_heap_recorded",
+            "peak_incremental_bytes": peak,
+            "passed": isinstance(peak, int) and peak > 0,
+        })
+
     # 1. Verify cohort scale and pooled designs
     subjects_ok = cohort.get("total_subjects") == 300
     records_ok = cohort.get("total_records") == 56401

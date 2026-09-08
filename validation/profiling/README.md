@@ -62,6 +62,9 @@ profiling harness for every benchmark in the repo:
    single-threaded per optimizer). Tiers 1-3 are out of scope for this first
    pass — they're cheap (<10s) and don't show the dimension-driven blowup
    tier4 does.
+3. **`profile_parallel_closure`** — the 300-subject exact full `LaplaceContinuous`
+   gradient/observed-Hessian closure at 2 and 4 threads, added for issue #95 to distinguish
+   Rayon setup/synchronization from subject derivative work and serial report assembly.
 
 ## Important caveat: not bitwise-reproducible
 
@@ -78,6 +81,7 @@ reproducible numbers to assert equality against. There is deliberately no
 ```sh
 just profile-large-scale
 just profile-optimizer-scaling-tier4
+just profile-parallel-closure
 just higher-order-dual-scaling
 ```
 
@@ -118,21 +122,25 @@ representation/allocation contract plus a timing characterization; it writes
 
   | Optimizer | Before (ms/step) | After (ms/step) | Speedup |
   |---|---:|---:|---:|
-  | Natural gradient | 718.9 | 236.2 | 3.04x |
-  | Fisher scoring | 1,025.4 | 584.7 | 1.75x |
-  | BFGS | 1,249.9 | 741.5 | 1.69x |
-  | L-BFGS | 987.7 | 429.8 | 2.30x |
-  | R-BFGS | 1,787.0 | 1,363.2 | 1.31x |
-  | RTR | 844.6 | 243.3 | 3.47x |
-  | Euclidean | 806.0 | 287.9 | 2.80x |
+  | Natural gradient | 718.9 | 235.1 | 3.06x |
+  | Fisher scoring | 1,025.4 | 561.2 | 1.83x |
+  | BFGS | 1,249.9 | 722.9 | 1.73x |
+  | L-BFGS | 987.7 | 428.4 | 2.31x |
+  | R-BFGS | 1,787.0 | 1,311.3 | 1.36x |
+  | RTR | 844.6 | 268.5 | 3.15x |
+  | Euclidean | 806.0 | 295.2 | 2.73x |
 
   These are whole-step measurements on the same checked-in tier4 fixture, not an isolated tensor
   claim. The q=8 IFT contraction microbenchmark became slower in isolation because packed tuple
   canonicalization adds indexing cost; `validation/derivatives/README.md` reports that regression
   explicitly alongside the nearly unchanged full-subject time.
-- Re-running `validation/large_scale`'s benchmark after issue #94's fix also
-  surfaced a real (reproducible) Amdahl parallel-fraction dip at low thread
-  counts, tracked separately in issue #95 and `validation/parallel/README.md`.
+- **Issue #95** (fixed): low-thread profiles were dominated by subject-level higher-order
+  contraction/allocation frames, not Rayon pool construction or waiting. Inspection found that
+  the closure cloned complete subject event histories and constructed 56,401 record-attribution
+  placeholders only after parallel derivative evaluation. It now clones only subject identifiers
+  and constructs placeholders inside the indexed parallel subject map before deterministic ordered
+  aggregation. Fresh measured medians give 20.07 s at 1 thread and 1.95 s at 14 threads; the
+  least-squares Amdahl fit is $p=0.9615$.
 
 ### Exact fourth-order storage and allocation benchmark
 

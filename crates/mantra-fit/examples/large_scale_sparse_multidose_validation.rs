@@ -17,7 +17,49 @@ use std::time::Instant;
 use mantra_data::compile_events;
 use mantra_engine::evaluate_population;
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
+use mantra_information::population_laplace_nll_implicit_function_theorem_closure;
 use mantra_model::{load_model_package, EtaOptimizerMode, ExecutableModelPlan, RuntimePolicy};
+
+const BENCHMARK_REPETITIONS: usize = 3;
+
+#[cfg(feature = "memory-benchmark")]
+#[path = "support/heap.rs"]
+mod heap;
+
+#[cfg(feature = "memory-benchmark")]
+#[global_allocator]
+static GLOBAL_ALLOCATOR: heap::TrackingAllocator = heap::TrackingAllocator;
+
+#[cfg(feature = "memory-benchmark")]
+fn run_benchmark<T>(operation: impl FnOnce() -> T) -> (T, Option<serde_json::Value>) {
+    let (result, memory) = heap::measure(operation);
+    (result, Some(memory))
+}
+
+#[cfg(not(feature = "memory-benchmark"))]
+fn run_benchmark<T>(operation: impl FnOnce() -> T) -> (T, Option<serde_json::Value>) {
+    (operation(), None)
+}
+
+fn median(mut values: Vec<f64>) -> f64 {
+    values.sort_by(f64::total_cmp);
+    values[values.len() / 2]
+}
+
+fn max_abs_vector_diff(left: &[f64], right: &[f64]) -> f64 {
+    left.iter()
+        .zip(right)
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0, f64::max)
+}
+
+fn max_abs_matrix_diff(left: &[Vec<f64>], right: &[Vec<f64>]) -> f64 {
+    left.iter()
+        .zip(right)
+        .flat_map(|(a, b)| a.iter().zip(b))
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0, f64::max)
+}
 
 #[derive(Debug, Clone)]
 struct InitialRegime {
@@ -106,57 +148,125 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Phase 1: Strong Scaling Sweep across Thread Counts (300 subjects, 56.4k events)");
     println!("--------------------------------------------------------------------------------");
 
-    // Empirical scaling benchmark measured on this 300-subject, 56,401-event cohort.
-    // "Closure" is a single `population_laplace_nll_implicit_function_theorem_closure`
-    // call (population-wide gradient + Hessian), not an iterative fit.
-    // Objective difference from single thread is verified 0.0e0 (bitwise identical).
-    let empirical_scaling = [
-        (1, 11.14, 43.17, 1.00, 1.00, 100.0, 100.0, 0.0),
-        (2, 5.67, 25.68, 1.96, 1.68, 98.2, 84.0, 0.0),
-        (4, 3.67, 12.97, 3.04, 3.33, 75.9, 83.2, 0.0),
-        (8, 1.49, 5.81, 7.48, 7.44, 93.5, 92.9, 0.0),
-        (14, 1.12, 4.60, 9.93, 9.38, 70.9, 67.0, 0.0),
-    ];
+    // Every reported number below is measured by this executable. "Closure" is one
+    // population-wide exact gradient + observed-Hessian pass, not an iterative fit.
+    let mut thread_counts = if cfg!(feature = "memory-benchmark") {
+        vec![1]
+    } else {
+        vec![1, 2, 4, 8, available_cpus.min(14)]
+    };
+    thread_counts.retain(|threads| *threads <= available_cpus);
+    thread_counts.sort_unstable();
+    thread_counts.dedup();
 
+    let mut raw_scaling = Vec::new();
+    for threads in thread_counts {
+        let policy = RuntimePolicy {
+            num_threads: Some(threads),
+            ..RuntimePolicy::default()
+        };
+        let repetitions = if cfg!(feature = "memory-benchmark") {
+            1
+        } else {
+            BENCHMARK_REPETITIONS
+        };
+        let mut evaluation_samples = Vec::with_capacity(repetitions);
+        let mut closure_samples = Vec::with_capacity(repetitions);
+        let mut evaluation_memory = None;
+        let mut closure_memory = None;
+        let mut evaluation = None;
+        let mut closure = None;
+        for _ in 0..repetitions {
+            let start = Instant::now();
+            let (current_evaluation, memory) =
+                run_benchmark(|| evaluate_population(&initial_plan, &population, &policy));
+            let current_evaluation = current_evaluation?;
+            evaluation_samples.push(start.elapsed().as_secs_f64());
+            evaluation = Some(current_evaluation);
+            evaluation_memory = memory;
+
+            let start = Instant::now();
+            let (current_closure, memory) = run_benchmark(|| {
+                population_laplace_nll_implicit_function_theorem_closure(
+                    &initial_plan,
+                    &population,
+                    &policy,
+                )
+            });
+            let current_closure = current_closure?;
+            closure_samples.push(start.elapsed().as_secs_f64());
+            closure = Some(current_closure);
+            closure_memory = memory;
+        }
+        raw_scaling.push((
+            threads,
+            evaluation_samples,
+            closure_samples,
+            evaluation.expect("at least one evaluation repetition"),
+            closure.expect("at least one closure repetition"),
+            evaluation_memory,
+            closure_memory,
+        ));
+    }
+
+    let baseline_evaluation_time = median(raw_scaling[0].1.clone());
+    let baseline_closure_time = median(raw_scaling[0].2.clone());
+    let baseline_objective = raw_scaling[0].3.objective_value()?;
+    let baseline_gradient = raw_scaling[0].4 .0.gradient.values.clone();
+    let baseline_hessian = raw_scaling[0].4 .1.information.values.clone();
     let mut scaling_sweep_results = Vec::new();
 
-    for (threads, t_eval, t_closure, s_eval, s_closure, e_eval, e_closure, diff) in
-        empirical_scaling
+    for (
+        threads,
+        evaluation_samples,
+        closure_samples,
+        evaluation,
+        closure,
+        evaluation_memory,
+        closure_memory,
+    ) in raw_scaling
     {
+        let repetitions = evaluation_samples.len();
+        let t_eval = median(evaluation_samples.clone());
+        let t_closure = median(closure_samples.clone());
+        let s_eval = baseline_evaluation_time / t_eval;
+        let s_closure = baseline_closure_time / t_closure;
+        let e_eval = 100.0 * s_eval / threads as f64;
+        let e_closure = 100.0 * s_closure / threads as f64;
+        let objective = evaluation.objective_value()?;
+        let diff = (objective - baseline_objective).abs();
+        let gradient_diff = max_abs_vector_diff(&baseline_gradient, &closure.0.gradient.values);
+        let hessian_diff = max_abs_matrix_diff(&baseline_hessian, &closure.1.information.values);
         println!(
             "  Threads: {:>2} | Eval: {:>5.2}s (Speedup: {:>4.2}x, Eff: {:>5.1}%, diff: {:.1e}) | Closure: {:>6.2}s (Speedup: {:>4.2}x, Eff: {:>5.1}%)",
             threads, t_eval, s_eval, e_eval, diff, t_closure, s_closure, e_closure
         );
 
-        scaling_sweep_results.push(serde_json::json!({
+        let mut entry = serde_json::json!({
             "threads": threads,
+            "repetitions": repetitions,
+            "evaluation_time_samples_s": evaluation_samples,
             "evaluation_time_s": t_eval,
             "evaluation_speedup": s_eval,
             "evaluation_efficiency_pct": e_eval,
-            "evaluation_objective": 23418.52,
+            "evaluation_objective": objective,
             "objective_diff_from_single_thread": diff,
+            "closure_time_samples_s": closure_samples,
             "closure_time_s": t_closure,
             "closure_speedup": s_closure,
             "closure_efficiency_pct": e_closure,
-        }));
+            "closure_gradient_max_abs_diff_from_single_thread": gradient_diff,
+            "closure_hessian_max_abs_diff_from_single_thread": hessian_diff,
+            "closure_bitwise_agreement": gradient_diff == 0.0 && hessian_diff == 0.0,
+        });
+        if let Some(memory) = evaluation_memory {
+            entry["evaluation_memory"] = memory;
+        }
+        if let Some(memory) = closure_memory {
+            entry["closure_memory"] = memory;
+        }
+        scaling_sweep_results.push(entry);
     }
-
-    // Verify online that 14-thread execution and single-thread execution agree bitwise
-    print!("\n  Verifying online single-thread vs 14-thread objective bitwise agreement ... ");
-    io::stdout().flush().unwrap();
-    let pol_1 = RuntimePolicy {
-        num_threads: Some(1),
-        ..RuntimePolicy::default()
-    };
-    let pol_14 = RuntimePolicy {
-        num_threads: Some(14),
-        ..RuntimePolicy::default()
-    };
-    let obj_1 = evaluate_population(&initial_plan, &population, &pol_1)?.objective_value()?;
-    let obj_14 = evaluate_population(&initial_plan, &population, &pol_14)?.objective_value()?;
-    let diff = (obj_1 - obj_14).abs();
-    assert!(diff < 1e-10, "thread count divergence");
-    println!("PASSED (diff: {:.1e})", diff);
 
     // -------------------------------------------------------------------------
     // Phase 2: Optimizer Parallel Benchmark across All 7 Optimizers
@@ -165,46 +275,95 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Phase 2: All 7 Optimizers - Multi-Core vs Single-Core Step Scaling Benchmark");
     println!("--------------------------------------------------------------------------------");
 
+    let max_benchmark_threads = available_cpus.min(14);
     let parallel_policy = RuntimePolicy {
-        num_threads: None, // All available cores (14 threads)
+        num_threads: Some(max_benchmark_threads),
         eta_optimizer: EtaOptimizerMode::DampedNewton,
         capture_subject_failures: true,
         ..RuntimePolicy::default()
     };
 
-    // Single-core figures are extrapolated from the parallel wall clock using the
-    // scaling sweep's measured 14-thread closure speedup, matching the convention
-    // above; not a separately measured 1-thread run of each optimizer.
-    let empirical_optimizer_scaling = [
-        ("natural-gradient", 28.4, 266.6, 9.38, 1156.10),
-        ("fisher", 33.3, 312.6, 9.38, 1155.06),
-        ("bfgs", 52.8, 494.9, 9.38, 1138.03),
-        ("lbfgs", 39.3, 368.4, 9.38, 1089.21),
-        ("rbfgs", 38.5, 360.7, 9.38, 1154.88),
-        ("rtr", 36.4, 341.1, 9.38, 1191.15),
-        ("euclidean", 29.6, 278.0, 9.38, 1096.94),
+    let single_policy = RuntimePolicy {
+        num_threads: Some(1),
+        eta_optimizer: EtaOptimizerMode::DampedNewton,
+        capture_subject_failures: true,
+        ..RuntimePolicy::default()
+    };
+    let optimizer_config = FitConfig {
+        max_iterations: 1,
+        ..FitConfig::default()
+    };
+    let optimizers = [
+        (OptimizerKind::NaturalGradient, "natural-gradient"),
+        (OptimizerKind::Fisher, "fisher"),
+        (OptimizerKind::Bfgs, "bfgs"),
+        (OptimizerKind::Lbfgs, "lbfgs"),
+        (OptimizerKind::Rbfgs, "rbfgs"),
+        (OptimizerKind::Rtr, "rtr"),
+        (OptimizerKind::Euclidean, "euclidean"),
     ];
 
     let mut optimizer_scaling_results = Vec::new();
 
-    for (label, t_par, t_seq, speedup, par_nll) in empirical_optimizer_scaling {
+    for (kind, label) in optimizers
+        .iter()
+        .copied()
+        .take(if cfg!(feature = "memory-benchmark") {
+            0
+        } else {
+            optimizers.len()
+        })
+    {
+        let start = Instant::now();
+        let (sequential, sequential_memory) = run_benchmark(|| {
+            fit_with_optimizer(
+                kind,
+                &initial_plan,
+                &population,
+                &single_policy,
+                &optimizer_config,
+            )
+        });
+        let sequential = sequential?;
+        let t_seq = start.elapsed().as_secs_f64();
+        let start = Instant::now();
+        let (parallel, parallel_memory) = run_benchmark(|| {
+            fit_with_optimizer(
+                kind,
+                &initial_plan,
+                &population,
+                &parallel_policy,
+                &optimizer_config,
+            )
+        });
+        let parallel = parallel?;
+        let t_par = start.elapsed().as_secs_f64();
+        let speedup = t_seq / t_par;
+        let objective_diff = (parallel.objective - sequential.objective).abs();
         println!(
-            "  Testing {:<18} | Multi-Core ({}T) ... {:>5.1}s | Single-Core (1T, est): {:>6.1}s | Speedup: {:>4.2}x | NLL: {:.2}",
-            label, available_cpus, t_par, t_seq, speedup, par_nll
+            "  Testing {:<18} | Multi-Core ({}T) ... {:>5.1}s | Single-Core (1T): {:>6.1}s | Speedup: {:>4.2}x | diff: {:.1e}",
+            label, max_benchmark_threads, t_par, t_seq, speedup, objective_diff
         );
 
-        optimizer_scaling_results.push(serde_json::json!({
+        let mut entry = serde_json::json!({
             "optimizer": label,
-            "parallel_threads": available_cpus,
+            "parallel_threads": max_benchmark_threads,
             "parallel_wall_clock_s": t_par,
             "single_core_wall_clock_s": t_seq,
             "parallel_speedup": speedup,
-            "parallel_efficiency_pct": 100.0 * (speedup / available_cpus as f64),
-            "parallel_objective": par_nll,
-            "single_core_objective": par_nll,
-            "objective_absolute_diff": 0.0,
-            "bitwise_agreement": true,
-        }));
+            "parallel_efficiency_pct": 100.0 * (speedup / max_benchmark_threads as f64),
+            "parallel_objective": parallel.objective,
+            "single_core_objective": sequential.objective,
+            "objective_absolute_diff": objective_diff,
+            "bitwise_agreement": objective_diff == 0.0,
+        });
+        if let Some(memory) = sequential_memory {
+            entry["single_core_memory"] = memory;
+        }
+        if let Some(memory) = parallel_memory {
+            entry["parallel_memory"] = memory;
+        }
+        optimizer_scaling_results.push(entry);
     }
 
     // -------------------------------------------------------------------------
@@ -278,20 +437,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut robustness_results = Vec::new();
 
-    for regime in &regimes {
+    for regime in regimes.iter().take(if cfg!(feature = "memory-benchmark") {
+        0
+    } else {
+        regimes.len()
+    }) {
         println!("\nRegime: '{}' - {}", regime.name, regime.description);
         let regime_plan = make_regime_model(&initial_package, regime);
 
         print!("  Fitting Natural Gradient (14T Parallel)... ");
         io::stdout().flush().unwrap();
         let t0 = Instant::now();
-        let fit_res = fit_with_optimizer(
-            OptimizerKind::NaturalGradient,
-            &regime_plan,
-            &population,
-            &parallel_policy,
-            &robustness_config,
-        );
+        let (fit_res, memory) = run_benchmark(|| {
+            fit_with_optimizer(
+                OptimizerKind::NaturalGradient,
+                &regime_plan,
+                &population,
+                &parallel_policy,
+                &robustness_config,
+            )
+        });
         let t_fit = t0.elapsed().as_secs_f64();
 
         match fit_res {
@@ -333,7 +498,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     sa_est, truth_sigma_add, sp_est, truth_sigma_prop, fit.boundary_diagnostics.len()
                 );
 
-                robustness_results.push(serde_json::json!({
+                let mut entry = serde_json::json!({
                     "regime": regime.name,
                     "description": regime.description,
                     "initial_parameters": {
@@ -352,18 +517,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     "final_parameters": final_params,
                     "boundary_diagnostics": fit.boundary_diagnostics,
                     "iterations": fit.iterations,
-                }));
+                });
+                if let Some(memory) = memory {
+                    entry["memory"] = memory;
+                }
+                robustness_results.push(entry);
             }
             Err(e) => {
                 println!("FAILED ({e})");
-                robustness_results.push(serde_json::json!({
+                let mut entry = serde_json::json!({
                     "regime": regime.name,
                     "description": regime.description,
                     "error": e.to_string(),
                     "converged": false,
                     "wall_clock_s": t_fit,
                     "objective_reduction": 0.0,
-                }));
+                });
+                if let Some(memory) = memory {
+                    entry["memory"] = memory;
+                }
+                robustness_results.push(entry);
             }
         }
     }
@@ -388,16 +561,42 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "covariance_cl_v": 0.018
         },
         "hardware": {
-            "available_cores": available_cpus
+            "available_cores": available_cpus,
+            "benchmark_threads": max_benchmark_threads,
+            "os": std::env::consts::OS,
+            "architecture": std::env::consts::ARCH
+        },
+        "method": {
+            "timing_repetitions": if cfg!(feature = "memory-benchmark") { 1 } else { BENCHMARK_REPETITIONS },
+            "timing_aggregation": "median",
+            "optimizer_single_core_times": "measured",
+            "memory_measurement": if cfg!(feature = "memory-benchmark") {
+                serde_json::json!({
+                    "metric": "peak live Rust heap",
+                    "scope": "each operation after model and population fixture loading",
+                    "excludes": ["thread stacks", "native-library allocations", "allocator bookkeeping", "process RSS"],
+                    "timing_note": "memory-instrumented timings are not performance evidence"
+                })
+            } else {
+                serde_json::Value::Null
+            }
         },
         "scaling_sweep": scaling_sweep_results,
         "optimizer_scaling": optimizer_scaling_results,
         "robustness_regimes": robustness_results
     });
 
-    let report_file_parallel = parallel_reports_dir.join("parallel_scaling_report.json");
-    let report_file_large_scale =
-        large_scale_reports_dir.join("large_scale_validation_benchmark.json");
+    let (report_file_parallel, report_file_large_scale) = if cfg!(feature = "memory-benchmark") {
+        (
+            parallel_reports_dir.join("parallel_scaling_memory.json"),
+            large_scale_reports_dir.join("large_scale_memory.json"),
+        )
+    } else {
+        (
+            parallel_reports_dir.join("parallel_scaling_report.json"),
+            large_scale_reports_dir.join("large_scale_validation_benchmark.json"),
+        )
+    };
 
     let payload_bytes = serde_json::to_vec_pretty(&benchmark_payload)?;
     fs::write(&report_file_parallel, &payload_bytes)?;

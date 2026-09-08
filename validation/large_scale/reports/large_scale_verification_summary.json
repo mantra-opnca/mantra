@@ -1,7 +1,7 @@
 {
   "status": "PASSED",
-  "total_checks": 10,
-  "passed_checks": 10,
+  "total_checks": 12,
+  "passed_checks": 12,
   "failed_checks": 0,
   "total_subjects": 300,
   "total_records": 56401,
@@ -14,6 +14,16 @@
     "extreme_omega"
   ],
   "checks": [
+    {
+      "test": "evaluation_peak_rust_heap_recorded",
+      "peak_incremental_bytes": 600360,
+      "passed": true
+    },
+    {
+      "test": "closure_peak_rust_heap_recorded",
+      "peak_incremental_bytes": 94264227,
+      "passed": true
+    },
     {
       "test": "cohort_scale_300_subjects",
       "value": 300,

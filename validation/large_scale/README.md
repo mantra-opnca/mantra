@@ -78,10 +78,18 @@ Regime: 'extreme_omega'
   Recovered: CL=1.003 (truth 1.00), V=10.08 (truth 10.0), Ka=0.813 (truth 0.80)
 ```
 
-The rerun after issue #96 measured 14-thread wall clocks of 15.51 s (`near_truth`),
-6.43 s (`overestimated_10x`), 24.88 s (`underestimated_0_1x`), 23.91 s
-(`anisotropic_misleading`), and 21.78 s (`extreme_omega`). These machine-specific timings are
+The issue #95 rerun measured 14-thread wall clocks of 15.3 s (`near_truth`),
+7.3 s (`overestimated_10x`), 24.1 s (`underestimated_0_1x`), 23.7 s
+(`anisotropic_misleading`), and 21.6 s (`extreme_omega`). These machine-specific timings are
 recorded in `reports/large_scale_validation_benchmark.json` and are not portable guarantees.
+
+### Memory Characterization
+
+A separate allocator-instrumented single-thread pass measured incremental peak live Rust heap of
+**0.57 MiB** for population evaluation and **89.90 MiB** for the exact full
+`LaplaceContinuous` gradient/observed-Hessian closure. Its timings are discarded because allocation
+accounting adds overhead. The metric excludes thread stacks, native-library allocations, allocator
+bookkeeping, and process RSS; raw baseline, peak, and incremental byte counts are in the report.
 
 ### Accounting for Subject Failures and Denominator Integrity
 
