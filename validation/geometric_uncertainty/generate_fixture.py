@@ -16,8 +16,8 @@ SUBJECTS = 48
 TIMES = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 23.5, 25.0, 30.0, 48.0, 72.0]
 TRUTH = {"CL": 1.8, "V": 16.0, "Ka": 1.0, "SIGMA_ADD": 0.04, "SIGMA_PROP": 0.08}
 INITIAL = {"CL": 1.85, "V": 16.2, "Ka": 1.02, "SIGMA_ADD": 0.042, "SIGMA_PROP": 0.082}
-OMEGA_TRUTH = [[0.04]]
-OMEGA_INITIAL = [[0.04]]
+OMEGA_TRUTH = [[0.09, 0.018], [0.018, 0.04]]
+OMEGA_INITIAL = [[0.09, 0.01], [0.01, 0.04]]
 
 
 def package(identifier, values, omega, mixed=False):
@@ -34,6 +34,13 @@ def package(identifier, values, omega, mixed=False):
             {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}},
         ]}
     )
+    v_expression = {
+        "op": "multiply",
+        "args": [
+            {"op": "fixed", "id": "V"},
+            {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_V"}},
+        ],
+    }
     return {
         "schema_version": "mantra.model-package/v1alpha3",
         "scientific_model": {
@@ -45,10 +52,10 @@ def package(identifier, values, omega, mixed=False):
                 {"id": "SIGMA_ADD", "value": values["SIGMA_ADD"], "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"},
                 {"id": "SIGMA_PROP", "value": values["SIGMA_PROP"], "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"},
             ],
-            "random_effects": [{"id": "IIV", "effects": ["ETA_CL"], "covariance": omega}],
+            "random_effects": [{"id": "IIV", "effects": ["ETA_CL", "ETA_V"], "covariance": omega}],
             "individual_parameters": [
                 {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": cl_expression},
-                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": v_expression},
                 {"id": "Ka_i", "unit": {"symbol": "1/h"}, "expression": {"op": "fixed", "id": "Ka"}},
             ],
             "components": [{"kind": "one_compartment_linear", "id": "PK", "administration": "extravascular_first_order", "clearance": "CL_i", "volume": "V_i", "absorption_rate": "Ka_i"}],

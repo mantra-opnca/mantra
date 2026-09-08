@@ -8,7 +8,7 @@ use std::path::Path;
 use mantra_data::compile_events;
 use mantra_fit::geometric_uncertainty::{
     affine_draw, apply_box_cox, box_cox_log_abs_jacobian, connection_corrected_draw,
-    deterministic_resample_indices, deterministic_resample_without_replacement, invert_box_cox,
+    deterministic_resample_without_replacement, fit_box_cox_transforms, invert_box_cox,
     normalize_log_weights, standard_normal_draws, summarize_parameter_draws, BoxCoxTransform,
     ExperimentalMetricKind, ParameterPoint, PopulationMetricField,
 };
@@ -43,17 +43,30 @@ fn regularized_metric(
     Err("metric could not be stabilized by the declared diagonal ridge sequence".into())
 }
 
-fn weighted_second_moment(values: &[Vec<f64>], weights: &[f64], center: &[f64]) -> Vec<Vec<f64>> {
-    let dimension = center.len();
-    let mut covariance = vec![vec![0.0; dimension]; dimension];
-    for (row, &weight) in values.iter().zip(weights) {
-        for i in 0..dimension {
-            for j in 0..dimension {
-                covariance[i][j] += weight * (row[i] - center[i]) * (row[j] - center[j]);
+/// Plain (unweighted) sample covariance of the resampled vectors. PsN computes
+/// `empirical_statistics` on the `resampled_params_arr` (the actual resampled set), which gives
+/// an unweighted sample covariance — not a weighted second moment over all candidates.
+fn sample_covariance(values: &[Vec<f64>]) -> Vec<Vec<f64>> {
+    let n = values.len();
+    let d = if n > 0 { values[0].len() } else { 0 };
+    let center: Vec<f64> = (0..d)
+        .map(|j| values.iter().map(|v| v[j]).sum::<f64>() / n as f64)
+        .collect();
+    let mut cov = vec![vec![0.0; d]; d];
+    for v in values {
+        for i in 0..d {
+            for j in 0..d {
+                cov[i][j] += (v[i] - center[i]) * (v[j] - center[j]);
             }
         }
     }
-    covariance
+    let denom = (n - 1).max(1) as f64;
+    for row in &mut cov {
+        for val in row.iter_mut() {
+            *val /= denom;
+        }
+    }
+    cov
 }
 
 fn cap_correlations(covariance: &mut [Vec<f64>], cap: f64) {
@@ -327,8 +340,12 @@ fn run_sir_arm(
         let (natural_weights, natural_ess) = normalize_log_weights(&natural_logs)?;
         let (declared_weights, declared_ess) = normalize_log_weights(&declared_logs)?;
         let resample_seed = fixture_seed + 500_000 + iteration_index as u64;
-        let conventional_indices =
-            deterministic_resample_indices(&conventional_weights, resample_count, resample_seed)?;
+        // PsN cap_resampling=1: without-replacement resampling for all three measure arms.
+        let conventional_indices = deterministic_resample_without_replacement(
+            &conventional_weights,
+            resample_count,
+            resample_seed,
+        )?;
         let natural_indices = deterministic_resample_without_replacement(
             &natural_weights,
             resample_count,
@@ -351,27 +368,22 @@ fn run_sir_arm(
             .iter()
             .map(|&index| candidates[index].point.clone())
             .collect();
-        let candidate_natural_values: Vec<Vec<f64>> = candidates
+
+        // Covariance adaptation: PsN calls empirical_statistics on the resampled_params_arr
+        // (the actual resampled set, unweighted). Fit Box-Cox transforms from the resampled
+        // natural values, compute sample covariance in Box-Cox space, then build the proposal
+        // as MVN(boxcox(MLE), Σ_boxcox) with back-transformation to natural scale.
+        let resampled_natural_values: Vec<Vec<f64>> = conventional_indices
             .iter()
-            .map(|candidate| candidate.point.natural_values.clone())
+            .map(|&index| candidates[index].point.natural_values.clone())
             .collect();
-        let transforms = vec![
-            BoxCoxTransform {
-                lambda: None,
-                shift: 0.0,
-            };
-            dimension
-        ];
-        let transformed_samples = candidate_natural_values
-            .iter()
-            .map(|sample| apply_box_cox(sample, &transforms))
-            .collect::<Result<Vec<_>, _>>()?;
+        let transforms = fit_box_cox_transforms(&resampled_natural_values, &fitted.natural_values)?;
         let transformed_center = apply_box_cox(&fitted.natural_values, &transforms)?;
-        let covariance = stabilized_covariance(weighted_second_moment(
-            &transformed_samples,
-            &conventional_weights,
-            &transformed_center,
-        ))?;
+        let resampled_boxcox: Vec<Vec<f64>> = resampled_natural_values
+            .iter()
+            .map(|v| apply_box_cox(v, &transforms))
+            .collect::<mantra_types::Result<Vec<_>>>()?;
+        let covariance = stabilized_covariance(sample_covariance(&resampled_boxcox))?;
         proposal = Some(AdaptedProposal {
             transformed_center,
             transforms: transforms.clone(),
@@ -419,7 +431,9 @@ fn run_sir_arm(
             "box_cox_for_next_iteration": transforms,
             "adapted_covariance_for_next_iteration": covariance,
             "candidate_d_ofv": candidates.iter().map(|candidate| 2.0 * candidate.delta_nll).collect::<Vec<_>>(),
-            "candidate_natural_values_for_covariance_oracle": (arm == "current_block_covariance" && iteration_index < 2).then(|| candidates.iter().map(|candidate| candidate.point.natural_values.clone()).collect::<Vec<_>>()),
+            // Resampled natural values (from the conventional without-replacement resample set)
+            // provided so the independent oracle can verify the Box-Cox-space sample covariance.
+            "resampled_natural_values_for_covariance_oracle": (arm == "current_block_covariance" && iteration_index < 2).then(|| resampled_natural_values.clone()),
             "natural_log_weights": natural_logs,
             "declared_log_weights": declared_logs,
             "conventional_log_weights": conventional_logs,
@@ -430,11 +444,11 @@ fn run_sir_arm(
     Ok(json!({
         "arm": arm,
         "initial_proposal": "multivariate normal on the natural fitted parameter vector, using the delta-transformed coordinate covariance and rejection of invalid bounded/SPD candidates",
-        "adaptation_measure": "weighted second moment of all successful importance candidates about the fixed fitted mode on the natural fitted parameter vector; Box-Cox disabled for the qualified baseline",
+        "adaptation_measure": "PsN-matched: Box-Cox transforms fitted from the resampled set (without-replacement resample); sample covariance computed in Box-Cox space from the resampled vectors",
         "sensitivity_measures": ["natural fitted theta/residual/Omega-lower-triangle Lebesgue measure", "declared fitted-coordinate Lebesgue measure with coordinate Jacobian"],
         "recenter": false,
         "correlation_cap": 0.8,
-        "resampling": "standard multinomial sampling-importance-resampling with replacement; PsN's cap-resampling=1 variant is not used as the reference",
+        "resampling": "without-replacement sampling-importance-resampling (PsN cap_resampling=1 default); Box-Cox adaptation from resampled vectors",
         "iterations": iterations,
     }))
 }

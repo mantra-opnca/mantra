@@ -53,10 +53,16 @@
       {
         "id": "IIV",
         "effects": [
-          "ETA_CL"
+          "ETA_CL",
+          "ETA_V"
         ],
         "covariance": [
           [
+            0.09,
+            0.01
+          ],
+          [
+            0.01,
             0.04
           ]
         ]
@@ -91,8 +97,20 @@
           "symbol": "L"
         },
         "expression": {
-          "op": "fixed",
-          "id": "V"
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "V"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_V"
+              }
+            }
+          ]
         }
       },
       {

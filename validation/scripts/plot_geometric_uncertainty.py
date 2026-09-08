@@ -58,17 +58,26 @@ ax = axes[1, 0]
 width = 0.32
 x_positions = np.arange(3)
 for fixture_index, fixture in enumerate(REPORT["fixtures"]):
-    values = [
-        100.0
-        * arm["iterations"][-1]["conventional_sir_measure"]["effective_sample_size"]
-        / arm["iterations"][-1]["candidate_attempts"]
-        for arm in fixture["sir_arms"]
-    ]
+    oracle_fixture = ORACLE["fixtures"][fixture_index]
+    # Primary diagnostic: empirical chi-square df ratio k-hat/D for each arm (iteration 2)
+    dimension = fixture["dimension"]
+    values = []
+    for arm in fixture["sir_arms"]:
+        final_it = arm["iterations"][-1]
+        d_ofv = np.asarray(final_it["conventional_sir_measure"]["resampled_d_ofv"], dtype=float)
+        values.append(float(np.mean(d_ofv)) / dimension)
     offset = (-0.5 if fixture_index == 0 else 0.5) * width
-    bars = ax.bar(x_positions + offset, values, width=width, color=["#f59e0b", "#38bdf8", "#22c55e"], alpha=0.65 if fixture_index == 0 else 1.0, hatch="//" if fixture_index == 0 else None, label="Positive" if fixture_index == 0 else "Mixed")
-    ax.bar_label(bars, fmt="%.1f%%", fontsize=7, padding=2)
+    bars = ax.bar(x_positions + offset, values, width=width,
+                  color=["#f59e0b", "#38bdf8", "#22c55e"],
+                  alpha=0.65 if fixture_index == 0 else 1.0,
+                  hatch="//" if fixture_index == 0 else None,
+                  label="Positive" if fixture_index == 0 else "Mixed")
+    ax.bar_label(bars, fmt="%.2f", fontsize=7, padding=2)
+ax.axhline(1.0, color="#f8fafc", linewidth=1.2, linestyle="--", label="χ²(D) expectation")
 ax.set_xticks(x_positions, ["Block", "Observed\ngeometry", "Expected\ngeometry"])
-ax.set(title="Matched SIR initializer efficiency · iteration 2", ylabel="ESS / requested candidates (%)", ylim=(0, 80))
+ax.set(title=r"SIR empirical df ratio  $\hat{k}/D$  (iter 2, primary diagnostic)",
+       ylabel=r"$\hat{k}/D = \overline{d\mathrm{OFV}_\mathrm{resample}} \;/\; D$",
+       ylim=(0, 1.15))
 ax.legend(frameon=False)
 
 ax = axes[1, 1]

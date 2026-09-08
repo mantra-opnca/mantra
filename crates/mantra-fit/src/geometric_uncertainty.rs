@@ -700,10 +700,10 @@ pub fn fit_box_cox_transforms(
             .fold(f64::INFINITY, f64::min);
         let shift = (1e-5 - minimum).max(0.0);
         let mut best: Option<(f64, f64)> = None;
-        // A deterministic fine grid replaces PsN's DIRECT search while retaining its [-3, 3]
-        // shape range and per-parameter normal-QQ objective.
-        for grid_index in 0..=240 {
-            let lambda = -3.0 + grid_index as f64 * 0.025;
+        // Match PsN's DIRECT search: resolution 0.2 over [-3, 3] → 31 grid points.
+        // (resolutionlambda=0.2, absmaxlambda=3 in PsN's empirical_statistics)
+        for grid_index in 0..=30 {
+            let lambda = -3.0 + grid_index as f64 * 0.2;
             let transform = BoxCoxTransform {
                 lambda: Some(lambda),
                 shift,
