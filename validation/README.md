@@ -22,6 +22,7 @@ scientific invariants.
 | [`geometry/`](geometry/) | Declared information spectra/rank, record contributions, weak-direction probes, chart pullbacks, SPD retractions | Every commit |
 | [`error-handling/`](error-handling/) | Opt-in per-subject failure capture, adversarial subject rejection, partial population recovery, and total-failure reporting | Every commit |
 | [`parameter_domains/`](parameter_domains/) | Bounded parameter domains, smooth bijective charts, edge-case derivative recovery, and bound enforcement | Every commit |
+| [`geometric_uncertainty/`](geometric_uncertainty/) | Geometry-first single-pass dOFV/uncertainty metrics and matched SIR initialization, including validated full-observed ESS gains | Every commit |
 | [`identifiability/`](identifiability/) | Unidentifiable random effect screening ($F_i(0)$), conditional prior projection ($\Omega_{UA}\Omega_{AA}^{-1}$), Schur complement invariance, and strict/ignore policies | Every commit |
 | [`optimizers/`](optimizers/) | Multi-optimizer ablation (Natural Gradient, Fisher scoring, Euclidean steepest descent, BFGS, L-BFGS) convergence benchmarks and phase-space diagnostics | Every commit |
 | [`optimizer_scaling/`](optimizer_scaling/) | Parameter dimension scaling ($D=5, 8, 11, 13$) across 7 population optimizers, asymptotic $O(D^k)$ step complexity, and high-dimensional NLME convergence | Every commit |

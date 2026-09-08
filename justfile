@@ -79,6 +79,12 @@ validation:
     python3 validation/scripts/plot_adjoint_laplace.py .
     cargo run -q --release -p mantra-cli -- fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 100 --output validation/basic/reports/simple_population_fit.json
     python3 validation/scripts/plot_simple_diagnostics.py .
+    python3 validation/geometric_uncertainty/generate_fixture.py .
+    cargo run -q --release -p mantra-cli -- fit validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --optimizer rtr --max-iterations 100 --output validation/geometric_uncertainty/reports/positive_fit.json
+    cargo run -q --release -p mantra-cli -- fit validation/geometric_uncertainty/fixtures/mixed_domain_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --optimizer rtr --max-iterations 100 --output validation/geometric_uncertainty/reports/mixed_domain_fit.json
+    cargo run -q --release -p mantra-fit --example geometric_uncertainty_validation
+    python3 validation/scripts/verify_geometric_uncertainty_oracle.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_geometric_uncertainty.py .
     cargo run -q --release -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --replicates 10 --seed 20260901 --with-variability --output validation/simulation/reports/oral_simulation_replicates.json
     cargo run -q --release -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --replicates 20 --seed 20260901 --with-variability --with-parameter-uncertainty --output validation/simulation/reports/oral_simulation_parameter_uncertainty.json
     python3 validation/scripts/plot_simulation_diagnostics.py .

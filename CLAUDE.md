@@ -11,8 +11,9 @@ likelihood evaluation, information analysis, fitting, and language bindings
 without being rebuilt per task, and without numerical policy or dataset
 bindings leaking into the model itself.
 
-The current milestone is a narrow, auditable one-compartment PK vertical slice
-— not broad compatibility with NONMEM, FOCEI, or other established modeling
+Roadmap G0 is complete at the baseline recorded in `AGENTS.md`; G1 population
+geometry and commutability is the active release tier. This is still not a claim
+of broad compatibility with NONMEM, FOCEI, or other established modeling
 languages. Do not describe MANTRA as NONMEM/FOCEI-compatible; the population
 objective is named `LaplaceContinuous` deliberately to avoid that claim.
 
@@ -33,32 +34,35 @@ never share the scientific algorithm being checked.
 
 The portable model boundary is `mantra.model-package/v1alpha3`, documented in
 [`docs/model-ir.md`](docs/model-ir.md) and [`docs/architecture.md`](docs/architecture.md).
-It's a typed JSON graph, not embedded source code or a DSL:
+It is a typed JSON graph, not embedded source code or a textual DSL:
 
-- Names fixed parameters, random effects and their covariance order,
-  individual-parameter expressions, structural components, endpoints, and
-  likelihoods.
-- The expression set is deliberately small: constants; fixed/random-effect/
-  individual references; arithmetic; `exp`; `log`. Duplicate identifiers,
-  unresolved references, expression cycles, invalid domains, and covariance
-  mismatches are compile errors, not warnings.
+- It names fixed parameters and their domains, random effects and covariance
+  order, individual-parameter expressions, structural components, endpoints,
+  and likelihoods. The expression registry includes arithmetic, elementary and
+  special functions, documented nonsmooth conventions, and component-local
+  state references for `generic_ode`; `docs/model-ir.md` is the exact inventory.
 - Compilation resolves the graph into an `ExecutableModelPlan`. Every
   production algorithm (simulation, `LaplaceContinuous`, information, fitting,
-  geometry, CLI, R bindings, PharmPy adapter) consumes the compiled plan —
-  never hard-coded CL/V/Ka-style fields, and never the raw graph directly.
-- The wire format uses arrays so future joint/multi-component models don't
-  need another container redesign, but today's compiler rejects multiple
-  components or endpoints as unsupported rather than silently running only
-  the first one.
-- `v1alpha1` (the original one-compartment-only representation) is a
-  supported **read-only migration input**. Loading it must produce the
-  equivalent current graph with zero dropped records and zero semantic changes,
-  and identical scientific hash/predictions/objective/information/geometry to
-  the checked-in current fixture. New output is always v1alpha3.
-- Lua/custom scripting, arbitrary ODEs, multi-component composition, and
-  user-defined likelihoods are explicitly unsupported today (see open issues
-  #19, #46, #15) — don't half-implement these; either build the full
-  capability + derivative contract or leave it as a rejected case.
+  geometry, CLI, R bindings, and adapters) consumes that plan — never
+  hard-coded CL/V/Ka-style fields or a source graph directly.
+- Executable component kinds include the analytical one-compartment and
+  mammillary kernels, Michaelis–Menten and zero-order elimination, transit
+  absorption, linear matrix-exponential systems, and general possibly nonlinear
+  `generic_ode` systems. All use the declared coordinate/sensitivity contract;
+  production and reference implementations remain algorithmically independent.
+- The executable subset remains exactly one structural component and one
+  endpoint. The compiler rejects unsupported composition rather than dropping
+  nodes or executing only the first. Multi-endpoint support is tracked in #46.
+- Continuous built-in likelihoods, censored contributions, convenience
+  discrete/TTE likelihoods, and typed custom likelihood expressions are
+  supported within their documented contracts. Arbitrary user callbacks are not.
+- `v1alpha1` and `v1alpha2` are supported **read-only migration inputs**.
+  Loading them must preserve semantics and source records; new output is always
+  v1alpha3.
+- Lua model-structure macros (#19), multi-component composition, and arbitrary
+  user-supplied code remain explicit unsupported cases. Do not add partial
+  shortcuts: implement the full capability and derivative contract or preserve
+  the rejection.
 
 ## Repo map
 
@@ -67,18 +71,16 @@ crates/
   mantra-types        shared primitive types, error types
   mantra-model        v1alpha3 grammar, compiler, ExecutableModelPlan, canonical hashing
   mantra-data          canonical event/data types built on mantra-types
-  mantra-engine        analytical PK kernels, conditional eta modes (damped Newton)
-  mantra-information    expected information, eigenspectrum/rank diagnostics
-  mantra-fit            natural-gradient fitting
-  mantra-manifolds       charts/retractions (log-positive, log-Cholesky SPD)
-  mantra-interop         wire contracts / rebinding
-  mantra-geometry         geometry reports (declared expectation, chart, contributions)
-  mantra-api               assembles the above into one library surface
-  mantra-cli                the `mantra` binary (inspect-model, simulate,
-                             evaluate-population, information, geometry, fit, schema)
-  mantra-reference          independent reference implementations used to check
-                             production algorithms — must NOT share algorithms
-                             with the production crates, only types
+  mantra-engine        analytical/matrix/ODE kernels, likelihood, modes, simulation, diagnostics
+  mantra-reference     independent scientific oracles; shares contracts, not algorithms
+  mantra-manifolds     parameter charts, retractions, transports, manifold primitives
+  mantra-information   declared dense/Monte Carlo/matrix-free information operators
+  mantra-geometry      spectra, rank, contribution, boundary and curvature reports
+  mantra-fit           Euclidean, Fisher, natural-gradient and Riemannian optimizers;
+                       uncertainty simulation
+  mantra-interop       rebinding plus atomic, hash-verified run bundles
+  mantra-api           assembles the supported library surface
+  mantra-cli           the `mantra` binary and generated schema surface
 adapters/pharmpy/    bounded, certificate-producing PharmPy transport adapter (Python)
 bindings/r/          git submodule (private repo mantra-r) — native extendr R package
 publication/         git submodule (private repo mantra-pub) — manuscript scaffold
@@ -88,10 +90,11 @@ validation/          checked-in machine-readable validation evidence, layered by
                       scientific invariant (see Testing philosophy below)
 ```
 
-Dependency direction is strict and one-way:
-`mantra-types` → `mantra-model` → `mantra-data`/`mantra-engine` →
-`mantra-information`/`mantra-fit`/`mantra-manifolds`/`mantra-interop` →
-`mantra-geometry` → `mantra-api` → `mantra-cli`.
+Dependency direction is acyclic. `mantra-types` is the primitive base;
+`mantra-model`, `mantra-data`, and the algorithmically independent
+`mantra-reference` establish the scientific contracts; engine/manifold/
+information/fit/geometry/interop crates build on those layers; `mantra-api`
+assembles the public library and `mantra-cli` is the executable edge.
 
 ## Dev workflow
 
@@ -109,8 +112,10 @@ Try the CLI directly:
 cargo run -p mantra-cli -- inspect-model fixtures/one_compartment_oral.model.json
 cargo run -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
 cargo run -p mantra-cli -- evaluate-population fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
+cargo run -p mantra-cli -- diagnostics fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
 cargo run -p mantra-cli -- information fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
 cargo run -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
+cargo run -p mantra-cli -- fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json
 ```
 
 Before considering any change to `mantra-model`, `mantra-engine`,
@@ -129,13 +134,18 @@ This is a large, multi-year project tracked against the G0–G3/X roadmap tiers
 in `AGENTS.md`/`docs/fim_riemannian_nlme_engine_scientific_development_spec.md`
 §6. Keeping GitHub issues and the "MANTRA Development" project
 (`gh project view 4 --owner jprybylski`) organized is part of the work, not a
-side task:
+side task. G0 is complete at the baseline recorded in `AGENTS.md`; G1 is the
+active tier:
 
 - Every issue carries exactly one generation label (`gen:G0`, `gen:G1`,
   `gen:G2`, `gen:G3`, `gen:X`, or `roadmap:unscheduled`) and one type label
   (`type:capability`, `type:validation`, `type:infra`, `type:research`,
   `type:docs`). New issues get added to project #4 with matching Generation/
   Work Type field values — don't leave a filed issue off the project.
+- A defect that invalidates a delivered G0 scientific contract or its completion
+  evidence is `gen:G0`, and G0 must not be called complete while that issue is
+  open. Ordinary extensions and hardening belong to the earliest release tier
+  they block; do not use `gen:G0` merely because code originated in G0.
 - **Side-discovery protocol.** When a session turns up a tangential bug, open
   question, or scope gap worth tracking on its own — not just noted in a
   commit message — file it as a real GitHub issue in the moment rather than
@@ -155,9 +165,11 @@ From [`validation/README.md`](validation/README.md): validation is a shipped
 artifact, not an afterthought. Tests must fail under the plausible wrong
 implementation they target — a finite/no-panic assertion is not sufficient
 evidence for a scientific kernel. Validation evidence is layered by scientific
-invariant (model grammar/migration, analytical predictions, event semantics,
-likelihood, population/Laplace decomposition, geometry, interop/rebinding),
-lives under `validation/`, and is regenerated with `just validation`.
+invariant. It covers model grammar/migration, analytical/matrix/ODE execution,
+events, derivatives, likelihood and information, population/Laplace behavior,
+simulation, diagnostics, manifolds/optimizers, scaling/reproducibility, run
+bundles, and interop/commutability. It lives under `validation/` and is
+regenerated with `just validation`.
 
 - **Parallel & Large-Scale Optimizer Benchmarks:** Whenever optimizer efficiencies
   are found or additional optimizers/preconditioners are added to `mantra-fit`,
@@ -176,8 +188,9 @@ lives under `validation/`, and is regenerated with `just validation`.
   submodule path expecting them to propagate.
 - Commit messages are short, imperative-mood subjects with no body padding
   (e.g. `Introduce executable v1alpha2 model grammar`); follow that style.
-- Don't add unsupported-feature shortcuts (partial Lua execution, silently
-  dropping a second structural component, etc.) — an explicit rejection is
-  correct where the grammar doc says the feature is unsupported.
+- Don't add unsupported-feature shortcuts (partial Lua execution, arbitrary
+  callbacks without derivative contracts, silently dropping another structural
+  component or endpoint, etc.) — an explicit rejection is correct where the
+  grammar document says a feature is unsupported.
 - Rust toolchain is pinned via `rust-toolchain.toml` (1.98.0); workspace crate
   versions and shared dependencies are centralized in the root `Cargo.toml`.

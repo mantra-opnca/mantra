@@ -3,6 +3,8 @@
 //! iteration with a block-diagonal metric.
 
 mod bfgs;
+#[doc(hidden)]
+pub mod geometric_uncertainty;
 mod rbfgs;
 mod rtr;
 mod simulate_uncertainty;
