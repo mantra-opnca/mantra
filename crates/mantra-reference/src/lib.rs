@@ -3,6 +3,7 @@
 pub mod diagnostics;
 pub mod likelihood;
 pub mod manifolds;
+pub mod marginal_likelihood;
 pub mod nonlinear_ode;
 pub mod ode;
 pub mod optimizers;

@@ -113,6 +113,10 @@ validation:
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_verify_parallel_scaling.py
     python3 validation/scripts/verify_large_scale_fit.py .
     UV_CACHE_DIR=/tmp/mantra-uv-cache uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py
+    python3 validation/scripts/generate_calibration_ladder_events.py .
+    cargo run -q --release -p mantra-fit --example calibration_ladder -- --replicates 20 --tier6-replicates 5 --seed 20260910 --output validation/calibration_ladder/reports/calibration_ladder_smoke.json
+    python3 validation/scripts/verify_calibration_ladder.py . --mode smoke
+    python3 validation/scripts/plot_calibration_ladder.py . --mode smoke
 
 validation-large-scale:
     cargo run -q --release -p mantra-fit --example large_scale_sparse_multidose_validation
@@ -145,6 +149,17 @@ optimizer-scaling:
     python3 validation/scripts/merge_benchmark_memory.py .
     python3 validation/scripts/verify_optimizer_scaling.py .
     python3 validation/scripts/plot_optimizer_scaling.py .
+
+# Full Monte Carlo G1 calibration ladder study (issue #10): 500 replicates/tier for Tiers 0/1/2
+# (a ~1.9pp 95% CI half-width on coverage), 30 for Tier 6 (its generic_ode Michaelis-Menten
+# eta-mode search costs materially more per replicate — see validation/calibration_ladder/README.md).
+# Deliberately not part of `just validation` (same rationale as validation-large-scale/
+# optimizer-scaling): this is the on-demand full study, not the every-commit smoke slice.
+calibration-ladder:
+    python3 validation/scripts/generate_calibration_ladder_events.py .
+    cargo run -q --release -p mantra-fit --example calibration_ladder -- --replicates 500 --tier6-replicates 30 --seed 20260910 --output validation/calibration_ladder/reports/calibration_ladder_full.json
+    python3 validation/scripts/verify_calibration_ladder.py . --mode full
+    python3 validation/scripts/plot_calibration_ladder.py . --mode full
 
 # Regenerates validation/profiling/assets/*.svg and validation/profiling/reports/*.json
 # via pprof/flamegraph sampling (issue #90) of the large_scale closure-heavy

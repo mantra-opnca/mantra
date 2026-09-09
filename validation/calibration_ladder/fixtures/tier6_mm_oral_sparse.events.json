@@ -1,0 +1,274 @@
+{
+  "schema_version": "mantra.events/v1alpha4",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "mg/L"
+  },
+  "records": [
+    {
+      "subject": "tier6-subject-01",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier6-subject-01",
+      "time": 0.747,
+      "order": null,
+      "source_row": 1,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-01",
+      "time": 3.365,
+      "order": null,
+      "source_row": 2,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-01",
+      "time": 7.826,
+      "order": null,
+      "source_row": 3,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-02",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 4,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier6-subject-02",
+      "time": 0.903,
+      "order": null,
+      "source_row": 5,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-02",
+      "time": 2.217,
+      "order": null,
+      "source_row": 6,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-02",
+      "time": 6.513,
+      "order": null,
+      "source_row": 7,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-03",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 8,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier6-subject-03",
+      "time": 0.9,
+      "order": null,
+      "source_row": 9,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-03",
+      "time": 3.18,
+      "order": null,
+      "source_row": 10,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-03",
+      "time": 6.986,
+      "order": null,
+      "source_row": 11,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-04",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 12,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier6-subject-04",
+      "time": 0.702,
+      "order": null,
+      "source_row": 13,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-04",
+      "time": 3.47,
+      "order": null,
+      "source_row": 14,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-04",
+      "time": 6.838,
+      "order": null,
+      "source_row": 15,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-05",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 16,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier6-subject-05",
+      "time": 0.432,
+      "order": null,
+      "source_row": 17,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-05",
+      "time": 2.346,
+      "order": null,
+      "source_row": 18,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-05",
+      "time": 5.807,
+      "order": null,
+      "source_row": 19,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-06",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 20,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier6-subject-06",
+      "time": 0.729,
+      "order": null,
+      "source_row": 21,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-06",
+      "time": 3.596,
+      "order": null,
+      "source_row": 22,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-06",
+      "time": 6.911,
+      "order": null,
+      "source_row": 23,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-07",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 24,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier6-subject-07",
+      "time": 0.648,
+      "order": null,
+      "source_row": 25,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-07",
+      "time": 2.81,
+      "order": null,
+      "source_row": 26,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-07",
+      "time": 5.384,
+      "order": null,
+      "source_row": 27,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-08",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 28,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "tier6-subject-08",
+      "time": 0.613,
+      "order": null,
+      "source_row": 29,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-08",
+      "time": 3.611,
+      "order": null,
+      "source_row": 30,
+      "kind": "observation",
+      "value": 0.0
+    },
+    {
+      "subject": "tier6-subject-08",
+      "time": 5.547,
+      "order": null,
+      "source_row": 31,
+      "kind": "observation",
+      "value": 0.0
+    }
+  ]
+}

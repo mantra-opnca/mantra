@@ -1,0 +1,567 @@
+//! G1 simulation-estimation calibration ladder (issue #10): for each of spec §7.10's Tiers 0, 1,
+//! 2, and 6 (Tiers 3/4/5/7/8/9 are explicitly out of scope for this issue — see
+//! `validation/calibration_ladder/README.md`), draws `--replicates` independent, seeded,
+//! keyed-ChaCha8 Monte Carlo replicate datasets from a known truth model, refits each from a
+//! perturbed initial model via `fit_with_optimizer`, and records per-replicate recovery: bias,
+//! coverage, convergence, boundary diagnostics, and Laplace-vs-quadrature error. Aggregation and
+//! gating happen in `validation/scripts/verify_calibration_ladder.py`, not here — this binary
+//! only emits the per-replicate artifact contract (spec §7.11).
+//!
+//! Per AGENTS.md's invariant that estimator/simulation failures remain in denominators and
+//! reports: a replicate whose fit call errors, or whose simulated dataset is short a subject
+//! (e.g. a captured simulation failure), is still emitted as a record with `status != "success"`,
+//! never silently dropped from the output.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use mantra_data::{
+    compile_events, load_event_document, EventKind, SegmentedPopulation, SubjectEvents,
+};
+use mantra_engine::{
+    observation_nll, simulate_population_stochastic, simulate_subject, SimulationConfig,
+    SimulationReport,
+};
+use mantra_fit::{
+    estimate_parameter_uncertainty, fit_with_optimizer, FitConfig, FitResult, OptimizerKind,
+    ParameterUncertaintyRequest,
+};
+use mantra_model::{
+    load_model_package, ExecutableModelPlan, ModelPackage, ParameterRole, RuntimePolicy,
+};
+use mantra_reference::marginal_likelihood::{
+    reference_marginal_loglik_2d, reference_normal_intercept_marginal_loglik,
+};
+
+struct TierSpec {
+    index: usize,
+    name: &'static str,
+    /// Number of random effects — bounds the Laplace-vs-quadrature oracle used (1 = Tier 0's
+    /// exact closed form, 2 = the bivariate adaptive-quadrature oracle). No calibration-ladder
+    /// tier currently exceeds 2; a tier that did would need the AGQ oracle extended or the
+    /// Laplace-vs-quadrature check skipped for it (see `marginal_likelihood.rs`'s module doc —
+    /// the general case is issue #53 / G3 scope).
+    eta_dimension: usize,
+}
+
+const TIERS: &[TierSpec] = &[
+    TierSpec {
+        index: 0,
+        name: "tier0_normal_intercept",
+        eta_dimension: 1,
+    },
+    TierSpec {
+        index: 1,
+        name: "tier1_1cmt_iv_rich",
+        eta_dimension: 2,
+    },
+    TierSpec {
+        index: 2,
+        name: "tier2_1cmt_oral_sparse",
+        eta_dimension: 2,
+    },
+    TierSpec {
+        index: 6,
+        name: "tier6_mm_oral_sparse",
+        eta_dimension: 2,
+    },
+];
+
+fn parse_args() -> (usize, Option<usize>, u64, PathBuf) {
+    let mut replicates = 20usize;
+    let mut tier6_replicates = None;
+    let mut seed = 20260910u64;
+    let mut output = None;
+    let args: Vec<String> = std::env::args().collect();
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--replicates" => {
+                replicates = args[i + 1].parse().expect("--replicates takes an integer");
+                i += 2;
+            }
+            "--tier6-replicates" => {
+                tier6_replicates = Some(
+                    args[i + 1]
+                        .parse()
+                        .expect("--tier6-replicates takes an integer"),
+                );
+                i += 2;
+            }
+            "--seed" => {
+                seed = args[i + 1].parse().expect("--seed takes an integer");
+                i += 2;
+            }
+            "--output" => {
+                output = Some(PathBuf::from(&args[i + 1]));
+                i += 2;
+            }
+            _ => i += 1,
+        }
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let output = output.unwrap_or_else(|| {
+        root.join("validation/calibration_ladder/reports/calibration_ladder.json")
+    });
+    (replicates, tier6_replicates, seed, output)
+}
+
+/// Per-tier replicate count. Tier 6's `generic_ode` Michaelis-Menten eta-mode search is
+/// measurably more expensive per subject/replicate than the other tiers' closed-form analytical
+/// kernels (see `validation/calibration_ladder/README.md`'s cost note and the corresponding
+/// side-discovery issue) — defaulting it to a smaller fraction of `--replicates` keeps the ladder
+/// affordable without an explicit `--tier6-replicates` override.
+fn replicates_for_tier(
+    tier: &TierSpec,
+    replicates: usize,
+    tier6_replicates: Option<usize>,
+) -> usize {
+    if tier.index == 6 {
+        tier6_replicates.unwrap_or_else(|| replicates.clamp(1, 5))
+    } else {
+        replicates
+    }
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let (replicates, tier6_replicates, seed, output_path) = parse_args();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let fixtures_dir = root.join("validation/calibration_ladder/fixtures");
+    if let Some(parent) = output_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+
+    println!("==========================================================================");
+    println!("MANTRA G1 Simulation-Estimation Calibration Ladder (Issue #10)");
+    println!(
+        "Tiers 0, 1, 2, 6 | {replicates} replicates/tier (Tier 6: {}) | seed {seed}",
+        replicates_for_tier(&TIERS[3], replicates, tier6_replicates)
+    );
+    println!("==========================================================================");
+
+    let mut tier_reports = Vec::new();
+    for tier in TIERS {
+        let tier_replicates = replicates_for_tier(tier, replicates, tier6_replicates);
+        println!(
+            "\n>>> Tier {}: {} ({tier_replicates} replicates)",
+            tier.index, tier.name
+        );
+        let report = run_tier(tier, &fixtures_dir, tier_replicates, seed)?;
+        tier_reports.push(report);
+    }
+
+    let combined = serde_json::json!({
+        "schema_version": "mantra.calibration-ladder-report/v1alpha1",
+        "generator": "crates/mantra-fit/examples/calibration_ladder.rs",
+        "seed": seed,
+        "replicates_per_tier": replicates,
+        "tier6_replicates": replicates_for_tier(&TIERS[3], replicates, tier6_replicates),
+        "tiers": tier_reports,
+    });
+    fs::write(&output_path, serde_json::to_vec_pretty(&combined)?)?;
+    println!("\nwrote {}", output_path.display());
+    Ok(())
+}
+
+fn run_tier(
+    tier: &TierSpec,
+    fixtures_dir: &Path,
+    replicates: usize,
+    seed: u64,
+) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
+    let truth_bytes = fs::read(fixtures_dir.join(format!("{}_truth.model.json", tier.name)))?;
+    let initial_bytes = fs::read(fixtures_dir.join(format!("{}_initial.model.json", tier.name)))?;
+    let events_bytes = fs::read(fixtures_dir.join(format!("{}.events.json", tier.name)))?;
+
+    let truth_pkg = load_model_package(&truth_bytes)?.package;
+    let initial_pkg = load_model_package(&initial_bytes)?.package;
+    let truth_plan = truth_pkg.compile()?;
+    let initial_plan = initial_pkg.compile()?;
+
+    let event_doc = load_event_document(&events_bytes)?;
+    let population = compile_events(&event_doc.document.records)?;
+
+    let policy = RuntimePolicy {
+        capture_subject_failures: true,
+        ..RuntimePolicy::default()
+    };
+
+    let run_id = format!("calibration-ladder-tier{}", tier.index);
+    let sim_config = SimulationConfig {
+        seed,
+        replicates,
+        with_random_effects: true,
+        with_residual_noise: true,
+        run_id: Some(run_id.clone()),
+        capture_failures: true,
+    };
+    let simulation_report =
+        simulate_population_stochastic(&truth_plan, &population, &sim_config, &policy, &run_id)?;
+
+    // Exports the exact simulated datasets this run fits, so an external comparator (e.g. an
+    // independent R/nlmixr2 fit) can be checked against precisely the same data MANTRA saw —
+    // never a separately re-simulated dataset under the same replicate label. This matters
+    // because the keyed-ChaCha8 stream is salted by the `model_hash` argument passed to
+    // `simulate_population_stochastic` (here, a fixed per-tier string), which differs from what
+    // `mantra simulate` would use (the model's real semantic hash) for the same seed/replicate
+    // index — so a dataset re-simulated via the CLI is NOT the same dataset as this harness's,
+    // even at the same replicate index.
+    let datasets_dir = fixtures_dir
+        .parent()
+        .ok_or("fixtures_dir has no parent")?
+        .join("reports")
+        .join("datasets");
+    fs::create_dir_all(&datasets_dir)?;
+    let mut dataset_csv = String::from("replicate,subject,time,source_row,value\n");
+    for record in &simulation_report.records {
+        if let Some(value) = record.simulated_observation {
+            dataset_csv.push_str(&format!(
+                "{},{},{},{},{}\n",
+                record.replicate, record.subject.0, record.time, record.source_row, value
+            ));
+        }
+    }
+    fs::write(datasets_dir.join(format!("{}.csv", tier.name)), dataset_csv)?;
+
+    let truth_values = truth_natural_parameter_map(&truth_pkg);
+
+    let mut replicate_records = Vec::with_capacity(replicates);
+    for replicate in 0..replicates {
+        let start = Instant::now();
+        let outcome = run_replicate(
+            tier,
+            replicate,
+            &population,
+            &simulation_report,
+            &initial_pkg,
+            &initial_plan,
+            &policy,
+            &truth_values,
+        );
+        let runtime_ms = start.elapsed().as_secs_f64() * 1000.0;
+        replicate_records.push(match outcome {
+            Ok(mut value) => {
+                value["runtime_ms"] = serde_json::json!(runtime_ms);
+                value
+            }
+            Err(message) => serde_json::json!({
+                "replicate": replicate,
+                "status": "fit_error",
+                "error": message,
+                "runtime_ms": runtime_ms,
+            }),
+        });
+    }
+
+    let success_count = replicate_records
+        .iter()
+        .filter(|record| record.get("status").and_then(|s| s.as_str()) == Some("success"))
+        .count();
+    println!("    {success_count}/{replicates} replicates completed successfully");
+
+    Ok(serde_json::json!({
+        "tier": tier.index,
+        "name": tier.name,
+        "eta_dimension": tier.eta_dimension,
+        "truth": truth_values,
+        "replicates": replicate_records,
+    }))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_replicate(
+    tier: &TierSpec,
+    replicate: usize,
+    population: &SegmentedPopulation,
+    simulation_report: &SimulationReport,
+    initial_pkg: &ModelPackage,
+    initial_plan: &ExecutableModelPlan,
+    policy: &RuntimePolicy,
+    truth_values: &BTreeMap<String, f64>,
+) -> Result<serde_json::Value, String> {
+    let (replicate_population, simulated_subject_count) =
+        population_from_simulated_replicate(population, simulation_report, replicate);
+    if simulated_subject_count < population.subjects.len() {
+        return Err(format!(
+            "simulation captured only {simulated_subject_count} of {} subjects for this replicate",
+            population.subjects.len()
+        ));
+    }
+
+    // `FitConfig::default()`'s objective_tolerance (1e-4) causes premature stopping: an
+    // external-comparator check (an independent `lme4::lmer` ML fit on identical simulated Tier
+    // 0 data, via `crates/mantra-fit/examples/tol_diag.rs`) found the default config declaring
+    // `converged: true` at iteration 51 with a true gradient norm of ~23 — the objective-plateau
+    // criterion fires in a shallow direction long before the optimum is reached. The same
+    // dataset at `objective_tolerance = 1e-9` takes 179 iterations (~48s) and reaches a gradient
+    // norm of 0.076, a genuine optimum. Tiers 0/1/2 use this tight tolerance with enough
+    // iteration headroom, since they need real convergence to make any calibration claim at all.
+    // Tier 6 keeps the cheaper default tolerance/budget: it is not gated on a convergence-rate
+    // floor (its gate is the Laplace failure map, which does not require full convergence), and
+    // its `generic_ode` Michaelis-Menten eta-mode search is expensive enough per iteration that
+    // this tight a budget is prohibitively slow (see issue #112 and the cost note in
+    // `validation/calibration_ladder/README.md`).
+    //
+    // Tier 6 also uses a smaller-than-default initial step, keeping the very first
+    // natural-gradient trial point closer to the perturbed initial model: its stiff kinetics can
+    // otherwise push `Vmax_i`/`Ka_i` into a numerically pathological region before the metric has
+    // adapted, and diffsol's nonlinear solver then fails outright rather than converging slowly.
+    // Tiers 0/1/2's closed-form analytical kernels have no such pathology.
+    let config = FitConfig {
+        max_iterations: if tier.index == 6 { 30 } else { 250 },
+        initial_step: if tier.index == 6 { 0.1 } else { 1.0 },
+        objective_tolerance: if tier.index == 6 {
+            FitConfig::default().objective_tolerance
+        } else {
+            1e-9
+        },
+        ..FitConfig::default()
+    };
+    let fit_result = fit_with_optimizer(
+        OptimizerKind::NaturalGradient,
+        initial_plan,
+        &replicate_population,
+        policy,
+        &config,
+    )
+    .map_err(|error| error.to_string())?;
+
+    let uncertainty = estimate_parameter_uncertainty(
+        initial_pkg,
+        &fit_result,
+        &replicate_population,
+        policy,
+        &ParameterUncertaintyRequest::default(),
+    )
+    .map_err(|error| error.to_string())?;
+
+    let mut per_parameter = Vec::new();
+    for summary in &uncertainty.parameter_summaries {
+        let Some(&truth) = truth_values.get(&summary.descriptor.parameter) else {
+            continue;
+        };
+        let estimate = summary.natural.estimate;
+        let standard_error = summary.natural.standard_deviation;
+        let relative_bias_percent = 100.0 * (estimate - truth) / truth;
+        let covered_95 = standard_error.map(|se| (estimate - truth).abs() <= 1.959964 * se);
+        per_parameter.push(serde_json::json!({
+            "parameter": summary.descriptor.parameter,
+            "truth": truth,
+            "estimate": estimate,
+            "standard_error": standard_error,
+            "relative_bias_percent": relative_bias_percent,
+            "covered_95": covered_95,
+        }));
+    }
+
+    let laplace_vs_quadrature_abs_error =
+        laplace_vs_quadrature_error(tier, initial_pkg, &fit_result, &replicate_population)?;
+
+    Ok(serde_json::json!({
+        "replicate": replicate,
+        "status": "success",
+        "converged": fit_result.converged,
+        "uncertainty_qualified": uncertainty.qualification.qualified,
+        "objective": fit_result.objective,
+        "iterations": fit_result.iterations.len(),
+        "boundary_diagnostics": fit_result.boundary_diagnostics,
+        "boundary_categories": categorize_boundary_diagnostics(&fit_result.boundary_diagnostics),
+        "failed_subjects": fit_result.population_evaluation.failed_subjects,
+        "per_parameter": per_parameter,
+        "laplace_vs_quadrature_abs_error": laplace_vs_quadrature_abs_error,
+    }))
+}
+
+/// Rebuilds a `SegmentedPopulation` with this replicate's simulated observation values
+/// substituted in, keyed by `(subject, source_row)`. Subjects with no records for this replicate
+/// (a captured simulation failure) are dropped from the returned population rather than left with
+/// stale placeholder values; the caller compares the returned count against the truth
+/// population's subject count to detect this rather than silently fitting on placeholder data.
+fn population_from_simulated_replicate(
+    population: &SegmentedPopulation,
+    report: &SimulationReport,
+    replicate: usize,
+) -> (SegmentedPopulation, usize) {
+    let mut values: BTreeMap<(String, usize), f64> = BTreeMap::new();
+    let mut simulated_subjects: std::collections::BTreeSet<String> =
+        std::collections::BTreeSet::new();
+    for record in &report.records {
+        if record.replicate != replicate {
+            continue;
+        }
+        simulated_subjects.insert(record.subject.0.clone());
+        if let Some(value) = record.simulated_observation {
+            values.insert((record.subject.0.clone(), record.source_row), value);
+        }
+    }
+
+    let mut replicate_population = population.clone();
+    replicate_population
+        .subjects
+        .retain(|subject| simulated_subjects.contains(&subject.subject.0));
+    replicate_population.total_records = replicate_population
+        .subjects
+        .iter()
+        .map(|subject| subject.events.len())
+        .sum();
+
+    for subject in &mut replicate_population.subjects {
+        for event in &mut subject.events {
+            if let EventKind::Observation { value } = &mut event.event {
+                if let Some(&simulated) = values.get(&(subject.subject.0.clone(), event.source_row))
+                {
+                    *value = simulated;
+                }
+            }
+        }
+    }
+
+    let simulated_subject_count = replicate_population.subjects.len();
+    (replicate_population, simulated_subject_count)
+}
+
+fn truth_natural_parameter_map(truth_pkg: &ModelPackage) -> BTreeMap<String, f64> {
+    let mut map = BTreeMap::new();
+    for parameter in &truth_pkg.scientific_model.parameters {
+        map.insert(parameter.id.0.clone(), parameter.value);
+    }
+    for block in &truth_pkg.scientific_model.random_effects {
+        for (row, eta_row) in block.effects.iter().enumerate() {
+            for (col, eta_col) in block.effects.iter().enumerate() {
+                if row == col {
+                    map.insert(
+                        format!("omega_variance[{}]", eta_row.0),
+                        block.covariance[row][col],
+                    );
+                } else if row > col {
+                    map.insert(
+                        format!("omega_covariance[{},{}]", eta_row.0, eta_col.0),
+                        block.covariance[row][col],
+                    );
+                }
+            }
+        }
+    }
+    map
+}
+
+/// Buckets `FitResult::boundary_diagnostics`'s free-text messages by the exact prefixes emitted
+/// in `crates/mantra-fit/src/lib.rs`'s `boundary_diagnostics` function.
+fn categorize_boundary_diagnostics(diagnostics: &[String]) -> serde_json::Value {
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for line in diagnostics {
+        let category = if line.contains("did not converge") {
+            "unconverged_subject_modes"
+        } else if line.contains("failed numerical evaluation") {
+            "subject_evaluation_failures"
+        } else if line.contains("boundary of the positive-definite cone") {
+            "omega_boundary"
+        } else if line.contains("near-singular") {
+            "omega_near_singular"
+        } else if line.contains("near-boundary IIV correlation") {
+            "iiv_correlation_near_boundary"
+        } else if line.contains("collapsed toward zero") {
+            "residual_scale_collapsed"
+        } else {
+            "other"
+        };
+        *counts.entry(category).or_insert(0) += 1;
+    }
+    serde_json::json!(counts)
+}
+
+fn cholesky_lower_2x2(omega: &[Vec<f64>]) -> [[f64; 2]; 2] {
+    let a = omega[0][0];
+    let b = omega[1][0];
+    let d = omega[1][1];
+    let l11 = a.max(0.0).sqrt();
+    let l21 = if l11 > 0.0 { b / l11 } else { 0.0 };
+    let l22 = (d - l21 * l21).max(0.0).sqrt();
+    [[l11, 0.0], [l21, l22]]
+}
+
+/// Recompiles the fitted point into a plan and computes `|(-Laplace objective) - (quadrature or
+/// closed-form marginal log-likelihood)|` — this issue's "Laplace-vs-quadrature error" metric.
+/// Tier 0 (1 random effect) uses the exact closed form; Tiers 1/2/6 (2 random effects) use the
+/// bivariate adaptive-quadrature oracle. See `marginal_likelihood.rs` for the scope limit.
+fn laplace_vs_quadrature_error(
+    tier: &TierSpec,
+    initial_pkg: &ModelPackage,
+    fit_result: &FitResult,
+    replicate_population: &SegmentedPopulation,
+) -> Result<f64, String> {
+    let mut fitted_pkg = initial_pkg.clone();
+    fitted_pkg.scientific_model = fit_result.model.clone();
+
+    let quadrature_loglik = if tier.eta_dimension == 1 {
+        let theta = fitted_pkg
+            .scientific_model
+            .parameters
+            .iter()
+            .find(|parameter| matches!(parameter.role, ParameterRole::Structural))
+            .map(|parameter| parameter.value)
+            .ok_or_else(|| {
+                "tier0 fitted model missing a structural (THETA) parameter".to_string()
+            })?;
+        let sigma = fitted_pkg
+            .scientific_model
+            .parameters
+            .iter()
+            .find(|parameter| matches!(parameter.role, ParameterRole::Residual))
+            .map(|parameter| parameter.value)
+            .ok_or_else(|| {
+                "tier0 fitted model missing a residual (SIGMA_ADD) parameter".to_string()
+            })?;
+        let omega = fitted_pkg
+            .scientific_model
+            .random_effects
+            .first()
+            .map(|block| block.covariance[0][0].max(0.0).sqrt())
+            .ok_or_else(|| "tier0 fitted model missing Omega".to_string())?;
+
+        replicate_population
+            .subjects
+            .iter()
+            .map(|subject| {
+                let y: Vec<f64> = subject
+                    .events
+                    .iter()
+                    .filter_map(|event| match &event.event {
+                        EventKind::Observation { value } => Some(*value),
+                        _ => None,
+                    })
+                    .collect();
+                reference_normal_intercept_marginal_loglik(&y, theta, omega, sigma)
+            })
+            .sum::<f64>()
+    } else {
+        let fitted_plan = fitted_pkg.compile().map_err(|error| error.to_string())?;
+        let omega_chol = cholesky_lower_2x2(&fitted_plan.omega);
+        let mut total = 0.0;
+        for subject in &replicate_population.subjects {
+            total += subject_marginal_loglik_2d(&fitted_plan, subject, omega_chol);
+        }
+        total
+    };
+
+    Ok((-fit_result.objective - quadrature_loglik).abs())
+}
+
+fn subject_marginal_loglik_2d(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    omega_chol: [[f64; 2]; 2],
+) -> f64 {
+    let data_conditional_nll = |eta1: f64, eta2: f64| -> f64 {
+        simulate_subject(plan, subject, &[eta1, eta2])
+            .and_then(|predictions| observation_nll(&predictions, &plan.residual))
+            .unwrap_or(f64::INFINITY)
+    };
+    // A modest interval count keeps this audit-level check affordable for `generic_ode` tiers
+    // (each node is a full ODE solve): 17x17 = 289 evaluations/subject is ample for a smooth
+    // Gaussian-weighted integrand at the precision this check needs (a bias/regression-level
+    // audit, not a high-precision scientific claim).
+    reference_marginal_loglik_2d(data_conditional_nll, omega_chol, 6.0, 16)
+}

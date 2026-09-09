@@ -1,0 +1,4085 @@
+{
+  "generator": "crates/mantra-fit/examples/calibration_ladder.rs",
+  "replicates_per_tier": 20,
+  "schema_version": "mantra.calibration-ladder-report/v1alpha1",
+  "seed": 20260910,
+  "tier6_replicates": 5,
+  "tiers": [
+    {
+      "eta_dimension": 1,
+      "name": "tier0_normal_intercept",
+      "replicates": [
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 112,
+          "laplace_vs_quadrature_abs_error": 0.0,
+          "objective": 281.3134544054029,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 10.234980459153338,
+              "parameter": "THETA",
+              "relative_bias_percent": 2.3498045915333776,
+              "standard_error": 0.29374188090745557,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.0149692729747564,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 1.4969272974756365,
+              "standard_error": 0.06551595205116571,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 3.1936527003697575,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": -20.158682490756064,
+              "standard_error": 0.7724258806048423,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 0,
+          "runtime_ms": 30824.820791000002,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 107,
+          "laplace_vs_quadrature_abs_error": 0.0,
+          "objective": 284.72977084307496,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 9.749554933626037,
+              "parameter": "THETA",
+              "relative_bias_percent": -2.5044506637396324,
+              "standard_error": 0.30054013278756897,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.0363461382955803,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 3.634613829558031,
+              "standard_error": 0.06689582209167055,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 3.344280925160306,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": -16.39297687099235,
+              "standard_error": 0.8085861246894589,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 1,
+          "runtime_ms": 29476.393584,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 70,
+          "laplace_vs_quadrature_abs_error": 5.684341886080802e-14,
+          "objective": 272.3671533431454,
+          "per_parameter": [
+            {
+              "covered_95": false,
+              "estimate": 10.510768302370279,
+              "parameter": "THETA",
+              "relative_bias_percent": 5.107683023702787,
+              "standard_error": 0.22070332236695642,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.0362362594928307,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 3.6236259492830714,
+              "standard_error": 0.06688872911934755,
+              "truth": 1.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 1.6799059109017291,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": -58.002352227456775,
+              "standard_error": 0.4370408618262153,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 2,
+          "runtime_ms": 19087.452167,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 94,
+          "laplace_vs_quadrature_abs_error": 0.0,
+          "objective": 284.8175470534586,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 9.9977603257894,
+              "parameter": "THETA",
+              "relative_bias_percent": -0.022396742105996736,
+              "standard_error": 0.2813963042050577,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.060107416194885,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 6.010741619488491,
+              "standard_error": 0.06842960516135632,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 2.886260126278753,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": -27.84349684303118,
+              "standard_error": 0.7091391764153842,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 3,
+          "runtime_ms": 25106.143207999998,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 95,
+          "laplace_vs_quadrature_abs_error": 1.1368683772161603e-13,
+          "objective": 272.85031481938256,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 10.323422341543495,
+              "parameter": "THETA",
+              "relative_bias_percent": 3.234223415434947,
+              "standard_error": 0.2554147127347419,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.9909746196247684,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -0.9025380375231595,
+              "standard_error": 0.06396710453481122,
+              "truth": 1.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 2.363868709596104,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": -40.9032822600974,
+              "standard_error": 0.5843342519080857,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 4,
+          "runtime_ms": 25706.779000000002,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 132,
+          "laplace_vs_quadrature_abs_error": 0.0,
+          "objective": 283.9522635443984,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 9.79899437117808,
+              "parameter": "THETA",
+              "relative_bias_percent": -2.010056288219193,
+              "standard_error": 0.32695349962817455,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.0011463048226439,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 0.11463048226438843,
+              "standard_error": 0.06462368379178667,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 4.025078809717297,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": 0.6269702429324342,
+              "standard_error": 0.956611659135436,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 5,
+          "runtime_ms": 35708.651207999996,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 144,
+          "laplace_vs_quadrature_abs_error": 0.0,
+          "objective": 287.9120817635005,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 9.94080381357819,
+              "parameter": "THETA",
+              "relative_bias_percent": -0.5919618642180957,
+              "standard_error": 0.34686038889403514,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.014548828200119,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 1.4548828200118935,
+              "standard_error": 0.06548881254048569,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 4.554791141583492,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": 13.869778539587308,
+              "standard_error": 1.0765347038068245,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 6,
+          "runtime_ms": 38315.594208,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 136,
+          "laplace_vs_quadrature_abs_error": 0.0,
+          "objective": 269.338848598947,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 10.164882271722979,
+              "parameter": "THETA",
+              "relative_bias_percent": 1.6488227172297876,
+              "standard_error": 0.29453948544475567,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.917747519628677,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -8.225248037132305,
+              "standard_error": 0.059240318026571905,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 3.2593758047532004,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": -18.51560488116999,
+              "standard_error": 0.7763781230795782,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 7,
+          "runtime_ms": 35882.304417,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 130,
+          "laplace_vs_quadrature_abs_error": 5.684341886080802e-14,
+          "objective": 292.5628760530771,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 10.34286679535968,
+              "parameter": "THETA",
+              "relative_bias_percent": 3.4286679535967934,
+              "standard_error": 0.3373787470520023,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.0644280771051438,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 6.4428077105143755,
+              "standard_error": 0.06870850258734859,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 4.269424984647184,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": 6.735624616179603,
+              "standard_error": 1.0186656323747847,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 8,
+          "runtime_ms": 34996.782584,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 143,
+          "laplace_vs_quadrature_abs_error": 5.684341886080802e-14,
+          "objective": 294.1698432555841,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 10.24469573919884,
+              "parameter": "THETA",
+              "relative_bias_percent": 2.4469573919883914,
+              "standard_error": 0.35688919481989206,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.0587521133364621,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 5.875211333646213,
+              "standard_error": 0.06834212090614102,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 4.81417053797586,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": 20.354263449396505,
+              "standard_error": 1.1397185442824742,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 9,
+          "runtime_ms": 39128.460125,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 121,
+          "laplace_vs_quadrature_abs_error": 0.0,
+          "objective": 281.78904833430863,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 10.082720519122809,
+              "parameter": "THETA",
+              "relative_bias_percent": 0.8272051912280887,
+              "standard_error": 0.30663672120788543,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.0045120534653473,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 0.4512053465347332,
+              "standard_error": 0.06484094179720953,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 3.508563983524755,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": -12.285900411881123,
+              "standard_error": 0.8415760792418514,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 10,
+          "runtime_ms": 32672.000584,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 101,
+          "laplace_vs_quadrature_abs_error": 5.684341886080802e-14,
+          "objective": 282.8195183212876,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 9.979033438747916,
+              "parameter": "THETA",
+              "relative_bias_percent": -0.20966561252084404,
+              "standard_error": 0.2865683701582608,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.0362925975092654,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 3.629259750926539,
+              "standard_error": 0.06689236602043806,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 3.0162269538518136,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": -24.59432615370466,
+              "standard_error": 0.7352988485711088,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 11,
+          "runtime_ms": 27178.592375,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 164,
+          "laplace_vs_quadrature_abs_error": 5.684341886080802e-14,
+          "objective": 276.38664218662126,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 10.604491147808428,
+              "parameter": "THETA",
+              "relative_bias_percent": 6.0449114780842805,
+              "standard_error": 0.32936970949444944,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.9376714771601301,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -6.23285228398699,
+              "standard_error": 0.060526403342257104,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 4.119277060778013,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": 2.9819265194503286,
+              "standard_error": 0.970663200325836,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 12,
+          "runtime_ms": 44144.438667,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 128,
+          "laplace_vs_quadrature_abs_error": 0.0,
+          "objective": 280.5153211173392,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 9.910260633532063,
+              "parameter": "THETA",
+              "relative_bias_percent": -0.8973936646793668,
+              "standard_error": 0.3136663394565041,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.9864259450949737,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -1.3574054905026278,
+              "standard_error": 0.0636734891194382,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 3.691956245793403,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": -7.70109385516492,
+              "standard_error": 0.8805007693854219,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 13,
+          "runtime_ms": 34564.460792,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 112,
+          "laplace_vs_quadrature_abs_error": 1.1368683772161603e-13,
+          "objective": 282.37433673765463,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 9.539994146805402,
+              "parameter": "THETA",
+              "relative_bias_percent": -4.600058531945983,
+              "standard_error": 0.3044033055597248,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.0118858592226638,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 1.188585922266383,
+              "standard_error": 0.06531691867131102,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 3.4502679518566253,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": -13.743301203584368,
+              "standard_error": 0.8294001168352292,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 14,
+          "runtime_ms": 30318.270500000002,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 123,
+          "laplace_vs_quadrature_abs_error": 5.684341886080802e-14,
+          "objective": 275.8892615580503,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 10.01160529933139,
+              "parameter": "THETA",
+              "relative_bias_percent": 0.11605299331389318,
+              "standard_error": 0.29644049165885256,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.9671599584910494,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -3.284004150895059,
+              "standard_error": 0.06242987563753753,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 3.2810422027521775,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": -17.97394493119556,
+              "standard_error": 0.7865329837451513,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 15,
+          "runtime_ms": 33167.523666,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 131,
+          "laplace_vs_quadrature_abs_error": 5.684341886080802e-14,
+          "objective": 274.7435343185155,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 9.991951888927009,
+              "parameter": "THETA",
+              "relative_bias_percent": -0.08048111072991304,
+              "standard_error": 0.30300652737076345,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.951000446930488,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -4.899955306951198,
+              "standard_error": 0.06138678418422516,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 3.446201048762744,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": -13.844973780931403,
+              "standard_error": 0.8216698886288915,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 16,
+          "runtime_ms": 34399.699125,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 112,
+          "laplace_vs_quadrature_abs_error": 5.684341886080802e-14,
+          "objective": 287.5112988342136,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 9.89742193675123,
+              "parameter": "THETA",
+              "relative_bias_percent": -1.0257806324876917,
+              "standard_error": 0.31025021956837334,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.049466202210249,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 4.9466202210249,
+              "standard_error": 0.06774271816532293,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 3.574652253840975,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": -10.633693653975628,
+              "standard_error": 0.8616187302555287,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 17,
+          "runtime_ms": 30168.264042,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 185,
+          "laplace_vs_quadrature_abs_error": 0.0,
+          "objective": 285.98369429368216,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 9.804975356931884,
+              "parameter": "THETA",
+              "relative_bias_percent": -1.9502464306811618,
+              "standard_error": 0.38296741109843513,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.9659614270187941,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -3.403857298120594,
+              "standard_error": 0.06235251087077113,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 5.6327143054926605,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": 40.817857637316514,
+              "standard_error": 1.312019275925775,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 18,
+          "runtime_ms": 48465.507000000005,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 139,
+          "laplace_vs_quadrature_abs_error": 0.0,
+          "objective": 278.87877146033577,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 10.014201820652191,
+              "parameter": "THETA",
+              "relative_bias_percent": 0.14201820652191444,
+              "standard_error": 0.31921631527820404,
+              "truth": 10.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.96739223326567,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -3.260776673432997,
+              "standard_error": 0.062444868928963546,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 3.8417418555826743,
+              "parameter": "omega_variance[ETA_THETA]",
+              "relative_bias_percent": -3.9564536104331416,
+              "standard_error": 0.9118550965258446,
+              "truth": 4.0
+            }
+          ],
+          "replicate": 19,
+          "runtime_ms": 36939.207875,
+          "status": "success",
+          "uncertainty_qualified": true
+        }
+      ],
+      "tier": 0,
+      "truth": {
+        "SIGMA_ADD": 1.0,
+        "THETA": 10.0,
+        "omega_variance[ETA_THETA]": 4.0
+      }
+    },
+    {
+      "eta_dimension": 2,
+      "name": "tier1_1cmt_iv_rich",
+      "replicates": [
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 6.689880448252623,
+          "objective": 125.52660039051814,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 3.8971432990861627,
+              "parameter": "CL",
+              "relative_bias_percent": -2.5714175228459313,
+              "standard_error": 0.2517268224428256,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 21.425213905475676,
+              "parameter": "V",
+              "relative_bias_percent": 7.126069527378379,
+              "standard_error": 1.0771720535800495,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.2913150924658965,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -2.894969178034501,
+              "standard_error": 0.01334773023300956,
+              "truth": 0.3
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.09159172789184583,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": 1.7685865464953716,
+              "standard_error": 0.02922628225671382,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.028237051690580755,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.01710506810526982,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.0585775767615494,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -34.91380359827844,
+              "standard_error": 0.01761445010803344,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 0,
+          "runtime_ms": 880.96825,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 14.4732550612581,
+          "objective": 142.89126238274585,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 3.817576378723083,
+              "parameter": "CL",
+              "relative_bias_percent": -4.560590531922926,
+              "standard_error": 0.23784724943675176,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 20.345783498029537,
+              "parameter": "V",
+              "relative_bias_percent": 1.7289174901476834,
+              "standard_error": 1.452620941075869,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.29905993530461933,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -0.3133548984602201,
+              "standard_error": 0.013646906305234578,
+              "truth": 0.3
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.08450231388188467,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -6.10854013123925,
+              "standard_error": 0.02704079384887328,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.000643967051376909,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.021875272825684904,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.1201443979199995,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": 33.49377546666611,
+              "standard_error": 0.035386187815188236,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 1,
+          "runtime_ms": 913.76225,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 8.73135879978841,
+          "objective": 131.26298002833295,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.065744442703306,
+              "parameter": "CL",
+              "relative_bias_percent": 1.6436110675826399,
+              "standard_error": 0.2882045048359676,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 19.49233137844634,
+              "parameter": "V",
+              "relative_bias_percent": -2.538343107768295,
+              "standard_error": 1.1875293885921498,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.28987932089376806,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -3.373559702077311,
+              "standard_error": 0.013224876524173429,
+              "truth": 0.3
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.11281995257063845,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": 25.355502856264955,
+              "standard_error": 0.035241640652778364,
+              "truth": 0.09
+            },
+            {
+              "covered_95": false,
+              "estimate": -0.052881293646438565,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.024442281103639874,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.08720061101507315,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -3.110432205474276,
+              "standard_error": 0.02590504284703483,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 2,
+          "runtime_ms": 888.052583,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 8.542055826190477,
+          "objective": 153.03313662015393,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.220713768638527,
+              "parameter": "CL",
+              "relative_bias_percent": 5.517844215963175,
+              "standard_error": 0.25891502124701754,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 21.19974395417377,
+              "parameter": "V",
+              "relative_bias_percent": 5.998719770868846,
+              "standard_error": 1.4031190465837684,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.3184070349371474,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 6.135678312382468,
+              "standard_error": 0.014520655332362957,
+              "truth": 0.3
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.07985691244286766,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -11.270097285702596,
+              "standard_error": 0.026231628402655128,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.014611366866260878,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.01979538662606094,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.1025157217273504,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": 13.906357474833788,
+              "standard_error": 0.03017088873142531,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 3,
+          "runtime_ms": 906.328334,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 12.249979025410767,
+          "objective": 136.97444891011,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 3.9754639679580075,
+              "parameter": "CL",
+              "relative_bias_percent": -0.6134008010498126,
+              "standard_error": 0.2523723251982932,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 18.83771131749673,
+              "parameter": "V",
+              "relative_bias_percent": -5.8114434125163505,
+              "standard_error": 1.0004655642881328,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.29755385190946126,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -0.8153826968462415,
+              "standard_error": 0.013610918116622754,
+              "truth": 0.3
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.08945103158208621,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -0.6099649087930932,
+              "standard_error": 0.028465390035214318,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.020474235649955694,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.017280900320127725,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.06583285465643078,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -26.852383715076908,
+              "standard_error": 0.019722331832889215,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 4,
+          "runtime_ms": 954.247584,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 2.70609095892587,
+          "objective": 151.30185498083273,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 3.9100503934097173,
+              "parameter": "CL",
+              "relative_bias_percent": -2.248740164757068,
+              "standard_error": 0.19529033351798647,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 19.435522177765183,
+              "parameter": "V",
+              "relative_bias_percent": -2.822389111174086,
+              "standard_error": 1.2738522760185527,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.3205845535768011,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 6.861517858933705,
+              "standard_error": 0.014621610186384464,
+              "truth": 0.3
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.05025635031939653,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -44.15961075622608,
+              "standard_error": 0.017658433651161976,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.03380855037825882,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.018006724959313936,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.1007073345985322,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": 11.897038442813567,
+              "standard_error": 0.0301565807568119,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 5,
+          "runtime_ms": 957.368834,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 17.691311904330007,
+          "objective": 156.85719052315952,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.117977299541189,
+              "parameter": "CL",
+              "relative_bias_percent": 2.949432488529724,
+              "standard_error": 0.2746635234461441,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 20.35619314567639,
+              "parameter": "V",
+              "relative_bias_percent": 1.7809657283819469,
+              "standard_error": 1.401464996244428,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.317789606754067,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 5.92986891802233,
+              "standard_error": 0.014469001956275242,
+              "truth": 0.3
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.09603680464784024,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": 6.707560719822496,
+              "standard_error": 0.030108341589649278,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.024034860133280964,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.023598334581339135,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.11114661216808162,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": 23.496235742312923,
+              "standard_error": 0.033212371331798225,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 6,
+          "runtime_ms": 939.4478750000001,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 17.452595688946218,
+          "objective": 127.87535818923405,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.1987450333253715,
+              "parameter": "CL",
+              "relative_bias_percent": 4.968625833134288,
+              "standard_error": 0.25682130235414247,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 18.456024648470912,
+              "parameter": "V",
+              "relative_bias_percent": -7.71987675764544,
+              "standard_error": 1.2263774232351181,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.28078990381771546,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -6.403365394094844,
+              "standard_error": 0.012792241569152,
+              "truth": 0.3
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.0830665425178856,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -7.703841646793771,
+              "standard_error": 0.025510851707949592,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.018697810322368363,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.020130171568241095,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.10399884982052623,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": 15.554277578362488,
+              "standard_error": 0.030505661679766184,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 7,
+          "runtime_ms": 956.9915,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 3.770437970579792,
+          "objective": 130.97329779981138,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 3.768604371236028,
+              "parameter": "CL",
+              "relative_bias_percent": -5.7848907190993,
+              "standard_error": 0.20210408754813677,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 20.750864551951317,
+              "parameter": "V",
+              "relative_bias_percent": 3.754322759756583,
+              "standard_error": 1.1784696986830403,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.29599529090260507,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -1.3349030324649735,
+              "standard_error": 0.01348532006859881,
+              "truth": 0.3
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.06090638163627758,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -32.32624262635824,
+              "standard_error": 0.019447427520854967,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": -0.0022383726309930176,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.015231393273168583,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.07541142411645942,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -16.209528759489533,
+              "standard_error": 0.02253880130046402,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 8,
+          "runtime_ms": 989.742958,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 16.78430039028379,
+          "objective": 160.86887347735373,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 3.8567724855761223,
+              "parameter": "CL",
+              "relative_bias_percent": -3.5806878605969428,
+              "standard_error": 0.2332871603637472,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 21.601961822396348,
+              "parameter": "V",
+              "relative_bias_percent": 8.009809111981738,
+              "standard_error": 1.409783502351842,
+              "truth": 20.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.32947490334045404,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 9.82496778015135,
+              "standard_error": 0.015000802097222382,
+              "truth": 0.3
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.07656352223466228,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -14.929419739264127,
+              "standard_error": 0.02482509244697279,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": -0.005605801224110132,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.019310630717872326,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.09951155869080248,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": 10.568398545336098,
+              "standard_error": 0.029512607652978657,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 9,
+          "runtime_ms": 948.2330410000001,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 1.7365994683493682,
+          "objective": 144.3417491053336,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.0350802520439375,
+              "parameter": "CL",
+              "relative_bias_percent": 0.8770063010984375,
+              "standard_error": 0.16739553134451274,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 18.98782813048036,
+              "parameter": "V",
+              "relative_bias_percent": -5.060859347598203,
+              "standard_error": 1.0052006897926515,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.3216812278236285,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 7.227075941209508,
+              "standard_error": 0.014691217943384103,
+              "truth": 0.3
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.03288145298516206,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -63.46505223870882,
+              "standard_error": 0.012208903302103925,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": -0.014188210007705341,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.011440120658300912,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.06515606808119158,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -27.60436879867602,
+              "standard_error": 0.01948387681891815,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 10,
+          "runtime_ms": 921.7685839999999,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 3.497093732173454,
+          "objective": 131.78464736597937,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.43555384989346,
+              "parameter": "CL",
+              "relative_bias_percent": 10.888846247336502,
+              "standard_error": 0.3076900118166882,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 18.862263237767092,
+              "parameter": "V",
+              "relative_bias_percent": -5.688683811164541,
+              "standard_error": 0.8772359851113787,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.2936087554087673,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -2.130414863744231,
+              "standard_error": 0.013392553267410102,
+              "truth": 0.3
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.10834543499360169,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": 20.38381665955744,
+              "standard_error": 0.03324741039397044,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.005147128762829882,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.015927961082894636,
+              "truth": 0.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.050026333549275125,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -44.41518494524986,
+              "standard_error": 0.015034985736088212,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 11,
+          "runtime_ms": 956.057667,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 10.54366841561216,
+          "objective": 128.23794536056818,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.053068636600511,
+              "parameter": "CL",
+              "relative_bias_percent": 1.326715915012766,
+              "standard_error": 0.20337770514566383,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 19.281059561308762,
+              "parameter": "V",
+              "relative_bias_percent": -3.5947021934561896,
+              "standard_error": 0.9276072471754273,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.29775680510961927,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -0.7477316301269059,
+              "standard_error": 0.013591699259707903,
+              "truth": 0.3
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.053221859964526434,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -40.86460003941507,
+              "standard_error": 0.01741185855931895,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": -0.009104651780829042,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.01212647224369512,
+              "truth": 0.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.05370569771201773,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -40.327002542202514,
+              "standard_error": 0.01611199169335618,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 12,
+          "runtime_ms": 939.693209,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 8.999957688701357,
+          "objective": 131.01790878996707,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.010444389177562,
+              "parameter": "CL",
+              "relative_bias_percent": 0.2611097294390463,
+              "standard_error": 0.3199262326590049,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 19.765136298483036,
+              "parameter": "V",
+              "relative_bias_percent": -1.1743185075848217,
+              "standard_error": 0.8787933952130585,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.29057016203891434,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -3.1432793203618843,
+              "standard_error": 0.013269153991491214,
+              "truth": 0.3
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.14558927768770377,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": 61.76586409744864,
+              "standard_error": 0.044333345658578154,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.016476590244856947,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.0178739909490202,
+              "truth": 0.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.04557883604012042,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -49.35684884431064,
+              "standard_error": 0.013942042770324554,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 13,
+          "runtime_ms": 894.326875,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 7.7076853153992175,
+          "objective": 123.75887704664474,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.13384026029187,
+              "parameter": "CL",
+              "relative_bias_percent": 3.3460065072967504,
+              "standard_error": 0.23458886767111672,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 20.416012026046637,
+              "parameter": "V",
+              "relative_bias_percent": 2.0800601302331856,
+              "standard_error": 1.1620431651782288,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.2893613017426794,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -3.5462327524402038,
+              "standard_error": 0.01319290798514342,
+              "truth": 0.3
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.06929391920938688,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -23.006756434014576,
+              "standard_error": 0.022206725812309067,
+              "truth": 0.09
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.034827006600028916,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.017206177538040626,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.07573247286586635,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -15.852807926815167,
+              "standard_error": 0.022407821882400467,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 14,
+          "runtime_ms": 916.509125,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 17.783885126882808,
+          "objective": 129.40606748444026,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.308327335312473,
+              "parameter": "CL",
+              "relative_bias_percent": 7.7081833828118285,
+              "standard_error": 0.29118308956904015,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 20.41908557518574,
+              "parameter": "V",
+              "relative_bias_percent": 2.0954278759286993,
+              "standard_error": 1.4492188036656646,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.2838242155982362,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -5.391928133921272,
+              "standard_error": 0.012930446344058507,
+              "truth": 0.3
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.10106104889602796,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": 12.290054328919961,
+              "standard_error": 0.031117418213236894,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": -0.027815274810565015,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.024435492545707437,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.11875637908915619,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": 31.951532321284663,
+              "standard_error": 0.035012469334201504,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 15,
+          "runtime_ms": 883.496667,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 18.533970987122075,
+          "objective": 122.09110742975241,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 3.796310583403874,
+              "parameter": "CL",
+              "relative_bias_percent": -5.092235414903145,
+              "standard_error": 0.20843553466213335,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 19.038646184309663,
+              "parameter": "V",
+              "relative_bias_percent": -4.806769078451687,
+              "standard_error": 1.2002355171439087,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.2783610420315491,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -7.212985989483629,
+              "standard_error": 0.012682567518921502,
+              "truth": 0.3
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.06556829784375026,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -27.14633572916637,
+              "standard_error": 0.020472283840270382,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.0020290649427593408,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.017203952621616357,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.0935859059164202,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": 3.98433990713356,
+              "standard_error": 0.027661573856474903,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 16,
+          "runtime_ms": 889.3665,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 223,
+          "laplace_vs_quadrature_abs_error": 9.492210197189905,
+          "objective": 132.91590527679554,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 3.8969850816500706,
+              "parameter": "CL",
+              "relative_bias_percent": -2.5753729587482344,
+              "standard_error": 0.28269180236381664,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 21.856275950784628,
+              "parameter": "V",
+              "relative_bias_percent": 9.28137975392314,
+              "standard_error": 1.0939738143588142,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.2960169608380364,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -1.3276797206545252,
+              "standard_error": 0.013513757745475136,
+              "truth": 0.3
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.11735924736844344,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": 30.39916374271494,
+              "standard_error": 0.03656709181526173,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.00011921601213241934,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.01803859264142497,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.05795343066592216,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -35.60729926008649,
+              "standard_error": 0.017553155539731906,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 17,
+          "runtime_ms": 780.636166,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 9.881698981686867,
+          "objective": 130.7523356305068,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 3.916715909870244,
+              "parameter": "CL",
+              "relative_bias_percent": -2.0821022532439004,
+              "standard_error": 0.28908567478668523,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 19.363144019817746,
+              "parameter": "V",
+              "relative_bias_percent": -3.184279900911271,
+              "standard_error": 1.0686595783032795,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.28589852161905943,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -4.700492793646853,
+              "standard_error": 0.013027036597289704,
+              "truth": 0.3
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.12370834168960422,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": 37.45371298844914,
+              "standard_error": 0.037476170518907496,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.023618906566576295,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.020467539801337534,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.07130688705237673,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -20.77012549735919,
+              "standard_error": 0.02112802811325427,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 18,
+          "runtime_ms": 870.776375,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 9.871230998814497,
+          "objective": 153.6474693322136,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.31292689703239,
+              "parameter": "CL",
+              "relative_bias_percent": 7.8231724258097435,
+              "standard_error": 0.23133125250462802,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 20.415140874416785,
+              "parameter": "V",
+              "relative_bias_percent": 2.0757043720839263,
+              "standard_error": 1.2224049182782428,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.32500080488553235,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 8.333601628510786,
+              "standard_error": 0.01483521104460797,
+              "truth": 0.3
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.05889723767785622,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -34.55862480238198,
+              "standard_error": 0.019987529777582863,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.0016681640935056086,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": null,
+              "standard_error": 0.01597604988387067,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.08346910177819081,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -7.2565535797879885,
+              "standard_error": 0.024979078057924667,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 19,
+          "runtime_ms": 862.8445,
+          "status": "success",
+          "uncertainty_qualified": false
+        }
+      ],
+      "tier": 1,
+      "truth": {
+        "CL": 4.0,
+        "SIGMA_ADD": 0.3,
+        "V": 20.0,
+        "omega_covariance[ETA_V,ETA_CL]": 0.0,
+        "omega_variance[ETA_CL]": 0.09,
+        "omega_variance[ETA_V]": 0.09
+      }
+    },
+    {
+      "eta_dimension": 2,
+      "name": "tier2_1cmt_oral_sparse",
+      "replicates": [
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 81,
+          "laplace_vs_quadrature_abs_error": 2.508265167595809,
+          "objective": 81.30236843354916,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 3.9131324068337268,
+              "parameter": "CL",
+              "relative_bias_percent": -2.171689829156831,
+              "standard_error": 0.21269986189448237,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 18.27413435828023,
+              "parameter": "V",
+              "relative_bias_percent": -8.629328208598857,
+              "standard_error": 1.0132748911796365,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.0172108873173136,
+              "parameter": "Ka",
+              "relative_bias_percent": 1.7210887317313572,
+              "standard_error": 0.06286796776327662,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.11552697347968031,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 15.526973479680308,
+              "standard_error": 0.020881092441317587,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.1126990403820078,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": 12.699040382007794,
+              "standard_error": 0.014894709000267922,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.10516293236131273,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": 16.847702623680814,
+              "standard_error": 0.02679704544275406,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.03128681271814088,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": -30.473749515242492,
+              "standard_error": 0.017555655348892776,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.07508090671014384,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -16.576770322062405,
+              "standard_error": 0.020631789359340288,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 0,
+          "runtime_ms": 466.716625,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 106,
+          "laplace_vs_quadrature_abs_error": 0.2151914954661791,
+          "objective": 51.793632076879625,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.293434010742216,
+              "parameter": "CL",
+              "relative_bias_percent": 7.335850268555411,
+              "standard_error": 0.18523825697653964,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 20.697433743614248,
+              "parameter": "V",
+              "relative_bias_percent": 3.4871687180712385,
+              "standard_error": 1.174091045118055,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.017355736053138,
+              "parameter": "Ka",
+              "relative_bias_percent": 1.7355736053138004,
+              "standard_error": 0.05659627089052065,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.1085632099377715,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 8.563209937771488,
+              "standard_error": 0.023799519889665558,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.08975815348087614,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": -10.241846519123866,
+              "standard_error": 0.020600503678633555,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.060315576832258466,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -32.9826924086017,
+              "standard_error": 0.016082512990330557,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.04334841881588009,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": -3.6701804091553467,
+              "standard_error": 0.014951020717323321,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.08864581967709453,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -1.504644803228292,
+              "standard_error": 0.022217579859576182,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 1,
+          "runtime_ms": 594.764084,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 66,
+          "laplace_vs_quadrature_abs_error": 0.48529485229326497,
+          "objective": 76.57974412297708,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 3.7167894063473703,
+              "parameter": "CL",
+              "relative_bias_percent": -7.080264841315742,
+              "standard_error": 0.17738404834246338,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 19.545559062374746,
+              "parameter": "V",
+              "relative_bias_percent": -2.272204688126269,
+              "standard_error": 1.0431481234482085,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.0445219844151512,
+              "parameter": "Ka",
+              "relative_bias_percent": 4.452198441515121,
+              "standard_error": 0.06483005338556505,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.11962814491705558,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 19.628144917055568,
+              "standard_error": 0.03168745999297769,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.11577473767759454,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": 15.774737677594532,
+              "standard_error": 0.020241662045333748,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.07463940897085854,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -17.067323365712735,
+              "standard_error": 0.02068485726860218,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.029507027024217744,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": -34.42882883507168,
+              "standard_error": 0.014630046717906313,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.06952470566489012,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -22.750327039010973,
+              "standard_error": 0.018885101354012564,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 2,
+          "runtime_ms": 373.324625,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 120,
+          "laplace_vs_quadrature_abs_error": 0.7495391194064354,
+          "objective": 66.60039769035821,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.006514086439737,
+              "parameter": "CL",
+              "relative_bias_percent": 0.16285216099343192,
+              "standard_error": 0.20468648219662564,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 21.525135771597142,
+              "parameter": "V",
+              "relative_bias_percent": 7.6256788579857115,
+              "standard_error": 1.3912066800812164,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.072318597172797,
+              "parameter": "Ka",
+              "relative_bias_percent": 7.231859717279709,
+              "standard_error": 0.062152672051605386,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.1107794451140046,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 10.779445114004595,
+              "standard_error": 0.038879855464761824,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.09474767215767536,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": -5.252327842324642,
+              "standard_error": 0.0229024347175619,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.08783479119905087,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -2.4057875566101425,
+              "standard_error": 0.022941066316898684,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.07379192473555003,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": 63.98205496788896,
+              "standard_error": 0.02237289107212614,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.12799171197564943,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": 42.21301330627715,
+              "standard_error": 0.031190127785161916,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 3,
+          "runtime_ms": 670.999959,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 70,
+          "laplace_vs_quadrature_abs_error": 0.563748453091236,
+          "objective": 51.82758434681453,
+          "per_parameter": [
+            {
+              "covered_95": false,
+              "estimate": 4.450630060684164,
+              "parameter": "CL",
+              "relative_bias_percent": 11.265751517104095,
+              "standard_error": 0.19294627706395165,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 19.375598257462283,
+              "parameter": "V",
+              "relative_bias_percent": -3.1220087126885865,
+              "standard_error": 1.1543766248887721,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.9497635465500748,
+              "parameter": "Ka",
+              "relative_bias_percent": -5.023645344992522,
+              "standard_error": 0.06207213730249104,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.0836050752620646,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -16.394924737935412,
+              "standard_error": 0.017000918525981967,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.12552179743009906,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": 25.521797430099053,
+              "standard_error": 0.017615195135247022,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.06172608341995939,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -31.41546286671179,
+              "standard_error": 0.017148076862090293,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.05587497819952779,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": 24.166618221172865,
+              "standard_error": 0.01676440531760543,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.08724754632475148,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -3.0582818613872353,
+              "standard_error": 0.02346119238510337,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 4,
+          "runtime_ms": 410.109208,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 161,
+          "laplace_vs_quadrature_abs_error": 1.109487020308876,
+          "objective": 67.31455069715199,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 3.945432967207493,
+              "parameter": "CL",
+              "relative_bias_percent": -1.364175819812674,
+              "standard_error": 0.1941855263830723,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 20.15574209559991,
+              "parameter": "V",
+              "relative_bias_percent": 0.7787104779995424,
+              "standard_error": 1.1025742337882058,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.9174285594904199,
+              "parameter": "Ka",
+              "relative_bias_percent": -8.25714405095801,
+              "standard_error": 0.055978107843957896,
+              "truth": 1.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.028697817800640096,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -71.3021821993599,
+              "standard_error": 0.026696750609227392,
+              "truth": 0.1
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.139691671334436,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": 39.69167133443599,
+              "standard_error": 0.016562865349015955,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.0876406582104878,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -2.62149087723577,
+              "standard_error": 0.021587681004470276,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.039767591015856606,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": -11.62757552031865,
+              "standard_error": 0.016584790331753252,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.07820289700282723,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -13.10789221908085,
+              "standard_error": 0.02084600650106554,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 5,
+          "runtime_ms": 904.099583,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 117,
+          "laplace_vs_quadrature_abs_error": 0.2425299226280515,
+          "objective": 71.04473246543616,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 3.923378595432373,
+              "parameter": "CL",
+              "relative_bias_percent": -1.9155351141906696,
+              "standard_error": 0.18234259300247788,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 20.071694054279643,
+              "parameter": "V",
+              "relative_bias_percent": 0.35847027139821463,
+              "standard_error": 1.2165509193559065,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.9922223223472186,
+              "parameter": "Ka",
+              "relative_bias_percent": -0.7777677652781367,
+              "standard_error": 0.051918221654518135,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.10027893265675242,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 0.27893265675241197,
+              "standard_error": 0.0485584907916154,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.09890307008705647,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": -1.0969299129435366,
+              "standard_error": 0.022805506343952602,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.07281713190431914,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -19.092075661867618,
+              "standard_error": 0.019870371675461306,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.03373683492898898,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": -25.02925571335781,
+              "standard_error": 0.01728375142556019,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.11296710350774722,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": 25.519003897496916,
+              "standard_error": 0.028091236550282363,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 6,
+          "runtime_ms": 651.452209,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 197,
+          "laplace_vs_quadrature_abs_error": 0.30701793971689995,
+          "objective": 46.07684931873801,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.0713876869727175,
+              "parameter": "CL",
+              "relative_bias_percent": 1.7846921743179367,
+              "standard_error": 0.16037763261664048,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 19.839511051620544,
+              "parameter": "V",
+              "relative_bias_percent": -0.8024447418972791,
+              "standard_error": 1.0586011028906401,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.9558590083350275,
+              "parameter": "Ka",
+              "relative_bias_percent": -4.4140991664972535,
+              "standard_error": 0.04013558510396185,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.11929944532241908,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 19.299445322419075,
+              "standard_error": 0.025188666315835082,
+              "truth": 0.1
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.05271904206116312,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": -47.28095793883689,
+              "standard_error": 0.020449672002107334,
+              "truth": 0.1
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.05115262534859955,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -43.16374961266716,
+              "standard_error": 0.013557292400650517,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.026947967884270483,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": -40.115626923843365,
+              "standard_error": 0.012531767344607354,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.08664999645097198,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -3.722226165586691,
+              "standard_error": 0.020755593269412374,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 7,
+          "runtime_ms": 1097.7622920000001,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 101,
+          "laplace_vs_quadrature_abs_error": 2.451047222921602,
+          "objective": 67.5099592893917,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.045768053745641,
+              "parameter": "CL",
+              "relative_bias_percent": 1.1442013436410159,
+              "standard_error": 0.19102817324210328,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 20.051479339529006,
+              "parameter": "V",
+              "relative_bias_percent": 0.2573966976450315,
+              "standard_error": 1.2451921085008841,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.9319143729556568,
+              "parameter": "Ka",
+              "relative_bias_percent": -6.808562704434317,
+              "standard_error": 0.055524182669683717,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.09006757954820983,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -9.93242045179017,
+              "standard_error": 0.016573903163150706,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.10610379257251808,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": 6.1037925725180715,
+              "standard_error": 0.014562483953151708,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.07758504312029961,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -13.79439653300043,
+              "standard_error": 0.02029201684505458,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.023459074859704436,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": -47.86872253399014,
+              "standard_error": 0.016712404369629286,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.10553598233079296,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": 17.262202589769963,
+              "standard_error": 0.026606598126879377,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 8,
+          "runtime_ms": 562.7854580000001,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 135,
+          "laplace_vs_quadrature_abs_error": 5.602126775000656,
+          "objective": 74.7975100988759,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.08932498412244,
+              "parameter": "CL",
+              "relative_bias_percent": 2.2331246030609986,
+              "standard_error": 0.2406959606729928,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 19.610465576967858,
+              "parameter": "V",
+              "relative_bias_percent": -1.9476721151607101,
+              "standard_error": 1.1721280878968543,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.0482265988836539,
+              "parameter": "Ka",
+              "relative_bias_percent": 4.822659888365388,
+              "standard_error": 0.054751179753282864,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.08544532703549557,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -14.554672964504437,
+              "standard_error": 0.021835823726158474,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.0979518406025943,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": -2.048159397405699,
+              "standard_error": 0.014575663915766491,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.1278197470545807,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": 42.02194117175635,
+              "standard_error": 0.031098527938125176,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.05504180516154736,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": 22.315122581216354,
+              "standard_error": 0.022445190201172804,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.10991547263834253,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": 22.128302931491707,
+              "standard_error": 0.027278519128521368,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 9,
+          "runtime_ms": 747.8607910000001,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 118,
+          "laplace_vs_quadrature_abs_error": 1.887732602932786,
+          "objective": 64.32802417578634,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.082423073531169,
+              "parameter": "CL",
+              "relative_bias_percent": 2.0605768382792267,
+              "standard_error": 0.21063289962180148,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 18.98264507288836,
+              "parameter": "V",
+              "relative_bias_percent": -5.0867746355582,
+              "standard_error": 1.1010536765228436,
+              "truth": 20.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.9077550153719515,
+              "parameter": "Ka",
+              "relative_bias_percent": -9.224498462804853,
+              "standard_error": 0.04632721133188745,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.084000629234314,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -15.999370765686,
+              "standard_error": 0.019022674965107823,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.09170334284073388,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": -8.296657159266127,
+              "standard_error": 0.014621859608757925,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.0960964885160137,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": 6.773876128904112,
+              "standard_error": 0.023865162255724374,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.03966754263806861,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": -11.849905248736414,
+              "standard_error": 0.01800448482761004,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.09614157660045432,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": 6.823974000504802,
+              "standard_error": 0.023781343254728284,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 10,
+          "runtime_ms": 663.590833,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 97,
+          "laplace_vs_quadrature_abs_error": 2.811113042912325,
+          "objective": 53.467862946038714,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.0501999030416505,
+              "parameter": "CL",
+              "relative_bias_percent": 1.2549975760412613,
+              "standard_error": 0.17495444110577693,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 19.065244975508207,
+              "parameter": "V",
+              "relative_bias_percent": -4.673775122458963,
+              "standard_error": 0.8813691008426155,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.0738897691945979,
+              "parameter": "Ka",
+              "relative_bias_percent": 7.388976919459789,
+              "standard_error": 0.05471142266033095,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.08505878792681519,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -14.941212073184815,
+              "standard_error": 0.02156436651318423,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.09352046196519596,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": -6.479538034804042,
+              "standard_error": 0.015149412979106647,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.0651097582851461,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -27.655824127615436,
+              "standard_error": 0.016549997465200215,
+              "truth": 0.09
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.012737247041533626,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": -71.69500657436973,
+              "standard_error": 0.011221364513776366,
+              "truth": 0.045
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.054556051480684244,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -39.382165021461944,
+              "standard_error": 0.014241462433769317,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 11,
+          "runtime_ms": 533.878083,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 115,
+          "laplace_vs_quadrature_abs_error": 0.6850383171729248,
+          "objective": 67.16823758013987,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 3.8806727111752015,
+              "parameter": "CL",
+              "relative_bias_percent": -2.983182220619962,
+              "standard_error": 0.19266033705867025,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 20.59713764007919,
+              "parameter": "V",
+              "relative_bias_percent": 2.9856882003959484,
+              "standard_error": 1.192272994180934,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.041033301978794,
+              "parameter": "Ka",
+              "relative_bias_percent": 4.103330197879407,
+              "standard_error": 0.05492791212661735,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.09102206928687563,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -8.977930713124373,
+              "standard_error": 0.020096361440570726,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.09625524891164068,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": -3.7447510883593242,
+              "standard_error": 0.014787284587544915,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.0880763652353399,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -2.1373719607334363,
+              "standard_error": 0.02246846340729088,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.04530806089549557,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": 0.6845797677679387,
+              "standard_error": 0.018212023074283903,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.1018364697040471,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": 13.15163300449678,
+              "standard_error": 0.025320724792279474,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 12,
+          "runtime_ms": 641.9131249999999,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 86,
+          "laplace_vs_quadrature_abs_error": 0.6542300040743925,
+          "objective": 64.60912492596749,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 3.8615333883714156,
+              "parameter": "CL",
+              "relative_bias_percent": -3.4616652907146106,
+              "standard_error": 0.1884948047391313,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 18.28286273404875,
+              "parameter": "V",
+              "relative_bias_percent": -8.585686329756257,
+              "standard_error": 0.9317733640830012,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.9781069812827413,
+              "parameter": "Ka",
+              "relative_bias_percent": -2.1893018717258683,
+              "standard_error": 0.052933146418474394,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.10503844386248248,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 5.038443862482477,
+              "standard_error": 0.026584371331136034,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.0974115956991365,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": -2.588404300863503,
+              "standard_error": 0.017301919142721358,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.0830009739445236,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -7.776695617195992,
+              "standard_error": 0.02130932638128739,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.04362093026575709,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": -3.0645994094286806,
+              "standard_error": 0.015226294117876139,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.06528498760319718,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -27.46112488533647,
+              "standard_error": 0.0171841299253268,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 13,
+          "runtime_ms": 504.84625000000005,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 140,
+          "laplace_vs_quadrature_abs_error": 2.6519406443221385,
+          "objective": 57.08457791287021,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.255966241939269,
+              "parameter": "CL",
+              "relative_bias_percent": 6.399156048481736,
+              "standard_error": 0.19645643564219878,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 20.545408100476468,
+              "parameter": "V",
+              "relative_bias_percent": 2.7270405023823407,
+              "standard_error": 1.151011543171562,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.0461323644773732,
+              "parameter": "Ka",
+              "relative_bias_percent": 4.613236447737323,
+              "standard_error": 0.05054317974144812,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.11074190678252022,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 10.741906782520209,
+              "standard_error": 0.020862251517514706,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.07380082406352473,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": -26.199175936475275,
+              "standard_error": 0.01543687167191582,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.07382573238642319,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -17.971408459529787,
+              "standard_error": 0.01873631575916166,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.03396218038811513,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": -24.528488026410816,
+              "standard_error": 0.015519899345131193,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.09427455771023917,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": 4.749508566932413,
+              "standard_error": 0.022927901005468324,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 14,
+          "runtime_ms": 778.391041,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 125,
+          "laplace_vs_quadrature_abs_error": 1.395786986540287,
+          "objective": 55.55627678447401,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.001689145477049,
+              "parameter": "CL",
+              "relative_bias_percent": 0.042228636926222585,
+              "standard_error": 0.21249580969700385,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 21.20781859837953,
+              "parameter": "V",
+              "relative_bias_percent": 6.039092991897643,
+              "standard_error": 1.0073853597744795,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.05464350147287,
+              "parameter": "Ka",
+              "relative_bias_percent": 5.464350147286989,
+              "standard_error": 0.053263488600709015,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.10832798072812817,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 8.327980728128168,
+              "standard_error": 0.026978306372529508,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.08554434396481082,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": -14.45565603518918,
+              "standard_error": 0.016960121091168057,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.10160520628624635,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": 12.894673651384837,
+              "standard_error": 0.025409139481092767,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.04904769080839644,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": 8.994868463103199,
+              "standard_error": 0.01599216098311758,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.0593543804275352,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -34.05068841384978,
+              "standard_error": 0.015732442204382045,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 15,
+          "runtime_ms": 687.030292,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 75,
+          "laplace_vs_quadrature_abs_error": 0.12595519074494632,
+          "objective": 52.6966935260092,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 3.822502026940476,
+              "parameter": "CL",
+              "relative_bias_percent": -4.437449326488096,
+              "standard_error": 0.14261318660450553,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 19.887728856069685,
+              "parameter": "V",
+              "relative_bias_percent": -0.5613557196515728,
+              "standard_error": 1.0020081659216347,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.007239043510067,
+              "parameter": "Ka",
+              "relative_bias_percent": 0.72390435100671,
+              "standard_error": 0.0552400576942637,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.06960468817716658,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -30.395311822833417,
+              "standard_error": 0.027685136044664525,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.11590848328549616,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": 15.908483285496155,
+              "standard_error": 0.014992888992367183,
+              "truth": 0.1
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.04639365088358491,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -48.45149901823899,
+              "standard_error": 0.012870285282892266,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.034677787806225276,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": -22.938249319499384,
+              "standard_error": 0.012257655522288101,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.06787087302985205,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -24.58791885571994,
+              "standard_error": 0.01791044990765677,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 16,
+          "runtime_ms": 458.03191599999997,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 130,
+          "laplace_vs_quadrature_abs_error": 2.012069038247205,
+          "objective": 66.71846720561527,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.118177047923813,
+              "parameter": "CL",
+              "relative_bias_percent": 2.954426198095317,
+              "standard_error": 0.19725208645401418,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 18.971968102598783,
+              "parameter": "V",
+              "relative_bias_percent": -5.140159487006084,
+              "standard_error": 1.1681785230011865,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 1.0218832008312033,
+              "parameter": "Ka",
+              "relative_bias_percent": 2.188320083120332,
+              "standard_error": 0.05557097685098835,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.10920954549528096,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 9.209545495280954,
+              "standard_error": 0.023309131670086712,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.08943330979047873,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": -10.566690209521278,
+              "standard_error": 0.018022740057254055,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.07852314549533966,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -12.752060560733709,
+              "standard_error": 0.02031549874443757,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.05107856792818283,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": 13.507928729295179,
+              "standard_error": 0.018889263677834806,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.11133785742411706,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": 23.708730471241182,
+              "standard_error": 0.027495719573375484,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 17,
+          "runtime_ms": 730.7631660000001,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 84,
+          "laplace_vs_quadrature_abs_error": 1.7788259476781008,
+          "objective": 44.27525081041786,
+          "per_parameter": [
+            {
+              "covered_95": false,
+              "estimate": 4.415230348418064,
+              "parameter": "CL",
+              "relative_bias_percent": 10.380758710451609,
+              "standard_error": 0.1821118594738736,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 21.176465751660942,
+              "parameter": "V",
+              "relative_bias_percent": 5.882328758304709,
+              "standard_error": 1.0996710504677127,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.9911357425401035,
+              "parameter": "Ka",
+              "relative_bias_percent": -0.8864257459896496,
+              "standard_error": 0.05180147176235572,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.07949085824229503,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": -20.509141757704977,
+              "standard_error": 0.018434771741421992,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.0966743710998988,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": -3.325628900101199,
+              "standard_error": 0.014103544979821648,
+              "truth": 0.1
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.05781153185006851,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -35.76496461103499,
+              "standard_error": 0.015046539328317288,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.023599309276701355,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": -47.55709049621921,
+              "standard_error": 0.012539197378292191,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.0729008415231715,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -18.999064974253887,
+              "standard_error": 0.018858396362926834,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 18,
+          "runtime_ms": 472.029041,
+          "status": "success",
+          "uncertainty_qualified": true
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 250,
+          "laplace_vs_quadrature_abs_error": 3.2062142088782224,
+          "objective": 42.233851447341515,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 4.034611598282194,
+              "parameter": "CL",
+              "relative_bias_percent": 0.86528995705486,
+              "standard_error": 0.18414893298015758,
+              "truth": 4.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 20.367352427640945,
+              "parameter": "V",
+              "relative_bias_percent": 1.8367621382047261,
+              "standard_error": 1.0350568463660408,
+              "truth": 20.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.9743566572779985,
+              "parameter": "Ka",
+              "relative_bias_percent": -2.5643342722001528,
+              "standard_error": 0.03801968432641835,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.12841102206522875,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 28.411022065228746,
+              "standard_error": 0.020242465063686425,
+              "truth": 0.1
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.03307753032255014,
+              "parameter": "SIGMA_PROP",
+              "relative_bias_percent": -66.92246967744985,
+              "standard_error": 0.022851627674811137,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.07204032711042654,
+              "parameter": "omega_variance[ETA_CL]",
+              "relative_bias_percent": -19.95519209952606,
+              "standard_error": 0.01786527245605521,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.05065618268074174,
+              "parameter": "omega_covariance[ETA_V,ETA_CL]",
+              "relative_bias_percent": 12.569294846092765,
+              "standard_error": 0.015113319438021758,
+              "truth": 0.045
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.07916391296953951,
+              "parameter": "omega_variance[ETA_V]",
+              "relative_bias_percent": -12.040096700511654,
+              "standard_error": 0.01880652449256071,
+              "truth": 0.09
+            }
+          ],
+          "replicate": 19,
+          "runtime_ms": 1364.760167,
+          "status": "success",
+          "uncertainty_qualified": false
+        }
+      ],
+      "tier": 2,
+      "truth": {
+        "CL": 4.0,
+        "Ka": 1.0,
+        "SIGMA_ADD": 0.1,
+        "SIGMA_PROP": 0.1,
+        "V": 20.0,
+        "omega_covariance[ETA_V,ETA_CL]": 0.045,
+        "omega_variance[ETA_CL]": 0.09,
+        "omega_variance[ETA_V]": 0.09
+      }
+    },
+    {
+      "eta_dimension": 2,
+      "name": "tier6_mm_oral_sparse",
+      "replicates": [
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 30,
+          "laplace_vs_quadrature_abs_error": 26.0203048590145,
+          "objective": 44.132254345263206,
+          "per_parameter": [
+            {
+              "covered_95": false,
+              "estimate": 0.3875481153597355,
+              "parameter": "KA",
+              "relative_bias_percent": -61.24518846402645,
+              "standard_error": 0.05101185057944566,
+              "truth": 1.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 3.5517235839705004,
+              "parameter": "V",
+              "relative_bias_percent": -28.965528320589993,
+              "standard_error": 0.18969227581267525,
+              "truth": 5.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 8.837091337217432,
+              "parameter": "VMAX",
+              "relative_bias_percent": 76.74182674434863,
+              "standard_error": 0.8576599811375615,
+              "truth": 5.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 6.652927494423035,
+              "parameter": "KM",
+              "relative_bias_percent": 232.64637472115174,
+              "standard_error": 0.8474044631856992,
+              "truth": 2.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.2533696442569076,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 153.3696442569076,
+              "standard_error": 0.05352548031793915,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.21150810899696423,
+              "parameter": "omega_variance[ETA_KA]",
+              "relative_bias_percent": 135.00900999662693,
+              "standard_error": 0.06210051501189041,
+              "truth": 0.09
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.06847875076543085,
+              "parameter": "omega_covariance[ETA_VMAX,ETA_KA]",
+              "relative_bias_percent": null,
+              "standard_error": 0.03107411957745518,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.1167398015227604,
+              "parameter": "omega_variance[ETA_VMAX]",
+              "relative_bias_percent": -27.037624048274754,
+              "standard_error": 0.045103000435613806,
+              "truth": 0.16
+            }
+          ],
+          "replicate": 0,
+          "runtime_ms": 145710.241959,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 30,
+          "laplace_vs_quadrature_abs_error": 2.1743139528371955,
+          "objective": 82.90140197658344,
+          "per_parameter": [
+            {
+              "covered_95": false,
+              "estimate": 0.48045396604679064,
+              "parameter": "KA",
+              "relative_bias_percent": -51.954603395320945,
+              "standard_error": 0.04056143295746195,
+              "truth": 1.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 4.563346552999797,
+              "parameter": "V",
+              "relative_bias_percent": -8.733068940004056,
+              "standard_error": 0.08985014335680207,
+              "truth": 5.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 7.84491302124036,
+              "parameter": "VMAX",
+              "relative_bias_percent": 56.8982604248072,
+              "standard_error": 0.6160239552712194,
+              "truth": 5.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 11.470140519847218,
+              "parameter": "KM",
+              "relative_bias_percent": 473.5070259923609,
+              "standard_error": 1.3227405554705471,
+              "truth": 2.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.2667971646988636,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 166.7971646988636,
+              "standard_error": 0.03625272136018209,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.06810981785366312,
+              "parameter": "omega_variance[ETA_KA]",
+              "relative_bias_percent": -24.32242460704098,
+              "standard_error": 0.011228852036339195,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.011333760318649092,
+              "parameter": "omega_covariance[ETA_VMAX,ETA_KA]",
+              "relative_bias_percent": null,
+              "standard_error": 0.007130329905469231,
+              "truth": 0.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.06838227876526162,
+              "parameter": "omega_variance[ETA_VMAX]",
+              "relative_bias_percent": -57.26107577171149,
+              "standard_error": 0.012370891498323596,
+              "truth": 0.16
+            }
+          ],
+          "replicate": 1,
+          "runtime_ms": 177398.769,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 30,
+          "laplace_vs_quadrature_abs_error": null,
+          "objective": 28.838593327181005,
+          "per_parameter": [
+            {
+              "covered_95": true,
+              "estimate": 0.5708507382163246,
+              "parameter": "KA",
+              "relative_bias_percent": -42.91492617836754,
+              "standard_error": 3.425941505514342,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 4.969836125065913,
+              "parameter": "V",
+              "relative_bias_percent": -0.603277498681738,
+              "standard_error": 0.29475478409779543,
+              "truth": 5.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 4.118446701372478,
+              "parameter": "VMAX",
+              "relative_bias_percent": -17.63106597255044,
+              "standard_error": 12.571789894480336,
+              "truth": 5.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 2.5554732481636324,
+              "parameter": "KM",
+              "relative_bias_percent": 27.77366240818162,
+              "standard_error": 1.3891987988648231,
+              "truth": 2.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.10518228633498687,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 5.182286334986865,
+              "standard_error": 0.14576547835581483,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.14273683950100627,
+              "parameter": "omega_variance[ETA_KA]",
+              "relative_bias_percent": 58.59648833445142,
+              "standard_error": 2.4680471788946745,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.10196311681110357,
+              "parameter": "omega_covariance[ETA_VMAX,ETA_KA]",
+              "relative_bias_percent": null,
+              "standard_error": 1.3171006711268771,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.13922478298185798,
+              "parameter": "omega_variance[ETA_VMAX]",
+              "relative_bias_percent": -12.984510636338767,
+              "standard_error": 0.8318806482059938,
+              "truth": 0.16
+            }
+          ],
+          "replicate": 2,
+          "runtime_ms": 201660.444709,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 30,
+          "laplace_vs_quadrature_abs_error": null,
+          "objective": 36.61367339198411,
+          "per_parameter": [
+            {
+              "covered_95": false,
+              "estimate": 0.5804062973527588,
+              "parameter": "KA",
+              "relative_bias_percent": -41.959370264724114,
+              "standard_error": 0.07136954980904077,
+              "truth": 1.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 5.070659503645658,
+              "parameter": "V",
+              "relative_bias_percent": 1.413190072913153,
+              "standard_error": 0.10410364956281667,
+              "truth": 5.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 4.3083409337735,
+              "parameter": "VMAX",
+              "relative_bias_percent": -13.833181324530006,
+              "standard_error": 0.6129515639771898,
+              "truth": 5.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 3.3056922051161073,
+              "parameter": "KM",
+              "relative_bias_percent": 65.28461025580536,
+              "standard_error": 0.468071455190441,
+              "truth": 2.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.13092519031919939,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 30.92519031919938,
+              "standard_error": 0.026710672424971348,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.19922026541415308,
+              "parameter": "omega_variance[ETA_KA]",
+              "relative_bias_percent": 121.35585046017009,
+              "standard_error": 0.0683138262152718,
+              "truth": 0.09
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.09354546694611945,
+              "parameter": "omega_covariance[ETA_VMAX,ETA_KA]",
+              "relative_bias_percent": null,
+              "standard_error": 0.05605013351493785,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.27460132154457356,
+              "parameter": "omega_variance[ETA_VMAX]",
+              "relative_bias_percent": 71.62582596535847,
+              "standard_error": 0.09550408117455067,
+              "truth": 0.16
+            }
+          ],
+          "replicate": 3,
+          "runtime_ms": 160711.52175,
+          "status": "success",
+          "uncertainty_qualified": false
+        },
+        {
+          "boundary_categories": {},
+          "boundary_diagnostics": [],
+          "converged": false,
+          "failed_subjects": 0,
+          "iterations": 30,
+          "laplace_vs_quadrature_abs_error": 5.850833229472855,
+          "objective": 53.04728338540981,
+          "per_parameter": [
+            {
+              "covered_95": false,
+              "estimate": 0.41259964728287724,
+              "parameter": "KA",
+              "relative_bias_percent": -58.74003527171227,
+              "standard_error": 0.03912761907276756,
+              "truth": 1.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 3.9690702294362366,
+              "parameter": "V",
+              "relative_bias_percent": -20.61859541127527,
+              "standard_error": 0.1742536546477652,
+              "truth": 5.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 8.941336138182036,
+              "parameter": "VMAX",
+              "relative_bias_percent": 78.82672276364073,
+              "standard_error": 0.9277046986283355,
+              "truth": 5.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 9.457324370267955,
+              "parameter": "KM",
+              "relative_bias_percent": 372.8662185133977,
+              "standard_error": 1.3580032943674867,
+              "truth": 2.0
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.3456488858004754,
+              "parameter": "SIGMA_ADD",
+              "relative_bias_percent": 245.6488858004754,
+              "standard_error": 0.07164502573710181,
+              "truth": 0.1
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.10372794699631722,
+              "parameter": "omega_variance[ETA_KA]",
+              "relative_bias_percent": 15.253274440352477,
+              "standard_error": 0.024344276460963436,
+              "truth": 0.09
+            },
+            {
+              "covered_95": false,
+              "estimate": 0.05557651230611873,
+              "parameter": "omega_covariance[ETA_VMAX,ETA_KA]",
+              "relative_bias_percent": null,
+              "standard_error": 0.018340070749791625,
+              "truth": 0.0
+            },
+            {
+              "covered_95": true,
+              "estimate": 0.13962162804068956,
+              "parameter": "omega_variance[ETA_VMAX]",
+              "relative_bias_percent": -12.736482474569026,
+              "standard_error": 0.03613806712821183,
+              "truth": 0.16
+            }
+          ],
+          "replicate": 4,
+          "runtime_ms": 165647.81737499998,
+          "status": "success",
+          "uncertainty_qualified": false
+        }
+      ],
+      "tier": 6,
+      "truth": {
+        "KA": 1.0,
+        "KM": 2.0,
+        "SIGMA_ADD": 0.1,
+        "V": 5.0,
+        "VMAX": 5.0,
+        "omega_covariance[ETA_VMAX,ETA_KA]": 0.0,
+        "omega_variance[ETA_KA]": 0.09,
+        "omega_variance[ETA_VMAX]": 0.16
+      }
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schema_version": "mantra.model-package/v1alpha3",
+  "scientific_model": {
+    "id": "tier0-normal-normal-random-intercept",
+    "parameters": [
+      {"id": "THETA", "value": 8.0, "unit": {"symbol": "au"}, "domain": "positive", "role": "structural"},
+      {"id": "SIGMA_ADD", "value": 1.5, "unit": {"symbol": "au"}, "domain": "nonnegative", "role": "residual"}
+    ],
+    "random_effects": [
+      {"id": "IIV", "effects": ["ETA_THETA"], "covariance": [[2.0]]}
+    ],
+    "individual_parameters": [
+      {
+        "id": "Theta_i",
+        "unit": {"symbol": "au"},
+        "expression": {"op": "add", "args": [{"op": "fixed", "id": "THETA"}, {"op": "random_effect", "id": "ETA_THETA"}]}
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "IDENTITY",
+        "compartments": ["Y"],
+        "derivatives": [
+          {
+            "op": "multiply",
+            "args": [
+              {"op": "constant", "value": 2000.0},
+              {"op": "subtract", "left": {"op": "individual", "id": "Theta_i"}, "right": {"op": "state", "id": "Y"}}
+            ]
+          }
+        ],
+        "dose_compartment": "Y"
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "IDENTITY",
+        "prediction": {"compartment": {"id": "Y"}},
+        "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": ["pk.generic_ode", "iiv.additive"],
+  "extensions": {}
+}
