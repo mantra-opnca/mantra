@@ -1,6 +1,6 @@
 # Bounded parameter variability, IOV decomposition, and SHASH manifold diagnostics
 
-This directory documents the mathematical foundations, independent oracle comparisons, variance decompositions, and latent manifold diagnostics for bounded parameter domains (`ParameterDomain::Bounded { lower, upper }`), addressing **GitHub Issues #69 and #70** in alignment with G0/G1 requirements (`AGENTS.md` Invariant 1 and Invariant 2).
+This directory documents the mathematical foundations, independent oracle comparisons, variance decompositions, and latent manifold diagnostics for bounded parameter domains (`ParameterDomain::Bounded { lower, upper }`), addressing **GitHub Issues #69, #70, and #80** in alignment with G0/G1 requirements (`AGENTS.md` Invariant 1 and Invariant 2).
 
 ---
 
@@ -17,7 +17,7 @@ MANTRA resolves this ambiguity by establishing clear scientific contracts per `A
 1. **Never report a bare "CV%"**: MANTRA explicitly distinguishes **Conventional Integration-based CV%** (exact moments via Prybylski 2024 `pmxcv`), **Conventional Mode Delta-Method CV%**, and **Intrinsic Riemannian Dispersion** ($\sigma_g = \omega$).
 2. **Boundary-Preserving IOV Composition**: Between-subject variability ($\eta_i \sim \mathcal{N}(0, \omega^2)$) and inter-occasion variability ($\kappa_{i,j} \sim \mathcal{N}(0, \pi^2)$) compose additively on the manifold chart: $\theta_{i,j} = \theta_{\mathrm{pop}} + \eta_i + \kappa_{i,j}$, guaranteeing zero boundary breaches across all draws.
 3. **Law of Total Variance Decomposition**: Exact quadrature decomposes natural-scale variance into IIV and IOV fractions: $\operatorname{Var}(P) = \operatorname{Var}_{\mathrm{IIV}} + \operatorname{Var}_{\mathrm{IOV}}$.
-4. **Latent Manifold SHASH Diagnostics**: Sinh-Arcsinh (SHASH, Jones & Pewsey 2009) deformation diagnostics $(\epsilon, \delta)$ monitor latent EBE distributions for skewness and heavy-tail kurtosis, backed by a formal likelihood ratio deviance test $\Delta \mathrm{NLL} \sim \chi^2_2$.
+4. **Latent Manifold SHASH Diagnostics**: Sinh-Arcsinh (SHASH, Jones & Pewsey 2009) deformation diagnostics $(\epsilon, \delta)$ monitor latent EBE distributions for skewness and tail-weight departures. A nuisance-adjusted Rao score gate provides an $O(N)$ zero-iteration Gaussian screen; rejected samples proceed to an exact-derivative likelihood-ratio fit.
 
 ---
 
@@ -121,25 +121,34 @@ The log-likelihood for sample $x_1, \dots, x_N$ is:
 $$\ln L(\mu, \sigma, \epsilon, \delta) = -N \ln(\sqrt{2\pi}\sigma) + \sum_{i=1}^N \ln \delta + \sum_{i=1}^N \ln C_i - \frac{1}{2}\sum_{i=1}^N \ln(1 + Z_i^2) - \frac{1}{2}\sum_{i=1}^N S_i^2$$
 where $Z_i = (x_i - \mu)/\sigma$, $S_i = \sinh(\delta \operatorname{asinh}(Z_i) - \epsilon)$, and $C_i = \cosh(\delta \operatorname{asinh}(Z_i) - \epsilon)$.
 
-### 4D Joint Maximum Likelihood Estimation
-MANTRA optimizes $(\mu, \sigma, \epsilon, \delta)$ jointly via 4D Nelder-Mead simplex optimization, initialized at the exact Gaussian maximum likelihood estimate $(\bar{X}, s, 0, 1)$. The deviance statistic:
+### Gaussian Rao Gate and Product-Manifold Fit
+
+The executable chart is
+$$\boldsymbol{\xi}=(\mu,\zeta=\log\sigma,\epsilon,\tau=\log\delta)\in\mathbb{R}^4,$$
+with retractions $\sigma=e^\zeta$ and $\delta=e^\tau$. The Gaussian null is the exact maximum-likelihood point $(\bar X,\log s_{\mathrm{MLE}},0,0)$, where both nuisance scores vanish. No clipping or finite positive-scale boundary is used.
+
+At that point MANTRA evaluates the closed-form deformation scores and the nuisance-adjusted expected-information block. The declared Rao statistic is
+$$\lambda_{\mathrm{Score}}=S_{\mathrm{def}}^T I_{\mathrm{def,eff}}^{-1}S_{\mathrm{def}},$$
+with the asymptotic $\chi^2_2$ reference law and exact 95% threshold $5.9914645471$. Samples below the threshold return the Gaussian identity with zero optimization iterations. Rejected samples use a damped trust-region Newton method driven by exact `HigherOrderDual` gradients and Hessians. The likelihood-ratio deviance for this second stage is
 $$\Delta \mathrm{NLL} = 2 \left( \mathrm{NLL}_{\mathrm{Gauss}} - \mathrm{NLL}_{\mathrm{SHASH}} \right)$$
-follows an asymptotic $\chi^2_2$ distribution under the Gaussian null hypothesis.
+with a separately declared asymptotic $\chi^2_2$ reference law. Inverting the converged observed Hessian in the declared chart supplies Laplace standard errors; the $\tau$ uncertainty is mapped to $\delta$ by the delta method.
 
 ### Validation Cohorts
 
-Three synthetic cohorts of $N = 400$ EBEs were evaluated:
+Three synthetic cohorts of $N = 250$ EBEs were evaluated:
 - **Cohort A (Gaussian Null)**: $\epsilon^* = 0.0, \delta^* = 1.0$.
 - **Cohort B (Skewed)**: $\epsilon^* = 0.5, \delta^* = 1.0$.
 - **Cohort C (Heavy-Tailed)**: $\epsilon^* = 0.0, \delta^* = 0.65$.
 
-| Cohort | True $(\epsilon, \delta)$ | Fitted $\hat{\epsilon}$ | Fitted $\hat{\delta}$ | Deviance $\Delta \mathrm{NLL}$ | $p$-value ($\chi^2_2$) | Classification |
-|:---|:---|:---|:---|:---|:---|:---|
-| **Cohort A** | $(0.0, 1.0)$ | $0.02$ | $1.23$ | $2.77$ | $0.251$ | Gaussian consistent |
-| **Cohort B** | $(0.5, 1.0)$ | $0.72$ | $1.23$ | $32.47$ | $8.91 \times 10^{-8}$ | Significant positive skewness |
-| **Cohort C** | $(0.0, 0.65)$ | $0.03$ | $0.65$ | $17.58$ | $1.52 \times 10^{-4}$ | Significant heavy tails / outlier concentration |
+| Cohort | Rao statistic | Iterations | Fitted $(\hat\epsilon,\hat\delta)$ | LRT deviance | Decision |
+|:---|---:|---:|:---|---:|:---|
+| **A: Gaussian** | $1.53$ | $0$ | $(0,1)$ | not evaluated | Gaussian consistent by score |
+| **B: Skewed** | $21.79$ | $6$ | $(0.72,1.23)$ | $31.46$ | Significant positive skewness |
+| **C: Heavy-tailed** | $18.71$ | $5$ | $(0.03,0.65)$ | $16.58$ | Significant heavy tails |
 
-**Oracle Agreement**: Independent golden-section alternating line search in `mantra-reference` obtained $\hat{\epsilon} = 0.63$ for Cohort B and $\hat{\delta} = 0.69$ for Cohort C, confirming reliable convergence across disparate optimization topologies.
+**Independent evidence**: Composite-Simpson score oracles agree with production to at most $1.3\times10^{-11}$. Independent golden-section fits make the same Gaussian/non-Gaussian decisions as the score gate. Both fitted alternatives exhibit local convergence orders above $2.3$. In a deterministic 200-replicate, 250-subject simulation, unconditional 95% interval coverage was $95.5\%$ for $\epsilon$ and $95.0\%$ for $\delta$; the single score-screened replicate remained in the denominator and no fit failures occurred. Exact chart gradients and Hessians are also checked against central finite differences.
+
+The CLI report keeps the score statistic/p-value distinct from the likelihood-ratio deviance/p-value and names the test used for classification. Score-screened results have the exact null fit (`shash_epsilon = 0`, `shash_delta = 1`, deviance $0$, LRT p-value $1$); their classification is based on the separately reported Rao result. Optimization failures are retained explicitly as `shash_failure` rather than being silently dropped.
 
 ### CLI Activation and Policy
 Per user requirements, SHASH diagnostics are evaluated automatically during `mantra diagnostics` whenever the subject count $N \ge 10$.

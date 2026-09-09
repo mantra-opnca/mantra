@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.validation.scipy-oracle-comparison/v1alpha1",
+  "schema_version": "mantra.validation.scipy-oracle-comparison/v1alpha2",
   "unit_interval_grid_points": 77,
   "max_unit_cv_abs_error_percent": 5.352101169364687e-06,
   "max_unit_mean_abs_error": 7.290990033936851e-10,
@@ -10,9 +10,34 @@
   "max_iov_total_variance_discrepancy": 0.0,
   "total_boundary_breaches": 0,
   "shash_chi2_p_value_errors": {
-    "cohort_a_gaussian": 5.551115123125783e-17,
-    "cohort_b_skewed": 1.3234889800848443e-23,
+    "cohort_a_gaussian": 0.0,
+    "cohort_b_skewed": 5.293955920339377e-23,
+    "cohort_c_heavy_tail": 1.0842021724855044e-19
+  },
+  "shash_score_chi2_p_value_errors": {
+    "cohort_a_gaussian": 1.6653345369377348e-16,
+    "cohort_b_skewed": 1.6940658945086007e-20,
     "cohort_c_heavy_tail": 0.0
+  },
+  "shash_score_oracle_errors": {
+    "cohort_a_gaussian": 1.006528194125167e-12,
+    "cohort_b_skewed": 2.525979425627156e-12,
+    "cohort_c_heavy_tail": 1.2104095503673307e-11
+  },
+  "shash_standard_error_coverage": {
+    "delta_coverage_including_all_replicates": 0.95,
+    "delta_covered_replicates": 190,
+    "epsilon_coverage_including_all_replicates": 0.955,
+    "epsilon_covered_replicates": 191,
+    "failed_fit_replicates": 0,
+    "failure_reasons": {},
+    "interval_estimates": 199,
+    "nominal_coverage": 0.95,
+    "replicates": 200,
+    "score_screened_replicates": 1,
+    "subjects_per_replicate": 250,
+    "true_delta": 1.0,
+    "true_epsilon": 0.5
   },
   "status": "PASSED_ALL_SCIPY_ORACLES"
 }

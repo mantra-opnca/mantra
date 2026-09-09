@@ -5,7 +5,7 @@
 //! do not share any algorithmic code or quadrature strategies with `mantra-engine`:
 //! - Uses composite Simpson's rule rather than Gauss-Hermite quadrature.
 //! - Uses Box-Muller Monte Carlo sampling with standard error tracking.
-//! - Uses alternating 1D golden-section search for SHASH optimization rather than Nelder-Mead.
+//! - Uses alternating 1D golden-section search rather than the production trust-region Newton fit.
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -151,6 +151,63 @@ pub fn reference_bounded_moments_monte_carlo(
     let se_mean = sd / n_f.sqrt();
 
     Ok((mean, variance, cv_pct, se_mean))
+}
+
+/// Clean-room Rao score oracle for the SHASH deformation block at the Gaussian maximum-
+/// likelihood null. The expected information is recomputed by composite Simpson integration;
+/// production instead uses independently precomputed constants and exact dual-number derivatives.
+/// Returns `(score_epsilon, score_tau, information_epsilon, information_tau, statistic)`.
+pub fn reference_shash_rao_score(
+    etas: &[f64],
+    integration_intervals: usize,
+) -> Result<(f64, f64, f64, f64, f64)> {
+    if etas.len() < 3 {
+        return Err("at least 3 EBEs are required for the SHASH Rao score".into());
+    }
+    let n = etas.len() as f64;
+    let mean = etas.iter().sum::<f64>() / n;
+    let mle_sd = (etas.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n).sqrt();
+    if !mle_sd.is_finite() || mle_sd <= 0.0 {
+        return Err("SHASH Rao score requires nonzero finite Gaussian MLE scale".into());
+    }
+
+    let epsilon_score = |z: f64| z.powi(3) / (1.0 + z * z).sqrt();
+    let tau_score = |z: f64| 1.0 - z.asinh() * epsilon_score(z);
+    let raw_epsilon_information = reference_simpson_normal_expectation(
+        |z| epsilon_score(z).powi(2),
+        10.0,
+        integration_intervals,
+    );
+    let location_epsilon_cross =
+        reference_simpson_normal_expectation(|z| z * epsilon_score(z), 10.0, integration_intervals);
+    let raw_tau_information =
+        reference_simpson_normal_expectation(|z| tau_score(z).powi(2), 10.0, integration_intervals);
+    let scale_tau_cross = reference_simpson_normal_expectation(
+        |z| (z * z - 1.0) * tau_score(z),
+        10.0,
+        integration_intervals,
+    );
+    // Schur complements against Gaussian location (information 1) and log-scale
+    // (information 2), respectively. Parity makes the deformation cross-term exactly zero.
+    let information_epsilon = raw_epsilon_information - location_epsilon_cross.powi(2);
+    let information_tau = raw_tau_information - 0.5 * scale_tau_cross.powi(2);
+
+    let mut score_epsilon = 0.0;
+    let mut score_tau = 0.0;
+    for &eta in etas {
+        let z = (eta - mean) / mle_sd;
+        score_epsilon += epsilon_score(z);
+        score_tau += tau_score(z);
+    }
+    let statistic = score_epsilon.powi(2) / (n * information_epsilon)
+        + score_tau.powi(2) / (n * information_tau);
+    Ok((
+        score_epsilon,
+        score_tau,
+        information_epsilon,
+        information_tau,
+        statistic,
+    ))
 }
 
 /// Clean-room evaluation of SHASH negative log-likelihood over 4 parameters (mu, sigma, epsilon, delta).
@@ -317,5 +374,15 @@ mod tests {
             (simpson_cv - mc_cv).abs() < 1.0,
             "MC CV% should match Simpson within 1%"
         );
+    }
+
+    #[test]
+    fn shash_rao_information_is_positive_after_nuisance_adjustment() {
+        let sample = [-1.2, -0.7, -0.2, 0.1, 0.5, 0.9, 1.6];
+        let (_, _, information_epsilon, information_tau, statistic) =
+            reference_shash_rao_score(&sample, 20_000).unwrap();
+        assert!((information_epsilon - 0.509_566_751_874_279).abs() < 1e-10);
+        assert!((information_tau - 0.226_655_521_746_538).abs() < 1e-10);
+        assert!(statistic >= 0.0);
     }
 }

@@ -125,7 +125,24 @@
             "null"
           ]
         },
+        "shash_decision_test": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShashDecisionTest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "shash_delta": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shash_delta_standard_error": {
           "format": "double",
           "type": [
             "number",
@@ -146,7 +163,67 @@
             "null"
           ]
         },
+        "shash_epsilon_standard_error": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shash_failure": {
+          "description": "Retains a failed SHASH diagnostic in the report instead of silently dropping it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "shash_optimization_status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShashOptimizationStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shash_optimizer_evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "shash_optimizer_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "shash_p_value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shash_score_p_value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shash_score_rejects_gaussian": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "shash_score_statistic": {
           "format": "double",
           "type": [
             "number",
@@ -398,6 +475,21 @@
         "record_state"
       ],
       "type": "object"
+    },
+    "ShashDecisionTest": {
+      "description": "Sinh-Arcsinh (SHASH) latent manifold deformation diagnostic for empirical Bayes estimates (EBEs).\n\nUnder the Jones & Pewsey (2009) formulation:\n$$z_i = \\sinh\\left(\\delta \\operatorname{arcsinh}(r_i) - \\epsilon\\right)$$\nwhere $r_i = (\\hat{\\eta}_i - \\bar{\\eta}) / s$ are standardized EBEs.\n- $\\epsilon$: measures directional asymmetry / skewness.\n- $\\delta$: measures tail heaviness / kurtosis ($\\delta < 1$ heavy tails, $\\delta > 1$ light tails, $\\delta = 1$ Gaussian).",
+      "enum": [
+        "rao_score",
+        "likelihood_ratio_after_score_gate"
+      ],
+      "type": "string"
+    },
+    "ShashOptimizationStatus": {
+      "enum": [
+        "score_screened_gaussian",
+        "trust_region_newton_converged"
+      ],
+      "type": "string"
     },
     "SubjectDiagnostic": {
       "additionalProperties": false,

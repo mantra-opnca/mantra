@@ -21,10 +21,12 @@
 //! 4. **IOV Variance Decomposition**: additive chart composition $\theta_{i,j} = \theta_{\mathrm{pop}} + \eta_i + \kappa_{i,j}$
 //!    guaranteeing boundary preservation with exact law-of-total-variance decomposition.
 //! 5. **Transformation-Invariant SHASH Diagnostics** (Jones & Pewsey 2009): Sinh-Arcsinh latent manifold
-//!    deformation diagnostics $(\epsilon, \delta)$ and deviance testing against Gaussianity.
+//!    deformation diagnostics $(\epsilon, \delta)$ with a nuisance-adjusted Rao score gate and
+//!    exact-derivative chart-respecting likelihood-ratio fit.
 
-use mantra_model::ParameterDomain;
+use mantra_model::{DualNumber, HigherOrderDual, ParameterDomain};
 use mantra_types::{MantraError, Result};
+use nalgebra::{SMatrix, SVector};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -398,6 +400,20 @@ pub fn compute_iov_variance_decomposition(
 /// where $r_i = (\hat{\eta}_i - \bar{\eta}) / s$ are standardized EBEs.
 /// - $\epsilon$: measures directional asymmetry / skewness.
 /// - $\delta$: measures tail heaviness / kurtosis ($\delta < 1$ heavy tails, $\delta > 1$ light tails, $\delta = 1$ Gaussian).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ShashDecisionTest {
+    RaoScore,
+    LikelihoodRatioAfterScoreGate,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ShashOptimizationStatus {
+    ScoreScreenedGaussian,
+    TrustRegionNewtonConverged,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ShashEbeDiagnostic {
@@ -411,12 +427,219 @@ pub struct ShashEbeDiagnostic {
     pub shash_delta: f64,
     pub gaussian_nll: f64,
     pub shash_nll: f64,
+    /// Rao score statistic in the nuisance-adjusted $(\epsilon, \tau=\log\delta)$ block.
+    pub score_statistic: f64,
+    /// Upper-tail probability under the declared asymptotic $\chi^2_2$ score reference law.
+    pub score_p_value: f64,
+    /// Whether the score gate rejected the Gaussian null and triggered SHASH optimization.
+    pub score_rejects_gaussian: bool,
     pub deviance: f64,
+    /// Upper-tail probability under the declared asymptotic $\chi^2_2$ LRT reference law.
     pub p_value: f64,
+    /// Test used for the reported diagnostic classification.
+    pub decision_test: ShashDecisionTest,
+    pub optimization_status: ShashOptimizationStatus,
+    pub optimizer_iterations: usize,
+    pub optimizer_evaluations: usize,
+    /// Infinity norm of the exact chart gradient after each accepted Newton iterate.
+    pub accepted_gradient_norms: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub epsilon_standard_error: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delta_standard_error: Option<f64>,
     pub diagnostic_classification: String,
 }
 
-/// Evaluates empirical moments, fits SHASH parameters, and performs deviance test against Gaussianity.
+const SHASH_SCORE_THRESHOLD_95: f64 = 5.991_464_547_107_979;
+// Per-observation nuisance-adjusted expected information at the Gaussian null. These constants
+// are Gaussian expectations of the closed-form SHASH scores; the independent reference path
+// recomputes the expectations by composite Simpson integration rather than sharing these values.
+const SHASH_EFFICIENT_INFORMATION_EPSILON: f64 = 0.509_566_751_874_279;
+const SHASH_EFFICIENT_INFORMATION_TAU: f64 = 0.226_655_521_746_538;
+
+fn shash_score_at_gaussian_null(etas: &[f64], mean: f64, mle_sd: f64) -> (f64, f64, f64) {
+    let mut score_epsilon = 0.0;
+    let mut score_tau = 0.0;
+    for &eta in etas {
+        let r = (eta - mean) / mle_sd;
+        let root = (1.0 + r * r).sqrt();
+        let epsilon_contribution = r.powi(3) / root;
+        score_epsilon += epsilon_contribution;
+        score_tau += 1.0 - r.asinh() * epsilon_contribution;
+    }
+    let n = etas.len() as f64;
+    let statistic = score_epsilon.powi(2) / (n * SHASH_EFFICIENT_INFORMATION_EPSILON)
+        + score_tau.powi(2) / (n * SHASH_EFFICIENT_INFORMATION_TAU);
+    (score_epsilon, score_tau, statistic.max(0.0))
+}
+
+fn dual_variable(value: f64, index: usize) -> HigherOrderDual {
+    let mut variable = HigherOrderDual::constant_through_order(value, 4, 2);
+    variable.d1[index] = 1.0;
+    variable
+}
+
+fn dual_sinh(value: HigherOrderDual) -> HigherOrderDual {
+    let negative = value.scale(-1.0);
+    value
+        .exp_owned()
+        .subtract_owned(&negative.exp_owned())
+        .scale_owned(0.5)
+}
+
+fn dual_cosh(value: HigherOrderDual) -> HigherOrderDual {
+    let negative = value.scale(-1.0);
+    value
+        .exp_owned()
+        .add_owned(&negative.exp_owned())
+        .scale_owned(0.5)
+}
+
+fn dual_asinh(value: HigherOrderDual) -> Result<HigherOrderDual> {
+    let one = HigherOrderDual::constant_through_order(1.0, 4, 2);
+    let root = value.multiply(&value).add_owned(&one).sqrt_owned()?;
+    value.add_owned(&root).log_owned()
+}
+
+/// Exact SHASH negative log likelihood, gradient, and Hessian on
+/// $(\mu, \zeta=\log\sigma, \epsilon, \tau=\log\delta)$.
+fn shash_chart_objective(xi: &[f64; 4], etas: &[f64]) -> Result<(f64, [f64; 4], [[f64; 4]; 4])> {
+    let mu = dual_variable(xi[0], 0);
+    let zeta = dual_variable(xi[1], 1);
+    let epsilon = dual_variable(xi[2], 2);
+    let tau = dual_variable(xi[3], 3);
+    let sigma = zeta.exp();
+    let delta = tau.exp();
+    let constant =
+        HigherOrderDual::constant_through_order(0.5 * (2.0 * std::f64::consts::PI).ln(), 4, 2);
+    let one = HigherOrderDual::constant_through_order(1.0, 4, 2);
+    let mut total = HigherOrderDual::constant_through_order(0.0, 4, 2);
+    for &eta in etas {
+        let observation = HigherOrderDual::constant_through_order(eta, 4, 2);
+        let r = observation.subtract(&mu).divide_owned(&sigma);
+        let asinh_r = dual_asinh(r.clone())?;
+        let u = delta.multiply(&asinh_r).subtract_owned(&epsilon);
+        let transformed = dual_sinh(u.clone());
+        let log_cosh = dual_cosh(u).log_owned()?;
+        let log_denom = r.multiply(&r).add_owned(&one).log_owned()?.scale_owned(0.5);
+        let term = constant
+            .clone()
+            .add_owned(&zeta)
+            .subtract_owned(&tau)
+            .subtract_owned(&log_cosh)
+            .add_owned(&log_denom)
+            .add_owned(&transformed.multiply(&transformed).scale_owned(0.5));
+        total = total.add_owned(&term);
+    }
+    if !total.is_finite() {
+        return Err(MantraError::Numerical(
+            "non-finite SHASH objective or exact derivatives".into(),
+        ));
+    }
+    let gradient = std::array::from_fn(|i| total.d1[i]);
+    let hessian = std::array::from_fn(|i| std::array::from_fn(|j| total.d2[i][j]));
+    Ok((total.value, gradient, hessian))
+}
+
+#[derive(Debug)]
+struct ShashNewtonResult {
+    xi: [f64; 4],
+    nll: f64,
+    hessian: [[f64; 4]; 4],
+    iterations: usize,
+    evaluations: usize,
+    accepted_gradient_norms: Vec<f64>,
+}
+
+fn optimize_shash_trust_region(x0: [f64; 4], etas: &[f64]) -> Result<ShashNewtonResult> {
+    const MAX_ITERATIONS: usize = 60;
+    const MEAN_GRADIENT_TOLERANCE: f64 = 5e-9;
+    let mut xi = x0;
+    let mut radius = 1.0_f64;
+    let mut evaluations = 0;
+    let mut accepted_gradient_norms = Vec::new();
+
+    for iteration in 0..=MAX_ITERATIONS {
+        let (nll, gradient, hessian) = shash_chart_objective(&xi, etas)?;
+        evaluations += 1;
+        let gradient_norm = gradient.iter().map(|v| v.abs()).fold(0.0, f64::max);
+        if accepted_gradient_norms.last().copied() != Some(gradient_norm) {
+            accepted_gradient_norms.push(gradient_norm);
+        }
+        if gradient_norm <= MEAN_GRADIENT_TOLERANCE * etas.len() as f64 {
+            return Ok(ShashNewtonResult {
+                xi,
+                nll,
+                hessian,
+                iterations: iteration,
+                evaluations,
+                accepted_gradient_norms,
+            });
+        }
+        if iteration == MAX_ITERATIONS {
+            break;
+        }
+
+        let scale = [xi[1].exp().max(1e-8), 1.0, 1.0, 1.0];
+        let gradient_scaled = SVector::<f64, 4>::from_fn(|i, _| gradient[i] * scale[i]);
+        let hessian_scaled = SMatrix::<f64, 4, 4>::from_fn(|i, j| {
+            0.5 * (hessian[i][j] + hessian[j][i]) * scale[i] * scale[j]
+        });
+
+        let mut damping = 0.0_f64;
+        let mut accepted = None;
+        for _ in 0..24 {
+            let regularized = hessian_scaled + SMatrix::<f64, 4, 4>::identity() * damping;
+            if let Some(cholesky) = regularized.cholesky() {
+                let mut step_scaled = cholesky.solve(&(-gradient_scaled));
+                let norm = step_scaled.norm();
+                if norm > radius {
+                    step_scaled *= radius / norm;
+                }
+                let step = SVector::<f64, 4>::from_fn(|i, _| step_scaled[i] * scale[i]);
+                let trial = std::array::from_fn(|i| xi[i] + step[i]);
+                if let Ok((trial_nll, _, _)) = shash_chart_objective(&trial, etas) {
+                    evaluations += 1;
+                    let predicted = -gradient_scaled.dot(&step_scaled)
+                        - 0.5 * step_scaled.dot(&(hessian_scaled * step_scaled));
+                    let actual = nll - trial_nll;
+                    if actual > 0.0 && predicted > 0.0 {
+                        let ratio = actual / predicted;
+                        if ratio > 0.1 {
+                            accepted = Some((trial, ratio, step_scaled.norm()));
+                            break;
+                        }
+                    }
+                }
+            }
+            damping = if damping == 0.0 { 1e-6 } else { damping * 10.0 };
+        }
+
+        let Some((trial, ratio, step_norm)) = accepted else {
+            radius *= 0.25;
+            if radius < 1e-10 {
+                return Err(MantraError::Numerical(format!(
+                    "SHASH trust-region Newton stalled after {iteration} iterations \
+                     (chart gradient infinity norm {gradient_norm:.3e})"
+                )));
+            }
+            continue;
+        };
+        xi = trial;
+        if ratio > 0.75 && step_norm > 0.8 * radius {
+            radius = (2.0 * radius).min(8.0);
+        } else if ratio < 0.25 {
+            radius *= 0.25;
+        }
+    }
+    Err(MantraError::Numerical(format!(
+        "SHASH trust-region Newton did not converge in {MAX_ITERATIONS} iterations"
+    )))
+}
+
+/// Evaluates empirical moments and applies a declared two-stage Gaussianity diagnostic:
+/// a nuisance-adjusted Rao score gate followed, only when rejected, by a chart-respecting SHASH
+/// maximum-likelihood fit and likelihood-ratio test.
 pub fn evaluate_shash_diagnostics(eta_id: &str, etas: &[f64]) -> Result<ShashEbeDiagnostic> {
     let n = etas.len();
     if n < 3 {
@@ -427,13 +650,21 @@ pub fn evaluate_shash_diagnostics(eta_id: &str, etas: &[f64]) -> Result<ShashEbe
 
     let n_f = n as f64;
     let mean = etas.iter().sum::<f64>() / n_f;
+    if !mean.is_finite() || etas.iter().any(|value| !value.is_finite()) {
+        return Err(MantraError::Validation(
+            "SHASH diagnostics require finite EBEs".into(),
+        ));
+    }
 
-    let var = if n > 1 {
-        etas.iter().map(|&e| (e - mean).powi(2)).sum::<f64>() / (n_f - 1.0)
-    } else {
-        0.0
-    };
+    let sum_squared = etas.iter().map(|&e| (e - mean).powi(2)).sum::<f64>();
+    if !sum_squared.is_finite() || sum_squared <= 0.0 {
+        return Err(MantraError::Validation(
+            "SHASH diagnostics require nonzero finite EBE variance".into(),
+        ));
+    }
+    let var = sum_squared / (n_f - 1.0);
     let sd = var.sqrt().max(1e-12);
+    let mle_sd = (sum_squared / n_f).sqrt().max(1e-12);
 
     let mut m3 = 0.0;
     let mut m4 = 0.0;
@@ -448,37 +679,44 @@ pub fn evaluate_shash_diagnostics(eta_id: &str, etas: &[f64]) -> Result<ShashEbe
     let sample_skewness = m3 / sd.powi(3);
     let sample_excess_kurtosis = (m4 / sd.powi(4)) - 3.0;
 
-    // Gaussian NLL
-    let gaussian_nll = 0.5 * n_f * (2.0 * std::f64::consts::PI).ln() + n_f * sd.ln() + 0.5 * n_f;
+    let gaussian_nll = 0.5 * n_f * ((2.0 * std::f64::consts::PI).ln() + 1.0) + n_f * mle_sd.ln();
+    let (_, _, score_statistic) = shash_score_at_gaussian_null(etas, mean, mle_sd);
+    let score_p_value = (-0.5 * score_statistic).exp().clamp(0.0, 1.0);
+    let score_rejects_gaussian = score_statistic > SHASH_SCORE_THRESHOLD_95;
 
-    // Optimize (mu, sigma, epsilon, delta) to minimize SHASH NLL
-    let shash_obj = |p: &[f64; 4]| -> f64 {
-        let mu = p[0];
-        let sigma = p[1];
-        let eps = p[2];
-        let del = p[3];
-        if sigma <= 1e-6 || del <= 1e-4 {
-            return 1e12;
-        }
-        let mut sum_terms = 0.0;
-        for &e in etas {
-            let r = (e - mu) / sigma;
-            let asinh_r = r.asinh();
-            let zi = (del * asinh_r - eps).sinh();
-            let log_c = (1.0 + zi * zi).sqrt().ln();
-            let log_denom = (1.0 + r * r).sqrt().ln();
-            let log_jac = del.ln() + log_c - log_denom - sigma.ln();
-            let log_phi = -0.5 * (2.0 * std::f64::consts::PI).ln() - 0.5 * zi * zi;
-            sum_terms += log_phi + log_jac;
-        }
-        -sum_terms
-    };
-
-    // 4D Nelder-Mead simplex optimization around (mean, sd, 0.0, 1.0)
-    let x0 = [mean, sd, 0.0, 1.0];
-    let (best_p, shash_nll) = optimize_shash_4d(shash_obj, x0);
-    let best_eps = best_p[2];
-    let best_del = best_p[3];
+    let (best_eps, best_del, shash_nll, iterations, evaluations, gradient_norms, eps_se, del_se) =
+        if score_rejects_gaussian {
+            let fitted = optimize_shash_trust_region([mean, mle_sd.ln(), 0.0, 0.0], etas)?;
+            let hessian = SMatrix::<f64, 4, 4>::from_fn(|i, j| fitted.hessian[i][j]);
+            let covariance = hessian
+                .cholesky()
+                .map(|factor| factor.inverse())
+                .ok_or_else(|| {
+                    MantraError::Numerical(
+                        "converged SHASH observed chart Hessian is not positive definite; standard errors unavailable"
+                            .into(),
+                    )
+                })?;
+            if covariance[(2, 2)] <= 0.0 || covariance[(3, 3)] <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "converged SHASH observed chart Hessian gives non-positive deformation variance"
+                        .into(),
+                ));
+            }
+            let delta = fitted.xi[3].exp();
+            (
+                fitted.xi[2],
+                delta,
+                fitted.nll,
+                fitted.iterations,
+                fitted.evaluations,
+                fitted.accepted_gradient_norms,
+                Some(covariance[(2, 2)].sqrt()),
+                Some(delta * covariance[(3, 3)].sqrt()),
+            )
+        } else {
+            (0.0, 1.0, gaussian_nll, 0, 0, Vec::new(), None, None)
+        };
 
     // Deviance statistic: D = 2 * (NLL_Gaussian - NLL_SHASH)
     let deviance = (2.0 * (gaussian_nll - shash_nll)).max(0.0);
@@ -486,7 +724,12 @@ pub fn evaluate_shash_diagnostics(eta_id: &str, etas: &[f64]) -> Result<ShashEbe
     // p-value under Chi-square with 2 degrees of freedom: P(Chi^2_2 >= D) = exp(-D / 2)
     let p_value = (-0.5 * deviance).exp().clamp(0.0, 1.0);
 
-    let diagnostic_classification = if p_value > 0.05 {
+    let decision_p_value = if score_rejects_gaussian {
+        p_value
+    } else {
+        score_p_value
+    };
+    let diagnostic_classification = if decision_p_value > 0.05 {
         "Gaussian consistent (no significant latent skewness or tail departure)".into()
     } else if best_eps.abs() > 0.25 && (best_del - 1.0).abs() < 0.25 {
         if best_eps > 0.0 {
@@ -515,140 +758,28 @@ pub fn evaluate_shash_diagnostics(eta_id: &str, etas: &[f64]) -> Result<ShashEbe
         shash_delta: best_del,
         gaussian_nll,
         shash_nll,
+        score_statistic,
+        score_p_value,
+        score_rejects_gaussian,
         deviance,
         p_value,
+        decision_test: if score_rejects_gaussian {
+            ShashDecisionTest::LikelihoodRatioAfterScoreGate
+        } else {
+            ShashDecisionTest::RaoScore
+        },
+        optimization_status: if score_rejects_gaussian {
+            ShashOptimizationStatus::TrustRegionNewtonConverged
+        } else {
+            ShashOptimizationStatus::ScoreScreenedGaussian
+        },
+        optimizer_iterations: iterations,
+        optimizer_evaluations: evaluations,
+        accepted_gradient_norms: gradient_norms,
+        epsilon_standard_error: eps_se,
+        delta_standard_error: del_se,
         diagnostic_classification,
     })
-}
-
-/// Robust 4D Nelder-Mead simplex search for SHASH parameters (mu, sigma, epsilon, delta).
-#[allow(clippy::needless_range_loop)]
-fn optimize_shash_4d<F: Fn(&[f64; 4]) -> f64>(f: F, x0: [f64; 4]) -> ([f64; 4], f64) {
-    let mut simplex = Vec::with_capacity(5);
-    simplex.push(x0);
-    let deltas = [
-        [0.2 * x0[1], 0.0, 0.0, 0.0],
-        [0.0, 0.2 * x0[1], 0.0, 0.0],
-        [0.0, 0.0, 0.3, 0.0],
-        [0.0, 0.0, 0.0, 0.3],
-    ];
-    for d in &deltas {
-        let mut pt = x0;
-        for i in 0..4 {
-            pt[i] += d[i];
-        }
-        if pt[1] < 1e-4 {
-            pt[1] = 1e-4;
-        }
-        if pt[3] < 1e-4 {
-            pt[3] = 1e-4;
-        }
-        simplex.push(pt);
-    }
-    let mut values: Vec<f64> = simplex.iter().map(&f).collect();
-
-    const MAX_ITER: usize = 350;
-    for _ in 0..MAX_ITER {
-        let mut idx = [0, 1, 2, 3, 4];
-        idx.sort_by(|&a, &b| values[a].partial_cmp(&values[b]).unwrap());
-        let sorted_simplex: Vec<[f64; 4]> = idx.iter().map(|&i| simplex[i]).collect();
-        let sorted_values: Vec<f64> = idx.iter().map(|&i| values[i]).collect();
-        simplex = sorted_simplex;
-        values = sorted_values;
-
-        if (values[4] - values[0]).abs() < 1e-6 {
-            break;
-        }
-
-        // Centroid of best 4 points
-        let mut c = [0.0; 4];
-        for i in 0..4 {
-            for j in 0..4 {
-                c[j] += simplex[i][j];
-            }
-        }
-        for j in 0..4 {
-            c[j] /= 4.0;
-        }
-
-        // Reflection
-        let mut xr = [0.0; 4];
-        for j in 0..4 {
-            xr[j] = c[j] + 1.0 * (c[j] - simplex[4][j]);
-        }
-        if xr[1] < 1e-4 {
-            xr[1] = 1e-4;
-        }
-        if xr[3] < 1e-4 {
-            xr[3] = 1e-4;
-        }
-        let vr = f(&xr);
-
-        if vr < values[3] && vr >= values[0] {
-            simplex[4] = xr;
-            values[4] = vr;
-            continue;
-        }
-
-        if vr < values[0] {
-            // Expansion
-            let mut xe = [0.0; 4];
-            for j in 0..4 {
-                xe[j] = c[j] + 2.0 * (xr[j] - c[j]);
-            }
-            if xe[1] < 1e-4 {
-                xe[1] = 1e-4;
-            }
-            if xe[3] < 1e-4 {
-                xe[3] = 1e-4;
-            }
-            let ve = f(&xe);
-            if ve < vr {
-                simplex[4] = xe;
-                values[4] = ve;
-            } else {
-                simplex[4] = xr;
-                values[4] = vr;
-            }
-            continue;
-        }
-
-        // Contraction
-        let mut xc = [0.0; 4];
-        for j in 0..4 {
-            xc[j] = c[j] + 0.5 * (simplex[4][j] - c[j]);
-        }
-        if xc[1] < 1e-4 {
-            xc[1] = 1e-4;
-        }
-        if xc[3] < 1e-4 {
-            xc[3] = 1e-4;
-        }
-        let vc = f(&xc);
-        if vc < values[4] {
-            simplex[4] = xc;
-            values[4] = vc;
-            continue;
-        }
-
-        // Shrink
-        for i in 1..5 {
-            for j in 0..4 {
-                simplex[i][j] = 0.5 * (simplex[0][j] + simplex[i][j]);
-            }
-            if simplex[i][1] < 1e-4 {
-                simplex[i][1] = 1e-4;
-            }
-            if simplex[i][3] < 1e-4 {
-                simplex[i][3] = 1e-4;
-            }
-            values[i] = f(&simplex[i]);
-        }
-    }
-
-    let mut idx = [0, 1, 2, 3, 4];
-    idx.sort_by(|&a, &b| values[a].partial_cmp(&values[b]).unwrap());
-    (simplex[idx[0]], values[idx[0]])
 }
 
 #[cfg(test)]
@@ -700,17 +831,100 @@ mod tests {
 
     #[test]
     fn test_shash_detection() {
-        // Gaussian sample: deviance should be small, p-value > 0.05
+        // Gaussian sample terminates at the exact null without iterative optimization.
         let gaussian_etas = vec![-1.4, -0.9, -0.6, -0.3, -0.1, 0.0, 0.2, 0.4, 0.7, 1.1, 1.5];
         let diag_g = evaluate_shash_diagnostics("ETA_CL", &gaussian_etas).unwrap();
-        assert!(diag_g.deviance < 6.0);
+        assert!(!diag_g.score_rejects_gaussian);
+        assert_eq!(diag_g.optimizer_iterations, 0);
+        assert_eq!(diag_g.shash_epsilon, 0.0);
+        assert_eq!(diag_g.shash_delta, 1.0);
+        assert_eq!(diag_g.deviance, 0.0);
 
-        // Skewed sample: all positive tail
-        let skewed_etas = vec![
-            -0.5, -0.4, -0.3, -0.2, -0.1, 0.0, 0.2, 0.6, 1.2, 2.0, 3.2, 4.5,
-        ];
+        let mut state = 987654321_u64;
+        let mut skewed_etas = Vec::with_capacity(250);
+        for _ in 0..250 {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let u1 = ((state >> 11) as f64 / (1u64 << 53) as f64).clamp(1e-12, 1.0 - 1e-12);
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let u2 = ((state >> 11) as f64 / (1u64 << 53) as f64).clamp(1e-12, 1.0 - 1e-12);
+            let z = (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos();
+            skewed_etas.push((z.asinh() + 0.5).sinh());
+        }
         let diag_s = evaluate_shash_diagnostics("ETA_V", &skewed_etas).unwrap();
-        assert!(diag_s.sample_skewness > 1.0);
+        assert!(diag_s.sample_skewness > 0.5);
+        assert!(diag_s.score_rejects_gaussian);
         assert!(diag_s.shash_epsilon > 0.0);
+        assert!(diag_s.optimizer_iterations > 0);
+        assert!(diag_s.epsilon_standard_error.is_some());
+        assert!(diag_s.delta_standard_error.is_some());
+    }
+
+    #[test]
+    fn shash_rejects_nonfinite_and_zero_variance_samples() {
+        assert!(evaluate_shash_diagnostics("ETA", &[1.0, 1.0, 1.0]).is_err());
+        assert!(evaluate_shash_diagnostics("ETA", &[0.0, f64::NAN, 1.0]).is_err());
+    }
+
+    #[test]
+    fn shash_exact_chart_derivatives_match_central_differences() {
+        let etas = [-1.3, -0.7, -0.1, 0.2, 0.8, 1.9];
+        let xi = [0.11, -0.22, 0.17, -0.09];
+        let (_, gradient, hessian) = shash_chart_objective(&xi, &etas).unwrap();
+        let gradient_step = 1e-5;
+        let hessian_step = 1e-4;
+        for i in 0..4 {
+            let mut plus = xi;
+            let mut minus = xi;
+            plus[i] += gradient_step;
+            minus[i] -= gradient_step;
+            let fp = shash_chart_objective(&plus, &etas).unwrap().0;
+            let fm = shash_chart_objective(&minus, &etas).unwrap().0;
+            let finite_gradient = (fp - fm) / (2.0 * gradient_step);
+            assert!((gradient[i] - finite_gradient).abs() < 1e-7);
+            for j in 0..4 {
+                if i == j {
+                    plus = xi;
+                    minus = xi;
+                    plus[i] += hessian_step;
+                    minus[i] -= hessian_step;
+                    let fp = shash_chart_objective(&plus, &etas).unwrap().0;
+                    let fm = shash_chart_objective(&minus, &etas).unwrap().0;
+                    let center = shash_chart_objective(&xi, &etas).unwrap().0;
+                    let finite_hessian = (fp - 2.0 * center + fm) / hessian_step.powi(2);
+                    assert!(
+                        (hessian[i][i] - finite_hessian).abs() < 2e-5,
+                        "diagonal ({i},{i}): exact={}, finite={finite_hessian}",
+                        hessian[i][i]
+                    );
+                    continue;
+                }
+                let mut pp = xi;
+                let mut pm = xi;
+                let mut mp = xi;
+                let mut mm = xi;
+                pp[i] += hessian_step;
+                pp[j] += hessian_step;
+                pm[i] += hessian_step;
+                pm[j] -= hessian_step;
+                mp[i] -= hessian_step;
+                mp[j] += hessian_step;
+                mm[i] -= hessian_step;
+                mm[j] -= hessian_step;
+                let finite_hessian = (shash_chart_objective(&pp, &etas).unwrap().0
+                    - shash_chart_objective(&pm, &etas).unwrap().0
+                    - shash_chart_objective(&mp, &etas).unwrap().0
+                    + shash_chart_objective(&mm, &etas).unwrap().0)
+                    / (4.0 * hessian_step * hessian_step);
+                assert!(
+                    (hessian[i][j] - finite_hessian).abs() < 2e-5,
+                    "off-diagonal ({i},{j}): exact={}, finite={finite_hessian}",
+                    hessian[i][j]
+                );
+            }
+        }
     }
 }

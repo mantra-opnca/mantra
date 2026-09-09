@@ -111,6 +111,27 @@ pub struct EtaShrinkage {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shash_p_value: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_score_statistic: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_score_p_value: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_score_rejects_gaussian: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_decision_test: Option<crate::variability::ShashDecisionTest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_optimization_status: Option<crate::variability::ShashOptimizationStatus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_optimizer_iterations: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_optimizer_evaluations: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_epsilon_standard_error: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_delta_standard_error: Option<f64>,
+    /// Retains a failed SHASH diagnostic in the report instead of silently dropping it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_failure: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shash_classification: Option<String>,
 }
 
@@ -755,29 +776,13 @@ pub fn compute_population_diagnostics(
         };
 
         let ebe_k: Vec<f64> = subject_etas.iter().map(|e| e[k]).collect();
-        let (
-            sample_skewness,
-            sample_excess_kurtosis,
-            shash_epsilon,
-            shash_delta,
-            shash_deviance,
-            shash_p_value,
-            shash_classification,
-        ) = if should_run_shash && ebe_k.len() >= 3 {
+        let (shash, shash_failure) = if should_run_shash && ebe_k.len() >= 3 {
             match crate::variability::evaluate_shash_diagnostics(&name, &ebe_k) {
-                Ok(shash) => (
-                    Some(shash.sample_skewness),
-                    Some(shash.sample_excess_kurtosis),
-                    Some(shash.shash_epsilon),
-                    Some(shash.shash_delta),
-                    Some(shash.deviance),
-                    Some(shash.p_value),
-                    Some(shash.diagnostic_classification),
-                ),
-                Err(_) => (None, None, None, None, None, None, None),
+                Ok(shash) => (Some(shash), None),
+                Err(error) => (None, Some(error.to_string())),
             }
         } else {
-            (None, None, None, None, None, None, None)
+            (None, None)
         };
 
         eta_shrinkage.push(EtaShrinkage {
@@ -790,13 +795,25 @@ pub fn compute_population_diagnostics(
             empirical_sd: sd_ebe,
             population_sd: pop_sd,
             mean_individual_shrinkage_percent: mean_indiv_shrink_pct,
-            sample_skewness,
-            sample_excess_kurtosis,
-            shash_epsilon,
-            shash_delta,
-            shash_deviance,
-            shash_p_value,
-            shash_classification,
+            sample_skewness: shash.as_ref().map(|value| value.sample_skewness),
+            sample_excess_kurtosis: shash.as_ref().map(|value| value.sample_excess_kurtosis),
+            shash_epsilon: shash.as_ref().map(|value| value.shash_epsilon),
+            shash_delta: shash.as_ref().map(|value| value.shash_delta),
+            shash_deviance: shash.as_ref().map(|value| value.deviance),
+            shash_p_value: shash.as_ref().map(|value| value.p_value),
+            shash_score_statistic: shash.as_ref().map(|value| value.score_statistic),
+            shash_score_p_value: shash.as_ref().map(|value| value.score_p_value),
+            shash_score_rejects_gaussian: shash.as_ref().map(|value| value.score_rejects_gaussian),
+            shash_decision_test: shash.as_ref().map(|value| value.decision_test),
+            shash_optimization_status: shash.as_ref().map(|value| value.optimization_status),
+            shash_optimizer_iterations: shash.as_ref().map(|value| value.optimizer_iterations),
+            shash_optimizer_evaluations: shash.as_ref().map(|value| value.optimizer_evaluations),
+            shash_epsilon_standard_error: shash
+                .as_ref()
+                .and_then(|value| value.epsilon_standard_error),
+            shash_delta_standard_error: shash.as_ref().and_then(|value| value.delta_standard_error),
+            shash_failure,
+            shash_classification: shash.map(|value| value.diagnostic_classification),
         });
     }
 

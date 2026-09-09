@@ -186,7 +186,7 @@ fig2, (ax_d1, ax_d2, ax_d3) = plt.subplots(1, 3, figsize=(18, 6), facecolor=BG_P
 fig2.suptitle("MANTRA Latent Random Effect Manifold: Sinh-Arcsinh (SHASH) Deformation Diagnostics",
               fontsize=15, fontweight="bold", color=TEXT_LIGHT, y=0.98)
 fig2.text(0.5, 0.92,
-          "4D Joint Nelder-Mead MLE $(\\mu, \\sigma, \\epsilon, \\delta)$ detects latent skewness & heavy-tail kurtosis with formal $\\chi^2_2$ deviance test",
+          "Zero-iteration Rao gate plus exact-derivative trust-region Newton on $(\\mu, \\log\\sigma, \\epsilon, \\log\\delta)$",
           ha="center", fontsize=10, color=TEXT_MUTED)
 
 shash_data = report["shash_manifold_diagnostics"]
@@ -262,13 +262,13 @@ ax_d2.grid(True, color=GRID_COLOR, ls="--", alpha=0.7)
 ax_d2.tick_params(colors=TEXT_MUTED)
 ax_d2.legend(loc="lower left", fontsize=8, facecolor=BG_CARD, edgecolor=BORDER_CARD, labelcolor=TEXT_LIGHT)
 
-# Panel 3: Likelihood Ratio Test (Deviance) and Classification
+# Panel 3: declared two-stage decision statistic and classification
 ax_d3.set_facecolor(BG_CARD)
-ax_d3.set_title("C. Likelihood Ratio Deviance $\\Delta \\mathrm{NLL}$ vs. $\\chi^2_2$",
+ax_d3.set_title("C. Declared Gaussianity Decision Statistic vs. $\\chi^2_2$",
                 fontsize=11, fontweight="bold", color=TEXT_LIGHT, pad=10)
 
-devs = [ca["deviance"], cb["deviance"], cc["deviance"]]
-pvals = [ca["p_value"], cb["p_value"], cc["p_value"]]
+devs = [ca["score_statistic"], cb["deviance"], cc["deviance"]]
+pvals = [ca["score_p_value"], cb["p_value"], cc["p_value"]]
 cohort_names = ["Cohort A\n(Gaussian)", "Cohort B\n(Skewed)", "Cohort C\n(Heavy-Tail)"]
 bar_colors = [TEAL if p > 0.05 else (ORANGE if "skew" in c.lower() else PURPLE)
               for p, c in zip(pvals, [ca["classification"], cb["classification"], cc["classification"]])]
@@ -284,7 +284,7 @@ for bar, dev, pval in zip(bars, devs, pvals):
     ax_d3.text(bar.get_x() + bar.get_width()/2.0, yval + 1.0,
                f"{dev:.1f}\n({p_str})", ha="center", va="bottom", fontsize=8.5, color=TEXT_LIGHT, fontweight="bold")
 
-ax_d3.set_ylabel("Deviance $\\Delta \\mathrm{NLL} = 2(\\mathrm{NLL}_{\\mathrm{Gauss}} - \\mathrm{NLL}_{\\mathrm{SHASH}})$",
+ax_d3.set_ylabel("Statistic (Rao for screened null; LRT after gate rejection)",
                  fontsize=10, color=TEXT_LIGHT)
 ax_d3.set_ylim(0, 42)
 ax_d3.grid(True, color=GRID_COLOR, ls="--", alpha=0.7, axis="y")

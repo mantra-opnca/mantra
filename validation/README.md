@@ -18,6 +18,7 @@ scientific invariants.
 | [`information/`](information/) | Five declared information operators, Monte Carlo expected FIM, matrix-free operators | Every commit |
 | [`population/`](population/) | Eta modes, Hessian status, Laplace decomposition, reduction invariance | Every commit/nightly |
 | [`diagnostics/`](diagnostics/) | Empirical Bayes shrinkage, exact CWRES linearization, decorrelated simulation NPDE, and Fisher-Rao geometry | Every commit |
+| [`bounded_variability/`](bounded_variability/) | Bounded-domain dispersion/IOV decomposition and SHASH Rao-gated product-manifold diagnostics with exact-derivative fitting and interval coverage | Every commit |
 | [`simulation/`](simulation/) | Bitwise reproducible keyed ChaCha8 stochastic simulation and empirical moment recovery | Every commit |
 | [`geometry/`](geometry/) | Declared information spectra/rank, record contributions, weak-direction probes, chart pullbacks, SPD retractions | Every commit |
 | [`error-handling/`](error-handling/) | Opt-in per-subject failure capture, adversarial subject rejection, partial population recovery, and total-failure reporting | Every commit |

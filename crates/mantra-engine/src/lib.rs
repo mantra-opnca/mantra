@@ -27,8 +27,8 @@ pub use simulate::{
 };
 pub use variability::{
     compute_iov_variance_decomposition, compute_parameter_variability, evaluate_shash_diagnostics,
-    GaussHermiteRule, IovVarianceDecomposition, ParameterVariabilityDiagnostic, ShashEbeDiagnostic,
-    VariabilityProvenance,
+    GaussHermiteRule, IovVarianceDecomposition, ParameterVariabilityDiagnostic, ShashDecisionTest,
+    ShashEbeDiagnostic, ShashOptimizationStatus, VariabilityProvenance,
 };
 
 pub mod custom_likelihood;

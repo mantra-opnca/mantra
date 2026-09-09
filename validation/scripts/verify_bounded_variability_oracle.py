@@ -8,7 +8,8 @@ This script independently validates MANTRA's numerical outputs in
    and wide-interval points.
 2. Independent delta-method formula verification.
 3. Law of Total Variance decomposition verification for IIV + IOV.
-4. Independent verification of p-values for SHASH deviance test under chi2(df=2).
+4. Independent verification of SHASH Rao/LRT p-values and gate decisions under chi2(df=2).
+5. Verification that the deterministic standard-error coverage experiment retains every replicate.
 
 Saves verification summary to `validation/bounded_variability/reports/scipy_oracle_comparison.json`.
 """
@@ -144,6 +145,8 @@ assert total_breaches == 0, f"Boundary breaches observed: {total_breaches}"
 # 4. Verify SHASH Diagnostics & p-values
 shash_report = report["shash_manifold_diagnostics"]
 shash_p_val_errors = {}
+shash_score_p_val_errors = {}
+shash_score_oracle_errors = {}
 
 for cohort_id, cohort_data in shash_report.items():
     deviance = cohort_data["deviance"]
@@ -151,19 +154,42 @@ for cohort_id, cohort_data in shash_report.items():
     scipy_pval = float(scipy.stats.chi2.sf(deviance, df=2))
     pval_err = abs(rust_pval - scipy_pval)
     shash_p_val_errors[cohort_id] = pval_err
+    score = cohort_data["score_statistic"]
+    score_pval = cohort_data["score_p_value"]
+    scipy_score_pval = float(scipy.stats.chi2.sf(score, df=2))
+    score_pval_err = abs(score_pval - scipy_score_pval)
+    score_oracle_err = abs(score - cohort_data["reference_score_statistic"])
+    shash_score_p_val_errors[cohort_id] = score_pval_err
+    shash_score_oracle_errors[cohort_id] = score_oracle_err
 
     print(f"4. SHASH {cohort_id}:")
     print(f"   Deviance: {deviance:.2f} | Rust p-val: {rust_pval:.4e} | SciPy p-val: {scipy_pval:.4e} | Diff: {pval_err:.2e}")
+    print(f"   Rao: {score:.2f} | Rust p-val: {score_pval:.4e} | SciPy p-val: {scipy_score_pval:.4e} | Oracle diff: {score_oracle_err:.2e}")
     assert pval_err < 1e-6, f"p-value mismatch for {cohort_id}: {pval_err}"
+    assert score_pval_err < 1e-6, f"score p-value mismatch for {cohort_id}: {score_pval_err}"
+    assert score_oracle_err < 1e-10, f"Rao oracle mismatch for {cohort_id}: {score_oracle_err}"
+    assert (score > scipy.stats.chi2.ppf(0.95, df=2)) == (cohort_data["reference_lrt_deviance"] > scipy.stats.chi2.ppf(0.95, df=2)), f"score/LRT decision mismatch for {cohort_id}"
 
 # Confirm classification logic
 assert shash_report["cohort_a_gaussian"]["p_value"] > 0.05, "Cohort A rejected Gaussianity"
 assert shash_report["cohort_b_skewed"]["deviance"] > 15.0 and shash_report["cohort_b_skewed"]["shash_epsilon"] > 0.3, "Cohort B failed skewness detection"
 assert shash_report["cohort_c_heavy_tail"]["deviance"] > 15.0 and shash_report["cohort_c_heavy_tail"]["shash_delta"] < 0.85, "Cohort C failed tail detection"
+assert shash_report["cohort_a_gaussian"]["optimizer_iterations"] == 0, "Gaussian cohort did not take the zero-iteration path"
+assert shash_report["cohort_a_gaussian"]["optimization_status"] == "score_screened_gaussian"
+assert shash_report["cohort_b_skewed"]["maximum_local_convergence_order"] > 1.8
+assert shash_report["cohort_c_heavy_tail"]["maximum_local_convergence_order"] > 1.8
+
+coverage = report["shash_standard_error_coverage"]
+accounted = coverage["interval_estimates"] + coverage["score_screened_replicates"] + coverage["failed_fit_replicates"]
+assert accounted == coverage["replicates"], "SHASH coverage replicates were dropped from the denominator"
+assert 0.88 <= coverage["epsilon_coverage_including_all_replicates"] <= 0.99
+assert 0.88 <= coverage["delta_coverage_including_all_replicates"] <= 0.99
+print("5. SHASH standard-error coverage:")
+print(f"   epsilon={coverage['epsilon_coverage_including_all_replicates']:.3f}, delta={coverage['delta_coverage_including_all_replicates']:.3f}, failures={coverage['failed_fit_replicates']}/{coverage['replicates']}")
 
 # 5. Write comparison summary
 summary = {
-    "schema_version": "mantra.validation.scipy-oracle-comparison/v1alpha1",
+    "schema_version": "mantra.validation.scipy-oracle-comparison/v1alpha2",
     "unit_interval_grid_points": len(unit_grid),
     "max_unit_cv_abs_error_percent": max_unit_cv_abs_err,
     "max_unit_mean_abs_error": max_unit_mean_abs_err,
@@ -174,6 +200,9 @@ summary = {
     "max_iov_total_variance_discrepancy": max_iov_decomp_err,
     "total_boundary_breaches": total_breaches,
     "shash_chi2_p_value_errors": shash_p_val_errors,
+    "shash_score_chi2_p_value_errors": shash_score_p_val_errors,
+    "shash_score_oracle_errors": shash_score_oracle_errors,
+    "shash_standard_error_coverage": coverage,
     "status": "PASSED_ALL_SCIPY_ORACLES"
 }
 

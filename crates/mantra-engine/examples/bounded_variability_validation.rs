@@ -3,6 +3,7 @@
 //!
 //! Generates `validation/bounded_variability/reports/bounded_variability_report.json`.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -12,8 +13,28 @@ use mantra_engine::variability::{
 use mantra_model::ParameterDomain;
 use mantra_reference::variability::{
     reference_bounded_moments_monte_carlo, reference_bounded_moments_simpson,
-    reference_fit_shash_golden_section,
+    reference_fit_shash_golden_section, reference_shash_rao_score,
 };
+
+fn maximum_local_convergence_order(norms: &[f64]) -> Option<f64> {
+    norms
+        .windows(3)
+        .filter_map(|window| {
+            let (a, b, c) = (window[0], window[1], window[2]);
+            if c > 0.0 && c < b && b < a {
+                let denominator = (b / a).ln();
+                if denominator.abs() > 1e-12 {
+                    Some((c / b).ln() / denominator)
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        })
+        .filter(|order| order.is_finite())
+        .reduce(f64::max)
+}
 
 fn main() {
     println!("=== MANTRA Bounded Variability & SHASH Manifold Validation ===");
@@ -245,12 +266,25 @@ fn main() {
     let diag_b = evaluate_shash_diagnostics("ETA_B_SKEWED", &cohort_b_etas).unwrap();
     let diag_c = evaluate_shash_diagnostics("ETA_C_HEAVY_TAIL", &cohort_c_etas).unwrap();
 
+    let ref_score_a = reference_shash_rao_score(&cohort_a_etas, 100_000).unwrap();
+    let ref_score_b = reference_shash_rao_score(&cohort_b_etas, 100_000).unwrap();
+    let ref_score_c = reference_shash_rao_score(&cohort_c_etas, 100_000).unwrap();
+
     // Verify against independent golden-section oracle
-    let (_ref_mu_b, _ref_sigma_b, ref_eps_b, ref_del_b, _ref_nll_b) =
+    let (_ref_mu_a, _ref_sigma_a, _ref_eps_a, _ref_del_a, ref_nll_a) =
+        reference_fit_shash_golden_section(&cohort_a_etas);
+    let (_ref_mu_b, _ref_sigma_b, ref_eps_b, ref_del_b, ref_nll_b) =
         reference_fit_shash_golden_section(&cohort_b_etas);
 
-    let (_ref_mu_c, _ref_sigma_c, ref_eps_c, ref_del_c, _ref_nll_c) =
+    let (_ref_mu_c, _ref_sigma_c, ref_eps_c, ref_del_c, ref_nll_c) =
         reference_fit_shash_golden_section(&cohort_c_etas);
+    let ref_lrt_a = (2.0 * (diag_a.gaussian_nll - ref_nll_a)).max(0.0);
+    let ref_lrt_b = (2.0 * (diag_b.gaussian_nll - ref_nll_b)).max(0.0);
+    let ref_lrt_c = (2.0 * (diag_c.gaussian_nll - ref_nll_c)).max(0.0);
+    let convergence_order_b =
+        maximum_local_convergence_order(&diag_b.accepted_gradient_norms).unwrap();
+    let convergence_order_c =
+        maximum_local_convergence_order(&diag_c.accepted_gradient_norms).unwrap();
 
     let shash_results = serde_json::json!({
         "cohort_a_gaussian": {
@@ -260,6 +294,15 @@ fn main() {
             "sample_excess_kurtosis": diag_a.sample_excess_kurtosis,
             "shash_epsilon": diag_a.shash_epsilon,
             "shash_delta": diag_a.shash_delta,
+            "score_statistic": diag_a.score_statistic,
+            "score_p_value": diag_a.score_p_value,
+            "reference_score_statistic": ref_score_a.4,
+            "reference_lrt_deviance": ref_lrt_a,
+            "score_oracle_absolute_error": (diag_a.score_statistic - ref_score_a.4).abs(),
+            "decision_test": diag_a.decision_test,
+            "optimization_status": diag_a.optimization_status,
+            "optimizer_iterations": diag_a.optimizer_iterations,
+            "optimizer_evaluations": diag_a.optimizer_evaluations,
             "deviance": diag_a.deviance,
             "p_value": diag_a.p_value,
             "classification": diag_a.diagnostic_classification,
@@ -271,6 +314,19 @@ fn main() {
             "sample_excess_kurtosis": diag_b.sample_excess_kurtosis,
             "shash_epsilon": diag_b.shash_epsilon,
             "shash_delta": diag_b.shash_delta,
+            "epsilon_standard_error": diag_b.epsilon_standard_error,
+            "delta_standard_error": diag_b.delta_standard_error,
+            "score_statistic": diag_b.score_statistic,
+            "score_p_value": diag_b.score_p_value,
+            "reference_score_statistic": ref_score_b.4,
+            "reference_lrt_deviance": ref_lrt_b,
+            "score_oracle_absolute_error": (diag_b.score_statistic - ref_score_b.4).abs(),
+            "decision_test": diag_b.decision_test,
+            "optimization_status": diag_b.optimization_status,
+            "optimizer_iterations": diag_b.optimizer_iterations,
+            "optimizer_evaluations": diag_b.optimizer_evaluations,
+            "accepted_gradient_norms": diag_b.accepted_gradient_norms,
+            "maximum_local_convergence_order": convergence_order_b,
             "deviance": diag_b.deviance,
             "p_value": diag_b.p_value,
             "reference_oracle_epsilon": ref_eps_b,
@@ -284,6 +340,19 @@ fn main() {
             "sample_excess_kurtosis": diag_c.sample_excess_kurtosis,
             "shash_epsilon": diag_c.shash_epsilon,
             "shash_delta": diag_c.shash_delta,
+            "epsilon_standard_error": diag_c.epsilon_standard_error,
+            "delta_standard_error": diag_c.delta_standard_error,
+            "score_statistic": diag_c.score_statistic,
+            "score_p_value": diag_c.score_p_value,
+            "reference_score_statistic": ref_score_c.4,
+            "reference_lrt_deviance": ref_lrt_c,
+            "score_oracle_absolute_error": (diag_c.score_statistic - ref_score_c.4).abs(),
+            "decision_test": diag_c.decision_test,
+            "optimization_status": diag_c.optimization_status,
+            "optimizer_iterations": diag_c.optimizer_iterations,
+            "optimizer_evaluations": diag_c.optimizer_evaluations,
+            "accepted_gradient_norms": diag_c.accepted_gradient_norms,
+            "maximum_local_convergence_order": convergence_order_c,
             "deviance": diag_c.deviance,
             "p_value": diag_c.p_value,
             "reference_oracle_epsilon": ref_eps_c,
@@ -298,9 +367,30 @@ fn main() {
     );
 
     assert!(
-        diag_a.p_value > 0.05,
-        "Cohort A should not reject Gaussianity"
+        !diag_a.score_rejects_gaussian && diag_a.optimizer_iterations == 0,
+        "Cohort A should be score-screened with zero optimizer iterations"
     );
+    for (production, reference) in [
+        (diag_a.score_statistic, ref_score_a.4),
+        (diag_b.score_statistic, ref_score_b.4),
+        (diag_c.score_statistic, ref_score_c.4),
+    ] {
+        assert!(
+            (production - reference).abs() < 1e-10,
+            "production Rao score must agree with the independent Simpson oracle"
+        );
+    }
+    for (score_rejects, reference_lrt) in [
+        (diag_a.score_rejects_gaussian, ref_lrt_a),
+        (diag_b.score_rejects_gaussian, ref_lrt_b),
+        (diag_c.score_rejects_gaussian, ref_lrt_c),
+    ] {
+        assert_eq!(
+            score_rejects,
+            reference_lrt > 5.991_464_547_107_979,
+            "the zero-iteration score decision must agree with the independent fitted LRT decision"
+        );
+    }
     assert!(
         diag_b.deviance > 15.0 && diag_b.shash_epsilon > 0.3,
         "Cohort B should detect positive skewness"
@@ -309,15 +399,106 @@ fn main() {
         diag_c.deviance > 15.0 && diag_c.shash_delta < 0.85,
         "Cohort C should detect heavy tails"
     );
+    assert!(
+        diag_b.shash_nll <= ref_nll_b + 1e-6 && diag_c.shash_nll <= ref_nll_c + 1e-6,
+        "exact-derivative production fits must reach at least the independent golden-section oracle objective"
+    );
+    assert!(
+        convergence_order_b > 1.8 && convergence_order_c > 1.8,
+        "both alternatives must exhibit a local near-quadratic Newton phase"
+    );
 
-    // 5. Assemble final report
+    // 5. Deterministic standard-error coverage experiment. Every replicate remains in the
+    // denominator: score-screened and failed fits cannot silently improve reported coverage.
+    let coverage_replicates = 200_usize;
+    let coverage_subjects = 250_usize;
+    let true_epsilon = 0.50_f64;
+    let true_delta = 1.0_f64;
+    let mut coverage_state = 0x5348_4153_485f_3830_u64;
+    let mut epsilon_covered = 0_usize;
+    let mut delta_covered = 0_usize;
+    let mut interval_estimates = 0_usize;
+    let mut score_screened = 0_usize;
+    let mut failed_fits = 0_usize;
+    let mut failure_reasons = BTreeMap::<String, usize>::new();
+    for replicate in 0..coverage_replicates {
+        let mut sample = Vec::with_capacity(coverage_subjects);
+        for _ in 0..coverage_subjects {
+            coverage_state = coverage_state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let u1 =
+                ((coverage_state >> 11) as f64 / (1u64 << 53) as f64).clamp(1e-12, 1.0 - 1e-12);
+            coverage_state = coverage_state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let u2 =
+                ((coverage_state >> 11) as f64 / (1u64 << 53) as f64).clamp(1e-12, 1.0 - 1e-12);
+            let z = (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos();
+            sample.push(0.35 * ((z.asinh() + true_epsilon) / true_delta).sinh());
+        }
+        match evaluate_shash_diagnostics(&format!("COVERAGE_{replicate}"), &sample) {
+            Ok(diagnostic) if !diagnostic.score_rejects_gaussian => score_screened += 1,
+            Ok(diagnostic) => {
+                if let (Some(epsilon_se), Some(delta_se)) = (
+                    diagnostic.epsilon_standard_error,
+                    diagnostic.delta_standard_error,
+                ) {
+                    interval_estimates += 1;
+                    if (diagnostic.shash_epsilon - true_epsilon).abs() <= 1.96 * epsilon_se {
+                        epsilon_covered += 1;
+                    }
+                    if (diagnostic.shash_delta - true_delta).abs() <= 1.96 * delta_se {
+                        delta_covered += 1;
+                    }
+                } else {
+                    failed_fits += 1;
+                    *failure_reasons
+                        .entry("missing standard errors after successful fit".into())
+                        .or_default() += 1;
+                }
+            }
+            Err(error) => {
+                failed_fits += 1;
+                *failure_reasons.entry(error.to_string()).or_default() += 1;
+            }
+        }
+    }
+    let epsilon_coverage = epsilon_covered as f64 / coverage_replicates as f64;
+    let delta_coverage = delta_covered as f64 / coverage_replicates as f64;
+    let standard_error_coverage = serde_json::json!({
+        "replicates": coverage_replicates,
+        "subjects_per_replicate": coverage_subjects,
+        "true_epsilon": true_epsilon,
+        "true_delta": true_delta,
+        "nominal_coverage": 0.95,
+        "interval_estimates": interval_estimates,
+        "score_screened_replicates": score_screened,
+        "failed_fit_replicates": failed_fits,
+        "failure_reasons": failure_reasons,
+        "epsilon_covered_replicates": epsilon_covered,
+        "delta_covered_replicates": delta_covered,
+        "epsilon_coverage_including_all_replicates": epsilon_coverage,
+        "delta_coverage_including_all_replicates": delta_coverage,
+    });
+    assert!(
+        (0.88..=0.99).contains(&epsilon_coverage),
+        "epsilon 95% interval coverage must be calibrated with all replicates retained"
+    );
+    assert!(
+        (0.88..=0.99).contains(&delta_coverage),
+        "delta 95% interval coverage must be calibrated with all replicates retained"
+    );
+
+    // 6. Assemble final report
     let report = serde_json::json!({
-        "schema_version": "mantra.validation.bounded-variability/v1alpha1",
+        "schema_version": "mantra.validation.bounded-variability/v1alpha2",
         "description": "Validation benchmark of bounded IIV/IOV, conventional vs geometry-first CV%, and SHASH manifold diagnostics",
         "unit_interval_grid": unit_grid_results,
         "wide_interval_grid": cl_grid_results,
         "iov_decomposition": iov_results,
         "shash_manifold_diagnostics": shash_results,
+        "shash_standard_error_coverage": standard_error_coverage,
     });
 
     let output_path =
