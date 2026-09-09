@@ -1,0 +1,7 @@
+{
+  "seed": 20260901,
+  "replicates": 20,
+  "with_random_effects": true,
+  "with_residual_noise": true,
+  "capture_failures": false
+}

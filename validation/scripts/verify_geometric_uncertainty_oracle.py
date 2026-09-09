@@ -14,6 +14,7 @@ from scipy import stats
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 SOURCE = ROOT / "validation/geometric_uncertainty/reports/draws.json"
 OUTPUT = ROOT / "validation/geometric_uncertainty/reports/external_oracle.json"
+SUPPORTED_SOURCE = ROOT / "validation/geometric_uncertainty/reports/positive_observed_affine.json"
 
 
 def quantile(values, probability):
@@ -187,11 +188,12 @@ def sir_result_cdf_adequacy(values, dimension):
     direction from the proposal-width diagnostic above.
     """
     ordered = np.sort(np.asarray(values, dtype=float))
-    empirical = np.arange(1, len(ordered) + 1, dtype=float) / len(ordered)
+    empirical_left = np.arange(0, len(ordered), dtype=float) / len(ordered)
+    empirical_right = np.arange(1, len(ordered) + 1, dtype=float) / len(ordered)
     maximum_excess = max(
-        0.0, float(np.max(stats.chi2.cdf(ordered, dimension) - empirical))
+        0.0, float(np.max(stats.chi2.cdf(ordered, dimension) - empirical_left))
     )
-    chi_square_quantiles = stats.chi2.ppf(empirical, dimension)
+    chi_square_quantiles = stats.chi2.ppf(empirical_right, dimension)
     fraction_at_or_below = float(np.mean(ordered <= chi_square_quantiles))
     one_sided_dkw_99 = math.sqrt(math.log(1.0 / 0.01) / (2.0 * len(ordered)))
     return {
@@ -241,6 +243,98 @@ def verify_parameter_summaries(iteration, measure_name, descriptors, base_natura
 report = json.loads(SOURCE.read_text())
 if report["schema_version"] != "mantra.geometric-uncertainty-spike/v1alpha3":
     raise AssertionError("unexpected geometric uncertainty report schema")
+
+supported = json.loads(SUPPORTED_SOURCE.read_text())
+if supported["schema_version"] != "mantra.parameter-uncertainty-report/v1alpha1":
+    raise AssertionError("unexpected supported parameter uncertainty report schema")
+if supported["counts"] != {
+    "requested": 128,
+    "evaluated": 128,
+    "successful": 128,
+    "failed": 0,
+}:
+    raise AssertionError("supported report did not retain exact draw denominators")
+supported_draws = [draw for draw in supported["draws"] if draw["status"] == "ok"]
+supported_coordinates = np.asarray([draw["coordinates"] for draw in supported_draws])
+supported_natural = np.asarray([draw["natural_values"] for draw in supported_draws])
+supported_metric = np.asarray(supported["metric"]["values"], dtype=float)
+supported_base = np.asarray(supported["fitted_point"]["coordinates"], dtype=float)
+supported_coordinate_covariance = np.linalg.inv(supported_metric)
+supported_jacobian = np.asarray(supported["fitted_point"]["natural_jacobian"], dtype=float)
+supported_natural_covariance = (
+    supported_jacobian @ supported_coordinate_covariance @ supported_jacobian.T
+)
+supported_whitening_error = max(
+    abs(
+        (np.asarray(draw["coordinates"]) - supported_base)
+        @ supported_metric
+        @ (np.asarray(draw["coordinates"]) - supported_base)
+        - np.dot(draw["standard_normal"], draw["standard_normal"])
+    )
+    for draw in supported_draws
+)
+supported_analytic_covariance_error = max(
+    float(
+        np.max(
+            np.abs(expected - np.asarray(summary["covariance"], dtype=float))
+        )
+    )
+    for expected, summary in [
+        (supported_coordinate_covariance, supported["coordinate_matrix_summary"]),
+        (supported_natural_covariance, supported["natural_matrix_summary"]),
+    ]
+)
+supported_draw_covariance_error = max(
+    float(
+        np.max(
+            np.abs(
+                np.cov(values, rowvar=False, ddof=1)
+                - np.asarray(summary["covariance"], dtype=float)
+            )
+        )
+    )
+    for values, summary in [
+        (supported_coordinates, supported["draw_coordinate_matrix_summary"]),
+        (supported_natural, supported["draw_natural_matrix_summary"]),
+    ]
+)
+for index, summary in enumerate(supported["parameter_summaries"]):
+    for values, scale, variance in [
+        (
+            supported_coordinates[:, index],
+            summary["coordinate"],
+            supported_coordinate_covariance[index, index],
+        ),
+        (
+            supported_natural[:, index],
+            summary["natural"],
+            supported_natural_covariance[index, index],
+        ),
+    ]:
+        np.testing.assert_allclose(scale["variance"], variance, rtol=0, atol=2e-12)
+        np.testing.assert_allclose(scale["standard_deviation"], np.sqrt(variance), rtol=0, atol=2e-12)
+        np.testing.assert_allclose(scale["median"], np.quantile(values, 0.5), rtol=0, atol=2e-12)
+        for entry in scale["quantiles"]:
+            np.testing.assert_allclose(
+                entry["value"], np.quantile(values, entry["probability"]), rtol=0, atol=2e-12
+            )
+supported_dofv = [draw["d_ofv"] for draw in supported_draws]
+supported_cdf = sir_result_cdf_adequacy(supported_dofv, len(supported_base))
+reported_cdf = supported["qualification"]["d_ofv"]
+np.testing.assert_allclose(
+    reported_cdf["maximum_chi_square_cdf_excess_over_empirical"],
+    supported_cdf["maximum_chi_square_cdf_excess_over_empirical"],
+    rtol=0,
+    atol=2e-13,
+)
+np.testing.assert_allclose(
+    reported_cdf["one_sided_dkw_allowance"],
+    supported_cdf["one_sided_99pct_dkw_allowance"],
+    rtol=0,
+    atol=2e-13,
+)
+if not supported["qualification"]["qualified"]:
+    raise AssertionError("supported full-observed affine report lost qualification")
 
 analytic = report["analytical_geodesic_fixture"]
 geodesic_error = abs(analytic["computed_endpoint"] - analytic["expected_endpoint"])
@@ -628,7 +722,13 @@ errors = {
     "sir_normalized_weight_max_abs_error": global_weight_error,
     "box_cox_proposal_max_abs_error": global_box_cox_error,
     "adapted_covariance_max_abs_error": global_adapted_covariance_error,
+    "supported_report_whitening_max_abs_error": supported_whitening_error,
+    "supported_report_analytic_covariance_max_abs_error": supported_analytic_covariance_error,
+    "supported_report_draw_covariance_max_abs_error": supported_draw_covariance_error,
 }
+thresholds["supported_report_whitening"] = 2e-9
+thresholds["supported_report_analytic_covariance"] = 2e-12
+thresholds["supported_report_draw_covariance"] = 2e-12
 for (name, value), threshold in zip(errors.items(), thresholds.values()):
     if value > threshold:
         raise AssertionError(f"{name} exceeded tolerance: {value} > {threshold}")

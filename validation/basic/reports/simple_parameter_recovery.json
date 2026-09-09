@@ -1,92 +1,149 @@
 {
   "fit_converged": true,
   "eta_mode_failures": 0,
-  "uncertainty_status": "fixed_effects: available; omega: available; residual: available",
+  "uncertainty_status": "ok",
+  "uncertainty_qualified": true,
+  "uncertainty_counts": {
+    "requested": 0,
+    "evaluated": 0,
+    "successful": 0,
+    "failed": 0
+  },
   "boundary_diagnostics": [],
   "parameters": [
     {
       "parameter": "CL",
       "truth": 4.0,
-      "estimate": 4.071769881250941,
-      "standard_error": 0.1706118981531128,
-      "relative_standard_error_percent": 4.190116414454564,
-      "relative_bias_percent": 1.7942470312735326,
+      "estimate": 4.071769881250942,
+      "standard_error": 0.17239453422479006,
+      "relative_standard_error_percent": 4.2338967881904574,
+      "relative_bias_percent": 1.7942470312735548,
       "uncertainty_provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "parameter domain chart coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "dense fixed-effect block; exact curvature via the implicit function theorem (issue #27)",
-        "report_scale": "natural fixed-effect parameter",
-        "transformation": "first-order delta method"
+        "provider": "geometry",
+        "metric": {
+          "kind": "observed_laplace_hessian",
+          "objective": "LaplaceContinuous",
+          "expectation": "none: realized-data observed Hessian",
+          "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
+          "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
+          "block_treatment": "full dense cross-block curvature",
+          "ridge": 1e-06
+        },
+        "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
+        "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
+        "draw_construction": null,
+        "draw_approximation": null,
+        "sampling_stream": null,
+        "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
+        "effective_relative_ridge": 1e-06
       }
     },
     {
       "parameter": "V",
       "truth": 20.0,
-      "estimate": 18.10587840017767,
-      "standard_error": 0.9889241238071141,
-      "relative_standard_error_percent": 5.461895313498903,
-      "relative_bias_percent": -9.470607999111653,
+      "estimate": 18.105878400177655,
+      "standard_error": 0.9992011707621641,
+      "relative_standard_error_percent": 5.51865614403088,
+      "relative_bias_percent": -9.470607999111724,
       "uncertainty_provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "parameter domain chart coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "dense fixed-effect block; exact curvature via the implicit function theorem (issue #27)",
-        "report_scale": "natural fixed-effect parameter",
-        "transformation": "first-order delta method"
+        "provider": "geometry",
+        "metric": {
+          "kind": "observed_laplace_hessian",
+          "objective": "LaplaceContinuous",
+          "expectation": "none: realized-data observed Hessian",
+          "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
+          "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
+          "block_treatment": "full dense cross-block curvature",
+          "ridge": 1e-06
+        },
+        "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
+        "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
+        "draw_construction": null,
+        "draw_approximation": null,
+        "sampling_stream": null,
+        "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
+        "effective_relative_ridge": 1e-06
       }
     },
     {
       "parameter": "Ka",
       "truth": 1.2,
-      "estimate": 1.0408219113976362,
-      "standard_error": 0.1073892106012883,
-      "relative_standard_error_percent": 10.317731537481176,
-      "relative_bias_percent": -13.264840716863642,
+      "estimate": 1.0408219113976382,
+      "standard_error": 0.10817239085242379,
+      "relative_standard_error_percent": 10.392977863731515,
+      "relative_bias_percent": -13.264840716863477,
       "uncertainty_provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "parameter domain chart coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "dense fixed-effect block; exact curvature via the implicit function theorem (issue #27)",
-        "report_scale": "natural fixed-effect parameter",
-        "transformation": "first-order delta method"
+        "provider": "geometry",
+        "metric": {
+          "kind": "observed_laplace_hessian",
+          "objective": "LaplaceContinuous",
+          "expectation": "none: realized-data observed Hessian",
+          "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
+          "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
+          "block_treatment": "full dense cross-block curvature",
+          "ridge": 1e-06
+        },
+        "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
+        "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
+        "draw_construction": null,
+        "draw_approximation": null,
+        "sampling_stream": null,
+        "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
+        "effective_relative_ridge": 1e-06
       }
     },
     {
       "parameter": "SIGMA_ADD",
       "truth": 0.03,
       "estimate": 0.025767202964841366,
-      "standard_error": 0.0062467532032703535,
-      "relative_standard_error_percent": 24.243039540589155,
+      "standard_error": 0.006376051481470065,
+      "relative_standard_error_percent": 24.744833539635678,
       "relative_bias_percent": -14.109323450528777,
       "uncertainty_provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "log-positive residual-scale coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "exact diagonal residual-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
-        "report_scale": "natural residual-scale parameter",
-        "transformation": "first-order delta method"
+        "provider": "geometry",
+        "metric": {
+          "kind": "observed_laplace_hessian",
+          "objective": "LaplaceContinuous",
+          "expectation": "none: realized-data observed Hessian",
+          "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
+          "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
+          "block_treatment": "full dense cross-block curvature",
+          "ridge": 1e-06
+        },
+        "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
+        "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
+        "draw_construction": null,
+        "draw_approximation": null,
+        "sampling_stream": null,
+        "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
+        "effective_relative_ridge": 1e-06
       }
     },
     {
       "parameter": "SIGMA_PROP",
       "truth": 0.06,
-      "estimate": 0.051595288360805465,
-      "standard_error": 0.0069743305418412125,
-      "relative_standard_error_percent": 13.51737874410115,
-      "relative_bias_percent": -14.007852731990889,
+      "estimate": 0.05159528836080542,
+      "standard_error": 0.007093895853794196,
+      "relative_standard_error_percent": 13.749115625028862,
+      "relative_bias_percent": -14.007852731990958,
       "uncertainty_provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "log-positive residual-scale coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "exact diagonal residual-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
-        "report_scale": "natural residual-scale parameter",
-        "transformation": "first-order delta method"
+        "provider": "geometry",
+        "metric": {
+          "kind": "observed_laplace_hessian",
+          "objective": "LaplaceContinuous",
+          "expectation": "none: realized-data observed Hessian",
+          "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
+          "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
+          "block_treatment": "full dense cross-block curvature",
+          "ridge": 1e-06
+        },
+        "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
+        "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
+        "draw_construction": null,
+        "draw_approximation": null,
+        "sampling_stream": null,
+        "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
+        "effective_relative_ridge": 1e-06
       }
     }
   ],
@@ -97,18 +154,28 @@
       "eta_i": "ETA_CL",
       "eta_j": "ETA_CL",
       "truth": 0.04,
-      "estimate": 0.01339810335664789,
-      "standard_error": 0.006498795374214976,
-      "relative_standard_error_percent": 48.50533841411512,
-      "relative_bias_percent": -66.50474160838027,
+      "estimate": 0.013398103356647914,
+      "standard_error": 0.007082581507794762,
+      "relative_standard_error_percent": 52.8625680759546,
+      "relative_bias_percent": -66.50474160838021,
       "uncertainty_provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "row-major log-Cholesky Omega coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
-        "report_scale": "natural Omega variance/covariance entry",
-        "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
+        "provider": "geometry",
+        "metric": {
+          "kind": "observed_laplace_hessian",
+          "objective": "LaplaceContinuous",
+          "expectation": "none: realized-data observed Hessian",
+          "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
+          "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
+          "block_treatment": "full dense cross-block curvature",
+          "ridge": 1e-06
+        },
+        "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
+        "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
+        "draw_construction": null,
+        "draw_approximation": null,
+        "sampling_stream": null,
+        "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
+        "effective_relative_ridge": 1e-06
       }
     },
     {
@@ -117,18 +184,28 @@
       "eta_i": "ETA_V",
       "eta_j": "ETA_CL",
       "truth": 0.0,
-      "estimate": 0.007869783787290117,
-      "standard_error": 0.005987270822505366,
-      "relative_standard_error_percent": 76.07922891318752,
+      "estimate": 0.007869783787290103,
+      "standard_error": 0.007250101079464297,
+      "relative_standard_error_percent": null,
       "relative_bias_percent": null,
       "uncertainty_provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "row-major log-Cholesky Omega coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
-        "report_scale": "natural Omega variance/covariance entry",
-        "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
+        "provider": "geometry",
+        "metric": {
+          "kind": "observed_laplace_hessian",
+          "objective": "LaplaceContinuous",
+          "expectation": "none: realized-data observed Hessian",
+          "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
+          "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
+          "block_treatment": "full dense cross-block curvature",
+          "ridge": 1e-06
+        },
+        "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
+        "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
+        "draw_construction": null,
+        "draw_approximation": null,
+        "sampling_stream": null,
+        "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
+        "effective_relative_ridge": 1e-06
       }
     },
     {
@@ -137,18 +214,28 @@
       "eta_i": "ETA_V",
       "eta_j": "ETA_V",
       "truth": 0.04,
-      "estimate": 0.020610749969994322,
-      "standard_error": 0.01172028968935314,
-      "relative_standard_error_percent": 56.864935562344165,
-      "relative_bias_percent": -48.473125075014195,
+      "estimate": 0.020610749969994284,
+      "standard_error": 0.012115094126144864,
+      "relative_standard_error_percent": 58.78046234990168,
+      "relative_bias_percent": -48.47312507501429,
       "uncertainty_provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "row-major log-Cholesky Omega coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
-        "report_scale": "natural Omega variance/covariance entry",
-        "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
+        "provider": "geometry",
+        "metric": {
+          "kind": "observed_laplace_hessian",
+          "objective": "LaplaceContinuous",
+          "expectation": "none: realized-data observed Hessian",
+          "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
+          "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
+          "block_treatment": "full dense cross-block curvature",
+          "ridge": 1e-06
+        },
+        "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
+        "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
+        "draw_construction": null,
+        "draw_approximation": null,
+        "sampling_stream": null,
+        "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
+        "effective_relative_ridge": 1e-06
       }
     },
     {
@@ -157,18 +244,28 @@
       "eta_i": "ETA_KA",
       "eta_j": "ETA_CL",
       "truth": 0.0,
-      "estimate": 0.0021170657336766424,
-      "standard_error": 0.011941849702476042,
-      "relative_standard_error_percent": 564.0755273921988,
+      "estimate": 0.0021170657336766346,
+      "standard_error": 0.012316011512405339,
+      "relative_standard_error_percent": null,
       "relative_bias_percent": null,
       "uncertainty_provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "row-major log-Cholesky Omega coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
-        "report_scale": "natural Omega variance/covariance entry",
-        "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
+        "provider": "geometry",
+        "metric": {
+          "kind": "observed_laplace_hessian",
+          "objective": "LaplaceContinuous",
+          "expectation": "none: realized-data observed Hessian",
+          "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
+          "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
+          "block_treatment": "full dense cross-block curvature",
+          "ridge": 1e-06
+        },
+        "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
+        "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
+        "draw_construction": null,
+        "draw_approximation": null,
+        "sampling_stream": null,
+        "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
+        "effective_relative_ridge": 1e-06
       }
     },
     {
@@ -177,18 +274,28 @@
       "eta_i": "ETA_KA",
       "eta_j": "ETA_V",
       "truth": 0.0,
-      "estimate": -0.010476400044196336,
-      "standard_error": 0.0156869907921544,
-      "relative_standard_error_percent": 149.7364622005304,
+      "estimate": -0.010476400044196362,
+      "standard_error": 0.016180070597354306,
+      "relative_standard_error_percent": null,
       "relative_bias_percent": null,
       "uncertainty_provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "row-major log-Cholesky Omega coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
-        "report_scale": "natural Omega variance/covariance entry",
-        "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
+        "provider": "geometry",
+        "metric": {
+          "kind": "observed_laplace_hessian",
+          "objective": "LaplaceContinuous",
+          "expectation": "none: realized-data observed Hessian",
+          "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
+          "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
+          "block_treatment": "full dense cross-block curvature",
+          "ridge": 1e-06
+        },
+        "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
+        "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
+        "draw_construction": null,
+        "draw_approximation": null,
+        "sampling_stream": null,
+        "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
+        "effective_relative_ridge": 1e-06
       }
     },
     {
@@ -197,18 +304,28 @@
       "eta_i": "ETA_KA",
       "eta_j": "ETA_KA",
       "truth": 0.06,
-      "estimate": 0.07764961243884602,
-      "standard_error": 0.045304677327631424,
-      "relative_standard_error_percent": 58.34501410204941,
-      "relative_bias_percent": 29.41602073141004,
+      "estimate": 0.07764961243884605,
+      "standard_error": 0.04271208636190337,
+      "relative_standard_error_percent": 55.00618099741557,
+      "relative_bias_percent": 29.416020731410086,
       "uncertainty_provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "row-major log-Cholesky Omega coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
-        "report_scale": "natural Omega variance/covariance entry",
-        "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
+        "provider": "geometry",
+        "metric": {
+          "kind": "observed_laplace_hessian",
+          "objective": "LaplaceContinuous",
+          "expectation": "none: realized-data observed Hessian",
+          "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
+          "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
+          "block_treatment": "full dense cross-block curvature",
+          "ridge": 1e-06
+        },
+        "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
+        "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
+        "draw_construction": null,
+        "draw_approximation": null,
+        "sampling_stream": null,
+        "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
+        "effective_relative_ridge": 1e-06
       }
     }
   ]

@@ -1,0 +1,20 @@
+{
+  "schema_version": "mantra.parameter-uncertainty-request/v1alpha1",
+  "provider": "geometry",
+  "metric_operator": "full_observed_laplace_hessian",
+  "chart": "model_declared_product",
+  "finite_difference_step": 0.0001,
+  "regularization": {
+    "initial_relative_ridge": 0.000001,
+    "multiplier": 10.0,
+    "maximum_attempts": 14
+  },
+  "draws": {
+    "count": 20,
+    "seed": 20260901,
+    "construction": "affine",
+    "quantile_probabilities": [0.025, 0.5, 0.975],
+    "metric_derivative_step": 0.0002,
+    "maximum_failure_fraction": 0.0
+  }
+}

@@ -1,19 +1,14 @@
-//! Population-parameter-uncertainty simulation (issue #24): samples one joint fixed-effect/
-//! Omega/residual draw per replicate from the model's observed-information covariance at its
-//! current point, then hands `mantra-engine`'s existing per-subject stochastic simulation (#11:
-//! random-effects/residual-noise draws) that replicate's drawn model instead of the shared base
-//! model — standard NLME "simulate with parameter uncertainty" nesting: population-parameter
-//! uncertainty at the outer (replicate) level, individual variability/residual error at the
-//! inner (subject) level.
-//!
-//! This is a first-order asymptotic-normal (delta-method) draw around the supplied model's
-//! current point, not a re-fit or a resampling of the data. Bootstrap (re-fit on resampled
-//! subjects) and sampling-importance-resampling (reweighting this same normal proposal against
-//! the true posterior/likelihood) are natural, **not-implemented** extensions of this module —
-//! both would plug in by producing an alternative `replicate_models`/reweighting scheme feeding
-//! the same [`simulate_population_stochastic_with_replicate_models`] reduction
-//! [`simulate_population_with_parameter_uncertainty`] itself calls.
+#![allow(dead_code)] // v1alpha1 implementation retained only for read/test compatibility
 
+//! Population-parameter-uncertainty simulation consumes a versioned, explicitly selected
+//! provider report. Successful draw `i` supplies the complete fixed/Omega/residual point for
+//! replicate `i`; individual random effects and residual noise remain inner, independently keyed
+//! streams. Unqualified reports require caller opt-in and failed draws are never replaced.
+
+use crate::uncertainty::{
+    DrawConstruction, MetricOperator, ParameterUncertaintyReport, UncertaintyProvider,
+    PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
+};
 use crate::{
     apply_coordinates, block_diagonal_curvature, read_coordinates, Block, JointCoordinates,
 };
@@ -23,13 +18,189 @@ use mantra_engine::{
     solve_cholesky_transpose_back_substitution, KeyedRng, SimulationConfig, SimulationReport,
 };
 use mantra_information::population_observed_hessian_decomposition;
-use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy};
-use mantra_types::{MantraError, Result};
+use mantra_manifolds::SpdPoint;
+use mantra_model::{cholesky, ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use mantra_types::{MantraError, Result, Status};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 pub const PARAMETER_UNCERTAINTY_SIMULATION_REPORT_SCHEMA: &str =
-    "mantra.simulation-report-with-parameter-uncertainty/v1alpha1";
+    "mantra.simulation-report-with-parameter-uncertainty/v1alpha2";
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UncertaintySimulationConfig {
+    pub simulation: SimulationConfig,
+    #[serde(default)]
+    pub allow_unqualified_parameter_uncertainty: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ConsumedUncertaintyDraw {
+    pub replicate: usize,
+    pub source_draw: usize,
+    pub coordinates: Vec<f64>,
+    pub natural_values: Vec<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UncertaintySimulationSource {
+    pub report_schema_version: String,
+    pub provider: UncertaintyProvider,
+    pub metric_operator: MetricOperator,
+    pub draw_construction: DrawConstruction,
+    pub qualified: bool,
+    pub accepted_unqualified: bool,
+    pub source_model_hash: String,
+    pub fitted_model_hash: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UncertaintySimulationReport {
+    pub schema_version: String,
+    pub source: UncertaintySimulationSource,
+    pub consumed_draws: Vec<ConsumedUncertaintyDraw>,
+    pub simulation: SimulationReport,
+}
+
+fn apply_uncertainty_coordinates(
+    base: &ExecutableModelPlan,
+    coordinates: &[f64],
+) -> Result<ExecutableModelPlan> {
+    let fixed_count = base.fixed_log_coordinates().len();
+    let residual_count = base.residual_log_coordinates().len();
+    let omega_count = base.eta_dimension() * (base.eta_dimension() + 1) / 2;
+    if coordinates.len() != fixed_count + residual_count + omega_count {
+        return Err(MantraError::Validation(format!(
+            "uncertainty draw coordinate dimension mismatch: expected {}, got {}",
+            fixed_count + residual_count + omega_count,
+            coordinates.len()
+        )));
+    }
+    let with_fixed = base.with_fixed_log_coordinates(&coordinates[..fixed_count])?;
+    let with_residual = with_fixed
+        .with_residual_log_coordinates(&coordinates[fixed_count..fixed_count + residual_count])?;
+    let omega = SpdPoint::from_coordinates(
+        base.eta_dimension(),
+        &coordinates[fixed_count + residual_count..],
+    )?;
+    with_residual.with_omega(&omega.matrix)
+}
+
+/// Consumes a supported uncertainty report without resampling: successful draw `i` supplies the
+/// complete population parameter vector for simulation replicate `i` exactly once.
+pub fn simulate_population_with_uncertainty_report(
+    package: &ModelPackage,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &UncertaintySimulationConfig,
+    uncertainty: &ParameterUncertaintyReport,
+) -> Result<UncertaintySimulationReport> {
+    if uncertainty.schema_version != PARAMETER_UNCERTAINTY_REPORT_SCHEMA {
+        return Err(MantraError::Validation(format!(
+            "unsupported parameter uncertainty report schema {}",
+            uncertainty.schema_version
+        )));
+    }
+    let source_model_hash = package.semantic_hash()?;
+    if uncertainty.source_model_hash != source_model_hash {
+        return Err(MantraError::Validation(
+            "parameter uncertainty report does not match the supplied model package".into(),
+        ));
+    }
+    if !uncertainty.qualification.qualified && !config.allow_unqualified_parameter_uncertainty {
+        return Err(MantraError::Validation(
+            "parameter uncertainty report is unqualified; explicit caller opt-in is required"
+                .into(),
+        ));
+    }
+    let draw_request = uncertainty.request.draws.as_ref().ok_or_else(|| {
+        MantraError::Validation(
+            "parameter uncertainty report contains covariance only; simulation requires draws"
+                .into(),
+        )
+    })?;
+    let replicate_count = config.simulation.replicates.max(1);
+    if uncertainty.counts.requested != replicate_count
+        || draw_request.count != replicate_count
+        || uncertainty.counts.evaluated != replicate_count
+        || uncertainty.counts.successful != replicate_count
+        || uncertainty.counts.failed != 0
+        || uncertainty.draws.len() != replicate_count
+    {
+        return Err(MantraError::Validation(format!(
+            "simulation requires exactly {replicate_count} evaluated successful uncertainty draws and no replacement; report has {} requested, {} evaluated, {} successful, {} failed, and {} draw records",
+            uncertainty.counts.requested,
+            uncertainty.counts.evaluated,
+            uncertainty.counts.successful,
+            uncertainty.counts.failed,
+            uncertainty.draws.len()
+        )));
+    }
+    let base = package.compile()?;
+    let mut replicate_models = Vec::with_capacity(replicate_count);
+    let mut consumed_draws = Vec::with_capacity(replicate_count);
+    for (replicate, draw) in uncertainty.draws.iter().enumerate() {
+        if draw.draw != replicate || draw.status != Status::Ok {
+            return Err(MantraError::Validation(format!(
+                "uncertainty draw record {replicate} must have matching index and ok status"
+            )));
+        }
+        let coordinates = draw.coordinates.as_ref().ok_or_else(|| {
+            MantraError::Validation(format!(
+                "uncertainty draw {} has no successful coordinates",
+                draw.draw
+            ))
+        })?;
+        let natural_values = draw.natural_values.as_ref().ok_or_else(|| {
+            MantraError::Validation(format!(
+                "uncertainty draw {} has no successful natural values",
+                draw.draw
+            ))
+        })?;
+        if natural_values.len() != uncertainty.parameters.len() {
+            return Err(MantraError::Validation(format!(
+                "uncertainty draw {} natural-value dimension mismatch: expected {}, got {}",
+                draw.draw,
+                uncertainty.parameters.len(),
+                natural_values.len()
+            )));
+        }
+        replicate_models.push(apply_uncertainty_coordinates(&base, coordinates)?);
+        consumed_draws.push(ConsumedUncertaintyDraw {
+            replicate,
+            source_draw: draw.draw,
+            coordinates: coordinates.clone(),
+            natural_values: natural_values.clone(),
+        });
+    }
+    let simulation = simulate_population_stochastic_with_replicate_models(
+        &replicate_models,
+        population,
+        &config.simulation,
+        policy,
+        &uncertainty.fitted_model_hash,
+    )?;
+    Ok(UncertaintySimulationReport {
+        schema_version: PARAMETER_UNCERTAINTY_SIMULATION_REPORT_SCHEMA.into(),
+        source: UncertaintySimulationSource {
+            report_schema_version: uncertainty.schema_version.clone(),
+            provider: uncertainty.request.provider,
+            metric_operator: uncertainty.request.metric_operator,
+            draw_construction: draw_request.construction,
+            qualified: uncertainty.qualification.qualified,
+            accepted_unqualified: !uncertainty.qualification.qualified
+                && config.allow_unqualified_parameter_uncertainty,
+            source_model_hash,
+            fitted_model_hash: uncertainty.fitted_model_hash.clone(),
+        },
+        consumed_draws,
+        simulation,
+    })
+}
 
 /// `simulate_population_with_parameter_uncertainty`'s inputs beyond the model/population/policy:
 /// the usual per-subject stochastic `simulation` config (#11) and the finite-difference step used
@@ -589,5 +760,83 @@ mod tests {
         )
         .unwrap_err();
         assert!(matches!(error, MantraError::Numerical(_)));
+    }
+
+    #[test]
+    fn supported_report_consumption_is_one_draw_per_replicate_and_guards_qualification() {
+        let package = load_model_package(include_bytes!(
+            "../../../validation/geometric_uncertainty/fixtures/positive_initial.model.json"
+        ))
+        .unwrap()
+        .package;
+        let events = load_event_document(include_bytes!(
+            "../../../validation/geometric_uncertainty/fixtures/population.events.json"
+        ))
+        .unwrap();
+        let population = compile_events(&events.document.records).unwrap();
+        let mut uncertainty: ParameterUncertaintyReport = serde_json::from_slice(include_bytes!(
+            "../../../validation/geometric_uncertainty/reports/positive_observed_affine.json"
+        ))
+        .unwrap();
+        uncertainty.draws.truncate(2);
+        uncertainty.request.draws.as_mut().unwrap().count = 2;
+        uncertainty.counts = crate::uncertainty::DrawCounts {
+            requested: 2,
+            evaluated: 2,
+            successful: 2,
+            failed: 0,
+        };
+        let mut config = UncertaintySimulationConfig {
+            simulation: SimulationConfig {
+                seed: 11,
+                replicates: 2,
+                with_random_effects: false,
+                with_residual_noise: false,
+                run_id: Some("supported-consumption-test".into()),
+                capture_failures: false,
+            },
+            allow_unqualified_parameter_uncertainty: false,
+        };
+        let report = simulate_population_with_uncertainty_report(
+            &package,
+            &population,
+            &RuntimePolicy::default(),
+            &config,
+            &uncertainty,
+        )
+        .unwrap();
+        assert_eq!(report.consumed_draws.len(), 2);
+        assert_eq!(report.consumed_draws[0].source_draw, 0);
+        assert_eq!(report.consumed_draws[1].source_draw, 1);
+        assert!(report
+            .simulation
+            .records
+            .iter()
+            .any(|row| row.replicate == 0));
+        assert!(report
+            .simulation
+            .records
+            .iter()
+            .any(|row| row.replicate == 1));
+
+        uncertainty.qualification.qualified = false;
+        assert!(simulate_population_with_uncertainty_report(
+            &package,
+            &population,
+            &RuntimePolicy::default(),
+            &config,
+            &uncertainty,
+        )
+        .is_err());
+        config.allow_unqualified_parameter_uncertainty = true;
+        let accepted = simulate_population_with_uncertainty_report(
+            &package,
+            &population,
+            &RuntimePolicy::default(),
+            &config,
+            &uncertainty,
+        )
+        .unwrap();
+        assert!(accepted.source.accepted_unqualified);
     }
 }

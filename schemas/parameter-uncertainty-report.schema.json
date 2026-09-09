@@ -1,0 +1,1136 @@
+{
+  "$defs": {
+    "Diagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "context": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "message": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "code",
+        "status",
+        "message"
+      ],
+      "type": "object"
+    },
+    "DofvQualification": {
+      "additionalProperties": false,
+      "properties": {
+        "below_fitted_objective": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cdf_adequate": {
+          "type": "boolean"
+        },
+        "degrees_of_freedom": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "empirical_cdf_direction": {
+          "type": "string"
+        },
+        "evaluated_draws": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maximum_chi_square_cdf_excess_over_empirical": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "one_sided_dkw_allowance": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "degrees_of_freedom",
+        "empirical_cdf_direction",
+        "evaluated_draws",
+        "cdf_adequate",
+        "below_fitted_objective"
+      ],
+      "type": "object"
+    },
+    "DofvQualificationPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "alpha": {
+          "description": "One-sided DKW tail probability, e.g. 0.01 for a 99% band.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "alpha"
+      ],
+      "type": "object"
+    },
+    "DrawConstruction": {
+      "enum": [
+        "affine",
+        "connection_aware"
+      ],
+      "type": "string"
+    },
+    "DrawCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "evaluated": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "requested": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "successful": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "requested",
+        "evaluated",
+        "successful",
+        "failed"
+      ],
+      "type": "object"
+    },
+    "DrawQualification": {
+      "additionalProperties": false,
+      "properties": {
+        "failure_fraction": {
+          "format": "double",
+          "type": "number"
+        },
+        "failure_fraction_adequate": {
+          "type": "boolean"
+        },
+        "maximum_failure_fraction": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "failure_fraction",
+        "maximum_failure_fraction",
+        "failure_fraction_adequate"
+      ],
+      "type": "object"
+    },
+    "EtaOptimizerMode": {
+      "description": "Which curvature the per-subject conditional-mode (EBE) search preconditions its Newton-like\nstep with. `DampedNewton` (the original, still-default behavior) uses the full exact observed\nHessian of the subject's own conditional objective (second-order forward-mode AD, no finite\ndifferencing). `FisherScoring` uses the expected (Fisher) information instead — a Gauss-Newton\nJacobian-outer-product term for the observation model plus the exact `Omega^-1` prior\ncurvature — matching the rigor already applied to the fixed-effect natural-gradient block.\nEither mode searches for the same conditional mode of the same objective; only the path taken\ndiffers, and the post-convergence Laplace log-determinant is always computed from the true\nexact observed Hessian regardless of mode.",
+      "enum": [
+        "damped_newton",
+        "fisher_scoring"
+      ],
+      "type": "string"
+    },
+    "EvaluationStage": {
+      "enum": [
+        "identifiability_check",
+        "conditional_mode_search",
+        "final_hessian",
+        "laplace_log_determinant",
+        "predictions"
+      ],
+      "type": "string"
+    },
+    "ExperimentalMetricKind": {
+      "enum": [
+        "expected_block_product",
+        "observed_laplace_hessian"
+      ],
+      "type": "string"
+    },
+    "ExperimentalMetricProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "block_treatment": {
+          "type": "string"
+        },
+        "chart": {
+          "type": "string"
+        },
+        "expectation": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ExperimentalMetricKind"
+        },
+        "objective": {
+          "type": "string"
+        },
+        "random_effect_treatment": {
+          "type": "string"
+        },
+        "ridge": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "objective",
+        "expectation",
+        "chart",
+        "random_effect_treatment",
+        "block_treatment",
+        "ridge"
+      ],
+      "type": "object"
+    },
+    "FitQualification": {
+      "additionalProperties": false,
+      "properties": {
+        "all_subjects_evaluated": {
+          "type": "boolean"
+        },
+        "boundary_diagnostics": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "converged": {
+          "type": "boolean"
+        },
+        "evaluated_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failures": {
+          "items": {
+            "$ref": "#/$defs/SubjectFailure"
+          },
+          "type": "array"
+        },
+        "no_boundary_diagnostics": {
+          "type": "boolean"
+        },
+        "no_subject_failures": {
+          "type": "boolean"
+        },
+        "total_subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "converged",
+        "total_subjects",
+        "evaluated_subjects",
+        "failed_subjects",
+        "all_subjects_evaluated",
+        "no_subject_failures",
+        "no_boundary_diagnostics",
+        "failures",
+        "boundary_diagnostics"
+      ],
+      "type": "object"
+    },
+    "LaplaceGradientBackend": {
+      "description": "Selects the exact algorithm used when only the population `LaplaceContinuous` gradient is\nrequired. Both variants differentiate the same objective and retain the conditional mode's\ndependence on population parameters. `ImplicitAdjoint` uses the mode equation's adjoint\nlinear solve and does not form `d(eta_hat)/d(theta)` or the population Hessian.",
+      "enum": [
+        "full_implicit_closure",
+        "implicit_adjoint"
+      ],
+      "type": "string"
+    },
+    "MatrixSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "correlation": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "covariance": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "method": {
+          "type": "string"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "parameters",
+        "method"
+      ],
+      "type": "object"
+    },
+    "MetricOperator": {
+      "enum": [
+        "full_observed_laplace_hessian",
+        "expected_block_product_information"
+      ],
+      "type": "string"
+    },
+    "MetricRegularizationPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "initial_relative_ridge": {
+          "format": "double",
+          "type": "number"
+        },
+        "maximum_attempts": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "multiplier": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "initial_relative_ridge",
+        "multiplier",
+        "maximum_attempts"
+      ],
+      "type": "object"
+    },
+    "MetricReport": {
+      "additionalProperties": false,
+      "properties": {
+        "log_determinant": {
+          "format": "double",
+          "type": "number"
+        },
+        "parameters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "values": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "parameters",
+        "values",
+        "log_determinant"
+      ],
+      "type": "object"
+    },
+    "NaturalParameterDescriptor": {
+      "additionalProperties": false,
+      "properties": {
+        "chart": {
+          "type": "string"
+        },
+        "coordinate_parameter": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/NaturalParameterKind"
+        },
+        "lower_bound": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "percent_rse_meaningful": {
+          "type": "boolean"
+        },
+        "upper_bound": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "parameter",
+        "coordinate_parameter",
+        "kind",
+        "chart",
+        "percent_rse_meaningful"
+      ],
+      "type": "object"
+    },
+    "NaturalParameterKind": {
+      "enum": [
+        "fixed_real",
+        "fixed_positive",
+        "fixed_bounded",
+        "residual_scale",
+        "omega_variance",
+        "omega_covariance"
+      ],
+      "type": "string"
+    },
+    "ParameterChart": {
+      "enum": [
+        "model_declared_product"
+      ],
+      "type": "string"
+    },
+    "ParameterPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinates": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "log_abs_natural_jacobian_determinant": {
+          "format": "double",
+          "type": "number"
+        },
+        "natural_jacobian": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "natural_values": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "coordinates",
+        "natural_values",
+        "natural_jacobian",
+        "log_abs_natural_jacobian_determinant"
+      ],
+      "type": "object"
+    },
+    "ParameterSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinate": {
+          "$ref": "#/$defs/ScaleSummary"
+        },
+        "descriptor": {
+          "$ref": "#/$defs/NaturalParameterDescriptor"
+        },
+        "natural": {
+          "$ref": "#/$defs/ScaleSummary"
+        },
+        "relative_standard_error_percent": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "relative_standard_error_status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "descriptor",
+        "coordinate",
+        "natural",
+        "relative_standard_error_status"
+      ],
+      "type": "object"
+    },
+    "ParameterUncertaintyRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "chart": {
+          "$ref": "#/$defs/ParameterChart",
+          "default": "model_declared_product"
+        },
+        "d_ofv": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DofvQualificationPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "draws": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UncertaintyDrawRequest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "finite_difference_step": {
+          "default": 0.0001,
+          "format": "double",
+          "type": "number"
+        },
+        "metric_operator": {
+          "$ref": "#/$defs/MetricOperator",
+          "default": "full_observed_laplace_hessian"
+        },
+        "provider": {
+          "$ref": "#/$defs/UncertaintyProvider",
+          "default": "geometry"
+        },
+        "regularization": {
+          "$ref": "#/$defs/MetricRegularizationPolicy",
+          "default": {
+            "initial_relative_ridge": 1e-6,
+            "maximum_attempts": 14,
+            "multiplier": 10.0
+          }
+        },
+        "schema_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version"
+      ],
+      "type": "object"
+    },
+    "QuantileValue": {
+      "additionalProperties": false,
+      "properties": {
+        "probability": {
+          "format": "double",
+          "type": "number"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "probability",
+        "value"
+      ],
+      "type": "object"
+    },
+    "RuntimePolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "capture_subject_failures": {
+          "default": false,
+          "type": "boolean"
+        },
+        "deterministic": {
+          "type": "boolean"
+        },
+        "eta_max_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "eta_optimizer": {
+          "$ref": "#/$defs/EtaOptimizerMode",
+          "default": "damped_newton"
+        },
+        "eta_tolerance": {
+          "format": "double",
+          "type": "number"
+        },
+        "identifiability_threshold": {
+          "default": 0.01,
+          "format": "double",
+          "type": "number"
+        },
+        "laplace_gradient_backend": {
+          "$ref": "#/$defs/LaplaceGradientBackend",
+          "default": "full_implicit_closure"
+        },
+        "num_threads": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "retry_captured_subjects": {
+          "default": true,
+          "type": "boolean"
+        },
+        "unidentifiable_eta_policy": {
+          "$ref": "#/$defs/UnidentifiableEtaPolicy",
+          "default": "ignore"
+        }
+      },
+      "required": [
+        "deterministic",
+        "eta_tolerance",
+        "eta_max_iterations"
+      ],
+      "type": "object"
+    },
+    "ScaleSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "estimate": {
+          "format": "double",
+          "type": "number"
+        },
+        "median": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "minimum_lower_boundary_distance": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "minimum_upper_boundary_distance": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "quantiles": {
+          "items": {
+            "$ref": "#/$defs/QuantileValue"
+          },
+          "type": "array"
+        },
+        "standard_deviation": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "variance": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "estimate",
+        "quantiles"
+      ],
+      "type": "object"
+    },
+    "Status": {
+      "enum": [
+        "ok",
+        "warning",
+        "failed",
+        "unsupported",
+        "not_identifiable"
+      ],
+      "type": "string"
+    },
+    "SubjectErrorKind": {
+      "enum": [
+        "unidentifiable_random_effect",
+        "non_positive_definite_hessian",
+        "numerical_divergence",
+        "line_search_failed",
+        "curvature_solve_failed",
+        "prediction_failed",
+        "unsupported",
+        "other"
+      ],
+      "type": "string"
+    },
+    "SubjectFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "error_kind": {
+          "$ref": "#/$defs/SubjectErrorKind"
+        },
+        "message": {
+          "type": "string"
+        },
+        "partial_state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SubjectPartialState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stage": {
+          "$ref": "#/$defs/EvaluationStage"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "stage",
+        "error_kind",
+        "message"
+      ],
+      "type": "object"
+    },
+    "SubjectPartialState": {
+      "additionalProperties": false,
+      "properties": {
+        "eta": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "gradient_norm": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "iteration": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "iteration",
+        "eta"
+      ],
+      "type": "object"
+    },
+    "UncertaintyDraw": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinates": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "d_ofv": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "delta_objective": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "draw": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "natural_values": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "objective": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "standard_normal": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "draw",
+        "status",
+        "standard_normal"
+      ],
+      "type": "object"
+    },
+    "UncertaintyDrawRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "construction": {
+          "$ref": "#/$defs/DrawConstruction",
+          "default": "affine"
+        },
+        "count": {
+          "default": 1000,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maximum_failure_fraction": {
+          "default": 0.0,
+          "format": "double",
+          "type": "number"
+        },
+        "metric_derivative_step": {
+          "default": 0.0002,
+          "format": "double",
+          "type": "number"
+        },
+        "quantile_probabilities": {
+          "default": [
+            0.025,
+            0.5,
+            0.975
+          ],
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "seed": {
+          "default": 20260908,
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "UncertaintyProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "chart": {
+          "type": "string"
+        },
+        "covariance_approximation": {
+          "type": "string"
+        },
+        "d_ofv_assessment": {
+          "type": "string"
+        },
+        "draw_approximation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "draw_construction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DrawConstruction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effective_relative_ridge": {
+          "format": "double",
+          "type": "number"
+        },
+        "metric": {
+          "$ref": "#/$defs/ExperimentalMetricProvenance"
+        },
+        "provider": {
+          "$ref": "#/$defs/UncertaintyProvider"
+        },
+        "sampling_stream": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "provider",
+        "metric",
+        "chart",
+        "covariance_approximation",
+        "d_ofv_assessment",
+        "effective_relative_ridge"
+      ],
+      "type": "object"
+    },
+    "UncertaintyProvider": {
+      "enum": [
+        "geometry"
+      ],
+      "type": "string"
+    },
+    "UncertaintyQualification": {
+      "additionalProperties": false,
+      "properties": {
+        "d_ofv": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DofvQualification"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "draws": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DrawQualification"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fit": {
+          "$ref": "#/$defs/FitQualification"
+        },
+        "qualified": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "qualified",
+        "fit"
+      ],
+      "type": "object"
+    },
+    "UnidentifiableEtaPolicy": {
+      "oneOf": [
+        {
+          "const": "ignore",
+          "description": "Optimize all random effects unconditionally without identifiability screening.",
+          "type": "string"
+        },
+        {
+          "const": "shrink_to_prior_mean",
+          "description": "Identifies random effect directions with data sensitivity below threshold and projects\nthem onto the conditional prior mean E[eta_U | eta_A] = Omega_UA * Omega_AA^-1 * eta_A.",
+          "type": "string"
+        },
+        {
+          "const": "strict_error",
+          "description": "Strictly fails evaluation if any random effect has data sensitivity below threshold.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "mantra.parameter-uncertainty-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "coordinate_matrix_summary": {
+      "$ref": "#/$defs/MatrixSummary"
+    },
+    "counts": {
+      "$ref": "#/$defs/DrawCounts"
+    },
+    "diagnostics": {
+      "items": {
+        "$ref": "#/$defs/Diagnostic"
+      },
+      "type": "array"
+    },
+    "draw_coordinate_matrix_summary": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MatrixSummary"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "draw_natural_matrix_summary": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MatrixSummary"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "draws": {
+      "items": {
+        "$ref": "#/$defs/UncertaintyDraw"
+      },
+      "type": "array"
+    },
+    "fitted_model_hash": {
+      "type": "string"
+    },
+    "fitted_point": {
+      "$ref": "#/$defs/ParameterPoint"
+    },
+    "metric": {
+      "$ref": "#/$defs/MetricReport"
+    },
+    "natural_matrix_summary": {
+      "$ref": "#/$defs/MatrixSummary"
+    },
+    "parameter_summaries": {
+      "items": {
+        "$ref": "#/$defs/ParameterSummary"
+      },
+      "type": "array"
+    },
+    "parameters": {
+      "items": {
+        "$ref": "#/$defs/NaturalParameterDescriptor"
+      },
+      "type": "array"
+    },
+    "provenance": {
+      "$ref": "#/$defs/UncertaintyProvenance"
+    },
+    "qualification": {
+      "$ref": "#/$defs/UncertaintyQualification"
+    },
+    "request": {
+      "$ref": "#/$defs/ParameterUncertaintyRequest"
+    },
+    "runtime_policy": {
+      "$ref": "#/$defs/RuntimePolicy"
+    },
+    "schema_version": {
+      "const": "mantra.parameter-uncertainty-report/v1alpha1"
+    },
+    "source_model_hash": {
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/Status"
+    }
+  },
+  "required": [
+    "schema_version",
+    "status",
+    "diagnostics",
+    "source_model_hash",
+    "fitted_model_hash",
+    "request",
+    "runtime_policy",
+    "fitted_point",
+    "parameters",
+    "metric",
+    "provenance",
+    "counts",
+    "draws",
+    "parameter_summaries",
+    "coordinate_matrix_summary",
+    "natural_matrix_summary",
+    "qualification"
+  ],
+  "title": "MANTRA geometry-first population-parameter uncertainty report",
+  "type": "object"
+}

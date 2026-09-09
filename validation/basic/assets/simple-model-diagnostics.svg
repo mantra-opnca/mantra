@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1030" viewBox="0 0 1200 1030">
 <rect width="100%" height="100%" rx="18" fill="#0b1020"/>
 <text x="48" y="38" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="22" font-weight="700">Built-in one-compartment population validation</text>
-<text x="48" y="60" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12">Seeded synthetic observations &#183; fitted population/individual predictions, Omega, and residual scales &#183; observed-information RSE</text>
+<text x="48" y="60" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12">Seeded synthetic observations &#183; fitted population/individual predictions, Omega, and residual scales &#183; default geometric covariance RSE</text>
 <rect x="35" y="80" width="1130" height="325" rx="12" fill="#111827" stroke="#243047"/>
 <text x="53" y="107" fill="#e2e8f0" font-family="system-ui,sans-serif" font-size="14" font-weight="700">Individual profiles</text>
 <text x="53" y="125" fill="#64748b" font-family="system-ui,sans-serif" font-size="10">DV points; IPRED lines; 8 subjects</text>
@@ -259,9 +259,9 @@
 <text x="833" y="452" fill="#e2e8f0" font-family="system-ui,sans-serif" font-size="14" font-weight="700">Fixed-effect recovery</text>
 <text x="833" y="470" fill="#64748b" font-family="system-ui,sans-serif" font-size="10">Estimate ± SE; labels report RSE</text>
 <line x1="861" y1="683" x2="1119" y2="683" stroke="#64748b"/>
-<line x1="893.0" y1="532.1" x2="915.0" y2="532.1" stroke="#f8fafc" stroke-width="3"/>
-<line x1="904.0" y1="523.0" x2="904.0" y2="535.9" stroke="#2dd4bf" stroke-width="2"/>
-<circle cx="904.0" cy="529.4" r="5" fill="#2dd4bf"/>
+<line x1="893.0" y1="532.2" x2="915.0" y2="532.2" stroke="#f8fafc" stroke-width="3"/>
+<line x1="904.0" y1="523.0" x2="904.0" y2="536.0" stroke="#2dd4bf" stroke-width="2"/>
+<circle cx="904.0" cy="529.5" r="5" fill="#2dd4bf"/>
 <text x="904.0" y="703" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11">CL</text>
 <text x="904.0" y="720" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE 4.2%</text>
 <line x1="979.0" y1="523.0" x2="1001.0" y2="523.0" stroke="#f8fafc" stroke-width="3"/>
@@ -270,41 +270,41 @@
 <text x="990.0" y="703" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11">V</text>
 <text x="990.0" y="720" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE 5.5%</text>
 <line x1="1065.0" y1="523.0" x2="1087.0" y2="523.0" stroke="#f8fafc" stroke-width="3"/>
-<line x1="1076.0" y1="529.9" x2="1076.0" y2="558.5" stroke="#2dd4bf" stroke-width="2"/>
+<line x1="1076.0" y1="529.8" x2="1076.0" y2="558.6" stroke="#2dd4bf" stroke-width="2"/>
 <circle cx="1076.0" cy="544.2" r="5" fill="#2dd4bf"/>
 <text x="1076.0" y="703" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11">Ka</text>
-<text x="1076.0" y="720" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE 10.3%</text>
+<text x="1076.0" y="720" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE 10.4%</text>
 <rect x="35" y="745" width="555" height="260" rx="12" fill="#111827" stroke="#243047"/>
 <text x="53" y="772" fill="#e2e8f0" font-family="system-ui,sans-serif" font-size="14" font-weight="700">Residual-error recovery</text>
 <text x="53" y="790" fill="#64748b" font-family="system-ui,sans-serif" font-size="10">Estimate ± SE; labels report RSE</text>
 <line x1="81" y1="963" x2="544" y2="963" stroke="#64748b"/>
-<line x1="185.8" y1="843.1" x2="207.8" y2="843.1" stroke="#f8fafc" stroke-width="3"/>
-<line x1="196.8" y1="835.0" x2="196.8" y2="885.0" stroke="#2dd4bf" stroke-width="2"/>
-<circle cx="196.8" cy="860.0" r="5" fill="#2dd4bf"/>
+<line x1="185.8" y1="843.5" x2="207.8" y2="843.5" stroke="#f8fafc" stroke-width="3"/>
+<line x1="196.8" y1="835.0" x2="196.8" y2="885.8" stroke="#2dd4bf" stroke-width="2"/>
+<circle cx="196.8" cy="860.4" r="5" fill="#2dd4bf"/>
 <text x="196.8" y="983" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11">SIGMA_ADD</text>
-<text x="196.8" y="1000" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE 24.2%</text>
+<text x="196.8" y="1000" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE 24.7%</text>
 <line x1="417.2" y1="835.0" x2="439.2" y2="835.0" stroke="#f8fafc" stroke-width="3"/>
-<line x1="428.2" y1="838.1" x2="428.2" y2="867.8" stroke="#2dd4bf" stroke-width="2"/>
+<line x1="428.2" y1="837.8" x2="428.2" y2="868.1" stroke="#2dd4bf" stroke-width="2"/>
 <circle cx="428.2" cy="852.9" r="5" fill="#2dd4bf"/>
 <text x="428.2" y="983" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11">SIGMA_PROP</text>
-<text x="428.2" y="1000" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE 13.5%</text>
+<text x="428.2" y="1000" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE 13.7%</text>
 <rect x="610" y="745" width="555" height="260" rx="12" fill="#111827" stroke="#243047"/>
 <text x="628" y="772" fill="#e2e8f0" font-family="system-ui,sans-serif" font-size="14" font-weight="700">Omega diagonal recovery</text>
 <text x="628" y="790" fill="#64748b" font-family="system-ui,sans-serif" font-size="10">Natural-scale IIV variance estimate ± delta-method SE; labels report RSE</text>
 <line x1="656" y1="963" x2="1119" y2="963" stroke="#64748b"/>
 <line x1="722.2" y1="835.0" x2="744.2" y2="835.0" stroke="#f8fafc" stroke-width="3"/>
-<line x1="733.2" y1="899.3" x2="733.2" y2="940.9" stroke="#2dd4bf" stroke-width="2"/>
+<line x1="733.2" y1="897.5" x2="733.2" y2="942.8" stroke="#2dd4bf" stroke-width="2"/>
 <circle cx="733.2" cy="920.1" r="5" fill="#2dd4bf"/>
 <text x="733.2" y="983" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11">ETA_CL</text>
-<text x="733.2" y="1000" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE 48.5%</text>
+<text x="733.2" y="1000" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE 52.9%</text>
 <line x1="876.5" y1="835.0" x2="898.5" y2="835.0" stroke="#f8fafc" stroke-width="3"/>
-<line x1="887.5" y1="859.5" x2="887.5" y2="934.6" stroke="#2dd4bf" stroke-width="2"/>
+<line x1="887.5" y1="858.3" x2="887.5" y2="935.8" stroke="#2dd4bf" stroke-width="2"/>
 <circle cx="887.5" cy="897.0" r="5" fill="#2dd4bf"/>
 <text x="887.5" y="983" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11">ETA_V</text>
-<text x="887.5" y="1000" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE 56.9%</text>
-<line x1="1030.8" y1="900.5" x2="1052.8" y2="900.5" stroke="#f8fafc" stroke-width="3"/>
-<line x1="1041.8" y1="835.0" x2="1041.8" y2="929.3" stroke="#2dd4bf" stroke-width="2"/>
-<circle cx="1041.8" cy="882.2" r="5" fill="#2dd4bf"/>
+<text x="887.5" y="1000" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE 58.8%</text>
+<line x1="1030.8" y1="899.2" x2="1052.8" y2="899.2" stroke="#f8fafc" stroke-width="3"/>
+<line x1="1041.8" y1="835.0" x2="1041.8" y2="925.8" stroke="#2dd4bf" stroke-width="2"/>
+<circle cx="1041.8" cy="880.4" r="5" fill="#2dd4bf"/>
 <text x="1041.8" y="983" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11">ETA_KA</text>
-<text x="1041.8" y="1000" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE 58.3%</text>
+<text x="1041.8" y="1000" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="9">RSE 55.0%</text>
 </svg>

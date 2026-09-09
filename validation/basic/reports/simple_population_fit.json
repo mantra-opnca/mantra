@@ -6,7 +6,7 @@
     "parameters": [
       {
         "id": "CL",
-        "value": 4.071769881250941,
+        "value": 4.071769881250942,
         "unit": {
           "symbol": "L/h"
         },
@@ -15,7 +15,7 @@
       },
       {
         "id": "V",
-        "value": 18.10587840017767,
+        "value": 18.105878400177655,
         "unit": {
           "symbol": "L"
         },
@@ -24,7 +24,7 @@
       },
       {
         "id": "Ka",
-        "value": 1.0408219113976362,
+        "value": 1.0408219113976382,
         "unit": {
           "symbol": "1/h"
         },
@@ -42,7 +42,7 @@
       },
       {
         "id": "SIGMA_PROP",
-        "value": 0.051595288360805465,
+        "value": 0.05159528836080542,
         "unit": {
           "symbol": "1"
         },
@@ -60,19 +60,19 @@
         ],
         "covariance": [
           [
-            0.01339810335664789,
-            0.007869783787290117,
-            0.0021170657336766424
+            0.013398103356647914,
+            0.007869783787290103,
+            0.0021170657336766346
           ],
           [
-            0.007869783787290117,
-            0.020610749969994322,
-            -0.010476400044196336
+            0.007869783787290103,
+            0.020610749969994284,
+            -0.010476400044196362
           ],
           [
-            0.0021170657336766424,
-            -0.010476400044196336,
-            0.07764961243884602
+            0.0021170657336766346,
+            -0.010476400044196362,
+            0.07764961243884605
           ]
         ]
       }
@@ -168,7 +168,7 @@
       }
     ]
   },
-  "objective": -32.94107597301842,
+  "objective": -32.941075973018414,
   "converged": true,
   "iterations": [
     {
@@ -179,353 +179,1652 @@
     },
     {
       "iteration": 1,
-      "objective": -31.37957007016792,
-      "gradient_norm": 18.31314893612267,
+      "objective": -31.37957007016791,
+      "gradient_norm": 18.313148936123245,
       "step": 1.0
     },
     {
       "iteration": 2,
-      "objective": -32.32469167326427,
-      "gradient_norm": 16.521460342896265,
+      "objective": -32.32469167326428,
+      "gradient_norm": 16.52146034289513,
       "step": 1.0
     },
     {
       "iteration": 3,
-      "objective": -32.47205942632183,
-      "gradient_norm": 15.616795748938424,
+      "objective": -32.47205942632181,
+      "gradient_norm": 15.61679574894075,
       "step": 1.0
     },
     {
       "iteration": 4,
-      "objective": -32.557482271656035,
-      "gradient_norm": 15.448713637557965,
+      "objective": -32.55748227165607,
+      "gradient_norm": 15.448713637555999,
       "step": 1.0
     },
     {
       "iteration": 5,
-      "objective": -32.618373800396604,
-      "gradient_norm": 15.143342436630569,
+      "objective": -32.61837380039664,
+      "gradient_norm": 15.143342436630777,
       "step": 1.0
     },
     {
       "iteration": 6,
       "objective": -32.66393376059322,
-      "gradient_norm": 15.03953326834803,
+      "gradient_norm": 15.03953326834955,
       "step": 1.0
     },
     {
       "iteration": 7,
-      "objective": -32.698982557649636,
-      "gradient_norm": 14.793356006112393,
+      "objective": -32.69898255764963,
+      "gradient_norm": 14.79335600611477,
       "step": 1.0
     },
     {
       "iteration": 8,
-      "objective": -32.72697976808153,
-      "gradient_norm": 14.57669133774425,
+      "objective": -32.72697976808152,
+      "gradient_norm": 14.576691337743805,
       "step": 1.0
     },
     {
       "iteration": 9,
-      "objective": -32.750157549543445,
-      "gradient_norm": 14.27169194563566,
+      "objective": -32.750157549543474,
+      "gradient_norm": 14.271691945634448,
       "step": 1.0
     },
     {
       "iteration": 10,
-      "objective": -32.76996255200188,
-      "gradient_norm": 13.947345001470028,
+      "objective": -32.7699625520019,
+      "gradient_norm": 13.947345001469916,
       "step": 1.0
     },
     {
       "iteration": 11,
-      "objective": -32.7873100912128,
-      "gradient_norm": 13.576013222332193,
+      "objective": -32.78731009121282,
+      "gradient_norm": 13.576013222332392,
       "step": 1.0
     },
     {
       "iteration": 12,
-      "objective": -32.80278457128218,
-      "gradient_norm": 13.185018213555221,
+      "objective": -32.80278457128219,
+      "gradient_norm": 13.185018213556406,
       "step": 1.0
     },
     {
       "iteration": 13,
-      "objective": -32.816763160688076,
-      "gradient_norm": 12.772510966245095,
+      "objective": -32.816763160688055,
+      "gradient_norm": 12.77251096624323,
       "step": 1.0
     },
     {
       "iteration": 14,
-      "objective": -32.82949658790395,
-      "gradient_norm": 12.350486368013415,
+      "objective": -32.82949658790397,
+      "gradient_norm": 12.350486368011852,
       "step": 1.0
     },
     {
       "iteration": 15,
-      "objective": -32.84115804274075,
-      "gradient_norm": 11.922162681644533,
+      "objective": -32.84115804274077,
+      "gradient_norm": 11.922162681645268,
       "step": 1.0
     },
     {
       "iteration": 16,
-      "objective": -32.8518732412955,
-      "gradient_norm": 11.493495577176011,
+      "objective": -32.85187324129549,
+      "gradient_norm": 11.493495577174771,
       "step": 1.0
     },
     {
       "iteration": 17,
-      "objective": -32.861738439135436,
-      "gradient_norm": 11.067533699419041,
+      "objective": -32.86173843913543,
+      "gradient_norm": 11.067533699417801,
       "step": 1.0
     },
     {
       "iteration": 18,
-      "objective": -32.87083124287262,
-      "gradient_norm": 10.64744976661282,
+      "objective": -32.87083124287263,
+      "gradient_norm": 10.647449766614187,
       "step": 1.0
     },
     {
       "iteration": 19,
-      "objective": -32.87921702680507,
-      "gradient_norm": 10.235257889800975,
+      "objective": -32.879217026805094,
+      "gradient_norm": 10.23525788980101,
       "step": 1.0
     },
     {
       "iteration": 20,
-      "objective": -32.8869527735029,
-      "gradient_norm": 9.832647203114057,
+      "objective": -32.886952773502905,
+      "gradient_norm": 9.832647203114748,
       "step": 1.0
     },
     {
       "iteration": 21,
-      "objective": -32.89408936590447,
-      "gradient_norm": 9.440747519935233,
+      "objective": -32.89408936590448,
+      "gradient_norm": 9.440747519934808,
       "step": 1.0
     },
     {
       "iteration": 22,
-      "objective": -32.900672979426965,
-      "gradient_norm": 9.060390116554796,
+      "objective": -32.90067297942695,
+      "gradient_norm": 9.060390116555604,
       "step": 1.0
     },
     {
       "iteration": 23,
-      "objective": -32.906745942818425,
-      "gradient_norm": 8.692101078116027,
+      "objective": -32.90674594281844,
+      "gradient_norm": 8.692101078114224,
       "step": 1.0
     },
     {
       "iteration": 24,
-      "objective": -32.912347292005535,
-      "gradient_norm": 8.336201829176236,
+      "objective": -32.91234729200552,
+      "gradient_norm": 8.336201829176877,
       "step": 1.0
     },
     {
       "iteration": 25,
-      "objective": -32.917513144837415,
-      "gradient_norm": 7.992838507787451,
+      "objective": -32.91751314483742,
+      "gradient_norm": 7.992838507787458,
       "step": 1.0
     },
     {
       "iteration": 26,
-      "objective": -32.92227697245186,
-      "gradient_norm": 7.662029818702066,
+      "objective": -32.92227697245187,
+      "gradient_norm": 7.662029818702561,
       "step": 1.0
     },
     {
       "iteration": 27,
       "objective": -32.92666981019503,
-      "gradient_norm": 7.34369307158107,
+      "gradient_norm": 7.343693071581546,
       "step": 1.0
     },
     {
       "iteration": 28,
-      "objective": -32.93072043287565,
-      "gradient_norm": 7.037670332833916,
+      "objective": -32.93072043287566,
+      "gradient_norm": 7.037670332833142,
       "step": 1.0
     },
     {
       "iteration": 29,
-      "objective": -32.934455508173315,
-      "gradient_norm": 6.743746260024835,
+      "objective": -32.9344555081733,
+      "gradient_norm": 6.743746260024658,
       "step": 1.0
     },
     {
       "iteration": 30,
-      "objective": -32.937899731178085,
-      "gradient_norm": 6.461663742130488,
+      "objective": -32.93789973117809,
+      "gradient_norm": 6.461663742129944,
       "step": 1.0
     }
   ],
-  "uncertainty": [
-    {
-      "parameter": "CL",
-      "estimate": 4.071769881250941,
-      "standard_error": 0.1706118981531128,
-      "relative_standard_error_percent": 4.190116414454564,
-      "provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "parameter domain chart coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "dense fixed-effect block; exact curvature via the implicit function theorem (issue #27)",
-        "report_scale": "natural fixed-effect parameter",
-        "transformation": "first-order delta method"
-      }
+  "uncertainty": {
+    "schema_version": "mantra.parameter-uncertainty-report/v1alpha1",
+    "status": "ok",
+    "diagnostics": [],
+    "source_model_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
+    "fitted_model_hash": "ccbe11855501e2abe83cad864a312ca6237f9f1b035c295e27402d09d994e31d",
+    "request": {
+      "schema_version": "mantra.parameter-uncertainty-request/v1alpha1",
+      "provider": "geometry",
+      "metric_operator": "full_observed_laplace_hessian",
+      "chart": "model_declared_product",
+      "finite_difference_step": 0.0001,
+      "regularization": {
+        "initial_relative_ridge": 1e-6,
+        "multiplier": 10.0,
+        "maximum_attempts": 14
+      },
+      "draws": null,
+      "d_ofv": null
     },
-    {
-      "parameter": "V",
-      "estimate": 18.10587840017767,
-      "standard_error": 0.9889241238071141,
-      "relative_standard_error_percent": 5.461895313498903,
-      "provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "parameter domain chart coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "dense fixed-effect block; exact curvature via the implicit function theorem (issue #27)",
-        "report_scale": "natural fixed-effect parameter",
-        "transformation": "first-order delta method"
-      }
+    "runtime_policy": {
+      "deterministic": true,
+      "eta_tolerance": 0.00001,
+      "eta_max_iterations": 200,
+      "eta_optimizer": "damped_newton",
+      "laplace_gradient_backend": "full_implicit_closure",
+      "capture_subject_failures": false,
+      "retry_captured_subjects": true,
+      "unidentifiable_eta_policy": "ignore",
+      "identifiability_threshold": 0.01
     },
-    {
-      "parameter": "Ka",
-      "estimate": 1.0408219113976362,
-      "standard_error": 0.1073892106012883,
-      "relative_standard_error_percent": 10.317731537481176,
-      "provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "parameter domain chart coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "dense fixed-effect block; exact curvature via the implicit function theorem (issue #27)",
-        "report_scale": "natural fixed-effect parameter",
-        "transformation": "first-order delta method"
-      }
+    "fitted_point": {
+      "coordinates": [
+        1.4040777651884004,
+        2.896236659034764,
+        0.040010700451935846,
+        -3.6586527986315036,
+        -2.9643249215008125,
+        -2.1563210612958716,
+        0.0679893890979104,
+        -2.0679523851997845,
+        0.018289956853104063,
+        -0.0926883325824407,
+        -1.3388286676642533
+      ],
+      "natural_values": [
+        4.071769881250942,
+        18.105878400177655,
+        1.0408219113976382,
+        0.025767202964841366,
+        0.05159528836080542,
+        0.013398103356647914,
+        0.007869783787290103,
+        0.020610749969994284,
+        0.0021170657336766346,
+        -0.010476400044196362,
+        0.07764961243884605
+      ],
+      "natural_jacobian": [
+        [
+          4.071769881250942,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          18.105878400177655,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0408219113976382,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.025767202964841366,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.05159528836080542,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.026796206713295828,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.007869783787290103,
+          0.11575017648646552,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.1359787781958208,
+          0.03197638588017445,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0021170657336766346,
+          0.0,
+          0.0,
+          0.11575017648646552,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.018289956853104063,
+          -0.011719923037266048,
+          0.0679893890979104,
+          0.12644442629110714,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.036579913706208125,
+          -0.1853766651648814,
+          0.137447925840489
+        ]
+      ],
+      "log_abs_natural_jacobian_determinant": -17.710009789888726
     },
-    {
-      "parameter": "omega_variance[ETA_CL]",
-      "estimate": 0.01339810335664789,
-      "standard_error": 0.006498795374214976,
-      "relative_standard_error_percent": 48.50533841411512,
-      "provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "row-major log-Cholesky Omega coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
-        "report_scale": "natural Omega variance/covariance entry",
-        "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
+    "parameters": [
+      {
+        "parameter": "CL",
+        "coordinate_parameter": "coordinate_CL",
+        "kind": "fixed_positive",
+        "chart": "log_positive",
+        "lower_bound": 0.0,
+        "upper_bound": null,
+        "percent_rse_meaningful": true
+      },
+      {
+        "parameter": "V",
+        "coordinate_parameter": "coordinate_V",
+        "kind": "fixed_positive",
+        "chart": "log_positive",
+        "lower_bound": 0.0,
+        "upper_bound": null,
+        "percent_rse_meaningful": true
+      },
+      {
+        "parameter": "Ka",
+        "coordinate_parameter": "coordinate_Ka",
+        "kind": "fixed_positive",
+        "chart": "log_positive",
+        "lower_bound": 0.0,
+        "upper_bound": null,
+        "percent_rse_meaningful": true
+      },
+      {
+        "parameter": "SIGMA_ADD",
+        "coordinate_parameter": "coordinate_SIGMA_ADD",
+        "kind": "residual_scale",
+        "chart": "log_positive",
+        "lower_bound": 0.0,
+        "upper_bound": null,
+        "percent_rse_meaningful": true
+      },
+      {
+        "parameter": "SIGMA_PROP",
+        "coordinate_parameter": "coordinate_SIGMA_PROP",
+        "kind": "residual_scale",
+        "chart": "log_positive",
+        "lower_bound": 0.0,
+        "upper_bound": null,
+        "percent_rse_meaningful": true
+      },
+      {
+        "parameter": "omega_variance[ETA_CL]",
+        "coordinate_parameter": "omega_log_cholesky_0_0",
+        "kind": "omega_variance",
+        "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+        "lower_bound": 0.0,
+        "upper_bound": null,
+        "percent_rse_meaningful": true
+      },
+      {
+        "parameter": "omega_covariance[ETA_V,ETA_CL]",
+        "coordinate_parameter": "omega_log_cholesky_1_0",
+        "kind": "omega_covariance",
+        "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+        "lower_bound": null,
+        "upper_bound": null,
+        "percent_rse_meaningful": false
+      },
+      {
+        "parameter": "omega_variance[ETA_V]",
+        "coordinate_parameter": "omega_log_cholesky_1_1",
+        "kind": "omega_variance",
+        "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+        "lower_bound": 0.0,
+        "upper_bound": null,
+        "percent_rse_meaningful": true
+      },
+      {
+        "parameter": "omega_covariance[ETA_KA,ETA_CL]",
+        "coordinate_parameter": "omega_log_cholesky_2_0",
+        "kind": "omega_covariance",
+        "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+        "lower_bound": null,
+        "upper_bound": null,
+        "percent_rse_meaningful": false
+      },
+      {
+        "parameter": "omega_covariance[ETA_KA,ETA_V]",
+        "coordinate_parameter": "omega_log_cholesky_2_1",
+        "kind": "omega_covariance",
+        "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+        "lower_bound": null,
+        "upper_bound": null,
+        "percent_rse_meaningful": false
+      },
+      {
+        "parameter": "omega_variance[ETA_KA]",
+        "coordinate_parameter": "omega_log_cholesky_2_2",
+        "kind": "omega_variance",
+        "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+        "lower_bound": 0.0,
+        "upper_bound": null,
+        "percent_rse_meaningful": true
       }
+    ],
+    "metric": {
+      "parameters": [
+        "log_CL",
+        "log_V",
+        "log_Ka",
+        "log_SIGMA_ADD",
+        "log_SIGMA_PROP",
+        "omega_log_cholesky_0_0",
+        "omega_log_cholesky_1_0",
+        "omega_log_cholesky_1_1",
+        "omega_log_cholesky_2_0",
+        "omega_log_cholesky_2_1",
+        "omega_log_cholesky_2_2"
+      ],
+      "values": [
+        [
+          744.7365912654293,
+          -275.8554795994482,
+          -44.083148045229706,
+          -1.2563043893988641,
+          -0.22673301018513572,
+          -13.635287768908356,
+          15.49350172156346,
+          3.259105494211928,
+          13.756993428026378,
+          -5.4896468763329835,
+          -3.4335553286647533
+        ],
+        [
+          -275.8554795994482,
+          443.72075406640334,
+          40.95116554627703,
+          1.0860605279968853,
+          -2.108631339485497,
+          2.7214495898204873,
+          -39.25385340763549,
+          -3.610807810652908,
+          -5.442971021181484,
+          11.70341861984031,
+          4.4517160517504895
+        ],
+        [
+          -44.083148045229706,
+          40.95116554627703,
+          98.32048678957068,
+          0.187065807556681,
+          -0.22040665633541356,
+          0.42656517256207427,
+          -3.6209179360061405,
+          -0.4870341311630259,
+          -9.845428850718124,
+          -1.0280167872410386,
+          2.7634672498135604
+        ],
+        [
+          -1.2563043893988641,
+          1.0860605279968853,
+          0.187065807556681,
+          17.01477829881035,
+          4.602026390259651,
+          0.4555294531526254,
+          -4.295958808610177,
+          1.5351827489539056,
+          -0.9886174517156658,
+          2.322835961348208,
+          0.08175064511278393
+        ],
+        [
+          -0.22673301018513572,
+          -2.108631339485497,
+          -0.22040665633541356,
+          4.602026390259651,
+          54.728742479561284,
+          0.09060296366673515,
+          5.2212897885719975,
+          1.2205369084126305,
+          1.6498977050314627,
+          3.736577398666989,
+          1.4174042474670636
+        ],
+        [
+          -13.635287768908356,
+          2.7214495898204873,
+          0.42656517256207427,
+          0.4555294531526254,
+          0.09060296366673515,
+          17.00126934352697,
+          -31.22848171621202,
+          -0.10599618922579412,
+          -5.403942480660464,
+          0.37137739265404335,
+          0.2505918144953386
+        ],
+        [
+          15.49350172156346,
+          -39.25385340763549,
+          -3.6209179360061405,
+          -4.295958808610177,
+          5.2212897885719975,
+          -31.22848171621202,
+          416.0320099370602,
+          1.0151177686412396,
+          38.18018492166808,
+          -3.9190401902444947,
+          -1.996672990827438
+        ],
+        [
+          3.259105494211928,
+          -3.610807810652908,
+          -0.4870341311630259,
+          1.5351827489539056,
+          1.2205369084126305,
+          -0.10599618922579412,
+          1.0151177686412396,
+          11.003878070423129,
+          0.4553699949420524,
+          0.4122011204125877,
+          -0.3451590794964081
+        ],
+        [
+          13.756993428026378,
+          -5.442971021181484,
+          -9.845428850718124,
+          -0.9886174517156658,
+          1.6498977050314627,
+          -5.403942480660464,
+          38.18018492166808,
+          0.4553699949420524,
+          94.1248157122808,
+          -1.0579164953416598,
+          -1.1359932119519183
+        ],
+        [
+          -5.4896468763329835,
+          11.70341861984031,
+          -1.0280167872410386,
+          2.322835961348208,
+          3.736577398666989,
+          0.37137739265404335,
+          -3.9190401902444947,
+          0.4122011204125877,
+          -1.0579164953416598,
+          87.04190185473558,
+          -6.381172723507776
+        ],
+        [
+          -3.4335553286647533,
+          4.4517160517504895,
+          2.7634672498135604,
+          0.08175064511278393,
+          1.4174042474670636,
+          0.2505918144953386,
+          -1.996672990827438,
+          -0.3451590794964081,
+          -1.1359932119519183,
+          -6.381172723507776,
+          11.494999082226736
+        ]
+      ],
+      "log_determinant": 46.19493538557742
     },
-    {
-      "parameter": "omega_covariance[ETA_V,ETA_CL]",
-      "estimate": 0.007869783787290117,
-      "standard_error": 0.005987270822505366,
-      "relative_standard_error_percent": 76.07922891318752,
-      "provenance": {
-        "information_kind": "population observed Hessian",
+    "provenance": {
+      "provider": "geometry",
+      "metric": {
+        "kind": "observed_laplace_hessian",
         "objective": "LaplaceContinuous",
-        "source_chart": "row-major log-Cholesky Omega coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
-        "report_scale": "natural Omega variance/covariance entry",
-        "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
-      }
+        "expectation": "none: realized-data observed Hessian",
+        "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
+        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
+        "block_treatment": "full dense cross-block curvature",
+        "ridge": 1e-6
+      },
+      "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
+      "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
+      "draw_construction": null,
+      "draw_approximation": null,
+      "sampling_stream": null,
+      "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
+      "effective_relative_ridge": 1e-6
     },
-    {
-      "parameter": "omega_variance[ETA_V]",
-      "estimate": 0.020610749969994322,
-      "standard_error": 0.01172028968935314,
-      "relative_standard_error_percent": 56.864935562344165,
-      "provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "row-major log-Cholesky Omega coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
-        "report_scale": "natural Omega variance/covariance entry",
-        "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
-      }
+    "counts": {
+      "requested": 0,
+      "evaluated": 0,
+      "successful": 0,
+      "failed": 0
     },
-    {
-      "parameter": "omega_covariance[ETA_KA,ETA_CL]",
-      "estimate": 0.0021170657336766424,
-      "standard_error": 0.011941849702476042,
-      "relative_standard_error_percent": 564.0755273921988,
-      "provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "row-major log-Cholesky Omega coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
-        "report_scale": "natural Omega variance/covariance entry",
-        "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
+    "draws": [],
+    "parameter_summaries": [
+      {
+        "descriptor": {
+          "parameter": "CL",
+          "coordinate_parameter": "coordinate_CL",
+          "kind": "fixed_positive",
+          "chart": "log_positive",
+          "lower_bound": 0.0,
+          "upper_bound": null,
+          "percent_rse_meaningful": true
+        },
+        "coordinate": {
+          "estimate": 1.4040777651884004,
+          "variance": 0.0017925882013049477,
+          "standard_deviation": 0.04233896788190458,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "natural": {
+          "estimate": 4.071769881250942,
+          "variance": 0.029719875430582316,
+          "standard_deviation": 0.17239453422479006,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "relative_standard_error_percent": 4.2338967881904574,
+        "relative_standard_error_status": "reported_for_natural_ratio_scale"
+      },
+      {
+        "descriptor": {
+          "parameter": "V",
+          "coordinate_parameter": "coordinate_V",
+          "kind": "fixed_positive",
+          "chart": "log_positive",
+          "lower_bound": 0.0,
+          "upper_bound": null,
+          "percent_rse_meaningful": true
+        },
+        "coordinate": {
+          "estimate": 2.896236659034764,
+          "variance": 0.003045556563604978,
+          "standard_deviation": 0.0551865614403088,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "natural": {
+          "estimate": 18.105878400177655,
+          "variance": 0.9984029796524795,
+          "standard_deviation": 0.9992011707621641,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "relative_standard_error_percent": 5.51865614403088,
+        "relative_standard_error_status": "reported_for_natural_ratio_scale"
+      },
+      {
+        "descriptor": {
+          "parameter": "Ka",
+          "coordinate_parameter": "coordinate_Ka",
+          "kind": "fixed_positive",
+          "chart": "log_positive",
+          "lower_bound": 0.0,
+          "upper_bound": null,
+          "percent_rse_meaningful": true
+        },
+        "coordinate": {
+          "estimate": 0.040010700451935846,
+          "variance": 0.01080139888760133,
+          "standard_deviation": 0.10392977863731516,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "natural": {
+          "estimate": 1.0408219113976382,
+          "variance": 0.011701266142729538,
+          "standard_deviation": 0.10817239085242379,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "relative_standard_error_percent": 10.392977863731515,
+        "relative_standard_error_status": "reported_for_natural_ratio_scale"
+      },
+      {
+        "descriptor": {
+          "parameter": "SIGMA_ADD",
+          "coordinate_parameter": "coordinate_SIGMA_ADD",
+          "kind": "residual_scale",
+          "chart": "log_positive",
+          "lower_bound": 0.0,
+          "upper_bound": null,
+          "percent_rse_meaningful": true
+        },
+        "coordinate": {
+          "estimate": -3.6586527986315036,
+          "variance": 0.061230678690427864,
+          "standard_deviation": 0.24744833539635674,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "natural": {
+          "estimate": 0.025767202964841366,
+          "variance": 0.000040654032494356605,
+          "standard_deviation": 0.006376051481470065,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "relative_standard_error_percent": 24.744833539635678,
+        "relative_standard_error_status": "reported_for_natural_ratio_scale"
+      },
+      {
+        "descriptor": {
+          "parameter": "SIGMA_PROP",
+          "coordinate_parameter": "coordinate_SIGMA_PROP",
+          "kind": "residual_scale",
+          "chart": "log_positive",
+          "lower_bound": 0.0,
+          "upper_bound": null,
+          "percent_rse_meaningful": true
+        },
+        "coordinate": {
+          "estimate": -2.9643249215008125,
+          "variance": 0.01890381804704128,
+          "standard_deviation": 0.13749115625028863,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "natural": {
+          "estimate": 0.05159528836080542,
+          "variance": 0.00005032335838447849,
+          "standard_deviation": 0.007093895853794196,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "relative_standard_error_percent": 13.749115625028862,
+        "relative_standard_error_status": "reported_for_natural_ratio_scale"
+      },
+      {
+        "descriptor": {
+          "parameter": "omega_variance[ETA_CL]",
+          "coordinate_parameter": "omega_log_cholesky_0_0",
+          "kind": "omega_variance",
+          "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+          "lower_bound": 0.0,
+          "upper_bound": null,
+          "percent_rse_meaningful": true
+        },
+        "coordinate": {
+          "estimate": -2.1563210612958716,
+          "variance": 0.06986127758962336,
+          "standard_deviation": 0.264312840379773,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "natural": {
+          "estimate": 0.013398103356647914,
+          "variance": 0.000050162960814556326,
+          "standard_deviation": 0.007082581507794762,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "relative_standard_error_percent": 52.8625680759546,
+        "relative_standard_error_status": "reported_for_natural_ratio_scale"
+      },
+      {
+        "descriptor": {
+          "parameter": "omega_covariance[ETA_V,ETA_CL]",
+          "coordinate_parameter": "omega_log_cholesky_1_0",
+          "kind": "omega_covariance",
+          "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+          "lower_bound": null,
+          "upper_bound": null,
+          "percent_rse_meaningful": false
+        },
+        "coordinate": {
+          "estimate": 0.0679893890979104,
+          "variance": 0.0029045300878383687,
+          "standard_deviation": 0.053893692468027915,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "natural": {
+          "estimate": 0.007869783787290103,
+          "variance": 0.00005256396566244937,
+          "standard_deviation": 0.007250101079464297,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "relative_standard_error_percent": null,
+        "relative_standard_error_status": "omitted_for_non_ratio_coupled_or_undefined_quantity"
+      },
+      {
+        "descriptor": {
+          "parameter": "omega_variance[ETA_V]",
+          "coordinate_parameter": "omega_log_cholesky_1_1",
+          "kind": "omega_variance",
+          "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+          "lower_bound": 0.0,
+          "upper_bound": null,
+          "percent_rse_meaningful": true
+        },
+        "coordinate": {
+          "estimate": -2.0679523851997845,
+          "variance": 0.09252906099472447,
+          "standard_deviation": 0.3041858987440484,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "natural": {
+          "estimate": 0.020610749969994284,
+          "variance": 0.00014677550568534977,
+          "standard_deviation": 0.012115094126144864,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "relative_standard_error_percent": 58.78046234990168,
+        "relative_standard_error_status": "reported_for_natural_ratio_scale"
+      },
+      {
+        "descriptor": {
+          "parameter": "omega_covariance[ETA_KA,ETA_CL]",
+          "coordinate_parameter": "omega_log_cholesky_2_0",
+          "kind": "omega_covariance",
+          "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+          "lower_bound": null,
+          "upper_bound": null,
+          "percent_rse_meaningful": false
+        },
+        "coordinate": {
+          "estimate": 0.018289956853104063,
+          "variance": 0.011231810296489888,
+          "standard_deviation": 0.10598023540495599,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "natural": {
+          "estimate": 0.0021170657336766346,
+          "variance": 0.00015168413957370082,
+          "standard_deviation": 0.012316011512405339,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "relative_standard_error_percent": null,
+        "relative_standard_error_status": "omitted_for_non_ratio_coupled_or_undefined_quantity"
+      },
+      {
+        "descriptor": {
+          "parameter": "omega_covariance[ETA_KA,ETA_V]",
+          "coordinate_parameter": "omega_log_cholesky_2_1",
+          "kind": "omega_covariance",
+          "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+          "lower_bound": null,
+          "upper_bound": null,
+          "percent_rse_meaningful": false
+        },
+        "coordinate": {
+          "estimate": -0.0926883325824407,
+          "variance": 0.012141056371594216,
+          "standard_deviation": 0.11018646183444777,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "natural": {
+          "estimate": -0.010476400044196362,
+          "variance": 0.00026179468453536934,
+          "standard_deviation": 0.016180070597354306,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "relative_standard_error_percent": null,
+        "relative_standard_error_status": "omitted_for_non_ratio_coupled_or_undefined_quantity"
+      },
+      {
+        "descriptor": {
+          "parameter": "omega_variance[ETA_KA]",
+          "coordinate_parameter": "omega_log_cholesky_2_2",
+          "kind": "omega_variance",
+          "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+          "lower_bound": 0.0,
+          "upper_bound": null,
+          "percent_rse_meaningful": true
+        },
+        "coordinate": {
+          "estimate": -1.3388286676642533,
+          "variance": 0.09231743450205661,
+          "standard_deviation": 0.30383784244569767,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "natural": {
+          "estimate": 0.07764961243884605,
+          "variance": 0.001824322321386692,
+          "standard_deviation": 0.04271208636190337,
+          "median": null,
+          "quantiles": [],
+          "minimum_lower_boundary_distance": null,
+          "minimum_upper_boundary_distance": null
+        },
+        "relative_standard_error_percent": 55.00618099741557,
+        "relative_standard_error_status": "reported_for_natural_ratio_scale"
       }
+    ],
+    "coordinate_matrix_summary": {
+      "parameters": [
+        "CL",
+        "V",
+        "Ka",
+        "SIGMA_ADD",
+        "SIGMA_PROP",
+        "omega_variance[ETA_CL]",
+        "omega_covariance[ETA_V,ETA_CL]",
+        "omega_variance[ETA_V]",
+        "omega_covariance[ETA_KA,ETA_CL]",
+        "omega_covariance[ETA_KA,ETA_V]",
+        "omega_variance[ETA_KA]"
+      ],
+      "method": "inverse selected metric in the declared coordinate chart",
+      "covariance": [
+        [
+          0.0017925882013049477,
+          0.0010867751895193717,
+          0.0003353423561778539,
+          0.00006163086304007443,
+          0.000037830504665613974,
+          0.0015116738910879383,
+          0.00016559600193451026,
+          -0.00016617338279229383,
+          -0.00014420342999909644,
+          -0.00003329389297486037,
+          -0.00001306893316435
+        ],
+        [
+          0.0010867751895193714,
+          0.003045556563604978,
+          -0.0007655812118818889,
+          -0.00009323713999337307,
+          0.00013697095392305221,
+          0.0009582632878461648,
+          0.00031425531425786603,
+          0.0006160239961380237,
+          -0.00015687112882209933,
+          -0.0004126217247586072,
+          -0.0008793884392549338
+        ],
+        [
+          0.000335342356177854,
+          -0.0007655812118818889,
+          0.01080139888760133,
+          -0.000028123364280010604,
+          0.000037366057184636517,
+          0.00035593880632683097,
+          -0.00007106012158078205,
+          0.000024756915160656408,
+          0.0010610908457316707,
+          0.00010791326349559513,
+          -0.0020590639321614364
+        ],
+        [
+          0.00006163086304007443,
+          -0.00009323713999337307,
+          -0.00002812336428001061,
+          0.061230678690427864,
+          -0.00493476121540335,
+          -0.0002674477342856321,
+          0.0006244017247769935,
+          -0.008092052054013229,
+          0.0004599009166399577,
+          -0.0013779317410513483,
+          -0.0006138647568750118
+        ],
+        [
+          0.00003783050466561396,
+          0.00013697095392305221,
+          0.000037366057184636517,
+          -0.004934761215403351,
+          0.01890381804704128,
+          -0.0005772786612918337,
+          -0.00030951656779712157,
+          -0.001395259152824706,
+          -0.00032398944015609067,
+          -0.0009222150883454142,
+          -0.0029736276075341007
+        ],
+        [
+          0.001511673891087938,
+          0.0009582632878461651,
+          0.0003559388063268308,
+          -0.0002674477342856323,
+          -0.0005772786612918335,
+          0.06986127758962336,
+          0.005116765157451389,
+          0.00009935684471996889,
+          0.001807928439118326,
+          -0.00007481331778559008,
+          -0.00042614096263154407
+        ],
+        [
+          0.00016559600193451028,
+          0.0003142553142578661,
+          -0.00007106012158078204,
+          0.0006244017247769934,
+          -0.00030951656779712157,
+          0.005116765157451388,
+          0.0029045300878383687,
+          -0.00017707564969811395,
+          -0.000880099225587493,
+          0.00008707648774292738,
+          0.0003275829915467662
+        ],
+        [
+          -0.0001661733827922938,
+          0.0006160239961380238,
+          0.0000247569151606564,
+          -0.00809205205401323,
+          -0.0013952591528247058,
+          0.00009935684471996888,
+          -0.00017707564969811395,
+          0.09252906099472447,
+          -0.00033758010007985264,
+          -0.00007689532574794869,
+          0.0026048237545792633
+        ],
+        [
+          -0.00014420342999909644,
+          -0.00015687112882209941,
+          0.0010610908457316707,
+          0.0004599009166399578,
+          -0.0003239894401560906,
+          0.0018079284391183266,
+          -0.000880099225587493,
+          -0.0003375801000798527,
+          0.011231810296489888,
+          0.00017591403230984344,
+          0.0008044810646018881
+        ],
+        [
+          -0.00003329389297486037,
+          -0.0004126217247586072,
+          0.0001079132634955951,
+          -0.001377931741051348,
+          -0.0009222150883454143,
+          -0.00007481331778559008,
+          0.00008707648774292738,
+          -0.00007689532574794858,
+          0.00017591403230984346,
+          0.012141056371594216,
+          0.007019072035862618
+        ],
+        [
+          -0.000013068933164349928,
+          -0.0008793884392549339,
+          -0.0020590639321614373,
+          -0.0006138647568750119,
+          -0.002973627607534101,
+          -0.00042614096263154396,
+          0.0003275829915467663,
+          0.0026048237545792633,
+          0.0008044810646018882,
+          0.007019072035862618,
+          0.09231743450205661
+        ]
+      ],
+      "correlation": [
+        [
+          1.0,
+          0.4651211770118943,
+          0.07620932980013043,
+          0.005882655905720536,
+          0.006498709199756526,
+          0.1350826536609914,
+          0.07257242589073576,
+          -0.012902745070126946,
+          -0.03213737821744981,
+          -0.007136677544788626,
+          -0.0010159164829275614
+        ],
+        [
+          0.46512117701189426,
+          1.0,
+          -0.13348053223919742,
+          -0.006827647194917371,
+          0.01805179451296217,
+          0.0656951416607134,
+          0.10566018234937657,
+          0.03669654839715466,
+          -0.026821607749506284,
+          -0.06785635346537319,
+          -0.0524451767659871
+        ],
+        [
+          0.07620932980013045,
+          -0.13348053223919742,
+          1.0,
+          -0.0010935602947652842,
+          0.002614944691657269,
+          0.012957376424069123,
+          -0.01268668053885201,
+          0.0007831004051864324,
+          0.096335794996541,
+          0.009423377440621635,
+          -0.06520606094362039
+        ],
+        [
+          0.005882655905720536,
+          -0.006827647194917371,
+          -0.0010935602947652844,
+          1.0,
+          -0.1450463624776169,
+          -0.00408917902699377,
+          0.04682110053090325,
+          -0.10750658184317557,
+          0.017536982100695007,
+          -0.050537636800962606,
+          -0.008164814087847763
+        ],
+        [
+          0.006498709199756523,
+          0.01805179451296217,
+          0.002614944691657269,
+          -0.14504636247761693,
+          1.0,
+          -0.015885192365594138,
+          -0.041770646476906696,
+          -0.03336115196510889,
+          -0.02223469678401102,
+          -0.060873632964072694,
+          -0.07118196168453404
+        ],
+        [
+          0.13508265366099137,
+          0.06569514166071343,
+          0.012957376424069116,
+          -0.004089179026993773,
+          -0.015885192365594134,
+          1.0,
+          0.3592024441825336,
+          0.0012357779787559111,
+          0.0645413573605584,
+          -0.002568812556975902,
+          -0.0053063165860403536
+        ],
+        [
+          0.07257242589073577,
+          0.10566018234937659,
+          -0.012686680538852007,
+          0.046821100530903235,
+          -0.041770646476906696,
+          0.35920244418253355,
+          1.0,
+          -0.010801444205519387,
+          -0.15408800033468464,
+          0.014663401483451754,
+          0.020005137527939944
+        ],
+        [
+          -0.012902745070126943,
+          0.036696548397154666,
+          0.0007831004051864322,
+          -0.1075065818431756,
+          -0.03336115196510889,
+          0.001235777978755911,
+          -0.010801444205519387,
+          1.0,
+          -0.010471596042830116,
+          -0.0022942071336594402,
+          0.02818366076898509
+        ],
+        [
+          -0.03213737821744981,
+          -0.026821607749506298,
+          0.096335794996541,
+          0.01753698210069501,
+          -0.022234696784011018,
+          0.06454135736055842,
+          -0.15408800033468464,
+          -0.010471596042830118,
+          1.0,
+          0.015064244851656415,
+          0.024983258584266217
+        ],
+        [
+          -0.007136677544788626,
+          -0.06785635346537319,
+          0.009423377440621633,
+          -0.0505376368009626,
+          -0.0608736329640727,
+          -0.002568812556975902,
+          0.014663401483451754,
+          -0.002294207133659437,
+          0.015064244851656416,
+          1.0,
+          0.2096571115818906
+        ],
+        [
+          -0.0010159164829275558,
+          -0.05244517676598711,
+          -0.06520606094362041,
+          -0.008164814087847765,
+          -0.07118196168453406,
+          -0.005306316586040352,
+          0.020005137527939948,
+          0.02818366076898509,
+          0.02498325858426622,
+          0.2096571115818906,
+          1.0
+        ]
+      ]
     },
-    {
-      "parameter": "omega_covariance[ETA_KA,ETA_V]",
-      "estimate": -0.010476400044196336,
-      "standard_error": 0.0156869907921544,
-      "relative_standard_error_percent": 149.7364622005304,
-      "provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "row-major log-Cholesky Omega coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
-        "report_scale": "natural Omega variance/covariance entry",
-        "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
-      }
+    "natural_matrix_summary": {
+      "parameters": [
+        "CL",
+        "V",
+        "Ka",
+        "SIGMA_ADD",
+        "SIGMA_PROP",
+        "omega_variance[ETA_CL]",
+        "omega_covariance[ETA_V,ETA_CL]",
+        "omega_variance[ETA_V]",
+        "omega_covariance[ETA_KA,ETA_CL]",
+        "omega_covariance[ETA_KA,ETA_V]",
+        "omega_variance[ETA_KA]"
+      ],
+      "method": "first-order Jacobian delta-method pushforward of inverse selected metric",
+      "covariance": [
+        [
+          0.029719875430582316,
+          0.080120295066918,
+          0.0014211766501800466,
+          6.466194343080986e-6,
+          7.947589082399971e-6,
+          0.000164935695902505,
+          0.00012648673458092447,
+          0.00007005039436193529,
+          -0.00005493330399872509,
+          -0.00003680003450920162,
+          -3.661888960466032e-6
+        ],
+        [
+          0.08012029506691797,
+          0.9984029796524795,
+          -0.014427374082451897,
+          -0.00004349865423539088,
+          0.00012795525413378256,
+          0.0004649195072670705,
+          0.0007951455951932609,
+          0.0011303549619595629,
+          -0.0002920325096446571,
+          -0.0011644130693722998,
+          -0.0009074305952380046
+        ],
+        [
+          0.0014211766501800473,
+          -0.014427374082451897,
+          0.011701266142729538,
+          -7.542424595468109e-7,
+          2.0066135684151483e-6,
+          9.927161459491346e-6,
+          -5.645480670372601e-6,
+          -9.23316431434316e-6,
+          0.00012861956615198503,
+          0.0000876352412965145,
+          -0.0002749893705556773
+        ],
+        [
+          6.466194343080986e-6,
+          -0.00004349865423539088,
+          -7.542424595468111e-7,
+          0.000040654032494356605,
+          -6.56059857267612e-6,
+          -1.8466284440858186e-7,
+          1.8080808699839241e-6,
+          -4.479607503224666e-6,
+          1.3570917872793344e-6,
+          -9.457825618743325e-7,
+          4.841273228668683e-6
+        ],
+        [
+          7.947589082399968e-6,
+          0.00012795525413378258,
+          2.0066135684151483e-6,
+          -6.560598572676121e-6,
+          0.00005032335838447849,
+          -7.981212385266952e-7,
+          -2.082884021573477e-6,
+          -4.4734678239761406e-6,
+          -1.9979744889387225e-6,
+          -6.6013858263080515e-6,
+          -0.000012878869934112647
+        ],
+        [
+          0.00016493569590250498,
+          0.00046491950726707063,
+          9.92716145949134e-6,
+          -1.84662844408582e-7,
+          -7.98121238526695e-7,
+          0.000050162960814556326,
+          0.00003060286564970189,
+          0.000018729169753580827,
+          9.570773090765617e-6,
+          5.516834723199956e-6,
+          5.742512369973299e-7
+        ],
+        [
+          0.00012648673458092447,
+          0.000795145595193261,
+          -5.6454806703726004e-6,
+          1.8080808699839237e-6,
+          -2.082884021573477e-6,
+          0.000030602865649701886,
+          0.00005256396566244937,
+          0.000050561216336257054,
+          -7.72695090559441e-6,
+          2.357797138032063e-6,
+          -2.145158277029113e-7
+        ],
+        [
+          0.0000700503943619353,
+          0.0011303549619595633,
+          -9.233164314343158e-6,
+          -4.479607503224669e-6,
+          -4.47346782397614e-6,
+          0.000018729169753580824,
+          0.000050561216336257054,
+          0.00014677550568534977,
+          -0.000013622137091027543,
+          -0.0000349581961349348,
+          0.000011059244200431225
+        ],
+        [
+          -0.00005493330399872509,
+          -0.00029203250964465727,
+          0.00012861956615198506,
+          1.3570917872793346e-6,
+          -1.997974488938722e-6,
+          9.570773090765617e-6,
+          -7.726950905594409e-6,
+          -0.000013622137091027542,
+          0.00015168413957370082,
+          0.00008999718169587845,
+          0.00005662666564628304
+        ],
+        [
+          -0.00003680003450920162,
+          -0.0011644130693723,
+          0.00008763524129651452,
+          -9.45782561874332e-7,
+          -6.6013858263080515e-6,
+          5.516834723199957e-6,
+          2.3577971380320637e-6,
+          -0.0000349581961349348,
+          0.00008999718169587846,
+          0.00026179468453536934,
+          -0.00013282689348653176
+        ],
+        [
+          -3.661888960465991e-6,
+          -0.000907430595238005,
+          -0.0002749893705556774,
+          4.841273228668682e-6,
+          -0.00001287886993411265,
+          5.742512369973312e-7,
+          -2.145158277029096e-7,
+          0.000011059244200431225,
+          0.00005662666564628304,
+          -0.0001328268934865317,
+          0.001824322321386692
+        ]
+      ],
+      "correlation": [
+        [
+          1.0,
+          0.4651211770118943,
+          0.07620932980013041,
+          0.005882655905720536,
+          0.0064987091997565265,
+          0.1350826536609914,
+          0.10119928101356927,
+          0.03353978694632597,
+          -0.02587272319569861,
+          -0.013193023054017018,
+          -0.0004973142374482982
+        ],
+        [
+          0.46512117701189415,
+          1.0,
+          -0.1334805322391974,
+          -0.006827647194917371,
+          0.018051794512962165,
+          0.06569514166071341,
+          0.1097614060592214,
+          0.09337596824765845,
+          -0.023730570563410384,
+          -0.0720234175249139,
+          -0.02126227337980741
+        ],
+        [
+          0.07620932980013044,
+          -0.1334805322391974,
+          1.0,
+          -0.0010935602947652842,
+          0.002614944691657269,
+          0.012957376424069123,
+          -0.007198473904311002,
+          -0.007045427383285322,
+          0.09654294117536878,
+          0.05007050203387652,
+          -0.05951804977394059
+        ],
+        [
+          0.005882655905720536,
+          -0.006827647194917371,
+          -0.0010935602947652844,
+          1.0,
+          -0.1450463624776169,
+          -0.004089179026993769,
+          0.03911307626639697,
+          -0.05799110120893479,
+          0.01728173419543154,
+          -0.009167672176979088,
+          0.017776939435310144
+        ],
+        [
+          0.006498709199756524,
+          0.01805179451296217,
+          0.002614944691657269,
+          -0.1450463624776169,
+          1.0,
+          -0.015885192365594138,
+          -0.04049824642534622,
+          -0.0520514362007098,
+          -0.022868361254479285,
+          -0.057513513031109416,
+          -0.04250520968588024
+        ],
+        [
+          0.13508265366099137,
+          0.06569514166071343,
+          0.012957376424069118,
+          -0.004089179026993773,
+          -0.015885192365594134,
+          1.0,
+          0.5959728190957133,
+          0.21827306763033325,
+          0.10971988721252357,
+          0.04814131842227145,
+          0.0018982769409475978
+        ],
+        [
+          0.10119928101356927,
+          0.10976140605922143,
+          -0.007198473904311001,
+          0.039113076266396964,
+          -0.04049824642534622,
+          0.5959728190957132,
+          1.0,
+          0.5756342932032219,
+          -0.08653543980143236,
+          0.020099347671699425,
+          -0.0006927307943201224
+        ],
+        [
+          0.03353978694632598,
+          0.0933759682476585,
+          -0.007045427383285321,
+          -0.057991101208934824,
+          -0.05205143620070979,
+          0.21827306763033322,
+          0.5756342932032219,
+          1.0,
+          -0.09129528900973122,
+          -0.1783371450249712,
+          0.021372133052994242
+        ],
+        [
+          -0.02587272319569861,
+          -0.023730570563410398,
+          0.0965429411753688,
+          0.017281734195431542,
+          -0.022868361254479278,
+          0.10971988721252357,
+          -0.08653543980143233,
+          -0.09129528900973122,
+          1.0,
+          0.45162545396524484,
+          0.1076465505144506
+        ],
+        [
+          -0.013193023054017018,
+          -0.07202341752491391,
+          0.05007050203387653,
+          -0.009167672176979084,
+          -0.057513513031109416,
+          0.048141318422271456,
+          0.020099347671699432,
+          -0.1783371450249712,
+          0.4516254539652449,
+          1.0,
+          -0.19220063467540574
+        ],
+        [
+          -0.0004973142374482927,
+          -0.021262273379807416,
+          -0.059518049773940616,
+          0.01777693943531014,
+          -0.042505209685880244,
+          0.0018982769409476021,
+          -0.000692730794320117,
+          0.021372133052994242,
+          0.1076465505144506,
+          -0.19220063467540566,
+          1.0
+        ]
+      ]
     },
-    {
-      "parameter": "omega_variance[ETA_KA]",
-      "estimate": 0.07764961243884602,
-      "standard_error": 0.045304677327631424,
-      "relative_standard_error_percent": 58.34501410204941,
-      "provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "row-major log-Cholesky Omega coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "exact diagonal Omega-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
-        "report_scale": "natural Omega variance/covariance entry",
-        "transformation": "first-order delta method through Omega = L L^T using the full coordinate-to-entry Jacobian"
-      }
-    },
-    {
-      "parameter": "SIGMA_ADD",
-      "estimate": 0.025767202964841366,
-      "standard_error": 0.0062467532032703535,
-      "relative_standard_error_percent": 24.243039540589155,
-      "provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "log-positive residual-scale coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "exact diagonal residual-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
-        "report_scale": "natural residual-scale parameter",
-        "transformation": "first-order delta method"
-      }
-    },
-    {
-      "parameter": "SIGMA_PROP",
-      "estimate": 0.051595288360805465,
-      "standard_error": 0.0069743305418412125,
-      "relative_standard_error_percent": 13.51737874410115,
-      "provenance": {
-        "information_kind": "population observed Hessian",
-        "objective": "LaplaceContinuous",
-        "source_chart": "log-positive residual-scale coordinates",
-        "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-        "approximation": "exact diagonal residual-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
-        "report_scale": "natural residual-scale parameter",
-        "transformation": "first-order delta method"
-      }
+    "draw_coordinate_matrix_summary": null,
+    "draw_natural_matrix_summary": null,
+    "qualification": {
+      "qualified": true,
+      "fit": {
+        "converged": true,
+        "total_subjects": 8,
+        "evaluated_subjects": 8,
+        "failed_subjects": 0,
+        "all_subjects_evaluated": true,
+        "no_subject_failures": true,
+        "no_boundary_diagnostics": true,
+        "failures": [],
+        "boundary_diagnostics": []
+      },
+      "draws": null,
+      "d_ofv": null
     }
-  ],
-  "uncertainty_status": "fixed_effects: available; omega: available; residual: available",
+  },
   "boundary_diagnostics": [],
   "diagnostics": {
     "schema_version": "mantra.diagnostics-report/v1alpha1",
@@ -534,42 +1833,42 @@
     "eta_shrinkage": [
       {
         "name": "ETA_CL",
-        "sd_shrinkage_fraction": -0.03939622750943039,
-        "sd_shrinkage_percent": -3.9396227509430393,
-        "var_shrinkage_fraction": -0.08034451776083551,
-        "var_shrinkage_percent": -8.03445177608355,
-        "empirical_mean": -0.009099769962176232,
-        "empirical_sd": 0.12031029677358292,
-        "population_sd": 0.1157501764864654,
-        "mean_individual_shrinkage_percent": 95.46389010765692
+        "sd_shrinkage_fraction": -0.03939622750943017,
+        "sd_shrinkage_percent": -3.939622750943017,
+        "var_shrinkage_fraction": -0.08034451776083484,
+        "var_shrinkage_percent": -8.034451776083484,
+        "empirical_mean": -0.009099769962176332,
+        "empirical_sd": 0.120310296773583,
+        "population_sd": 0.11575017648646552,
+        "mean_individual_shrinkage_percent": 95.46389010765695
       },
       {
         "name": "ETA_V",
-        "sd_shrinkage_fraction": -0.00550009515063099,
-        "sd_shrinkage_percent": -0.550009515063099,
-        "var_shrinkage_fraction": -0.011030441347927855,
-        "var_shrinkage_percent": -1.1030441347927855,
-        "empirical_mean": -0.007478847927837064,
-        "empirical_sd": 0.14435406346436927,
-        "population_sd": 0.14356444535467103,
+        "sd_shrinkage_fraction": -0.005500095150631434,
+        "sd_shrinkage_percent": -0.5500095150631434,
+        "var_shrinkage_fraction": -0.011030441347928965,
+        "var_shrinkage_percent": -1.1030441347928965,
+        "empirical_mean": -0.007478847927836246,
+        "empirical_sd": 0.14435406346436921,
+        "population_sd": 0.1435644453546709,
         "mean_individual_shrinkage_percent": 88.38409635185369
       },
       {
         "name": "ETA_KA",
-        "sd_shrinkage_fraction": -0.024013604263905197,
-        "sd_shrinkage_percent": -2.4013604263905197,
-        "var_shrinkage_fraction": -0.04860386171755393,
-        "var_shrinkage_percent": -4.860386171755393,
-        "empirical_mean": 0.010093709689042479,
+        "sd_shrinkage_fraction": -0.024013604263904975,
+        "sd_shrinkage_percent": -2.4013604263904975,
+        "var_shrinkage_fraction": -0.04860386171755349,
+        "var_shrinkage_percent": -4.860386171755349,
+        "empirical_mean": 0.01009370968904047,
         "empirical_sd": 0.285348354584787,
-        "population_sd": 0.2786568004532565,
-        "mean_individual_shrinkage_percent": 92.8042827441726
+        "population_sd": 0.2786568004532566,
+        "mean_individual_shrinkage_percent": 92.80428274417261
       }
     ],
     "epsilon_shrinkage": {
-      "sd_shrinkage_fraction": 0.17793105910957496,
-      "sd_shrinkage_percent": 17.793105910957497,
-      "sd_iwres": 0.822068940890425,
+      "sd_shrinkage_fraction": 0.17793105910957419,
+      "sd_shrinkage_percent": 17.79310591095742,
+      "sd_iwres": 0.8220689408904258,
       "sd_npde": null,
       "observation_count": 64
     },
@@ -577,48 +1876,48 @@
       {
         "subject": "simple-01",
         "eta": [
-          0.05653031413832691,
-          0.234062803360395,
-          -0.06511239003955255
+          0.05653031413832693,
+          0.23406280336039556,
+          -0.06511239003955457
         ],
         "eta_standard_errors": [
-          0.025886044760513947,
-          0.05026528290490923,
-          0.07656989919600406
+          0.02588604476051393,
+          0.0502652829049092,
+          0.07656989919600408
         ],
         "individual_parameters": [
           {
             "name": "CL_i",
-            "value": 4.308578689564308
+            "value": 4.308578689564309
           },
           {
             "name": "V_i",
-            "value": 22.880830464887055
+            "value": 22.88083046488705
           },
           {
             "name": "Ka_i",
-            "value": 0.975210738208136
+            "value": 0.9752107382081359
           }
         ],
         "individual_shrinkage_percent": [
-          94.99864051271969,
-          87.74135502498042,
+          94.9986405127197,
+          87.74135502498041,
           92.44948006984109
         ],
-        "information_distance": 10.05256531453614,
-        "mean_leverage": 0.3320199953291997
+        "information_distance": 10.052565314536213,
+        "mean_leverage": 0.33201999532920007
       },
       {
         "subject": "simple-02",
         "eta": [
-          -0.08714865321613162,
-          0.13082784038516096,
-          -0.44379812674974695
+          -0.08714865321613183,
+          0.13082784038516176,
+          -0.44379812674974917
         ],
         "eta_standard_errors": [
-          0.02558442647565758,
-          0.05501954837866962,
-          0.0765326164341902
+          0.025584426475657566,
+          0.05501954837866965,
+          0.07653261643419029
         ],
         "individual_parameters": [
           {
@@ -631,28 +1930,28 @@
           },
           {
             "name": "Ka_i",
-            "value": 0.66778605993721
+            "value": 0.6677860599372097
           }
         ],
         "individual_shrinkage_percent": [
-          95.11451090751926,
-          85.31275810826983,
-          92.45683114918852
+          95.11451090751927,
+          85.31275810826979,
+          92.45683114918849
         ],
-        "information_distance": 17.77751746874877,
-        "mean_leverage": 0.32299522802738445
+        "information_distance": 17.77751746874887,
+        "mean_leverage": 0.32299522802738456
       },
       {
         "subject": "simple-03",
         "eta": [
-          -0.07815679470191707,
-          -0.14446082514661113,
-          0.46366842304752226
+          -0.07815679470191728,
+          -0.14446082514661024,
+          0.46366842304752015
         ],
         "eta_standard_errors": [
-          0.02376232832299336,
-          0.04162389419447639,
-          0.07354823122568374
+          0.023762328322993347,
+          0.041623894194476346,
+          0.07354823122568367
         ],
         "individual_parameters": [
           {
@@ -661,37 +1960,37 @@
           },
           {
             "name": "V_i",
-            "value": 15.670435279787384
+            "value": 15.670435279787386
           },
           {
             "name": "Ka_i",
-            "value": 1.65479829207243
+            "value": 1.6547982920724298
           }
         ],
         "individual_shrinkage_percent": [
-          95.785610602492,
+          95.78561060249201,
           91.59395669524275,
-          93.03365187986374
+          93.03365187986375
         ],
-        "information_distance": 14.42389733366681,
-        "mean_leverage": 0.3434863719459485
+        "information_distance": 14.423897333666744,
+        "mean_leverage": 0.34348637194594833
       },
       {
         "subject": "simple-04",
         "eta": [
-          -0.02622800972938845,
-          -0.05684154827693831,
-          0.2812302389970595
+          -0.02622800972938849,
+          -0.05684154827693741,
+          0.2812302389970578
         ],
         "eta_standard_errors": [
-          0.02425751714610563,
-          0.04405397593467369,
-          0.07339784264606064
+          0.024257517146105616,
+          0.044053975934673674,
+          0.07339784264606065
         ],
         "individual_parameters": [
           {
             "name": "CL_i",
-            "value": 3.9663637994679064
+            "value": 3.9663637994679073
           },
           {
             "name": "V_i",
@@ -699,67 +1998,67 @@
           },
           {
             "name": "Ka_i",
-            "value": 1.3788377572844401
+            "value": 1.3788377572844404
           }
         ],
         "individual_shrinkage_percent": [
-          95.6081310732564,
+          95.60813107325642,
           90.58378371248882,
           93.06211179181523
         ],
-        "information_distance": 8.191831943749568,
+        "information_distance": 8.19183194374951,
         "mean_leverage": 0.34089308118010453
       },
       {
         "subject": "simple-05",
         "eta": [
-          0.06989663300406618,
-          -0.05958925328180843,
-          -0.15818019422759144
+          0.06989663300406625,
+          -0.05958925328180751,
+          -0.1581801942275935
         ],
         "eta_standard_errors": [
-          0.02460350949581983,
-          0.051885097261013605,
-          0.07484270806554665
+          0.024603509495819798,
+          0.05188509726101352,
+          0.07484270806554656
         ],
         "individual_parameters": [
           {
             "name": "CL_i",
-            "value": 4.366555128811352
+            "value": 4.366555128811353
           },
           {
             "name": "V_i",
-            "value": 17.058479402312805
+            "value": 17.05847940231281
           },
           {
             "name": "Ka_i",
-            "value": 0.8885454369298189
+            "value": 0.8885454369298188
           }
         ],
         "individual_shrinkage_percent": [
-          95.4819524570204,
+          95.48195245702043,
           86.93854749728168,
-          92.78627313819999
+          92.7862731382
         ],
-        "information_distance": 3.9592506803725946,
-        "mean_leverage": 0.32953360185078256
+        "information_distance": 3.959250680372617,
+        "mean_leverage": 0.3295336018507825
       },
       {
         "subject": "simple-06",
         "eta": [
-          0.012673527734953392,
-          0.03195977389637779,
-          0.16373283833487196
+          0.01267352773495345,
+          0.03195977389637861,
+          0.16373283833486973
         ],
         "eta_standard_errors": [
-          0.02478860312507541,
-          0.045395527096985785,
-          0.07329593977902218
+          0.024788603125075383,
+          0.04539552709698573,
+          0.07329593977902212
         ],
         "individual_parameters": [
           {
             "name": "CL_i",
-            "value": 4.1237019559643056
+            "value": 4.123701955964306
           },
           {
             "name": "V_i",
@@ -767,37 +2066,37 @@
           },
           {
             "name": "Ka_i",
-            "value": 1.2259836958688481
+            "value": 1.225983695868848
           }
         ],
         "individual_shrinkage_percent": [
-          95.41371768424516,
-          90.0015580053454,
+          95.41371768424517,
+          90.00155800534542,
           93.08136303665255
         ],
-        "information_distance": 2.9392215462590596,
+        "information_distance": 2.939221546258986,
         "mean_leverage": 0.3383775310897028
       },
       {
         "subject": "simple-07",
         "eta": [
-          0.18874445095349596,
-          0.01737411253735769,
-          -0.007083597381648441
+          0.18874445095349576,
+          0.017374112537358554,
+          -0.007083597381650415
         ],
         "eta_standard_errors": [
-          0.0250658854977071,
-          0.051979381566717484,
-          0.07743567046358651
+          0.02506588549770709,
+          0.05197938156671747,
+          0.07743567046358649
         ],
         "individual_parameters": [
           {
             "name": "CL_i",
-            "value": 4.917607915037164
+            "value": 4.9176079150371645
           },
           {
             "name": "V_i",
-            "value": 18.423200582549946
+            "value": 18.42320058254995
           },
           {
             "name": "Ka_i",
@@ -805,24 +2104,24 @@
           }
         ],
         "individual_shrinkage_percent": [
-          95.31054061116484,
-          86.89103447476757,
-          92.27776820538851
+          95.31054061116485,
+          86.89103447476755,
+          92.27776820538853
         ],
-        "information_distance": 8.12533994956285,
+        "information_distance": 8.12533994956283,
         "mean_leverage": 0.33253388912857185
       },
       {
         "subject": "simple-08",
         "eta": [
-          -0.20910962788081514,
-          -0.21316368689663007,
-          -0.15370751446857447
+          -0.20910962788081544,
+          -0.21316368689662932,
+          -0.15370751446857625
         ],
         "eta_standard_errors": [
-          0.023155772864136358,
-          0.0497119183121469,
-          0.0721996345508042
+          0.02315577286413635,
+          0.04971191831214688,
+          0.07219963455080414
         ],
         "individual_parameters": [
           {
@@ -831,7 +2130,7 @@
           },
           {
             "name": "V_i",
-            "value": 14.62998181647357
+            "value": 14.629981816473572
           },
           {
             "name": "Ka_i",
@@ -839,12 +2138,12 @@
           }
         ],
         "individual_shrinkage_percent": [
-          95.99801701283766,
-          88.009777296453,
-          93.28678268243118
+          95.99801701283768,
+          88.00977729645298,
+          93.28678268243121
         ],
-        "information_distance": 8.662891903921874,
-        "mean_leverage": 0.33360563957831024
+        "information_distance": 8.66289190392188,
+        "mean_leverage": 0.3336056395783103
       }
     ],
     "residuals": [
@@ -854,17 +2153,17 @@
         "source_row": 1,
         "record_state": "observed",
         "observation": 0.87918612,
-        "pred": 1.22896140128096,
-        "ipred": 0.9227907445868224,
-        "res": -0.34977528128096,
-        "ires": -0.04360462458682246,
-        "wres": -5.110375174007134,
-        "iwres": -0.8054490936680249,
-        "cwres": -1.0481632856919623,
+        "pred": 1.228961401280963,
+        "ipred": 0.9227907445868229,
+        "res": -0.34977528128096314,
+        "ires": -0.043604624586822904,
+        "wres": -5.110375174007173,
+        "iwres": -0.8054490936680333,
+        "cwres": -1.048163285691971,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.387807382452081,
-        "geodesic_residual": -0.8251005964913418
+        "geometric_leverage": 0.3878073824520814,
+        "geodesic_residual": -0.8251005964913506
       },
       {
         "subject": "simple-01",
@@ -872,17 +2171,17 @@
         "source_row": 2,
         "record_state": "observed",
         "observation": 1.65906643,
-        "pred": 2.1091715066296595,
-        "ipred": 1.6034936623088962,
-        "res": -0.4501050766296595,
-        "ires": 0.05557276769110375,
-        "wres": -4.024821991521626,
-        "iwres": 0.6413292630435008,
-        "cwres": 0.6820764880590108,
+        "pred": 2.1091715066296643,
+        "ipred": 1.6034936623088967,
+        "res": -0.45010507662966437,
+        "ires": 0.05557276769110331,
+        "wres": -4.024821991521664,
+        "iwres": 0.641329263043496,
+        "cwres": 0.6820764880590086,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.3394723178322559,
-        "geodesic_residual": 0.6304661699194932
+        "geometric_leverage": 0.33947231783225607,
+        "geodesic_residual": 0.6304661699194886
       },
       {
         "subject": "simple-01",
@@ -890,17 +2189,17 @@
         "source_row": 3,
         "record_state": "observed",
         "observation": 2.47995942,
-        "pred": 3.138287497553517,
-        "ipred": 2.4441076454838395,
-        "res": -0.658328077553517,
-        "ires": 0.03585177451616062,
-        "wres": -4.015217600941683,
-        "iwres": 0.27854680471730686,
-        "cwres": -0.3556534341133676,
+        "pred": 3.138287497553523,
+        "ipred": 2.4441076454838404,
+        "res": -0.6583280775535227,
+        "ires": 0.03585177451615973,
+        "wres": -4.015217600941715,
+        "iwres": 0.27854680471730003,
+        "cwres": -0.35565343411336825,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.230667547217468,
-        "geodesic_residual": 0.27652361208835247
+        "geometric_leverage": 0.23066754721746807,
+        "geodesic_residual": 0.2765236120883463
       },
       {
         "subject": "simple-01",
@@ -908,17 +2207,17 @@
         "source_row": 4,
         "record_state": "observed",
         "observation": 3.00818168,
-        "pred": 3.6145886823715476,
-        "ipred": 2.9463100525884567,
-        "res": -0.6064070023715478,
-        "ires": 0.06187162741154317,
-        "wres": -3.220987916327559,
-        "iwres": 0.40128418018299483,
-        "cwres": -0.6166993744856969,
+        "pred": 3.6145886823715516,
+        "ipred": 2.9463100525884576,
+        "res": -0.6064070023715518,
+        "ires": 0.061871627411542285,
+        "wres": -3.2209879163275796,
+        "iwres": 0.4012841801829893,
+        "cwres": -0.6166993744856996,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.24486859745454995,
-        "geodesic_residual": 0.39712882986540227
+        "geometric_leverage": 0.24486859745455047,
+        "geodesic_residual": 0.3971288298653941
       },
       {
         "subject": "simple-01",
@@ -927,16 +2226,16 @@
         "record_state": "observed",
         "observation": 2.28188875,
         "pred": 2.756115803645726,
-        "ipred": 2.4407159346502563,
+        "ipred": 2.4407159346502567,
         "res": -0.47422705364572604,
-        "ires": -0.15882718465025647,
-        "wres": -3.281433632569736,
-        "iwres": -1.2356379894353204,
-        "cwres": -1.4064686186352637,
+        "ires": -0.15882718465025691,
+        "wres": -3.281433632569738,
+        "iwres": -1.2356379894353247,
+        "cwres": -1.406468618635262,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.39928670681217865,
-        "geodesic_residual": -1.2776759177186168
+        "geometric_leverage": 0.39928670681217937,
+        "geodesic_residual": -1.277675917718622
       },
       {
         "subject": "simple-01",
@@ -944,17 +2243,17 @@
         "source_row": 6,
         "record_state": "observed",
         "observation": 1.18775728,
-        "pred": 1.1639363988648748,
-        "ipred": 1.1985685064861864,
-        "res": 0.02382088113512526,
-        "ires": -0.010811226486186376,
-        "wres": 0.3645223556578763,
-        "iwres": -0.1613760655051675,
-        "cwres": 0.9270237616353386,
+        "pred": 1.1639363988648732,
+        "ipred": 1.1985685064861862,
+        "res": 0.023820881135126815,
+        "ires": -0.010811226486186154,
+        "wres": 0.36452235565790075,
+        "iwres": -0.16137606550516434,
+        "cwres": 0.9270237616353436,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.34752909177388486,
-        "geodesic_residual": -0.16210828736465094
+        "geometric_leverage": 0.3475290917738853,
+        "geodesic_residual": -0.16210828736464755
       },
       {
         "subject": "simple-01",
@@ -962,17 +2261,17 @@
         "source_row": 7,
         "record_state": "observed",
         "observation": 0.5874012,
-        "pred": 0.4741028590300834,
-        "ipred": 0.5653415350487688,
-        "res": 0.11329834096991653,
-        "ires": 0.022059664951231128,
-        "wres": 3.1888942579729003,
-        "iwres": 0.5667931177746187,
-        "cwres": 1.045535316286238,
+        "pred": 0.4741028590300824,
+        "ipred": 0.5653415350487686,
+        "res": 0.11329834096991753,
+        "ires": 0.02205966495123135,
+        "wres": 3.1888942579729327,
+        "iwres": 0.5667931177746248,
+        "cwres": 1.0455353162862384,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.5854173645584324,
-        "geodesic_residual": 0.556014460925234
+        "geometric_leverage": 0.5854173645584331,
+        "geodesic_residual": 0.5560144609252407
       },
       {
         "subject": "simple-01",
@@ -980,17 +2279,17 @@
         "source_row": 8,
         "record_state": "observed",
         "observation": 0.06690114,
-        "pred": 0.03190748884836727,
-        "ipred": 0.05901828050805431,
-        "res": 0.03499365115163273,
-        "ires": 0.007882859491945685,
-        "wres": 1.3553061012112824,
-        "iwres": 0.3038119856639327,
-        "cwres": 0.313980198479344,
+        "pred": 0.03190748884836712,
+        "ipred": 0.05901828050805424,
+        "res": 0.03499365115163288,
+        "ires": 0.007882859491945761,
+        "wres": 1.3553061012112886,
+        "iwres": 0.30381198566393564,
+        "cwres": 0.3139801984793453,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.12111095453274712,
-        "geodesic_residual": 0.28516553971526154
+        "geometric_leverage": 0.12111095453274688,
+        "geodesic_residual": 0.2851655397152642
       },
       {
         "subject": "simple-02",
@@ -998,17 +2297,17 @@
         "source_row": 10,
         "record_state": "observed",
         "observation": 0.75324947,
-        "pred": 1.22896140128096,
+        "pred": 1.228961401280963,
         "ipred": 0.7280124636620838,
-        "res": -0.47571193128096,
+        "res": -0.4757119312809631,
         "ires": 0.025237006337916146,
-        "wres": -6.950366631667235,
-        "iwres": 0.5540438145932135,
-        "cwres": -1.516454409047513,
+        "wres": -6.95036663166727,
+        "iwres": 0.5540438145932138,
+        "cwres": -1.5164544090475212,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.3059071998713614,
-        "geodesic_residual": 0.544656995268398
+        "geometric_leverage": 0.3059071998713615,
+        "geodesic_residual": 0.5446569952683982
       },
       {
         "subject": "simple-02",
@@ -1016,17 +2315,17 @@
         "source_row": 11,
         "record_state": "observed",
         "observation": 1.23255508,
-        "pred": 2.1091715066296595,
+        "pred": 2.1091715066296643,
         "ipred": 1.3119085283303225,
-        "res": -0.8766164266296594,
+        "res": -0.8766164266296643,
         "ires": -0.07935344833032243,
-        "wres": -7.838669802276268,
-        "iwres": -1.0956351596510043,
-        "cwres": -1.3157369545687414,
+        "wres": -7.838669802276301,
+        "iwres": -1.095635159651005,
+        "cwres": -1.3157369545687445,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.320028161649784,
-        "geodesic_residual": -1.130170916086903
+        "geometric_leverage": 0.32002816164978365,
+        "geodesic_residual": -1.1301709160869038
       },
       {
         "subject": "simple-02",
@@ -1034,17 +2333,17 @@
         "source_row": 12,
         "record_state": "observed",
         "observation": 2.14276631,
-        "pred": 3.138287497553517,
+        "pred": 3.138287497553523,
         "ipred": 2.1379874174240996,
-        "res": -0.9955211875535173,
+        "res": -0.995521187553523,
         "ires": 0.004778892575900251,
-        "wres": -6.07179661731852,
-        "iwres": 0.04218671030824928,
-        "cwres": 0.34523688415784015,
+        "wres": -6.07179661731855,
+        "iwres": 0.04218671030824932,
+        "cwres": 0.3452368841578376,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.24627722050432083,
-        "geodesic_residual": 0.04213963195915222
+        "geometric_leverage": 0.2462772205043207,
+        "geodesic_residual": 0.04213963195915225
       },
       {
         "subject": "simple-02",
@@ -1052,17 +2351,17 @@
         "source_row": 13,
         "record_state": "observed",
         "observation": 2.97288698,
-        "pred": 3.6145886823715476,
+        "pred": 3.6145886823715516,
         "ipred": 2.8807467226861423,
-        "res": -0.6417017023715474,
+        "res": -0.6417017023715514,
         "ires": 0.09214025731385789,
-        "wres": -3.4084590401203396,
-        "iwres": 0.6108073777207949,
-        "cwres": 0.9049491332577593,
+        "wres": -3.40845904012036,
+        "iwres": 0.6108073777207953,
+        "cwres": 0.9049491332577589,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.20344385417386998,
-        "geodesic_residual": 0.6012425054417634
+        "geometric_leverage": 0.2034438541738702,
+        "geodesic_residual": 0.6012425054417638
       },
       {
         "subject": "simple-02",
@@ -1074,13 +2373,13 @@
         "ipred": 2.7641083220131026,
         "res": 0.039925136354274304,
         "ires": 0.031932617986897505,
-        "wres": 0.2762636256423307,
-        "iwres": 0.22034038019215282,
-        "cwres": 0.40656424655840745,
+        "wres": 0.2762636256423309,
+        "iwres": 0.220340380192153,
+        "cwres": 0.40656424655841067,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.32393619932059053,
-        "geodesic_residual": 0.2190773470744294
+        "geometric_leverage": 0.32393619932059065,
+        "geodesic_residual": 0.2190773470744296
       },
       {
         "subject": "simple-02",
@@ -1088,17 +2387,17 @@
         "source_row": 15,
         "record_state": "observed",
         "observation": 1.50446875,
-        "pred": 1.1639363988648748,
+        "pred": 1.1639363988648732,
         "ipred": 1.5321176172609414,
-        "res": 0.34053235113512526,
+        "res": 0.3405323511351268,
         "ires": -0.0276488672609414,
-        "wres": 5.211043794280626,
-        "iwres": -0.33254351882650246,
-        "cwres": 0.2815158653940055,
+        "wres": 5.21104379428066,
+        "iwres": -0.3325435188265027,
+        "cwres": 0.2815158653940083,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.3709820114721802,
-        "geodesic_residual": -0.3355806835576081
+        "geometric_leverage": 0.3709820114721805,
+        "geodesic_residual": -0.33558068355760834
       },
       {
         "subject": "simple-02",
@@ -1106,17 +2405,17 @@
         "source_row": 16,
         "record_state": "observed",
         "observation": 0.77224265,
-        "pred": 0.4741028590300834,
+        "pred": 0.4741028590300824,
         "ipred": 0.7564822695760467,
-        "res": 0.2981397909699166,
+        "res": 0.2981397909699176,
         "ires": 0.015760380423953335,
-        "wres": 8.391440327883101,
-        "iwres": 0.3369817733367484,
-        "cwres": 0.8809685620969384,
+        "wres": 8.39144032788314,
+        "iwres": 0.3369817733367485,
+        "cwres": 0.8809685620969392,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.5580522585752764,
-        "geodesic_residual": 0.33351947820638844
+        "geometric_leverage": 0.5580522585752766,
+        "geodesic_residual": 0.33351947820638855
       },
       {
         "subject": "simple-02",
@@ -1124,16 +2423,16 @@
         "source_row": 17,
         "record_state": "observed",
         "observation": 0.09965643,
-        "pred": 0.03190748884836727,
+        "pred": 0.03190748884836712,
         "ipred": 0.08661546377702774,
-        "res": 0.06774894115163274,
+        "res": 0.06774894115163288,
         "ires": 0.013040966222972267,
-        "wres": 2.6239203475950474,
+        "wres": 2.623920347595053,
         "iwres": 0.49866287327139774,
-        "cwres": 0.5702100355232781,
+        "cwres": 0.5702100355232771,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.25533491865169256,
+        "geometric_leverage": 0.25533491865169267,
         "geodesic_residual": 0.4645112168147995
       },
       {
@@ -1142,17 +2441,17 @@
         "source_row": 19,
         "record_state": "observed",
         "observation": 2.14022115,
-        "pred": 1.22896140128096,
-        "ipred": 2.094042586119124,
-        "res": 0.9112597487190399,
-        "ires": 0.046178563880876045,
-        "wres": 13.313917381100131,
-        "iwres": 0.4157501967575714,
-        "cwres": 1.8005072612421444,
+        "pred": 1.228961401280963,
+        "ipred": 2.0940425861191234,
+        "res": 0.9112597487190368,
+        "ires": 0.04617856388087649,
+        "wres": 13.313917381100067,
+        "iwres": 0.41575019675757574,
+        "cwres": 1.8005072612421362,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.5197151944656777,
-        "geodesic_residual": 0.41123236058124524
+        "geometric_leverage": 0.5197151944656776,
+        "geodesic_residual": 0.4112323605812497
       },
       {
         "subject": "simple-03",
@@ -1160,17 +2459,17 @@
         "source_row": 20,
         "record_state": "observed",
         "observation": 3.23227207,
-        "pred": 2.1091715066296595,
-        "ipred": 3.3565257280762855,
-        "res": 1.1231005633703406,
-        "ires": -0.12425365807628541,
-        "wres": 10.042721312966886,
-        "iwres": -0.7096667107946552,
-        "cwres": -0.6178774152352653,
+        "pred": 2.1091715066296643,
+        "ipred": 3.356525728076285,
+        "res": 1.1231005633703357,
+        "ires": -0.12425365807628497,
+        "wres": 10.042721312966828,
+        "iwres": -0.7096667107946532,
+        "cwres": -0.6178774152352674,
         "pde": null,
         "npde": null,
         "geometric_leverage": 0.33468729938534464,
-        "geodesic_residual": -0.7231355653399475
+        "geodesic_residual": -0.7231355653399437
       },
       {
         "subject": "simple-03",
@@ -1178,17 +2477,17 @@
         "source_row": 21,
         "record_state": "observed",
         "observation": 4.68336429,
-        "pred": 3.138287497553517,
-        "ipred": 4.4439426035974305,
-        "res": 1.545076792446483,
-        "ires": 0.23942168640256956,
-        "wres": 9.423598572450855,
-        "iwres": 1.0376712070414826,
-        "cwres": 0.9151214333871874,
+        "pred": 3.138287497553523,
+        "ipred": 4.44394260359743,
+        "res": 1.5450767924464772,
+        "ires": 0.23942168640257044,
+        "wres": 9.423598572450812,
+        "iwres": 1.0376712070414875,
+        "cwres": 0.9151214333871905,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.21732320647289008,
-        "geodesic_residual": 1.0106835329016517
+        "geometric_leverage": 0.21732320647289016,
+        "geodesic_residual": 1.0106835329016568
       },
       {
         "subject": "simple-03",
@@ -1196,17 +2495,17 @@
         "source_row": 22,
         "record_state": "observed",
         "observation": 4.44109483,
-        "pred": 3.6145886823715476,
+        "pred": 3.6145886823715516,
         "ipred": 4.344043632748827,
-        "res": 0.8265061476284523,
+        "res": 0.8265061476284483,
         "ires": 0.09705119725117317,
-        "wres": 4.390065259587105,
-        "iwres": 0.4301753144262318,
-        "cwres": -0.127237862927807,
+        "wres": 4.390065259587082,
+        "iwres": 0.4301753144262321,
+        "cwres": -0.1272378629278065,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.3412059982675223,
-        "geodesic_residual": 0.42544038850047355
+        "geometric_leverage": 0.3412059982675218,
+        "geodesic_residual": 0.4254403885004739
       },
       {
         "subject": "simple-03",
@@ -1215,16 +2514,16 @@
         "record_state": "observed",
         "observation": 2.63301861,
         "pred": 2.756115803645726,
-        "ipred": 2.8450857363582567,
+        "ipred": 2.845085736358257,
         "res": -0.12309719364572569,
-        "ires": -0.21206712635825653,
-        "wres": -0.8517761021828922,
-        "iwres": -1.422912381879926,
-        "cwres": -0.949563283231906,
+        "ires": -0.21206712635825697,
+        "wres": -0.8517761021828929,
+        "iwres": -1.4229123818799299,
+        "cwres": -0.9495632832319059,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.3632854655766669,
-        "geodesic_residual": -1.4787348149545705
+        "geometric_leverage": 0.3632854655766665,
+        "geodesic_residual": -1.4787348149545758
       },
       {
         "subject": "simple-03",
@@ -1232,17 +2531,17 @@
         "source_row": 24,
         "record_state": "observed",
         "observation": 1.16255734,
-        "pred": 1.1639363988648748,
+        "pred": 1.1639363988648732,
         "ipred": 1.091840588830869,
-        "res": -0.0013790588648747715,
+        "res": -0.0013790588648732172,
         "ires": 0.0707167511691309,
-        "wres": -0.02110324060488979,
-        "iwres": 1.1415658892043832,
-        "cwres": 1.7778438175715825,
+        "wres": -0.021103240604866045,
+        "iwres": 1.141565889204384,
+        "cwres": 1.7778438175715876,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.3843176116523791,
-        "geodesic_residual": 1.106119739630203
+        "geometric_leverage": 0.3843176116523793,
+        "geodesic_residual": 1.1061197396302038
       },
       {
         "subject": "simple-03",
@@ -1250,17 +2549,17 @@
         "source_row": 25,
         "record_state": "observed",
         "observation": 0.39359047,
-        "pred": 0.4741028590300834,
-        "ipred": 0.41755676643974854,
-        "res": -0.0805123890300834,
-        "ires": -0.023966296439748513,
-        "wres": -2.2661010997670785,
-        "iwres": -0.7135572981711815,
-        "cwres": -0.7629728099225725,
+        "pred": 0.4741028590300824,
+        "ipred": 0.4175567664397486,
+        "res": -0.0805123890300824,
+        "ires": -0.02396629643974857,
+        "wres": -2.266101099767053,
+        "iwres": -0.7135572981711834,
+        "cwres": -0.762972809922571,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.5671557271691794,
-        "geodesic_residual": -0.7348540719675354
+        "geometric_leverage": 0.5671557271691791,
+        "geodesic_residual": -0.734854071967537
       },
       {
         "subject": "simple-03",
@@ -1268,16 +2567,16 @@
         "source_row": 26,
         "record_state": "observed",
         "observation": 0.07709224,
-        "pred": 0.03190748884836727,
-        "ipred": 0.023354394200964673,
-        "res": 0.045184751151632736,
+        "pred": 0.03190748884836712,
+        "ipred": 0.023354394200964676,
+        "res": 0.04518475115163289,
         "ires": 0.05373784579903533,
-        "wres": 1.7500079843673038,
+        "wres": 1.7500079843673098,
         "iwres": 2.0832367121511655,
-        "cwres": 2.1039026017770004,
+        "cwres": 2.1039026017770013,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.020200472577927644,
+        "geometric_leverage": 0.02020047257792763,
         "geodesic_residual": 1.0812108492101706
       },
       {
@@ -1286,17 +2585,17 @@
         "source_row": 28,
         "record_state": "observed",
         "observation": 1.56282879,
-        "pred": 1.22896140128096,
-        "ipred": 1.653353597197853,
-        "res": 0.33386738871904,
-        "ires": -0.09052480719785305,
-        "wres": 4.87795366348333,
-        "iwres": -1.0158551285165083,
-        "cwres": 0.7709730444502266,
+        "pred": 1.228961401280963,
+        "ipred": 1.6533535971978535,
+        "res": 0.3338673887190369,
+        "ires": -0.0905248071978535,
+        "wres": 4.877953663483278,
+        "iwres": -1.0158551285165138,
+        "cwres": 0.7709730444502184,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.47853741419332485,
-        "geodesic_residual": -1.0447240093721992
+        "geometric_leverage": 0.4785374141933249,
+        "geodesic_residual": -1.0447240093722063
       },
       {
         "subject": "simple-04",
@@ -1304,17 +2603,17 @@
         "source_row": 29,
         "record_state": "observed",
         "observation": 2.94574949,
-        "pred": 2.1091715066296595,
-        "ipred": 2.731513699632696,
-        "res": 0.8365779833703404,
-        "ires": 0.214235790367304,
-        "wres": 7.4806476085630695,
-        "iwres": 1.4953351095995626,
-        "cwres": 1.774101794509205,
+        "pred": 2.1091715066296643,
+        "ipred": 2.7315136996326963,
+        "res": 0.8365779833703355,
+        "ires": 0.21423579036730356,
+        "wres": 7.480647608563015,
+        "iwres": 1.4953351095995604,
+        "cwres": 1.774101794509207,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.3377078206525239,
-        "geodesic_residual": 1.4395910954624174
+        "geometric_leverage": 0.33770782065252397,
+        "geodesic_residual": 1.4395910954624143
       },
       {
         "subject": "simple-04",
@@ -1322,17 +2621,17 @@
         "source_row": 30,
         "record_state": "observed",
         "observation": 3.70773602,
-        "pred": 3.138287497553517,
+        "pred": 3.138287497553523,
         "ipred": 3.803352365137697,
-        "res": 0.5694485224464829,
+        "res": 0.5694485224464771,
         "ires": -0.09561634513769679,
-        "wres": 3.4731311151945845,
-        "iwres": -0.4831071265438122,
-        "cwres": -0.7925410903712425,
+        "wres": 3.4731311151945463,
+        "iwres": -0.4831071265438126,
+        "cwres": -0.7925410903712422,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.21687079016031585,
-        "geodesic_residual": -0.4892835236702985
+        "geometric_leverage": 0.21687079016031596,
+        "geodesic_residual": -0.4892835236702989
       },
       {
         "subject": "simple-04",
@@ -1340,17 +2639,17 @@
         "source_row": 31,
         "record_state": "observed",
         "observation": 4.15154342,
-        "pred": 3.6145886823715476,
+        "pred": 3.6145886823715516,
         "ipred": 3.9741770963366903,
-        "res": 0.5369547376284527,
+        "res": 0.5369547376284487,
         "ires": 0.17736632366331007,
-        "wres": 2.8520856697766086,
-        "iwres": 0.8582457134728947,
-        "cwres": 0.3693570074945012,
+        "wres": 2.8520856697765864,
+        "iwres": 0.8582457134728954,
+        "cwres": 0.36935700749449807,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.3094159381379158,
-        "geodesic_residual": 0.8396454941416888
+        "geometric_leverage": 0.3094159381379159,
+        "geodesic_residual": 0.8396454941416894
       },
       {
         "subject": "simple-04",
@@ -1359,16 +2658,16 @@
         "record_state": "observed",
         "observation": 2.57565596,
         "pred": 2.756115803645726,
-        "ipred": 2.751547241397259,
+        "ipred": 2.751547241397258,
         "res": -0.18045984364572565,
-        "ires": -0.17589128139725885,
-        "wres": -1.2486993218015388,
-        "iwres": -1.2190433749576153,
-        "cwres": -1.1443756210485319,
+        "ires": -0.17589128139725796,
+        "wres": -1.2486993218015399,
+        "iwres": -1.2190433749576104,
+        "cwres": -1.1443756210485265,
         "pde": null,
         "npde": null,
         "geometric_leverage": 0.395561974655522,
-        "geodesic_residual": -1.2597511293812191
+        "geodesic_residual": -1.2597511293812116
       },
       {
         "subject": "simple-04",
@@ -1376,17 +2675,17 @@
         "source_row": 33,
         "record_state": "observed",
         "observation": 1.13464019,
-        "pred": 1.1639363988648748,
-        "ipred": 1.0994126942759226,
-        "res": -0.029296208864874718,
-        "ires": 0.03522749572407746,
-        "wres": -0.44830932183790245,
-        "iwres": 0.565425380311426,
-        "cwres": 1.1525830207321994,
+        "pred": 1.1639363988648732,
+        "ipred": 1.099412694275922,
+        "res": -0.029296208864873163,
+        "ires": 0.03522749572407813,
+        "wres": -0.4483093218378795,
+        "iwres": 0.5654253803114372,
+        "cwres": 1.1525830207322068,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.3762741757621684,
-        "geodesic_residual": 0.5565556435049299
+        "geometric_leverage": 0.37627417576216876,
+        "geodesic_residual": 0.556555643504941
       },
       {
         "subject": "simple-04",
@@ -1394,17 +2693,17 @@
         "source_row": 34,
         "record_state": "observed",
         "observation": 0.43081273,
-        "pred": 0.4741028590300834,
-        "ipred": 0.4349030894066832,
-        "res": -0.043290129030083446,
-        "ires": -0.0040903594066832305,
-        "wres": -1.218443648063603,
-        "iwres": -0.11971300995170532,
-        "cwres": -0.10174761474687587,
+        "pred": 0.4741028590300824,
+        "ipred": 0.4349030894066828,
+        "res": -0.04329012903008245,
+        "ires": -0.004090359406682842,
+        "wres": -1.2184436480635765,
+        "iwres": -0.11971300995169402,
+        "cwres": -0.10174761474688032,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.5845650222389009,
-        "geodesic_residual": -0.1202795285259411
+        "geometric_leverage": 0.5845650222389004,
+        "geodesic_residual": -0.12027952852592975
       },
       {
         "subject": "simple-04",
@@ -1412,17 +2711,17 @@
         "source_row": 35,
         "record_state": "observed",
         "observation": 0.04446988,
-        "pred": 0.03190748884836727,
-        "ipred": 0.02691253880693031,
-        "res": 0.012562391151632733,
-        "ires": 0.017557341193069693,
-        "wres": 0.48654212445094003,
-        "iwres": 0.6803960619906667,
-        "cwres": 0.6849852639011105,
+        "pred": 0.03190748884836712,
+        "ipred": 0.02691253880693028,
+        "res": 0.012562391151632886,
+        "ires": 0.017557341193069724,
+        "wres": 0.486542124450946,
+        "iwres": 0.6803960619906679,
+        "cwres": 0.6849852639011098,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.028211513640164294,
-        "geodesic_residual": 0.5237831745351456
+        "geometric_leverage": 0.028211513640164207,
+        "geodesic_residual": 0.5237831745351463
       },
       {
         "subject": "simple-05",
@@ -1430,17 +2729,17 @@
         "source_row": 37,
         "record_state": "observed",
         "observation": 1.05318477,
-        "pred": 1.22896140128096,
-        "ipred": 1.129794341102148,
-        "res": -0.17577663128095988,
-        "ires": -0.07660957110214794,
-        "wres": -2.5681761426338996,
-        "iwres": -1.202036601356198,
-        "cwres": -0.4791561402413225,
+        "pred": 1.228961401280963,
+        "ipred": 1.1297943411021476,
+        "res": -0.175776631280963,
+        "ires": -0.0766095711021475,
+        "wres": -2.5681761426339413,
+        "iwres": -1.2020366013561923,
+        "cwres": -0.4791561402413298,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.38439233507332615,
-        "geodesic_residual": -1.2447320987892474
+        "geometric_leverage": 0.3843923350733262,
+        "geodesic_residual": -1.2447320987892414
       },
       {
         "subject": "simple-05",
@@ -1448,17 +2747,17 @@
         "source_row": 38,
         "record_state": "observed",
         "observation": 1.87695321,
-        "pred": 2.1091715066296595,
-        "ipred": 1.964505462550744,
-        "res": -0.23221829662965954,
-        "ires": -0.08755225255074417,
-        "wres": -2.0764869263577608,
-        "iwres": -0.8371542447976267,
-        "cwres": 0.2270152422036936,
+        "pred": 2.1091715066296643,
+        "ipred": 1.9645054625507434,
+        "res": -0.23221829662966442,
+        "ires": -0.0875522525507435,
+        "wres": -2.0764869263578016,
+        "iwres": -0.8371542447976211,
+        "cwres": 0.2270152422036934,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.3298114013256567,
-        "geodesic_residual": -0.856382471568189
+        "geometric_leverage": 0.32981140132565673,
+        "geodesic_residual": -0.8563824715681835
       },
       {
         "subject": "simple-05",
@@ -1466,17 +2765,17 @@
         "source_row": 39,
         "record_state": "observed",
         "observation": 3.27411761,
-        "pred": 3.138287497553517,
-        "ipred": 2.9883165258419746,
-        "res": 0.1358301124464827,
-        "ires": 0.2858010841580252,
-        "wres": 0.8284432592633412,
-        "iwres": 1.8282921393971538,
-        "cwres": 2.197082655482099,
+        "pred": 3.138287497553523,
+        "ipred": 2.9883165258419737,
+        "res": 0.1358301124464769,
+        "ires": 0.2858010841580261,
+        "wres": 0.8284432592633053,
+        "iwres": 1.8282921393971616,
+        "cwres": 2.1970826554820997,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.22914326476519473,
-        "geodesic_residual": 1.7460665695394881
+        "geometric_leverage": 0.2291432647651948,
+        "geodesic_residual": 1.7460665695394937
       },
       {
         "subject": "simple-05",
@@ -1484,17 +2783,17 @@
         "source_row": 40,
         "record_state": "observed",
         "observation": 3.59953181,
-        "pred": 3.6145886823715476,
-        "ipred": 3.54239326707085,
-        "res": -0.015056872371547403,
-        "ires": 0.057138542929150216,
-        "wres": -0.0799759959511905,
-        "iwres": 0.3095627786406414,
-        "cwres": -0.2801179365133241,
+        "pred": 3.6145886823715516,
+        "ipred": 3.5423932670708487,
+        "res": -0.0150568723715514,
+        "ires": 0.05713854292915155,
+        "wres": -0.0799759959512117,
+        "iwres": 0.309562778640649,
+        "cwres": -0.28011793651332195,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.23799435716439216,
-        "geodesic_residual": 0.3070926923529625
+        "geometric_leverage": 0.23799435716439218,
+        "geodesic_residual": 0.30709269235297126
       },
       {
         "subject": "simple-05",
@@ -1503,16 +2802,16 @@
         "record_state": "observed",
         "observation": 2.76053526,
         "pred": 2.756115803645726,
-        "ipred": 2.722167838602282,
+        "ipred": 2.7221678386022807,
         "res": 0.00441945635427432,
-        "ires": 0.03836742139771809,
-        "wres": 0.030580610294375355,
-        "iwres": 0.26868863279718225,
-        "cwres": -0.813004262426498,
+        "ires": 0.038367421397719426,
+        "wres": 0.03058061029437538,
+        "iwres": 0.26868863279719196,
+        "cwres": -0.8130042624264956,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.4147589693481769,
-        "geodesic_residual": 0.2668127313446501
+        "geometric_leverage": 0.4147589693481766,
+        "geodesic_residual": 0.2668127313446588
       },
       {
         "subject": "simple-05",
@@ -1520,17 +2819,17 @@
         "source_row": 42,
         "record_state": "observed",
         "observation": 1.02500039,
-        "pred": 1.1639363988648748,
-        "ipred": 1.0556436620171974,
-        "res": -0.13893600886487478,
-        "ires": -0.03064327201719741,
-        "wres": -2.1260876518311638,
-        "iwres": -0.5085699815408862,
-        "cwres": -1.3778742214188915,
+        "pred": 1.1639363988648732,
+        "ipred": 1.055643662017197,
+        "res": -0.13893600886487323,
+        "ires": -0.030643272017196965,
+        "wres": -2.1260876518311442,
+        "iwres": -0.5085699815408793,
+        "cwres": -1.377874221418891,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.41725814271505957,
-        "geodesic_residual": -0.5160974066627885
+        "geometric_leverage": 0.4172581427150596,
+        "geodesic_residual": -0.5160974066627814
       },
       {
         "subject": "simple-05",
@@ -1538,17 +2837,17 @@
         "source_row": 43,
         "record_state": "observed",
         "observation": 0.37419501,
-        "pred": 0.4741028590300834,
-        "ipred": 0.38140448269466015,
-        "res": -0.09990784903008343,
-        "ires": -0.007209472694660157,
-        "wres": -2.8120055719355266,
-        "iwres": -0.22236223884721926,
-        "cwres": -0.21346696209833102,
+        "pred": 0.4741028590300824,
+        "ipred": 0.38140448269466,
+        "res": -0.09990784903008243,
+        "ires": -0.007209472694659991,
+        "wres": -2.812005571935502,
+        "iwres": -0.2223622388472142,
+        "cwres": -0.2134669620983275,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.6033443763659933,
-        "geodesic_residual": -0.22449069722152168
+        "geometric_leverage": 0.6033443763659929,
+        "geodesic_residual": -0.22449069722151646
       },
       {
         "subject": "simple-05",
@@ -1556,17 +2855,17 @@
         "source_row": 44,
         "record_state": "observed",
         "observation": 0.04800579,
-        "pred": 0.03190748884836727,
-        "ipred": 0.017683955055448383,
-        "res": 0.01609830115163273,
-        "ires": 0.030321834944551616,
-        "wres": 0.6234881200422113,
-        "iwres": 1.1760237764923505,
+        "pred": 0.03190748884836712,
+        "ipred": 0.017683955055448376,
+        "res": 0.016098301151632882,
+        "ires": 0.030321834944551623,
+        "wres": 0.6234881200422173,
+        "iwres": 1.1760237764923507,
         "cwres": 1.1861077130423725,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.019565968048461047,
-        "geodesic_residual": 0.6849507948768886
+        "geometric_leverage": 0.019565968048461,
+        "geodesic_residual": 0.6849507948768884
       },
       {
         "subject": "simple-06",
@@ -1574,17 +2873,17 @@
         "source_row": 46,
         "record_state": "observed",
         "observation": 1.27961795,
-        "pred": 1.22896140128096,
+        "pred": 1.228961401280963,
         "ipred": 1.3719485704600545,
-        "res": 0.05065654871904002,
+        "res": 0.05065654871903691,
         "ires": -0.09233062046005447,
-        "wres": 0.740115104837046,
-        "iwres": -1.2256809379143552,
-        "cwres": 0.1318120036440954,
+        "wres": 0.7401151048369996,
+        "iwres": -1.225680937914356,
+        "cwres": 0.1318120036440867,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.4505023399798638,
-        "geodesic_residual": -1.268873577111623
+        "geometric_leverage": 0.45050233997986405,
+        "geodesic_residual": -1.2688735771116237
       },
       {
         "subject": "simple-06",
@@ -1592,17 +2891,17 @@
         "source_row": 47,
         "record_state": "observed",
         "observation": 2.44403739,
-        "pred": 2.1091715066296595,
+        "pred": 2.1091715066296643,
         "ipred": 2.308120784082745,
-        "res": 0.3348658833703406,
+        "res": 0.33486588337033574,
         "ires": 0.13591660591725496,
-        "wres": 2.9943576324250056,
-        "iwres": 1.11549775300809,
-        "cwres": 1.5208882603635494,
+        "wres": 2.994357632424958,
+        "iwres": 1.115497753008091,
+        "cwres": 1.5208882603635496,
         "pde": null,
         "npde": null,
         "geometric_leverage": 0.3387526413784706,
-        "geodesic_residual": 1.0838889829371368
+        "geodesic_residual": 1.0838889829371376
       },
       {
         "subject": "simple-06",
@@ -1610,17 +2909,17 @@
         "source_row": 48,
         "record_state": "observed",
         "observation": 3.41894091,
-        "pred": 3.138287497553517,
+        "pred": 3.138287497553523,
         "ipred": 3.3174554188500105,
-        "res": 0.2806534124464828,
+        "res": 0.280653412446477,
         "ires": 0.10148549114998939,
-        "wres": 1.7117369892640746,
-        "iwres": 0.5863037772736932,
-        "cwres": 0.06077175889189801,
+        "wres": 1.7117369892640377,
+        "iwres": 0.5863037772736936,
+        "cwres": 0.06077175889190121,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.2193750626052076,
-        "geodesic_residual": 0.5775146584990202
+        "geometric_leverage": 0.21937506260520764,
+        "geodesic_residual": 0.5775146584990206
       },
       {
         "subject": "simple-06",
@@ -1628,17 +2927,17 @@
         "source_row": 49,
         "record_state": "observed",
         "observation": 3.6125668,
-        "pred": 3.6145886823715476,
+        "pred": 3.6145886823715516,
         "ipred": 3.6343173747482296,
-        "res": -0.0020218823715474343,
+        "res": -0.002021882371551431,
         "ires": -0.02175057474822939,
-        "wres": -0.010739418676764863,
-        "iwres": -0.11491473123139744,
-        "cwres": -0.854136387605094,
+        "wres": -0.01073941867678609,
+        "iwres": -0.11491473123139755,
+        "cwres": -0.8541363876050959,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.287007948868697,
-        "geodesic_residual": -0.11525997885947539
+        "geometric_leverage": 0.28700794886869707,
+        "geodesic_residual": -0.11525997885947549
       },
       {
         "subject": "simple-06",
@@ -1647,16 +2946,16 @@
         "record_state": "observed",
         "observation": 2.60354417,
         "pred": 2.756115803645726,
-        "ipred": 2.65086981341715,
+        "ipred": 2.650869813417149,
         "res": -0.15257163364572568,
-        "ires": -0.04732564341714962,
-        "wres": -1.0557257039055572,
-        "iwres": -0.3400357552463319,
-        "cwres": -0.4674333939060715,
+        "ires": -0.04732564341714873,
+        "wres": -1.0557257039055579,
+        "iwres": -0.3400357552463258,
+        "cwres": -0.4674333939060677,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.40746138362078604,
-        "geodesic_residual": -0.3431076796096215
+        "geometric_leverage": 0.40746138362078616,
+        "geodesic_residual": -0.34310767960961536
       },
       {
         "subject": "simple-06",
@@ -1664,17 +2963,17 @@
         "source_row": 51,
         "record_state": "observed",
         "observation": 1.07956842,
-        "pred": 1.1639363988648748,
-        "ipred": 1.1166018340571282,
-        "res": -0.08436797886487479,
-        "ires": -0.03703341405712823,
-        "wres": -1.2910527626356152,
-        "iwres": -0.5867963850954074,
-        "cwres": 0.2095336754610569,
+        "pred": 1.1639363988648732,
+        "ipred": 1.1166018340571275,
+        "res": -0.08436797886487324,
+        "ires": -0.03703341405712757,
+        "wres": -1.2910527626355939,
+        "iwres": -0.5867963850953974,
+        "cwres": 0.20953367546106075,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.3665502222274498,
-        "geodesic_residual": -0.5967479372461538
+        "geometric_leverage": 0.3665502222274501,
+        "geodesic_residual": -0.5967479372461435
       },
       {
         "subject": "simple-06",
@@ -1682,17 +2981,17 @@
         "source_row": 52,
         "record_state": "observed",
         "observation": 0.48834844,
-        "pred": 0.4741028590300834,
-        "ipred": 0.46219968439198217,
-        "res": 0.014245580969916571,
-        "ires": 0.026148755608017826,
-        "wres": 0.4009560154858501,
-        "iwres": 0.7447872697205375,
-        "cwres": 1.1424602732233708,
+        "pred": 0.4741028590300824,
+        "ipred": 0.4621996843919818,
+        "res": 0.01424558096991757,
+        "ires": 0.026148755608018215,
+        "wres": 0.4009560154858787,
+        "iwres": 0.7447872697205492,
+        "cwres": 1.1424602732233762,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.5955225165012371,
-        "geodesic_residual": 0.7244816049793887
+        "geometric_leverage": 0.5955225165012373,
+        "geodesic_residual": 0.724481604979399
       },
       {
         "subject": "simple-06",
@@ -1700,17 +2999,17 @@
         "source_row": 53,
         "record_state": "observed",
         "observation": 0.0287132,
-        "pred": 0.03190748884836727,
-        "ipred": 0.03275027051470364,
-        "res": -0.003194288848367269,
-        "ires": -0.004037070514703638,
-        "wres": -0.1237149889408247,
-        "iwres": -0.1563389623681718,
-        "cwres": -0.15786987488844423,
+        "pred": 0.03190748884836712,
+        "ipred": 0.0327502705147036,
+        "res": -0.003194288848367116,
+        "ires": -0.004037070514703596,
+        "wres": -0.1237149889408188,
+        "iwres": -0.1563389623681702,
+        "cwres": -0.1578698748884447,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.041848133535910076,
-        "geodesic_residual": -0.16684790046785464
+        "geometric_leverage": 0.041848133535909986,
+        "geodesic_residual": -0.16684790046785275
       },
       {
         "subject": "simple-07",
@@ -1718,17 +3017,17 @@
         "source_row": 55,
         "record_state": "observed",
         "observation": 1.22040625,
-        "pred": 1.22896140128096,
-        "ipred": 1.1938363007225794,
-        "res": -0.008555151280960072,
-        "ires": 0.026569949277420513,
-        "wres": -0.12499463242794218,
-        "iwres": 0.39794032132578955,
-        "cwres": -0.02283141902133912,
+        "pred": 1.228961401280963,
+        "ipred": 1.1938363007225792,
+        "res": -0.00855515128096318,
+        "ires": 0.026569949277420735,
+        "wres": -0.12499463242798742,
+        "iwres": 0.3979403213257933,
+        "cwres": -0.022831419021346642,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.41277124860682324,
-        "geodesic_residual": 0.3935766792981752
+        "geometric_leverage": 0.4127712486068232,
+        "geodesic_residual": 0.393576679298179
       },
       {
         "subject": "simple-07",
@@ -1736,17 +3035,17 @@
         "source_row": 56,
         "record_state": "observed",
         "observation": 1.91332432,
-        "pred": 2.1091715066296595,
-        "ipred": 2.0387822787352694,
-        "res": -0.1958471866296594,
-        "ires": -0.12545795873526933,
-        "wres": -1.7512578832192445,
-        "iwres": -1.1584139568785337,
-        "cwres": -1.2239453575613513,
+        "pred": 2.1091715066296643,
+        "ipred": 2.038782278735269,
+        "res": -0.19584718662966427,
+        "ires": -0.12545795873526888,
+        "wres": -1.7512578832192858,
+        "iwres": -1.1584139568785305,
+        "cwres": -1.223945357561356,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.33586264555123785,
-        "geodesic_residual": -1.195589033452857
+        "geometric_leverage": 0.33586264555123735,
+        "geodesic_residual": -1.1955890334528538
       },
       {
         "subject": "simple-07",
@@ -1754,17 +3053,17 @@
         "source_row": 57,
         "record_state": "observed",
         "observation": 3.12437419,
-        "pred": 3.138287497553517,
-        "ipred": 3.000116399015655,
-        "res": -0.01391330755351694,
-        "ires": 0.1242577909843452,
-        "wres": -0.08485884057049761,
-        "iwres": 0.7918449751355228,
-        "cwres": 0.583133874043771,
+        "pred": 3.138287497553523,
+        "ipred": 3.000116399015654,
+        "res": -0.013913307553522714,
+        "ires": 0.12425779098434608,
+        "wres": -0.08485884057053275,
+        "iwres": 0.7918449751355293,
+        "cwres": 0.5831338740437726,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.22603666596715494,
-        "geodesic_residual": 0.7758859619075205
+        "geometric_leverage": 0.2260366659671548,
+        "geodesic_residual": 0.7758859619075253
       },
       {
         "subject": "simple-07",
@@ -1772,17 +3071,17 @@
         "source_row": 58,
         "record_state": "observed",
         "observation": 3.36270565,
-        "pred": 3.6145886823715476,
-        "ipred": 3.3646279802742263,
-        "res": -0.2518830323715475,
-        "ires": -0.0019223302742261694,
-        "wres": -1.337900453694966,
-        "iwres": -0.010953396491573564,
-        "cwres": -0.7953794147456266,
+        "pred": 3.6145886823715516,
+        "ipred": 3.364627980274226,
+        "res": -0.2518830323715515,
+        "ires": -0.0019223302742257253,
+        "wres": -1.3379004536949868,
+        "iwres": -0.010953396491571045,
+        "cwres": -0.7953794147456279,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.2643663370318625,
-        "geodesic_residual": -0.010956526714182955
+        "geometric_leverage": 0.26436633703186246,
+        "geodesic_residual": -0.010956526714178707
       },
       {
         "subject": "simple-07",
@@ -1791,16 +3090,16 @@
         "record_state": "observed",
         "observation": 2.32413754,
         "pred": 2.756115803645726,
-        "ipred": 2.3986927289271787,
+        "ipred": 2.398692728927178,
         "res": -0.43197826364572567,
-        "ires": -0.0745551889271785,
-        "wres": -2.9890913898073768,
-        "iwres": -0.5897645961147542,
-        "cwres": -1.4145769389526812,
+        "ires": -0.07455518892717805,
+        "wres": -2.989091389807379,
+        "iwres": -0.5897645961147513,
+        "cwres": -1.4145769389526748,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.4321148720560679,
-        "geodesic_residual": -0.5991244646709187
+        "geometric_leverage": 0.4321148720560682,
+        "geodesic_residual": -0.5991244646709172
       },
       {
         "subject": "simple-07",
@@ -1808,17 +3107,17 @@
         "source_row": 60,
         "record_state": "observed",
         "observation": 0.90566782,
-        "pred": 1.1639363988648748,
-        "ipred": 0.8630951608115591,
-        "res": -0.25826857886487475,
-        "ires": 0.04257265918844089,
-        "wres": -3.952190946514334,
-        "iwres": 0.8274704463513816,
-        "cwres": -0.5521163261455571,
+        "pred": 1.1639363988648732,
+        "ipred": 0.863095160811559,
+        "res": -0.2582685788648732,
+        "ires": 0.042572659188441,
+        "wres": -3.9521909465143175,
+        "iwres": 0.8274704463513843,
+        "cwres": -0.5521163261455511,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.4455090388189927,
-        "geodesic_residual": 0.8077099180473761
+        "geometric_leverage": 0.44550903881899295,
+        "geodesic_residual": 0.8077099180473785
       },
       {
         "subject": "simple-07",
@@ -1826,17 +3125,17 @@
         "source_row": 61,
         "record_state": "observed",
         "observation": 0.26199291,
-        "pred": 0.4741028590300834,
-        "ipred": 0.29734662537230344,
-        "res": -0.2121099490300834,
-        "ires": -0.03535371537230342,
-        "wres": -5.97004503976415,
-        "iwres": -1.1789052196666667,
-        "cwres": -1.7710133101127707,
+        "pred": 0.4741028590300824,
+        "ipred": 0.2973466253723034,
+        "res": -0.2121099490300824,
+        "ires": -0.03535371537230336,
+        "wres": -5.97004503976413,
+        "iwres": -1.1789052196666652,
+        "cwres": -1.7710133101127672,
         "pde": null,
         "npde": null,
         "geometric_leverage": 0.5337592144137068,
-        "geodesic_residual": -1.2550924732151725
+        "geodesic_residual": -1.2550924732151703
       },
       {
         "subject": "simple-07",
@@ -1844,17 +3143,17 @@
         "source_row": 62,
         "record_state": "observed",
         "observation": 0.00126712,
-        "pred": 0.03190748884836727,
-        "ipred": 0.012084249546304488,
-        "res": -0.03064036884836727,
-        "ires": -0.010817129546304488,
-        "wres": -1.1867032297834035,
-        "iwres": -0.4196793982973378,
+        "pred": 0.03190748884836712,
+        "ipred": 0.012084249546304484,
+        "res": -0.030640368848367117,
+        "ires": -0.010817129546304484,
+        "wres": -1.1867032297833977,
+        "iwres": -0.4196793982973377,
         "cwres": -0.41978119141637277,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.009851090582729038,
-        "geodesic_residual": -1.057309058796343
+        "geometric_leverage": 0.009851090582729023,
+        "geodesic_residual": -1.0573090587963423
       },
       {
         "subject": "simple-08",
@@ -1862,17 +3161,17 @@
         "source_row": 64,
         "record_state": "observed",
         "observation": 1.35368748,
-        "pred": 1.22896140128096,
-        "ipred": 1.327732108763788,
-        "res": 0.12472607871904007,
-        "ires": 0.025955371236211944,
-        "wres": 1.8223044633192567,
-        "iwres": 0.3546277221317472,
-        "cwres": 0.29822718479923527,
+        "pred": 1.228961401280963,
+        "ipred": 1.3277321087637877,
+        "res": 0.12472607871903696,
+        "ires": 0.025955371236212388,
+        "wres": 1.8223044633192085,
+        "iwres": 0.3546277221317536,
+        "cwres": 0.2982271847992291,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.3935316839818551,
-        "geodesic_residual": 0.35120599690540055
+        "geometric_leverage": 0.39353168398185484,
+        "geodesic_residual": 0.3512059969054068
       },
       {
         "subject": "simple-08",
@@ -1880,17 +3179,17 @@
         "source_row": 65,
         "record_state": "observed",
         "observation": 2.30510735,
-        "pred": 2.1091715066296595,
+        "pred": 2.1091715066296643,
         "ipred": 2.3170556210045667,
-        "res": 0.19593584337034065,
+        "res": 0.19593584337033576,
         "ires": -0.011948271004566635,
-        "wres": 1.7520506483270333,
-        "iwres": -0.09770079124122218,
-        "cwres": 0.026521745841349528,
+        "wres": 1.752050648326987,
+        "iwres": -0.09770079124122225,
+        "cwres": 0.026521745841344733,
         "pde": null,
         "npde": null,
         "geometric_leverage": 0.3275443649266426,
-        "geodesic_residual": -0.09795356554024526
+        "geodesic_residual": -0.09795356554024533
       },
       {
         "subject": "simple-08",
@@ -1898,17 +3197,17 @@
         "source_row": 66,
         "record_state": "observed",
         "observation": 3.62705744,
-        "pred": 3.138287497553517,
-        "ipred": 3.552636004325787,
-        "res": 0.4887699424464831,
-        "ires": 0.07442143567421322,
-        "wres": 2.9810633066350336,
-        "iwres": 0.40205738865946616,
-        "cwres": 1.0777386748868232,
+        "pred": 3.138287497553523,
+        "ipred": 3.552636004325786,
+        "res": 0.4887699424464773,
+        "ires": 0.07442143567421411,
+        "wres": 2.981063306634996,
+        "iwres": 0.4020573886594714,
+        "cwres": 1.0777386748868278,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.2249806798642599,
-        "geodesic_residual": 0.3979040959744062
+        "geometric_leverage": 0.22498067986425999,
+        "geodesic_residual": 0.3979040959744108
       },
       {
         "subject": "simple-08",
@@ -1916,17 +3215,17 @@
         "source_row": 67,
         "record_state": "observed",
         "observation": 4.03912141,
-        "pred": 3.6145886823715476,
+        "pred": 3.6145886823715516,
         "ipred": 4.289794591777407,
-        "res": 0.4245327276284523,
+        "res": 0.4245327276284483,
         "ires": -0.2506731817774073,
-        "wres": 2.2549455735654647,
-        "iwres": -1.1249625371631173,
-        "cwres": 0.3674993770391361,
+        "wres": 2.254945573565443,
+        "iwres": -1.1249625371631182,
+        "cwres": 0.3674993770391328,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.23249725573841595,
-        "geodesic_residual": -1.1591703190255833
+        "geometric_leverage": 0.23249725573841618,
+        "geodesic_residual": -1.1591703190255842
       },
       {
         "subject": "simple-08",
@@ -1935,16 +3234,16 @@
         "record_state": "observed",
         "observation": 3.67461469,
         "pred": 2.756115803645726,
-        "ipred": 3.4506937203678367,
+        "ipred": 3.4506937203678363,
         "res": 0.918498886354274,
-        "ires": 0.22392096963216312,
-        "wres": 6.35559087991716,
-        "iwres": 1.244735044665899,
-        "cwres": 2.3995374802718206,
+        "ires": 0.22392096963216357,
+        "wres": 6.355590879917165,
+        "iwres": 1.2447350446659022,
+        "cwres": 2.399537480271827,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.40176203430221835,
-        "geodesic_residual": 1.206014947406799
+        "geometric_leverage": 0.4017620343022189,
+        "geodesic_residual": 1.2060149474067998
       },
       {
         "subject": "simple-08",
@@ -1952,17 +3251,17 @@
         "source_row": 69,
         "record_state": "observed",
         "observation": 1.54345081,
-        "pred": 1.1639363988648748,
-        "ipred": 1.4956102602702124,
-        "res": 0.3795144111351252,
-        "ires": 0.047840549729787574,
-        "wres": 5.80757220391378,
-        "iwres": 0.588048045874271,
-        "cwres": 0.15679735069763814,
+        "pred": 1.1639363988648732,
+        "ipred": 1.4956102602702122,
+        "res": 0.37951441113512674,
+        "ires": 0.047840549729787796,
+        "wres": 5.807572203913814,
+        "iwres": 0.5880480458742741,
+        "cwres": 0.15679735069763848,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.3675983245425462,
-        "geodesic_residual": 0.5788388777806852
+        "geometric_leverage": 0.3675983245425465,
+        "geodesic_residual": 0.5788388777806875
       },
       {
         "subject": "simple-08",
@@ -1970,17 +3269,17 @@
         "source_row": 70,
         "record_state": "observed",
         "observation": 0.60149711,
-        "pred": 0.4741028590300834,
-        "ipred": 0.6088615282605175,
-        "res": 0.12739425096991652,
-        "ires": -0.007364418260517591,
-        "wres": 3.5856376354583497,
-        "iwres": -0.1812548284004936,
-        "cwres": -0.7172329362585667,
+        "pred": 0.4741028590300824,
+        "ipred": 0.6088615282605176,
+        "res": 0.12739425096991752,
+        "ires": -0.007364418260517702,
+        "wres": 3.585637635458383,
+        "iwres": -0.18125482840049634,
+        "cwres": -0.7172329362585741,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.6520348939885644,
-        "geodesic_residual": -0.18235992248254027
+        "geometric_leverage": 0.6520348939885645,
+        "geodesic_residual": -0.18235992248254282
       },
       {
         "subject": "simple-08",
@@ -1988,16 +3287,16 @@
         "source_row": 71,
         "record_state": "observed",
         "observation": 0.01782836,
-        "pred": 0.03190748884836727,
+        "pred": 0.03190748884836712,
         "ipred": 0.0405414082354717,
-        "res": -0.014079128848367269,
+        "res": -0.014079128848367116,
         "ires": -0.022713048235471697,
-        "wres": -0.5452854617898776,
+        "wres": -0.5452854617898718,
         "iwres": -0.8785810794537326,
         "cwres": -0.9245701098226229,
         "pde": null,
         "npde": null,
-        "geometric_leverage": 0.06889587928197898,
+        "geometric_leverage": 0.06889587928197889,
         "geodesic_residual": -1.2883400080671337
       }
     ],
@@ -2013,14 +3312,14 @@
         "parameter_id": "CL",
         "eta_id": "ETA_CL",
         "domain": "positive",
-        "typical_value": 4.071769881250941,
-        "omega": 0.1157501764864654,
-        "intrinsic_riemannian_dispersion": 0.1157501764864654,
-        "conventional_integration_cv_percent": 11.613896907048591,
-        "conventional_delta_cv_percent": 11.57501764864654,
+        "typical_value": 4.071769881250942,
+        "omega": 0.11575017648646552,
+        "intrinsic_riemannian_dispersion": 0.11575017648646552,
+        "conventional_integration_cv_percent": 11.613896907048774,
+        "conventional_delta_cv_percent": 11.575017648646552,
         "natural_mean": 4.099138447475248,
-        "natural_variance": 0.22664237198530657,
-        "natural_standard_deviation": 0.47606971336696746,
+        "natural_variance": 0.22664237198531367,
+        "natural_standard_deviation": 0.47606971336697496,
         "provenance": {
           "chart": "log_positive",
           "quadrature_method": "Gauss-Hermite (Golub-Welsch)",
@@ -2032,14 +3331,14 @@
         "parameter_id": "V",
         "eta_id": "ETA_V",
         "domain": "positive",
-        "typical_value": 18.10587840017767,
-        "omega": 0.14356444535467103,
-        "intrinsic_riemannian_dispersion": 0.14356444535467103,
-        "conventional_integration_cv_percent": 14.430737430491023,
-        "conventional_delta_cv_percent": 14.356444535467103,
-        "natural_mean": 18.293431006644386,
-        "natural_variance": 6.968950551881619,
-        "natural_standard_deviation": 2.639876995596882,
+        "typical_value": 18.105878400177655,
+        "omega": 0.1435644453546709,
+        "intrinsic_riemannian_dispersion": 0.1435644453546709,
+        "conventional_integration_cv_percent": 14.430737430491094,
+        "conventional_delta_cv_percent": 14.356444535467089,
+        "natural_mean": 18.29343100664437,
+        "natural_variance": 6.968950551881676,
+        "natural_standard_deviation": 2.6398769955968926,
         "provenance": {
           "chart": "log_positive",
           "quadrature_method": "Gauss-Hermite (Golub-Welsch)",
@@ -2051,12 +3350,12 @@
         "parameter_id": "Ka",
         "eta_id": "ETA_KA",
         "domain": "positive",
-        "typical_value": 1.0408219113976362,
-        "omega": 0.2786568004532565,
-        "intrinsic_riemannian_dispersion": 0.2786568004532565,
-        "conventional_integration_cv_percent": 28.415473442500677,
-        "conventional_delta_cv_percent": 27.865680045325654,
-        "natural_mean": 1.0820263213194756,
+        "typical_value": 1.0408219113976382,
+        "omega": 0.2786568004532566,
+        "intrinsic_riemannian_dispersion": 0.2786568004532566,
+        "conventional_integration_cv_percent": 28.415473442500623,
+        "conventional_delta_cv_percent": 27.865680045325657,
+        "natural_mean": 1.0820263213194778,
         "natural_variance": 0.09453343609113607,
         "natural_standard_deviation": 0.30746290197540266,
         "provenance": {
@@ -2071,7 +3370,7 @@
   "population_evaluation": {
     "objective_name": "LaplaceContinuous",
     "status": "converged",
-    "objective": -32.94107597301842,
+    "objective": -32.941075973018414,
     "total_subjects": 8,
     "evaluated_subjects": 8,
     "failed_subjects": 0,
@@ -2079,22 +3378,22 @@
       {
         "subject": "simple-01",
         "eta": [
-          0.05653031413832691,
-          0.234062803360395,
-          -0.06511239003955255
+          0.05653031413832693,
+          0.23406280336039556,
+          -0.06511239003955457
         ],
-        "conditional_nll": -13.336859799205715,
-        "laplace_nll": -6.17037410748566,
+        "conditional_nll": -13.336859799205701,
+        "laplace_nll": -6.170374107485646,
         "hessian_log_determinant": 19.846602582668147,
         "iterations": 47,
         "converged": true,
-        "gradient_norm": 7.871371527110051e-6,
+        "gradient_norm": 7.871371537675415e-6,
         "predictions": [
           {
             "subject": "simple-01",
             "time": 0.25,
             "source_row": 1,
-            "prediction": 0.9227907445868224,
+            "prediction": 0.9227907445868229,
             "record_state": "observed",
             "observation": 0.87918612,
             "lloq": null,
@@ -2104,7 +3403,7 @@
             "subject": "simple-01",
             "time": 0.5,
             "source_row": 2,
-            "prediction": 1.6034936623088962,
+            "prediction": 1.6034936623088967,
             "record_state": "observed",
             "observation": 1.65906643,
             "lloq": null,
@@ -2114,7 +3413,7 @@
             "subject": "simple-01",
             "time": 1.0,
             "source_row": 3,
-            "prediction": 2.4441076454838395,
+            "prediction": 2.4441076454838404,
             "record_state": "observed",
             "observation": 2.47995942,
             "lloq": null,
@@ -2124,7 +3423,7 @@
             "subject": "simple-01",
             "time": 2.0,
             "source_row": 4,
-            "prediction": 2.9463100525884567,
+            "prediction": 2.9463100525884576,
             "record_state": "observed",
             "observation": 3.00818168,
             "lloq": null,
@@ -2134,7 +3433,7 @@
             "subject": "simple-01",
             "time": 4.0,
             "source_row": 5,
-            "prediction": 2.4407159346502563,
+            "prediction": 2.4407159346502567,
             "record_state": "observed",
             "observation": 2.28188875,
             "lloq": null,
@@ -2144,7 +3443,7 @@
             "subject": "simple-01",
             "time": 8.0,
             "source_row": 6,
-            "prediction": 1.1985685064861864,
+            "prediction": 1.1985685064861862,
             "record_state": "observed",
             "observation": 1.18775728,
             "lloq": null,
@@ -2154,7 +3453,7 @@
             "subject": "simple-01",
             "time": 12.0,
             "source_row": 7,
-            "prediction": 0.5653415350487688,
+            "prediction": 0.5653415350487686,
             "record_state": "observed",
             "observation": 0.5874012,
             "lloq": null,
@@ -2164,7 +3463,7 @@
             "subject": "simple-01",
             "time": 24.0,
             "source_row": 8,
-            "prediction": 0.05901828050805431,
+            "prediction": 0.05901828050805424,
             "record_state": "observed",
             "observation": 0.06690114,
             "lloq": null,
@@ -2175,16 +3474,16 @@
       {
         "subject": "simple-02",
         "eta": [
-          -0.08714865321613162,
-          0.13082784038516096,
-          -0.44379812674974695
+          -0.08714865321613183,
+          0.13082784038516176,
+          -0.44379812674974917
         ],
-        "conditional_nll": -13.201985733034958,
-        "laplace_nll": -6.058256331908176,
-        "hessian_log_determinant": 19.8010900014816,
+        "conditional_nll": -13.201985733034945,
+        "laplace_nll": -6.058256331908165,
+        "hessian_log_determinant": 19.801090001481597,
         "iterations": 54,
         "converged": true,
-        "gradient_norm": 9.049620692445836e-6,
+        "gradient_norm": 9.04962068360076e-6,
         "predictions": [
           {
             "subject": "simple-02",
@@ -2271,22 +3570,22 @@
       {
         "subject": "simple-03",
         "eta": [
-          -0.07815679470191707,
-          -0.14446082514661113,
-          0.46366842304752226
+          -0.07815679470191728,
+          -0.14446082514661024,
+          0.46366842304752015
         ],
-        "conditional_nll": -7.3110356439383715,
-        "laplace_nll": 0.10090086971679257,
-        "hessian_log_determinant": 20.337504226538364,
+        "conditional_nll": -7.311035643938377,
+        "laplace_nll": 0.1009008697167908,
+        "hessian_log_determinant": 20.33750422653837,
         "iterations": 49,
         "converged": true,
-        "gradient_norm": 7.65900003347495e-6,
+        "gradient_norm": 7.659000076693305e-6,
         "predictions": [
           {
             "subject": "simple-03",
             "time": 0.25,
             "source_row": 19,
-            "prediction": 2.094042586119124,
+            "prediction": 2.0940425861191234,
             "record_state": "observed",
             "observation": 2.14022115,
             "lloq": null,
@@ -2296,7 +3595,7 @@
             "subject": "simple-03",
             "time": 0.5,
             "source_row": 20,
-            "prediction": 3.3565257280762855,
+            "prediction": 3.356525728076285,
             "record_state": "observed",
             "observation": 3.23227207,
             "lloq": null,
@@ -2306,7 +3605,7 @@
             "subject": "simple-03",
             "time": 1.0,
             "source_row": 21,
-            "prediction": 4.4439426035974305,
+            "prediction": 4.44394260359743,
             "record_state": "observed",
             "observation": 4.68336429,
             "lloq": null,
@@ -2326,7 +3625,7 @@
             "subject": "simple-03",
             "time": 4.0,
             "source_row": 23,
-            "prediction": 2.8450857363582567,
+            "prediction": 2.845085736358257,
             "record_state": "observed",
             "observation": 2.63301861,
             "lloq": null,
@@ -2346,7 +3645,7 @@
             "subject": "simple-03",
             "time": 12.0,
             "source_row": 25,
-            "prediction": 0.41755676643974854,
+            "prediction": 0.4175567664397486,
             "record_state": "observed",
             "observation": 0.39359047,
             "lloq": null,
@@ -2356,7 +3655,7 @@
             "subject": "simple-03",
             "time": 24.0,
             "source_row": 26,
-            "prediction": 0.023354394200964673,
+            "prediction": 0.023354394200964676,
             "record_state": "observed",
             "observation": 0.07709224,
             "lloq": null,
@@ -2367,22 +3666,22 @@
       {
         "subject": "simple-04",
         "eta": [
-          -0.02622800972938845,
-          -0.05684154827693831,
-          0.2812302389970595
+          -0.02622800972938849,
+          -0.05684154827693741,
+          0.2812302389970578
         ],
-        "conditional_nll": -10.944650149997956,
-        "laplace_nll": -3.5722360067230556,
+        "conditional_nll": -10.944650149997967,
+        "laplace_nll": -3.5722360067230663,
         "hessian_log_determinant": 20.258459485777838,
         "iterations": 49,
         "converged": true,
-        "gradient_norm": 8.323952605267253e-6,
+        "gradient_norm": 8.323952562462626e-6,
         "predictions": [
           {
             "subject": "simple-04",
             "time": 0.25,
             "source_row": 28,
-            "prediction": 1.653353597197853,
+            "prediction": 1.6533535971978535,
             "record_state": "observed",
             "observation": 1.56282879,
             "lloq": null,
@@ -2392,7 +3691,7 @@
             "subject": "simple-04",
             "time": 0.5,
             "source_row": 29,
-            "prediction": 2.731513699632696,
+            "prediction": 2.7315136996326963,
             "record_state": "observed",
             "observation": 2.94574949,
             "lloq": null,
@@ -2422,7 +3721,7 @@
             "subject": "simple-04",
             "time": 4.0,
             "source_row": 32,
-            "prediction": 2.751547241397259,
+            "prediction": 2.751547241397258,
             "record_state": "observed",
             "observation": 2.57565596,
             "lloq": null,
@@ -2432,7 +3731,7 @@
             "subject": "simple-04",
             "time": 8.0,
             "source_row": 33,
-            "prediction": 1.0994126942759226,
+            "prediction": 1.099412694275922,
             "record_state": "observed",
             "observation": 1.13464019,
             "lloq": null,
@@ -2442,7 +3741,7 @@
             "subject": "simple-04",
             "time": 12.0,
             "source_row": 34,
-            "prediction": 0.4349030894066832,
+            "prediction": 0.4349030894066828,
             "record_state": "observed",
             "observation": 0.43081273,
             "lloq": null,
@@ -2452,7 +3751,7 @@
             "subject": "simple-04",
             "time": 24.0,
             "source_row": 35,
-            "prediction": 0.02691253880693031,
+            "prediction": 0.02691253880693028,
             "record_state": "observed",
             "observation": 0.04446988,
             "lloq": null,
@@ -2463,22 +3762,22 @@
       {
         "subject": "simple-05",
         "eta": [
-          0.06989663300406618,
-          -0.05958925328180843,
-          -0.15818019422759144
+          0.06989663300406625,
+          -0.05958925328180751,
+          -0.1581801942275935
         ],
-        "conditional_nll": -11.25112450694198,
-        "laplace_nll": -3.9693857670066754,
-        "hessian_log_determinant": 20.077108679098647,
+        "conditional_nll": -11.251124506941986,
+        "laplace_nll": -3.9693857670066772,
+        "hessian_log_determinant": 20.077108679098654,
         "iterations": 58,
         "converged": true,
-        "gradient_norm": 8.46807605253446e-6,
+        "gradient_norm": 8.468076109500686e-6,
         "predictions": [
           {
             "subject": "simple-05",
             "time": 0.25,
             "source_row": 37,
-            "prediction": 1.129794341102148,
+            "prediction": 1.1297943411021476,
             "record_state": "observed",
             "observation": 1.05318477,
             "lloq": null,
@@ -2488,7 +3787,7 @@
             "subject": "simple-05",
             "time": 0.5,
             "source_row": 38,
-            "prediction": 1.964505462550744,
+            "prediction": 1.9645054625507434,
             "record_state": "observed",
             "observation": 1.87695321,
             "lloq": null,
@@ -2498,7 +3797,7 @@
             "subject": "simple-05",
             "time": 1.0,
             "source_row": 39,
-            "prediction": 2.9883165258419746,
+            "prediction": 2.9883165258419737,
             "record_state": "observed",
             "observation": 3.27411761,
             "lloq": null,
@@ -2508,7 +3807,7 @@
             "subject": "simple-05",
             "time": 2.0,
             "source_row": 40,
-            "prediction": 3.54239326707085,
+            "prediction": 3.5423932670708487,
             "record_state": "observed",
             "observation": 3.59953181,
             "lloq": null,
@@ -2518,7 +3817,7 @@
             "subject": "simple-05",
             "time": 4.0,
             "source_row": 41,
-            "prediction": 2.722167838602282,
+            "prediction": 2.7221678386022807,
             "record_state": "observed",
             "observation": 2.76053526,
             "lloq": null,
@@ -2528,7 +3827,7 @@
             "subject": "simple-05",
             "time": 8.0,
             "source_row": 42,
-            "prediction": 1.0556436620171974,
+            "prediction": 1.055643662017197,
             "record_state": "observed",
             "observation": 1.02500039,
             "lloq": null,
@@ -2538,7 +3837,7 @@
             "subject": "simple-05",
             "time": 12.0,
             "source_row": 43,
-            "prediction": 0.38140448269466015,
+            "prediction": 0.38140448269466,
             "record_state": "observed",
             "observation": 0.37419501,
             "lloq": null,
@@ -2548,7 +3847,7 @@
             "subject": "simple-05",
             "time": 24.0,
             "source_row": 44,
-            "prediction": 0.017683955055448383,
+            "prediction": 0.017683955055448376,
             "record_state": "observed",
             "observation": 0.04800579,
             "lloq": null,
@@ -2559,16 +3858,16 @@
       {
         "subject": "simple-06",
         "eta": [
-          0.012673527734953392,
-          0.03195977389637779,
-          0.16373283833487196
+          0.01267352773495345,
+          0.03195977389637861,
+          0.16373283833486973
         ],
-        "conditional_nll": -12.973722754659988,
-        "laplace_nll": -5.645686683449187,
-        "hessian_log_determinant": 20.16970334164964,
+        "conditional_nll": -12.973722754659992,
+        "laplace_nll": -5.645686683449188,
+        "hessian_log_determinant": 20.169703341649644,
         "iterations": 47,
         "converged": true,
-        "gradient_norm": 7.70687831809602e-6,
+        "gradient_norm": 7.706878308363951e-6,
         "predictions": [
           {
             "subject": "simple-06",
@@ -2614,7 +3913,7 @@
             "subject": "simple-06",
             "time": 4.0,
             "source_row": 50,
-            "prediction": 2.65086981341715,
+            "prediction": 2.650869813417149,
             "record_state": "observed",
             "observation": 2.60354417,
             "lloq": null,
@@ -2624,7 +3923,7 @@
             "subject": "simple-06",
             "time": 8.0,
             "source_row": 51,
-            "prediction": 1.1166018340571282,
+            "prediction": 1.1166018340571275,
             "record_state": "observed",
             "observation": 1.07956842,
             "lloq": null,
@@ -2634,7 +3933,7 @@
             "subject": "simple-06",
             "time": 12.0,
             "source_row": 52,
-            "prediction": 0.46219968439198217,
+            "prediction": 0.4621996843919818,
             "record_state": "observed",
             "observation": 0.48834844,
             "lloq": null,
@@ -2644,7 +3943,7 @@
             "subject": "simple-06",
             "time": 24.0,
             "source_row": 53,
-            "prediction": 0.03275027051470364,
+            "prediction": 0.0327502705147036,
             "record_state": "observed",
             "observation": 0.0287132,
             "lloq": null,
@@ -2655,22 +3954,22 @@
       {
         "subject": "simple-07",
         "eta": [
-          0.18874445095349596,
-          0.01737411253735769,
-          -0.007083597381648441
+          0.18874445095349576,
+          0.017374112537358554,
+          -0.007083597381650415
         ],
-        "conditional_nll": -12.130262570714079,
-        "laplace_nll": -4.88642116981768,
-        "hessian_log_determinant": 20.001314001020834,
+        "conditional_nll": -12.130262570714095,
+        "laplace_nll": -4.8864211698176945,
+        "hessian_log_determinant": 20.001314001020837,
         "iterations": 59,
         "converged": true,
-        "gradient_norm": 7.96102062747248e-6,
+        "gradient_norm": 7.961020609348675e-6,
         "predictions": [
           {
             "subject": "simple-07",
             "time": 0.25,
             "source_row": 55,
-            "prediction": 1.1938363007225794,
+            "prediction": 1.1938363007225792,
             "record_state": "observed",
             "observation": 1.22040625,
             "lloq": null,
@@ -2680,7 +3979,7 @@
             "subject": "simple-07",
             "time": 0.5,
             "source_row": 56,
-            "prediction": 2.0387822787352694,
+            "prediction": 2.038782278735269,
             "record_state": "observed",
             "observation": 1.91332432,
             "lloq": null,
@@ -2690,7 +3989,7 @@
             "subject": "simple-07",
             "time": 1.0,
             "source_row": 57,
-            "prediction": 3.000116399015655,
+            "prediction": 3.000116399015654,
             "record_state": "observed",
             "observation": 3.12437419,
             "lloq": null,
@@ -2700,7 +3999,7 @@
             "subject": "simple-07",
             "time": 2.0,
             "source_row": 58,
-            "prediction": 3.3646279802742263,
+            "prediction": 3.364627980274226,
             "record_state": "observed",
             "observation": 3.36270565,
             "lloq": null,
@@ -2710,7 +4009,7 @@
             "subject": "simple-07",
             "time": 4.0,
             "source_row": 59,
-            "prediction": 2.3986927289271787,
+            "prediction": 2.398692728927178,
             "record_state": "observed",
             "observation": 2.32413754,
             "lloq": null,
@@ -2720,7 +4019,7 @@
             "subject": "simple-07",
             "time": 8.0,
             "source_row": 60,
-            "prediction": 0.8630951608115591,
+            "prediction": 0.863095160811559,
             "record_state": "observed",
             "observation": 0.90566782,
             "lloq": null,
@@ -2730,7 +4029,7 @@
             "subject": "simple-07",
             "time": 12.0,
             "source_row": 61,
-            "prediction": 0.29734662537230344,
+            "prediction": 0.2973466253723034,
             "record_state": "observed",
             "observation": 0.26199291,
             "lloq": null,
@@ -2740,7 +4039,7 @@
             "subject": "simple-07",
             "time": 24.0,
             "source_row": 62,
-            "prediction": 0.012084249546304488,
+            "prediction": 0.012084249546304484,
             "record_state": "observed",
             "observation": 0.00126712,
             "lloq": null,
@@ -2751,22 +4050,22 @@
       {
         "subject": "simple-08",
         "eta": [
-          -0.20910962788081514,
-          -0.21316368689663007,
-          -0.15370751446857447
+          -0.20910962788081544,
+          -0.21316368689662932,
+          -0.15370751446857625
         ],
-        "conditional_nll": -10.16957283055267,
-        "laplace_nll": -2.7396167763447834,
-        "hessian_log_determinant": 20.37354330764381,
+        "conditional_nll": -10.16957283055266,
+        "laplace_nll": -2.739616776344771,
+        "hessian_log_determinant": 20.373543307643814,
         "iterations": 65,
         "converged": true,
-        "gradient_norm": 9.747327004734136e-6,
+        "gradient_norm": 9.747326993528795e-6,
         "predictions": [
           {
             "subject": "simple-08",
             "time": 0.25,
             "source_row": 64,
-            "prediction": 1.327732108763788,
+            "prediction": 1.3277321087637877,
             "record_state": "observed",
             "observation": 1.35368748,
             "lloq": null,
@@ -2786,7 +4085,7 @@
             "subject": "simple-08",
             "time": 1.0,
             "source_row": 66,
-            "prediction": 3.552636004325787,
+            "prediction": 3.552636004325786,
             "record_state": "observed",
             "observation": 3.62705744,
             "lloq": null,
@@ -2806,7 +4105,7 @@
             "subject": "simple-08",
             "time": 4.0,
             "source_row": 68,
-            "prediction": 3.4506937203678367,
+            "prediction": 3.4506937203678363,
             "record_state": "observed",
             "observation": 3.67461469,
             "lloq": null,
@@ -2816,7 +4115,7 @@
             "subject": "simple-08",
             "time": 8.0,
             "source_row": 69,
-            "prediction": 1.4956102602702124,
+            "prediction": 1.4956102602702122,
             "record_state": "observed",
             "observation": 1.54345081,
             "lloq": null,
@@ -2826,7 +4125,7 @@
             "subject": "simple-08",
             "time": 12.0,
             "source_row": 70,
-            "prediction": 0.6088615282605175,
+            "prediction": 0.6088615282605176,
             "record_state": "observed",
             "observation": 0.60149711,
             "lloq": null,

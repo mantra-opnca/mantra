@@ -40,6 +40,8 @@ fn fit_cli_writes_atomic_run_bundle_and_verify_succeeds() {
     assert!(bundle_dir.join("configuration.json").exists());
     assert!(bundle_dir.join("estimates.json").exists());
     assert!(bundle_dir.join("subject-results.json").exists());
+    assert!(bundle_dir.join("uncertainty-request.json").exists());
+    assert!(bundle_dir.join("parameter-uncertainty.json").exists());
 
     // 3. Verify manifest JSON schema validity
     let manifest: Value =
@@ -48,6 +50,14 @@ fn fit_cli_writes_atomic_run_bundle_and_verify_succeeds() {
     assert_eq!(manifest["command"], "fit");
     assert_eq!(manifest["model"]["path"], "model/package.json");
     assert_eq!(manifest["events"]["path"], "events.json");
+    let estimates: Value =
+        serde_json::from_slice(&fs::read(bundle_dir.join("estimates.json")).unwrap()).unwrap();
+    assert_eq!(
+        estimates["uncertainty"]["schema_version"],
+        "mantra.parameter-uncertainty-report/v1alpha1"
+    );
+    assert_eq!(estimates["uncertainty"]["counts"]["requested"], 0);
+    assert!(estimates["uncertainty"]["qualification"]["d_ofv"].is_null());
 
     let schema_bytes = fs::read(root().join("schemas/run-bundle-manifest.schema.json")).unwrap();
     let schema: Value = serde_json::from_slice(&schema_bytes).unwrap();

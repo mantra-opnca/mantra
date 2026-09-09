@@ -10,7 +10,10 @@
     "natural_jacobian_log_abs_error": 3.9393199813275714e-10,
     "sir_normalized_weight_max_abs_error": 1.0408340855860843e-17,
     "box_cox_proposal_max_abs_error": 3.979039320256561e-13,
-    "adapted_covariance_max_abs_error": 2.8421709430404007e-13
+    "adapted_covariance_max_abs_error": 2.8421709430404007e-13,
+    "supported_report_whitening_max_abs_error": 4.263256414560601e-14,
+    "supported_report_analytic_covariance_max_abs_error": 2.7755575615628914e-17,
+    "supported_report_draw_covariance_max_abs_error": 2.7755575615628914e-17
   },
   "comparative_findings": [
     {
@@ -65,7 +68,7 @@
           "mean_d_ofv": 8.349562405709705,
           "chi_square_mean": 8,
           "ks_vs_chi_square": 0.07324282637908064,
-          "maximum_chi_square_cdf_excess_over_empirical": 0.06543032637908064,
+          "maximum_chi_square_cdf_excess_over_empirical": 0.07324282637908064,
           "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.15625,
           "percent_of_quantile_ordinates_at_or_below_chi_square": 15.625,
           "one_sided_99pct_dkw_allowance": 0.1341228766430842,
@@ -101,7 +104,7 @@
           "mean_d_ofv": 8.307566637848023,
           "chi_square_mean": 8,
           "ks_vs_chi_square": 0.06255100681912412,
-          "maximum_chi_square_cdf_excess_over_empirical": 0.05473850681912412,
+          "maximum_chi_square_cdf_excess_over_empirical": 0.06255100681912412,
           "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.15625,
           "percent_of_quantile_ordinates_at_or_below_chi_square": 15.625,
           "one_sided_99pct_dkw_allowance": 0.1341228766430842,
@@ -137,7 +140,7 @@
           "mean_d_ofv": 6.412812586547126,
           "chi_square_mean": 8,
           "ks_vs_chi_square": 0.19695500077817768,
-          "maximum_chi_square_cdf_excess_over_empirical": 0.0,
+          "maximum_chi_square_cdf_excess_over_empirical": 0.000770258411720442,
           "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
           "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
           "one_sided_99pct_dkw_allowance": 0.1341228766430842,
@@ -173,7 +176,7 @@
           "mean_d_ofv": 6.4201071578404765,
           "chi_square_mean": 8,
           "ks_vs_chi_square": 0.19228670887394278,
-          "maximum_chi_square_cdf_excess_over_empirical": 0.0,
+          "maximum_chi_square_cdf_excess_over_empirical": 0.0008665660667962841,
           "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
           "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
           "one_sided_99pct_dkw_allowance": 0.1341228766430842,
@@ -225,7 +228,7 @@
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.01429050472244675,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.019290504722446755,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.87,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 87.0,
                 "one_sided_99pct_dkw_allowance": 0.10729830131446737,
@@ -249,7 +252,7 @@
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.0,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.0016028250029336277,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
                 "one_sided_99pct_dkw_allowance": 0.07587135646925731,
@@ -265,7 +268,7 @@
             "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
           },
           "final_sir_resample_d_ofv_cdf_adequacy": {
-            "maximum_chi_square_cdf_excess_over_empirical": 0.0,
+            "maximum_chi_square_cdf_excess_over_empirical": 0.0016028250029336277,
             "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
             "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
             "one_sided_99pct_dkw_allowance": 0.07587135646925731,
@@ -293,7 +296,7 @@
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.03007161200188524,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.035071612001885216,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.58,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 57.99999999999999,
                 "one_sided_99pct_dkw_allowance": 0.10729830131446737,
@@ -317,7 +320,7 @@
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.0004683048436171511,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.002968304843617209,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.9975,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 99.75,
                 "one_sided_99pct_dkw_allowance": 0.07587135646925731,
@@ -333,7 +336,7 @@
             "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
           },
           "final_sir_resample_d_ofv_cdf_adequacy": {
-            "maximum_chi_square_cdf_excess_over_empirical": 0.0004683048436171511,
+            "maximum_chi_square_cdf_excess_over_empirical": 0.002968304843617209,
             "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.9975,
             "percent_of_quantile_ordinates_at_or_below_chi_square": 99.75,
             "one_sided_99pct_dkw_allowance": 0.07587135646925731,
@@ -361,7 +364,7 @@
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": false
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.0,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.001138501987313576,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
                 "one_sided_99pct_dkw_allowance": 0.10729830131446737,
@@ -385,7 +388,7 @@
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": false
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.0,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.0009590638605052604,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
                 "one_sided_99pct_dkw_allowance": 0.07587135646925731,
@@ -401,7 +404,7 @@
             "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": false
           },
           "final_sir_resample_d_ofv_cdf_adequacy": {
-            "maximum_chi_square_cdf_excess_over_empirical": 0.0,
+            "maximum_chi_square_cdf_excess_over_empirical": 0.0009590638605052604,
             "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
             "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
             "one_sided_99pct_dkw_allowance": 0.07587135646925731,
@@ -441,7 +444,7 @@
           "mean_d_ofv": 8.089909659260622,
           "chi_square_mean": 8,
           "ks_vs_chi_square": 0.04416022736993441,
-          "maximum_chi_square_cdf_excess_over_empirical": 0.031143724919529714,
+          "maximum_chi_square_cdf_excess_over_empirical": 0.038956224919529714,
           "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.4609375,
           "percent_of_quantile_ordinates_at_or_below_chi_square": 46.09375,
           "one_sided_99pct_dkw_allowance": 0.1341228766430842,
@@ -477,7 +480,7 @@
           "mean_d_ofv": 8.123170864533295,
           "chi_square_mean": 8,
           "ks_vs_chi_square": 0.04206668853728068,
-          "maximum_chi_square_cdf_excess_over_empirical": 0.027246534333724037,
+          "maximum_chi_square_cdf_excess_over_empirical": 0.03505903433372404,
           "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.3515625,
           "percent_of_quantile_ordinates_at_or_below_chi_square": 35.15625,
           "one_sided_99pct_dkw_allowance": 0.1341228766430842,
@@ -513,7 +516,7 @@
           "mean_d_ofv": 6.114186083906123,
           "chi_square_mean": 8,
           "ks_vs_chi_square": 0.22433786883193468,
-          "maximum_chi_square_cdf_excess_over_empirical": 0.0,
+          "maximum_chi_square_cdf_excess_over_empirical": 0.00030205182787891073,
           "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
           "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
           "one_sided_99pct_dkw_allowance": 0.1341228766430842,
@@ -549,7 +552,7 @@
           "mean_d_ofv": 6.150700724075036,
           "chi_square_mean": 8,
           "ks_vs_chi_square": 0.2300158752530977,
-          "maximum_chi_square_cdf_excess_over_empirical": 0.0,
+          "maximum_chi_square_cdf_excess_over_empirical": 0.0003022068976445227,
           "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
           "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
           "one_sided_99pct_dkw_allowance": 0.1341228766430842,
@@ -601,7 +604,7 @@
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.0,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.0026281942292675584,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
                 "one_sided_99pct_dkw_allowance": 0.10729830131446737,
@@ -625,7 +628,7 @@
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": false
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.00978085984172834,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.012280859841728341,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.955,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 95.5,
                 "one_sided_99pct_dkw_allowance": 0.07587135646925731,
@@ -641,7 +644,7 @@
             "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": false
           },
           "final_sir_resample_d_ofv_cdf_adequacy": {
-            "maximum_chi_square_cdf_excess_over_empirical": 0.00978085984172834,
+            "maximum_chi_square_cdf_excess_over_empirical": 0.012280859841728341,
             "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.955,
             "percent_of_quantile_ordinates_at_or_below_chi_square": 95.5,
             "one_sided_99pct_dkw_allowance": 0.07587135646925731,
@@ -669,7 +672,7 @@
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.014411092558790577,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.019411092558790578,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 0.96,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 96.0,
                 "one_sided_99pct_dkw_allowance": 0.10729830131446737,
@@ -693,7 +696,7 @@
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.0,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.0018461870908310874,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
                 "one_sided_99pct_dkw_allowance": 0.07587135646925731,
@@ -709,7 +712,7 @@
             "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": true
           },
           "final_sir_resample_d_ofv_cdf_adequacy": {
-            "maximum_chi_square_cdf_excess_over_empirical": 0.0,
+            "maximum_chi_square_cdf_excess_over_empirical": 0.0018461870908310874,
             "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
             "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
             "one_sided_99pct_dkw_allowance": 0.07587135646925731,
@@ -737,7 +740,7 @@
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": false
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.0,
+                "maximum_chi_square_cdf_excess_over_empirical": 0.003372069988266113,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
                 "one_sided_99pct_dkw_allowance": 0.10729830131446737,
@@ -761,7 +764,7 @@
                 "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": false
               },
               "sir_resample_d_ofv_cdf_adequacy": {
-                "maximum_chi_square_cdf_excess_over_empirical": 0.0,
+                "maximum_chi_square_cdf_excess_over_empirical": 9.783208375572174e-05,
                 "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
                 "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
                 "one_sided_99pct_dkw_allowance": 0.07587135646925731,
@@ -777,7 +780,7 @@
             "proposal_cdf_not_above_chi_square_with_99pct_sampling_allowance": false
           },
           "final_sir_resample_d_ofv_cdf_adequacy": {
-            "maximum_chi_square_cdf_excess_over_empirical": 0.0,
+            "maximum_chi_square_cdf_excess_over_empirical": 9.783208375572174e-05,
             "fraction_of_quantile_ordinates_at_or_below_chi_square": 1.0,
             "percent_of_quantile_ordinates_at_or_below_chi_square": 100.0,
             "one_sided_99pct_dkw_allowance": 0.07587135646925731,

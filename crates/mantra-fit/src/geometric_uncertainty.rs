@@ -18,14 +18,14 @@ use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ExperimentalMetricKind {
     ExpectedBlockProduct,
     ObservedLaplaceHessian,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum NaturalParameterKind {
     FixedReal,
@@ -36,7 +36,8 @@ pub enum NaturalParameterKind {
     OmegaCovariance,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct NaturalParameterDescriptor {
     pub parameter: String,
     pub coordinate_parameter: String,
@@ -47,7 +48,8 @@ pub struct NaturalParameterDescriptor {
     pub percent_rse_meaningful: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ParameterPoint {
     pub coordinates: Vec<f64>,
     pub natural_values: Vec<f64>,
@@ -55,7 +57,7 @@ pub struct ParameterPoint {
     pub log_abs_natural_jacobian_determinant: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct EmpiricalParameterSummary {
     pub parameter: String,
     pub kind: NaturalParameterKind,
@@ -136,7 +138,8 @@ impl BoxCoxTransform {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ExperimentalMetricProvenance {
     pub kind: ExperimentalMetricKind,
     pub objective: String,

@@ -1,9 +1,12 @@
 # Differential-geometric parameter uncertainty
 
-This directory answers issue #39's primary question: can geometry-first, chart-aware parameter
-draws provide useful uncertainty metrics and a **single-pass dOFV distribution** comparable with a
-block-covariance-initialized sampling-importance-resampling (SIR) result? Using those draws as the
-first proposal of iterative SIR is a secondary experiment.
+This directory contains issue #107's supported geometry-first parameter-uncertainty evidence and
+the preceding issue #39 audit. The supported default is the fast covariance path: invert the
+declared metric in its coordinate chart, push it to natural scale with the fitted-point Jacobian,
+and report covariance, correlation, SE, and meaningful RSE without draws. Extractable chart-aware
+draws are optional (1,000 by CLI default when enabled), and the more expensive per-draw
+`LaplaceContinuous` dOFV assessment is a separate opt-in. The conventional
+sampling-importance-resampling (SIR) implementation remains a comparator and #108 handoff.
 
 ![Single-pass geometric uncertainty and secondary SIR diagnostics](assets/geometric-uncertainty-diagnostics.svg)
 
@@ -28,7 +31,9 @@ That is a positive result: the realized-data `LaplaceContinuous` geometry is alr
 a single-pass uncertainty source and provides adequate SIR initialization across both chart
 parameterizations. The expected block-product metric's mixed-chart behavior identifies a specific
 metric approximation that produces conservative draws; it does not negate the full-observed result.
-Nothing here is yet a supported public API, posterior distribution, or confidence-distribution claim.
+The versioned request/report API is supported. Both the inverse-metric/delta covariance and the
+optional draws remain local frequentist approximations, not posterior distributions, exact
+confidence regions, or chart-invariance claims.
 
 ## Qualified validation population
 
@@ -156,10 +161,10 @@ Two diagnostics are tracked per iteration and defined here for reference:
   metric: in this $D=8$ correlated IIV fixture, ESS/N is in the realistic 10%–40% range.
 
 The conventional block-covariance SIR resample satisfies the dOFV-quantile rule on both iterations
-for both charts. At iteration 2 the maximum chi-square-CDF excess over the empirical CDF is 0.0000
-and 0.0098, respectively, against a 0.076 allowance. The full-observed arm also satisfies the rule
-on both charts (excess 0.0005 and 0.0000). The expected-product arm satisfies it on both charts
-after Box-Cox adaptation (excess 0.0000 both iterations), but its $\hat{k}$ is consistently lower
+for both charts. At iteration 2 the maximum chi-square-CDF excess over the empirical CDF is 0.0016
+and 0.0123, respectively, against a 0.076 allowance. The full-observed arm also satisfies the rule
+on both charts (excess 0.0030 and 0.0018). The expected-product arm satisfies it on both charts
+after Box-Cox adaptation (excess 0.0010 and 0.0001), but its $\hat{k}$ is consistently lower
 (5.58–5.64), indicating a more concentrated resample.
 
 | chart | SIR initializer | iter 2 $\hat{k}$ | $\hat{k}/D$ | dOFV p97.5 / $\chi^2_{8,\,0.975}$ | adequate |
@@ -209,7 +214,9 @@ independently reconstructs metric positive-definiteness, Christoffel symbols, wh
 connection-corrected draws, coordinate-to-natural maps and Jacobians, proposal densities,
 importance weights, resampling, parameter summaries, dOFV distances, and both directions of the
 dOFV diagnostic: proposal-width coverage and SIR-resample adequacy. It also verifies fit
-equivalence, recovery, shrinkage, boundaries, and failure denominators.
+equivalence, recovery, shrinkage, boundaries, and failure denominators. The same oracle separately
+checks the supported full-observed affine report's whitening, covariance and quantile summaries,
+and production chi-square/DKW qualification against NumPy/SciPy.
 
 ```sh
 python3 validation/geometric_uncertainty/generate_fixture.py .

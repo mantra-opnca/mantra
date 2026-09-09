@@ -8,14 +8,23 @@ pub mod geometric_uncertainty;
 mod rbfgs;
 mod rtr;
 mod simulate_uncertainty;
+pub mod uncertainty;
 
 pub use bfgs::{fit_bfgs, fit_lbfgs};
 pub use rbfgs::fit_rbfgs;
 pub use rtr::fit_rtr;
 pub use simulate_uncertainty::{
-    simulate_population_with_parameter_uncertainty, ParameterUncertaintyProvenance,
-    ParameterUncertaintySimulationConfig, ParameterUncertaintySimulationReport,
-    ReplicateParameterDraw, PARAMETER_UNCERTAINTY_SIMULATION_REPORT_SCHEMA,
+    simulate_population_with_uncertainty_report, ConsumedUncertaintyDraw,
+    UncertaintySimulationConfig, UncertaintySimulationReport, UncertaintySimulationSource,
+    PARAMETER_UNCERTAINTY_SIMULATION_REPORT_SCHEMA,
+};
+pub use uncertainty::{
+    estimate_parameter_uncertainty, DofvQualification, DofvQualificationPolicy, DrawConstruction,
+    DrawCounts, DrawQualification, FitQualification, MatrixSummary, MetricOperator,
+    MetricRegularizationPolicy, ParameterChart, ParameterSummary, ParameterUncertaintyReport,
+    ParameterUncertaintyRequest, QuantileValue, ScaleSummary, UncertaintyDraw,
+    UncertaintyDrawRequest, UncertaintyProvenance, UncertaintyProvider, UncertaintyQualification,
+    PARAMETER_UNCERTAINTY_REPORT_SCHEMA, PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
 };
 
 use mantra_data::SegmentedPopulation;
@@ -139,8 +148,10 @@ pub struct FitResult {
     pub objective: f64,
     pub converged: bool,
     pub iterations: Vec<FitIteration>,
-    pub uncertainty: Vec<ParameterUncertainty>,
-    pub uncertainty_status: String,
+    /// Populated by an uncertainty orchestration layer. The CLI `fit` command adds the default
+    /// geometric covariance/SE/RSE report; optional draws and dOFV assessment remain explicit.
+    #[serde(default)]
+    pub uncertainty: Option<uncertainty::ParameterUncertaintyReport>,
     pub boundary_diagnostics: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diagnostics: Option<PopulationDiagnostics>,
@@ -148,19 +159,19 @@ pub struct FitResult {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ParameterUncertainty {
+struct LegacyParameterUncertainty {
     pub parameter: String,
     pub estimate: f64,
     pub standard_error: f64,
     pub relative_standard_error_percent: Option<f64>,
-    pub provenance: UncertaintyProvenance,
+    pub provenance: LegacyUncertaintyProvenance,
 }
 
 /// Declares the statistical target, coordinate system, random-effect handling, and numerical
 /// approximation behind a reported standard error. These fields are deliberately structured:
 /// an uncertainty value without this context is not a scientifically portable quantity.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct UncertaintyProvenance {
+struct LegacyUncertaintyProvenance {
     pub information_kind: String,
     pub objective: String,
     pub source_chart: String,
@@ -170,13 +181,14 @@ pub struct UncertaintyProvenance {
     pub transformation: String,
 }
 
+#[allow(dead_code)]
 fn observed_uncertainty_provenance(
     source_chart: &str,
     approximation: &str,
     report_scale: &str,
     transformation: &str,
-) -> UncertaintyProvenance {
-    UncertaintyProvenance {
+) -> LegacyUncertaintyProvenance {
+    LegacyUncertaintyProvenance {
         information_kind: "population observed Hessian".into(),
         objective: "LaplaceContinuous".into(),
         source_chart: source_chart.into(),
@@ -213,11 +225,13 @@ pub(crate) struct JointCoordinates {
 /// through `population_observed_hessian_decomposition` instead, since `fixed_effect_uncertainty`
 /// never needed the diagonal-only restriction the other two blocks use).
 #[derive(Debug, Clone, Copy)]
+#[allow(dead_code)]
 pub(crate) enum Block {
     Omega,
     Residual,
 }
 
+#[allow(dead_code)]
 impl JointCoordinates {
     fn block(&self, block: Block) -> &[f64] {
         match block {
@@ -399,6 +413,7 @@ pub(crate) fn full_gradient(
 /// inverted, as their observed-information standard errors, so the optimizer and the reported
 /// uncertainty never diverge. Only the diagonal is *used*; the full exact off-diagonal curvature is
 /// available from the same closure call should a future block-dense metric want it.
+#[allow(dead_code)]
 pub(crate) fn block_diagonal_curvature(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -460,12 +475,13 @@ fn diagonal_direction(gradient: &[f64], curvature: &[f64], ridge: f64) -> Vec<f6
         .collect()
 }
 
+#[allow(dead_code)]
 fn fixed_effect_uncertainty(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     step: f64,
-) -> Result<Vec<ParameterUncertainty>> {
+) -> Result<Vec<LegacyParameterUncertainty>> {
     // The observed Hessian is the typed `PopulationObservedHessian` information operator;
     // fitting and information analysis share this one exact algorithm (issue #27) rather than
     // each keeping their own derivative implementation.
@@ -501,7 +517,7 @@ fn fixed_effect_uncertainty(
         } else {
             None
         };
-        result.push(ParameterUncertainty {
+        result.push(LegacyParameterUncertainty {
             parameter: named_estimates[i].0.clone(),
             estimate: estimates[i],
             standard_error,
@@ -519,6 +535,7 @@ fn fixed_effect_uncertainty(
 
 /// Labels the natural-scale lower triangle of Omega in row-major order, matching
 /// `SpdPoint::natural_lower_triangle_and_coordinate_jacobian`.
+#[allow(dead_code)]
 fn omega_natural_labels(eta_ids: &[SemanticId]) -> Vec<String> {
     let mut labels = Vec::new();
     for i in 0..eta_ids.len() {
@@ -541,11 +558,12 @@ fn omega_natural_labels(eta_ids: &[SemanticId]) -> Vec<String> {
 /// slice. The full Jacobian through `Omega = L L^T` is nevertheless applied, so every natural
 /// entry receives every applicable log-Cholesky-coordinate contribution. Cross-coordinate
 /// curvature remains an explicit approximation in the returned provenance.
+#[allow(dead_code)]
 fn omega_uncertainty(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
-) -> Result<Vec<ParameterUncertainty>> {
+) -> Result<Vec<LegacyParameterUncertainty>> {
     let coordinates = read_coordinates(model)?;
     let curvature =
         block_diagonal_curvature(model, population, policy, &coordinates, Block::Omega)?;
@@ -576,7 +594,7 @@ fn omega_uncertainty(
             )));
         }
         let standard_error = variance.sqrt();
-        result.push(ParameterUncertainty {
+        result.push(LegacyParameterUncertainty {
             parameter: label,
             estimate,
             standard_error,
@@ -596,11 +614,12 @@ fn omega_uncertainty(
     Ok(result)
 }
 
+#[allow(dead_code)]
 fn residual_uncertainty(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
-) -> Result<Vec<ParameterUncertainty>> {
+) -> Result<Vec<LegacyParameterUncertainty>> {
     let coordinates = read_coordinates(model)?;
     let curvature =
         block_diagonal_curvature(model, population, policy, &coordinates, Block::Residual)?;
@@ -616,7 +635,7 @@ fn residual_uncertainty(
         }
         let relative_se = variance.sqrt();
         let estimate = coordinates.residual[i].exp();
-        result.push(ParameterUncertainty {
+        result.push(LegacyParameterUncertainty {
             parameter: id.0,
             estimate,
             standard_error: estimate * relative_se,
@@ -630,33 +649,6 @@ fn residual_uncertainty(
         });
     }
     Ok(result)
-}
-
-fn observed_uncertainty(
-    model: &ExecutableModelPlan,
-    population: &SegmentedPopulation,
-    policy: &RuntimePolicy,
-    step: f64,
-) -> (Vec<ParameterUncertainty>, String) {
-    let mut uncertainty = Vec::new();
-    let mut statuses = Vec::new();
-    for (label, block) in [
-        (
-            "fixed_effects",
-            fixed_effect_uncertainty(model, population, policy, step),
-        ),
-        ("omega", omega_uncertainty(model, population, policy)),
-        ("residual", residual_uncertainty(model, population, policy)),
-    ] {
-        match block {
-            Ok(values) => {
-                uncertainty.extend(values);
-                statuses.push(format!("{label}: available"));
-            }
-            Err(error) => statuses.push(format!("{label}: unavailable ({error})")),
-        }
-    }
-    (uncertainty, statuses.join("; "))
 }
 
 /// Boundary diagnostics for the fitted product-manifold point. The log-Cholesky and
@@ -746,7 +738,7 @@ pub(crate) fn finalize_result(
     model: ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
-    config: &FitConfig,
+    _config: &FitConfig,
     converged: bool,
     iterations: Vec<FitIteration>,
     permanently_excluded: &std::collections::BTreeMap<
@@ -775,12 +767,6 @@ pub(crate) fn finalize_result(
         (active, eval)
     };
 
-    let (uncertainty, uncertainty_status) = observed_uncertainty(
-        &model,
-        &active_population,
-        policy,
-        config.finite_difference_step,
-    );
     let boundary_diagnostics = boundary_diagnostics(&model, &population_evaluation)
         .unwrap_or_else(|error| vec![format!("boundary diagnostics unavailable: {error}")]);
     let diag_config = DiagnosticsConfig::default();
@@ -801,8 +787,7 @@ pub(crate) fn finalize_result(
         model: model.model,
         converged,
         iterations,
-        uncertainty,
-        uncertainty_status,
+        uncertainty: None,
         boundary_diagnostics,
         diagnostics,
         population_evaluation,
@@ -1399,19 +1384,7 @@ mod tests {
             "SIGMA_ADD {fitted_sigma_add} did not move materially from its perturbed initial value 0.4"
         );
 
-        assert!(result
-            .uncertainty_status
-            .contains("fixed_effects: available"));
-        assert!(result.uncertainty_status.contains("omega: available"));
-        assert!(result.uncertainty_status.contains("residual: available"));
-        assert!(result
-            .uncertainty
-            .iter()
-            .any(|item| item.parameter == "omega_variance[ETA_CL]"));
-        assert!(result
-            .uncertainty
-            .iter()
-            .any(|item| item.parameter == "SIGMA_ADD"));
+        assert!(result.uncertainty.is_none());
     }
 
     #[test]
@@ -1863,13 +1836,7 @@ mod tests {
             "bounded parameter CL = {final_cl} breached bounds (0.5, 10.0)"
         );
 
-        let cl_uncertainty = result
-            .uncertainty
-            .iter()
-            .find(|u| u.parameter == "CL")
-            .unwrap();
-        assert!(cl_uncertainty.standard_error.is_finite());
-        assert!(cl_uncertainty.standard_error > 0.0);
+        assert!(result.uncertainty.is_none());
     }
 
     #[test]

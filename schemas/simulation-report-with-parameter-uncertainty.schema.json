@@ -1,64 +1,54 @@
 {
   "$defs": {
-    "NamedParameterValue": {
+    "ConsumedUncertaintyDraw": {
       "additionalProperties": false,
-      "description": "A named natural-scale parameter value, e.g. `{\"parameter\": \"CL\", \"value\": 9.4}`.",
       "properties": {
-        "parameter": {
-          "type": "string"
+        "coordinates": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
         },
-        "value": {
-          "format": "double",
-          "type": "number"
+        "natural_values": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "replicate": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source_draw": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
-        "parameter",
-        "value"
+        "replicate",
+        "source_draw",
+        "coordinates",
+        "natural_values"
       ],
       "type": "object"
     },
-    "ParameterUncertaintyProvenance": {
-      "additionalProperties": false,
-      "description": "Declares the information source, chart, random-effect treatment, approximation, and\nsampling-stream keying behind the per-replicate parameter draws, mirroring\n`UncertaintyProvenance`'s language: a covariance-derived quantity never travels without this\ncontext.",
-      "properties": {
-        "approximation": {
-          "type": "string"
-        },
-        "finite_difference_step": {
-          "format": "double",
-          "type": "number"
-        },
-        "information_source": {
-          "type": "string"
-        },
-        "not_yet_implemented": {
-          "type": "string"
-        },
-        "objective": {
-          "type": "string"
-        },
-        "random_effect_treatment": {
-          "type": "string"
-        },
-        "sampling_stream": {
-          "type": "string"
-        },
-        "source_chart": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "objective",
-        "information_source",
-        "source_chart",
-        "random_effect_treatment",
-        "approximation",
-        "sampling_stream",
-        "finite_difference_step",
-        "not_yet_implemented"
+    "DrawConstruction": {
+      "enum": [
+        "affine",
+        "connection_aware"
       ],
-      "type": "object"
+      "type": "string"
+    },
+    "MetricOperator": {
+      "enum": [
+        "full_observed_laplace_hessian",
+        "expected_block_product_information"
+      ],
+      "type": "string"
     },
     "PredictionRecordState": {
       "enum": [
@@ -68,46 +58,6 @@
         "excluded"
       ],
       "type": "string"
-    },
-    "ReplicateParameterDraw": {
-      "additionalProperties": false,
-      "description": "The natural-scale fixed-effect/Omega/residual values actually used to simulate one replicate\n— an explicit audit trail, since these are population-scoped facts distinct from any single\n`SimulatedRecord` and from the base model's own values.",
-      "properties": {
-        "fixed_effect_values": {
-          "items": {
-            "$ref": "#/$defs/NamedParameterValue"
-          },
-          "type": "array"
-        },
-        "omega": {
-          "items": {
-            "items": {
-              "format": "double",
-              "type": "number"
-            },
-            "type": "array"
-          },
-          "type": "array"
-        },
-        "replicate": {
-          "format": "uint",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "residual_values": {
-          "items": {
-            "$ref": "#/$defs/NamedParameterValue"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "replicate",
-        "fixed_effect_values",
-        "omega",
-        "residual_values"
-      ],
-      "type": "object"
     },
     "SimulatedRecord": {
       "additionalProperties": false,
@@ -303,38 +253,80 @@
         "records"
       ],
       "type": "object"
+    },
+    "UncertaintyProvider": {
+      "enum": [
+        "geometry"
+      ],
+      "type": "string"
+    },
+    "UncertaintySimulationSource": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted_unqualified": {
+          "type": "boolean"
+        },
+        "draw_construction": {
+          "$ref": "#/$defs/DrawConstruction"
+        },
+        "fitted_model_hash": {
+          "type": "string"
+        },
+        "metric_operator": {
+          "$ref": "#/$defs/MetricOperator"
+        },
+        "provider": {
+          "$ref": "#/$defs/UncertaintyProvider"
+        },
+        "qualified": {
+          "type": "boolean"
+        },
+        "report_schema_version": {
+          "type": "string"
+        },
+        "source_model_hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "report_schema_version",
+        "provider",
+        "metric_operator",
+        "draw_construction",
+        "qualified",
+        "accepted_unqualified",
+        "source_model_hash",
+        "fitted_model_hash"
+      ],
+      "type": "object"
     }
   },
-  "$id": "mantra.simulation-report-with-parameter-uncertainty/v1alpha1",
+  "$id": "mantra.simulation-report-with-parameter-uncertainty/v1alpha2",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
-    "base_model_hash": {
-      "type": "string"
-    },
-    "provenance": {
-      "$ref": "#/$defs/ParameterUncertaintyProvenance"
-    },
-    "replicate_draws": {
+    "consumed_draws": {
       "items": {
-        "$ref": "#/$defs/ReplicateParameterDraw"
+        "$ref": "#/$defs/ConsumedUncertaintyDraw"
       },
       "type": "array"
     },
     "schema_version": {
-      "const": "mantra.simulation-report-with-parameter-uncertainty/v1alpha1"
+      "const": "mantra.simulation-report-with-parameter-uncertainty/v1alpha2"
     },
     "simulation": {
       "$ref": "#/$defs/SimulationReport"
+    },
+    "source": {
+      "$ref": "#/$defs/UncertaintySimulationSource"
     }
   },
   "required": [
     "schema_version",
-    "base_model_hash",
-    "provenance",
-    "replicate_draws",
+    "source",
+    "consumed_draws",
     "simulation"
   ],
-  "title": "MANTRA simulation report with parameter uncertainty (observed-information covariance)",
+  "title": "MANTRA simulation report consuming explicit parameter uncertainty draws",
   "type": "object"
 }

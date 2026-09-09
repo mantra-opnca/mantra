@@ -44,6 +44,7 @@ flowchart LR
 | Observations | Additive, proportional, combined-normal, lognormal, left-censored, missing, excluded |
 | Objective | Explicit normalized conditional density and `LaplaceContinuous` marginal approximation |
 | Geometry | Log-positive charts, log-Cholesky SPD chart, expected-information natural direction |
+| Parameter uncertainty | Default geometric inverse-metric/delta covariance and SE/RSE; optional affine or connection-aware draws and optional dOFV qualification |
 | Diagnostics | Declared expected-information eigenspectrum, effective rank, additive contributions, weak-direction probes |
 | Interfaces | Rust API, `mantra` CLI, native `extendr` R package, and certified bounded PharmPy model-object adapter |
 | Evidence | Analytical/property tests plus checked-in JSON reports under `validation/` |
@@ -69,6 +70,9 @@ cargo run -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fix
 cargo run -p mantra-cli -- evaluate-population fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
 cargo run -p mantra-cli -- information fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
 cargo run -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json
+cargo run -p mantra-cli -- uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json
+# Optional draws default to 1,000 when the flag is present; dOFV evaluation remains separate.
+cargo run -p mantra-cli -- uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --draws --d-ofv
 cargo run -p mantra-cli -- bind-data fixtures/one_compartment_oral.csv --binding fixtures/one_compartment_oral.binding.json --output bound.events.json --report-output binding-report.json
 just check
 ```

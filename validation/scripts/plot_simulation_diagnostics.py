@@ -21,6 +21,7 @@ ASSETS_DIR.mkdir(parents=True, exist_ok=True)
 MODEL_PATH = ROOT / "fixtures" / "one_compartment_oral.model.json"
 SIM_REPORT_PATH = REPORTS_DIR / "oral_simulation_replicates.json"
 PARAMETER_UNCERTAINTY_REPORT_PATH = REPORTS_DIR / "oral_simulation_parameter_uncertainty.json"
+PARAMETER_UNCERTAINTY_SOURCE_PATH = REPORTS_DIR / "parameter_uncertainty_source.json"
 
 model = json.loads(MODEL_PATH.read_text())
 sim_report = json.loads(SIM_REPORT_PATH.read_text())
@@ -113,9 +114,17 @@ summary = {
 # not a truth-recovery check like the eta/residual moments above.
 if PARAMETER_UNCERTAINTY_REPORT_PATH.exists():
     pu_report = json.loads(PARAMETER_UNCERTAINTY_REPORT_PATH.read_text())
-    draws = pu_report["replicate_draws"]
-    fixed_names = [nv["parameter"] for nv in draws[0]["fixed_effect_values"]]
-    fixed_matrix = [[nv["value"] for nv in d["fixed_effect_values"]] for d in draws]
+    pu_source = json.loads(PARAMETER_UNCERTAINTY_SOURCE_PATH.read_text())
+    draws = pu_report["consumed_draws"]
+    fixed_indexes = [
+        index
+        for index, descriptor in enumerate(pu_source["parameters"])
+        if descriptor["kind"].startswith("fixed_")
+    ]
+    fixed_names = [pu_source["parameters"][index]["parameter"] for index in fixed_indexes]
+    fixed_matrix = [
+        [draw["natural_values"][index] for index in fixed_indexes] for draw in draws
+    ]
     n_pu = len(fixed_matrix)
     p = len(fixed_names)
     mean_fixed = [sum(row[i] for row in fixed_matrix) / n_pu for i in range(p)]
@@ -138,7 +147,7 @@ if PARAMETER_UNCERTAINTY_REPORT_PATH.exists():
         "fixed_effect_names": fixed_names,
         "fixed_effect_replicate_mean": mean_fixed,
         "fixed_effect_replicate_covariance": cov_fixed,
-        "provenance": pu_report["provenance"],
+        "provenance": pu_report["source"],
     }
 
 (REPORTS_DIR / "simulation_summary.json").write_text(json.dumps(summary, indent=2) + "\n")

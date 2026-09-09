@@ -61,36 +61,36 @@
       "Ka"
     ],
     "fixed_effect_replicate_mean": [
-      4.4311207952721245,
-      17.686854701926002,
-      1.1708603157795754
+      1.7684837983602317,
+      15.871243731583425,
+      1.0011985119964797
     ],
     "fixed_effect_replicate_covariance": [
       [
-        0.7717163707003928,
-        -0.8497657867721977,
-        0.011893936610828076
+        0.007838415120893652,
+        -0.0028171173019583455,
+        0.000107977382616703
       ],
       [
-        -0.8497657867721977,
-        33.25857420896982,
-        1.2338892728751585
+        -0.0028171173019583455,
+        0.1337513559450033,
+        0.0006718326937524714
       ],
       [
-        0.011893936610828076,
-        1.2338892728751585,
-        0.2188522947841885
+        0.000107977382616703,
+        0.0006718326937524714,
+        0.00014573559587185677
       ]
     ],
     "provenance": {
-      "objective": "LaplaceContinuous",
-      "information_source": "dense population observed Hessian (fixed effects); diagonal population observed curvature (Omega log-Cholesky, residual log-positive coordinates)",
-      "source_chart": "log-positive fixed-effect coordinates; log-Cholesky Omega coordinates; log-positive residual coordinates",
-      "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included",
-      "approximation": "first-order asymptotic normal (delta method) draw around the supplied model's current point; cross-coordinate observed curvature is omitted for the Omega/residual blocks (diagonal only), matching this crate's existing uncertainty-reporting approximation for those two blocks",
-      "sampling_stream": "KeyedRng(seed, run_id, replicate, \"__population__\", \"parameter_uncertainty\"), independent of the per-subject \"random_effects\"/\"residual_error\" streams",
-      "finite_difference_step": 0.0001,
-      "not_yet_implemented": "bootstrap (re-fit on resampled subjects) and sampling-importance-resampling are not implemented; both would supply an alternative replicate_models/reweighting scheme to the same reduction this function calls"
+      "report_schema_version": "mantra.parameter-uncertainty-report/v1alpha1",
+      "provider": "geometry",
+      "metric_operator": "full_observed_laplace_hessian",
+      "draw_construction": "affine",
+      "qualified": true,
+      "accepted_unqualified": false,
+      "source_model_hash": "e70039985cbc68f080a1126bf6ae167fcdb2bb7876a8f337fa2f698a81072ab5",
+      "fitted_model_hash": "f7f424b8b8ca5916d7b71438428c9161786f4dc75368673b76a2ec7854d4a7b9"
     }
   }
 }

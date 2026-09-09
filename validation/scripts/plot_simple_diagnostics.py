@@ -10,6 +10,9 @@ import sys
 ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 BASIC = ROOT / "validation" / "basic"
 FIT = json.loads((BASIC / "reports" / "simple_population_fit.json").read_text())
+UNCERTAINTY = json.loads(
+    (BASIC / "reports" / "simple_parameter_uncertainty.json").read_text()
+)
 TRUTH = json.loads((BASIC / "fixtures" / "simple_truth.model.json").read_text())
 truth = {item["id"].lower(): item["value"] for item in TRUTH["scientific_model"]["parameters"]}
 estimate = {item["id"].lower(): item["value"] for item in FIT["model"]["parameters"]}
@@ -34,7 +37,10 @@ for subject in subjects:
                 }
             )
 
-uncertainty = {item["parameter"].lower(): item for item in FIT["uncertainty"]}
+uncertainty = {
+    item["descriptor"]["parameter"].lower(): item
+    for item in UNCERTAINTY["parameter_summaries"]
+}
 recovery = []
 for key, label in [
     ("cl", "CL"),
@@ -49,10 +55,10 @@ for key, label in [
             "parameter": label,
             "truth": truth[key],
             "estimate": estimate[key],
-            "standard_error": item["standard_error"],
+            "standard_error": item["natural"]["standard_deviation"],
             "relative_standard_error_percent": item["relative_standard_error_percent"],
             "relative_bias_percent": 100.0 * (estimate[key] - truth[key]) / truth[key],
-            "uncertainty_provenance": item["provenance"],
+            "uncertainty_provenance": UNCERTAINTY["provenance"],
         }
     )
 fixed_effect_recovery = [item for item in recovery if item["parameter"] in ("CL", "V", "Ka")]
@@ -85,7 +91,7 @@ for i, eta_i in enumerate(eta_ids):
                 "eta_j": eta_j,
                 "truth": truth_value,
                 "estimate": estimate_value,
-                "standard_error": item["standard_error"],
+                "standard_error": item["natural"]["standard_deviation"],
                 "relative_standard_error_percent": item[
                     "relative_standard_error_percent"
                 ],
@@ -94,7 +100,7 @@ for i, eta_i in enumerate(eta_ids):
                     if abs(truth_value) > 1e-12
                     else None
                 ),
-                "uncertainty_provenance": item["provenance"],
+                "uncertainty_provenance": UNCERTAINTY["provenance"],
             }
         )
 omega_diagonal_recovery = [item for item in omega_recovery if item["kind"] == "variance"]
@@ -104,7 +110,9 @@ omega_diagonal_recovery = [item for item in omega_recovery if item["kind"] == "v
         {
             "fit_converged": FIT["converged"],
             "eta_mode_failures": FIT["population_evaluation"]["failed_subjects"],
-            "uncertainty_status": FIT["uncertainty_status"],
+            "uncertainty_status": UNCERTAINTY["status"],
+            "uncertainty_qualified": UNCERTAINTY["qualification"]["qualified"],
+            "uncertainty_counts": UNCERTAINTY["counts"],
             "boundary_diagnostics": FIT["boundary_diagnostics"],
             "parameters": recovery,
             "omega_entries": omega_recovery,
@@ -120,7 +128,7 @@ svg = [
     f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
     '<rect width="100%" height="100%" rx="18" fill="#0b1020"/>',
     '<text x="48" y="38" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="22" font-weight="700">Built-in one-compartment population validation</text>',
-    f'<text x="48" y="60" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12">Seeded synthetic observations &#183; fitted population/individual predictions, Omega, and residual scales &#183; observed-information RSE</text>',
+    f'<text x="48" y="60" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12">Seeded synthetic observations &#183; fitted population/individual predictions, Omega, and residual scales &#183; default geometric covariance RSE</text>',
 ]
 
 

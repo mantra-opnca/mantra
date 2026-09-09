@@ -54,15 +54,19 @@ enum Command {
         #[arg(long)]
         no_residual_noise: bool,
         #[arg(long)]
-        with_parameter_uncertainty: bool,
-        #[arg(long, default_value_t = 1e-4)]
-        finite_difference_step: f64,
+        parameter_uncertainty_report: Option<PathBuf>,
+        #[arg(long)]
+        allow_unqualified_parameter_uncertainty: bool,
         #[arg(long)]
         threads: Option<usize>,
         #[arg(long)]
         capture_failures: bool,
         #[arg(long)]
         output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
     },
     EvaluatePopulation {
         model: PathBuf,
@@ -112,6 +116,28 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    Uncertainty {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        fit_result: PathBuf,
+        #[arg(long)]
+        request: Option<PathBuf>,
+        #[arg(long, num_args = 0..=1, default_missing_value = "1000")]
+        draws: Option<usize>,
+        #[arg(long)]
+        d_ofv: bool,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        capture_failures: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
     Fit {
         model: PathBuf,
         events: PathBuf,
@@ -136,6 +162,14 @@ enum Command {
         #[arg(long)]
         no_retry_captured_subjects: bool,
         #[arg(long)]
+        uncertainty_request: Option<PathBuf>,
+        #[arg(long, num_args = 0..=1, default_missing_value = "1000")]
+        uncertainty_draws: Option<usize>,
+        #[arg(long)]
+        uncertainty_d_ofv: bool,
+        #[arg(long)]
+        no_uncertainty: bool,
+        #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
         bundle: Option<PathBuf>,
@@ -158,6 +192,25 @@ enum Command {
 fn parse_information_kind(value: &str) -> Result<information::InformationKind> {
     serde_json::from_value(json!(value))
         .with_context(|| format!("unknown information kind '{value}'"))
+}
+
+fn parameter_uncertainty_request(
+    path: Option<&Path>,
+    draw_count: Option<usize>,
+    enable_d_ofv: bool,
+) -> Result<fit::ParameterUncertaintyRequest> {
+    let mut request: fit::ParameterUncertaintyRequest =
+        path.map(read_json).transpose()?.unwrap_or_default();
+    if let Some(count) = draw_count {
+        let draws = request.draws.get_or_insert_with(Default::default);
+        draws.count = count;
+    }
+    if enable_d_ofv {
+        request.draws.get_or_insert_with(Default::default);
+        request.d_ofv.get_or_insert_with(Default::default);
+    }
+    request.validate().map_err(anyhow::Error::msg)?;
+    Ok(request)
 }
 
 fn parse_unidentifiable_eta_policy(value: &str) -> Result<model::UnidentifiableEtaPolicy> {
@@ -294,10 +347,24 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "parameter-uncertainty-request.schema.json",
+            contract_schema::<fit::ParameterUncertaintyRequest>(
+                fit::PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
+                "MANTRA explicit population-parameter uncertainty request",
+            )?,
+        ),
+        (
+            "parameter-uncertainty-report.schema.json",
+            contract_schema::<fit::ParameterUncertaintyReport>(
+                fit::PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
+                "MANTRA geometry-first population-parameter uncertainty report",
+            )?,
+        ),
+        (
             "simulation-report-with-parameter-uncertainty.schema.json",
-            contract_schema::<fit::ParameterUncertaintySimulationReport>(
+            contract_schema::<fit::UncertaintySimulationReport>(
                 fit::PARAMETER_UNCERTAINTY_SIMULATION_REPORT_SCHEMA,
-                "MANTRA simulation report with parameter uncertainty (observed-information covariance)",
+                "MANTRA simulation report consuming explicit parameter uncertainty draws",
             )?,
         ),
         (
@@ -359,7 +426,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 8] = [
+        let cases: [(&str, &[&str]); 10] = [
             (
                 "model-package.schema.json",
                 &[
@@ -406,6 +473,14 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "simulation-report.schema.json",
                 &["validation/simulation/reports/oral_simulation_replicates.json"],
+            ),
+            (
+                "parameter-uncertainty-request.schema.json",
+                &["validation/geometric_uncertainty/fixtures/observed_affine.uncertainty-request.json"],
+            ),
+            (
+                "parameter-uncertainty-report.schema.json",
+                &["validation/geometric_uncertainty/reports/positive_observed_affine.json"],
             ),
             (
                 "simulation-report-with-parameter-uncertainty.schema.json",
@@ -494,17 +569,20 @@ fn main() -> Result<()> {
             with_variability,
             no_random_effects,
             no_residual_noise,
-            with_parameter_uncertainty,
-            finite_difference_step,
+            parameter_uncertainty_report,
+            allow_unqualified_parameter_uncertainty,
             threads,
             capture_failures,
             output,
+            bundle,
+            overwrite,
         } => {
             let (package, population) = load(&source, &events)?;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
             let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
-            if with_parameter_uncertainty {
-                let config = fit::ParameterUncertaintySimulationConfig {
+            if let Some(uncertainty_path) = parameter_uncertainty_report {
+                let uncertainty: fit::ParameterUncertaintyReport = read_json(&uncertainty_path)?;
+                let config = fit::UncertaintySimulationConfig {
                     simulation: engine::SimulationConfig {
                         seed: seed.unwrap_or(20260901),
                         replicates,
@@ -513,23 +591,77 @@ fn main() -> Result<()> {
                         run_id: None,
                         capture_failures,
                     },
-                    finite_difference_step,
+                    allow_unqualified_parameter_uncertainty,
                 };
                 let policy = model::RuntimePolicy {
                     num_threads: threads,
                     capture_subject_failures: capture_failures,
                     ..model::RuntimePolicy::default()
                 };
-                let report = fit::simulate_population_with_parameter_uncertainty(
-                    &plan,
+                let report = fit::simulate_population_with_uncertainty_report(
+                    &package,
                     &population,
                     &policy,
                     &config,
-                    &model_hash,
+                    &uncertainty,
                 )
                 .map_err(anyhow::Error::msg)?;
-                write_json(&report, output.as_deref())?;
+                if let Some(ref bundle_dir) = bundle {
+                    let status = if report.source.qualified {
+                        bundle::RunBundleStatus::Success
+                    } else {
+                        bundle::RunBundleStatus::Partial
+                    };
+                    let builder = bundle::RunBundleBuilder::new(
+                        format!(
+                            "run-{}",
+                            bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                                .replace(['-', ':', 'T', 'Z'], "")
+                        ),
+                        "simulate-with-parameter-uncertainty",
+                        status,
+                        bundle::BundleEnvironment::capture(std::env::args().collect()),
+                        fs::read(&source)?,
+                        fs::read(&events)?,
+                        serde_json::to_vec_pretty(&policy)?,
+                    )
+                    .with_artifact(
+                        "configuration",
+                        "configuration.json",
+                        "uncertainty_simulation_configuration",
+                        serde_json::to_vec_pretty(&config)?,
+                    )
+                    .with_artifact(
+                        "parameter-uncertainty",
+                        "parameter-uncertainty.json",
+                        "parameter_uncertainty_report",
+                        serde_json::to_vec_pretty(&uncertainty)?,
+                    )
+                    .with_artifact(
+                        "simulation",
+                        "simulation.json",
+                        "parameter_uncertainty_simulation_report",
+                        serde_json::to_vec_pretty(&report)?,
+                    )
+                    .with_counts(
+                        usize::from(!report.source.qualified),
+                        report.simulation.failures.len(),
+                    );
+                    let manifest = builder
+                        .write_atomically(bundle_dir, overwrite)
+                        .map_err(anyhow::Error::msg)?;
+                    if output.is_none() {
+                        println!("{}", serde_json::to_string_pretty(&manifest)?);
+                    }
+                }
+                if output.is_some() || bundle.is_none() {
+                    write_json(&report, output.as_deref())?;
+                }
             } else if with_variability || seed.is_some() || replicates > 1 {
+                anyhow::ensure!(
+                    bundle.is_none(),
+                    "--bundle for simulate currently requires --parameter-uncertainty-report"
+                );
                 let config = engine::SimulationConfig {
                     seed: seed.unwrap_or(20260901),
                     replicates,
@@ -553,6 +685,10 @@ fn main() -> Result<()> {
                 .map_err(anyhow::Error::msg)?;
                 write_json(&report, output.as_deref())?;
             } else {
+                anyhow::ensure!(
+                    bundle.is_none(),
+                    "--bundle for simulate currently requires --parameter-uncertainty-report"
+                );
                 let mut rows = Vec::new();
                 for subject in &population.subjects {
                     rows.extend(
@@ -731,6 +867,85 @@ fn main() -> Result<()> {
             .map_err(anyhow::Error::msg)?;
             write_json(&result, output.as_deref())?;
         }
+        Command::Uncertainty {
+            model: source,
+            events,
+            fit_result,
+            request,
+            draws,
+            d_ofv,
+            threads,
+            capture_failures,
+            output,
+            bundle,
+            overwrite,
+        } => {
+            let (package, population) = load(&source, &events)?;
+            let mut fitted: fit::FitResult = read_json(&fit_result)?;
+            let request_document = parameter_uncertainty_request(request.as_deref(), draws, d_ofv)?;
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                capture_subject_failures: capture_failures,
+                ..model::RuntimePolicy::default()
+            };
+            let report = fit::estimate_parameter_uncertainty(
+                &package,
+                &fitted,
+                &population,
+                &policy,
+                &request_document,
+            )
+            .map_err(anyhow::Error::msg)?;
+            fitted.uncertainty = Some(report.clone());
+            if let Some(ref bundle_dir) = bundle {
+                let status = if report.qualification.qualified {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let builder = bundle::RunBundleBuilder::new(
+                    format!(
+                        "run-{}",
+                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                            .replace(['-', ':', 'T', 'Z'], "")
+                    ),
+                    "parameter-uncertainty",
+                    status,
+                    bundle::BundleEnvironment::capture(std::env::args().collect()),
+                    fs::read(&source)?,
+                    fs::read(&events)?,
+                    serde_json::to_vec_pretty(&policy)?,
+                )
+                .with_artifact(
+                    "estimates",
+                    "estimates.json",
+                    "fit_estimates_with_parameter_uncertainty",
+                    serde_json::to_vec_pretty(&fitted)?,
+                )
+                .with_artifact(
+                    "uncertainty-request",
+                    "uncertainty-request.json",
+                    "parameter_uncertainty_request",
+                    serde_json::to_vec_pretty(&request_document)?,
+                )
+                .with_artifact(
+                    "parameter-uncertainty",
+                    "parameter-uncertainty.json",
+                    "parameter_uncertainty_report",
+                    serde_json::to_vec_pretty(&report)?,
+                )
+                .with_counts(report.diagnostics.len(), report.counts.failed);
+                let manifest = builder
+                    .write_atomically(bundle_dir, overwrite)
+                    .map_err(anyhow::Error::msg)?;
+                if output.is_none() {
+                    println!("{}", serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                write_json(&report, output.as_deref())?;
+            }
+        }
         Command::Fit {
             model: source,
             events,
@@ -744,6 +959,10 @@ fn main() -> Result<()> {
             capture_failures,
             retry_captured_subjects,
             no_retry_captured_subjects,
+            uncertainty_request,
+            uncertainty_draws,
+            uncertainty_d_ofv,
+            no_uncertainty,
             output,
             bundle,
             overwrite,
@@ -776,8 +995,36 @@ fn main() -> Result<()> {
                 identifiability_threshold,
                 ..model::RuntimePolicy::default()
             };
-            let result = fit::fit_with_optimizer(opt_kind, &plan, &population, &policy, &config)
+            let mut result =
+                fit::fit_with_optimizer(opt_kind, &plan, &population, &policy, &config)
+                    .map_err(anyhow::Error::msg)?;
+            anyhow::ensure!(
+                !no_uncertainty
+                    || (uncertainty_request.is_none()
+                        && uncertainty_draws.is_none()
+                        && !uncertainty_d_ofv),
+                "--no-uncertainty cannot be combined with uncertainty request, draw, or dOFV options"
+            );
+            let uncertainty_request_document = (!no_uncertainty)
+                .then(|| {
+                    parameter_uncertainty_request(
+                        uncertainty_request.as_deref(),
+                        uncertainty_draws,
+                        uncertainty_d_ofv,
+                    )
+                })
+                .transpose()?;
+            if let Some(ref request_document) = uncertainty_request_document {
+                let uncertainty = fit::estimate_parameter_uncertainty(
+                    &package,
+                    &result,
+                    &population,
+                    &policy,
+                    request_document,
+                )
                 .map_err(anyhow::Error::msg)?;
+                result.uncertainty = Some(uncertainty);
+            }
 
             if let Some(ref bundle_dir) = bundle {
                 let model_bytes = fs::read(&source)
@@ -794,7 +1041,11 @@ fn main() -> Result<()> {
                     serde_json::to_vec_pretty(&result.population_evaluation)
                         .context("serialize subject results")?;
 
-                let status = if result.converged {
+                let uncertainty_qualified = result
+                    .uncertainty
+                    .as_ref()
+                    .is_none_or(|report| report.qualification.qualified);
+                let status = if result.converged && uncertainty_qualified {
                     bundle::RunBundleStatus::Success
                 } else {
                     bundle::RunBundleStatus::Partial
@@ -835,8 +1086,13 @@ fn main() -> Result<()> {
                     subject_results_bytes,
                 )
                 .with_counts(
-                    result.population_evaluation.failures.len(),
-                    result.population_evaluation.failures.len(),
+                    result.population_evaluation.failures.len()
+                        + usize::from(!uncertainty_qualified),
+                    result.population_evaluation.failures.len()
+                        + result
+                            .uncertainty
+                            .as_ref()
+                            .map_or(0, |report| report.counts.failed),
                 );
 
                 if let Some(ref diag) = result.diagnostics {
@@ -848,6 +1104,24 @@ fn main() -> Result<()> {
                         "population_diagnostics",
                         diag_bytes,
                     );
+                }
+
+                if let (Some(request_document), Some(uncertainty)) =
+                    (&uncertainty_request_document, &result.uncertainty)
+                {
+                    builder = builder
+                        .with_artifact(
+                            "uncertainty-request",
+                            "uncertainty-request.json",
+                            "parameter_uncertainty_request",
+                            serde_json::to_vec_pretty(request_document)?,
+                        )
+                        .with_artifact(
+                            "parameter-uncertainty",
+                            "parameter-uncertainty.json",
+                            "parameter_uncertainty_report",
+                            serde_json::to_vec_pretty(uncertainty)?,
+                        );
                 }
 
                 if !result.population_evaluation.failures.is_empty() {
@@ -988,6 +1262,38 @@ mod tests {
         assert!(!validator.is_valid(&json!({
             "schema_version": geometry::GEOMETRY_REQUEST_SCHEMA
         })));
+    }
+
+    #[test]
+    fn uncertainty_request_schema_keeps_version_explicit_and_accepts_geometric_defaults() {
+        let schema = schema("parameter-uncertainty-request.schema.json");
+        let validator = jsonschema::draft202012::new(&schema).unwrap();
+        assert!(validator.is_valid(&json!({
+            "schema_version": fit::PARAMETER_UNCERTAINTY_REQUEST_SCHEMA
+        })));
+        assert!(!validator.is_valid(&json!({})));
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join(
+            "../../validation/geometric_uncertainty/fixtures/observed_affine.uncertainty-request.json",
+        );
+        let mut valid: Value = read_json(&fixture).unwrap();
+        assert!(validator.is_valid(&valid));
+        valid["unexpected"] = json!(true);
+        assert!(!validator.is_valid(&valid));
+    }
+
+    #[test]
+    fn uncertainty_cli_defaults_covariance_only_and_keeps_draws_and_dofv_opt_in() {
+        let covariance_only = parameter_uncertainty_request(None, None, false).unwrap();
+        assert!(covariance_only.draws.is_none());
+        assert!(covariance_only.d_ofv.is_none());
+
+        let draws = parameter_uncertainty_request(None, Some(4_096), false).unwrap();
+        assert_eq!(draws.draws.unwrap().count, 4_096);
+        assert!(draws.d_ofv.is_none());
+
+        let dofv = parameter_uncertainty_request(None, None, true).unwrap();
+        assert_eq!(dofv.draws.unwrap().count, 1_000);
+        assert!(dofv.d_ofv.is_some());
     }
 
     #[test]
