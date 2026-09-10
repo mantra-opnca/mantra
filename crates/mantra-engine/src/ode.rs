@@ -135,12 +135,19 @@ const GENERIC_ODE_STEP_BUDGET: usize = 5_000;
 /// `augmented_state_width` is the full diffsol state length and `targets` the number of record
 /// times this solve wrote out (1 for a per-record solve, more for a batched observation run), so
 /// the snapshot can report how wide the integrated system actually was and how much batching
-/// happened. Costs a handful of relaxed atomic adds, and only when telemetry is enabled.
+/// happened. `construction_wall_time_ns` is the caller-measured wall time of the `OdeBuilder::build()`
+/// call that produced this solve's solver instance — diffsol's own `OdeSolverStatistics` has no
+/// counter for construction or its internal Hairer-Norsett-Wanner `h0` search (issue #120: this is
+/// the slice a `reset`-based redesign would actually be able to save, as opposed to the BDF
+/// order/step-size ramp below, which a `reset` cannot preserve — see
+/// `crates/mantra-engine/src/telemetry.rs`'s `CONSTRUCTION_WALL_TIME_NS` doc). Costs a handful of
+/// relaxed atomic adds, and only when telemetry is enabled.
 fn record_solve_telemetry(
     order: telemetry::SolveOrder,
     augmented_state_width: usize,
     targets: usize,
     statistics: &diffsol::ode_solver::OdeSolverStatistics,
+    construction_wall_time_ns: u64,
 ) {
     if !telemetry::is_enabled() {
         return;
@@ -163,6 +170,7 @@ fn record_solve_telemetry(
                 .number_of_linear_solver_setups_from_error_test_fail
                 as u64,
         },
+        construction_wall_time_ns,
     );
 }
 
@@ -504,6 +512,7 @@ fn solve_ode_segment(
     let atol = 1e-10;
     let p = vec![0.0; dimension];
 
+    let construction_started = std::time::Instant::now();
     let problem = OdeBuilder::<M>::new()
         .p(p)
         .rtol(rtol)
@@ -518,6 +527,7 @@ fn solve_ode_segment(
     let mut solver = problem
         .bdf_sens::<LS>()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
 
     let (y_mat, sens_mats, _stop) = solver
         .solve_dense_sensitivities(&[dt])
@@ -529,6 +539,7 @@ fn solve_ode_segment(
         n * (1 + dimension),
         1,
         solver.get_statistics(),
+        construction_wall_time_ns,
     );
 
     let mut compartments = Vec::with_capacity(n);
@@ -773,6 +784,7 @@ fn solve_ode_run(
     let atol = 1e-10;
     let p = vec![0.0; dimension];
 
+    let construction_started = std::time::Instant::now();
     let problem = OdeBuilder::<M>::new()
         .p(p)
         .rtol(rtol)
@@ -787,6 +799,7 @@ fn solve_ode_run(
     let mut solver = problem
         .bdf_sens::<LS>()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
 
     let mut results: Vec<OdeState> = Vec::with_capacity(targets.len());
     let mut next_idx = 0usize;
@@ -809,6 +822,7 @@ fn solve_ode_run(
         n * (1 + dimension),
         targets.len(),
         solver.get_statistics(),
+        construction_wall_time_ns,
     );
 
     for (col, &dt) in dts.iter().enumerate() {
@@ -976,6 +990,7 @@ fn solve_ode_segment_value_only(
     let rtol = 1e-8;
     let atol = 1e-10;
 
+    let construction_started = std::time::Instant::now();
     let problem = OdeBuilder::<M>::new()
         .rtol(rtol)
         .atol(vec![atol; n])
@@ -987,6 +1002,7 @@ fn solve_ode_segment_value_only(
     let mut solver = problem
         .bdf::<LS>()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
 
     solver
         .set_stop_time(dt)
@@ -1012,7 +1028,13 @@ fn solve_ode_segment_value_only(
             }
         }
     }
-    record_solve_telemetry(telemetry::SolveOrder::Value, n, 1, solver.get_statistics());
+    record_solve_telemetry(
+        telemetry::SolveOrder::Value,
+        n,
+        1,
+        solver.get_statistics(),
+        construction_wall_time_ns,
+    );
     let y = &solver.state().y;
 
     let dimension = fixed
@@ -1179,6 +1201,7 @@ fn solve_ode_run_value_only(
     let rtol = 1e-8;
     let atol = 1e-10;
 
+    let construction_started = std::time::Instant::now();
     let problem = OdeBuilder::<M>::new()
         .rtol(rtol)
         .atol(vec![atol; n])
@@ -1190,6 +1213,7 @@ fn solve_ode_run_value_only(
     let mut solver = problem
         .bdf::<LS>()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
 
     let dimension = fixed
         .values()
@@ -1268,6 +1292,7 @@ fn solve_ode_run_value_only(
         n,
         targets.len(),
         solver.get_statistics(),
+        construction_wall_time_ns,
     );
 
     Ok(results)
@@ -1743,6 +1768,7 @@ fn solve_ode_segment_second_order(
     let rtol = 1e-8;
     let atol = 1e-10;
 
+    let construction_started = std::time::Instant::now();
     let problem = OdeBuilder::<M>::new()
         .rtol(rtol)
         .atol(vec![atol; augmented_len])
@@ -1754,6 +1780,7 @@ fn solve_ode_segment_second_order(
     let mut solver = problem
         .bdf::<LS>()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
 
     solver
         .set_stop_time(dt)
@@ -1784,6 +1811,7 @@ fn solve_ode_segment_second_order(
         augmented_len,
         1,
         solver.get_statistics(),
+        construction_wall_time_ns,
     );
     let y = &solver.state().y;
 
@@ -1958,6 +1986,7 @@ fn solve_ode_run_second_order(
     let rtol = 1e-8;
     let atol = 1e-10;
 
+    let construction_started = std::time::Instant::now();
     let problem = OdeBuilder::<M>::new()
         .rtol(rtol)
         .atol(vec![atol; augmented_len])
@@ -1969,6 +1998,7 @@ fn solve_ode_run_second_order(
     let mut solver = problem
         .bdf::<LS>()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
 
     let unpack_y = |y: &V| -> OdeStateSecondOrder {
         let mut compartments = Vec::with_capacity(n);
@@ -2046,6 +2076,7 @@ fn solve_ode_run_second_order(
         augmented_len,
         targets.len(),
         solver.get_statistics(),
+        construction_wall_time_ns,
     );
 
     Ok(results)
@@ -2606,6 +2637,7 @@ fn solve_ode_segment_higher_order(
     let rtol = 1e-8;
     let atol = 1e-10;
 
+    let construction_started = std::time::Instant::now();
     let problem = OdeBuilder::<HigherOrderM>::new()
         .rtol(rtol)
         .atol(vec![atol; augmented_len])
@@ -2617,6 +2649,7 @@ fn solve_ode_segment_higher_order(
     let mut solver = problem
         .bdf::<HigherOrderLS>()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
 
     solver
         .set_stop_time(dt)
@@ -2647,6 +2680,7 @@ fn solve_ode_segment_higher_order(
         augmented_len,
         1,
         solver.get_statistics(),
+        construction_wall_time_ns,
     );
     let y = &solver.state().y;
 
@@ -2842,6 +2876,7 @@ fn solve_ode_run_higher_order(
     let rtol = 1e-8;
     let atol = 1e-10;
 
+    let construction_started = std::time::Instant::now();
     let problem = OdeBuilder::<HigherOrderM>::new()
         .rtol(rtol)
         .atol(vec![atol; augmented_len])
@@ -2853,6 +2888,7 @@ fn solve_ode_run_higher_order(
     let mut solver = problem
         .bdf::<HigherOrderLS>()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
 
     let unpack_y = |y: &HigherOrderV| -> OdeStateHigherOrder {
         let mut compartments = Vec::with_capacity(n);
@@ -2930,6 +2966,7 @@ fn solve_ode_run_higher_order(
         augmented_len,
         targets.len(),
         solver.get_statistics(),
+        construction_wall_time_ns,
     );
 
     Ok(results)

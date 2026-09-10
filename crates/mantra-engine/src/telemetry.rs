@@ -86,6 +86,12 @@ static LU_SETUPS_FROM_CONVERGENCE_FAIL: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER
 static LU_SETUPS_FROM_ERROR_TEST_FAIL: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
 static AUGMENTED_STATE_WIDTH_SUM: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
 static SEGMENT_TARGETS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+// Wall-clock nanoseconds spent in `OdeBuilder::build()` (construction + diffsol's internal HNW
+// `h0` search), timed by the caller with `std::time::Instant` — diffsol's own `OdeSolverStatistics`
+// has no counter for this (issue #120: this is what a `reset`-based redesign would actually save,
+// as opposed to the BDF order/step-size ramp, which `reset` cannot preserve — see `ode.rs`'s
+// `record_solve_telemetry` doc).
+static CONSTRUCTION_WALL_TIME_NS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
 
 static SUBJECT_EVALUATIONS: AtomicU64 = AtomicU64::new(0);
 static SUBJECT_EVALUATIONS_UNCONVERGED: AtomicU64 = AtomicU64::new(0);
@@ -120,6 +126,7 @@ pub fn reset() {
             &LU_SETUPS_FROM_ERROR_TEST_FAIL,
             &AUGMENTED_STATE_WIDTH_SUM,
             &SEGMENT_TARGETS,
+            &CONSTRUCTION_WALL_TIME_NS,
         ] {
             counter[order].store(0, Ordering::Relaxed);
         }
@@ -149,11 +156,16 @@ pub struct SegmentSolveStatistics {
 /// integrated — the quantity the graded-jet work is meant to move. `targets` is the number of
 /// record times the solve wrote out, which is 1 for a per-record solve and >1 for a batched
 /// observation run, so `segment_targets / solves` shows how much batching is actually happening.
+/// `construction_wall_time_ns` is the caller-measured wall time of the `OdeBuilder::build()` call
+/// that produced this solve's solver instance — kept as a plain argument rather than a
+/// `SegmentSolveStatistics` field because it is timed by the caller, not read from diffsol's own
+/// `OdeSolverStatistics`.
 pub fn record_segment_solve(
     order: SolveOrder,
     augmented_state_width: usize,
     targets: usize,
     statistics: SegmentSolveStatistics,
+    construction_wall_time_ns: u64,
 ) {
     if !is_enabled() {
         return;
@@ -162,6 +174,7 @@ pub fn record_segment_solve(
     SOLVES[i].fetch_add(1, Ordering::Relaxed);
     AUGMENTED_STATE_WIDTH_SUM[i].fetch_add(augmented_state_width as u64, Ordering::Relaxed);
     SEGMENT_TARGETS[i].fetch_add(targets as u64, Ordering::Relaxed);
+    CONSTRUCTION_WALL_TIME_NS[i].fetch_add(construction_wall_time_ns, Ordering::Relaxed);
     STEPS[i].fetch_add(statistics.steps, Ordering::Relaxed);
     ERROR_TEST_FAILURES[i].fetch_add(statistics.error_test_failures, Ordering::Relaxed);
     NEWTON_ITERATIONS[i].fetch_add(statistics.newton_iterations, Ordering::Relaxed);
@@ -214,6 +227,11 @@ pub struct OrderTelemetry {
     pub mean_newton_iterations_per_step: f64,
     /// Fraction of steps rejected by the local error test. High means accuracy-limited.
     pub error_test_failure_rate: f64,
+    /// Total wall-clock nanoseconds spent in `OdeBuilder::build()` across every solve of this
+    /// order (issue #120: the slice a `reset`-based redesign would actually save).
+    pub construction_wall_time_ns: u64,
+    /// Mean `OdeBuilder::build()` wall-clock nanoseconds per solve of this order.
+    pub mean_construction_wall_time_ns: f64,
 }
 
 /// A point-in-time read of every counter.
@@ -276,6 +294,8 @@ pub fn snapshot() -> TelemetrySnapshot {
             mean_augmented_state_width: ratio(load(&AUGMENTED_STATE_WIDTH_SUM), solves),
             mean_steps_per_solve: ratio(steps, solves),
             mean_targets_per_solve: ratio(load(&SEGMENT_TARGETS), solves),
+            construction_wall_time_ns: load(&CONSTRUCTION_WALL_TIME_NS),
+            mean_construction_wall_time_ns: ratio(load(&CONSTRUCTION_WALL_TIME_NS), solves),
             // Steps here are *accepted* steps; error-test failures are rejected trial steps that
             // also ran the corrector, so the denominator is their sum.
             mean_newton_iterations_per_step: ratio(newton_iterations, steps + error_test_failures),
@@ -319,12 +339,16 @@ mod tests {
         let _guard = TEST_SERIAL.lock().unwrap();
         reset();
         disable();
-        record_segment_solve(SolveOrder::Second, 14, 1, stats(200, 400));
+        record_segment_solve(SolveOrder::Second, 14, 1, stats(200, 400), 1_000);
         record_subject_evaluation(6, true);
         let snap = snapshot();
         assert_eq!(snap.total_segment_solves, 0);
         assert_eq!(snap.total_bdf_steps, 0);
         assert_eq!(snap.subject_evaluations, 0);
+        assert_eq!(
+            snap.by_order[SolveOrder::Second.index()].construction_wall_time_ns,
+            0
+        );
     }
 
     #[test]
@@ -344,10 +368,11 @@ mod tests {
                     newton_iterations: 125,
                     ..Default::default()
                 },
+                3_000,
             );
         }
         // One higher-order solve on a batched run of 3 targets.
-        record_segment_solve(SolveOrder::Higher, 420, 3, stats(180, 200));
+        record_segment_solve(SolveOrder::Higher, 420, 3, stats(180, 200), 500);
         record_subject_evaluation(6, true);
         record_subject_evaluation(200, false);
         disable();
@@ -362,11 +387,15 @@ mod tests {
         // 250 Newton iterations over 100 accepted + 24 rejected steps.
         assert!((second.mean_newton_iterations_per_step - 250.0 / 124.0).abs() < 1e-12);
         assert!((second.error_test_failure_rate - 24.0 / 124.0).abs() < 1e-12);
+        // Two solves, 3,000 ns each recorded above.
+        assert_eq!(second.construction_wall_time_ns, 6_000);
+        assert_eq!(second.mean_construction_wall_time_ns, 3_000.0);
 
         let higher = &snap.by_order[SolveOrder::Higher.index()];
         assert_eq!(higher.solves, 1);
         assert_eq!(higher.mean_targets_per_solve, 3.0);
         assert_eq!(higher.mean_augmented_state_width, 420.0);
+        assert_eq!(higher.construction_wall_time_ns, 500);
 
         // First order and value-only both untouched.
         assert_eq!(snap.by_order[SolveOrder::First.index()].solves, 0);
@@ -386,10 +415,18 @@ mod tests {
         let _guard = TEST_SERIAL.lock().unwrap();
         reset();
         enable();
-        record_segment_solve(SolveOrder::First, 6, 1, stats(10, 20));
+        record_segment_solve(SolveOrder::First, 6, 1, stats(10, 20), 2_000);
         assert_eq!(snapshot().total_bdf_steps, 10);
+        assert_eq!(
+            snapshot().by_order[SolveOrder::First.index()].construction_wall_time_ns,
+            2_000
+        );
         reset();
         assert_eq!(snapshot().total_bdf_steps, 0);
+        assert_eq!(
+            snapshot().by_order[SolveOrder::First.index()].construction_wall_time_ns,
+            0
+        );
         assert!(is_enabled());
         disable();
     }
