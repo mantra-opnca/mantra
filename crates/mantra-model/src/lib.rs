@@ -6905,13 +6905,21 @@ pub struct AnalysisRequest {
     pub information_kind: Option<String>,
 }
 
-/// Which curvature the per-subject conditional-mode (EBE) search preconditions its Newton-like
-/// step with. `DampedNewton` (the original, still-default behavior) uses the full exact observed
-/// Hessian of the subject's own conditional objective (second-order forward-mode AD, no finite
-/// differencing). `FisherScoring` uses the expected (Fisher) information instead — a Gauss-Newton
+/// Which curvature (and step mechanism) the per-subject conditional-mode (EBE) search uses.
+/// `DampedNewton` (the original, still-default behavior) uses the full exact observed Hessian of
+/// the subject's own conditional objective (second-order forward-mode AD, no finite
+/// differencing) and a Cholesky-damped Newton direction with backtracking line search.
+/// `FisherScoring` uses the expected (Fisher) information instead — a Gauss-Newton
 /// Jacobian-outer-product term for the observation model plus the exact `Omega^-1` prior
-/// curvature — matching the rigor already applied to the fixed-effect natural-gradient block.
-/// Either mode searches for the same conditional mode of the same objective; only the path taken
+/// curvature — matching the rigor already applied to the fixed-effect natural-gradient block,
+/// paired with the same damped-Newton/backtracking step mechanism as `DampedNewton`.
+/// `TrustRegion` keeps `DampedNewton`'s exact observed Hessian but replaces the step mechanism
+/// with plain (non-Riemannian) Steihaug-Toint truncated CG on a trust-region subproblem — the
+/// same algorithm family as the population-level `OptimizerKind::Rtr`, specialized to the flat,
+/// single-chart per-subject eta coordinate (no metric/retraction machinery needed there, since
+/// there is no heterogeneous-chart problem to correct for at this scale); it handles indefinite
+/// curvature natively via the negative-curvature boundary rule instead of Cholesky damping. Every
+/// mode searches for the same conditional mode of the same objective; only the path taken
 /// differs, and the post-convergence Laplace log-determinant is always computed from the true
 /// exact observed Hessian regardless of mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
@@ -6920,6 +6928,7 @@ pub enum EtaOptimizerMode {
     #[default]
     DampedNewton,
     FisherScoring,
+    TrustRegion,
 }
 
 /// Selects the exact algorithm used when only the population `LaplaceContinuous` gradient is

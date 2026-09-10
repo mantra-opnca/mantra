@@ -176,10 +176,11 @@
       "type": "object"
     },
     "EtaOptimizerMode": {
-      "description": "Which curvature the per-subject conditional-mode (EBE) search preconditions its Newton-like\nstep with. `DampedNewton` (the original, still-default behavior) uses the full exact observed\nHessian of the subject's own conditional objective (second-order forward-mode AD, no finite\ndifferencing). `FisherScoring` uses the expected (Fisher) information instead — a Gauss-Newton\nJacobian-outer-product term for the observation model plus the exact `Omega^-1` prior\ncurvature — matching the rigor already applied to the fixed-effect natural-gradient block.\nEither mode searches for the same conditional mode of the same objective; only the path taken\ndiffers, and the post-convergence Laplace log-determinant is always computed from the true\nexact observed Hessian regardless of mode.",
+      "description": "Which curvature (and step mechanism) the per-subject conditional-mode (EBE) search uses.\n`DampedNewton` (the original, still-default behavior) uses the full exact observed Hessian of\nthe subject's own conditional objective (second-order forward-mode AD, no finite\ndifferencing) and a Cholesky-damped Newton direction with backtracking line search.\n`FisherScoring` uses the expected (Fisher) information instead — a Gauss-Newton\nJacobian-outer-product term for the observation model plus the exact `Omega^-1` prior\ncurvature — matching the rigor already applied to the fixed-effect natural-gradient block,\npaired with the same damped-Newton/backtracking step mechanism as `DampedNewton`.\n`TrustRegion` keeps `DampedNewton`'s exact observed Hessian but replaces the step mechanism\nwith plain (non-Riemannian) Steihaug-Toint truncated CG on a trust-region subproblem — the\nsame algorithm family as the population-level `OptimizerKind::Rtr`, specialized to the flat,\nsingle-chart per-subject eta coordinate (no metric/retraction machinery needed there, since\nthere is no heterogeneous-chart problem to correct for at this scale); it handles indefinite\ncurvature natively via the negative-curvature boundary rule instead of Cholesky damping. Every\nmode searches for the same conditional mode of the same objective; only the path taken\ndiffers, and the post-convergence Laplace log-determinant is always computed from the true\nexact observed Hessian regardless of mode.",
       "enum": [
         "damped_newton",
-        "fisher_scoring"
+        "fisher_scoring",
+        "trust_region"
       ],
       "type": "string"
     },

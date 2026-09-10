@@ -2237,6 +2237,201 @@ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>>(
     Ok(None)
 }
 
+/// Exact positive root `tau` of `||step + tau*p||^2 = delta^2` — the flat-Euclidean boundary
+/// intersection used by [`eta_steihaug_toint_tcg`]. No metric weighting: see
+/// `EtaOptimizerMode::TrustRegion`'s doc comment for why the per-subject eta coordinate needs
+/// none (unlike `mantra-fit::rtr`'s population-level Riemannian tCG, which this mirrors
+/// algorithmically but not numerically — the two are independent implementations at different
+/// scales, not a shared/reused solver, since `mantra-engine` sits below `mantra-fit`).
+fn eta_boundary_intersection(step: &[f64], p: &[f64], delta: f64) -> f64 {
+    let p_dot_p: f64 = p.iter().map(|v| v * v).sum();
+    let step_dot_p: f64 = step.iter().zip(p).map(|(s, pi)| s * pi).sum();
+    let step_dot_step: f64 = step.iter().map(|v| v * v).sum();
+    let c = step_dot_step - delta * delta;
+    if p_dot_p <= 1e-16 {
+        return 0.0;
+    }
+    let disc = (step_dot_p * step_dot_p - p_dot_p * c).max(0.0);
+    (-step_dot_p + disc.sqrt()) / p_dot_p
+}
+
+/// Plain (non-Riemannian) Steihaug-Toint truncated CG: solves
+/// `min_{||s|| <= delta} g^T s + 0.5 s^T H s` for the per-subject eta trust-region subproblem.
+/// Positive-curvature directions take an interior CG step; non-positive curvature or a step that
+/// would exit the trust region instead follows the current direction to the exact boundary via
+/// [`eta_boundary_intersection`] and stops there. Returns `(step, hit_boundary)`, where `step` is
+/// meant to be *added* to the current point (matching `mantra-fit::rtr`'s `x + eta` convention —
+/// the opposite sign convention from [`damped_newton_direction`], which callers subtract).
+fn eta_steihaug_toint_tcg(
+    gradient: &[f64],
+    hessian: &[Vec<f64>],
+    delta: f64,
+    cg_tolerance: f64,
+) -> (Vec<f64>, bool) {
+    let d = gradient.len();
+    let mut step = vec![0.0; d];
+    let mut r = gradient.to_vec();
+    let mut p: Vec<f64> = r.iter().map(|&ri| -ri).collect();
+    let mut r_dot_r: f64 = r.iter().map(|v| v * v).sum();
+    if r_dot_r.sqrt() < cg_tolerance {
+        return (step, false);
+    }
+
+    for _ in 0..d.max(1) {
+        let mut hp = vec![0.0; d];
+        for i in 0..d {
+            let mut sum = 0.0;
+            for j in 0..d {
+                sum += hessian[i][j] * p[j];
+            }
+            hp[i] = sum;
+        }
+        let kappa: f64 = (0..d).map(|i| p[i] * hp[i]).sum();
+
+        if kappa <= 0.0 {
+            let tau = eta_boundary_intersection(&step, &p, delta);
+            for i in 0..d {
+                step[i] += tau * p[i];
+            }
+            return (step, true);
+        }
+
+        let alpha = r_dot_r / kappa;
+        let next_step: Vec<f64> = step.iter().zip(&p).map(|(s, pi)| s + alpha * pi).collect();
+        let next_norm_sq: f64 = next_step.iter().map(|v| v * v).sum();
+        if next_norm_sq >= delta * delta {
+            let tau = eta_boundary_intersection(&step, &p, delta);
+            for i in 0..d {
+                step[i] += tau * p[i];
+            }
+            return (step, true);
+        }
+        step = next_step;
+
+        for i in 0..d {
+            r[i] += alpha * hp[i];
+        }
+        let next_r_dot_r: f64 = r.iter().map(|v| v * v).sum();
+        if next_r_dot_r.sqrt() < cg_tolerance {
+            return (step, false);
+        }
+        let beta = next_r_dot_r / r_dot_r;
+        for i in 0..d {
+            p[i] = -r[i] + beta * p[i];
+        }
+        r_dot_r = next_r_dot_r;
+    }
+    (step, false)
+}
+
+struct TrustRegionOutcome {
+    point: Vec<f64>,
+    iterations: usize,
+    converged: bool,
+    gradient_norm: Option<f64>,
+}
+
+struct TrustRegionFailure {
+    error: MantraError,
+    iterations: usize,
+    point: Vec<f64>,
+    gradient_norm: Option<f64>,
+}
+
+/// Per-subject conditional-mode search under `EtaOptimizerMode::TrustRegion`: plain
+/// (non-Riemannian) Steihaug-Toint trust-region steps on the exact observed Hessian, with radius
+/// bookkeeping mirroring `mantra-fit::rtr`'s population-level optimizer exactly (shrink
+/// `rho<0.25`, grow `rho>0.75` when the step used most of the radius, accept `rho>1e-4`; initial
+/// `delta=1.0`, `delta_min=1e-12`, `delta_max=100.0`). Generic over the coordinate space via
+/// `objective`/`gradient_hessian` closures (mirroring [`backtracking_line_search`]'s closure
+/// convention) so both the identifiability-subspace loop and the full-dimension loop in
+/// [`evaluate_subject_detailed_inner`] can share one implementation without duplicating the
+/// accept/reject bookkeeping.
+fn trust_region_eta_search<
+    Obj: Fn(&[f64]) -> Result<f64>,
+    GradHess: Fn(&[f64]) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)>,
+>(
+    objective: Obj,
+    gradient_hessian: GradHess,
+    initial: &[f64],
+    tolerance: f64,
+    max_iterations: usize,
+) -> std::result::Result<TrustRegionOutcome, TrustRegionFailure> {
+    const DELTA_MIN: f64 = 1e-12;
+    const DELTA_MAX: f64 = 100.0;
+
+    let mut point = initial.to_vec();
+    let mut delta = 1.0_f64;
+    let mut converged = false;
+    let mut iterations = 0;
+    let mut last_gradient_norm = None;
+
+    for iteration in 0..max_iterations {
+        iterations = iteration + 1;
+        let (current_obj, gradient, hessian) = match gradient_hessian(&point) {
+            Ok(res) => res,
+            Err(err) => {
+                return Err(TrustRegionFailure {
+                    error: err,
+                    iterations,
+                    point,
+                    gradient_norm: last_gradient_norm,
+                });
+            }
+        };
+        let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
+        last_gradient_norm = Some(gradient_norm);
+        if gradient_norm <= tolerance {
+            converged = true;
+            break;
+        }
+        if delta <= DELTA_MIN {
+            break;
+        }
+
+        let cg_tolerance = 0.1_f64.min(gradient_norm.sqrt()) * gradient_norm;
+        let (step, hit_boundary) = eta_steihaug_toint_tcg(&gradient, &hessian, delta, cg_tolerance);
+        let step_norm = step.iter().map(|v| v * v).sum::<f64>().sqrt();
+
+        let dim = gradient.len();
+        let mut h_step = vec![0.0; dim];
+        for i in 0..dim {
+            for j in 0..dim {
+                h_step[i] += hessian[i][j] * step[j];
+            }
+        }
+        let g_dot_step: f64 = gradient.iter().zip(&step).map(|(g, s)| g * s).sum();
+        let step_h_step: f64 = step.iter().zip(&h_step).map(|(s, hs)| s * hs).sum();
+        let pred_reduction = -g_dot_step - 0.5 * step_h_step;
+
+        let candidate: Vec<f64> = point.iter().zip(&step).map(|(x, s)| x + s).collect();
+        let candidate_obj = objective(&candidate);
+
+        let rho = match candidate_obj {
+            Ok(obj) if pred_reduction.abs() > 1e-14 => (current_obj - obj) / pred_reduction,
+            Ok(obj) if obj < current_obj => 1.0,
+            _ => 0.0,
+        };
+
+        if rho < 0.25 {
+            delta = (0.25 * delta).max(DELTA_MIN);
+        } else if rho > 0.75 && (hit_boundary || step_norm >= 0.8 * delta) {
+            delta = (2.0 * delta).min(DELTA_MAX);
+        }
+
+        if rho > 1e-4 {
+            point = candidate;
+        }
+    }
+
+    Ok(TrustRegionOutcome {
+        point,
+        iterations,
+        converged,
+        gradient_norm: last_gradient_norm,
+    })
+}
+
 fn classify_subject_error(err: &MantraError) -> SubjectErrorKind {
     match err {
         MantraError::Numerical(msg) => {
@@ -2568,115 +2763,163 @@ fn evaluate_subject_detailed_inner(
             }
         };
         let q_a = subspace.q_a;
-        let mut eta_a = vec![0.0; q_a];
-        let mut converged = false;
-        let mut iterations = 0;
-        let mut last_gradient_norm = None;
+        let (eta_a, iterations, converged, last_gradient_norm) = if policy.eta_optimizer
+            == EtaOptimizerMode::TrustRegion
+        {
+            let objective = |val_a: &[f64]| conditional_nll(model, subject, &subspace.lift(val_a));
+            let gradient_hessian = |val_a: &[f64]| {
+                conditional_nll_gradient_hessian(model, subject, &subspace.lift(val_a)).map(
+                    |(nll, grad, hess)| {
+                        (
+                            nll,
+                            subspace.project_gradient(&grad),
+                            subspace.project_curvature(&hess),
+                        )
+                    },
+                )
+            };
+            match trust_region_eta_search(
+                objective,
+                gradient_hessian,
+                &vec![0.0; q_a],
+                policy.eta_tolerance,
+                policy.eta_max_iterations,
+            ) {
+                Ok(outcome) => (
+                    outcome.point,
+                    outcome.iterations,
+                    outcome.converged,
+                    outcome.gradient_norm,
+                ),
+                Err(failure) => {
+                    return Err(SubjectFailure {
+                        subject: subject.subject.clone(),
+                        stage: EvaluationStage::ConditionalModeSearch,
+                        error_kind: classify_subject_error(&failure.error),
+                        message: failure.error.to_string(),
+                        partial_state: Some(SubjectPartialState {
+                            iteration: failure.iterations,
+                            eta: subspace.lift(&failure.point),
+                            gradient_norm: failure.gradient_norm,
+                        }),
+                    });
+                }
+            }
+        } else {
+            let mut eta_a = vec![0.0; q_a];
+            let mut converged = false;
+            let mut iterations = 0;
+            let mut last_gradient_norm = None;
 
-        for iteration in 0..policy.eta_max_iterations {
-            iterations = iteration + 1;
-            let current_eta = subspace.lift(&eta_a);
-            let (gradient, curvature) = match policy.eta_optimizer {
-                EtaOptimizerMode::DampedNewton => {
-                    match conditional_nll_gradient_hessian(model, subject, &current_eta) {
-                        Ok((_, grad, hess)) => (grad, hess),
-                        Err(err) => {
-                            return Err(SubjectFailure {
-                                subject: subject.subject.clone(),
-                                stage: EvaluationStage::ConditionalModeSearch,
-                                error_kind: classify_subject_error(&err),
-                                message: err.to_string(),
-                                partial_state: Some(SubjectPartialState {
-                                    iteration: iterations,
-                                    eta: current_eta,
-                                    gradient_norm: last_gradient_norm,
-                                }),
-                            });
+            for iteration in 0..policy.eta_max_iterations {
+                iterations = iteration + 1;
+                let current_eta = subspace.lift(&eta_a);
+                let (gradient, curvature) = match policy.eta_optimizer {
+                    EtaOptimizerMode::DampedNewton => {
+                        match conditional_nll_gradient_hessian(model, subject, &current_eta) {
+                            Ok((_, grad, hess)) => (grad, hess),
+                            Err(err) => {
+                                return Err(SubjectFailure {
+                                    subject: subject.subject.clone(),
+                                    stage: EvaluationStage::ConditionalModeSearch,
+                                    error_kind: classify_subject_error(&err),
+                                    message: err.to_string(),
+                                    partial_state: Some(SubjectPartialState {
+                                        iteration: iterations,
+                                        eta: current_eta,
+                                        gradient_norm: last_gradient_norm,
+                                    }),
+                                });
+                            }
                         }
                     }
-                }
-                EtaOptimizerMode::FisherScoring => {
-                    let gradient = match conditional_nll_gradient(model, subject, &current_eta) {
-                        Ok((_, grad)) => grad,
-                        Err(err) => {
-                            return Err(SubjectFailure {
-                                subject: subject.subject.clone(),
-                                stage: EvaluationStage::ConditionalModeSearch,
-                                error_kind: classify_subject_error(&err),
-                                message: err.to_string(),
-                                partial_state: Some(SubjectPartialState {
-                                    iteration: iterations,
-                                    eta: current_eta,
-                                    gradient_norm: last_gradient_norm,
-                                }),
-                            });
-                        }
-                    };
-                    let information = match eta_fisher_information(model, subject, &current_eta) {
-                        Ok(info) => info,
-                        Err(err) => {
-                            return Err(SubjectFailure {
-                                subject: subject.subject.clone(),
-                                stage: EvaluationStage::ConditionalModeSearch,
-                                error_kind: classify_subject_error(&err),
-                                message: err.to_string(),
-                                partial_state: Some(SubjectPartialState {
-                                    iteration: iterations,
-                                    eta: current_eta,
-                                    gradient_norm: last_gradient_norm,
-                                }),
-                            });
-                        }
-                    };
-                    (gradient, information)
-                }
-            };
+                    EtaOptimizerMode::FisherScoring => {
+                        let gradient = match conditional_nll_gradient(model, subject, &current_eta)
+                        {
+                            Ok((_, grad)) => grad,
+                            Err(err) => {
+                                return Err(SubjectFailure {
+                                    subject: subject.subject.clone(),
+                                    stage: EvaluationStage::ConditionalModeSearch,
+                                    error_kind: classify_subject_error(&err),
+                                    message: err.to_string(),
+                                    partial_state: Some(SubjectPartialState {
+                                        iteration: iterations,
+                                        eta: current_eta,
+                                        gradient_norm: last_gradient_norm,
+                                    }),
+                                });
+                            }
+                        };
+                        let information = match eta_fisher_information(model, subject, &current_eta)
+                        {
+                            Ok(info) => info,
+                            Err(err) => {
+                                return Err(SubjectFailure {
+                                    subject: subject.subject.clone(),
+                                    stage: EvaluationStage::ConditionalModeSearch,
+                                    error_kind: classify_subject_error(&err),
+                                    message: err.to_string(),
+                                    partial_state: Some(SubjectPartialState {
+                                        iteration: iterations,
+                                        eta: current_eta,
+                                        gradient_norm: last_gradient_norm,
+                                    }),
+                                });
+                            }
+                        };
+                        (gradient, information)
+                    }
+                    EtaOptimizerMode::TrustRegion => unreachable!("handled above"),
+                };
 
-            let g_a = subspace.project_gradient(&gradient);
-            let c_a = subspace.project_curvature(&curvature);
-            let g_a_norm = g_a.iter().map(|v| v * v).sum::<f64>().sqrt();
-            last_gradient_norm = Some(g_a_norm);
-            if g_a_norm <= policy.eta_tolerance {
-                converged = true;
-                break;
+                let g_a = subspace.project_gradient(&gradient);
+                let c_a = subspace.project_curvature(&curvature);
+                let g_a_norm = g_a.iter().map(|v| v * v).sum::<f64>().sqrt();
+                last_gradient_norm = Some(g_a_norm);
+                if g_a_norm <= policy.eta_tolerance {
+                    converged = true;
+                    break;
+                }
+
+                let direction_a = match damped_newton_direction(&g_a, &c_a) {
+                    Ok(dir) => dir,
+                    Err(err) => {
+                        return Err(SubjectFailure {
+                            subject: subject.subject.clone(),
+                            stage: EvaluationStage::ConditionalModeSearch,
+                            error_kind: SubjectErrorKind::CurvatureSolveFailed,
+                            message: err.to_string(),
+                            partial_state: Some(SubjectPartialState {
+                                iteration: iterations,
+                                eta: current_eta,
+                                gradient_norm: Some(g_a_norm),
+                            }),
+                        });
+                    }
+                };
+
+                let obj_a = |val_a: &[f64]| conditional_nll(model, subject, &subspace.lift(val_a));
+                match backtracking_line_search(obj_a, &eta_a, &direction_a) {
+                    Ok(Some(candidate)) => eta_a = candidate,
+                    Ok(None) => break,
+                    Err(err) => {
+                        return Err(SubjectFailure {
+                            subject: subject.subject.clone(),
+                            stage: EvaluationStage::ConditionalModeSearch,
+                            error_kind: SubjectErrorKind::LineSearchFailed,
+                            message: err.to_string(),
+                            partial_state: Some(SubjectPartialState {
+                                iteration: iterations,
+                                eta: current_eta,
+                                gradient_norm: Some(g_a_norm),
+                            }),
+                        });
+                    }
+                }
             }
-
-            let direction_a = match damped_newton_direction(&g_a, &c_a) {
-                Ok(dir) => dir,
-                Err(err) => {
-                    return Err(SubjectFailure {
-                        subject: subject.subject.clone(),
-                        stage: EvaluationStage::ConditionalModeSearch,
-                        error_kind: SubjectErrorKind::CurvatureSolveFailed,
-                        message: err.to_string(),
-                        partial_state: Some(SubjectPartialState {
-                            iteration: iterations,
-                            eta: current_eta,
-                            gradient_norm: Some(g_a_norm),
-                        }),
-                    });
-                }
-            };
-
-            let obj_a = |val_a: &[f64]| conditional_nll(model, subject, &subspace.lift(val_a));
-            match backtracking_line_search(obj_a, &eta_a, &direction_a) {
-                Ok(Some(candidate)) => eta_a = candidate,
-                Ok(None) => break,
-                Err(err) => {
-                    return Err(SubjectFailure {
-                        subject: subject.subject.clone(),
-                        stage: EvaluationStage::ConditionalModeSearch,
-                        error_kind: SubjectErrorKind::LineSearchFailed,
-                        message: err.to_string(),
-                        partial_state: Some(SubjectPartialState {
-                            iteration: iterations,
-                            eta: current_eta,
-                            gradient_norm: Some(g_a_norm),
-                        }),
-                    });
-                }
-            }
-        }
+            (eta_a, iterations, converged, last_gradient_norm)
+        };
 
         eta = subspace.lift(&eta_a);
         let (conditional, gradient, hessian) =
@@ -2769,103 +3012,136 @@ fn evaluate_subject_detailed_inner(
     let mut iterations = 0;
     let mut last_gradient_norm = None;
 
-    for iteration in 0..policy.eta_max_iterations {
-        iterations = iteration + 1;
-        let (gradient, curvature) = match policy.eta_optimizer {
-            EtaOptimizerMode::DampedNewton => {
-                match conditional_nll_gradient_hessian(model, subject, &eta) {
-                    Ok((_, grad, hess)) => (grad, hess),
-                    Err(err) => {
-                        return Err(SubjectFailure {
-                            subject: subject.subject.clone(),
-                            stage: EvaluationStage::ConditionalModeSearch,
-                            error_kind: classify_subject_error(&err),
-                            message: err.to_string(),
-                            partial_state: Some(SubjectPartialState {
-                                iteration: iterations,
-                                eta,
-                                gradient_norm: last_gradient_norm,
-                            }),
-                        });
+    if policy.eta_optimizer == EtaOptimizerMode::TrustRegion {
+        let gradient_hessian =
+            |value: &[f64]| conditional_nll_gradient_hessian(model, subject, value);
+        match trust_region_eta_search(
+            objective,
+            gradient_hessian,
+            &eta,
+            policy.eta_tolerance,
+            policy.eta_max_iterations,
+        ) {
+            Ok(outcome) => {
+                eta = outcome.point;
+                iterations = outcome.iterations;
+                converged = outcome.converged;
+                last_gradient_norm = outcome.gradient_norm;
+            }
+            Err(failure) => {
+                return Err(SubjectFailure {
+                    subject: subject.subject.clone(),
+                    stage: EvaluationStage::ConditionalModeSearch,
+                    error_kind: classify_subject_error(&failure.error),
+                    message: failure.error.to_string(),
+                    partial_state: Some(SubjectPartialState {
+                        iteration: failure.iterations,
+                        eta: failure.point,
+                        gradient_norm: failure.gradient_norm,
+                    }),
+                });
+            }
+        }
+    } else {
+        for iteration in 0..policy.eta_max_iterations {
+            iterations = iteration + 1;
+            let (gradient, curvature) = match policy.eta_optimizer {
+                EtaOptimizerMode::DampedNewton => {
+                    match conditional_nll_gradient_hessian(model, subject, &eta) {
+                        Ok((_, grad, hess)) => (grad, hess),
+                        Err(err) => {
+                            return Err(SubjectFailure {
+                                subject: subject.subject.clone(),
+                                stage: EvaluationStage::ConditionalModeSearch,
+                                error_kind: classify_subject_error(&err),
+                                message: err.to_string(),
+                                partial_state: Some(SubjectPartialState {
+                                    iteration: iterations,
+                                    eta,
+                                    gradient_norm: last_gradient_norm,
+                                }),
+                            });
+                        }
                     }
                 }
-            }
-            EtaOptimizerMode::FisherScoring => {
-                let gradient = match conditional_nll_gradient(model, subject, &eta) {
-                    Ok((_, grad)) => grad,
-                    Err(err) => {
-                        return Err(SubjectFailure {
-                            subject: subject.subject.clone(),
-                            stage: EvaluationStage::ConditionalModeSearch,
-                            error_kind: classify_subject_error(&err),
-                            message: err.to_string(),
-                            partial_state: Some(SubjectPartialState {
-                                iteration: iterations,
-                                eta,
-                                gradient_norm: last_gradient_norm,
-                            }),
-                        });
-                    }
-                };
-                let information = match eta_fisher_information(model, subject, &eta) {
-                    Ok(info) => info,
-                    Err(err) => {
-                        return Err(SubjectFailure {
-                            subject: subject.subject.clone(),
-                            stage: EvaluationStage::ConditionalModeSearch,
-                            error_kind: classify_subject_error(&err),
-                            message: err.to_string(),
-                            partial_state: Some(SubjectPartialState {
-                                iteration: iterations,
-                                eta,
-                                gradient_norm: last_gradient_norm,
-                            }),
-                        });
-                    }
-                };
-                (gradient, information)
-            }
-        };
+                EtaOptimizerMode::FisherScoring => {
+                    let gradient = match conditional_nll_gradient(model, subject, &eta) {
+                        Ok((_, grad)) => grad,
+                        Err(err) => {
+                            return Err(SubjectFailure {
+                                subject: subject.subject.clone(),
+                                stage: EvaluationStage::ConditionalModeSearch,
+                                error_kind: classify_subject_error(&err),
+                                message: err.to_string(),
+                                partial_state: Some(SubjectPartialState {
+                                    iteration: iterations,
+                                    eta,
+                                    gradient_norm: last_gradient_norm,
+                                }),
+                            });
+                        }
+                    };
+                    let information = match eta_fisher_information(model, subject, &eta) {
+                        Ok(info) => info,
+                        Err(err) => {
+                            return Err(SubjectFailure {
+                                subject: subject.subject.clone(),
+                                stage: EvaluationStage::ConditionalModeSearch,
+                                error_kind: classify_subject_error(&err),
+                                message: err.to_string(),
+                                partial_state: Some(SubjectPartialState {
+                                    iteration: iterations,
+                                    eta,
+                                    gradient_norm: last_gradient_norm,
+                                }),
+                            });
+                        }
+                    };
+                    (gradient, information)
+                }
+                EtaOptimizerMode::TrustRegion => unreachable!("handled above"),
+            };
 
-        let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
-        last_gradient_norm = Some(gradient_norm);
-        if gradient_norm <= policy.eta_tolerance {
-            converged = true;
-            break;
-        }
-
-        let direction = match damped_newton_direction(&gradient, &curvature) {
-            Ok(dir) => dir,
-            Err(err) => {
-                return Err(SubjectFailure {
-                    subject: subject.subject.clone(),
-                    stage: EvaluationStage::ConditionalModeSearch,
-                    error_kind: SubjectErrorKind::CurvatureSolveFailed,
-                    message: err.to_string(),
-                    partial_state: Some(SubjectPartialState {
-                        iteration: iterations,
-                        eta,
-                        gradient_norm: Some(gradient_norm),
-                    }),
-                });
+            let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
+            last_gradient_norm = Some(gradient_norm);
+            if gradient_norm <= policy.eta_tolerance {
+                converged = true;
+                break;
             }
-        };
 
-        match backtracking_line_search(objective, &eta, &direction) {
-            Ok(Some(candidate)) => eta = candidate,
-            Ok(None) => break,
-            Err(err) => {
-                return Err(SubjectFailure {
-                    subject: subject.subject.clone(),
-                    stage: EvaluationStage::ConditionalModeSearch,
-                    error_kind: SubjectErrorKind::LineSearchFailed,
-                    message: err.to_string(),
-                    partial_state: Some(SubjectPartialState {
-                        iteration: iterations,
-                        eta,
-                        gradient_norm: Some(gradient_norm),
-                    }),
-                });
+            let direction = match damped_newton_direction(&gradient, &curvature) {
+                Ok(dir) => dir,
+                Err(err) => {
+                    return Err(SubjectFailure {
+                        subject: subject.subject.clone(),
+                        stage: EvaluationStage::ConditionalModeSearch,
+                        error_kind: SubjectErrorKind::CurvatureSolveFailed,
+                        message: err.to_string(),
+                        partial_state: Some(SubjectPartialState {
+                            iteration: iterations,
+                            eta,
+                            gradient_norm: Some(gradient_norm),
+                        }),
+                    });
+                }
+            };
+
+            match backtracking_line_search(objective, &eta, &direction) {
+                Ok(Some(candidate)) => eta = candidate,
+                Ok(None) => break,
+                Err(err) => {
+                    return Err(SubjectFailure {
+                        subject: subject.subject.clone(),
+                        stage: EvaluationStage::ConditionalModeSearch,
+                        error_kind: SubjectErrorKind::LineSearchFailed,
+                        message: err.to_string(),
+                        partial_state: Some(SubjectPartialState {
+                            iteration: iterations,
+                            eta,
+                            gradient_norm: Some(gradient_norm),
+                        }),
+                    });
+                }
             }
         }
     }
@@ -3689,9 +3965,15 @@ mod tests {
             eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
             ..RuntimePolicy::default()
         };
+        let trust_region_policy = RuntimePolicy {
+            eta_optimizer: mantra_model::EtaOptimizerMode::TrustRegion,
+            ..RuntimePolicy::default()
+        };
 
         let damped = evaluate_subject(&plan, &population.subjects[0], &damped_policy).unwrap();
         let fisher = evaluate_subject(&plan, &population.subjects[0], &fisher_policy).unwrap();
+        let trust_region =
+            evaluate_subject(&plan, &population.subjects[0], &trust_region_policy).unwrap();
 
         assert!(
             damped.converged,
@@ -3701,10 +3983,20 @@ mod tests {
             fisher.converged,
             "Fisher scoring should converge on informative data"
         );
+        assert!(
+            trust_region.converged,
+            "trust region should converge on informative data"
+        );
         for (a, b) in damped.eta.iter().zip(&fisher.eta) {
             assert!(
                 (a - b).abs() < 1e-4,
                 "eta mismatch between optimizer modes: damped {a}, fisher {b}"
+            );
+        }
+        for (a, b) in damped.eta.iter().zip(&trust_region.eta) {
+            assert!(
+                (a - b).abs() < 1e-4,
+                "eta mismatch between optimizer modes: damped {a}, trust region {b}"
             );
         }
         assert!(
@@ -3712,6 +4004,97 @@ mod tests {
             "both modes should find the same conditional mode of the same objective: damped {}, fisher {}",
             damped.laplace_nll,
             fisher.laplace_nll
+        );
+        assert!(
+            (damped.laplace_nll - trust_region.laplace_nll).abs() < 1e-6,
+            "both modes should find the same conditional mode of the same objective: damped {}, trust region {}",
+            damped.laplace_nll,
+            trust_region.laplace_nll
+        );
+    }
+
+    #[test]
+    fn eta_steihaug_toint_reaches_exact_boundary_under_negative_curvature() {
+        // Indefinite matrix (negative eigenvalue direction), mirroring
+        // mantra-reference::optimizers::steihaug_toint_reaches_exact_boundary_under_negative_curvature
+        // but with no metric (g_metric = I), since the per-subject eta subproblem is flat.
+        let hessian = vec![
+            vec![-2.0, 0.5, 0.0],
+            vec![0.5, 3.0, 0.2],
+            vec![0.0, 0.2, 1.5],
+        ];
+        let gradient = vec![1.0, -0.5, 0.8];
+        let delta = 0.75;
+
+        let (step, hit_boundary) = eta_steihaug_toint_tcg(&gradient, &hessian, delta, 1e-10);
+
+        assert!(hit_boundary, "must terminate on trust-region boundary");
+
+        let norm: f64 = step.iter().map(|v| v * v).sum::<f64>().sqrt();
+        assert!(
+            (norm - delta).abs() < 1e-14,
+            "norm was {norm}, expected delta {delta}"
+        );
+
+        let d = step.len();
+        let g_step: f64 = (0..d).map(|i| gradient[i] * step[i]).sum();
+        let step_h_step: f64 = (0..d)
+            .map(|i| step[i] * (0..d).map(|j| hessian[i][j] * step[j]).sum::<f64>())
+            .sum();
+        let pred_reduction = -g_step - 0.5 * step_h_step;
+        assert!(
+            pred_reduction > 0.0,
+            "predicted reduction must be positive, got {pred_reduction}"
+        );
+    }
+
+    #[test]
+    fn eta_steihaug_toint_recovers_unconstrained_newton_step_when_radius_is_large() {
+        let hessian = vec![
+            vec![4.0, 1.0, 0.5],
+            vec![1.0, 3.0, 0.2],
+            vec![0.5, 0.2, 2.0],
+        ];
+        let gradient = vec![2.0, -1.0, 3.0];
+        let delta = 100.0;
+
+        let (step, hit_boundary) = eta_steihaug_toint_tcg(&gradient, &hessian, delta, 1e-12);
+
+        assert!(
+            !hit_boundary,
+            "unconstrained solution should not hit boundary"
+        );
+
+        // Exact unconstrained Newton step is -H^{-1} g, so H * step + g == 0
+        let d = step.len();
+        for i in 0..d {
+            let h_step_i: f64 = (0..d).map(|j| hessian[i][j] * step[j]).sum();
+            let res = h_step_i + gradient[i];
+            assert!(
+                res.abs() < 1e-11,
+                "residual at coordinate {i} was {res}, expected < 1e-11"
+            );
+        }
+    }
+
+    #[test]
+    fn eta_steihaug_toint_reaches_exact_boundary_when_step_exceeds_radius() {
+        let hessian = vec![
+            vec![4.0, 1.0, 0.5],
+            vec![1.0, 3.0, 0.2],
+            vec![0.5, 0.2, 2.0],
+        ];
+        let gradient = vec![10.0, -5.0, 8.0];
+        let delta = 0.5;
+
+        let (step, hit_boundary) = eta_steihaug_toint_tcg(&gradient, &hessian, delta, 1e-12);
+
+        assert!(hit_boundary, "small radius must hit boundary");
+
+        let norm: f64 = step.iter().map(|v| v * v).sum::<f64>().sqrt();
+        assert!(
+            (norm - delta).abs() < 1e-14,
+            "norm was {norm}, expected delta {delta}"
         );
     }
 

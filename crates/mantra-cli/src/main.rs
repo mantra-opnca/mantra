@@ -151,7 +151,7 @@ enum Command {
         max_iterations: usize,
         #[arg(long, default_value = "natural-gradient", value_parser = ["natural-gradient", "fisher", "euclidean", "bfgs", "lbfgs", "rbfgs", "rtr", "riemannian-trust-region"])]
         optimizer: String,
-        #[arg(long, default_value = "damped-newton", value_parser = ["damped-newton", "fisher-scoring"])]
+        #[arg(long, default_value = "damped-newton", value_parser = ["damped-newton", "fisher-scoring", "trust-region"])]
         eta_optimizer: String,
         #[arg(long, default_value = "full-implicit-closure", value_parser = ["full-implicit-closure", "implicit-adjoint"])]
         laplace_gradient_backend: String,
@@ -998,6 +998,7 @@ fn run(cli: Cli) -> Result<()> {
             let opt_kind: fit::OptimizerKind = optimizer.parse().map_err(anyhow::Error::msg)?;
             let eta_mode = match eta_optimizer.as_str() {
                 "fisher-scoring" => model::EtaOptimizerMode::FisherScoring,
+                "trust-region" => model::EtaOptimizerMode::TrustRegion,
                 _ => model::EtaOptimizerMode::DampedNewton,
             };
             let gradient_backend = match laplace_gradient_backend.as_str() {

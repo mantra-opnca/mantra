@@ -69,6 +69,16 @@ Operates on the product manifold $\mathcal{M} = \mathbb{R}^p \times \operatornam
 3. **Adaptive Radius Update**:
    Evaluates $\rho_k = \frac{f(x_k) - f(R_{x_k}(\eta_k))}{m_k(0) - m_k(\eta_k)}$ along retraction $R_{x_k}(\eta) = x_k + \eta$, contracting radius ($\times 0.25$) on poor agreement ($\rho < 0.25$) and expanding ($\times 2.0$) on strong agreement ($\rho > 0.75$) near the boundary.
 
+This same Steihaug-Toint tCG/adaptive-radius algorithm also has a per-subject counterpart:
+`EtaOptimizerMode::TrustRegion` (`--eta-optimizer trust-region`) applies it to the *inner*
+per-subject conditional-mode (EBE) search instead of the outer population fit. There the
+coordinate is already flat/single-chart (no heterogeneous parameter charts to correct for), so no
+Riemannian metric is needed — it is plain, non-Riemannian Steihaug-Toint tCG, implemented
+independently in `mantra-engine` (`eta_steihaug_toint_tcg`, `trust_region_eta_search`) rather than
+reused from `fit_rtr` here, since `mantra-engine` sits below `mantra-fit` in the crate dependency
+graph. See [`validation/population/optimizer_runtime.md`](../population/optimizer_runtime.md) for
+its per-subject wall-clock/iteration-count comparison against `damped_newton`/`fisher_scoring`.
+
 ### G. Euclidean Steepest Descent (`fit_euclidean`)
 Unconditioned descent along the normalized Euclidean gradient:
 $$p_k = - \frac{g_k}{\max(\|g_k\|_2, 1.0)}$$
@@ -110,6 +120,7 @@ Per MANTRA's scientific invariants, all optimizer calculations are validated aga
 | **Riemannian Self-Adjointness** | $G_{next} \mathcal{H}_{k+1} \equiv (G_{next} \mathcal{H}_{k+1})^T$ | $2.49 \times 10^{-14}$ | $10^{-12}$ | **PASS** |
 | **Steihaug-Toint tCG Boundary Constraint** | Truncated CG on indefinite quadratic under Riemannian metric $G$ | $0.0$ | $10^{-12}$ | **PASS** |
 | **L-BFGS Two-Loop Recursion** | Dense unrolled BFGS operator product in `mantra-reference` | $< 10^{-15}$ | $10^{-14}$ | **PASS** |
+| **Eta-Level (Flat) Steihaug-Toint tCG Boundary Constraint** | `mantra-engine`'s independent per-subject tCG (`eta_steihaug_toint_tcg`), verified against the same negative-curvature-boundary and unconstrained-Newton-recovery invariants as the Riemannian version above | $0.0$ | $10^{-11}$ | **PASS** |
 
 Machine-readable verification report: [`validation/optimizers/reports/oracle_verification.json`](reports/oracle_verification.json).
 
@@ -162,6 +173,9 @@ cargo run -p mantra-cli -- fit model.json events.json --optimizer natural-gradie
 
 # Full Fisher scoring with Fisher conditional mode
 cargo run -p mantra-cli -- fit model.json events.json --optimizer fisher --eta-optimizer fisher-scoring
+
+# Riemannian Natural Gradient outer fit with trust-region (Steihaug-Toint tCG) conditional mode
+cargo run -p mantra-cli -- fit model.json events.json --optimizer natural-gradient --eta-optimizer trust-region
 
 # Dense Powell-damped Euclidean BFGS
 cargo run -p mantra-cli -- fit model.json events.json --optimizer bfgs
