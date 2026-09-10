@@ -29,7 +29,8 @@ use mantra_fit::{
     ParameterUncertaintyRequest,
 };
 use mantra_model::{
-    load_model_package, ExecutableModelPlan, ModelPackage, ParameterRole, RuntimePolicy,
+    load_model_package, EtaOptimizerMode, ExecutableModelPlan, ModelPackage, ParameterRole,
+    RuntimePolicy,
 };
 use mantra_reference::marginal_likelihood::{
     reference_marginal_loglik_2d, reference_normal_intercept_marginal_loglik,
@@ -69,11 +70,12 @@ const TIERS: &[TierSpec] = &[
     },
 ];
 
-fn parse_args() -> (usize, Option<usize>, u64, PathBuf) {
+fn parse_args() -> (usize, Option<usize>, u64, PathBuf, EtaOptimizerMode) {
     let mut replicates = 20usize;
     let mut tier6_replicates = None;
     let mut seed = 20260910u64;
     let mut output = None;
+    let mut eta_optimizer = EtaOptimizerMode::DampedNewton;
     let args: Vec<String> = std::env::args().collect();
     let mut i = 1;
     while i < args.len() {
@@ -98,6 +100,17 @@ fn parse_args() -> (usize, Option<usize>, u64, PathBuf) {
                 output = Some(PathBuf::from(&args[i + 1]));
                 i += 2;
             }
+            "--eta-optimizer" => {
+                eta_optimizer = match args[i + 1].as_str() {
+                    "fisher-scoring" => EtaOptimizerMode::FisherScoring,
+                    "trust-region" => EtaOptimizerMode::TrustRegion,
+                    "damped-newton" => EtaOptimizerMode::DampedNewton,
+                    other => panic!(
+                        "--eta-optimizer expects damped-newton|fisher-scoring|trust-region, got '{other}'"
+                    ),
+                };
+                i += 2;
+            }
             _ => i += 1,
         }
     }
@@ -105,7 +118,7 @@ fn parse_args() -> (usize, Option<usize>, u64, PathBuf) {
     let output = output.unwrap_or_else(|| {
         root.join("validation/calibration_ladder/reports/calibration_ladder.json")
     });
-    (replicates, tier6_replicates, seed, output)
+    (replicates, tier6_replicates, seed, output, eta_optimizer)
 }
 
 /// Per-tier replicate count. Tier 6's `generic_ode` Michaelis-Menten eta-mode search is
@@ -126,7 +139,7 @@ fn replicates_for_tier(
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let (replicates, tier6_replicates, seed, output_path) = parse_args();
+    let (replicates, tier6_replicates, seed, output_path, eta_optimizer) = parse_args();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let fixtures_dir = root.join("validation/calibration_ladder/fixtures");
     if let Some(parent) = output_path.parent() {
@@ -136,7 +149,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("==========================================================================");
     println!("MANTRA G1 Simulation-Estimation Calibration Ladder (Issue #10)");
     println!(
-        "Tiers 0, 1, 2, 6 | {replicates} replicates/tier (Tier 6: {}) | seed {seed}",
+        "Tiers 0, 1, 2, 6 | {replicates} replicates/tier (Tier 6: {}) | seed {seed} | eta_optimizer {eta_optimizer:?}",
         replicates_for_tier(&TIERS[3], replicates, tier6_replicates)
     );
     println!("==========================================================================");
@@ -148,7 +161,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "\n>>> Tier {}: {} ({tier_replicates} replicates)",
             tier.index, tier.name
         );
-        let report = run_tier(tier, &fixtures_dir, tier_replicates, seed)?;
+        let report = run_tier(tier, &fixtures_dir, tier_replicates, seed, eta_optimizer)?;
         tier_reports.push(report);
     }
 
@@ -170,6 +183,7 @@ fn run_tier(
     fixtures_dir: &Path,
     replicates: usize,
     seed: u64,
+    eta_optimizer: EtaOptimizerMode,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let truth_bytes = fs::read(fixtures_dir.join(format!("{}_truth.model.json", tier.name)))?;
     let initial_bytes = fs::read(fixtures_dir.join(format!("{}_initial.model.json", tier.name)))?;
@@ -185,6 +199,7 @@ fn run_tier(
 
     let policy = RuntimePolicy {
         capture_subject_failures: true,
+        eta_optimizer,
         ..RuntimePolicy::default()
     };
 
