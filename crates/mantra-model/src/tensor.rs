@@ -24,7 +24,9 @@
 //! and reduces `offset`'s two-part rank to today's plain colexicographic rank bit-for-bit, so it
 //! needs no special-cased code path anywhere in this module.
 
+use std::cell::RefCell;
 use std::ops::{Index, IndexMut};
+use std::rc::Rc;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tensor2 {
@@ -57,7 +59,7 @@ pub struct Tensor4 {
 /// this is not a special case in `offset`/`packed_len` below, just the `T = 0` instance of the same
 /// formula, and it is what makes every existing `Tensor3`/`Tensor4` byte layout provably unchanged
 /// for dense tensors.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Grading {
     theta_count: usize,
     max_theta_degree: u8,
@@ -118,6 +120,13 @@ impl Grading {
     /// colexicographic rank of the theta part times the eta block's width, plus the
     /// colexicographic rank of the eta part. Degenerates to the plain colexicographic rank when
     /// `theta_count == 0` (`g` is always `0`, so `block_offset` and the theta-rank term vanish).
+    ///
+    /// Costs several times as many `binomial` calls as the plain colex-rank formula it
+    /// generalizes, and every `Tensor3`/`Tensor4` read/write pays it. A per-`(dim, grading)`
+    /// lookup-table optimization was attempted here and measured to regress Tier 6 wall-clock
+    /// *worse*, not better (cache-thrashing risk when call sites alternate gradings faster than
+    /// expected) — reverted; see the branch history rather than re-attempting this shape without
+    /// new measurement.
     fn offset(&self, sorted_idx: &[usize], dim: usize) -> usize {
         let order = sorted_idx.len();
         let g = self.theta_degree(sorted_idx);
@@ -205,21 +214,67 @@ fn retained_indices(dim: usize, grading: Grading, order: usize) -> Vec<Vec<usize
     out
 }
 
+thread_local! {
+    // `multiply_owned`/`divide_owned`/`compose_scalar_owned` call `retained_indices_order3/4` on
+    // every invocation, and those run inside `generic_ode`'s `rhs`/`jac` closures -- evaluated
+    // once per BDF step (and per Jacobian sparsity-probe column). Rebuilding the retained set via
+    // `canonical_tuples`'s recursion on every call measurably regressed Tier 6 wall-clock (740
+    // ms/iteration vs. a 467 ms/iteration pre-#119 baseline at the same seed/iteration count), and
+    // a `HashMap`-memoized `Rc` (a cache *hit* is a refcount bump, not an allocation) was still not
+    // enough (577 ms/iteration) -- hashing `(dim, Grading)` on every call turned out to cost more
+    // than the dense nested loop it replaced. Within one `generic_ode` solve, every call in this
+    // hot path uses the *same* `(dim, grading)` thousands of times in a row before it ever changes
+    // (a whole `rhs`/`jac` evaluation, or a whole tensor operation, stays at one coordinate's
+    // grading), so a single-slot last-used cache -- an equality check against two small fields, no
+    // hashing -- is the right structure, not a general-purpose map. Caching is per-thread (never
+    // shared across threads), so this can't affect cross-thread bitwise invariance.
+    static ORDER3_CACHE: RefCell<CachedIndices<3>> = const { RefCell::new(None) };
+    static ORDER4_CACHE: RefCell<CachedIndices<4>> = const { RefCell::new(None) };
+}
+
+type CachedIndices<const K: usize> = Option<((usize, Grading), Rc<Vec<[usize; K]>>)>;
+
 /// Every retained order-3 canonical multi-index under `grading` — replaces the
 /// `for i in 0..n { for j in i..n { for k in j..n {...} } }` nests in `higher_order_dual.rs`.
-pub fn retained_indices_order3(dim: usize, grading: Grading) -> Vec<[usize; 3]> {
-    retained_indices(dim, grading, 3)
-        .into_iter()
-        .map(|idx| [idx[0], idx[1], idx[2]])
-        .collect()
+/// Memoized (last `(dim, grading)` used) per thread; see `ORDER3_CACHE`'s comment. Iterate with
+/// `for &idx in retained_indices_order3(dim, grading).iter() { ... }`.
+pub fn retained_indices_order3(dim: usize, grading: Grading) -> Rc<Vec<[usize; 3]>> {
+    ORDER3_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if let Some((key, value)) = cache.as_ref() {
+            if *key == (dim, grading) {
+                return value.clone();
+            }
+        }
+        let value: Rc<Vec<[usize; 3]>> = Rc::new(
+            retained_indices(dim, grading, 3)
+                .into_iter()
+                .map(|idx| [idx[0], idx[1], idx[2]])
+                .collect(),
+        );
+        *cache = Some(((dim, grading), value.clone()));
+        value
+    })
 }
 
 /// The order-4 sibling of [`retained_indices_order3`].
-pub fn retained_indices_order4(dim: usize, grading: Grading) -> Vec<[usize; 4]> {
-    retained_indices(dim, grading, 4)
-        .into_iter()
-        .map(|idx| [idx[0], idx[1], idx[2], idx[3]])
-        .collect()
+pub fn retained_indices_order4(dim: usize, grading: Grading) -> Rc<Vec<[usize; 4]>> {
+    ORDER4_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if let Some((key, value)) = cache.as_ref() {
+            if *key == (dim, grading) {
+                return value.clone();
+            }
+        }
+        let value: Rc<Vec<[usize; 4]>> = Rc::new(
+            retained_indices(dim, grading, 4)
+                .into_iter()
+                .map(|idx| [idx[0], idx[1], idx[2], idx[3]])
+                .collect(),
+        );
+        *cache = Some(((dim, grading), value.clone()));
+        value
+    })
 }
 
 impl Tensor2 {
@@ -674,10 +729,10 @@ mod tests {
         let dim = 5;
         let grading = Grading::dense().with_theta_count(1);
         let mut t3 = Tensor3::zeros(dim, grading);
-        for idx in retained_indices_order3(dim, grading) {
+        for &idx in retained_indices_order3(dim, grading).iter() {
             t3[idx] = (idx[0] * 100 + idx[1] * 10 + idx[2]) as f64;
         }
-        for idx in retained_indices_order3(dim, grading) {
+        for &idx in retained_indices_order3(dim, grading).iter() {
             assert_eq!(
                 t3[idx],
                 (idx[0] * 100 + idx[1] * 10 + idx[2]) as f64,
@@ -731,7 +786,7 @@ mod tests {
             .map(|v| [v[0], v[1], v[2]])
             .filter(|idx| grading.retains_sorted(idx))
             .collect();
-        let mut actual = retained_indices_order3(dim, grading);
+        let mut actual = retained_indices_order3(dim, grading).as_ref().clone();
         expected.sort();
         actual.sort();
         assert_eq!(actual, expected);
@@ -746,7 +801,7 @@ mod tests {
             .map(|v| [v[0], v[1], v[2], v[3]])
             .filter(|idx| grading.retains_sorted(idx))
             .collect();
-        let mut actual = retained_indices_order4(dim, grading);
+        let mut actual = retained_indices_order4(dim, grading).as_ref().clone();
         expected.sort();
         actual.sort();
         assert_eq!(actual, expected);

@@ -1880,13 +1880,13 @@ fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> Hig
             out.d2[sj][si] = dual.d2[j][i];
         }
     }
-    for idx in retained_indices_order3(n, out.d3.grading()) {
+    for &idx in retained_indices_order3(n, out.d3.grading()).iter() {
         if let [Some(i), Some(j), Some(k)] = idx.map(inverse_struct_index) {
             out.d3[idx] = dual.d3[[i, j, k]];
         }
     }
     if dual.max_order >= 4 {
-        for idx in retained_indices_order4(n, out.d4.grading()) {
+        for &idx in retained_indices_order4(n, out.d4.grading()).iter() {
             if let [Some(i), Some(j), Some(k), Some(l)] = idx.map(inverse_struct_index) {
                 out.d4[idx] = dual.d4[[i, j, k, l]];
             }

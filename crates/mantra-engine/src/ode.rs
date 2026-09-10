@@ -1461,8 +1461,8 @@ dose it with bolus/infusion instead"
 struct SymmetricIndex {
     dimension: usize,
     order2: Vec<[usize; 2]>,
-    order3: Vec<[usize; 3]>,
-    order4: Vec<[usize; 4]>,
+    order3: Rc<Vec<[usize; 3]>>,
+    order4: Rc<Vec<[usize; 4]>>,
     d3_grading: Grading,
     d4_grading: Grading,
 }
@@ -1477,7 +1477,7 @@ impl SymmetricIndex {
         let order4 = if max_order >= 4 {
             retained_indices_order4(dimension, d4_grading)
         } else {
-            Vec::new()
+            Rc::new(Vec::new())
         };
 
         Self {
@@ -1503,10 +1503,10 @@ impl SymmetricIndex {
         for idx in &self.order2 {
             packed.push(dual.d2[idx[0]][idx[1]]);
         }
-        for idx in &self.order3 {
+        for idx in self.order3.iter() {
             packed.push(dual.d3[*idx]);
         }
-        for idx in &self.order4 {
+        for idx in self.order4.iter() {
             packed.push(dual.d4[*idx]);
         }
         packed

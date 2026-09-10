@@ -196,7 +196,7 @@ fn compose_scalar_owned(mut f: HigherOrderDual, outer: &[f64]) -> HigherOrderDua
         // Every sub-triple of a retained order-4 index is itself retained (the down-set property
         // `GradingPolicy`'s doc comment proves), so each `f.d3[...]` read below is always in
         // bounds for this tensor's own grading.
-        for [i, j, k, l] in retained_indices_order4(n, f.d4.grading()) {
+        for &[i, j, k, l] in retained_indices_order4(n, f.d4.grading()).iter() {
             let fi = f.d1[i];
             let fj = f.d1[j];
             let fk = f.d1[k];
@@ -222,7 +222,7 @@ fn compose_scalar_owned(mut f: HigherOrderDual, outer: &[f64]) -> HigherOrderDua
         }
     }
     if order >= 3 {
-        for [i, j, k] in retained_indices_order3(n, f.d3.grading()) {
+        for &[i, j, k] in retained_indices_order3(n, f.d3.grading()).iter() {
             let value = outer[1] * f.d3[[i, j, k]]
                 + outer[2] * (f.d2[i][j] * f.d1[k] + f.d2[i][k] * f.d1[j] + f.d2[j][k] * f.d1[i])
                 + outer[3] * f.d1[i] * f.d1[j] * f.d1[k];
@@ -509,18 +509,35 @@ impl DualNumber for HigherOrderDual {
         {
             *left += right;
         }
-        let mut new_d3 = Tensor3::zeros(n, d3_grading);
-        for idx in retained_indices_order3(n, d3_grading) {
-            new_d3[idx] = self.d3[idx] + other.d3[idx];
+        // The common case is `self.d3.grading() == d3_grading` (both operands already share the
+        // same real grading, or this operand isn't the dense one) -- mutate in place then, no
+        // allocation, exactly like the pre-#119 raw-slice zip. Only reallocate on a genuine
+        // mismatch (a dense literal operand whose storage layout doesn't match the smaller graded
+        // one) -- see `effective_grading`'s doc comment.
+        if self.d3.grading() == d3_grading {
+            for &idx in retained_indices_order3(n, d3_grading).iter() {
+                self.d3[idx] += other.d3[idx];
+            }
+        } else {
+            let mut new_d3 = Tensor3::zeros(n, d3_grading);
+            for &idx in retained_indices_order3(n, d3_grading).iter() {
+                new_d3[idx] = self.d3[idx] + other.d3[idx];
+            }
+            self.d3 = new_d3;
         }
-        self.d3 = new_d3;
         if self.max_order >= 4 {
             let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
-            let mut new_d4 = Tensor4::zeros(n, d4_grading);
-            for idx in retained_indices_order4(n, d4_grading) {
-                new_d4[idx] = self.d4[idx] + other.d4[idx];
+            if self.d4.grading() == d4_grading {
+                for &idx in retained_indices_order4(n, d4_grading).iter() {
+                    self.d4[idx] += other.d4[idx];
+                }
+            } else {
+                let mut new_d4 = Tensor4::zeros(n, d4_grading);
+                for &idx in retained_indices_order4(n, d4_grading).iter() {
+                    new_d4[idx] = self.d4[idx] + other.d4[idx];
+                }
+                self.d4 = new_d4;
             }
-            self.d4 = new_d4;
         } else if self.d4.packed_len() != 0 {
             self.d4 = Tensor4::zeros(0, Grading::dense());
         }
@@ -544,18 +561,31 @@ impl DualNumber for HigherOrderDual {
         {
             *left -= right;
         }
-        let mut new_d3 = Tensor3::zeros(n, d3_grading);
-        for idx in retained_indices_order3(n, d3_grading) {
-            new_d3[idx] = self.d3[idx] - other.d3[idx];
+        // See `add_owned`'s comment on the in-place-vs-fresh-buffer split.
+        if self.d3.grading() == d3_grading {
+            for &idx in retained_indices_order3(n, d3_grading).iter() {
+                self.d3[idx] -= other.d3[idx];
+            }
+        } else {
+            let mut new_d3 = Tensor3::zeros(n, d3_grading);
+            for &idx in retained_indices_order3(n, d3_grading).iter() {
+                new_d3[idx] = self.d3[idx] - other.d3[idx];
+            }
+            self.d3 = new_d3;
         }
-        self.d3 = new_d3;
         if self.max_order >= 4 {
             let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
-            let mut new_d4 = Tensor4::zeros(n, d4_grading);
-            for idx in retained_indices_order4(n, d4_grading) {
-                new_d4[idx] = self.d4[idx] - other.d4[idx];
+            if self.d4.grading() == d4_grading {
+                for &idx in retained_indices_order4(n, d4_grading).iter() {
+                    self.d4[idx] -= other.d4[idx];
+                }
+            } else {
+                let mut new_d4 = Tensor4::zeros(n, d4_grading);
+                for &idx in retained_indices_order4(n, d4_grading).iter() {
+                    new_d4[idx] = self.d4[idx] - other.d4[idx];
+                }
+                self.d4 = new_d4;
             }
-            self.d4 = new_d4;
         } else if self.d4.packed_len() != 0 {
             self.d4 = Tensor4::zeros(0, Grading::dense());
         }
@@ -570,23 +600,39 @@ impl DualNumber for HigherOrderDual {
         // Every sub-multi-index of a retained order-4/3 index is itself retained (the down-set
         // property `GradingPolicy`'s doc comment proves) at the same cap, so every `leibniz_sum`
         // read below -- of either operand, at its own unmodified pre-multiply value -- stays in
-        // bounds. Both new tensors are built in a fresh buffer (never mutating `self.d3`/`d4` in
-        // place) so a mid-loop `self.d3[idx']` read from an earlier iteration can't observe a
-        // partially-updated value, and so a dense operand's mismatched storage layout is never
-        // written into as if it already had the effective (possibly smaller) grading.
-        let new_d4 = if self.max_order >= 4 {
+        // bounds regardless of which branch runs. Multiply's Leibniz sum has no self-referential
+        // lower-order dependency (unlike divide's), so order-4 can safely run before order-3 while
+        // both still read only the original, unmodified operands -- matching the pre-#119
+        // in-place algorithm's own d4-then-d3-then-d2-then-d1 order. In place (no allocation) when
+        // this tensor's own grading already matches the effective one (the common case); a fresh
+        // buffer only when it doesn't (a dense literal operand's mismatched storage layout would
+        // otherwise be written into as if it already had the smaller graded shape).
+        if self.max_order >= 4 {
             let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
-            let mut t = Tensor4::zeros(n, d4_grading);
-            for idx in retained_indices_order4(n, d4_grading) {
-                t[idx] = leibniz_sum(&self, other, &idx, false);
+            if self.d4.grading() == d4_grading {
+                for &idx in retained_indices_order4(n, d4_grading).iter() {
+                    self.d4[idx] = leibniz_sum(&self, other, &idx, false);
+                }
+            } else {
+                let mut new_d4 = Tensor4::zeros(n, d4_grading);
+                for &idx in retained_indices_order4(n, d4_grading).iter() {
+                    new_d4[idx] = leibniz_sum(&self, other, &idx, false);
+                }
+                self.d4 = new_d4;
             }
-            Some(t)
+        } else if self.d4.packed_len() != 0 {
+            self.d4 = Tensor4::zeros(0, Grading::dense());
+        }
+        if self.d3.grading() == d3_grading {
+            for &idx in retained_indices_order3(n, d3_grading).iter() {
+                self.d3[idx] = leibniz_sum(&self, other, &idx, false);
+            }
         } else {
-            None
-        };
-        let mut new_d3 = Tensor3::zeros(n, d3_grading);
-        for idx in retained_indices_order3(n, d3_grading) {
-            new_d3[idx] = leibniz_sum(&self, other, &idx, false);
+            let mut new_d3 = Tensor3::zeros(n, d3_grading);
+            for &idx in retained_indices_order3(n, d3_grading).iter() {
+                new_d3[idx] = leibniz_sum(&self, other, &idx, false);
+            }
+            self.d3 = new_d3;
         }
         for i in 0..n {
             for j in i..n {
@@ -599,8 +645,6 @@ impl DualNumber for HigherOrderDual {
             self.d1[i] = leibniz_sum(&self, other, &[i], false);
         }
         self.value *= other.value;
-        self.d3 = new_d3;
-        self.d4 = new_d4.unwrap_or_else(|| Tensor4::zeros(0, Grading::dense()));
         self
     }
 
@@ -627,25 +671,41 @@ impl DualNumber for HigherOrderDual {
         // right-hand side (`exclude_full_set` removes only the order-k self-term, not the lower
         // orders read through the other subset sizes) -- so `self.d3` must already hold `h`'s
         // divided value, not `f`'s original one, by the time the order-4 loop's `leibniz_sum`
-        // reads it. `self.d3`/`self.d4` are still rebuilt into fresh buffers (not mutated slot by
-        // slot in place) so a dense operand's mismatched storage layout is never written into as
-        // if it already had the effective (possibly smaller) grading -- but `self.d3 = new_d3`
-        // must happen *before* the order-4 loop runs, preserving the value/d1/d2/d3/d4 ascending
-        // order the original in-place implementation relied on.
-        let mut new_d3 = Tensor3::zeros(n, d3_grading);
-        for idx in retained_indices_order3(n, d3_grading) {
-            let numerator = self.d3[idx];
-            new_d3[idx] = (numerator - leibniz_sum(&self, other, &idx, true)) / other.value;
+        // reads it, which the in-place branch gets for free (each slot is finalized before the
+        // next order's loop starts) and the fresh-buffer branch gets by assigning `self.d3` before
+        // the order-4 loop runs, preserving the value/d1/d2/d3/d4 ascending order the original
+        // in-place implementation relied on. In place (no allocation) when this tensor's own
+        // grading already matches the effective one; a fresh buffer only on a genuine mismatch --
+        // see `add_owned`'s comment.
+        if self.d3.grading() == d3_grading {
+            for &idx in retained_indices_order3(n, d3_grading).iter() {
+                let numerator = self.d3[idx];
+                self.d3[idx] = (numerator - leibniz_sum(&self, other, &idx, true)) / other.value;
+            }
+        } else {
+            let mut new_d3 = Tensor3::zeros(n, d3_grading);
+            for &idx in retained_indices_order3(n, d3_grading).iter() {
+                let numerator = self.d3[idx];
+                new_d3[idx] = (numerator - leibniz_sum(&self, other, &idx, true)) / other.value;
+            }
+            self.d3 = new_d3;
         }
-        self.d3 = new_d3;
         if self.max_order >= 4 {
             let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
-            let mut new_d4 = Tensor4::zeros(n, d4_grading);
-            for idx in retained_indices_order4(n, d4_grading) {
-                let numerator = self.d4[idx];
-                new_d4[idx] = (numerator - leibniz_sum(&self, other, &idx, true)) / other.value;
+            if self.d4.grading() == d4_grading {
+                for &idx in retained_indices_order4(n, d4_grading).iter() {
+                    let numerator = self.d4[idx];
+                    self.d4[idx] =
+                        (numerator - leibniz_sum(&self, other, &idx, true)) / other.value;
+                }
+            } else {
+                let mut new_d4 = Tensor4::zeros(n, d4_grading);
+                for &idx in retained_indices_order4(n, d4_grading).iter() {
+                    let numerator = self.d4[idx];
+                    new_d4[idx] = (numerator - leibniz_sum(&self, other, &idx, true)) / other.value;
+                }
+                self.d4 = new_d4;
             }
-            self.d4 = new_d4;
         } else {
             self.d4 = Tensor4::zeros(0, Grading::dense());
         }
