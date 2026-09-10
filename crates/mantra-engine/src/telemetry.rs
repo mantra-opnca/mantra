@@ -296,13 +296,15 @@ pub fn snapshot() -> TelemetrySnapshot {
     }
 }
 
+/// Guards the process-global counters above so tests that call `enable`/`reset`/`snapshot` don't
+/// race each other — used by this module's own tests and by `ode::tests`' batching-regression
+/// tests (issue #124), which are the only other place in this crate that touches telemetry state.
+#[cfg(test)]
+pub(crate) static TEST_SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
-
-    // The counters are process-global, so these tests must not run concurrently with each other.
-    static SERIAL: Mutex<()> = Mutex::new(());
 
     fn stats(steps: u64, newton: u64) -> SegmentSolveStatistics {
         SegmentSolveStatistics {
@@ -314,7 +316,7 @@ mod tests {
 
     #[test]
     fn disabled_recording_leaves_every_counter_at_zero() {
-        let _guard = SERIAL.lock().unwrap();
+        let _guard = TEST_SERIAL.lock().unwrap();
         reset();
         disable();
         record_segment_solve(SolveOrder::Second, 14, 1, stats(200, 400));
@@ -327,7 +329,7 @@ mod tests {
 
     #[test]
     fn snapshot_separates_orders_and_derives_the_newton_discriminator() {
-        let _guard = SERIAL.lock().unwrap();
+        let _guard = TEST_SERIAL.lock().unwrap();
         reset();
         enable();
         // Two second-order solves: 100 accepted steps and 25 rejected, 250 Newton iterations.
@@ -381,7 +383,7 @@ mod tests {
 
     #[test]
     fn reset_clears_counters_but_not_the_enabled_flag() {
-        let _guard = SERIAL.lock().unwrap();
+        let _guard = TEST_SERIAL.lock().unwrap();
         reset();
         enable();
         record_segment_solve(SolveOrder::First, 6, 1, stats(10, 20));
