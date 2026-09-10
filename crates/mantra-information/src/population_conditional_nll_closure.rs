@@ -34,7 +34,7 @@ use mantra_engine::{
     eta_prior_omega_natural_hessian, evaluate_subject_seeded, solve_cholesky, SubjectModeCache,
 };
 use mantra_manifolds::SpdPoint;
-use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{cholesky, ExecutableModelPlan, GradingPolicy, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
 use schemars::JsonSchema;
@@ -547,7 +547,12 @@ pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
 
     let (_, joint_gradient, joint_hessian) =
         conditional_nll_joint_gradient_hessian(model, subject, &eta_hat)?;
-    let higher = conditional_nll_joint_third_order_derivatives(model, subject, &eta_hat)?;
+    let higher = conditional_nll_joint_third_order_derivatives(
+        model,
+        subject,
+        &eta_hat,
+        GradingPolicy::Gradient,
+    )?;
     let h: Vec<Vec<f64>> = (0..q)
         .map(|i| joint_hessian[eta_pos(i)][eta_pos(0)..eta_pos(0) + q].to_vec())
         .collect();
@@ -706,7 +711,12 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
         }
     }
 
-    let higher = conditional_nll_joint_higher_order_derivatives(model, subject, &eta_hat)?;
+    let higher = conditional_nll_joint_higher_order_derivatives(
+        model,
+        subject,
+        &eta_hat,
+        GradingPolicy::Hessian,
+    )?;
     let is_omega = |c: usize| c >= p + r;
 
     // `dH_i/d(theta_c)`, a `q x q` matrix per `theta_c`.

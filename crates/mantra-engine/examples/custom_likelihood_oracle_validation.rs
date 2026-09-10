@@ -25,8 +25,8 @@ use mantra_engine::{
     PredictionRecordState,
 };
 use mantra_model::{
-    load_model_package, resolve_likelihood, DualNumber, HigherOrderDual, ObservationLikelihood,
-    ResidualError, RuntimePolicy,
+    load_model_package, resolve_likelihood, DualNumber, GradingPolicy, HigherOrderDual,
+    ObservationLikelihood, ResidualError, RuntimePolicy,
 };
 use mantra_reference::finite_difference_gradient_hessian;
 use mantra_reference::likelihood::{
@@ -370,8 +370,13 @@ fn main() {
     assert!(hess_diff < 1e-4);
 
     // Validate joint higher-order derivatives
-    let joint_dual = conditional_nll_joint_higher_order_derivatives(&plan, subject, &eval.eta)
-        .expect("joint higher order derivatives");
+    let joint_dual = conditional_nll_joint_higher_order_derivatives(
+        &plan,
+        subject,
+        &eval.eta,
+        GradingPolicy::Dense,
+    )
+    .expect("joint higher order derivatives");
     println!(
         "  Joint higher-order dual computed successfully (dimension = {})",
         joint_dual.dimension()

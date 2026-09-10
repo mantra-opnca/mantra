@@ -39,8 +39,59 @@ use mantra_types::{MantraError, Result};
 
 use crate::{
     abs_outer, asin_outer, atan_outer, cos_outer, digamma_outer, lgamma_outer, sin_outer,
-    sqrt_outer, DualNumber, Tensor2, Tensor3, Tensor4,
+    sqrt_outer,
+    tensor::{retained_indices_order3, retained_indices_order4, Grading},
+    DualNumber, Tensor2, Tensor3, Tensor4,
 };
+
+/// Which slots of a fresh `HigherOrderDual`'s `d3`/`d4` are retained (issue #119, "theta-graded
+/// jets"). An exhaustive grep of every `.d3[`/`.d4[` *read* site in the workspace shows no
+/// consumer ever indexes a slot with more than 2 theta-typed entries on the Hessian/IFT path, or
+/// more than 1 on the adjoint-gradient path (which never reads `d4` at all) — the rest of a dense
+/// fourth-order tensor is computed, integrated through `generic_ode`'s BDF solver at real cost,
+/// and never read. `theta_count` (how many of a dual's leading coordinates are theta-typed, as
+/// opposed to eta-typed) is supplied by the caller: `mantra-model`/`mantra-engine`'s tensor code
+/// never assumes a layout, since two different layouts exist in production (the ODE/structural
+/// carrier `[fixed_log; eta]`, `theta_count = p`, and the widened NLL carrier
+/// `[fixed_log; residual_log; eta]`, `theta_count = p + r`).
+///
+/// The rule is safe because the retained set is a **down-set** under sub-multi-index: dropping to
+/// a stricter, non-increasing cap as order increases means every propagation rule below
+/// (`leibniz_sum`, and the loops in `multiply_owned`/`compose_scalar_owned`/`divide_owned`) reads
+/// only sub-multi-indices of the slot it writes, so if a write is retained, every read it needs is
+/// retained too — truncation is a ring homomorphism, and no dropped slot is ever needed by a
+/// retained one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GradingPolicy {
+    /// No slot dropped — needed by every finite-difference oracle sweep that checks *every*
+    /// `d3`/`d4` entry, since those sweeps are the correctness backstop for orders 3-4 and must
+    /// not be limited to the slots production happens to read.
+    Dense,
+    /// Retains at most 2 theta-typed indices per slot at every order — the Hessian/IFT path.
+    Hessian,
+    /// Retains at most 1 theta-typed index at order 3 and never builds `d4` at all (mirrors
+    /// `max_order < 4`'s existing zero-dimensional convention) — the adjoint-gradient path.
+    Gradient,
+}
+
+impl GradingPolicy {
+    fn tensor3_grading(self, theta_count: usize) -> Grading {
+        match self {
+            GradingPolicy::Dense => Grading::dense(),
+            GradingPolicy::Hessian => Grading::hessian(theta_count),
+            GradingPolicy::Gradient => Grading::gradient(theta_count),
+        }
+    }
+
+    fn tensor4_grading(self, theta_count: usize) -> Grading {
+        match self {
+            GradingPolicy::Dense => Grading::dense(),
+            GradingPolicy::Hessian => Grading::hessian(theta_count),
+            // Never read: the Gradient policy's d4 is always zero-dimensional (max_order < 4).
+            GradingPolicy::Gradient => Grading::dense(),
+        }
+    }
+}
 
 /// A value together with its exact derivative tensors up to fourth order with respect to a
 /// declared coordinate vector. `d1[i]` is `d(value)/dx_i`; `d2[i][j]` is `d²(value)/dx_i/dx_j`;
@@ -55,6 +106,25 @@ pub struct HigherOrderDual {
     pub d3: Tensor3,
     pub d4: Tensor4,
     pub max_order: u8,
+}
+
+/// The grading a binary arithmetic op's *result* should use: whichever operand isn't
+/// `Grading::dense()`, or dense if both are. A dense operand is always compatible with a graded
+/// one because every slot dense would drop that the other operand doesn't is, by construction,
+/// held by a value with identically zero derivatives at every order (a `DualNumber::constant`
+/// literal — the only place a dense operand meets a graded one in this crate) — dropping an
+/// always-zero contribution loses no information. Two operands that are both non-dense but
+/// disagree on grading is a genuine caller bug (e.g. mixing the ODE-carrier `theta_count` with the
+/// widened NLL carrier's), not a case to silently paper over.
+fn effective_grading(a: Grading, b: Grading) -> Grading {
+    if a == Grading::dense() {
+        b
+    } else if b == Grading::dense() {
+        a
+    } else {
+        assert_eq!(a, b, "operands have mismatched non-dense grading");
+        a
+    }
 }
 
 /// Reads the tensor entry at `idx` (order = `idx.len()`, 0..=4).
@@ -123,48 +193,40 @@ fn compose_scalar_owned(mut f: HigherOrderDual, outer: &[f64]) -> HigherOrderDua
     f.max_order = order;
 
     if order >= 4 {
-        for i in 0..n {
-            for j in i..n {
-                for k in j..n {
-                    for l in k..n {
-                        let fi = f.d1[i];
-                        let fj = f.d1[j];
-                        let fk = f.d1[k];
-                        let fl = f.d1[l];
-                        let value = outer[1] * f.d4[[i, j, k, l]]
-                            + outer[2]
-                                * (f.d3[[i, j, k]] * fl
-                                    + f.d3[[i, j, l]] * fk
-                                    + f.d3[[i, k, l]] * fj
-                                    + f.d3[[j, k, l]] * fi
-                                    + f.d2[i][j] * f.d2[k][l]
-                                    + f.d2[i][k] * f.d2[j][l]
-                                    + f.d2[i][l] * f.d2[j][k])
-                            + outer[3]
-                                * (f.d2[i][j] * fk * fl
-                                    + f.d2[i][k] * fj * fl
-                                    + f.d2[i][l] * fj * fk
-                                    + f.d2[j][k] * fi * fl
-                                    + f.d2[j][l] * fi * fk
-                                    + f.d2[k][l] * fi * fj)
-                            + outer[4] * fi * fj * fk * fl;
-                        f.d4[[i, j, k, l]] = value;
-                    }
-                }
-            }
+        // Every sub-triple of a retained order-4 index is itself retained (the down-set property
+        // `GradingPolicy`'s doc comment proves), so each `f.d3[...]` read below is always in
+        // bounds for this tensor's own grading.
+        for [i, j, k, l] in retained_indices_order4(n, f.d4.grading()) {
+            let fi = f.d1[i];
+            let fj = f.d1[j];
+            let fk = f.d1[k];
+            let fl = f.d1[l];
+            let value = outer[1] * f.d4[[i, j, k, l]]
+                + outer[2]
+                    * (f.d3[[i, j, k]] * fl
+                        + f.d3[[i, j, l]] * fk
+                        + f.d3[[i, k, l]] * fj
+                        + f.d3[[j, k, l]] * fi
+                        + f.d2[i][j] * f.d2[k][l]
+                        + f.d2[i][k] * f.d2[j][l]
+                        + f.d2[i][l] * f.d2[j][k])
+                + outer[3]
+                    * (f.d2[i][j] * fk * fl
+                        + f.d2[i][k] * fj * fl
+                        + f.d2[i][l] * fj * fk
+                        + f.d2[j][k] * fi * fl
+                        + f.d2[j][l] * fi * fk
+                        + f.d2[k][l] * fi * fj)
+                + outer[4] * fi * fj * fk * fl;
+            f.d4[[i, j, k, l]] = value;
         }
     }
     if order >= 3 {
-        for i in 0..n {
-            for j in i..n {
-                for k in j..n {
-                    let value = outer[1] * f.d3[[i, j, k]]
-                        + outer[2]
-                            * (f.d2[i][j] * f.d1[k] + f.d2[i][k] * f.d1[j] + f.d2[j][k] * f.d1[i])
-                        + outer[3] * f.d1[i] * f.d1[j] * f.d1[k];
-                    f.d3[[i, j, k]] = value;
-                }
-            }
+        for [i, j, k] in retained_indices_order3(n, f.d3.grading()) {
+            let value = outer[1] * f.d3[[i, j, k]]
+                + outer[2] * (f.d2[i][j] * f.d1[k] + f.d2[i][k] * f.d1[j] + f.d2[j][k] * f.d1[i])
+                + outer[3] * f.d1[i] * f.d1[j] * f.d1[k];
+            f.d3[[i, j, k]] = value;
         }
     }
     if order >= 2 {
@@ -202,15 +264,30 @@ fn standard_normal_density_derivatives(x: f64) -> [f64; 4] {
 
 impl HigherOrderDual {
     fn dimension_zeros(dimension: usize, max_order: u8) -> Self {
+        Self::dimension_zeros_graded(dimension, max_order, Grading::dense(), Grading::dense())
+    }
+
+    /// Builds an all-zero dual with explicit `d3`/`d4` gradings, rather than deriving them from a
+    /// `GradingPolicy` + `theta_count` pair — used where the correct grading is dictated by an
+    /// existing dual's own grading (re-tagged to a new `theta_count`) rather than freshly chosen,
+    /// e.g. `mantra_engine::widen_structural`'s output, or a `generic_ode` boundary state that
+    /// must match its fixed-effect duals' grading exactly (the `multiply_owned`/`divide_owned`
+    /// grading-equality asserts below would otherwise fire on a mismatch).
+    pub fn dimension_zeros_graded(
+        dimension: usize,
+        max_order: u8,
+        d3_grading: Grading,
+        d4_grading: Grading,
+    ) -> Self {
         HigherOrderDual {
             value: 0.0,
             d1: vec![0.0; dimension],
             d2: Tensor2::zeros(dimension),
-            d3: Tensor3::zeros(dimension),
+            d3: Tensor3::zeros(dimension, d3_grading),
             d4: if max_order >= 4 {
-                Tensor4::zeros(dimension)
+                Tensor4::zeros(dimension, d4_grading)
             } else {
-                Tensor4::zeros(0)
+                Tensor4::zeros(0, Grading::dense())
             },
             max_order,
         }
@@ -223,8 +300,41 @@ impl HigherOrderDual {
         out
     }
 
+    /// The graded sibling of `constant_through_order`, for a caller that knows the coordinate's
+    /// theta/eta split and wants a specific `GradingPolicy` applied from the start — seeding at
+    /// the intended grading directly, not building dense and truncating after the fact (see
+    /// `GradingPolicy`'s doc comment for why order matters here).
+    pub fn constant_through_order_graded(
+        value: f64,
+        dimension: usize,
+        max_order: u8,
+        theta_count: usize,
+        policy: GradingPolicy,
+    ) -> Self {
+        assert!(max_order <= 4);
+        let mut out = Self::dimension_zeros_graded(
+            dimension,
+            max_order,
+            policy.tensor3_grading(theta_count),
+            policy.tensor4_grading(theta_count),
+        );
+        out.value = value;
+        out
+    }
+
+    /// An all-zero dual with the same dimension, order, and grading as `self` — for building an
+    /// accumulator that will be combined with values of this exact shape.
+    pub fn zeros_like(&self) -> Self {
+        Self::dimension_zeros_graded(
+            self.dimension(),
+            self.max_order,
+            self.d3.grading(),
+            self.d4.grading(),
+        )
+    }
+
     pub fn truncate_to_third_order(mut self) -> Self {
-        self.d4 = Tensor4::zeros(0);
+        self.d4 = Tensor4::zeros(0, Grading::dense());
         self.max_order = 3;
         self
     }
@@ -384,10 +494,9 @@ impl DualNumber for HigherOrderDual {
 
     fn add_owned(mut self, other: &Self) -> Self {
         assert_eq!(self.dimension(), other.dimension());
+        let n = self.dimension();
+        let d3_grading = effective_grading(self.d3.grading(), other.d3.grading());
         self.max_order = self.max_order.min(other.max_order);
-        if self.max_order < 4 && self.d4.packed_len() != 0 {
-            self.d4 = Tensor4::zeros(0);
-        }
         self.value += other.value;
         for (left, right) in self.d1.iter_mut().zip(&other.d1) {
             *left += right;
@@ -400,33 +509,29 @@ impl DualNumber for HigherOrderDual {
         {
             *left += right;
         }
-        for (left, right) in self
-            .d3
-            .as_packed_mut_slice()
-            .iter_mut()
-            .zip(other.d3.as_packed_slice())
-        {
-            *left += right;
+        let mut new_d3 = Tensor3::zeros(n, d3_grading);
+        for idx in retained_indices_order3(n, d3_grading) {
+            new_d3[idx] = self.d3[idx] + other.d3[idx];
         }
+        self.d3 = new_d3;
         if self.max_order >= 4 {
-            for (left, right) in self
-                .d4
-                .as_packed_mut_slice()
-                .iter_mut()
-                .zip(other.d4.as_packed_slice())
-            {
-                *left += right;
+            let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
+            let mut new_d4 = Tensor4::zeros(n, d4_grading);
+            for idx in retained_indices_order4(n, d4_grading) {
+                new_d4[idx] = self.d4[idx] + other.d4[idx];
             }
+            self.d4 = new_d4;
+        } else if self.d4.packed_len() != 0 {
+            self.d4 = Tensor4::zeros(0, Grading::dense());
         }
         self
     }
 
     fn subtract_owned(mut self, other: &Self) -> Self {
         assert_eq!(self.dimension(), other.dimension());
+        let n = self.dimension();
+        let d3_grading = effective_grading(self.d3.grading(), other.d3.grading());
         self.max_order = self.max_order.min(other.max_order);
-        if self.max_order < 4 && self.d4.packed_len() != 0 {
-            self.d4 = Tensor4::zeros(0);
-        }
         self.value -= other.value;
         for (left, right) in self.d1.iter_mut().zip(&other.d1) {
             *left -= right;
@@ -439,23 +544,20 @@ impl DualNumber for HigherOrderDual {
         {
             *left -= right;
         }
-        for (left, right) in self
-            .d3
-            .as_packed_mut_slice()
-            .iter_mut()
-            .zip(other.d3.as_packed_slice())
-        {
-            *left -= right;
+        let mut new_d3 = Tensor3::zeros(n, d3_grading);
+        for idx in retained_indices_order3(n, d3_grading) {
+            new_d3[idx] = self.d3[idx] - other.d3[idx];
         }
+        self.d3 = new_d3;
         if self.max_order >= 4 {
-            for (left, right) in self
-                .d4
-                .as_packed_mut_slice()
-                .iter_mut()
-                .zip(other.d4.as_packed_slice())
-            {
-                *left -= right;
+            let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
+            let mut new_d4 = Tensor4::zeros(n, d4_grading);
+            for idx in retained_indices_order4(n, d4_grading) {
+                new_d4[idx] = self.d4[idx] - other.d4[idx];
             }
+            self.d4 = new_d4;
+        } else if self.d4.packed_len() != 0 {
+            self.d4 = Tensor4::zeros(0, Grading::dense());
         }
         self
     }
@@ -463,29 +565,28 @@ impl DualNumber for HigherOrderDual {
     fn multiply_owned(mut self, other: &Self) -> Self {
         assert_eq!(self.dimension(), other.dimension());
         let n = self.dimension();
+        let d3_grading = effective_grading(self.d3.grading(), other.d3.grading());
         self.max_order = self.max_order.min(other.max_order);
-        if self.max_order < 4 && self.d4.packed_len() != 0 {
-            self.d4 = Tensor4::zeros(0);
-        }
-        if self.max_order >= 4 {
-            for i in 0..n {
-                for j in i..n {
-                    for k in j..n {
-                        for l in k..n {
-                            let value = leibniz_sum(&self, other, &[i, j, k, l], false);
-                            self.d4[[i, j, k, l]] = value;
-                        }
-                    }
-                }
+        // Every sub-multi-index of a retained order-4/3 index is itself retained (the down-set
+        // property `GradingPolicy`'s doc comment proves) at the same cap, so every `leibniz_sum`
+        // read below -- of either operand, at its own unmodified pre-multiply value -- stays in
+        // bounds. Both new tensors are built in a fresh buffer (never mutating `self.d3`/`d4` in
+        // place) so a mid-loop `self.d3[idx']` read from an earlier iteration can't observe a
+        // partially-updated value, and so a dense operand's mismatched storage layout is never
+        // written into as if it already had the effective (possibly smaller) grading.
+        let new_d4 = if self.max_order >= 4 {
+            let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
+            let mut t = Tensor4::zeros(n, d4_grading);
+            for idx in retained_indices_order4(n, d4_grading) {
+                t[idx] = leibniz_sum(&self, other, &idx, false);
             }
-        }
-        for i in 0..n {
-            for j in i..n {
-                for k in j..n {
-                    let value = leibniz_sum(&self, other, &[i, j, k], false);
-                    self.d3[[i, j, k]] = value;
-                }
-            }
+            Some(t)
+        } else {
+            None
+        };
+        let mut new_d3 = Tensor3::zeros(n, d3_grading);
+        for idx in retained_indices_order3(n, d3_grading) {
+            new_d3[idx] = leibniz_sum(&self, other, &idx, false);
         }
         for i in 0..n {
             for j in i..n {
@@ -498,16 +599,16 @@ impl DualNumber for HigherOrderDual {
             self.d1[i] = leibniz_sum(&self, other, &[i], false);
         }
         self.value *= other.value;
+        self.d3 = new_d3;
+        self.d4 = new_d4.unwrap_or_else(|| Tensor4::zeros(0, Grading::dense()));
         self
     }
 
     fn divide_owned(mut self, other: &Self) -> Self {
         assert_eq!(self.dimension(), other.dimension());
         let n = self.dimension();
+        let d3_grading = effective_grading(self.d3.grading(), other.d3.grading());
         self.max_order = self.max_order.min(other.max_order);
-        if self.max_order < 4 && self.d4.packed_len() != 0 {
-            self.d4 = Tensor4::zeros(0);
-        }
         self.value /= other.value;
         for i in 0..n {
             let numerator = self.d1[i];
@@ -521,28 +622,32 @@ impl DualNumber for HigherOrderDual {
                 self.d2[j][i] = value;
             }
         }
-        for i in 0..n {
-            for j in i..n {
-                for k in j..n {
-                    let numerator = self.d3[[i, j, k]];
-                    self.d3[[i, j, k]] =
-                        (numerator - leibniz_sum(&self, other, &[i, j, k], true)) / other.value;
-                }
-            }
+        // Unlike `multiply_owned`'s pure product rule, `divide_owned` differentiates `h*g=f` and
+        // isolates `h`'s own order-k derivative using `h`'s *already-computed* lower orders on the
+        // right-hand side (`exclude_full_set` removes only the order-k self-term, not the lower
+        // orders read through the other subset sizes) -- so `self.d3` must already hold `h`'s
+        // divided value, not `f`'s original one, by the time the order-4 loop's `leibniz_sum`
+        // reads it. `self.d3`/`self.d4` are still rebuilt into fresh buffers (not mutated slot by
+        // slot in place) so a dense operand's mismatched storage layout is never written into as
+        // if it already had the effective (possibly smaller) grading -- but `self.d3 = new_d3`
+        // must happen *before* the order-4 loop runs, preserving the value/d1/d2/d3/d4 ascending
+        // order the original in-place implementation relied on.
+        let mut new_d3 = Tensor3::zeros(n, d3_grading);
+        for idx in retained_indices_order3(n, d3_grading) {
+            let numerator = self.d3[idx];
+            new_d3[idx] = (numerator - leibniz_sum(&self, other, &idx, true)) / other.value;
         }
+        self.d3 = new_d3;
         if self.max_order >= 4 {
-            for i in 0..n {
-                for j in i..n {
-                    for k in j..n {
-                        for l in k..n {
-                            let numerator = self.d4[[i, j, k, l]];
-                            self.d4[[i, j, k, l]] = (numerator
-                                - leibniz_sum(&self, other, &[i, j, k, l], true))
-                                / other.value;
-                        }
-                    }
-                }
+            let d4_grading = effective_grading(self.d4.grading(), other.d4.grading());
+            let mut new_d4 = Tensor4::zeros(n, d4_grading);
+            for idx in retained_indices_order4(n, d4_grading) {
+                let numerator = self.d4[idx];
+                new_d4[idx] = (numerator - leibniz_sum(&self, other, &idx, true)) / other.value;
             }
+            self.d4 = new_d4;
+        } else {
+            self.d4 = Tensor4::zeros(0, Grading::dense());
         }
         self
     }
@@ -818,6 +923,51 @@ mod tests {
                     "d2[{i}][{j}]={}, fd={fd2}",
                     quotient.d2[i][j]
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn divide_then_multiply_back_recovers_the_original_at_every_order_through_four() {
+        // Regression for a real bug: `divide_owned` isolates h's own order-k derivative using h's
+        // *already-computed* lower orders on the right-hand side (unlike `multiply_owned`'s pure
+        // Leibniz sum, which has no such self-reference) -- reordering the order-3/order-4 writes
+        // relative to that dependency silently computed a wrong d4 while leaving d1/d2/d3 correct
+        // (order 4 is the first order whose formula reads a sub-index of size 3, i.e. `self.d3`).
+        // `a.divide(&b).multiply(&b)` must recover `a` exactly at every order 0-4, which a wrong
+        // d4 in either operation would break.
+        let n = 3;
+        let a = seeded(n, 0, 1.7)
+            .add(&seeded(n, 1, -0.4).scale(1.3))
+            .add(&seeded(n, 2, 0.6).scale(0.8));
+        let b = seeded(n, 0, 0.5)
+            .add(&seeded(n, 1, 0.9).scale(2.1))
+            .add(&seeded(n, 2, -0.3).scale(1.4));
+        let round_tripped = a.divide(&b).multiply(&b);
+        assert!((round_tripped.value - a.value).abs() < 1e-9);
+        for i in 0..n {
+            assert!((round_tripped.d1[i] - a.d1[i]).abs() < 1e-8, "d1[{i}]");
+            for j in 0..n {
+                assert!(
+                    (round_tripped.d2[i][j] - a.d2[i][j]).abs() < 1e-6,
+                    "d2[{i}][{j}]"
+                );
+                for k in 0..n {
+                    assert!(
+                        (round_tripped.d3[[i, j, k]] - a.d3[[i, j, k]]).abs() < 1e-4,
+                        "d3[{i}][{j}][{k}]: {} vs {}",
+                        round_tripped.d3[[i, j, k]],
+                        a.d3[[i, j, k]]
+                    );
+                    for l in 0..n {
+                        assert!(
+                            (round_tripped.d4[[i, j, k, l]] - a.d4[[i, j, k, l]]).abs() < 1e-2,
+                            "d4[{i}][{j}][{k}][{l}]: {} vs {}",
+                            round_tripped.d4[[i, j, k, l]],
+                            a.d4[[i, j, k, l]]
+                        );
+                    }
+                }
             }
         }
     }

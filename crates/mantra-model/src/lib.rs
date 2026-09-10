@@ -4,8 +4,11 @@ mod higher_order_dual;
 mod special_functions;
 mod tensor;
 
-pub use higher_order_dual::HigherOrderDual;
-pub use tensor::{Tensor2, Tensor3, Tensor4};
+pub use higher_order_dual::{GradingPolicy, HigherOrderDual};
+pub use tensor::{
+    canonical_tuples, retained_indices_order3, retained_indices_order4, Grading, Tensor2, Tensor3,
+    Tensor4,
+};
 
 pub use mantra_types::{MantraError, Result, SemanticId, Unit};
 use schemars::JsonSchema;

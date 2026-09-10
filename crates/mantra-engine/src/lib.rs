@@ -38,9 +38,10 @@ mod likelihood_derivatives;
 
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_model::{
-    cholesky, AdministrationRoute, CompiledComponent, DualNumber, EtaOptimizerMode,
-    ExecutableModelPlan, ForwardValue, HigherOrderDual, ResidualError, RuntimePolicy,
-    SecondOrderDual, UnidentifiableEtaPolicy,
+    cholesky, retained_indices_order3, retained_indices_order4, AdministrationRoute,
+    CompiledComponent, DualNumber, EtaOptimizerMode, ExecutableModelPlan, ForwardValue, Grading,
+    GradingPolicy, HigherOrderDual, ResidualError, RuntimePolicy, SecondOrderDual,
+    UnidentifiableEtaPolicy,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
@@ -965,12 +966,20 @@ pub struct PredictionJointHigherOrderSensitivity {
 /// `ode::seed_joint_higher_order` + `ode::simulate_subject_ode_forward_higher_order` supply the
 /// third-/fourth-order sensitivities (issue #30 milestone 3), needed for
 /// `conditional_nll_joint_higher_order_derivatives`'s Laplace log-determinant `theta`-sensitivity.
+///
+/// `policy` (issue #119, theta-graded jets) is honored by the `GenericOde`/`MatrixExponential`
+/// arms, which seed via `ode::seed_joint_higher_order_through` at this coordinate's own
+/// `theta_count = p`; every other component kind still seeds dense regardless of `policy` (a
+/// scoped fast-follow, not yet graded) — callers must not assume `policy` took effect and should
+/// derive any downstream grading from the returned duals' own `.d3.grading()`/`.d4.grading()`
+/// rather than from `policy` itself.
 pub fn simulate_subject_with_joint_higher_order_sensitivities(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    policy: GradingPolicy,
 ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
-    simulate_subject_with_joint_derivatives_through_order(model, subject, eta, 4)
+    simulate_subject_with_joint_derivatives_through_order(model, subject, eta, 4, policy)
 }
 
 /// Third-order-only sibling used by the implicit-adjoint Laplace gradient. It deliberately omits
@@ -980,8 +989,9 @@ pub fn simulate_subject_with_joint_third_order_sensitivities(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    policy: GradingPolicy,
 ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
-    simulate_subject_with_joint_derivatives_through_order(model, subject, eta, 3)
+    simulate_subject_with_joint_derivatives_through_order(model, subject, eta, 3, policy)
 }
 
 fn simulate_subject_with_joint_derivatives_through_order(
@@ -989,6 +999,7 @@ fn simulate_subject_with_joint_derivatives_through_order(
     subject: &SubjectEvents,
     eta: &[f64],
     max_order: u8,
+    policy: GradingPolicy,
 ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
@@ -1019,7 +1030,8 @@ fn simulate_subject_with_joint_derivatives_through_order(
             .collect())
         }
         CompiledComponent::GenericOde(_) => {
-            let (fixed, random) = ode::seed_joint_higher_order_through(model, eta, max_order);
+            let (fixed, random) =
+                ode::seed_joint_higher_order_through(model, eta, max_order, policy);
             Ok(
                 ode::simulate_subject_ode_forward_higher_order(model, subject, &fixed, &random)?
                     .into_iter()
@@ -1112,7 +1124,8 @@ fn simulate_subject_with_joint_derivatives_through_order(
             .collect())
         }
         CompiledComponent::MatrixExponential(_) => {
-            let (fixed, random) = ode::seed_joint_higher_order_through(model, eta, max_order);
+            let (fixed, random) =
+                ode::seed_joint_higher_order_through(model, eta, max_order, policy);
             Ok(
                 matrix_exponential::simulate_subject_forward(model, subject, &fixed, &random)?
                     .into_iter()
@@ -1827,11 +1840,36 @@ pub fn conditional_nll_joint_gradient_hessian(
 /// correct because structural predictions never depend on residual parameters at all (`pred`'s
 /// residual-direction derivatives are exactly zero, not merely unmodeled). Mirrors
 /// `conditional_nll_joint_gradient_hessian`'s `struct_index` remapping, generalized to every order.
+///
+/// The output's grading (issue #119) is `dual`'s own grading re-tagged from `theta_count = p` to
+/// `theta_count = p + r` (`Grading::with_theta_count`) — sound because `struct_index` never turns
+/// a theta-typed index into an eta-typed one or vice versa, so a retained source slot always maps
+/// to a retained destination slot. `d3`/`d4` are populated by iterating the *output*'s retained
+/// indices and reverse-mapping to a source index (`inverse_struct_index`); an output index that
+/// touches the residual block (`[p, p+r)`, which has no source at all — residual parameters don't
+/// exist in `dual`'s domain) is left at its zero-initialized default, which is exactly correct
+/// (any mixed partial with a residual direction is zero, since `pred` doesn't depend on residual
+/// parameters at any order).
 #[allow(clippy::needless_range_loop)]
 fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> HigherOrderDual {
     let n = p + r + q;
     let struct_index = |k: usize| if k < p { k } else { p + r + (k - p) };
-    let mut out = HigherOrderDual::constant_through_order(dual.value, n, dual.max_order);
+    let inverse_struct_index = |si: usize| -> Option<usize> {
+        if si < p {
+            Some(si)
+        } else if si >= p + r {
+            Some(si - r)
+        } else {
+            None
+        }
+    };
+    let mut out = HigherOrderDual::dimension_zeros_graded(
+        n,
+        dual.max_order,
+        dual.d3.grading().with_theta_count(p + r),
+        dual.d4.grading().with_theta_count(p + r),
+    );
+    out.value = dual.value;
     let m = p + q;
     for i in 0..m {
         let si = struct_index(i);
@@ -1840,15 +1878,17 @@ fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> Hig
             let sj = struct_index(j);
             out.d2[si][sj] = dual.d2[i][j];
             out.d2[sj][si] = dual.d2[j][i];
-            for k in j..m {
-                let sk = struct_index(k);
-                out.d3[[si, sj, sk]] = dual.d3[[i, j, k]];
-                if dual.max_order >= 4 {
-                    for l in k..m {
-                        let sl = struct_index(l);
-                        out.d4[[si, sj, sk, sl]] = dual.d4[[i, j, k, l]];
-                    }
-                }
+        }
+    }
+    for idx in retained_indices_order3(n, out.d3.grading()) {
+        if let [Some(i), Some(j), Some(k)] = idx.map(inverse_struct_index) {
+            out.d3[idx] = dual.d3[[i, j, k]];
+        }
+    }
+    if dual.max_order >= 4 {
+        for idx in retained_indices_order4(n, out.d4.grading()) {
+            if let [Some(i), Some(j), Some(k), Some(l)] = idx.map(inverse_struct_index) {
+                out.d4[idx] = dual.d4[[i, j, k, l]];
             }
         }
     }
@@ -1860,17 +1900,27 @@ fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> Hig
 /// (`d^k(sigma)/d(log sigma)^k = sigma` for all `k`, the same fixed-point identity
 /// `joint_higher_order_individual_values` uses for fixed effects) — residual parameters never flow
 /// through the AD kernel, so this seeding is applied directly rather than via the generic evaluator.
+///
+/// `d3_grading`/`d4_grading` (issue #119) are supplied explicitly by the caller, rather than
+/// derived from a `GradingPolicy` here, because they must match whatever grading the *other*
+/// duals this result will be arithmetic-combined with (`pred` in `record_nll_dual`) actually carry
+/// — which is not always what `policy` requested, since not every component kind honors it yet.
 fn seed_residual_log_positive_through(
     n: usize,
     position: usize,
     value: f64,
     max_order: u8,
+    d3_grading: Grading,
+    d4_grading: Grading,
 ) -> HigherOrderDual {
-    let mut d = HigherOrderDual::constant_through_order(value, n, max_order);
+    let mut d = HigherOrderDual::dimension_zeros_graded(n, max_order, d3_grading, d4_grading);
+    d.value = value;
     d.d1[position] = value;
     d.d2[position][position] = value;
-    d.d3[[position, position, position]] = value;
-    if max_order >= 4 {
+    if d.d3.retains([position, position, position]) {
+        d.d3[[position, position, position]] = value;
+    }
+    if max_order >= 4 && d.d4.retains([position, position, position, position]) {
         d.d4[[position, position, position, position]] = value;
     }
     d
@@ -1945,23 +1995,33 @@ pub fn conditional_nll_joint_higher_order_derivatives(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    policy: GradingPolicy,
 ) -> Result<HigherOrderDual> {
-    conditional_nll_joint_derivatives_through_order(model, subject, eta, 4)
+    conditional_nll_joint_derivatives_through_order(model, subject, eta, 4, policy)
 }
 
 pub fn conditional_nll_joint_third_order_derivatives(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    policy: GradingPolicy,
 ) -> Result<HigherOrderDual> {
-    conditional_nll_joint_derivatives_through_order(model, subject, eta, 3)
+    conditional_nll_joint_derivatives_through_order(model, subject, eta, 3, policy)
 }
 
+/// `policy` (issue #119) is passed down to the sensitivity seeding, but this function's own
+/// widened-carrier grading is **derived from what the sensitivities actually carry**
+/// (`sensitivities.first()`'s widened `d3`/`d4` grading), not assumed from `policy` — component
+/// kinds `#119`'s fast-follow hasn't graded yet ignore `policy` and stay dense regardless, and
+/// treating them as graded here would silently truncate their tensors in the `add_owned` loop
+/// below. `seed_residual_log_positive_through`'s grading is derived the same way, so `sigma_duals`
+/// always matches `pred`'s actual grading exactly.
 fn conditional_nll_joint_derivatives_through_order(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
     max_order: u8,
+    policy: GradingPolicy,
 ) -> Result<HigherOrderDual> {
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
@@ -1972,17 +2032,39 @@ fn conditional_nll_joint_derivatives_through_order(
         .into_iter()
         .map(|(_, value)| value)
         .collect();
+    let sensitivities = if max_order >= 4 {
+        simulate_subject_with_joint_higher_order_sensitivities(model, subject, eta, policy)?
+    } else {
+        simulate_subject_with_joint_third_order_sensitivities(model, subject, eta, policy)?
+    };
+    let mut total = match sensitivities.first() {
+        Some(first) => HigherOrderDual::dimension_zeros_graded(
+            n,
+            first.dual.max_order,
+            first.dual.d3.grading().with_theta_count(p + r),
+            first.dual.d4.grading().with_theta_count(p + r),
+        ),
+        None => HigherOrderDual::dimension_zeros_graded(
+            n,
+            max_order,
+            Grading::dense(),
+            Grading::dense(),
+        ),
+    };
     let sigma_duals: Vec<HigherOrderDual> = sigma
         .iter()
         .enumerate()
-        .map(|(a, &value)| seed_residual_log_positive_through(n, p + a, value, max_order))
+        .map(|(a, &value)| {
+            seed_residual_log_positive_through(
+                n,
+                p + a,
+                value,
+                max_order,
+                total.d3.grading(),
+                total.d4.grading(),
+            )
+        })
         .collect();
-    let sensitivities = if max_order >= 4 {
-        simulate_subject_with_joint_higher_order_sensitivities(model, subject, eta)?
-    } else {
-        simulate_subject_with_joint_third_order_sensitivities(model, subject, eta)?
-    };
-    let mut total = HigherOrderDual::constant_through_order(0.0, n, max_order);
     for sensitivity in &sensitivities {
         let pred = widen_structural(&sensitivity.dual, p, r, q);
         let Some(local) = record_nll_dual(
@@ -3108,6 +3190,77 @@ mod tests {
     use mantra_data::{compile_events, EventRecord};
     use mantra_model::{load_model_package, ResidualError, StructuralComponent};
 
+    #[test]
+    fn widen_structural_matches_a_reference_forward_loop_implementation() {
+        let plan = model(AdministrationRoute::IvBolus);
+        let p = plan.fixed_parameter_ids.len();
+        let r = plan.residual_parameter_ids().len();
+        let q = 2;
+        let m = p + q;
+        let n = p + r + q;
+
+        let mut dual = HigherOrderDual::constant(0.0, m);
+        dual.value = 1.23;
+        for i in 0..m {
+            dual.d1[i] = 10.0 + i as f64;
+            for j in i..m {
+                let v2 = 100.0 + (i * m + j) as f64;
+                dual.d2[i][j] = v2;
+                dual.d2[j][i] = v2;
+                for k in j..m {
+                    dual.d3[[i, j, k]] = 1000.0 + (i * m * m + j * m + k) as f64;
+                    for l in k..m {
+                        dual.d4[[i, j, k, l]] = 10000.0 + (((i * m + j) * m + k) * m + l) as f64;
+                    }
+                }
+            }
+        }
+
+        let actual = widen_structural(&dual, p, r, q);
+
+        let struct_index = |k: usize| if k < p { k } else { p + r + (k - p) };
+        let mut expected = HigherOrderDual::constant(dual.value, n);
+        for i in 0..m {
+            let si = struct_index(i);
+            expected.d1[si] = dual.d1[i];
+            for j in i..m {
+                let sj = struct_index(j);
+                expected.d2[si][sj] = dual.d2[i][j];
+                expected.d2[sj][si] = dual.d2[j][i];
+                for k in j..m {
+                    let sk = struct_index(k);
+                    expected.d3[[si, sj, sk]] = dual.d3[[i, j, k]];
+                    for l in k..m {
+                        let sl = struct_index(l);
+                        expected.d4[[si, sj, sk, sl]] = dual.d4[[i, j, k, l]];
+                    }
+                }
+            }
+        }
+
+        assert_eq!(actual.value, expected.value);
+        for i in 0..n {
+            assert_eq!(actual.d1[i], expected.d1[i], "d1[{i}]");
+            for j in 0..n {
+                assert_eq!(actual.d2[i][j], expected.d2[i][j], "d2[{i}][{j}]");
+                for k in 0..n {
+                    assert_eq!(
+                        actual.d3[[i, j, k]],
+                        expected.d3[[i, j, k]],
+                        "d3[{i}][{j}][{k}]"
+                    );
+                    for l in 0..n {
+                        assert_eq!(
+                            actual.d4[[i, j, k, l]],
+                            expected.d4[[i, j, k, l]],
+                            "d4[{i}][{j}][{k}][{l}]"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     fn model(route: AdministrationRoute) -> ExecutableModelPlan {
         let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json");
         let mut package = load_model_package(bytes).unwrap().package;
@@ -4034,9 +4187,13 @@ mod tests {
 
         let (nll, gradient, hessian) =
             conditional_nll_joint_gradient_hessian(&plan, &population.subjects[0], &eta).unwrap();
-        let higher =
-            conditional_nll_joint_higher_order_derivatives(&plan, &population.subjects[0], &eta)
-                .unwrap();
+        let higher = conditional_nll_joint_higher_order_derivatives(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GradingPolicy::Dense,
+        )
+        .unwrap();
 
         let eta_prior_value = eta_prior_nll(&eta, &plan.omega).unwrap();
         let omega_lower = cholesky(&plan.omega).unwrap();
@@ -4118,9 +4275,13 @@ mod tests {
             nll - eta_prior
         };
 
-        let higher =
-            conditional_nll_joint_higher_order_derivatives(&plan, &population.subjects[0], &eta)
-                .unwrap();
+        let higher = conditional_nll_joint_higher_order_derivatives(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GradingPolicy::Dense,
+        )
+        .unwrap();
 
         let h = 3e-3;
         let third_fd = |i: usize, j: usize, k: usize| -> f64 {

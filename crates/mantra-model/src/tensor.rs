@@ -15,6 +15,14 @@
 //! `Index<[usize; 3]>`/`Index<[usize; 4]>` (tuple indexing, the same convention `ndarray` uses for
 //! N-dimensional arrays) — every `x.d3[i][j][k]`/`x.d4[i][j][k][l]` call site becomes
 //! `x.d3[[i,j,k]]`/`x.d4[[i,j,k,l]]`.
+//!
+//! `Tensor3`/`Tensor4` also carry a [`Grading`] (issue #119, "theta-graded jets"): a joint
+//! `[theta; eta]` coordinate's third/fourth derivative tensor is, for every real consumer in the
+//! workspace, only ever read at a multi-index with at most 1-2 theta-typed entries — see
+//! `GradingPolicy`'s doc comment in `higher_order_dual.rs` for the exact rule and its closure
+//! proof. `Grading::dense()` (the default degenerate case, `theta_count = 0`) retains every slot
+//! and reduces `offset`'s two-part rank to today's plain colexicographic rank bit-for-bit, so it
+//! needs no special-cased code path anywhere in this module.
 
 use std::ops::{Index, IndexMut};
 
@@ -28,12 +36,190 @@ pub struct Tensor2 {
 pub struct Tensor3 {
     data: Vec<f64>,
     dim: usize,
+    grading: Grading,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tensor4 {
     data: Vec<f64>,
     dim: usize,
+    grading: Grading,
+}
+
+/// Declares which multi-indices of a packed `Tensor3`/`Tensor4` are retained: a sorted index
+/// `alpha` is retained iff its *theta-degree* (the count of its entries below `theta_count`, i.e.
+/// "theta-typed" as opposed to eta-typed) is at most `max_theta_degree`. `mantra-model` never
+/// assumes which coordinate layout `theta_count` refers to — that's the caller's convention (see
+/// `GradingPolicy`'s doc comment).
+///
+/// `Grading::dense()` uses `theta_count = 0`, under which every index has theta-degree zero
+/// regardless of `max_theta_degree` (no `usize` can be less than 0), so every slot is retained —
+/// this is not a special case in `offset`/`packed_len` below, just the `T = 0` instance of the same
+/// formula, and it is what makes every existing `Tensor3`/`Tensor4` byte layout provably unchanged
+/// for dense tensors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Grading {
+    theta_count: usize,
+    max_theta_degree: u8,
+}
+
+impl Grading {
+    /// No slot is ever dropped.
+    pub fn dense() -> Self {
+        Grading {
+            theta_count: 0,
+            max_theta_degree: u8::MAX,
+        }
+    }
+
+    /// The Hessian/IFT policy: retains a slot with at most 2 theta-typed indices, at every order.
+    pub fn hessian(theta_count: usize) -> Self {
+        Grading {
+            theta_count,
+            max_theta_degree: 2,
+        }
+    }
+
+    /// The adjoint-gradient policy: retains a slot with at most 1 theta-typed index. Meant for
+    /// `Tensor3` only — the gradient path never builds a `Tensor4` at all (`max_order < 4`), so a
+    /// `Tensor4` never needs this cap.
+    pub fn gradient(theta_count: usize) -> Self {
+        Grading {
+            theta_count,
+            max_theta_degree: 1,
+        }
+    }
+
+    /// Re-tags this grading's theta/eta split at a new `theta_count`, keeping its cap. Used when a
+    /// dual is widened into a larger joint coordinate that inserts more theta-typed slots ahead of
+    /// the existing eta block (`mantra_engine::widen_structural`): the retained/dropped partition
+    /// is preserved because widening never turns a theta-typed index into an eta-typed one or vice
+    /// versa, only shifts its position.
+    pub fn with_theta_count(self, theta_count: usize) -> Self {
+        Grading {
+            theta_count,
+            ..self
+        }
+    }
+
+    fn theta_degree(&self, sorted_idx: &[usize]) -> usize {
+        sorted_idx
+            .iter()
+            .take_while(|&&i| i < self.theta_count)
+            .count()
+    }
+
+    fn retains_sorted(&self, sorted_idx: &[usize]) -> bool {
+        self.theta_degree(sorted_idx) <= self.max_theta_degree as usize
+    }
+
+    /// The two-part rank of a sorted multi-index within this grading's packed storage: a
+    /// theta-degree block offset (how much storage precedes this index's theta-degree), plus the
+    /// colexicographic rank of the theta part times the eta block's width, plus the
+    /// colexicographic rank of the eta part. Degenerates to the plain colexicographic rank when
+    /// `theta_count == 0` (`g` is always `0`, so `block_offset` and the theta-rank term vanish).
+    fn offset(&self, sorted_idx: &[usize], dim: usize) -> usize {
+        let order = sorted_idx.len();
+        let g = self.theta_degree(sorted_idx);
+        assert!(
+            g <= self.max_theta_degree as usize,
+            "index {sorted_idx:?} has theta-degree {g}, but this tensor's grading retains at \
+             most {} theta-typed indices at order {order} -- this slot was dropped by design \
+             (issue #119), not a caller bug; check whether a lower-theta-degree entry was meant",
+            self.max_theta_degree
+        );
+        let t = self.theta_count;
+        let e = dim - t;
+        let block_offset: usize = (0..g)
+            .map(|degree| multiset_len(t, degree) * multiset_len(e, order - degree))
+            .sum();
+        let theta_rank = colex_rank(&sorted_idx[..g]);
+        let eta_local: Vec<usize> = sorted_idx[g..].iter().map(|&v| v - t).collect();
+        block_offset + theta_rank * multiset_len(e, order - g) + colex_rank(&eta_local)
+    }
+
+    /// The number of retained canonical multi-indices of the given `order` over `0..dim` under
+    /// this grading — the packed storage length `Tensor3`/`Tensor4::zeros` must allocate. Equals
+    /// `symmetric_len(dim, order)` whenever `max_theta_degree >= order` (nothing dropped), by the
+    /// standard multiset convolution identity `sum_g multiset_len(T,g)*multiset_len(E,k-g) =
+    /// multiset_len(T+E,k)`.
+    fn packed_len(&self, dim: usize, order: usize) -> usize {
+        let t = self.theta_count;
+        let e = dim - t;
+        let cap = (self.max_theta_degree as usize).min(order);
+        // Bounded only by `cap`/`order`, not by `t`: these are combinations *with* repetition, so
+        // a theta-degree `g` can exceed `t` (e.g. the same lone theta coordinate picked 3 times).
+        // `multiset_len(t, g)` is already correctly 0 when `t == 0` and `g > 0`, so no extra bound
+        // is needed -- an earlier `.min(t)` here silently undercounted storage for small `t` and
+        // produced out-of-bounds `offset()`s for indices `retained_indices` then omitted too.
+        (0..=cap)
+            .map(|g| multiset_len(t, g) * multiset_len(e, order - g))
+            .sum()
+    }
+}
+
+/// All canonical (sorted, non-decreasing — combinations-with-repetition) index tuples of exactly
+/// `order` indices drawn from `0..dimension`. Shared by [`retained_indices_order3`]/
+/// [`retained_indices_order4`]'s constructive enumeration and by
+/// `mantra_engine::ode::SymmetricIndex`'s (ungraded, second-order) canonical tuple list.
+pub fn canonical_tuples(dimension: usize, order: usize) -> Vec<Vec<usize>> {
+    fn recurse(
+        dimension: usize,
+        order: usize,
+        start: usize,
+        current: &mut Vec<usize>,
+        out: &mut Vec<Vec<usize>>,
+    ) {
+        if current.len() == order {
+            out.push(current.clone());
+            return;
+        }
+        for v in start..dimension {
+            current.push(v);
+            recurse(dimension, order, v, current, out);
+            current.pop();
+        }
+    }
+    let mut out = Vec::new();
+    recurse(dimension, order, 0, &mut Vec::new(), &mut out);
+    out
+}
+
+/// Every retained canonical multi-index of `order` under `grading`, built directly from the
+/// theta/eta block sizes rather than generating the full `O(dim^order)` space and filtering.
+fn retained_indices(dim: usize, grading: Grading, order: usize) -> Vec<Vec<usize>> {
+    let t = grading.theta_count;
+    let e = dim - t;
+    let cap = (grading.max_theta_degree as usize).min(order);
+    let mut out = Vec::new();
+    // See `Grading::packed_len`'s comment: no `.min(t)` here either, for the same reason.
+    for g in 0..=cap {
+        for theta_part in canonical_tuples(t, g) {
+            for eta_part in canonical_tuples(e, order - g) {
+                let mut idx = theta_part.clone();
+                idx.extend(eta_part.iter().map(|&v| v + t));
+                out.push(idx);
+            }
+        }
+    }
+    out
+}
+
+/// Every retained order-3 canonical multi-index under `grading` — replaces the
+/// `for i in 0..n { for j in i..n { for k in j..n {...} } }` nests in `higher_order_dual.rs`.
+pub fn retained_indices_order3(dim: usize, grading: Grading) -> Vec<[usize; 3]> {
+    retained_indices(dim, grading, 3)
+        .into_iter()
+        .map(|idx| [idx[0], idx[1], idx[2]])
+        .collect()
+}
+
+/// The order-4 sibling of [`retained_indices_order3`].
+pub fn retained_indices_order4(dim: usize, grading: Grading) -> Vec<[usize; 4]> {
+    retained_indices(dim, grading, 4)
+        .into_iter()
+        .map(|idx| [idx[0], idx[1], idx[2], idx[3]])
+        .collect()
 }
 
 impl Tensor2 {
@@ -77,39 +263,42 @@ impl IndexMut<usize> for Tensor2 {
 }
 
 impl Tensor3 {
-    pub fn zeros(dim: usize) -> Self {
+    pub fn zeros(dim: usize, grading: Grading) -> Self {
         Tensor3 {
-            data: vec![0.0; symmetric_len(dim, 3)],
+            data: vec![0.0; grading.packed_len(dim, 3)],
             dim,
+            grading,
         }
     }
 
     /// Constructs from the legacy dense row-major representation, retaining one canonical value
-    /// for every permutation-equivalence class.
-    pub fn from_flat(data: Vec<f64>, dim: usize) -> Self {
+    /// for every permutation-equivalence class that `grading` keeps.
+    pub fn from_flat(data: Vec<f64>, dim: usize, grading: Grading) -> Self {
         assert_eq!(
             data.len(),
             dim * dim * dim,
             "Tensor3::from_flat length mismatch"
         );
-        let mut packed = Self::zeros(dim);
+        let mut packed = Self::zeros(dim, grading);
         for i in 0..dim {
             for j in i..dim {
                 for k in j..dim {
-                    packed[[i, j, k]] = data[(i * dim + j) * dim + k];
+                    if grading.retains_sorted(&[i, j, k]) {
+                        packed[[i, j, k]] = data[(i * dim + j) * dim + k];
+                    }
                 }
             }
         }
         packed
     }
 
-    pub fn from_packed(data: Vec<f64>, dim: usize) -> Self {
+    pub fn from_packed(data: Vec<f64>, dim: usize, grading: Grading) -> Self {
         assert_eq!(
             data.len(),
-            symmetric_len(dim, 3),
+            grading.packed_len(dim, 3),
             "Tensor3::from_packed length mismatch"
         );
-        Tensor3 { data, dim }
+        Tensor3 { data, dim, grading }
     }
 
     pub fn packed_len(&self) -> usize {
@@ -128,15 +317,26 @@ impl Tensor3 {
         self.data.iter().all(|x| x.is_finite())
     }
 
+    pub fn grading(&self) -> Grading {
+        self.grading
+    }
+
+    /// Whether `idx` (in any order) is retained by this tensor's grading — a non-panicking
+    /// counterpart to `Index`/`IndexMut`'s assert, used to guard a seeding write into a slot that
+    /// grading may have dropped (`Index`/`IndexMut` cannot return `Result`, so this is the only
+    /// non-panicking way to check first).
+    pub fn retains(&self, mut idx: [usize; 3]) -> bool {
+        idx.sort_unstable();
+        self.grading.retains_sorted(&idx)
+    }
+
     fn offset(&self, mut idx: [usize; 3]) -> usize {
         assert!(
             idx.iter().all(|&i| i < self.dim),
             "Tensor3 index out of bounds"
         );
         idx.sort_unstable();
-        // Combinations-with-repetition become ordinary combinations after adding the position;
-        // the combinatorial number system then gives a compact colexicographic rank.
-        binomial(idx[0], 1) + binomial(idx[1] + 1, 2) + binomial(idx[2] + 2, 3)
+        self.grading.offset(&idx, self.dim)
     }
 }
 
@@ -156,27 +356,30 @@ impl IndexMut<[usize; 3]> for Tensor3 {
 }
 
 impl Tensor4 {
-    pub fn zeros(dim: usize) -> Self {
+    pub fn zeros(dim: usize, grading: Grading) -> Self {
         Tensor4 {
-            data: vec![0.0; symmetric_len(dim, 4)],
+            data: vec![0.0; grading.packed_len(dim, 4)],
             dim,
+            grading,
         }
     }
 
     /// Constructs from the legacy dense row-major representation, retaining one canonical value
-    /// for every permutation-equivalence class.
-    pub fn from_flat(data: Vec<f64>, dim: usize) -> Self {
+    /// for every permutation-equivalence class that `grading` keeps.
+    pub fn from_flat(data: Vec<f64>, dim: usize, grading: Grading) -> Self {
         assert_eq!(
             data.len(),
             dim * dim * dim * dim,
             "Tensor4::from_flat length mismatch"
         );
-        let mut packed = Self::zeros(dim);
+        let mut packed = Self::zeros(dim, grading);
         for i in 0..dim {
             for j in i..dim {
                 for k in j..dim {
                     for l in k..dim {
-                        packed[[i, j, k, l]] = data[((i * dim + j) * dim + k) * dim + l];
+                        if grading.retains_sorted(&[i, j, k, l]) {
+                            packed[[i, j, k, l]] = data[((i * dim + j) * dim + k) * dim + l];
+                        }
                     }
                 }
             }
@@ -184,13 +387,13 @@ impl Tensor4 {
         packed
     }
 
-    pub fn from_packed(data: Vec<f64>, dim: usize) -> Self {
+    pub fn from_packed(data: Vec<f64>, dim: usize, grading: Grading) -> Self {
         assert_eq!(
             data.len(),
-            symmetric_len(dim, 4),
+            grading.packed_len(dim, 4),
             "Tensor4::from_packed length mismatch"
         );
-        Tensor4 { data, dim }
+        Tensor4 { data, dim, grading }
     }
 
     pub fn packed_len(&self) -> usize {
@@ -209,24 +412,50 @@ impl Tensor4 {
         self.data.iter().all(|x| x.is_finite())
     }
 
+    pub fn grading(&self) -> Grading {
+        self.grading
+    }
+
+    /// See `Tensor3::retains`'s doc comment.
+    pub fn retains(&self, mut idx: [usize; 4]) -> bool {
+        idx.sort_unstable();
+        self.grading.retains_sorted(&idx)
+    }
+
     fn offset(&self, mut idx: [usize; 4]) -> usize {
         assert!(
             idx.iter().all(|&i| i < self.dim),
             "Tensor4 index out of bounds"
         );
         idx.sort_unstable();
-        binomial(idx[0], 1)
-            + binomial(idx[1] + 1, 2)
-            + binomial(idx[2] + 2, 3)
-            + binomial(idx[3] + 3, 4)
+        self.grading.offset(&idx, self.dim)
     }
 }
 
+#[cfg(test)]
 fn symmetric_len(dim: usize, order: usize) -> usize {
     if dim == 0 {
         0
     } else {
         binomial(dim + order - 1, order)
+    }
+}
+
+fn colex_rank(sorted_idx: &[usize]) -> usize {
+    sorted_idx
+        .iter()
+        .enumerate()
+        .map(|(i, &v)| binomial(v + i, i + 1))
+        .sum()
+}
+
+fn multiset_len(n: usize, k: usize) -> usize {
+    if k == 0 {
+        1
+    } else if n == 0 {
+        0
+    } else {
+        binomial(n + k - 1, k)
     }
 }
 
@@ -303,7 +532,7 @@ mod tests {
     #[test]
     fn tensor3_round_trips_distinct_values() {
         for dim in [1, 2, 3, 5] {
-            let mut t = Tensor3::zeros(dim);
+            let mut t = Tensor3::zeros(dim, Grading::dense());
             for i in 0..dim {
                 for j in 0..dim {
                     for k in 0..dim {
@@ -334,7 +563,7 @@ mod tests {
     #[test]
     fn tensor4_round_trips_distinct_values() {
         for dim in [1, 2, 3, 5] {
-            let mut t = Tensor4::zeros(dim);
+            let mut t = Tensor4::zeros(dim, Grading::dense());
             for i in 0..dim {
                 for j in 0..dim {
                     for k in 0..dim {
@@ -381,8 +610,8 @@ mod tests {
 
     #[test]
     fn symmetric_storage_has_binomial_size_and_aliases_permutations() {
-        let mut t3 = Tensor3::zeros(13);
-        let mut t4 = Tensor4::zeros(13);
+        let mut t3 = Tensor3::zeros(13, Grading::dense());
+        let mut t4 = Tensor4::zeros(13, Grading::dense());
         assert_eq!(t3.packed_len(), 455);
         assert_eq!(t4.packed_len(), 1820);
         t3[[1, 7, 3]] = 4.5;
@@ -393,9 +622,133 @@ mod tests {
 
     #[test]
     fn is_finite_detects_nan_and_infinite() {
-        let mut t = Tensor3::zeros(2);
+        let mut t = Tensor3::zeros(2, Grading::dense());
         assert!(t.is_finite());
         t[[0, 1, 0]] = f64::NAN;
         assert!(!t.is_finite());
+    }
+
+    #[test]
+    fn dense_grading_packed_len_matches_symmetric_len() {
+        for dim in [0, 1, 2, 5, 13] {
+            assert_eq!(Grading::dense().packed_len(dim, 3), symmetric_len(dim, 3));
+            assert_eq!(Grading::dense().packed_len(dim, 4), symmetric_len(dim, 4));
+        }
+    }
+
+    #[test]
+    fn with_theta_count_on_a_dense_grading_still_matches_symmetric_len_even_at_small_theta_count() {
+        // Regression for a real bug: `widen_structural` re-tags a Dense grading's theta_count via
+        // `.with_theta_count(k)` while keeping the uncapped max_theta_degree, and an earlier
+        // packed_len/retained_indices implementation wrongly bounded the theta-degree loop at
+        // `.min(t)` -- silently correct only when t=0 (the untagged dense case), and an
+        // undercount (out-of-bounds offset()s for the indices retained_indices then omitted) for
+        // any small nonzero t, exactly what `with_theta_count` produces.
+        for dim in [3, 5, 8] {
+            for t in 0..=dim {
+                let grading = Grading::dense().with_theta_count(t);
+                assert_eq!(
+                    grading.packed_len(dim, 3),
+                    symmetric_len(dim, 3),
+                    "dim={dim} t={t} order=3"
+                );
+                assert_eq!(
+                    grading.packed_len(dim, 4),
+                    symmetric_len(dim, 4),
+                    "dim={dim} t={t} order=4"
+                );
+                assert_eq!(
+                    retained_indices_order3(dim, grading).len(),
+                    symmetric_len(dim, 3),
+                    "dim={dim} t={t} retained_indices_order3 count"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn with_theta_count_on_a_dense_grading_round_trips_every_index_at_small_theta_count() {
+        // Direct write/read round trip at the exact shape widen_structural produces (t=1, a
+        // single fixed effect widened ahead of several eta directions) -- would have panicked
+        // with an out-of-bounds offset under the bug the test above guards structurally.
+        let dim = 5;
+        let grading = Grading::dense().with_theta_count(1);
+        let mut t3 = Tensor3::zeros(dim, grading);
+        for idx in retained_indices_order3(dim, grading) {
+            t3[idx] = (idx[0] * 100 + idx[1] * 10 + idx[2]) as f64;
+        }
+        for idx in retained_indices_order3(dim, grading) {
+            assert_eq!(
+                t3[idx],
+                (idx[0] * 100 + idx[1] * 10 + idx[2]) as f64,
+                "{idx:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn hessian_grading_shrinks_packed_len_by_the_hand_computed_multiset_convolution() {
+        // dim=6, theta_count=4 (2 eta). Order 3, cap 2: g in {0,1,2} (g=3 excluded by cap).
+        // multiset_len(4,0)*multiset_len(2,3) + multiset_len(4,1)*multiset_len(2,2)
+        //   + multiset_len(4,2)*multiset_len(2,1)
+        // = 1*4 + 4*3 + 10*2 = 4 + 12 + 20 = 36, vs dense binomial(6+2,3) = 56.
+        let grading = Grading::hessian(4);
+        assert_eq!(Tensor3::zeros(6, grading).packed_len(), 36);
+        assert!(36 < symmetric_len(6, 3));
+    }
+
+    #[test]
+    fn graded_tensor3_panics_on_a_dropped_pure_theta_slot() {
+        let t = Tensor3::zeros(5, Grading::hessian(3));
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| t[[0, 1, 2]]));
+        assert!(
+            result.is_err(),
+            "theta-degree-3 slot must panic, not read 0"
+        );
+    }
+
+    #[test]
+    fn graded_tensor3_write_to_a_dropped_slot_panics() {
+        let mut t = Tensor3::zeros(5, Grading::hessian(3));
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| t[[0, 1, 2]] = 1.0));
+        assert!(result.is_err(), "write to a dropped slot must panic");
+    }
+
+    #[test]
+    fn retains_agrees_with_the_panic_boundary() {
+        let t = Tensor3::zeros(5, Grading::hessian(3));
+        assert!(!t.retains([0, 1, 2]), "theta-degree 3 > cap 2");
+        assert!(t.retains([0, 1, 3]), "theta-degree 2 <= cap 2");
+        assert!(t.retains([3, 4, 4]), "theta-degree 0 <= cap 2");
+    }
+
+    #[test]
+    fn retained_indices_order3_matches_a_brute_force_filter_of_all_canonical_tuples() {
+        let dim = 6;
+        let grading = Grading::hessian(4);
+        let mut expected: Vec<[usize; 3]> = canonical_tuples(dim, 3)
+            .into_iter()
+            .map(|v| [v[0], v[1], v[2]])
+            .filter(|idx| grading.retains_sorted(idx))
+            .collect();
+        let mut actual = retained_indices_order3(dim, grading);
+        expected.sort();
+        actual.sort();
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn retained_indices_order4_matches_a_brute_force_filter_of_all_canonical_tuples() {
+        let dim = 6;
+        let grading = Grading::hessian(4);
+        let mut expected: Vec<[usize; 4]> = canonical_tuples(dim, 4)
+            .into_iter()
+            .map(|v| [v[0], v[1], v[2], v[3]])
+            .filter(|idx| grading.retains_sorted(idx))
+            .collect();
+        let mut actual = retained_indices_order4(dim, grading);
+        expected.sort();
+        actual.sort();
+        assert_eq!(actual, expected);
     }
 }

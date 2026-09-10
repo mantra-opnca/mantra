@@ -63,7 +63,8 @@ use diffsol::{
 };
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
-    CompiledComponent, CompiledOdeComponent, DualNumber, ExecutableModelPlan, ForwardValue,
+    canonical_tuples, retained_indices_order3, retained_indices_order4, CompiledComponent,
+    CompiledOdeComponent, DualNumber, ExecutableModelPlan, ForwardValue, Grading, GradingPolicy,
     HigherOrderDual, PredictionSource, SecondOrderDual, Tensor2, Tensor3, Tensor4,
 };
 use mantra_types::{MantraError, Result, SemanticId};
@@ -1446,31 +1447,6 @@ dose it with bolus/infusion instead"
     Ok(predictions)
 }
 
-/// All canonical (sorted, non-decreasing — combinations-with-repetition) index tuples of exactly
-/// `order` indices drawn from `0..dimension`.
-fn canonical_tuples(dimension: usize, order: usize) -> Vec<Vec<usize>> {
-    fn recurse(
-        dimension: usize,
-        order: usize,
-        start: usize,
-        current: &mut Vec<usize>,
-        out: &mut Vec<Vec<usize>>,
-    ) {
-        if current.len() == order {
-            out.push(current.clone());
-            return;
-        }
-        for v in start..dimension {
-            current.push(v);
-            recurse(dimension, order, v, current, out);
-            current.pop();
-        }
-    }
-    let mut out = Vec::new();
-    recurse(dimension, order, 0, &mut Vec::new(), &mut out);
-    out
-}
-
 /// A canonical symmetric-index scheme for packing a `HigherOrderDual`'s second-/third-/
 /// fourth-order tensors into `solve_ode_segment_higher_order`'s augmented diffsol state. An exact
 /// derivative tensor is invariant under permutation of its indices (Clairaut's theorem), so
@@ -1478,30 +1454,28 @@ fn canonical_tuples(dimension: usize, order: usize) -> Vec<Vec<usize>> {
 /// loses no information while cutting the per-compartment chunk from a dense `dimension^4`-scaling
 /// count down to a `binomial(dimension+3, 4)`-scaling one (126 vs. 781 at this fixture's joint
 /// dimension 5 — the difference between a diffsol solve that finishes in seconds and one that
-/// doesn't finish in five minutes, confirmed empirically while implementing this). The canonical
-/// tuple lists are built once per `dimension`; `Tensor3`/`Tensor4` use the identical packed rank.
+/// doesn't finish in five minutes, confirmed empirically while implementing this). `order3`/
+/// `order4` additionally respect `HigherOrderDual`'s own theta-graded jets (issue #119): they list
+/// only the multi-indices the fixed-effect/eta duals passed to `build` actually retain, so the
+/// augmented state shrinks with the grading too, not just with the dense-symmetric packing.
 struct SymmetricIndex {
     dimension: usize,
     order2: Vec<[usize; 2]>,
     order3: Vec<[usize; 3]>,
     order4: Vec<[usize; 4]>,
+    d3_grading: Grading,
+    d4_grading: Grading,
 }
 
 impl SymmetricIndex {
-    fn build(dimension: usize, max_order: u8) -> Self {
+    fn build(dimension: usize, max_order: u8, d3_grading: Grading, d4_grading: Grading) -> Self {
         let order2: Vec<[usize; 2]> = canonical_tuples(dimension, 2)
             .into_iter()
             .map(|v| [v[0], v[1]])
             .collect();
-        let order3: Vec<[usize; 3]> = canonical_tuples(dimension, 3)
-            .into_iter()
-            .map(|v| [v[0], v[1], v[2]])
-            .collect();
-        let order4: Vec<[usize; 4]> = if max_order >= 4 {
-            canonical_tuples(dimension, 4)
-                .into_iter()
-                .map(|v| [v[0], v[1], v[2], v[3]])
-                .collect()
+        let order3 = retained_indices_order3(dimension, d3_grading);
+        let order4 = if max_order >= 4 {
+            retained_indices_order4(dimension, d4_grading)
         } else {
             Vec::new()
         };
@@ -1511,6 +1485,8 @@ impl SymmetricIndex {
             order2,
             order3,
             order4,
+            d3_grading,
+            d4_grading,
         }
     }
 
@@ -1537,7 +1513,7 @@ impl SymmetricIndex {
     }
 
     /// Inverse of `pack`: writes each canonical-slot value directly into the symmetric tensor
-    /// representation used by `HigherOrderDual`.
+    /// representation used by `HigherOrderDual`, at this scheme's own grading.
     fn unpack(&self, chunk: &[f64]) -> HigherOrderDual {
         let dim = self.dimension;
         let value = chunk[0];
@@ -1550,12 +1526,16 @@ impl SymmetricIndex {
             d2[j][i] = entry;
         }
         let base3 = base2 + self.order2.len();
-        let mut d3 = Tensor3::zeros(dim);
+        let mut d3 = Tensor3::zeros(dim, self.d3_grading);
         for (slot, &idx) in self.order3.iter().enumerate() {
             d3[idx] = chunk[base3 + slot];
         }
         let base4 = base3 + self.order3.len();
-        let mut d4 = Tensor4::zeros(if self.order4.is_empty() { 0 } else { dim });
+        let mut d4 = if self.order4.is_empty() {
+            Tensor4::zeros(0, Grading::dense())
+        } else {
+            Tensor4::zeros(dim, self.d4_grading)
+        };
         for (slot, &idx) in self.order4.iter().enumerate() {
             d4[idx] = chunk[base4 + slot];
         }
@@ -1611,7 +1591,17 @@ fn solve_ode_segment_higher_order(
     let n = ode.compartments.len();
     let dimension = fixed.values().next().map_or(0, |value| value.d1.len());
     let max_order = fixed.values().next().map_or(4, |value| value.max_order);
-    let index = Rc::new(SymmetricIndex::build(dimension, max_order));
+    let d3_grading = fixed
+        .values()
+        .next()
+        .map_or_else(Grading::dense, |value| value.d3.grading());
+    let d4_grading = fixed
+        .values()
+        .next()
+        .map_or_else(Grading::dense, |value| value.d4.grading());
+    let index = Rc::new(SymmetricIndex::build(
+        dimension, max_order, d3_grading, d4_grading,
+    ));
     let chunk_len = index.chunk_len();
     let augmented_len = augmented_higher_order_len(n, &index);
 
@@ -1845,7 +1835,17 @@ fn solve_ode_run_higher_order(
     let n = ode.compartments.len();
     let dimension = fixed.values().next().map_or(0, |value| value.d1.len());
     let max_order = fixed.values().next().map_or(4, |value| value.max_order);
-    let index = Rc::new(SymmetricIndex::build(dimension, max_order));
+    let d3_grading = fixed
+        .values()
+        .next()
+        .map_or_else(Grading::dense, |value| value.d3.grading());
+    let d4_grading = fixed
+        .values()
+        .next()
+        .map_or_else(Grading::dense, |value| value.d4.grading());
+    let index = Rc::new(SymmetricIndex::build(
+        dimension, max_order, d3_grading, d4_grading,
+    ));
     let chunk_len = index.chunk_len();
     let augmented_len = augmented_higher_order_len(n, &index);
 
@@ -2067,10 +2067,16 @@ fn solve_ode_run_higher_order(
 /// the log-positive chart's exact derivative at *every* order (`d^n(exp(theta))/d(theta)^n =
 /// parameter` for all `n`, the same fixed-point identity `seed_joint_second_order` uses at orders
 /// 1-2, extended without new derivation); eta carries an identity first derivative and zero beyond.
+///
+/// `policy` (issue #119, theta-graded jets) seeds directly at the intended grading — `theta_count
+/// = p`, this coordinate's own fixed-effect count — rather than seeding dense and truncating after
+/// the fact, which is required for the adjoint-gradient policy's stricter order-3 cap (see
+/// `GradingPolicy`'s doc comment).
 pub(crate) fn seed_joint_higher_order_through(
     model: &ExecutableModelPlan,
     eta: &[f64],
     max_order: u8,
+    policy: GradingPolicy,
 ) -> (
     BTreeMap<SemanticId, HigherOrderDual>,
     BTreeMap<SemanticId, HigherOrderDual>,
@@ -2082,8 +2088,13 @@ pub(crate) fn seed_joint_higher_order_through(
         .parameters
         .iter()
         .map(|parameter| {
-            let mut dual =
-                HigherOrderDual::constant_through_order(parameter.value, dimension, max_order);
+            let mut dual = HigherOrderDual::constant_through_order_graded(
+                parameter.value,
+                dimension,
+                max_order,
+                p,
+                policy,
+            );
             if let Some(index) = model
                 .fixed_parameter_ids
                 .iter()
@@ -2092,8 +2103,10 @@ pub(crate) fn seed_joint_higher_order_through(
                 let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
                 dual.d1[index] = d1;
                 dual.d2[index][index] = d2;
-                dual.d3[[index, index, index]] = d3;
-                if max_order >= 4 {
+                if dual.d3.retains([index, index, index]) {
+                    dual.d3[[index, index, index]] = d3;
+                }
+                if max_order >= 4 && dual.d4.retains([index, index, index, index]) {
                     dual.d4[[index, index, index, index]] = d4;
                 }
             }
@@ -2106,8 +2119,9 @@ pub(crate) fn seed_joint_higher_order_through(
         .cloned()
         .enumerate()
         .map(|(index, id)| {
-            let mut dual =
-                HigherOrderDual::constant_through_order(eta[index], dimension, max_order);
+            let mut dual = HigherOrderDual::constant_through_order_graded(
+                eta[index], dimension, max_order, p, policy,
+            );
             dual.d1[p + index] = 1.0;
             (id, dual)
         })
@@ -2145,15 +2159,16 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     };
 
     let plan = Rc::new(model.clone());
+    // Grading (issue #119) must match `fixed`'s: this zero state is combined with `fixed`/`random`
+    // via dual arithmetic inside the RHS closure, and mismatched non-dense gradings there would be
+    // a genuine bug, not a case `effective_grading` should paper over.
+    let zero_compartment = fixed
+        .values()
+        .next()
+        .map(HigherOrderDual::zeros_like)
+        .unwrap_or_else(|| HigherOrderDual::constant(0.0, dimension));
     let mut state = OdeStateHigherOrder {
-        compartments: vec![
-            HigherOrderDual::constant_through_order(
-                0.0,
-                dimension,
-                fixed.values().next().map_or(4, |value| value.max_order),
-            );
-            n
-        ],
+        compartments: vec![zero_compartment; n],
         infusion_rate: 0.0,
         time: 0.0,
     };
@@ -3060,7 +3075,10 @@ mod tests {
         let directions = [cl_index, eta_index];
 
         let ode_sensitivities = crate::simulate_subject_with_joint_higher_order_sensitivities(
-            &ode_plan, &subject, &eta,
+            &ode_plan,
+            &subject,
+            &eta,
+            GradingPolicy::Dense,
         )
         .unwrap();
         let analytical_sensitivities =
@@ -3068,6 +3086,7 @@ mod tests {
                 &analytical_plan,
                 &subject,
                 &eta,
+                GradingPolicy::Dense,
             )
             .unwrap();
         assert_eq!(ode_sensitivities.len(), analytical_sensitivities.len());
