@@ -3,8 +3,8 @@
   "description": "Phase 0.3 twin fit-cost fixture: analytical vs. generic_ode one-compartment IV-bolus elimination model (volume fixed at 1.0, see module doc), correctness gate at truth coordinates plus fit-cost evidence from a shared perturbed initial guess.",
   "correctness_gate": {
     "objective_analytical": 91.2397554800485,
-    "objective_generic_ode": 91.23975546112047,
-    "objective_relative_difference": 2.0745380291176472e-10,
+    "objective_generic_ode": 91.23975550210353,
+    "objective_relative_difference": 2.417261339547932e-10,
     "gradient_max_absolute_difference": 6.938000485234852e-8,
     "gradient_dimension": 3,
     "passes_solver_tolerance": true,
@@ -15,7 +15,7 @@
       "representation": "analytical",
       "converged": false,
       "outer_iterations": 20,
-      "wall_time_ms": 19.768834,
+      "wall_time_ms": 18.052416,
       "final_objective": 73.33033461755244,
       "telemetry": null
     },
@@ -23,26 +23,26 @@
       "representation": "generic_ode",
       "converged": false,
       "outer_iterations": 20,
-      "wall_time_ms": 259.671834,
-      "final_objective": 73.33033488631679,
+      "wall_time_ms": 156.653166,
+      "final_objective": 73.3303352712618,
       "telemetry": {
         "schema_version": "mantra.solver-telemetry/v1alpha1",
         "by_order": [
           {
             "order": "value",
-            "solves": 18052,
-            "segment_targets": 18052,
-            "steps": 899538,
+            "solves": 4258,
+            "segment_targets": 17032,
+            "steps": 289154,
             "error_test_failures": 0,
-            "newton_iterations": 909279,
+            "newton_iterations": 298866,
             "newton_failures": 0,
-            "linear_solver_setups": 237388,
+            "linear_solver_setups": 59726,
             "linear_solver_setups_from_convergence_fail": 0,
             "linear_solver_setups_from_error_test_fail": 0,
             "mean_augmented_state_width": 1.0,
-            "mean_steps_per_solve": 49.83037890538444,
-            "mean_targets_per_solve": 1.0,
-            "mean_newton_iterations_per_step": 1.0108288921646444,
+            "mean_steps_per_solve": 67.90840770314702,
+            "mean_targets_per_solve": 4.0,
+            "mean_newton_iterations_per_step": 1.033587638421049,
             "error_test_failure_rate": 0.0
           },
           {
@@ -64,20 +64,20 @@
           },
           {
             "order": "second",
-            "solves": 1983,
-            "segment_targets": 7932,
-            "steps": 215180,
-            "error_test_failures": 245,
-            "newton_iterations": 233365,
+            "solves": 1968,
+            "segment_targets": 7872,
+            "steps": 213583,
+            "error_test_failures": 243,
+            "newton_iterations": 231631,
             "newton_failures": 0,
-            "linear_solver_setups": 40097,
+            "linear_solver_setups": 39793,
             "linear_solver_setups_from_convergence_fail": 0,
-            "linear_solver_setups_from_error_test_fail": 245,
-            "mean_augmented_state_width": 3.6454866364094807,
-            "mean_steps_per_solve": 108.51235501765002,
+            "linear_solver_setups_from_error_test_fail": 243,
+            "mean_augmented_state_width": 3.6504065040650406,
+            "mean_steps_per_solve": 108.52794715447155,
             "mean_targets_per_solve": 4.0,
-            "mean_newton_iterations_per_step": 1.0832772426598585,
-            "error_test_failure_rate": 0.0011372867587327376
+            "mean_newton_iterations_per_step": 1.0832686389868398,
+            "error_test_failure_rate": 0.0011364380384050582
           },
           {
             "order": "higher",
@@ -98,11 +98,11 @@
           }
         ],
         "subject_evaluations": 520,
-        "subject_evaluations_unconverged": 17,
-        "conditional_mode_iterations": 1135,
-        "mean_conditional_mode_iterations": 2.1826923076923075,
-        "total_segment_solves": 20363,
-        "total_bdf_steps": 1150486
+        "subject_evaluations_unconverged": 15,
+        "conditional_mode_iterations": 1120,
+        "mean_conditional_mode_iterations": 2.1538461538461537,
+        "total_segment_solves": 6554,
+        "total_bdf_steps": 538505
       }
     }
   ]
