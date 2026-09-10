@@ -6,13 +6,18 @@ mod population_conditional_nll_closure;
 pub use population_conditional_nll_closure::{
     population_conditional_nll_implicit_function_theorem_closure,
     population_laplace_nll_implicit_adjoint_gradient,
+    population_laplace_nll_implicit_adjoint_gradient_cached,
     population_laplace_nll_implicit_function_theorem_closure,
+    population_laplace_nll_implicit_function_theorem_closure_cached,
     subject_implicit_eta_theta_sensitivity, subject_implicit_function_theorem_closure,
     subject_implicit_function_theorem_closure_with_precomputed,
+    subject_implicit_function_theorem_closure_with_precomputed_cached,
     subject_laplace_implicit_adjoint_gradient,
     subject_laplace_implicit_adjoint_gradient_with_precomputed,
+    subject_laplace_implicit_adjoint_gradient_with_precomputed_cached,
     subject_laplace_implicit_function_theorem_closure,
     subject_laplace_implicit_function_theorem_closure_with_precomputed,
+    subject_laplace_implicit_function_theorem_closure_with_precomputed_cached,
     OmegaPrecomputedDerivatives, PopulationGradientDecomposition, PopulationGradientKind,
     PopulationGradientVector, PopulationLaplaceAdjointGradient, SubjectGradientContribution,
     SubjectImplicitFunctionTheoremClosure, SubjectLaplaceAdjointGradient,
@@ -35,7 +40,8 @@ pub use monte_carlo::{
 
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
-    evaluate_subject, simulate_subject_with_sensitivities, solve_cholesky, PredictionRecordState,
+    evaluate_subject, evaluate_subject_seeded, simulate_subject_with_sensitivities, solve_cholesky,
+    PredictionRecordState, SubjectModeCache,
 };
 use mantra_manifolds::SpdPoint;
 use mantra_model::{
@@ -812,8 +818,10 @@ fn subject_linearization_at_conditional_mode(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
 ) -> Result<SubjectLinearization> {
-    let eta_hat = evaluate_subject(model, subject, policy)?.eta;
+    let seed = cache.and_then(|c| c.seed_for(&subject.subject));
+    let eta_hat = evaluate_subject_seeded(model, subject, policy, seed)?.eta;
     subject_linearization(model, subject, &eta_hat)
 }
 
@@ -871,12 +879,27 @@ fn variance_component_information_contribution(
 /// the true optimum it can still disagree with the population's actual observed curvature. It is
 /// an expected-information approximation, not a numerically equivalent alternative to
 /// `PopulationObservedHessian`.
-#[allow(clippy::needless_range_loop)]
 pub fn expected_information_omega_log_cholesky_decomposition(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     step: f64,
+) -> Result<InformationDecomposition> {
+    expected_information_omega_log_cholesky_decomposition_cached(
+        model, population, policy, step, None,
+    )
+}
+
+/// Same as [`expected_information_omega_log_cholesky_decomposition`], but warm-starts each
+/// subject's conditional-mode search from `cache`. `cache` is read-only here; callers own
+/// updating it.
+#[allow(clippy::needless_range_loop)]
+pub fn expected_information_omega_log_cholesky_decomposition_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+    cache: Option<&SubjectModeCache>,
 ) -> Result<InformationDecomposition> {
     validate_step(step)?;
     let q = model.eta_dimension();
@@ -906,7 +929,7 @@ pub fn expected_information_omega_log_cholesky_decomposition(
                     .subjects
                     .par_iter()
                     .map(|subject| {
-                        let linearization = subject_linearization_at_conditional_mode(model, subject, policy)?;
+                        let linearization = subject_linearization_at_conditional_mode(model, subject, policy, cache)?;
                         let m = linearization.jacobian.len();
                         let mut derivatives = Vec::with_capacity(dimension);
                         for domega in &omega_derivatives {
@@ -960,7 +983,7 @@ pub fn expected_information_omega_log_cholesky_decomposition(
                     .subjects
                     .par_iter()
                     .map(|subject| {
-                        let linearization = subject_linearization_at_conditional_mode(model, subject, policy)?;
+                        let linearization = subject_linearization_at_conditional_mode(model, subject, policy, cache)?;
                         let m = linearization.jacobian.len();
                         let mut derivatives = Vec::with_capacity(dimension);
                         for domega in &omega_derivatives {
@@ -1059,6 +1082,23 @@ pub fn expected_information_omega_log_cholesky(
     )
 }
 
+/// Same as [`expected_information_omega_log_cholesky`], but warm-starts each subject's
+/// conditional-mode search from `cache`.
+pub fn expected_information_omega_log_cholesky_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+    cache: Option<&SubjectModeCache>,
+) -> Result<InformationMatrix> {
+    Ok(
+        expected_information_omega_log_cholesky_decomposition_cached(
+            model, population, policy, step, cache,
+        )?
+        .information,
+    )
+}
+
 /// The analogous expected Fisher information for the residual-error log-positive coordinates:
 /// at the same conditional-mode linearization, `V = J*Omega*J^T + R` varies with the residual
 /// parameters only through `R`'s diagonal (each entry is `1/fisher_weight`, evaluated at the
@@ -1075,6 +1115,21 @@ pub fn expected_information_residual_log_positive_decomposition(
     policy: &RuntimePolicy,
     step: f64,
 ) -> Result<InformationDecomposition> {
+    expected_information_residual_log_positive_decomposition_cached(
+        model, population, policy, step, None,
+    )
+}
+
+/// Same as [`expected_information_residual_log_positive_decomposition`], but warm-starts each
+/// subject's conditional-mode search from `cache`. `cache` is read-only here; callers own
+/// updating it.
+pub fn expected_information_residual_log_positive_decomposition_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+    cache: Option<&SubjectModeCache>,
+) -> Result<InformationDecomposition> {
     validate_step(step)?;
     let coordinates = model.residual_log_coordinates();
     let dimension = coordinates.len();
@@ -1088,7 +1143,7 @@ pub fn expected_information_residual_log_positive_decomposition(
                     .subjects
                     .par_iter()
                     .map(|subject| {
-                        let linearization = subject_linearization_at_conditional_mode(model, subject, policy)?;
+                        let linearization = subject_linearization_at_conditional_mode(model, subject, policy, cache)?;
                         let m = linearization.included_predictions.len();
                         let mut derivatives = Vec::with_capacity(dimension);
                         for b in 0..dimension {
@@ -1140,7 +1195,7 @@ pub fn expected_information_residual_log_positive_decomposition(
                     .subjects
                     .par_iter()
                     .map(|subject| {
-                        let linearization = subject_linearization_at_conditional_mode(model, subject, policy)?;
+                        let linearization = subject_linearization_at_conditional_mode(model, subject, policy, cache)?;
                         let m = linearization.included_predictions.len();
                         let mut derivatives = Vec::with_capacity(dimension);
                         for b in 0..dimension {
@@ -1238,6 +1293,23 @@ pub fn expected_information_residual_log_positive(
     Ok(
         expected_information_residual_log_positive_decomposition(model, population, policy, step)?
             .information,
+    )
+}
+
+/// Same as [`expected_information_residual_log_positive`], but warm-starts each subject's
+/// conditional-mode search from `cache`.
+pub fn expected_information_residual_log_positive_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+    cache: Option<&SubjectModeCache>,
+) -> Result<InformationMatrix> {
+    Ok(
+        expected_information_residual_log_positive_decomposition_cached(
+            model, population, policy, step, cache,
+        )?
+        .information,
     )
 }
 

@@ -2303,7 +2303,21 @@ pub fn evaluate_subject_detailed(
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
 ) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
-    let result = evaluate_subject_detailed_inner(model, subject, policy);
+    evaluate_subject_detailed_seeded(model, subject, policy, None)
+}
+
+/// Same as [`evaluate_subject_detailed`], but warm-starts the conditional-mode search from
+/// `seed` (this subject's `eta_hat` from a previous evaluation, typically the last *accepted*
+/// outer-iteration coordinate) instead of zero. `seed` is ignored by the identifiability-check
+/// and `ShrinkToPriorMean` paths; see the comment at the seed-application site in
+/// [`evaluate_subject_detailed_inner`].
+pub fn evaluate_subject_detailed_seeded(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    seed: Option<&[f64]>,
+) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
+    let result = evaluate_subject_detailed_inner(model, subject, policy, seed);
     if telemetry::is_enabled() {
         match &result {
             Ok(evaluation) => {
@@ -2325,6 +2339,7 @@ fn evaluate_subject_detailed_inner(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
+    seed: Option<&[f64]>,
 ) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
     let q = model.eta_dimension();
     let mut eta = vec![0.0; q];
@@ -2652,6 +2667,21 @@ fn evaluate_subject_detailed_inner(
         });
     }
 
+    // Identifiability screening and the ShrinkToPriorMean subspace search above always run
+    // from a cold `eta`, regardless of `seed` (AGENTS.md: which etas are "identified" must be a
+    // fixed, reproducible property of the subject's data, not a function of optimizer history).
+    // Only the default full-dimension search below is warm-startable.
+    if let Some(seed) = seed {
+        debug_assert_eq!(
+            seed.len(),
+            q,
+            "eta warm-start seed dimension must match the subject's eta dimension"
+        );
+        if seed.len() == q {
+            eta = seed.to_vec();
+        }
+    }
+
     let objective = |value: &[f64]| conditional_nll(model, subject, value);
     let mut converged = false;
     let mut iterations = 0;
@@ -2839,7 +2869,18 @@ pub fn evaluate_subject(
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
 ) -> Result<SubjectEvaluation> {
-    evaluate_subject_detailed(model, subject, policy).map_err(|failure| {
+    evaluate_subject_seeded(model, subject, policy, None)
+}
+
+/// Same as [`evaluate_subject`], but warm-starts from `seed`; see
+/// [`evaluate_subject_detailed_seeded`].
+pub fn evaluate_subject_seeded(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    seed: Option<&[f64]>,
+) -> Result<SubjectEvaluation> {
+    evaluate_subject_detailed_seeded(model, subject, policy, seed).map_err(|failure| {
         MantraError::Numerical(format!(
             "subject {} failed during {:?}: {} (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)",
             failure.subject.0, failure.stage, failure.message
@@ -2847,10 +2888,63 @@ pub fn evaluate_subject(
     })
 }
 
+/// Per-subject conditional-mode ("EBE") warm-start store shared across a fit's outer
+/// iterations. Holds each subject's most recently *accepted* `eta_hat`, consulted by
+/// [`evaluate_subject_seeded`]/[`evaluate_population_with_cache`] and by `mantra-information`'s
+/// per-subject closures to seed the damped-Newton search instead of restarting from zero.
+///
+/// Entries must be written only from an optimizer's accept-commit point, never from a rejected
+/// line-search trial — otherwise the seed a subject receives would depend on how many trial
+/// points were tried, breaking the deterministic-across-thread-counts guarantee. Reading the
+/// store (`seed_for`) is always safe from inside a parallel per-subject evaluation, since writes
+/// only ever happen in the single-threaded stretch between such evaluations.
+#[derive(Debug, Clone, Default)]
+pub struct SubjectModeCache {
+    eta_hat: std::collections::BTreeMap<SubjectId, Vec<f64>>,
+}
+
+impl SubjectModeCache {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// This subject's last accepted `eta_hat`, if any evaluation has been recorded for it yet.
+    pub fn seed_for(&self, subject: &SubjectId) -> Option<&[f64]> {
+        self.eta_hat.get(subject).map(Vec::as_slice)
+    }
+
+    /// Record (or overwrite) one subject's accepted `eta_hat`. Call only from an accept-commit
+    /// point in an optimizer's outer loop.
+    pub fn record(&mut self, subject: SubjectId, eta: Vec<f64>) {
+        self.eta_hat.insert(subject, eta);
+    }
+
+    /// Record every subject's `eta_hat` from an accepted [`PopulationEvaluation`]. Call only
+    /// from an accept-commit point.
+    pub fn record_from_population(&mut self, evaluation: &PopulationEvaluation) {
+        for subject_eval in &evaluation.subjects {
+            self.record(subject_eval.subject.clone(), subject_eval.eta.clone());
+        }
+    }
+}
+
 pub fn evaluate_population(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+) -> Result<PopulationEvaluation> {
+    evaluate_population_with_cache(model, population, policy, None)
+}
+
+/// Same as [`evaluate_population`], but each subject's evaluation is warm-started from `cache`
+/// (when present) via [`evaluate_subject_seeded`]/[`evaluate_subject_detailed_seeded`]. Does not
+/// itself update `cache` — callers own the cache's lifecycle and must record accepted results
+/// back into it (see [`SubjectModeCache::record_from_population`]).
+pub fn evaluate_population_with_cache(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
 ) -> Result<PopulationEvaluation> {
     let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
     ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
@@ -2880,7 +2974,10 @@ pub fn evaluate_population(
         let evaluate_all = || -> Result<Vec<SubjectEvaluation>> {
             ordered_subjects
                 .par_iter()
-                .map(|subject| evaluate_subject(model, subject, policy))
+                .map(|subject| {
+                    let seed = cache.and_then(|c| c.seed_for(&subject.subject));
+                    evaluate_subject_seeded(model, subject, policy, seed)
+                })
                 .collect()
         };
 
@@ -2926,7 +3023,10 @@ pub fn evaluate_population(
     let evaluate_all = || -> Vec<std::result::Result<SubjectEvaluation, SubjectFailure>> {
         ordered_subjects
             .par_iter()
-            .map(|subject| evaluate_subject_detailed(model, subject, policy))
+            .map(|subject| {
+                let seed = cache.and_then(|c| c.seed_for(&subject.subject));
+                evaluate_subject_detailed_seeded(model, subject, policy, seed)
+            })
             .collect()
     };
 
@@ -3726,6 +3826,89 @@ mod tests {
         assert_eq!(eval_1.objective, eval_4.objective);
         assert_eq!(eval_1.subjects, eval_4.subjects);
         assert_eq!(eval_1.failed_subjects, eval_4.failed_subjects);
+    }
+
+    /// Issue #118's correctness gates for `SubjectModeCache`-driven warm-starting: a non-trivial
+    /// seed (deliberately perturbed away from the true conditional mode, as an accepted outer
+    /// iterate's `eta_hat` would be mid-fit) must (a) still converge to the same per-thread-count
+    /// bitwise-identical result as any other coordinate, and (b) land within `eta_tolerance` of
+    /// the cold-start (`eta = 0`) conditional mode — cold and warm starts are two different
+    /// damped-Newton paths to the same stationary point, so solver-tolerance agreement is the
+    /// right bar (the same distinction #117 established), not bitwise agreement with cold start.
+    #[test]
+    fn evaluate_population_with_warm_start_is_bitwise_identical_across_thread_counts_and_matches_cold_start(
+    ) {
+        let mut records = Vec::new();
+        for id in 1..=8 {
+            let s = format!("ID{id:03}");
+            records.push(record_for_subject(
+                &s,
+                (id - 1) * 3,
+                0.0,
+                None,
+                EventKind::BolusDose { amount: 100.0 },
+            ));
+            records.push(record_for_subject(
+                &s,
+                (id - 1) * 3 + 1,
+                1.0,
+                None,
+                EventKind::Observation {
+                    value: 4.5 + id as f64 * 0.1,
+                },
+            ));
+            records.push(record_for_subject(
+                &s,
+                (id - 1) * 3 + 2,
+                4.0,
+                None,
+                EventKind::Observation {
+                    value: 1.5 + id as f64 * 0.05,
+                },
+            ));
+        }
+        let population = compile_events(&records).unwrap();
+        let plan = model(AdministrationRoute::IvBolus);
+
+        let policy_1 = RuntimePolicy {
+            num_threads: Some(1),
+            ..RuntimePolicy::default()
+        };
+        let policy_4 = RuntimePolicy {
+            num_threads: Some(4),
+            ..RuntimePolicy::default()
+        };
+
+        let cold = evaluate_population(&plan, &population, &policy_1).unwrap();
+
+        let mut cache = SubjectModeCache::new();
+        for subject_eval in &cold.subjects {
+            let perturbed_seed: Vec<f64> =
+                subject_eval.eta.iter().map(|value| value + 0.05).collect();
+            cache.record(subject_eval.subject.clone(), perturbed_seed);
+        }
+
+        let warm_1 =
+            evaluate_population_with_cache(&plan, &population, &policy_1, Some(&cache)).unwrap();
+        let warm_4 =
+            evaluate_population_with_cache(&plan, &population, &policy_4, Some(&cache)).unwrap();
+
+        assert_eq!(warm_1.objective, warm_4.objective);
+        assert_eq!(warm_1.subjects, warm_4.subjects);
+        assert_eq!(warm_1.failed_subjects, warm_4.failed_subjects);
+
+        assert_eq!(cold.subjects.len(), warm_1.subjects.len());
+        for (cold_subject, warm_subject) in cold.subjects.iter().zip(&warm_1.subjects) {
+            assert_eq!(cold_subject.subject, warm_subject.subject);
+            for (c, w) in cold_subject.eta.iter().zip(&warm_subject.eta) {
+                assert!(
+                    (c - w).abs() <= policy_1.eta_tolerance,
+                    "subject {}: cold eta {c} vs warm-started eta {w} disagree by more than eta_tolerance {}",
+                    cold_subject.subject.0,
+                    policy_1.eta_tolerance
+                );
+            }
+        }
     }
 
     #[test]

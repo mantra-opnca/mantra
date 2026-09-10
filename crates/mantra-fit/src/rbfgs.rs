@@ -15,11 +15,12 @@
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{
-    evaluate_population, solve_cholesky, solve_cholesky_transpose_back_substitution,
+    evaluate_population_with_cache, solve_cholesky, solve_cholesky_transpose_back_substitution,
+    SubjectModeCache,
 };
 use mantra_information::{
-    expected_fim_eta_zero, expected_information_omega_log_cholesky,
-    expected_information_residual_log_positive,
+    expected_fim_eta_zero, expected_information_omega_log_cholesky_cached,
+    expected_information_residual_log_positive_cached,
 };
 use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
@@ -37,6 +38,7 @@ pub fn fit_rbfgs(
     config: &FitConfig,
 ) -> Result<FitResult> {
     clear_closure_cache();
+    let mut cache = SubjectModeCache::new();
 
     let omega_dimension = initial.eta_dimension() * (initial.eta_dimension() + 1) / 2;
     if population.subjects.len() < omega_dimension {
@@ -61,7 +63,8 @@ pub fn fit_rbfgs(
             population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
         };
 
-    let mut current_eval = evaluate_population(initial, &active_population, policy)?;
+    let mut current_eval =
+        evaluate_population_with_cache(initial, &active_population, policy, Some(&cache))?;
     let mut current_obj = current_eval.objective_value()?;
 
     if !policy.retry_captured_subjects {
@@ -82,10 +85,18 @@ pub fn fit_rbfgs(
     let mut x_k = coordinates.to_vec();
     let d = x_k.len();
 
-    let mut grad_coords = full_gradient(&model, &active_population, policy, &coordinates)?.to_vec();
+    let mut grad_coords = full_gradient(
+        &model,
+        &active_population,
+        policy,
+        &coordinates,
+        Some(&cache),
+    )?
+    .to_vec();
 
     // Assemble initial Riemannian metric tensor G(x_0) and Cholesky factor L_0
-    let (g_0, mut lower_k) = assemble_metric(&model, &active_population, policy, config)?;
+    let (g_0, mut lower_k) =
+        assemble_metric(&model, &active_population, policy, config, Some(&cache))?;
     let mut grad_riemann = solve_cholesky(&lower_k, &grad_coords)?;
     let mut grad_norm = riemannian_norm(&g_0, &grad_riemann);
 
@@ -140,9 +151,12 @@ pub fn fit_rbfgs(
             let candidate_x = axpy_add(&x_k, &p_k, alpha);
             let candidate_coords = coordinates.with_vec(&candidate_x);
             if let Ok(candidate_model) = apply_coordinates(&model, &candidate_coords) {
-                if let Ok(candidate_eval) =
-                    evaluate_population(&candidate_model, &active_population, policy)
-                {
+                if let Ok(candidate_eval) = evaluate_population_with_cache(
+                    &candidate_model,
+                    &active_population,
+                    policy,
+                    Some(&cache),
+                ) {
                     if let Ok(candidate_obj) = candidate_eval.objective_value() {
                         let arm_threshold = current_obj + c1 * alpha * g_dot_p;
                         if is_step_acceptable_armijo(
@@ -182,6 +196,8 @@ pub fn fit_rbfgs(
             }
         };
 
+        cache.record_from_population(&next_eval);
+
         trace.push(FitIteration {
             iteration,
             objective: current_obj,
@@ -201,19 +217,30 @@ pub fn fit_rbfgs(
             population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
         };
 
-        let next_grad_coords =
-            full_gradient(&next_model, &active_population, policy, &next_coords)?.to_vec();
+        let next_grad_coords = full_gradient(
+            &next_model,
+            &active_population,
+            policy,
+            &next_coords,
+            Some(&cache),
+        )?
+        .to_vec();
 
         // Assemble G(x_{k+1}) and L_{k+1}
-        let (next_g, next_lower) =
-            match assemble_metric(&next_model, &active_population, policy, config) {
-                Ok(pair) => pair,
-                Err(_) => {
-                    // If metric assembly fails at candidate, accept step and terminate gracefully
-                    model = next_model;
-                    break;
-                }
-            };
+        let (next_g, next_lower) = match assemble_metric(
+            &next_model,
+            &active_population,
+            policy,
+            config,
+            Some(&cache),
+        ) {
+            Ok(pair) => pair,
+            Err(_) => {
+                // If metric assembly fails at candidate, accept step and terminate gracefully
+                model = next_model;
+                break;
+            }
+        };
 
         let next_grad_riemann = solve_cholesky(&next_lower, &next_grad_coords)?;
         let next_grad_norm = riemannian_norm(&next_g, &next_grad_riemann);
@@ -349,22 +376,30 @@ pub fn fit_rbfgs(
         converged,
         trace,
         &permanently_excluded,
+        Some(&cache),
     )
 }
 
 /// Assembles the product manifold metric tensor $G(x) \succ 0$ and its Cholesky factor $L$ ($G = L L^T$).
+///
+/// `cache`, when present, warm-starts each subject's conditional-mode search for the
+/// Omega/residual expected-information blocks (issue #118); `expected_fim_eta_zero` is unaffected
+/// since it is evaluated at eta zero, not the conditional mode.
 pub(crate) fn assemble_metric(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     config: &FitConfig,
+    cache: Option<&SubjectModeCache>,
 ) -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>)> {
     let step = config.finite_difference_step;
     let fixed_metric = expected_fim_eta_zero(model, population, step)?.values;
     let omega_metric =
-        expected_information_omega_log_cholesky(model, population, policy, step)?.values;
+        expected_information_omega_log_cholesky_cached(model, population, policy, step, cache)?
+            .values;
     let residual_metric =
-        expected_information_residual_log_positive(model, population, policy, step)?.values;
+        expected_information_residual_log_positive_cached(model, population, policy, step, cache)?
+            .values;
 
     let p = fixed_metric.len();
     let o = omega_metric.len();

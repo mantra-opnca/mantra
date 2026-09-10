@@ -377,11 +377,11 @@ pub fn simulate_population_with_parameter_uncertainty(
     })?;
 
     let omega_curvature = checked_positive_curvature(
-        block_diagonal_curvature(model, population, policy, &base, Block::Omega)?,
+        block_diagonal_curvature(model, population, policy, &base, Block::Omega, None)?,
         "Omega log-Cholesky",
     )?;
     let residual_curvature = checked_positive_curvature(
-        block_diagonal_curvature(model, population, policy, &base, Block::Residual)?,
+        block_diagonal_curvature(model, population, policy, &base, Block::Residual, None)?,
         "residual log-positive",
     )?;
 
@@ -596,9 +596,11 @@ mod tests {
         .values;
         let lower = cholesky(&hessian).unwrap();
         let omega_curvature =
-            block_diagonal_curvature(&plan, &population, &policy, &base, Block::Omega).unwrap();
+            block_diagonal_curvature(&plan, &population, &policy, &base, Block::Omega, None)
+                .unwrap();
         let residual_curvature =
-            block_diagonal_curvature(&plan, &population, &policy, &base, Block::Residual).unwrap();
+            block_diagonal_curvature(&plan, &population, &policy, &base, Block::Residual, None)
+                .unwrap();
         let mut rng0 = KeyedRng::new(
             config.simulation.seed,
             None,

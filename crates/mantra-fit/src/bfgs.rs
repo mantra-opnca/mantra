@@ -8,7 +8,7 @@ use crate::{
     is_step_acceptable_armijo, read_coordinates, FitConfig, FitIteration, FitResult,
 };
 use mantra_data::SegmentedPopulation;
-use mantra_engine::evaluate_population;
+use mantra_engine::{evaluate_population_with_cache, SubjectModeCache};
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
@@ -135,6 +135,7 @@ pub(crate) fn run_quasi_newton(
     history_size: usize,
 ) -> Result<FitResult> {
     clear_closure_cache();
+    let mut cache = SubjectModeCache::new();
 
     let omega_dimension = initial.eta_dimension() * (initial.eta_dimension() + 1) / 2;
     if population.subjects.len() < omega_dimension {
@@ -159,7 +160,8 @@ pub(crate) fn run_quasi_newton(
             population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
         };
 
-    let mut current_eval = evaluate_population(initial, &active_population, policy)?;
+    let mut current_eval =
+        evaluate_population_with_cache(initial, &active_population, policy, Some(&cache))?;
     let mut current_obj = current_eval.objective_value()?;
 
     if !policy.retry_captured_subjects {
@@ -187,7 +189,13 @@ pub(crate) fn run_quasi_newton(
     let mut b_k = eye(dim);
     let mut lbfgs_history: Vec<(Vec<f64>, Vec<f64>, f64)> = Vec::new();
 
-    let current_grad_coords = full_gradient(&model, &active_population, policy, &coordinates)?;
+    let current_grad_coords = full_gradient(
+        &model,
+        &active_population,
+        policy,
+        &coordinates,
+        Some(&cache),
+    )?;
     let mut g_k = current_grad_coords.to_vec();
     let mut norm = l2_norm(&g_k);
 
@@ -229,9 +237,12 @@ pub(crate) fn run_quasi_newton(
             let candidate_x = axpy_add(&x_k, &p_k, alpha);
             let candidate_coords = coordinates.with_vec(&candidate_x);
             if let Ok(candidate_model) = apply_coordinates(&model, &candidate_coords) {
-                if let Ok(candidate_eval) =
-                    evaluate_population(&candidate_model, &active_population, policy)
-                {
+                if let Ok(candidate_eval) = evaluate_population_with_cache(
+                    &candidate_model,
+                    &active_population,
+                    policy,
+                    Some(&cache),
+                ) {
                     if let Ok(candidate_obj) = candidate_eval.objective_value() {
                         let arm_threshold = current_obj + c1 * alpha * g_dot_p;
                         if is_step_acceptable_armijo(
@@ -264,6 +275,7 @@ pub(crate) fn run_quasi_newton(
         });
 
         if let Some((next_model, next_coords, next_x, next_obj, next_eval)) = accepted {
+            cache.record_from_population(&next_eval);
             let current_common_obj: f64 = current_eval.subjects.iter().map(|s| s.laplace_nll).sum();
             let current_set: std::collections::BTreeSet<_> =
                 current_eval.subjects.iter().map(|s| &s.subject).collect();
@@ -294,8 +306,13 @@ pub(crate) fn run_quasi_newton(
                 };
 
             let s_k: Vec<f64> = next_x.iter().zip(&x_k).map(|(nx, x)| nx - x).collect();
-            let next_grad_coords =
-                full_gradient(&next_model, &active_population, policy, &next_coords)?;
+            let next_grad_coords = full_gradient(
+                &next_model,
+                &active_population,
+                policy,
+                &next_coords,
+                Some(&cache),
+            )?;
             let next_g = next_grad_coords.to_vec();
             let y_k: Vec<f64> = next_g.iter().zip(&g_k).map(|(ng, g)| ng - g).collect();
 
@@ -363,6 +380,7 @@ pub(crate) fn run_quasi_newton(
         converged,
         trace,
         &permanently_excluded,
+        Some(&cache),
     )
 }
 
