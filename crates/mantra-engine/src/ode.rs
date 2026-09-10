@@ -63,7 +63,7 @@ use mantra_model::{
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
-use crate::{Prediction, PredictionRecordState};
+use crate::{telemetry, Prediction, PredictionRecordState};
 
 type M = NalgebraMat<f64>;
 type LS = NalgebraLU<f64>;
@@ -74,14 +74,23 @@ type V = NalgebraVec<f64>;
 /// mixed-partial tensor per compartment (`chunk_len` per `SymmetricIndex`, e.g. 210 at joint
 /// dimension 6 through order 4) and is `n_compartments * chunk_len` wide — hundreds of entries for
 /// realistic models. Unlike `M`/`V`/`LS` above (used by the plain forward solve and the eta-only
-/// second-order conditional-mode search, both small), this augmented Jacobian is genuinely sparse:
-/// `jac` below computes it one `chunk_len`-sized "slot" at a time, and each slot's output only
-/// depends on that same slot's input across compartments (the standard structural fact that a
-/// tensor-order component's sensitivity equation is driven by its own and lower orders, never
-/// higher ones, and — as this closure is written — not even by other components at the same
-/// order) — i.e. the true Jacobian is block-diagonal with `chunk_len` independent
-/// `n_compartments x n_compartments` blocks, not the dense `n_compartments*chunk_len` square
-/// matrix a dense solver would factor. `FaerSparseLU`/`FaerSparseMat` let diffsol's own
+/// second-order conditional-mode search, both small), the Jacobian `jac` below *supplies* is
+/// genuinely sparse: it is computed one `chunk_len`-sized "slot" at a time, and each slot's
+/// output depends only on that same slot's input across compartments — block-diagonal with
+/// `chunk_len` independent `n_compartments x n_compartments` blocks, not the dense
+/// `n_compartments*chunk_len` square matrix a dense solver would factor.
+///
+/// Note what that sentence does and does not claim. It describes the Jacobian this module
+/// *hands to diffsol*, which is deliberately approximate. The **true** Jacobian of the augmented
+/// system is block *lower triangular*, not block diagonal: by Faà di Bruno, slot `alpha`'s
+/// augmented RHS depends on every slot whose multi-index is a sub-multiset of `alpha`, so e.g.
+/// `d(F_{(i,j)})/d(x_{(i)}) = f_yy * x_{(j)}` is nonzero. The coupling is created inside
+/// `HigherOrderDual`'s own arithmetic, not by the expression tree (which only ever reads
+/// `State{id}` *value* leaves), which is why it is easy to miss. Dropping the strictly-lower part
+/// is legitimate — see `solve_ode_segment_second_order`'s doc comment for the argument that an
+/// approximate Jacobian changes the Newton convergence *rate* and not the root — and the sparsity
+/// detection below is honest because diffsol probes the supplied `jac`, never the true one.
+/// `FaerSparseLU`/`FaerSparseMat` let diffsol's own
 /// `OdeBuilder::build()` auto-detect this sparsity (via NaN-propagation probing of `jac`, its
 /// existing JVP closure — no hand-written sparsity pattern needed) and factor only the nonzero
 /// blocks, rather than a dense `chunk_len^2`-times-larger factorization (issue #112: this dense
@@ -108,6 +117,48 @@ type HigherOrderV = FaerVec<f64>;
 /// wall-clock one) keeps `RuntimePolicy::deterministic` meaningful: the same inputs always accept
 /// or reject the same way, independent of machine load.
 const GENERIC_ODE_STEP_BUDGET: usize = 5_000;
+
+/// Hands one finished solve's diffsol-side counters to [`crate::telemetry`].
+///
+/// diffsol already tracks exactly what is needed to tell apart the three candidate explanations
+/// for issue #112's "~170-230 steps per solve regardless of segment duration": Newton iterations
+/// (is the corrector the constraint?), local error-test failures (is accuracy the constraint?),
+/// and Jacobian/LU setups broken down by cause. Nothing read these before; the step counters in
+/// the loops below existed only to trip `GENERIC_ODE_STEP_BUDGET` and were then discarded.
+///
+/// `augmented_state_width` is the full diffsol state length and `targets` the number of record
+/// times this solve wrote out (1 for a per-record solve, more for a batched observation run), so
+/// the snapshot can report how wide the integrated system actually was and how much batching
+/// happened. Costs a handful of relaxed atomic adds, and only when telemetry is enabled.
+fn record_solve_telemetry(
+    order: telemetry::SolveOrder,
+    augmented_state_width: usize,
+    targets: usize,
+    statistics: &diffsol::ode_solver::OdeSolverStatistics,
+) {
+    if !telemetry::is_enabled() {
+        return;
+    }
+    telemetry::record_segment_solve(
+        order,
+        augmented_state_width,
+        targets,
+        telemetry::SegmentSolveStatistics {
+            steps: statistics.number_of_steps as u64,
+            error_test_failures: statistics.number_of_error_test_failures as u64,
+            newton_iterations: statistics.number_of_nonlinear_solver_iterations as u64,
+            newton_failures: statistics.number_of_nonlinear_solver_fails as u64,
+            linear_solver_setups: statistics.number_of_linear_solver_setups as u64,
+            linear_solver_setups_from_convergence_fail: (statistics
+                .number_of_linear_solver_setups_from_first_convergence_fail
+                + statistics.number_of_linear_solver_setups_from_second_convergence_fail)
+                as u64,
+            linear_solver_setups_from_error_test_fail: statistics
+                .number_of_linear_solver_setups_from_error_test_fail
+                as u64,
+        },
+    );
+}
 
 /// A `GenericOde` component's boundary state at one event-record time: each compartment's value
 /// plus its exact forward derivatives in the same `[fixed_log; eta]` coordinate order
@@ -465,6 +516,14 @@ fn solve_ode_segment(
     let (y_mat, sens_mats, _stop) = solver
         .solve_dense_sensitivities(&[dt])
         .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
+    // `n * (1 + dimension)`: diffsol carries the state plus one sensitivity vector per parameter
+    // direction internally, so the effective integrated width is not just `n`.
+    record_solve_telemetry(
+        telemetry::SolveOrder::First,
+        n * (1 + dimension),
+        1,
+        solver.get_statistics(),
+    );
 
     let mut compartments = Vec::with_capacity(n);
     for i in 0..n {
@@ -894,6 +953,12 @@ fn solve_ode_segment_second_order(
             }
         }
     }
+    record_solve_telemetry(
+        telemetry::SolveOrder::Second,
+        augmented_len,
+        1,
+        solver.get_statistics(),
+    );
     let y = &solver.state().y;
 
     let mut compartments = Vec::with_capacity(n);
@@ -1494,6 +1559,12 @@ fn solve_ode_segment_higher_order(
             }
         }
     }
+    record_solve_telemetry(
+        telemetry::SolveOrder::Higher,
+        augmented_len,
+        1,
+        solver.get_statistics(),
+    );
     let y = &solver.state().y;
 
     let mut compartments = Vec::with_capacity(n);
@@ -1760,6 +1831,13 @@ fn solve_ode_run_higher_order(
             }
         }
     }
+
+    record_solve_telemetry(
+        telemetry::SolveOrder::Higher,
+        augmented_len,
+        targets.len(),
+        solver.get_statistics(),
+    );
 
     Ok(results)
 }

@@ -17,6 +17,12 @@ use std::path::{Path, PathBuf};
 struct Cli {
     #[command(subcommand)]
     command: Command,
+    /// Write `generic_ode` solver and conditional-mode loop telemetry to this path (issue #112
+    /// follow-up). A cost diagnostic, not runtime policy: it changes no numerical result and is
+    /// deliberately a process-level flag rather than a `RuntimePolicy` field, so it never travels
+    /// in a run bundle. Applies to whichever subcommand is run.
+    #[arg(long, global = true, value_name = "PATH")]
+    solver_telemetry: Option<PathBuf>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -516,6 +522,22 @@ fn load(
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
+    let solver_telemetry = cli.solver_telemetry.clone();
+    if solver_telemetry.is_some() {
+        engine::telemetry::reset();
+        engine::telemetry::enable();
+    }
+    let outcome = run(cli);
+    if let Some(path) = solver_telemetry {
+        engine::telemetry::disable();
+        // Written even when the command failed: a solve that ran out of step budget is exactly
+        // the case whose step counts are worth seeing.
+        write_json(&engine::telemetry::snapshot(), Some(path.as_path()))?;
+    }
+    outcome
+}
+
+fn run(cli: Cli) -> Result<()> {
     match cli.command {
         Command::BindData {
             source,

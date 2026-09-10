@@ -5,6 +5,7 @@ mod michaelis_menten;
 pub mod ode;
 pub mod rng;
 pub mod simulate;
+pub mod telemetry;
 mod transit_absorption;
 pub mod variability;
 mod zero_order_elimination;
@@ -2285,7 +2286,37 @@ impl SubspaceProjection {
     }
 }
 
+/// Thin telemetry wrapper over [`evaluate_subject_detailed_inner`].
+///
+/// Counting conditional-mode iterations here rather than at each of the three
+/// `Ok(SubjectEvaluation)` sites keeps one place responsible for it and, more importantly, catches
+/// the `Err(SubjectFailure)` paths too: a subject whose mode search burned 200 iterations and then
+/// failed is exactly the kind of cost that must stay visible rather than vanishing from the
+/// denominator (AGENTS.md — "estimator failures remain in denominators and reports").
 pub fn evaluate_subject_detailed(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
+    let result = evaluate_subject_detailed_inner(model, subject, policy);
+    if telemetry::is_enabled() {
+        match &result {
+            Ok(evaluation) => {
+                telemetry::record_subject_evaluation(evaluation.iterations, evaluation.converged)
+            }
+            Err(failure) => telemetry::record_subject_evaluation(
+                failure
+                    .partial_state
+                    .as_ref()
+                    .map_or(0, |state| state.iteration),
+                false,
+            ),
+        }
+    }
+    result
+}
+
+fn evaluate_subject_detailed_inner(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
