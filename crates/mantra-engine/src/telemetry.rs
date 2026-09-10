@@ -31,11 +31,15 @@
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-/// Which derivative order a `generic_ode` segment solve was carrying. The three classes have
+/// Which derivative order a `generic_ode` segment solve was carrying. The four classes have
 /// materially different augmented state widths and are driven by different callers, so lumping
 /// them together hides the thing worth seeing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SolveOrder {
+    /// Plain `bdf`, no sensitivity equations at all (`solve_ode_segment_value_only`, issue #117).
+    /// Split out from `First` because measurement showed it has a completely different cost
+    /// profile from the native sensitivity solve below, not just a smaller one.
+    Value,
     /// Value and first-order forward sensitivities, via diffsol's native `bdf_sens`.
     First,
     /// Forward-over-forward second order (eta-only or joint `[fixed_log; eta]`).
@@ -47,14 +51,16 @@ pub enum SolveOrder {
 impl SolveOrder {
     fn index(self) -> usize {
         match self {
-            SolveOrder::First => 0,
-            SolveOrder::Second => 1,
-            SolveOrder::Higher => 2,
+            SolveOrder::Value => 0,
+            SolveOrder::First => 1,
+            SolveOrder::Second => 2,
+            SolveOrder::Higher => 3,
         }
     }
 
     fn label(self) -> &'static str {
         match self {
+            SolveOrder::Value => "value",
             SolveOrder::First => "first",
             SolveOrder::Second => "second",
             SolveOrder::Higher => "higher",
@@ -62,7 +68,7 @@ impl SolveOrder {
     }
 }
 
-const ORDER_COUNT: usize = 3;
+const ORDER_COUNT: usize = 4;
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
@@ -242,7 +248,12 @@ pub fn snapshot() -> TelemetrySnapshot {
     let mut by_order = Vec::with_capacity(ORDER_COUNT);
     let mut total_segment_solves = 0;
     let mut total_bdf_steps = 0;
-    for order in [SolveOrder::First, SolveOrder::Second, SolveOrder::Higher] {
+    for order in [
+        SolveOrder::Value,
+        SolveOrder::First,
+        SolveOrder::Second,
+        SolveOrder::Higher,
+    ] {
         let i = order.index();
         let load = |c: &[AtomicU64; ORDER_COUNT]| c[i].load(Ordering::Relaxed);
         let solves = load(&SOLVES);
@@ -355,8 +366,9 @@ mod tests {
         assert_eq!(higher.mean_targets_per_solve, 3.0);
         assert_eq!(higher.mean_augmented_state_width, 420.0);
 
-        // First order untouched.
+        // First order and value-only both untouched.
         assert_eq!(snap.by_order[SolveOrder::First.index()].solves, 0);
+        assert_eq!(snap.by_order[SolveOrder::Value.index()].solves, 0);
 
         assert_eq!(snap.total_segment_solves, 3);
         assert_eq!(snap.total_bdf_steps, 280);

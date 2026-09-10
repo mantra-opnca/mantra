@@ -304,13 +304,18 @@ pub fn simulate_subject(
             .collect())
         }
         CompiledComponent::GenericOde(_) => {
-            // Reuses the sensitivity-computing diffsol path and discards the derivatives: diffsol
-            // gives first-order sensitivities natively and cheaply (see `ode`'s module doc), so
-            // there is no separate "value only" diffsol solve to maintain — one code path, always
-            // exercised, rather than two paths where only one is validated.
+            // Plain `bdf` (no sensitivity equations) via `solve_ode_segment_value_only` (issue
+            // #117). This used to always route through the sensitivity-computing `bdf_sens` path
+            // and discard the derivatives, on the premise that diffsol's native sensitivities were
+            // "natively and cheaply" computed regardless; solver telemetry (issues #112/#116)
+            // measured that premise false for this workload (~7.4 Newton iterations/step on
+            // `bdf_sens`, close to diffsol's default cap of 10, vs ~1.1-1.15 for this module's
+            // hand-rolled second/higher-order paths) and found this exact call site — value-only,
+            // no need for `d(state)/d(theta)` at all — responsible for the majority of a fit's
+            // total BDF step count.
             let (fixed, random) = ode::seed_fixed_and_random(model, eta);
             Ok(
-                ode::simulate_subject_ode_forward(model, subject, &fixed, &random)?
+                ode::simulate_subject_ode_forward(model, subject, &fixed, &random, true)?
                     .into_iter()
                     .map(|(prediction, _)| prediction)
                     .collect(),
@@ -440,7 +445,7 @@ pub fn simulate_subject_with_sensitivities(
             let p = model.fixed_parameter_ids.len();
             let (fixed, random) = ode::seed_fixed_and_random(model, eta);
             Ok(
-                ode::simulate_subject_ode_forward(model, subject, &fixed, &random)?
+                ode::simulate_subject_ode_forward(model, subject, &fixed, &random, false)?
                     .into_iter()
                     .map(|(prediction, value)| PredictionSensitivity {
                         prediction,
