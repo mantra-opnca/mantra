@@ -1714,6 +1714,116 @@ mod tests {
         model.compile().unwrap()
     }
 
+    /// `generic_ode_iv_model` with `CL` declared `domain: ParameterDomain::Real` instead of
+    /// `Positive` — regression coverage for issue #111 (`fit_natural_gradient`'s Fisher-
+    /// information metric for `GenericOde` models used a diffsol-native sensitivity path that
+    /// hardcoded the log-chart's `dp/dtheta = p` factor for every fixed effect, mis-scaling the
+    /// metric for any non-`Positive`/`Nonnegative` domain and, in `Real`'s case, freezing the
+    /// optimizer's step for that coordinate).
+    fn generic_ode_iv_model_real_cl(
+        cl: f64,
+        v: f64,
+        omega: f64,
+        sigma_add: f64,
+    ) -> ExecutableModelPlan {
+        use mantra_model::{
+            Endpoint, Expression, IndividualParameter, ObservationLikelihood, ParameterDomain,
+            ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock,
+            StructuralComponent,
+        };
+        use mantra_types::Unit;
+
+        let model = ScientificModel {
+            id: SemanticId("M".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: cl,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Real,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: v,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: sigma_add,
+                    unit: Unit::new("ng/mL").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into())],
+                covariance: vec![vec![omega]],
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_CL".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::GenericOde {
+                id: SemanticId("PK".into()),
+                compartments: vec![SemanticId("Central".into())],
+                derivatives: vec![Expression::Negate {
+                    arg: Box::new(Expression::Multiply {
+                        args: vec![
+                            Expression::Divide {
+                                numerator: Box::new(Expression::Individual {
+                                    id: SemanticId("CL_i".into()),
+                                }),
+                                denominator: Box::new(Expression::Individual {
+                                    id: SemanticId("V_i".into()),
+                                }),
+                            },
+                            Expression::State {
+                                id: SemanticId("Central".into()),
+                            },
+                        ],
+                    }),
+                }],
+                dose_compartment: SemanticId("Central".into()),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::Compartment {
+                    id: SemanticId("Central".into()),
+                },
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        model.compile().unwrap()
+    }
+
     /// Deterministic multi-subject population generated directly from the closed-form
     /// one-compartment solution at known per-subject etas plus a fixed additive perturbation —
     /// same rationale as `synthetic_population` above (identifiable residual scale, no RNG).
@@ -1794,6 +1904,70 @@ mod tests {
             assert!(iteration.objective.is_finite());
             assert!(iteration.gradient_norm.is_finite());
         }
+    }
+
+    /// Regression coverage for issue #111 at the fit level: `NaturalGradient`'s Fisher-
+    /// information metric for a `GenericOde` model used to mis-scale (and, near zero, freeze) the
+    /// fixed-effect step for any `domain: "real"` structural parameter, so `fit_natural_gradient`
+    /// reported `converged: true` without materially moving `CL` from its initial guess.
+    ///
+    /// Rather than asserting a specific converged value (this small fixture's own natural-gradient
+    /// fixed point for `CL` is itself some distance from the generative truth within a short
+    /// iteration budget — a property of this dataset/optimizer combination, not a defect), this
+    /// compares `domain: "real"` against `domain: "positive"` starting from the identical initial
+    /// guess and population: since both are just different coordinate charts over the exact same
+    /// physical model, a correct implementation must produce materially the same trajectory
+    /// regardless of chart. `CL`'s value is kept away from `1.0`, where the buggy chart factor
+    /// happened to coincide with the correct one, so the defect is actually exercised.
+    #[test]
+    fn fit_natural_gradient_is_domain_invariant_for_generic_ode_fixed_effect() {
+        let truth_cl = 4.0;
+        let v = 20.0;
+        let omega = 0.09;
+        let sigma_add = 5.0;
+        let etas = [-0.1, 0.0, 0.1, 0.2];
+        let noise_units = [0.3, -0.2, 0.1, -0.1];
+        let population =
+            generic_ode_synthetic_population(truth_cl, v, &etas, sigma_add, &noise_units);
+
+        let initial_cl = 2.0;
+        let policy = RuntimePolicy {
+            eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+        let config = FitConfig {
+            max_iterations: 4,
+            ..FitConfig::default()
+        };
+
+        let fitted_cl = |model: ExecutableModelPlan| -> f64 {
+            let result = fit_natural_gradient(&model, &population, &policy, &config).unwrap();
+            result
+                .model
+                .parameters
+                .iter()
+                .find(|p| p.id.0 == "CL")
+                .unwrap()
+                .value
+        };
+
+        let real_cl = fitted_cl(generic_ode_iv_model_real_cl(
+            initial_cl, v, omega, sigma_add,
+        ));
+        let positive_cl = fitted_cl(generic_ode_iv_model(initial_cl, v, omega, sigma_add));
+
+        assert!(
+            (real_cl - initial_cl).abs() > 0.02,
+            "domain=\"real\" CL {real_cl} barely moved from its initial value {initial_cl} \
+             (issue #111 regression: effectively-zero fixed-effect step)"
+        );
+        assert!(
+            (real_cl - positive_cl).abs() < 0.01,
+            "domain=\"real\" CL {real_cl} diverged from domain=\"positive\" CL {positive_cl} \
+             starting from the same initial guess and population — the natural-gradient step \
+             should be (nearly) chart-invariant for the same physical model \
+             (issue #111 regression: identity-chart fixed-effect gradient mis-scaled)"
+        );
     }
 
     #[test]

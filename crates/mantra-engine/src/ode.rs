@@ -241,6 +241,23 @@ fn solve_ode_segment(
         .iter()
         .map(|(id, value)| (id.clone(), value.value))
         .collect();
+    // Per-parameter `dp/dtheta` chain-rule factor for whichever chart each fixed effect's
+    // declared `ParameterDomain` actually uses (identity for `Real`, `p` for `Positive`/
+    // `Nonnegative`, a logistic factor for `Bounded`) — see `ParameterDomain::coordinate_derivatives`.
+    // `seed_fixed_and_random` already looks this up the same way when seeding the plain
+    // (non-diffsol-native) sensitivity paths; the `sens` closure below needs its own copy because
+    // it only captures raw `f64` values, not `ForwardValue`s.
+    let fixed_chart_derivative: BTreeMap<SemanticId, f64> = plan
+        .model
+        .parameters
+        .iter()
+        .map(|parameter| {
+            (
+                parameter.id.clone(),
+                parameter.domain.coordinate_derivatives(parameter.value).0,
+            )
+        })
+        .collect();
     let infusion_rate = state.infusion_rate;
 
     let rhs_plan = plan.clone();
@@ -314,25 +331,28 @@ fn solve_ode_segment(
     let sens_fixed = fixed_values.clone();
     let sens_random = random_values.clone();
     let sens_coordinate_of = coordinate_of.clone();
+    let sens_chart_derivative = fixed_chart_derivative.clone();
     let sens = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = sens_compartments
             .iter()
             .enumerate()
             .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 1)))
             .collect();
-        // Fixed effects live on the log-positive chart everywhere else in this crate
-        // (`ExecutableModelPlan::differentiated_individual_values`,
-        // `ode::seed_fixed_and_random`): `d(parameter)/d(log parameter) = parameter`, so a unit
-        // step `v[idx]` along the log-coordinate direction seeds a tangent of `v[idx] * value` on
+        // Each fixed effect's optimization coordinate is a chart over its declared
+        // `ParameterDomain` (`Real` -> identity, `Positive`/`Nonnegative` -> log, `Bounded` ->
+        // logit); `fixed_chart_derivative` carries that chart's `dp/dtheta` (see
+        // `ParameterDomain::coordinate_derivatives`, and `seed_fixed_and_random`, which seeds the
+        // non-diffsol-native sensitivity paths the same way). A unit step `v[idx]` along the
+        // optimization-coordinate direction therefore seeds a tangent of `v[idx] * dp/dtheta` on
         // the *natural*-scale `Fixed{id}` this component's derivative expressions actually
         // evaluate. Random effects have no such chart — `eta` coordinates are the natural
         // `RandomEffect{id}` value directly, so their seed is the identity `v[idx]`.
         let fixed_map: BTreeMap<SemanticId, ForwardValue> = sens_fixed
             .iter()
             .map(|(id, value)| {
-                let tangent = sens_coordinate_of
-                    .get(id)
-                    .map_or(0.0, |&idx| v[idx] * value);
+                let tangent = sens_coordinate_of.get(id).map_or(0.0, |&idx| {
+                    v[idx] * sens_chart_derivative.get(id).copied().unwrap_or(1.0)
+                });
                 (
                     id.clone(),
                     ForwardValue {
@@ -1698,6 +1718,104 @@ mod tests {
         model.compile().unwrap()
     }
 
+    /// `one_compartment_generic_ode_model` with `CL` declared `domain: ParameterDomain::Real`
+    /// instead of `Positive` — regression coverage for issue #111 (the diffsol-native `sens`
+    /// closure in `solve_ode_segment` used to hardcode the log-chart's `dp/dtheta = p` factor for
+    /// every fixed effect regardless of its declared domain, which is only correct for
+    /// `Positive`/`Nonnegative`; `Real`'s chart is the identity, `dp/dtheta = 1`). `cl` is kept
+    /// positive and away from `1.0` so the two factors are numerically distinguishable.
+    fn one_compartment_generic_ode_model_real_cl(cl: f64, v: f64) -> ExecutableModelPlan {
+        let model = ScientificModel {
+            id: SemanticId("M".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: cl,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Real,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: v,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: 5.0,
+                    unit: Unit::new("ng/mL").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into())],
+                covariance: vec![vec![0.09]],
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_CL".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::GenericOde {
+                id: SemanticId("PK".into()),
+                compartments: vec![SemanticId("Central".into())],
+                derivatives: vec![Expression::Negate {
+                    arg: Box::new(Expression::Multiply {
+                        args: vec![
+                            Expression::Divide {
+                                numerator: Box::new(Expression::Individual {
+                                    id: SemanticId("CL_i".into()),
+                                }),
+                                denominator: Box::new(Expression::Individual {
+                                    id: SemanticId("V_i".into()),
+                                }),
+                            },
+                            Expression::State {
+                                id: SemanticId("Central".into()),
+                            },
+                        ],
+                    }),
+                }],
+                dose_compartment: SemanticId("Central".into()),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::Compartment {
+                    id: SemanticId("Central".into()),
+                },
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        model.compile().unwrap()
+    }
+
     /// The same physical one-compartment IV-bolus model as `one_compartment_generic_ode_model`
     /// (same `CL`/`V`/`SIGMA_ADD`/`ETA_CL` parameters, same `CL_i = CL * exp(ETA_CL)` individual
     /// parameter), expressed instead via `StructuralComponent::OneCompartmentLinear` — the
@@ -1868,6 +1986,56 @@ mod tests {
         let h: f64 = 1e-4;
         let plan_plus = one_compartment_generic_ode_model(cl * h.exp(), v);
         let plan_minus = one_compartment_generic_ode_model(cl * (-h).exp(), v);
+        let predictions_plus = simulate_subject(&plan_plus, &subject, &eta).unwrap();
+        let predictions_minus = simulate_subject(&plan_minus, &subject, &eta).unwrap();
+        for ((sensitivity, plus), minus) in sensitivities
+            .iter()
+            .zip(predictions_plus.iter())
+            .zip(predictions_minus.iter())
+        {
+            let fd = (plus.prediction - minus.prediction) / (2.0 * h);
+            let exact = sensitivity.fixed_log_derivatives[0];
+            let scale = exact.abs().max(1.0);
+            assert!((fd - exact).abs() / scale < 1e-4, "fd={fd} exact={exact}");
+        }
+    }
+
+    /// Regression coverage for issue #111: the diffsol-native `sens` closure in
+    /// `solve_ode_segment` used to hardcode the log-chart's `dp/dtheta = p` chain-rule factor for
+    /// every fixed effect, which is only correct when the parameter's declared domain is
+    /// `Positive`/`Nonnegative`. For `domain: "real"` (chart is the identity, `dp/dtheta = 1`)
+    /// this silently mis-scaled the fixed-effect sensitivity by a factor of `CL` instead of `1`
+    /// (and collapsed it to exactly zero were `CL` ever `0.0`) — invisible to the analytical/
+    /// matrix kernels' seed-once-then-propagate sensitivity path, and invisible to the
+    /// closed-form *value* check above, since only the *sensitivity* was affected.
+    #[test]
+    fn generic_ode_bolus_real_domain_fixed_effect_sensitivity_matches_finite_difference() {
+        let cl = 4.0;
+        let v = 20.0;
+        let plan = one_compartment_generic_ode_model_real_cl(cl, v);
+        let dose = 100.0;
+        let times = [0.5, 1.0, 2.0, 4.0, 8.0];
+        let subject = bolus_then_observations(dose, &times);
+
+        let eta = vec![0.0];
+        let sensitivities = simulate_subject_with_sensitivities(&plan, &subject, &eta).unwrap();
+        assert_eq!(sensitivities.len(), times.len());
+
+        let k = cl / v;
+        for (sensitivity, &t) in sensitivities.iter().zip(times.iter()) {
+            let expected = dose * (-k * t).exp();
+            let got = sensitivity.prediction.prediction;
+            let rel = (got - expected).abs() / expected.abs().max(1e-9);
+            assert!(rel < 1e-6, "t={t}: got={got} expected={expected}");
+        }
+
+        // Central finite-difference cross-check of the identity-chart CL sensitivity: an
+        // *additive* perturbation of CL's natural value directly (not `cl * exp(+-h)`, since
+        // `domain: "real"`'s coordinate chart is the identity, not the log chart). Before the
+        // fix, `exact` below was `fd * cl` instead of `fd` (or exactly `0.0` were `cl == 0.0`).
+        let h: f64 = 1e-4;
+        let plan_plus = one_compartment_generic_ode_model_real_cl(cl + h, v);
+        let plan_minus = one_compartment_generic_ode_model_real_cl(cl - h, v);
         let predictions_plus = simulate_subject(&plan_plus, &subject, &eta).unwrap();
         let predictions_minus = simulate_subject(&plan_minus, &subject, &eta).unwrap();
         for ((sensitivity, plus), minus) in sensitivities

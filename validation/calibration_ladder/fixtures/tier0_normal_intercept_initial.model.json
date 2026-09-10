@@ -3,7 +3,7 @@
   "scientific_model": {
     "id": "tier0-normal-normal-random-intercept",
     "parameters": [
-      {"id": "THETA", "value": 8.0, "unit": {"symbol": "au"}, "domain": "positive", "role": "structural"},
+      {"id": "THETA", "value": 8.0, "unit": {"symbol": "au"}, "domain": "real", "role": "structural"},
       {"id": "SIGMA_ADD", "value": 1.5, "unit": {"symbol": "au"}, "domain": "nonnegative", "role": "residual"}
     ],
     "random_effects": [

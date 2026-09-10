@@ -204,21 +204,22 @@ Building Tier 0 surfaced a real production defect, filed as
 [issue #111](https://github.com/jprybylski/mantra/issues/111) and labeled `gen:G0` (a delivered
 G0 capability — natural-gradient fitting for `generic_ode` — silently converges to a materially
 wrong point rather than crashing or failing loudly): a `generic_ode` fixed effect declared with
-`domain: "real"` receives an effectively-zero gradient/step from `fit_with_optimizer`'s
-natural-gradient optimizer, so it barely moves from its initial value even though `converged:
-true` is reported. An independent closed-form check confirmed the *objective* itself is computed
-correctly at whatever point the optimizer stops (for an exactly-Gaussian model the Laplace
-approximation is exact everywhere, so this alone doesn't validate that the true optimum was
-found) — the defect is specifically in the fixed-effect gradient/step for the identity chart.
-**Workaround adopted here**: Tier 0's `THETA` uses `domain: "positive"` instead of `"real"`
-(scientifically adequate for this tier's linear-Gaussian demonstration, since the location
-parameter is comfortably positive) until #111 is fixed upstream.
+`domain: "real"` received an effectively-zero gradient/step from `fit_with_optimizer`'s
+natural-gradient optimizer, so it barely moved from its initial value even though `converged:
+true` was reported. An independent closed-form check confirmed the *objective* itself was
+computed correctly at whatever point the optimizer stopped (for an exactly-Gaussian model the
+Laplace approximation is exact everywhere, so this alone didn't validate that the true optimum
+was found) — the defect was specifically in the fixed-effect gradient/step for the identity
+chart: `mantra-engine`'s diffsol-native forward-sensitivity closure for `generic_ode` hardcoded
+the log-chart's `dp/dtheta = p` factor for every fixed effect regardless of its declared domain.
+**Fixed** (see the commit closing #111); Tier 0's `THETA` uses `domain: "real"` again, as
+originally intended for this tier's linear-Gaussian demonstration.
 
 ## Filed issues from this work
 
 | Issue | What | Status here |
 |---|---|---|
-| [#111](https://github.com/jprybylski/mantra/issues/111) | `domain: "real"` fixed effects get ~zero gradient in `generic_ode` | Worked around (Tier 0 uses `domain: "positive"`) |
+| [#111](https://github.com/jprybylski/mantra/issues/111) | `domain: "real"` fixed effects get ~zero gradient in `generic_ode` | Fixed (Tier 0 uses `domain: "real"` again) |
 | [#112](https://github.com/jprybylski/mantra/issues/112) | Tier 6 `generic_ode` fitting is disproportionately slow (23+ CPU-min for 8 subjects) | Mitigated (smaller N/replicates/step), not fixed |
 | [#113](https://github.com/jprybylski/mantra/issues/113) | Tier 6 fixture under-identified (2.7 subjects/Omega-term, KA/Km/Vmax ridge) | Blocked on #112, not fixed |
 | [#114](https://github.com/jprybylski/mantra/issues/114) | `converged` flag unreliable in both directions | Worked around in verification methodology, not fixed |
@@ -265,6 +266,14 @@ study, which was not run for this checked-in snapshot.
 | 1 | 24 | 1/20 | CL +0.9%, V +0.1% | SIGMA_ADD +0.1%, omega_variance −5.5% / −8.9% | 10.4, 18.5 |
 | 2 | 40 | 19/20 | CL +1.2%, V −0.4%, Ka +0.2% | SIGMA_ADD −3.4%, SIGMA_PROP −4.6%, omega terms −3% to −13% | 1.6, 5.6 |
 | 6 | 8 | 0/5 (no floor — see gate) | not reported — see the identifiability finding above | not reported | 11.3, 26.0 |
+
+**Tier 0's row above is stale**: it was generated before #111's fix, with `THETA` on
+`domain: "positive"` (the workaround). The fixture now uses `domain: "real"` again (see the
+finding above), but `just calibration_ladder`'s example regenerates all four tiers in one run —
+including Tier 6, currently too slow to re-run routinely (#112) — so this table is intentionally
+left unregenerated until #112 lands rather than paying that cost for an unrelated tier. The
+regression tests added alongside #111's fix (`mantra-engine::ode` and `mantra-fit`) already cover
+the defect directly; don't treat this stale row as evidence either way in the meantime.
 
 Tier 1's convergence rate (1/20) looks alarming in isolation but is the confirmed-false-negative
 from #114 above, not a sign the fits are wrong — its fixed-effect and omega bias numbers in this
