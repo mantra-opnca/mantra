@@ -93,14 +93,31 @@ def tier6_mm_oral_sparse() -> list[dict]:
     # this `generic_ode` Michaelis-Menten component is measurably more expensive per subject than
     # the closed-form analytical kernels the other tiers use — see
     # `validation/calibration_ladder/README.md`'s cost note and the corresponding side-discovery
-    # issue). 3 sparse samples/subject spanning the absorption peak, mid-elimination, and
-    # late/MM-saturation-sensitive elimination phase, staggered per subject. The tier's model is a
-    # `generic_ode` with its own hand-declared `Depot` compartment and first-order transfer
-    # expression (Ka_i * Depot) — `generic_ode` has no builtin "extravascular" route (there is no
-    # implicit absorption model to dispatch to), so the dose event must be an instantaneous bolus
-    # directly into the Depot compartment, not the built-in "extravascular" event kind.
+    # issue). Only `ETA_VMAX` carries IIV (`KA` is a plain fixed effect, no `ETA_KA`) — see issue
+    # #113: 3 free Omega terms over 8 subjects (2.7/term) produced a genuine KA-vs-KM/VMAX
+    # likelihood ridge; dropping to 1 free term raises this to 8/term.
+    #
+    # 3 sparse samples/subject, staggered per subject, with windows anchored to the truth model's
+    # actual deterministic concentration-time profile (probed while diagnosing #113; dose 100mg
+    # bolus into `Depot`, Ka=1.0, V=5, Vmax=5.0, Km=2.0) rather than "rough plausibility":
+    #   - (0.75, 1.5): near-peak. At the truth's typical Vmax_i=5.0 this is ~4-6x Km (clearly
+    #     saturated); even at the fastest plausible eliminator in this population
+    #     (Vmax_i~11, +2 SD) the peak is still ~2-2.75x Km, so this window stays saturated-leaning
+    #     for essentially the whole population, not just the typical subject.
+    #   - (2.5, 4.0): transition/shape window, informing Ka/V/curvature jointly (same role as the
+    #     original middle window).
+    #   - (5.5, 9.0): sub-saturated tail, pushed later than the original (5.0, 8.0) so the
+    #     *typical* subject is reliably sub-Km (C << Km) for this whole window, not just its tail.
+    #     A slow eliminator (Vmax_i~2, -2 SD) can still be *above* Km at t=9 — no fixed window
+    #     guarantees sub-Km for every possible per-subject draw this population could produce, since
+    #     time-to-sub-Km varies roughly 5x across the plausible Vmax_i range. This is an accepted,
+    #     documented limitation of sparse sampling under unknown individual PK, not a design defect.
+    # `generic_ode` has no builtin "extravascular" route (there is no implicit absorption model to
+    # dispatch to), so the dose event must be an instantaneous bolus directly into the Depot
+    # compartment (Ka_i * Depot handles first-order absorption structurally), not the built-in
+    # "extravascular" event kind.
     rng = random.Random(SEED + 6)
-    windows = [(0.25, 1.0), (2.0, 4.0), (5.0, 8.0)]
+    windows = [(0.75, 1.5), (2.5, 4.0), (5.5, 9.0)]
     subjects = []
     for i in range(8):
         times = sorted(staggered_sparse_times(rng, windows))

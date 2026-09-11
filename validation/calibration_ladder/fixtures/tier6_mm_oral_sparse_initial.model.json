@@ -10,10 +10,10 @@
       {"id": "SIGMA_ADD", "value": 0.2, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
     ],
     "random_effects": [
-      {"id": "IIV", "effects": ["ETA_KA", "ETA_VMAX"], "covariance": [[0.04, 0.0], [0.0, 0.04]]}
+      {"id": "IIV", "effects": ["ETA_VMAX"], "covariance": [[0.04]]}
     ],
     "individual_parameters": [
-      {"id": "Ka_i", "unit": {"symbol": "1/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "KA"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_KA"}}]}},
+      {"id": "Ka_i", "unit": {"symbol": "1/h"}, "expression": {"op": "fixed", "id": "KA"}},
       {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}},
       {"id": "Vmax_i", "unit": {"symbol": "mg/(L*h)"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "VMAX"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_VMAX"}}]}},
       {"id": "Km_i", "unit": {"symbol": "mg/L"}, "expression": {"op": "fixed", "id": "KM"}}

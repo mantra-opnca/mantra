@@ -46,8 +46,29 @@ pub fn reference_normal_intercept_marginal_loglik(
 /// Numerically stable `log(E_z[exp(-g(z))])` for `z ~ N(0, 1)`, via Simpson's rule under a
 /// standard-normal weight with a max-subtraction shift for stability (`g` is a negative
 /// log-likelihood, so `exp(-g)` can otherwise under/overflow before the expectation is taken).
+///
+/// The shift must be an (approximate) minimum of `g` over the integration domain, not `g(0.0)`:
+/// when the subject's true conditional mode is far from `z = 0` (e.g. auditing an under-converged
+/// population fit, where the population-level eta prior mean is a poor predictor of any one
+/// subject's individual optimum), `g` at that mode can be many orders of magnitude below `g(0.0)`,
+/// and `exp(-(g(z) - g(0.0)))` then overflows to `f64::INFINITY` right where the integrand's mass
+/// actually is. A coarse pre-scan over the same evenly spaced nodes `reference_simpson_normal_
+/// expectation` will evaluate finds a safe shift at the cost of one extra pass over `g` — a
+/// deliberate cost/robustness tradeoff for this audit-level oracle, not a production hot path.
 fn log_expectation_of_negated<F: Fn(f64) -> f64>(g: F, truncation: f64, intervals: usize) -> f64 {
-    let baseline = g(0.0);
+    let n = if intervals % 2 != 0 {
+        intervals + 1
+    } else {
+        intervals
+    };
+    let mut baseline = g(0.0);
+    for i in 0..=n {
+        let z = -truncation + (2.0 * truncation) * (i as f64) / (n as f64);
+        let value = g(z);
+        if value.is_finite() && value < baseline {
+            baseline = value;
+        }
+    }
     let shifted_expectation =
         reference_simpson_normal_expectation(|z| (-(g(z) - baseline)).exp(), truncation, intervals);
     -baseline + shifted_expectation.ln()
@@ -96,10 +117,28 @@ pub fn reference_marginal_loglik_2d<F: Fn(f64, f64) -> f64>(
         (eta1, eta2)
     };
 
-    // Baseline shift at the mode (z1=z2=0) for numerical stability, mirroring
-    // `log_expectation_of_negated`'s 1D approach but nested over both coordinates.
+    // Baseline shift for numerical stability, mirroring `log_expectation_of_negated`'s 1D
+    // approach but nested over both coordinates: an approximate minimum of `data_conditional_nll`
+    // over the evaluation grid, not the value at (z1=0, z2=0) — see that function's doc for why
+    // the latter can overflow the shifted exponential right where the integrand's mass is.
+    let n = if intervals % 2 != 0 {
+        intervals + 1
+    } else {
+        intervals
+    };
     let (eta1_zero, eta2_zero) = eta(0.0, 0.0);
-    let baseline = data_conditional_nll(eta1_zero, eta2_zero);
+    let mut baseline = data_conditional_nll(eta1_zero, eta2_zero);
+    for i in 0..=n {
+        let z1 = -truncation + (2.0 * truncation) * (i as f64) / (n as f64);
+        for j in 0..=n {
+            let z2 = -truncation + (2.0 * truncation) * (j as f64) / (n as f64);
+            let (eta1, eta2) = eta(z1, z2);
+            let value = data_conditional_nll(eta1, eta2);
+            if value.is_finite() && value < baseline {
+                baseline = value;
+            }
+        }
+    }
 
     let shifted_expectation = reference_simpson_normal_expectation(
         |z1| {
@@ -174,6 +213,37 @@ mod tests {
 
         assert!(
             (quadrature - closed_form).abs() < 1e-6,
+            "quadrature={quadrature}, closed_form={closed_form}"
+        );
+    }
+
+    #[test]
+    fn marginal_loglik_1d_stays_finite_when_the_mode_is_far_from_zero() {
+        // Regression test for a numerical-stability bug found while diagnosing #113: shifting by
+        // `g(0.0)` alone (instead of an approximate minimum over the integration domain) overflows
+        // `exp(-(g(z) - g(0.0)))` whenever the true conditional mode is far from z=0 with a tight
+        // residual scale — exactly the situation auditing an under-converged population fit can
+        // produce. theta=0, sigma=0.1, y0=5.0 puts the mode near z=5 (omega=1.0) while
+        // g(0.0) - g(mode) is ~1250 — comfortably past `exp`'s ~709 overflow threshold under the
+        // old baseline choice, while still leaving the posterior peak (width ~sigma/omega=0.1)
+        // well resolved at this test's grid spacing (truncation/intervals = 16/800 = 0.02).
+        let theta = 0.0;
+        let omega = 1.0;
+        let sigma = 0.1;
+        let y0 = 5.0;
+
+        let data_conditional_nll = |eta: f64| {
+            let resid = y0 - (theta + eta);
+            0.5 * (resid * resid) / (sigma * sigma)
+                + 0.5 * (2.0 * std::f64::consts::PI * sigma * sigma).ln()
+        };
+
+        let quadrature = reference_marginal_loglik_1d(data_conditional_nll, omega, 8.0, 800);
+        let closed_form = reference_normal_intercept_marginal_loglik(&[y0], theta, omega, sigma);
+
+        assert!(quadrature.is_finite(), "quadrature={quadrature}");
+        assert!(
+            (quadrature - closed_form).abs() < 1e-3,
             "quadrature={quadrature}, closed_form={closed_form}"
         );
     }
