@@ -1108,6 +1108,30 @@ pub struct ExecutableModelPlan {
     pub omega: Vec<Vec<f64>>,
     pub residual: ResidualError,
     pub fixed_parameter_ids: Vec<SemanticId>,
+    /// Issue #146 round 2: an optional diagonal affine chart-scale vector over
+    /// `[fixed_log; residual_log]` (length `fixed_parameter_ids.len() +
+    /// residual_parameter_ids().len()`, fixed positions first matching
+    /// `fixed_parameter_ids` order, then residual positions matching
+    /// `residual_parameter_ids()` order). For a diagonal affine reparametrization
+    /// `theta_c = theta_c0 + scale_c * theta_tilde_c`, an order-`n` coordinate
+    /// derivative in `theta_tilde_c` is exactly `scale_c^n` times the unscaled
+    /// one, so every reader of this field applies a pure `scale.powi(n)`
+    /// multiply — zero new chain-rule derivation. `None` (set by every
+    /// `compile()` call) is a provable bitwise no-op: `1.0_f64.powi(n) == 1.0`
+    /// exactly, so omitting a scale reproduces today's derivatives bit-for-bit.
+    ///
+    /// **Wiring scope is deliberately partial (see issue #146 round 2).** Only
+    /// two seeding sites honor this field: `mantra_engine::ode::
+    /// seed_joint_higher_order_through` (fixed-effect higher-order seeding for
+    /// `GenericOde`) and `mantra_engine::seed_residual_log_positive_through`
+    /// (residual higher-order seeding). It is **not** honored by: the five
+    /// analytical component kinds' own higher-order seeding
+    /// (`joint_higher_order_individual_values` and siblings in this crate),
+    /// second-order seeding (`seed_joint_second_order`), or first-order/
+    /// value-only seeding. `with_chart_scale` below rejects non-`GenericOde`
+    /// kernels for exactly this reason — do not remove that check without
+    /// wiring the other sites.
+    pub chart_scale: Option<Vec<f64>>,
 }
 
 impl ExecutableModelPlan {
@@ -1255,6 +1279,30 @@ impl ExecutableModelPlan {
         let mut model = self.model.clone();
         model.random_effects[0].covariance = matrix.iter().map(|row| row.to_vec()).collect();
         model.compile()
+    }
+
+    /// Issue #146 round 2: sets a diagonal affine chart-scale vector over
+    /// `[fixed_log; residual_log]` (see `chart_scale`'s own doc comment for the exact
+    /// ordering and the seeding sites that honor it). Unlike `with_omega`/`with_fixed_log_coordinates`,
+    /// this does not go through `model.compile()` — the chart scale isn't part of `self.model`
+    /// and needs no domain revalidation, it only affects how higher-order derivatives are seeded.
+    pub fn with_chart_scale(&self, scale: &[f64]) -> Result<Self> {
+        let expected = self.fixed_parameter_ids.len() + self.residual_parameter_ids().len();
+        if scale.len() != expected {
+            return Err(MantraError::Validation(format!(
+                "chart scale dimension {} does not match [fixed_log; residual_log] dimension {expected}",
+                scale.len()
+            )));
+        }
+        if !matches!(self.kernel, CompiledComponent::GenericOde(_)) {
+            return Err(MantraError::Unsupported(
+                "chart_scale is only wired for the GenericOde component kind (issue #146 round 2)"
+                    .into(),
+            ));
+        }
+        let mut plan = self.clone();
+        plan.chart_scale = Some(scale.to_vec());
+        Ok(plan)
     }
 
     pub fn individual_values(&self, eta: &[f64]) -> Result<IndividualValues> {
@@ -6301,6 +6349,7 @@ transit_absorption_linear component"
             omega: block.covariance.clone(),
             residual,
             fixed_parameter_ids,
+            chart_scale: None,
         };
         // Self-check by evaluating once at eta=0 (and, for a generic_ode component, state=0) to
         // fail fast on domain errors baked into the model, mirroring the analytical kernel's own

@@ -149,13 +149,8 @@ This is **not** a production recommendation yet:
 
 ## Follow-ups (not resolved by this spike)
 
-- **File**: "Connect log-det chart curvature reduction to actual ODE-solve cost" — extend #137's
-  benchmark harness to measure whether the augmented-ODE integration itself gets cheaper (fewer
-  BDF steps, smaller carrier) when parameters are pre-transformed by a chart like this one, not
-  just whether the resulting tensor's summary norm shrinks.
-- **File**: "Characterize `mm_stiff` under the same diagonal-affine chart" — confirm the
-  `wide_carrier` result isn't specific to augmented-width curvature by repeating this spike's
-  method on #137's genuinely-stiff nonlinear fixture.
+- **Resolved in round 2** (see below): connecting the tensor-magnitude reduction to actual
+  ODE-solve cost, and characterizing `mm_stiff` under the same diagonal-affine chart.
 - Not attempted: a dense (non-diagonal) whitening chart — blocked by `wide_carrier`'s deliberate
   `B1..B5` collinearity without an arbitrary regularization choice (see Method); a model with
   identifiable extra fixed effects (multiple subjects/designs) would remove that blocker but
@@ -163,3 +158,163 @@ This is **not** a production recommendation yet:
 - Not attempted: any multi-theta sweep beyond the two hardcoded points here — no sweep/multi-point
   machinery exists anywhere in the workspace (`mantra-geometry::analyze_geometry` included); worth
   building only if a follow-up round needs more than two points.
+
+## Round 2: connecting tensor reduction to actual solve cost
+
+Round 1 only showed the round-1 chart shrinks *already-computed* tensor entries post-hoc — it
+never re-ran the augmented-ODE integration under the transformed chart, so it didn't show the
+chart makes the *solve itself* cheaper. Round 2 answers that directly, and also runs #137's
+`mm_stiff` fixture through the same method for the first time.
+
+### What was built
+
+Dual-number seeding for the augmented ODE's fixed/residual sensitivity directions was hardcoded
+diagonal (one-hot) everywhere in production code — there was no way to seed a rescaled direction.
+Because round 1's chart is diagonal (not dense), the fix is small and mechanical: a new
+`ExecutableModelPlan::chart_scale: Option<Vec<f64>>` field (`crates/mantra-model/src/lib.rs`,
+`None` by default, set via the new `with_chart_scale(&self, scale: &[f64]) -> Result<Self>`
+builder), read at exactly two seeding sites —
+`mantra_engine::ode::seed_joint_higher_order_through` (fixed-effect seeding) and
+`mantra_engine::seed_residual_log_positive_through` (residual seeding) — each multiplying its
+order-`n` coordinate derivative by `scale.powi(n)`. `chart_scale: None` is a provable bitwise
+no-op (`1.0_f64.powi(n) == 1.0` exactly), confirmed empirically: `cargo test -p mantra-model -p
+mantra-engine` passes unchanged (132 + 92 tests), and round 1's own spike reproduces its committed
+report byte-for-byte after this change.
+
+**Deliberately partial wiring, matching round 1's own "affine chart needs zero new derivative
+machinery" discipline**: only `GenericOde`'s higher-order seeding is wired (the only kind
+`wide_carrier`/`mm_stiff` exercise). The five analytical component kinds' own higher-order seeding
+and `seed_joint_second_order` are untouched — `with_chart_scale` rejects non-`GenericOde` kernels
+explicitly rather than silently no-opping. No change to `ParameterDomain` or the versioned
+`v1alpha3` grammar/schemas: `ExecutableModelPlan` derives only `Debug, Clone, PartialEq` (no
+`Serialize`/`Deserialize`/`JsonSchema`) and has exactly one construction site, so `chart_scale` is
+a compiled-plan-only field, never round-tripped through JSON.
+
+### Correctness check (round 2's own, distinct from round 1's)
+
+Round 1's FD check validated only the *post-hoc-multiply* method. Seeding scaled derivatives
+directly into the ODE is a materially different code path (two separate ODE integrations, not one
+integration plus post-hoc linear algebra) and needed its own validation before any solve-cost
+comparison could be trusted. Two layers, gating the benchmark (a failing check aborts that
+fixture/point rather than reporting untrusted numbers):
+
+1. **Seeded vs. round-1 post-hoc-scaled**, at raw entry `d3[[eta,eta,0]]`.
+2. **Seeded vs. an independent central-FD oracle** (round 1's exact recipe, compared here against
+   the seeded value).
+
+All three successful `(fixture, point)` combinations passed both layers, at agreement far inside
+tolerance:
+
+| fixture | point | seeded vs. post-hoc rel. diff | seeded vs. FD abs. diff |
+|---|---|---:|---:|
+| wide_carrier | truth | 6.7e-10 | 2.1e-6 |
+| wide_carrier | perturbed | 5.4e-9 | 7.6e-4 |
+| mm_stiff | perturbed | 8.8e-9 | 5.1e-4 |
+
+(`mm_stiff` truth failed before reaching the correctness check — see Results below.)
+
+### Method
+
+Sweep `{bdf, tsit45, esdirk34, rodas4} x {native, charted} x {wide_carrier, mm_stiff} x {truth,
+perturbed}`, `higher_order` only (the only seeding path round 2 wires — `second_order` would
+silently compare identical runs). At each `(fixture, point)`, the curvature-informed diagonal
+chart is recomputed fresh (curvature is point-dependent, same as round 1), `eta_hat` is solved
+once via the Laplace closure and reused for both the native and charted run (chart_scale doesn't
+affect eta_hat, only higher-order seeding), and `mantra_engine::telemetry` + median-of-5
+`Instant`-timed wall time are recorded per run — exactly `generic_ode_solver_comparison.rs`'s own
+instrumentation convention. New file (not an in-place extension of that harness, which has no
+dependency on `mantra-information`'s Laplace closure and whose own decision gate is already
+closed): `crates/mantra-fit/examples/logdet_chart_seeded_solve_benchmark.rs`.
+
+### Results
+
+Higher-order solve cost, native vs. charted, `steps` = `telemetry::OrderTelemetry::steps` (BDF/RK
+steps for that one solve — exact and deterministic, the primary evidence), wall time = median of 5
+repeats (noisier — see two consecutive runs of this harness below, `steps` identical between runs,
+wall time varying by a few percent run-to-run from ordinary system load):
+
+| fixture | point | method | native steps | charted steps | Δsteps | native ms | charted ms | Δwall |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| wide_carrier | truth | bdf | 689 | 653 | −5.2% | 229.8 | 200.2 | −12.9% |
+| wide_carrier | truth | tsit45 | 264 | 232 | −12.1% | 447.8 | 382.6 | −14.6% |
+| wide_carrier | truth | esdirk34 | 1766 | 1622 | −8.2% | 3627.9 | 3262.1 | −10.1% |
+| wide_carrier | truth | rodas4 | 377 | 377 | 0.0% | 35955.3 | 35122.3 | −2.3% |
+| wide_carrier | perturbed | bdf | 690 | 658 | −4.6% | 223.0 | 204.0 | −8.5% |
+| wide_carrier | perturbed | tsit45 | 265 | 233 | −12.1% | 439.3 | 391.5 | −10.9% |
+| wide_carrier | perturbed | esdirk34 | 1730 | 1490 | −13.9% | 3606.7 | 3279.2 | −9.1% |
+| wide_carrier | perturbed | rodas4 | 377 | 377 | 0.0% | 35733.6 | 35583.7 | −0.4% |
+| mm_stiff | truth | (all) | — | — | — | — | — | **failed, see below** |
+| mm_stiff | perturbed | bdf | 1379 | 1367 | −0.9% | 37.1 | 36.5 | −1.7% |
+| mm_stiff | perturbed | tsit45 | — | — | — | **fails on both charts** (step-budget exceeded) | | |
+| mm_stiff | perturbed | esdirk34 | 2784 | 2581 | −7.3% | 409.3 | 381.4 | −6.8% |
+| mm_stiff | perturbed | rodas4 | 379 | 379 | 0.0% | 373.3 | 369.3 | −1.1% |
+
+`Δsteps` is reproducible bit-for-bit across repeated runs of this harness; `Δwall` varies by a few
+percentage points run-to-run (compare: an earlier run of the identical build measured wide_carrier
+truth bdf at −11.2%, this run at −12.9%) — read the wall-time column as corroborating the
+step-count direction, not as a precise percentage. Full data (Newton iterations,
+`mean_augmented_state_width`, raw curvature diagonals):
+`validation/logdet_chart_curvature_spike/reports/logdet_chart_seeded_solve_benchmark.json`.
+
+**`mm_stiff` truth point**: the Laplace closure itself fails before the chart is ever computed —
+`carrier.hessian` (the conditional-NLL eta-eta Hessian at the converged `eta_hat`) is not
+numerically positive definite, so `eta_hat` isn't a genuine local minimum for this
+subject/model/point. Confirmed unrelated to anything round 2 added — traced to
+`crates/mantra-engine/src/lib.rs:2865-2880`, a pre-existing `cholesky` call in the *un-charted*
+closure path. Filed as
+[#149](https://github.com/jprybylski/mantra/issues/149) rather than folded into this round, since
+it's a genuinely separate, tangential production limitation (the closure surfacing a real
+numerical failure loudly, exactly as AGENTS.md requires, not a bug in the chart mechanism), not a
+continuation of #146's own chart-cost question. Round 2's benchmark harness records the failure
+and continues with the other five `(fixture, point)` combinations rather than losing them.
+
+### Decision
+
+**Positive but modest result, solver-dependent — not yet a production recommendation.**
+
+1. **`bdf` (the production default) shows a real, consistent reduction**: 4.6-5.2% fewer steps and
+   8.5-12.9% less wall time on `wide_carrier` at both points; a smaller but same-direction 0.9%
+   steps / 1.7% wall time on `mm_stiff`'s one usable point. Across all four methods, step-count
+   reductions range 0.9-13.9% wherever the chart has any effect at all. Newton iteration counts
+   drop by similar margins wherever BDF/ESDIRK34's implicit solves apply. This is a genuine
+   mechanism, not noise — step counts (an integer, not a timing measurement) move consistently in
+   the same direction across every `(fixture, point)` tested.
+2. **The effect is solver-dependent, not universal**: `rodas4`'s step count is *exactly* unchanged
+   (377/377 on `wide_carrier`, 379/379 on `mm_stiff`) between native and charted — its step-size
+   control appears insensitive to the augmented sensitivity block's magnitude entirely, so a
+   diagonal chart genuinely cannot help it. `tsit45` fails identically on `mm_stiff` regardless of
+   chart (a separate, pre-existing limitation, not a chart regression). `esdirk34` shows the
+   *largest* reductions of the four methods tested.
+3. **The effect is real but far smaller than the raw-tensor-magnitude finding might suggest**:
+   round 1 found ~2.9x/~7-7.3x raw tensor-norm shrinkage; the actual solve-cost payoff for `bdf`
+   is single-digit-to-low-double-digit percent, not a multiplicative win. Tensor-magnitude
+   reduction is evidently only loosely coupled to adaptive-step-size solver cost — plausible
+   given that error control weighs the augmented state against absolute/relative tolerances, not
+   raw magnitude alone.
+4. **`mm_stiff`'s generalization question is only partially answered**: the one usable point
+   (perturbed) shows the same qualitative pattern as `wide_carrier` (bdf/esdirk34/rodas4 in the
+   same relative order, `SIGMA_ADD`'s diagonal curvature again negative and left unscaled — index
+   2, the sole residual coordinate), but the truth point is blocked by #149, so this isn't a full
+   confirmation of generalization to genuine ODE stiffness.
+5. Both correctness-check layers passed on all three usable `(fixture, point)` combinations —
+   the new `chart_scale` seeding mechanism is validated, independent of the benchmark's outcome.
+6. **Given the modest, solver-dependent magnitude, this is not yet a strong enough case to promote
+   a production-facing chart-selection capability** — per #123's precedent, a complexity-reduction
+   idea needs a clear benchmark payoff before promotion, and single-digit-percent step reductions
+   on `bdf` alone (with zero effect on `rodas4`) don't clear that bar on their own. The validated
+   `chart_scale` mechanism itself
+   stays in the tree (it's a real, tested, zero-cost-when-unused capability) for a future round to
+   build on if a stronger case emerges — e.g. whether the per-solve reduction compounds
+   meaningfully over a full population fit's outer/inner iteration count, which this
+   single-subject, single-solve benchmark cannot show.
+
+### Follow-ups (not resolved by round 2)
+
+- Whether the modest per-solve step reduction compounds into a meaningful full-fit wall-clock win
+  across many outer/inner iterations (this benchmark measures one solve, not a fit).
+- `mm_stiff`'s truth point, blocked by [#149](https://github.com/jprybylski/mantra/issues/149).
+- Why `rodas4`'s step count is completely insensitive to the augmented block's magnitude — worth
+  understanding before ruling out chart-informed cost reduction for stiff-solver-appropriate
+  methods generally.
+- Wiring the five analytical component kinds and `seed_joint_second_order`, if a future round
+  finds a case where they matter.

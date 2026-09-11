@@ -3754,6 +3754,11 @@ pub(crate) fn seed_joint_higher_order_through(
                 .position(|id| *id == parameter.id)
             {
                 let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
+                // Issue #146 round 2: diagonal affine chart-scale multiply. `s == 1.0` (the
+                // `chart_scale: None` default) makes this an exact no-op — see `chart_scale`'s
+                // doc comment on `ExecutableModelPlan`.
+                let s = model.chart_scale.as_ref().map_or(1.0, |scale| scale[index]);
+                let (d1, d2, d3, d4) = (s * d1, s * s * d2, s * s * s * d3, s * s * s * s * d4);
                 dual.d1[index] = d1;
                 dual.d2[index][index] = d2;
                 if dual.d3.retains([index, index, index]) {

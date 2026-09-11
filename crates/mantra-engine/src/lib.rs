@@ -2009,6 +2009,9 @@ fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> Hig
 /// derived from a `GradingPolicy` here, because they must match whatever grading the *other*
 /// duals this result will be arithmetic-combined with (`pred` in `record_nll_dual`) actually carry
 /// — which is not always what `policy` requested, since not every component kind honors it yet.
+///
+/// `scale` (issue #146 round 2) is the residual coordinate's diagonal affine chart scale;
+/// `1.0` (every caller before round 2, and the `chart_scale: None` default) is an exact no-op.
 fn seed_residual_log_positive_through(
     n: usize,
     position: usize,
@@ -2016,16 +2019,17 @@ fn seed_residual_log_positive_through(
     max_order: u8,
     d3_grading: Grading,
     d4_grading: Grading,
+    scale: f64,
 ) -> HigherOrderDual {
     let mut d = HigherOrderDual::dimension_zeros_graded(n, max_order, d3_grading, d4_grading);
     d.value = value;
-    d.d1[position] = value;
-    d.d2[position][position] = value;
+    d.d1[position] = scale * value;
+    d.d2[position][position] = scale * scale * value;
     if d.d3.retains([position, position, position]) {
-        d.d3[[position, position, position]] = value;
+        d.d3[[position, position, position]] = scale * scale * scale * value;
     }
     if max_order >= 4 && d.d4.retains([position, position, position, position]) {
-        d.d4[[position, position, position, position]] = value;
+        d.d4[[position, position, position, position]] = scale * scale * scale * scale * value;
     }
     d
 }
@@ -2188,6 +2192,7 @@ fn conditional_nll_joint_derivatives_through_order(
         .iter()
         .enumerate()
         .map(|(a, &value)| {
+            let scale = model.chart_scale.as_ref().map_or(1.0, |cs| cs[p + a]);
             seed_residual_log_positive_through(
                 n,
                 p + a,
@@ -2195,6 +2200,7 @@ fn conditional_nll_joint_derivatives_through_order(
                 max_order,
                 total.d3.grading(),
                 total.d4.grading(),
+                scale,
             )
         })
         .collect();

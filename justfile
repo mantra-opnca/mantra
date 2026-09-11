@@ -156,6 +156,16 @@ generic-ode-solver-comparison-spike:
 logdet-chart-curvature-spike:
     cargo run --release -p mantra-fit --example logdet_chart_curvature_spike
 
+# Issue #146 round 2: does round 1's chart make the augmented-ODE higher_order solve itself
+# cheaper (fewer BDF steps, less wall time), not just shrink already-computed tensor entries
+# post-hoc? Adds a small, scoped chart_scale seeding capability to mantra-model/mantra-engine
+# (GenericOde higher-order fixed/residual seeding only), validated against round 1's own
+# post-hoc method and an independent FD oracle before any benchmark number is trusted. Exploratory
+# investigation, not a correctness/scientific-invariant gate — deliberately not part of
+# `validation`. See validation/logdet_chart_curvature_spike/README.md's "Round 2" section.
+logdet-chart-seeded-solve-benchmark:
+    cargo run --release -p mantra-fit --example logdet_chart_seeded_solve_benchmark
+
 optimizer-scaling:
     python3 validation/scripts/generate_optimizer_scaling_study.py .
     cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark
