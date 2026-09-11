@@ -140,6 +140,14 @@ adapter-commutability:
 validation-solver-spike-plots:
     python3 validation/scripts/plot_solver_spike_diagnostics.py .
 
+# Issue #137 phases 5/6: bdf/tsit45/esdirk34/rodas4 x value/first/second/higher order benchmark
+# matrix and its decision-gate write-up. Exploratory investigation, not a correctness/scientific-
+# invariant gate — deliberately not part of `validation`. See
+# validation/generic_ode_solver_comparison/README.md.
+generic-ode-solver-comparison-spike:
+    cargo run --release -p mantra-fit --example generic_ode_solver_comparison
+    python3 validation/scripts/verify_generic_ode_solver_comparison.py
+
 optimizer-scaling:
     python3 validation/scripts/generate_optimizer_scaling_study.py .
     cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark

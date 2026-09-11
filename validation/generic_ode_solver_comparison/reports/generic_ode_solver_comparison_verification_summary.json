@@ -1,0 +1,27 @@
+{
+  "schema_version": "mantra.validation.generic-ode-solver-comparison-verification/v1alpha1",
+  "all_passed": true,
+  "checks": [
+    {
+      "name": "every fixture/order/method combination is present",
+      "passed": true,
+      "missing": []
+    },
+    {
+      "name": "linear_twin control: every method agrees with bdf within regression tolerance",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "name": "rodas4 physical-state prediction accuracy holds across every fixture/order",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "name": "wide_carrier higher-order rodas4/bdf cost ratio stays within regression ceiling",
+      "passed": true,
+      "cost_ratio": 96.94057070198714,
+      "ceiling": 200.0
+    }
+  ]
+}
