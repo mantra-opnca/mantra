@@ -1,0 +1,111 @@
+{
+  "schema_version": "mantra.logdet-chart-curvature-spike/v1",
+  "description": "Issue #146 round 1: raw 3rd/4th-order Q_i tensor magnitude, existing log-positive chart vs. a curvature-informed diagonal affine reparametrization, on the wide_carrier fixture.",
+  "fixture": "wide_carrier",
+  "fixed_effect_count": 6,
+  "residual_parameter_count": 1,
+  "eta_dim": 1,
+  "points": [
+    {
+      "label": "truth",
+      "eta_hat": [
+        3.1354935299712077
+      ],
+      "raw_diagonal_curvature": [
+        10.508696909880962,
+        10.508696909880962,
+        10.508696909880962,
+        10.508696909880962,
+        10.508696909880962,
+        10.508696909880962,
+        -2.2640398497385155
+      ],
+      "negative_curvature_coordinates": [
+        6
+      ],
+      "chart_scale_diagonal": [
+        0.30847897332738333,
+        0.30847897332738333,
+        0.30847897332738333,
+        0.30847897332738333,
+        0.30847897332738333,
+        0.30847897332738333,
+        1.0
+      ],
+      "order3_theta_degree1_baseline": {
+        "entry_count": 7,
+        "frobenius_norm": 2437.8034921200574,
+        "max_abs": 980.908461426731
+      },
+      "order3_theta_degree1_affine": {
+        "entry_count": 7,
+        "frobenius_norm": 848.0332137681957,
+        "max_abs": 412.06481043812204
+      },
+      "order4_theta_degree2_baseline": {
+        "entry_count": 49,
+        "frobenius_norm": 20639.310245456087,
+        "max_abs": 3245.155492382506
+      },
+      "order4_theta_degree2_affine": {
+        "entry_count": 49,
+        "frobenius_norm": 2916.694828782986,
+        "max_abs": 824.1296208762441
+      }
+    },
+    {
+      "label": "perturbed",
+      "eta_hat": [
+        1.4014552596421381
+      ],
+      "raw_diagonal_curvature": [
+        9.860053232538325,
+        9.860053232538325,
+        9.860053232538325,
+        9.860053232538325,
+        9.860053232538325,
+        9.860053232538325,
+        -0.40901043438155926
+      ],
+      "negative_curvature_coordinates": [
+        6
+      ],
+      "chart_scale_diagonal": [
+        0.31846401798265067,
+        0.31846401798265067,
+        0.31846401798265067,
+        0.31846401798265067,
+        0.31846401798265067,
+        0.31846401798265067,
+        1.0
+      ],
+      "order3_theta_degree1_baseline": {
+        "entry_count": 7,
+        "frobenius_norm": 1288.979018712451,
+        "max_abs": 519.9343336471584
+      },
+      "order3_theta_degree1_affine": {
+        "entry_count": 7,
+        "frobenius_norm": 451.6390265422886,
+        "max_abs": 198.6872991668708
+      },
+      "order4_theta_degree2_baseline": {
+        "entry_count": 49,
+        "frobenius_norm": 12442.761213456266,
+        "max_abs": 1983.882822347836
+      },
+      "order4_theta_degree2_affine": {
+        "entry_count": 49,
+        "frobenius_norm": 1712.1059208169713,
+        "max_abs": 397.3745983337416
+      }
+    }
+  ],
+  "correctness_check": {
+    "description": "central FD of d(eta,eta Hessian)/d(theta_tilde_0) at the truth point vs. the affine pushforward's prediction, entry (k=0,l=0,c'=0)",
+    "finite_difference_step": 0.0001,
+    "finite_difference_value": -302.58963325422883,
+    "pushforward_value": -302.5896351090612,
+    "absolute_difference": 1.8548323623690521e-6
+  }
+}

@@ -148,6 +148,14 @@ generic-ode-solver-comparison-spike:
     cargo run --release -p mantra-fit --example generic_ode_solver_comparison
     python3 validation/scripts/verify_generic_ode_solver_comparison.py
 
+# Issue #146 round 1: does a curvature-informed diagonal affine reparametrization of
+# theta = [fixed_log; residual_log] shrink the Laplace log-determinant term's raw 3rd/4th-order
+# tensor magnitude on the wide_carrier fixture? Purely diagnostic (no production code changes) —
+# deliberately not part of `validation`. See
+# validation/logdet_chart_curvature_spike/README.md.
+logdet-chart-curvature-spike:
+    cargo run --release -p mantra-fit --example logdet_chart_curvature_spike
+
 optimizer-scaling:
     python3 validation/scripts/generate_optimizer_scaling_study.py .
     cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark
