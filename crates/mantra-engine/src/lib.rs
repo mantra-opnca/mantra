@@ -112,6 +112,11 @@ pub enum SubjectErrorKind {
     LineSearchFailed,
     CurvatureSolveFailed,
     PredictionFailed,
+    /// The `generic_ode` ODE solver itself failed (issue #137 phase 3) — distinct from
+    /// `NumericalDivergence`, which covers the *outer* conditional-mode Newton search diverging.
+    /// `kind` carries the specific diffsol-sourced (or MANTRA step-budget) failure family; see
+    /// [`mantra_types::OdeSolverFailureKind`].
+    OdeSolverFailure(mantra_types::OdeSolverFailureKind),
     Unsupported,
     Other,
 }
@@ -2577,6 +2582,7 @@ fn trust_region_eta_search<
 
 fn classify_subject_error(err: &MantraError) -> SubjectErrorKind {
     match err {
+        MantraError::OdeSolverFailure { kind, .. } => SubjectErrorKind::OdeSolverFailure(*kind),
         MantraError::Numerical(msg) => {
             if msg.contains("unidentifiable") {
                 SubjectErrorKind::UnidentifiableRandomEffect

@@ -493,6 +493,17 @@
       ],
       "type": "string"
     },
+    "OdeSolverFailureKind": {
+      "description": "Distinguishes the family of ODE-solver-level failure behind a [`MantraError::OdeSolverFailure`]\n(issue #137 phase 3), sourced from the underlying diffsol error's own type rather than by\nsubstring-matching a stringified message. `SingularStageMatrix` and `MinimumStepSizeReached`\nare the two the issue calls out explicitly (diffsol's `LinearSolverError::LuSolveFailed`/\n`LuNotInitialized`/`KluFailedToAnalyze`/`KluFailedToFactorize` and\n`OdeSolverError::StepSizeTooSmall` respectively); `StepBudgetExceeded` is MANTRA's own\ndeterministic step-count safety valve (`GENERIC_ODE_STEP_BUDGET`, not a diffsol error at all);\n`NonlinearSolverDiverged` covers diffsol's own Newton/error-test failure-count exhaustion;\n`Other` is any further diffsol failure that doesn't fit the above but is still known to\noriginate from the ODE solver layer specifically, distinct from every other kind of numerical\nfailure `MantraError::Numerical` still covers.",
+      "enum": [
+        "singular_stage_matrix",
+        "minimum_step_size_reached",
+        "step_budget_exceeded",
+        "nonlinear_solver_diverged",
+        "other"
+      ],
+      "type": "string"
+    },
     "ParameterChart": {
       "enum": [
         "model_declared_product"
@@ -782,17 +793,34 @@
       "type": "string"
     },
     "SubjectErrorKind": {
-      "enum": [
-        "unidentifiable_random_effect",
-        "non_positive_definite_hessian",
-        "numerical_divergence",
-        "line_search_failed",
-        "curvature_solve_failed",
-        "prediction_failed",
-        "unsupported",
-        "other"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "unidentifiable_random_effect",
+            "non_positive_definite_hessian",
+            "numerical_divergence",
+            "line_search_failed",
+            "curvature_solve_failed",
+            "prediction_failed",
+            "unsupported",
+            "other"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The `generic_ode` ODE solver itself failed (issue #137 phase 3) — distinct from\n`NumericalDivergence`, which covers the *outer* conditional-mode Newton search diverging.\n`kind` carries the specific diffsol-sourced (or MANTRA step-budget) failure family; see\n[`mantra_types::OdeSolverFailureKind`].",
+          "properties": {
+            "ode_solver_failure": {
+              "$ref": "#/$defs/OdeSolverFailureKind"
+            }
+          },
+          "required": [
+            "ode_solver_failure"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "SubjectFailure": {
       "additionalProperties": false,

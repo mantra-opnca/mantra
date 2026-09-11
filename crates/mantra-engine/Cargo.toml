@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 diffsol.workspace = true
+diffsol-la.workspace = true
 mantra-data = { path = "../mantra-data" }
 mantra-model = { path = "../mantra-model" }
 mantra-types = { path = "../mantra-types" }

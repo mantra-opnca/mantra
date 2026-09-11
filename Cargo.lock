@@ -1282,6 +1282,7 @@ name = "mantra-engine"
 version = "0.1.0"
 dependencies = [
  "diffsol",
+ "diffsol-la",
  "mantra-data",
  "mantra-model",
  "mantra-reference",

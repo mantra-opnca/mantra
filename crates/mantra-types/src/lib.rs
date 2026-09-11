@@ -67,6 +67,27 @@ pub struct Provenance {
     pub deterministic: bool,
 }
 
+/// Distinguishes the family of ODE-solver-level failure behind a [`MantraError::OdeSolverFailure`]
+/// (issue #137 phase 3), sourced from the underlying diffsol error's own type rather than by
+/// substring-matching a stringified message. `SingularStageMatrix` and `MinimumStepSizeReached`
+/// are the two the issue calls out explicitly (diffsol's `LinearSolverError::LuSolveFailed`/
+/// `LuNotInitialized`/`KluFailedToAnalyze`/`KluFailedToFactorize` and
+/// `OdeSolverError::StepSizeTooSmall` respectively); `StepBudgetExceeded` is MANTRA's own
+/// deterministic step-count safety valve (`GENERIC_ODE_STEP_BUDGET`, not a diffsol error at all);
+/// `NonlinearSolverDiverged` covers diffsol's own Newton/error-test failure-count exhaustion;
+/// `Other` is any further diffsol failure that doesn't fit the above but is still known to
+/// originate from the ODE solver layer specifically, distinct from every other kind of numerical
+/// failure `MantraError::Numerical` still covers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OdeSolverFailureKind {
+    SingularStageMatrix,
+    MinimumStepSizeReached,
+    StepBudgetExceeded,
+    NonlinearSolverDiverged,
+    Other,
+}
+
 #[derive(Debug, Error)]
 pub enum MantraError {
     #[error("validation error: {0}")]
@@ -75,6 +96,11 @@ pub enum MantraError {
     Unsupported(String),
     #[error("numerical failure: {0}")]
     Numerical(String),
+    #[error("ode solver failure ({kind:?}): {message}")]
+    OdeSolverFailure {
+        kind: OdeSolverFailureKind,
+        message: String,
+    },
     #[error("serialization failure: {0}")]
     Serialization(String),
     #[error("I/O failure: {0}")]
