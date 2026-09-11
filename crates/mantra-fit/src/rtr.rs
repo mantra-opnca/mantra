@@ -17,6 +17,20 @@
 //!    when negative curvature ($p^T H p \le 0$) or boundary transgression is encountered.
 //! 3. Evaluates model vs. actual objective reduction $\rho_k = \frac{\Delta f}{\Delta m}$
 //!    along retraction $R_{x_k}(\eta) = x_k + \eta$, dynamically expanding or shrinking trust-region radius $\Delta_k$.
+//!
+//! ## Known limitations (issue #115)
+//!
+//! The trust-region ball is shaped by the block-diagonal *expected* Fisher information metric
+//! $G$ (`assemble_metric`, shared with R-BFGS), while the quadratic model $m_k$ above is built
+//! from the raw Euclidean *exact* implicit-function-theorem Hessian $H_{\text{euc}}$ — there is
+//! no $G$-weighting of the model itself. On an ill-conditioned or ridge-like likelihood,
+//! $H_{\text{euc}}$ can be nearly singular in a direction $G$ does not down-weight, so a
+//! $G$-defined "small step" can correspond to a poorly-scaled displacement in the directions
+//! that actually matter to the true objective. This is a plausible reason RTR's failure mode
+//! (a few good iterations, then a permanent flatline) looks structurally different from
+//! `NaturalGradient`'s single-shot line-search exhaustion on comparably hard problems. Not
+//! addressed here; tracked as a follow-up investigation into a metric-consistent quadratic
+//! model.
 
 #![allow(clippy::needless_range_loop)]
 
@@ -29,8 +43,8 @@ use mantra_types::{MantraError, Result};
 use crate::rbfgs::{assemble_metric, riemannian_inner_product};
 use crate::{
     apply_coordinates, block_offsets, clear_closure_cache, finalize_result, read_coordinates,
-    validate_eta_predictor_policy, FitConfig, FitIteration, FitResult, JointCoordinates,
-    OptimizerKind,
+    validate_eta_predictor_policy, FitConfig, FitIteration, FitResult, IterationRejectionReason,
+    JointCoordinates, OptimizerKind,
 };
 
 /// Computes the exact population Laplace NLL gradient and Hessian in coordinate order
@@ -189,6 +203,91 @@ fn steihaug_toint_tcg(
     Ok((eta, false))
 }
 
+/// Each reset explores a radius strictly larger than anything tried since the last accepted
+/// step, so re-running the deterministic tCG subproblem at a repeated radius (which would just
+/// reproduce the same rejected trial bit-for-bit) never happens.
+const RESET_GROWTH_FACTOR: f64 = 8.0;
+/// Bounds the worst-case extra population evaluations a stalled episode can cost to a small
+/// constant: a genuine flat ridge fails the agreement ratio again at the larger radius and
+/// shrinks back down, so this doesn't loop forever on truly stuck problems.
+const MAX_RADIUS_RESETS: usize = 2;
+
+/// Outcome of one outer-loop iteration's trust-region radius bookkeeping. Factored out of
+/// `fit_rtr`'s loop (issue #115) so the radius-recovery mechanism can be unit-tested against
+/// synthetic `rho` sequences without a real population evaluation.
+struct RadiusUpdate {
+    delta: f64,
+    resets_since_last_accept: usize,
+    /// `true` when the radius has hit `delta_min` with no accepted step since the last reset
+    /// and no resets remain — a genuine terminal stall, distinct from ordinary convergence.
+    collapsed: bool,
+}
+
+/// Updates the trust-region radius after one outer iteration.
+///
+/// Preserves the original Steihaug-Toint/Moré-Sorensen shrink/grow rule (shrink on `rho < 0.25`,
+/// grow on `rho > 0.75` with a near-boundary step) exactly, including on accepted steps with a
+/// low-but-positive agreement ratio. The only behavior change from the original one-way ratchet
+/// (issue #115): once that rule alone would drive `delta` to `delta_min` with no step accepted
+/// this iteration, this makes up to `MAX_RADIUS_RESETS` bounded attempts at a strictly larger
+/// radius (relative to `delta_before_stall`, the last radius that produced real progress) before
+/// reporting a genuine `collapsed` stall, instead of silently giving up on the first floor hit.
+/// An accepted step is never reported as collapsed — real progress this iteration means the fit
+/// is still moving, regardless of how small the resulting radius is.
+#[allow(clippy::too_many_arguments)]
+fn update_trust_region_radius(
+    delta: f64,
+    delta_before_stall: f64,
+    resets_since_last_accept: usize,
+    rho: Option<f64>,
+    hit_boundary: bool,
+    step_norm: f64,
+    step_accepted: bool,
+    delta_min: f64,
+    delta_max: f64,
+) -> RadiusUpdate {
+    let updated = match rho {
+        Some(r) if r < 0.25 => (0.25 * delta).max(delta_min),
+        Some(r) if r > 0.75 && (hit_boundary || step_norm >= 0.8 * delta) => {
+            (2.0 * delta).min(delta_max)
+        }
+        Some(_) => delta,
+        None => (0.25 * delta).max(delta_min),
+    };
+
+    if step_accepted {
+        return RadiusUpdate {
+            delta: updated,
+            resets_since_last_accept: 0,
+            collapsed: false,
+        };
+    }
+
+    if updated > delta_min {
+        return RadiusUpdate {
+            delta: updated,
+            resets_since_last_accept,
+            collapsed: false,
+        };
+    }
+
+    if resets_since_last_accept < MAX_RADIUS_RESETS {
+        let reset_power = resets_since_last_accept as i32 + 1;
+        let reset = (RESET_GROWTH_FACTOR.powi(reset_power) * delta_before_stall).min(delta_max);
+        RadiusUpdate {
+            delta: reset,
+            resets_since_last_accept: resets_since_last_accept + 1,
+            collapsed: false,
+        }
+    } else {
+        RadiusUpdate {
+            delta: updated,
+            resets_since_last_accept,
+            collapsed: true,
+        }
+    }
+}
+
 /// Fits the population model using Riemannian Trust-Region (RTR) on the product manifold.
 pub fn fit_rtr(
     initial: &ExecutableModelPlan,
@@ -263,6 +362,8 @@ pub fn fit_rtr(
     let mut delta = config.initial_step.max(1.0);
     let delta_max = 100.0;
     let delta_min = 1e-12;
+    let mut delta_before_stall = delta;
+    let mut resets_since_last_accept = 0usize;
 
     let mut trace = Vec::with_capacity(config.max_iterations);
     let mut converged = grad_norm < config.gradient_tolerance;
@@ -274,9 +375,13 @@ pub fn fit_rtr(
                 objective: current_obj,
                 gradient_norm: grad_norm,
                 step: 0.0,
+                trust_region_radius: Some(delta),
+                rejection_reason: Some(IterationRejectionReason::AlreadyConverged),
             });
             break;
         }
+
+        let radius_this_iteration = delta;
 
         // Steihaug-Toint tCG stopping tolerance
         let cg_tol = (grad_norm.sqrt() * 0.1).min(0.1) * grad_norm;
@@ -313,6 +418,8 @@ pub fn fit_rtr(
 
         let mut step_accepted = false;
         let mut actual_reduction = 0.0;
+        let mut rho: Option<f64> = None;
+        let mut rejection_reason: Option<IterationRejectionReason> = None;
 
         match eval_trial {
             Ok((cand_model, cand_obj, cand_eval)) => {
@@ -339,23 +446,17 @@ pub fn fit_rtr(
                         current_set.iter().map(|s| cand_map.get(s).unwrap()).sum();
                     actual_reduction = curr_common_obj - cand_common_obj;
 
-                    let rho = if pred_reduction.abs() > 1e-14 {
+                    let computed_rho = if pred_reduction.abs() > 1e-14 {
                         actual_reduction / pred_reduction
                     } else if actual_reduction > 0.0 {
                         1.0
                     } else {
                         0.0
                     };
-
-                    // Adjust trust-region radius based on agreement ratio
-                    if rho < 0.25 {
-                        delta = (0.25 * delta).max(delta_min);
-                    } else if rho > 0.75 && (hit_boundary || step_norm >= 0.8 * delta) {
-                        delta = (2.0 * delta).min(delta_max);
-                    }
+                    rho = Some(computed_rho);
 
                     // Step acceptance test
-                    if rho > 1e-4 {
+                    if computed_rho > 1e-4 {
                         step_accepted = true;
                         model = cand_model;
                         coordinates = candidate_coords;
@@ -406,16 +507,38 @@ pub fn fit_rtr(
                         g_k = next_g;
                         lower_k = next_lower;
                         grad_norm = next_grad_norm;
+                    } else {
+                        rejection_reason = Some(IterationRejectionReason::PoorModelAgreement);
                     }
                 } else {
-                    // Dropped working subjects: shrink trust region and reject step
-                    delta = (0.25 * delta).max(delta_min);
+                    // Dropped working subjects: reject step
+                    rejection_reason = Some(IterationRejectionReason::SubjectEvaluationDropout);
                 }
             }
             Err(_) => {
-                // Evaluation failure: shrink trust region and reject step
-                delta = (0.25 * delta).max(delta_min);
+                // Evaluation failure: reject step
+                rejection_reason = Some(IterationRejectionReason::CandidateEvaluationError);
             }
+        }
+
+        let radius_update = update_trust_region_radius(
+            delta,
+            delta_before_stall,
+            resets_since_last_accept,
+            rho,
+            hit_boundary,
+            step_norm,
+            step_accepted,
+            delta_min,
+            delta_max,
+        );
+        delta = radius_update.delta;
+        resets_since_last_accept = radius_update.resets_since_last_accept;
+        if step_accepted {
+            delta_before_stall = delta;
+        }
+        if radius_update.collapsed {
+            rejection_reason = Some(IterationRejectionReason::TrustRegionCollapsed);
         }
 
         trace.push(FitIteration {
@@ -423,6 +546,12 @@ pub fn fit_rtr(
             objective: current_obj,
             gradient_norm: grad_norm,
             step: if step_accepted { step_norm } else { 0.0 },
+            trust_region_radius: Some(radius_this_iteration),
+            rejection_reason: if step_accepted {
+                None
+            } else {
+                rejection_reason
+            },
         });
 
         if grad_norm < config.gradient_tolerance {
@@ -436,7 +565,7 @@ pub fn fit_rtr(
             break;
         }
 
-        if delta <= delta_min {
+        if radius_update.collapsed {
             break;
         }
     }
@@ -455,4 +584,217 @@ pub fn fit_rtr(
         &permanently_excluded,
         Some(&cache),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_model::cholesky;
+    use mantra_reference::optimizers::reference_steihaug_toint_tcg;
+
+    /// Asserts production's private `steihaug_toint_tcg` agrees with
+    /// `mantra_reference::optimizers::reference_steihaug_toint_tcg` to machine precision on one
+    /// scenario. A direct value diff (not merely mirroring analytic invariants) is possible here
+    /// because, unlike the per-subject engine-level trust region, this solver takes the same
+    /// `(g_metric, g_euc, h_euc, delta)` inputs as the reference oracle.
+    fn assert_matches_reference(
+        h_euc: &[Vec<f64>],
+        g_euc: &[f64],
+        g_metric: &[Vec<f64>],
+        delta: f64,
+    ) {
+        let lower = cholesky(g_metric).expect("g_metric must be SPD");
+        let (production_eta, production_hit) =
+            steihaug_toint_tcg(g_metric, &lower, g_euc, h_euc, delta, 1e-12)
+                .expect("cholesky solves must succeed for a well-conditioned metric");
+        let (reference_eta, reference_hit, _iters) =
+            reference_steihaug_toint_tcg(h_euc, g_euc, g_metric, delta, 1e-12);
+
+        assert_eq!(
+            production_hit, reference_hit,
+            "boundary-hit flag disagreement: production {production_hit}, reference {reference_hit}"
+        );
+        for i in 0..production_eta.len() {
+            let diff = (production_eta[i] - reference_eta[i]).abs();
+            assert!(
+                diff < 1e-12,
+                "eta[{i}] disagreement: production {}, reference {} (diff {diff})",
+                production_eta[i],
+                reference_eta[i]
+            );
+        }
+    }
+
+    #[test]
+    fn steihaug_toint_tcg_matches_reference_under_negative_curvature() {
+        let h_euc = vec![
+            vec![-2.0, 0.5, 0.0],
+            vec![0.5, 3.0, 0.2],
+            vec![0.0, 0.2, 1.5],
+        ];
+        let g_euc = vec![1.0, -0.5, 0.8];
+        let g_metric = vec![
+            vec![2.0, 0.3, 0.1],
+            vec![0.3, 1.5, 0.0],
+            vec![0.1, 0.0, 2.5],
+        ];
+        assert_matches_reference(&h_euc, &g_euc, &g_metric, 0.75);
+    }
+
+    #[test]
+    fn steihaug_toint_tcg_matches_reference_for_unconstrained_newton_step() {
+        let h_euc = vec![
+            vec![4.0, 1.0, 0.5],
+            vec![1.0, 3.0, 0.2],
+            vec![0.5, 0.2, 2.0],
+        ];
+        let g_euc = vec![2.0, -1.0, 3.0];
+        let g_metric = vec![
+            vec![1.5, 0.2, 0.0],
+            vec![0.2, 2.0, 0.1],
+            vec![0.0, 0.1, 1.8],
+        ];
+        assert_matches_reference(&h_euc, &g_euc, &g_metric, 100.0);
+    }
+
+    #[test]
+    fn steihaug_toint_tcg_matches_reference_at_small_radius_boundary() {
+        let h_euc = vec![
+            vec![4.0, 1.0, 0.5],
+            vec![1.0, 3.0, 0.2],
+            vec![0.5, 0.2, 2.0],
+        ];
+        let g_euc = vec![10.0, -5.0, 8.0];
+        let g_metric = vec![
+            vec![1.0, 0.0, 0.0],
+            vec![0.0, 1.0, 0.0],
+            vec![0.0, 0.0, 1.0],
+        ];
+        assert_matches_reference(&h_euc, &g_euc, &g_metric, 0.5);
+    }
+
+    /// Reimplements the pre-issue-#115 one-way ratchet exactly as it read before this change:
+    /// shrink on `rho < 0.25`, grow on `rho > 0.75` with a near-boundary step, and an
+    /// unconditional floor collapse with no recovery. Used to prove the new
+    /// `update_trust_region_radius` fixes a case the old rule provably could not.
+    fn old_ratchet_step(delta: f64, rho: f64, hit_boundary: bool, step_norm: f64) -> f64 {
+        if rho < 0.25 {
+            (0.25 * delta).max(1e-12)
+        } else if rho > 0.75 && (hit_boundary || step_norm >= 0.8 * delta) {
+            (2.0 * delta).min(100.0)
+        } else {
+            delta
+        }
+    }
+
+    #[test]
+    fn radius_recovery_escapes_a_stall_the_old_ratchet_could_not() {
+        let delta_min = 1e-12;
+        let delta_max = 100.0;
+
+        // Drive both the old ratchet and the new helper down with an identical run of
+        // rejections (rho = 0.1, well under the 0.25 shrink threshold and never accepted).
+        let mut old_delta = 1.0;
+        let mut new_delta = 1.0;
+        let delta_before_stall = 1.0;
+        let mut resets = 0usize;
+
+        // 0.25^n * 1.0 <= 1e-12 first at n = 20 (0.25^20 ≈ 9.09e-13).
+        for _ in 0..20 {
+            old_delta = old_ratchet_step(old_delta, 0.1, false, 0.0);
+            let update = update_trust_region_radius(
+                new_delta,
+                delta_before_stall,
+                resets,
+                Some(0.1),
+                false,
+                0.0,
+                false,
+                delta_min,
+                delta_max,
+            );
+            new_delta = update.delta;
+            resets = update.resets_since_last_accept;
+            assert!(
+                !update.collapsed,
+                "must not collapse before MAX_RADIUS_RESETS is exhausted"
+            );
+        }
+
+        // The old ratchet is now at (or effectively at) its floor with no way back.
+        assert!(
+            old_delta <= delta_min,
+            "old ratchet should have collapsed to the floor by now, got {old_delta}"
+        );
+        // The new helper has performed a bounded reset and is exploring a strictly larger
+        // radius than anything tried since the last accepted step.
+        assert!(resets >= 1, "expected at least one radius reset by now");
+        assert!(
+            new_delta > delta_min,
+            "new helper should have reset past the floor, got {new_delta}"
+        );
+
+        // Now the reset radius happens to find a genuinely better step (rho > 1e-4, accepted).
+        // The old ratchet has no equivalent: it already permanently stopped iterating.
+        let update = update_trust_region_radius(
+            new_delta,
+            delta_before_stall,
+            resets,
+            Some(0.9),
+            true,
+            new_delta,
+            true, // step_accepted
+            delta_min,
+            delta_max,
+        );
+        assert!(
+            !update.collapsed,
+            "an accepted step must never be reported as a collapsed stall"
+        );
+        assert_eq!(
+            update.resets_since_last_accept, 0,
+            "an accepted step must reset the stall-recovery counter"
+        );
+    }
+
+    #[test]
+    fn radius_recovery_still_terminates_on_a_genuine_flat_ridge() {
+        let delta_min = 1e-12;
+        let delta_max = 100.0;
+        let delta_before_stall = 1.0;
+        let mut delta = 1.0;
+        let mut resets = 0usize;
+        let mut collapsed = false;
+
+        // Every reset also fails the agreement ratio (a genuine ridge, not a spurious stall):
+        // bounded termination must still fire, not an infinite loop of resets.
+        for _ in 0..500 {
+            let update = update_trust_region_radius(
+                delta,
+                delta_before_stall,
+                resets,
+                Some(0.1),
+                false,
+                0.0,
+                false,
+                delta_min,
+                delta_max,
+            );
+            delta = update.delta;
+            resets = update.resets_since_last_accept;
+            if update.collapsed {
+                collapsed = true;
+                break;
+            }
+        }
+
+        assert!(
+            collapsed,
+            "a genuinely flat ridge must still terminate with a reported collapse, not loop forever"
+        );
+        assert_eq!(
+            resets, MAX_RADIUS_RESETS,
+            "collapse must only fire once all radius resets are exhausted"
+        );
+    }
 }

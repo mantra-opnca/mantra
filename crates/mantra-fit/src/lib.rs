@@ -136,12 +136,42 @@ pub fn fit_with_optimizer(
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct FitIteration {
     pub iteration: usize,
     pub objective: f64,
     pub gradient_norm: f64,
     pub step: f64,
+    /// Present only for optimizers that maintain an adaptive trust-region radius distinct from
+    /// the accepted step length (`OptimizerKind::Rtr`); `None` for line-search-based optimizers
+    /// where `step` already fully characterizes the move attempted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trust_region_radius: Option<f64>,
+    /// Why this iteration did not accept a step (`step == 0.0`), or `None` when a step was
+    /// accepted. Added for issue #115: distinguishes "genuinely stuck" from "already converged"
+    /// from "a subject failed to evaluate at the candidate point" from "the candidate model
+    /// itself failed to construct/evaluate" — cases previously indistinguishable in the trace.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rejection_reason: Option<IterationRejectionReason>,
+}
+
+/// Why an `OptimizerKind::Rtr` iteration did not accept a step. See [`FitIteration::rejection_reason`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum IterationRejectionReason {
+    /// The trust-region agreement ratio `rho` was too low (`<= 1e-4`) to accept the step.
+    PoorModelAgreement,
+    /// A subject that evaluated successfully at the current iterate failed to evaluate at the
+    /// candidate point, so the step was rejected regardless of the agreement ratio.
+    SubjectEvaluationDropout,
+    /// The candidate model itself failed to construct or evaluate.
+    CandidateEvaluationError,
+    /// The gradient norm was already below tolerance when this (synthetic, trailing) iteration
+    /// was recorded.
+    AlreadyConverged,
+    /// The trust-region radius collapsed to its floor with no accepted step and no radius resets
+    /// remaining — a genuine terminal stall, distinct from ordinary convergence.
+    TrustRegionCollapsed,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1096,6 +1126,7 @@ fn run_descent(
                 objective: current,
                 gradient_norm: norm,
                 step: 0.0,
+                ..Default::default()
             });
             break;
         }
@@ -1149,6 +1180,7 @@ fn run_descent(
             objective: current,
             gradient_norm: norm,
             step: if accepted.is_some() { alpha } else { 0.0 },
+            ..Default::default()
         });
 
         if let Some((candidate, candidate_objective, candidate_eval)) = accepted {
@@ -2487,6 +2519,7 @@ mod tests {
             OptimizerKind::Bfgs,
             OptimizerKind::Lbfgs,
             OptimizerKind::Rbfgs,
+            OptimizerKind::Rtr,
         ] {
             let res = fit_with_optimizer(optimizer, &initial, &population, &policy, &config);
             assert!(
@@ -2625,7 +2658,7 @@ mod tests {
             objective(&initial_model, &population, &RuntimePolicy::default()).unwrap();
 
         let config = FitConfig {
-            max_iterations: 15,
+            max_iterations: 30,
             gradient_tolerance: 1e-3,
             objective_tolerance: 1e-4,
             initial_step: 1.0,
@@ -2648,6 +2681,12 @@ mod tests {
             initial_obj
         );
         assert!(!result.iterations.is_empty());
+        assert!(
+            result.converged,
+            "RTR should converge on this well-conditioned synthetic population within the \
+             iteration budget (issue #115): {:?}",
+            result.iterations
+        );
     }
 
     #[test]

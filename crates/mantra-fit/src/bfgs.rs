@@ -226,6 +226,7 @@ pub(crate) fn run_quasi_newton(
                 objective: current_obj,
                 gradient_norm: norm,
                 step: 0.0,
+                ..Default::default()
             });
             break;
         }
@@ -302,6 +303,7 @@ pub(crate) fn run_quasi_newton(
             objective: current_obj,
             gradient_norm: norm,
             step: if accepted.is_some() { alpha } else { 0.0 },
+            ..Default::default()
         });
 
         if let Some((next_model, next_coords, next_x, next_obj, next_eval)) = accepted {

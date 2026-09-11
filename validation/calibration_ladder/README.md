@@ -229,6 +229,20 @@ Tier 6's only real gate: mean 596.9, range 33.2-1790.5 across 28 replicates — 
 spread from a now-correct oracle, confirming the audit is sensitive to real curvature rather than
 silently degenerate.
 
+**RTR on Tier 6, post-redesign — [issue #115](https://github.com/jprybylski/mantra/issues/115).**
+`OptimizerKind::Rtr`'s original stall report (fast initial progress, then a permanent
+`step: 0.0` flatline) was measured against the *pre-#113* fixture, so it was never confirmed
+whether that behavior was Tier 6's identifiability ridge specifically or a general defect. Re-run
+against this redesigned fixture, RTR no longer produces the old graceful-stall trace at all — it
+fails outright before any iteration completes (`all 8 subjects in the population failed numerical
+evaluation during implicit-function-theorem closure`, filed separately as
+[issue #143](https://github.com/jprybylski/mantra/issues/143), confirmed pre-existing on both the
+old and new `rtr.rs`). #115 was resolved by testing RTR against Tiers 1/2 instead — the repo's own
+closed-form, well-identified comparators — where the same stall **did** reproduce, confirming a
+general `rtr.rs` trust-region-radius defect independent of Tier 6's ridge (fixed in #115: a
+bounded radius-recovery mechanism replacing the previous one-way ratchet). Tier 6 itself remains
+untested end-to-end with RTR pending #143.
+
 ## A finding: natural-gradient defect for `domain: "real"` fixed effects in `generic_ode`
 
 Building Tier 0 surfaced a real production defect, filed as

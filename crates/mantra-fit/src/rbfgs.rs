@@ -115,6 +115,7 @@ pub fn fit_rbfgs(
                 objective: current_obj,
                 gradient_norm: grad_norm,
                 step: 0.0,
+                ..Default::default()
             });
             break;
         }
@@ -193,6 +194,7 @@ pub fn fit_rbfgs(
                     objective: current_obj,
                     gradient_norm: grad_norm,
                     step: 0.0,
+                    ..Default::default()
                 });
                 break;
             }
@@ -205,6 +207,7 @@ pub fn fit_rbfgs(
             objective: current_obj,
             gradient_norm: grad_norm,
             step: accepted_alpha,
+            ..Default::default()
         });
 
         if !policy.retry_captured_subjects {
