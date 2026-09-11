@@ -55,8 +55,8 @@ use mantra_types::{MantraError, Result};
 use crate::rbfgs::{assemble_metric, riemannian_inner_product};
 use crate::{
     apply_coordinates, block_offsets, clear_closure_cache, finalize_result, read_coordinates,
-    validate_eta_predictor_policy, FitConfig, FitIteration, FitResult, IterationRejectionReason,
-    JointCoordinates, OptimizerKind,
+    validate_eta_predictor_policy, validate_laplace_gradient_backend_optimizer_compatibility,
+    FitConfig, FitIteration, FitResult, IterationRejectionReason, JointCoordinates, OptimizerKind,
 };
 
 /// Computes the exact population Laplace NLL gradient and Hessian in coordinate order
@@ -378,6 +378,7 @@ pub fn fit_rtr(
     config: &FitConfig,
 ) -> Result<FitResult> {
     validate_eta_predictor_policy(OptimizerKind::Rtr, policy)?;
+    validate_laplace_gradient_backend_optimizer_compatibility(OptimizerKind::Rtr, policy)?;
     clear_closure_cache();
     let mut cache = SubjectModeCache::new();
 

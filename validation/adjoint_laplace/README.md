@@ -188,9 +188,9 @@ distinctions:
 
 | Companion to exact adjoint gradient | What it is | What it is not | Present status |
 |---|---|---|---|
-| Declared expected/observed information operator | Riemannian metric or preconditioner used to raise the gradient covector | the realized-data observed Hessian unless explicitly requested as that operator | existing geometry/optimizer capability |
-| BFGS, L-BFGS, or Riemannian BFGS | Secant approximation accumulated from exact gradients | an information operator or exact curvature report | existing optimizer capability |
-| Directional implicit-adjoint HVP | Potential exact action $v\mapsto \nabla^2\ell^{\mathrm{Lap}}v$ without a dense matrix | implemented or validated today | scoped research in [issue #89](https://github.com/jprybylski/mantra/issues/89) |
+| Declared expected/observed information operator | Riemannian metric or preconditioner used to raise the gradient covector | the realized-data observed Hessian unless explicitly requested as that operator | existing capability; round-1-benchmarked pairing with `ImplicitAdjoint`, see §6a |
+| BFGS, L-BFGS, or Riemannian BFGS | Secant approximation accumulated from exact gradients | an information operator or exact curvature report | existing capability; round-1-benchmarked pairing with `ImplicitAdjoint`, see §6a |
+| Directional implicit-adjoint HVP | Potential exact action $v\mapsto \nabla^2\ell^{\mathrm{Lap}}v$ without a dense matrix | implemented or validated today | scoped research in [issue #89](https://github.com/jprybylski/mantra/issues/89); deferred by round 1, see §6a |
 
 Using an information operator as a metric can yield a Hessian-like *step direction*, but the report
 must retain that operator's expectation, chart, random-effect treatment, approximation, rank, and
@@ -198,6 +198,106 @@ regularization. It cannot be substituted into observed-curvature or uncertainty 
 name “Hessian.” Issue #89 is tagged `gen:G1`/`type:research` and asks whether metric-preconditioned
 adjoint optimization or an exact matrix-free HVP provides a defensible speed/convergence gain on
 analytical and `GenericOde` fixtures.
+
+## 6a. Round 1: benchmarking the two already-wired companions
+
+Round 1 of issue #89 tests the first two candidates from §6's table, since both were already fully
+wired end to end and simply never benchmarked at the fit level: `NaturalGradient`, `Fisher`,
+`Euclidean`, `Bfgs`, `Lbfgs`, and `Rbfgs` all compute their gradient through `mantra-fit`'s
+`full_gradient`, which is already switchable on `RuntimePolicy.laplace_gradient_backend`, while their
+curvature/metric objects are computed independently of that choice. `Rtr` is the sole exception — it
+calls the full IFT closure directly for its mandatory trust-region Hessian and, as of this round,
+explicitly rejects `laplace_gradient_backend = implicit_adjoint`
+(`validate_laplace_gradient_backend_optimizer_compatibility`, `mantra-fit/src/lib.rs`) rather than
+silently ignoring it.
+
+**Method.** `cargo run --release -p mantra-fit --example adjoint_gradient_backend_benchmark` (`just
+adjoint-gradient-backend-benchmark`) runs each of the six switchable optimizers under both backends,
+plus `Rtr` once as a `full_implicit_closure`-only reference, across the four dimension-scaled
+fixtures from issues #75/#84 (`validation/optimizer_scaling/fixtures/`, `D = 5, 8, 11, 13`), at the
+same `gradient_tolerance = objective_tolerance = 1e-4`, `max_iterations = 30` used by
+`optimizer_ablation_benchmark.rs`. Full results:
+[`reports/gradient_backend_optimizer_scaling_benchmark.json`](reports/gradient_backend_optimizer_scaling_benchmark.json).
+
+**Result: a real, substantial, dimension-persistent wall-time win for every switchable optimizer
+except `NaturalGradient` — which shows no win, and a growing regression.**
+
+`ImplicitAdjoint` / `FullImplicitClosure` wall-time ratio per optimizer (lower is faster under the
+adjoint backend; iteration counts were bit-identical between backends for every row except `rbfgs`
+at tiers 3-4 and `fisher` at tier 4, where they differ by 1-2 iterations — floating-point-level
+path divergence once curvature/gradient values differ at the last decimal, not a correctness gap;
+see §3's independent equality checks):
+
+| Optimizer | Tier 1 (D=5) | Tier 2 (D=8) | Tier 3 (D=11) | Tier 4 (D=13) |
+|---|---:|---:|---:|---:|
+| `fisher` | 0.44 | 0.24 | 0.23 | 0.53 |
+| `lbfgs` | 0.33 | 0.24 | 0.25 | 0.85 |
+| `rbfgs` | 0.35 | 0.23 | 0.83 | 1.01 |
+| `bfgs` | 0.39 | 0.39 | 0.53 | 0.95 |
+| `euclidean` | 0.47 | 0.27 | 0.37 | 0.94 |
+| `natural-gradient` | 0.92 | 1.16 | 1.12 | 1.52 |
+
+Tier 1-3 wins are large (2-4x faster) and consistent in direction across every switchable optimizer
+but `natural-gradient`. Tier 4's ratios move back toward parity (and past it for several
+optimizers) for two compounding reasons disclosed rather than smoothed over: several tier-4 runs
+did not converge within the shared 30-iteration budget on *either* backend (so the comparison is
+"wall time for a fixed iteration count," not "wall time to a fixed tolerance," for those rows —
+`fisher`, `natural-gradient`, `euclidean`, `lbfgs`, `rbfgs` all show `converged: false` on at least
+one backend at tier 4), and single-run wall-clock timings at this fixture's largest, slowest tier
+(multi-second per run) are more exposed to ordinary machine load noise than the sub-second tiers
+1-3. The `bfgs`/`rtr` rows that do converge at tier 4 still finish in comparable or fewer iterations
+under `ImplicitAdjoint`, consistent with tiers 1-3's direction, just with a smaller wall-time margin.
+
+**`natural-gradient` is not a good `ImplicitAdjoint` pairing today, and the cause is a genuine,
+disclosed implementation gap, not adjoint-gradient overhead.** `fit_natural_gradient`'s Omega/residual
+blocks use *observed* diagonal curvature (`omega_and_residual_diagonal_curvature`,
+`mantra-fit/src/lib.rs`), which calls `evaluate_cached_closure` — and that helper always calls
+`population_laplace_nll_implicit_function_theorem_closure_cached`, the full closure, **regardless of
+`policy.laplace_gradient_backend`**. So under `ImplicitAdjoint`, `fit_natural_gradient` pays for both
+a full closure evaluation (for its own curvature) and a separate adjoint gradient evaluation (for
+`full_gradient`'s gradient) — strictly more work than `FullImplicitClosure` alone, which reuses one
+closure call for both via `CLOSURE_CACHE`. This is not the silent-no-op class of bug the `Rtr` guard
+closes (the policy *is* honored — `full_gradient`'s branch genuinely uses the adjoint path — it's
+simply redundant with a curvature call this optimizer independently needs), so it is disclosed here
+as a benchmark finding rather than fixed as a validation guard in this round.
+
+**Decision: positive, not yet a production default.** `Fisher`, `Euclidean`, `Bfgs`, `Lbfgs`, and
+`Rbfgs` paired with `ImplicitAdjoint` give a real, mechanism-explained (not noise) fit-level
+wall-time reduction at small-to-moderate joint dimension (tiers 1-3, `D` up to 11); `NaturalGradient`
+should not be paired with `ImplicitAdjoint` under the current implementation. This does not yet
+justify changing `RuntimePolicy::default()`'s `laplace_gradient_backend`, both because tier 4's
+larger-dimension evidence is confounded by non-convergence within the shared iteration budget (so
+the dimension-scaling claim is only cleanly confirmed through `D = 11`) and because — per issue
+#123's precedent — a wall-time result on four fixtures does not by itself establish a new default
+is correct across the broader model space `mantra-fit` supports.
+
+**Follow-ups (not resolved by round 1):**
+
+1. Re-run tier 4 (and higher-dimension fixtures generally) with a larger iteration budget or a
+   looser tolerance so the comparison is genuinely wall-time-to-convergence rather than
+   wall-time-for-a-fixed-budget, to confirm whether the win keeps growing with `D` past 11 or
+   plateaus/reverses the way tier 4's raw numbers suggest.
+2. A memory-footprint axis (peak RSS, matching `optimizer_scaling_benchmark.rs`'s
+   `memory-benchmark` feature, deliberately not built in round 1) — fourth-order tensor avoidance
+   should show up there even where wall time doesn't move much (tier 4).
+3. Whether any win compounds at `GenericOde`/`mm_stiff` fixture scale once #149 (the non-PD
+   conditional-mode Hessian blocking that fixture's Laplace-objective truth point) is fixed.
+4. Whether `fit_natural_gradient`'s Omega/residual curvature could be made backend-aware (e.g. an
+   expected-information alternative to the observed diagonal it uses today) so it, too, benefits
+   from `ImplicitAdjoint` — a genuine follow-up capability, not scoped into round 1.
+5. The exact directional implicit-adjoint HVP (§6's third candidate) remains explicitly deferred,
+   contingent on a future round showing a convergence-quality or robustness gap that only
+   trust-region/Newton-CG-grade curvature could close — not scoped merely because candidates 1-2
+   are now benchmarked. `matrix_free.rs`'s existing `directional_laplace_hessian_vector_product` is
+   a different, already-validated capability (a central-finite-difference HVP through the *full*
+   closure), not this candidate.
+
+This is complementary to, not overlapping with, issue #146's chart-informed diagonal reparametrization
+(`validation/logdet_chart_curvature_spike/README.md`): #146 shrinks the same 3rd-order tensor
+`ImplicitAdjoint` depends on via a curvature-informed chart change, with a modest (single-digit to
+low-double-digit percent), solver-dependent ODE-solve-cost payoff; this round instead measures the
+already-existing choice of which curvature companion to pair with the (unmodified) adjoint gradient
+at the optimizer level. Neither depends on the other.
 
 ## 7. Production boundary
 

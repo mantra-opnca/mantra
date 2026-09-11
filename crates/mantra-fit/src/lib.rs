@@ -113,6 +113,7 @@ pub fn fit_with_optimizer(
     config: &FitConfig,
 ) -> Result<FitResult> {
     validate_eta_predictor_policy(optimizer, policy)?;
+    validate_laplace_gradient_backend_optimizer_compatibility(optimizer, policy)?;
     let run = || match optimizer {
         OptimizerKind::NaturalGradient => fit_natural_gradient(initial, population, policy, config),
         OptimizerKind::Fisher => fit_fisher(initial, population, policy, config),
@@ -561,6 +562,34 @@ pub(crate) fn validate_eta_predictor_policy(
              eta_predictor = Off or choose a different optimizer"
         ))),
     }
+}
+
+/// Issue #89's "no silent shortcuts" safeguard: `fit_rtr` (unlike `run_descent`/`run_quasi_newton`/
+/// `fit_rbfgs`, which all route through `full_gradient`'s backend branch) calls
+/// `population_laplace_nll_implicit_function_theorem_closure_cached` directly and never consults
+/// `policy.laplace_gradient_backend` — RTR's trust-region model needs the full observed Hessian.
+/// Requesting `ImplicitAdjoint` with `Rtr` today would silently still use the full closure, which is
+/// indistinguishable from the policy being honored. Reject it explicitly instead (CLAUDE.md's "no
+/// silent shortcuts" convention; mirrors `validate_eta_predictor_policy`'s existing Rbfgs/Rtr
+/// rejection for issue #138). `Rbfgs` is deliberately not rejected here: its gradient does route
+/// through `full_gradient` (`rbfgs.rs`'s `fit_rbfgs`), so it is genuinely backend-switchable.
+pub(crate) fn validate_laplace_gradient_backend_optimizer_compatibility(
+    optimizer: OptimizerKind,
+    policy: &RuntimePolicy,
+) -> Result<()> {
+    if policy.laplace_gradient_backend != LaplaceGradientBackend::ImplicitAdjoint {
+        return Ok(());
+    }
+    if optimizer == OptimizerKind::Rtr {
+        return Err(MantraError::Validation(
+            "laplace_gradient_backend = implicit_adjoint is not wired for the Rtr optimizer (it \
+             calls the full IFT closure directly for its trust-region Hessian and never consults \
+             this policy field — issue #89); set laplace_gradient_backend = full_implicit_closure \
+             or choose a different optimizer"
+                .into(),
+        ));
+    }
+    Ok(())
 }
 
 /// Diagonal (cross-coordinate terms within the block ignored) of the exact population `laplace_nll`
@@ -1781,6 +1810,37 @@ mod tests {
         )
         .unwrap_err();
         assert!(error.to_string().contains("not yet wired"));
+    }
+
+    /// Issue #89's "no silent shortcuts" safeguard: `Rtr` calls the full IFT closure directly and
+    /// never consults `laplace_gradient_backend`, so requesting `ImplicitAdjoint` with it must be
+    /// an explicit error rather than a quiet no-op. `Rbfgs` is genuinely backend-switchable (its
+    /// gradient routes through `full_gradient`), so the same combination must be accepted there.
+    #[test]
+    fn laplace_gradient_backend_implicit_adjoint_is_rejected_only_for_rtr() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy {
+            laplace_gradient_backend: mantra_model::LaplaceGradientBackend::ImplicitAdjoint,
+            ..RuntimePolicy::default()
+        };
+        let config = FitConfig {
+            max_iterations: 5,
+            ..FitConfig::default()
+        };
+
+        let error = fit_with_optimizer(OptimizerKind::Rtr, &initial, &population, &policy, &config)
+            .unwrap_err();
+        assert!(error.to_string().contains("not wired"));
+
+        fit_with_optimizer(
+            OptimizerKind::Rbfgs,
+            &initial,
+            &population,
+            &policy,
+            &config,
+        )
+        .expect("Rbfgs is backend-switchable and must accept implicit_adjoint");
     }
 
     /// Issue #138's single highest-risk implementation detail: `JointCoordinates::to_vec()` is

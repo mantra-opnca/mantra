@@ -166,6 +166,14 @@ logdet-chart-curvature-spike:
 logdet-chart-seeded-solve-benchmark:
     cargo run --release -p mantra-fit --example logdet_chart_seeded_solve_benchmark
 
+# Issue #89 round 1: does pairing the exact implicit-adjoint gradient with the already-wired
+# information-metric (natural-gradient/Fisher) and BFGS/L-BFGS/R-BFGS secant curvature give a real
+# fit-level wall-time win over the full IFT closure, and does any win grow with joint dimension?
+# Exploratory comparative research, not a correctness/scientific-invariant gate — deliberately
+# not part of `validation`. See validation/adjoint_laplace/README.md §6a.
+adjoint-gradient-backend-benchmark:
+    cargo run --release -p mantra-fit --example adjoint_gradient_backend_benchmark
+
 optimizer-scaling:
     python3 validation/scripts/generate_optimizer_scaling_study.py .
     cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark
