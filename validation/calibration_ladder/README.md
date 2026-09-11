@@ -278,7 +278,10 @@ full-scale run since this fix landed surfaces a different, unexplained problem s
 
 ## Reproduction
 
-Smoke slice (small replicate count, runs inside `just validation` on every commit):
+Smoke slice (small replicate count; `just calibration-ladder-smoke`). Used to run inside `just
+validation` on every commit — pulled out on demand pending #133 (Tier 6 non-convergence) and #134
+(thresholds never validated at full scale), so expectations get recalibrated before this is a
+per-commit gate again:
 
 ```sh
 python3 validation/scripts/generate_calibration_ladder_events.py .

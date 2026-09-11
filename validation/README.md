@@ -32,7 +32,7 @@ scientific invariants.
 | [`profiling/`](profiling/) | pprof/flamegraph sampling plus exact packed higher-order storage/allocation scaling at $n=5,10,13,20,32,56$ and projected capacity through $n=1024$ | Profiles on demand; deterministic representation benchmark every commit (`just higher-order-dual-scaling`) |
 | [`run-bundle/`](run-bundle/) | Portable result artifacts, atomic staging/commit guarantees, and cryptographic SHA-256 verification | Every commit |
 | `interop/` | Package serialization, rebinding hashes, PharmPy certificates | Every commit/nightly |
-| [`calibration_ladder/`](calibration_ladder/) | Deterministic Tier 0/1/2/6 simulation-refit-recovery ladder: bias, RMSE, coverage with Monte Carlo CI, false convergence, boundary/singular-covariance frequency, and Laplace-vs-quadrature error | Every commit (smoke) / on demand (full, `just calibration-ladder`) |
+| [`calibration_ladder/`](calibration_ladder/) | Deterministic Tier 0/1/2/6 simulation-refit-recovery ladder: bias, RMSE, coverage with Monte Carlo CI, false convergence, boundary/singular-covariance frequency, and Laplace-vs-quadrature error | On demand (smoke, `just calibration-ladder-smoke`; full, `just calibration-ladder`) — pulled out of every-commit `just validation` pending #133 and threshold recalibration |
 Regenerate the basic fixtures, reports, fit, and visual with `just validation`.
 
 Tests must fail under the plausible wrong implementation they target. Finite-only

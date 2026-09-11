@@ -34,8 +34,9 @@ and checks, per tier (0, 1, 2, 6 — Tiers 3/4/5/7/8/9 are out of scope for this
   regression-guard bound on relative bias (well above anything currently observed, just enough to
   catch a future gross blowup) and coverage/SD-vs-SE remain reported, not gated.
 
-`--mode smoke` (few replicates, run inside `just validation` on every commit) relaxes the hard
-floors relative to `--mode full` (many replicates, run on demand via `just calibration-ladder`);
+`--mode smoke` (few replicates, on demand via `just calibration-ladder-smoke`; used to run inside
+`just validation` on every commit, pulled out pending #133/#134) relaxes the hard floors relative
+to `--mode full` (many replicates, run on demand via `just calibration-ladder`);
 the Wilson-interval coverage check and the Tier 6 spread check use the same, mode-independent
 logic in both, since they are well-defined at any sample size.
 
