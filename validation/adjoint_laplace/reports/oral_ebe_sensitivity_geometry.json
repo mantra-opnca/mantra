@@ -234,7 +234,7 @@
       "subject": "subject-1",
       "source_row": 0,
       "time": 0.0,
-      "record_state": "extravascular_dose",
+      "record_state": "dose",
       "included": false,
       "treatment": "zero direct contribution; affects downstream predictions",
       "values": [
@@ -479,7 +479,7 @@
       "subject": "subject-2",
       "source_row": 7,
       "time": 0.0,
-      "record_state": "extravascular_dose",
+      "record_state": "dose",
       "included": false,
       "treatment": "zero direct contribution; affects downstream predictions",
       "values": [
@@ -1250,27 +1250,27 @@
     "chart": "log-positive",
     "metric_information_kind": "individual_expected_fim_at_eta_zero",
     "full_gradient_covector": [
-      -0.518814583732409,
-      -1.2953445025690136,
-      0.29376406887111384
+      -0.5188145837324085,
+      -1.2953445025690158,
+      0.29376406887111306
     ],
     "stop_gradient_covector": [
-      6.17391474446641,
-      3.9079043426662388,
-      -2.1089501301393954
+      6.1739147444664155,
+      3.9079043426662396,
+      -2.1089501301394002
     ],
     "correction_covector": [
-      -6.692729328198819,
-      -5.203248845235253,
-      2.402714199010509
+      -6.6927293281988245,
+      -5.203248845235255,
+      2.4027141990105134
     ],
-    "full_dual_metric_norm": 0.08019639261143009,
-    "stop_dual_metric_norm": 0.35296937761173103,
-    "correction_dual_metric_norm": 0.393150881272406,
-    "correction_to_full_ratio": 4.902351196484761,
-    "full_stop_dual_metric_cosine": -0.41595506446411024,
+    "full_dual_metric_norm": 0.08019639261143036,
+    "stop_dual_metric_norm": 0.35296937761173147,
+    "correction_dual_metric_norm": 0.3931508812724063,
+    "correction_to_full_ratio": 4.90235119648475,
+    "full_stop_dual_metric_cosine": -0.41595506446410646,
     "resolved_metric_rank": 3,
-    "max_adjoint_solve_relative_residual": 1.1492634583137878e-16,
+    "max_adjoint_solve_relative_residual": 2.1191371094132237e-16,
     "interpretation": "diagnostic only: STOP holds conditional modes fixed and is not an exact LaplaceContinuous gradient; norms use the pseudoinverse on the declared metric's resolved positive eigenspace"
   }
 }

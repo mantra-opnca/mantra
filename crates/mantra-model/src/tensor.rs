@@ -143,8 +143,8 @@ impl Grading {
             .map(|degree| multiset_len(t, degree) * multiset_len(e, order - degree))
             .sum();
         let theta_rank = colex_rank(&sorted_idx[..g]);
-        let eta_local: Vec<usize> = sorted_idx[g..].iter().map(|&v| v - t).collect();
-        block_offset + theta_rank * multiset_len(e, order - g) + colex_rank(&eta_local)
+        let eta_rank = colex_rank_offset(&sorted_idx[g..], t);
+        block_offset + theta_rank * multiset_len(e, order - g) + eta_rank
     }
 
     /// The number of retained canonical multi-indices of the given `order` over `0..dim` under
@@ -501,6 +501,14 @@ fn colex_rank(sorted_idx: &[usize]) -> usize {
         .iter()
         .enumerate()
         .map(|(i, &v)| binomial(v + i, i + 1))
+        .sum()
+}
+
+fn colex_rank_offset(sorted_idx: &[usize], offset: usize) -> usize {
+    sorted_idx
+        .iter()
+        .enumerate()
+        .map(|(i, &v)| binomial((v - offset) + i, i + 1))
         .sum()
 }
 

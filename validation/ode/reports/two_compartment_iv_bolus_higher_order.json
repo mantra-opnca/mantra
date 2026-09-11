@@ -1,6 +1,6 @@
 {
-  "d3_max_abs_error": 2.3673712767902089e-7,
-  "d4_max_abs_error": 1.0874001450389414e-6,
+  "d3_max_abs_error": 1.3105815810376953e-7,
+  "d4_max_abs_error": 6.94900762709949e-7,
   "description": "diffsol-backed generic_ode joint [fixed_log; eta] third- and fourth-order sensitivities (mantra_engine::simulate_subject_with_joint_higher_order_sensitivities, issue #30 milestone 3) vs. mantra_reference::ode's independent closed-form matrix-exponential oracle generalized to arbitrary order, on fixtures/two_compartment_iv_bolus.",
   "fixture": "fixtures/two_compartment_iv_bolus.model.json + fixtures/two_compartment_iv_bolus.events.json",
   "parameters": {
@@ -13,33 +13,33 @@
   },
   "rows": [
     {
-      "d3_max_abs_error": 2.7995632034816254e-8,
-      "d4_max_abs_error": 1.411306858045691e-7,
+      "d3_max_abs_error": 2.8266360363460308e-8,
+      "d4_max_abs_error": 1.4248570145980466e-7,
       "time": 0.5
     },
     {
-      "d3_max_abs_error": 9.191097660732339e-8,
-      "d4_max_abs_error": 4.144050009813327e-7,
+      "d3_max_abs_error": 5.235579259021961e-8,
+      "d4_max_abs_error": 2.3391802983496746e-7,
       "time": 1.0
     },
     {
-      "d3_max_abs_error": 1.863831471382582e-7,
-      "d4_max_abs_error": 5.873116197818717e-7,
+      "d3_max_abs_error": 1.3105815810376953e-7,
+      "d4_max_abs_error": 4.1557241736711603e-7,
       "time": 2.0
     },
     {
-      "d3_max_abs_error": 3.2941585459411726e-8,
-      "d4_max_abs_error": 3.9328642742475495e-7,
+      "d3_max_abs_error": 5.2921183879561795e-8,
+      "d4_max_abs_error": 6.94900762709949e-7,
       "time": 4.0
     },
     {
-      "d3_max_abs_error": 2.3673712767902089e-7,
-      "d4_max_abs_error": 1.0874001450389414e-6,
+      "d3_max_abs_error": 1.0114619364287591e-7,
+      "d4_max_abs_error": 2.440764390598815e-7,
       "time": 8.0
     },
     {
-      "d3_max_abs_error": 4.410377840713409e-9,
-      "d4_max_abs_error": 6.821194986628143e-8,
+      "d3_max_abs_error": 8.778366478168209e-9,
+      "d4_max_abs_error": 1.1380086029078029e-7,
       "time": 16.0
     }
   ]

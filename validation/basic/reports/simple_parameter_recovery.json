@@ -14,10 +14,10 @@
     {
       "parameter": "CL",
       "truth": 4.0,
-      "estimate": 4.071769881250942,
-      "standard_error": 0.17239453422479006,
-      "relative_standard_error_percent": 4.2338967881904574,
-      "relative_bias_percent": 1.7942470312735548,
+      "estimate": 4.071770082098459,
+      "standard_error": 0.1723945674575377,
+      "relative_standard_error_percent": 4.233897395520208,
+      "relative_bias_percent": 1.7942520524614647,
       "uncertainty_provenance": {
         "provider": "geometry",
         "metric": {
@@ -41,10 +41,10 @@
     {
       "parameter": "V",
       "truth": 20.0,
-      "estimate": 18.105878400177655,
-      "standard_error": 0.9992011707621641,
-      "relative_standard_error_percent": 5.51865614403088,
-      "relative_bias_percent": -9.470607999111724,
+      "estimate": 18.105880067336653,
+      "standard_error": 0.9992014615352679,
+      "relative_standard_error_percent": 5.518657241841815,
+      "relative_bias_percent": -9.470599663316737,
       "uncertainty_provenance": {
         "provider": "geometry",
         "metric": {
@@ -68,10 +68,10 @@
     {
       "parameter": "Ka",
       "truth": 1.2,
-      "estimate": 1.0408219113976382,
-      "standard_error": 0.10817239085242379,
-      "relative_standard_error_percent": 10.392977863731515,
-      "relative_bias_percent": -13.264840716863477,
+      "estimate": 1.040822146371432,
+      "standard_error": 0.10817242909130742,
+      "relative_standard_error_percent": 10.392979191346354,
+      "relative_bias_percent": -13.264821135713996,
       "uncertainty_provenance": {
         "provider": "geometry",
         "metric": {
@@ -95,10 +95,10 @@
     {
       "parameter": "SIGMA_ADD",
       "truth": 0.03,
-      "estimate": 0.025767202964841366,
-      "standard_error": 0.006376051481470065,
-      "relative_standard_error_percent": 24.744833539635678,
-      "relative_bias_percent": -14.109323450528777,
+      "estimate": 0.025767203409557723,
+      "standard_error": 0.006376051866876643,
+      "relative_standard_error_percent": 24.7448346082897,
+      "relative_bias_percent": -14.109321968140918,
       "uncertainty_provenance": {
         "provider": "geometry",
         "metric": {
@@ -122,10 +122,10 @@
     {
       "parameter": "SIGMA_PROP",
       "truth": 0.06,
-      "estimate": 0.05159528836080542,
-      "standard_error": 0.007093895853794196,
-      "relative_standard_error_percent": 13.749115625028862,
-      "relative_bias_percent": -14.007852731990958,
+      "estimate": 0.05159528365790775,
+      "standard_error": 0.0070938948284608025,
+      "relative_standard_error_percent": 13.74911489099558,
+      "relative_bias_percent": -14.00786057015375,
       "uncertainty_provenance": {
         "provider": "geometry",
         "metric": {
@@ -154,10 +154,10 @@
       "eta_i": "ETA_CL",
       "eta_j": "ETA_CL",
       "truth": 0.04,
-      "estimate": 0.013398103356647914,
-      "standard_error": 0.007082581507794762,
-      "relative_standard_error_percent": 52.8625680759546,
-      "relative_bias_percent": -66.50474160838021,
+      "estimate": 0.013398105739813617,
+      "standard_error": 0.0070825837467036355,
+      "relative_standard_error_percent": 52.862575383750944,
+      "relative_bias_percent": -66.50473565046596,
       "uncertainty_provenance": {
         "provider": "geometry",
         "metric": {
@@ -184,8 +184,8 @@
       "eta_i": "ETA_V",
       "eta_j": "ETA_CL",
       "truth": 0.0,
-      "estimate": 0.007869783787290103,
-      "standard_error": 0.007250101079464297,
+      "estimate": 0.00786978956788353,
+      "standard_error": 0.007250104840689359,
       "relative_standard_error_percent": null,
       "relative_bias_percent": null,
       "uncertainty_provenance": {
@@ -214,10 +214,10 @@
       "eta_i": "ETA_V",
       "eta_j": "ETA_V",
       "truth": 0.04,
-      "estimate": 0.020610749969994284,
-      "standard_error": 0.012115094126144864,
-      "relative_standard_error_percent": 58.78046234990168,
-      "relative_bias_percent": -48.47312507501429,
+      "estimate": 0.0206107584762468,
+      "standard_error": 0.012115100734568524,
+      "relative_standard_error_percent": 58.780470153637324,
+      "relative_bias_percent": -48.473103809383005,
       "uncertainty_provenance": {
         "provider": "geometry",
         "metric": {
@@ -244,8 +244,8 @@
       "eta_i": "ETA_KA",
       "eta_j": "ETA_CL",
       "truth": 0.0,
-      "estimate": 0.0021170657336766346,
-      "standard_error": 0.012316011512405339,
+      "estimate": 0.002117074473661492,
+      "standard_error": 0.012316015519244187,
       "relative_standard_error_percent": null,
       "relative_bias_percent": null,
       "uncertainty_provenance": {
@@ -274,8 +274,8 @@
       "eta_i": "ETA_KA",
       "eta_j": "ETA_V",
       "truth": 0.0,
-      "estimate": -0.010476400044196362,
-      "standard_error": 0.016180070597354306,
+      "estimate": -0.010476383084002448,
+      "standard_error": 0.016180075745561438,
       "relative_standard_error_percent": null,
       "relative_bias_percent": null,
       "uncertainty_provenance": {
@@ -304,10 +304,10 @@
       "eta_i": "ETA_KA",
       "eta_j": "ETA_KA",
       "truth": 0.06,
-      "estimate": 0.07764961243884605,
-      "standard_error": 0.04271208636190337,
-      "relative_standard_error_percent": 55.00618099741557,
-      "relative_bias_percent": 29.416020731410086,
+      "estimate": 0.07764964211617639,
+      "standard_error": 0.04271210417582371,
+      "relative_standard_error_percent": 55.00618291571713,
+      "relative_bias_percent": 29.416070193627323,
       "uncertainty_provenance": {
         "provider": "geometry",
         "metric": {

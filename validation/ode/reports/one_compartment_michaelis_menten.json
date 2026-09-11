@@ -14,14 +14,14 @@
         4.833545979747604
       ],
       "oracle_state": 89.1700221738,
-      "production_eta_derivative": -10.542059525120894,
+      "production_eta_derivative": -10.542059526127453,
       "production_fixed_log_derivatives": [
-        -10.542059525122186,
-        4.833545980496208
+        -10.542059526127195,
+        4.833545981216558
       ],
-      "production_state": 89.17002217375328,
-      "sensitivity_max_abs_error": 8.656382277649755e-10,
-      "state_abs_error": 4.672529030358419e-11,
+      "production_state": 89.1700221735875,
+      "sensitivity_max_abs_error": 1.870905208534168e-9,
+      "state_abs_error": 2.1250912141113076e-10,
       "time": 0.5
     },
     {
@@ -31,14 +31,14 @@
         9.400918473130368
       ],
       "oracle_state": 78.92935645409652,
-      "production_eta_derivative": -19.865267994927603,
+      "production_eta_derivative": -19.8652680188333,
       "production_fixed_log_derivatives": [
-        -19.865267994930765,
-        9.400918474353894
+        -19.865268018832953,
+        9.400918492723447
       ],
-      "production_state": 78.92935645485045,
-      "sensitivity_max_abs_error": 1.2235261692694621e-9,
-      "state_abs_error": 7.539284752056119e-10,
+      "production_state": 78.92935645015794,
+      "sensitivity_max_abs_error": 2.4271542997666984e-8,
+      "state_abs_error": 3.938581016882381e-9,
       "time": 1.0
     },
     {
@@ -48,14 +48,14 @@
         17.36331579400591
       ],
       "oracle_state": 60.37181986959699,
-      "production_eta_derivative": -34.406803281272516,
+      "production_eta_derivative": -34.40680330735212,
       "production_fixed_log_derivatives": [
-        -34.406803281275195,
-        17.36331584043954
+        -34.406803307351815,
+        17.363315851578047
       ],
-      "production_state": 60.37181986580606,
-      "sensitivity_max_abs_error": 4.643363027412306e-8,
-      "state_abs_error": 3.790930236391432e-9,
+      "production_state": 60.371819860634446,
+      "sensitivity_max_abs_error": 5.757213727974886e-8,
+      "state_abs_error": 8.962544484347745e-9,
       "time": 2.0
     },
     {
@@ -65,14 +65,14 @@
         26.075649929339257
       ],
       "oracle_state": 31.759148594845414,
-      "production_eta_derivative": -45.467989084468556,
+      "production_eta_derivative": -45.46798660322141,
       "production_fixed_log_derivatives": [
-        -45.46798908456946,
-        26.075649869748034
+        -45.46798662211382,
+        26.07564915265809
       ],
-      "production_state": 31.75914861885516,
-      "sensitivity_max_abs_error": 2.3958070727303493e-7,
-      "state_abs_error": 2.4009747079389854e-8,
+      "production_state": 31.759148875494116,
+      "sensitivity_max_abs_error": 2.7208278510215678e-6,
+      "state_abs_error": 2.8064870249977503e-7,
       "time": 4.0
     },
     {
@@ -82,14 +82,14 @@
         15.605544075755521
       ],
       "oracle_state": 5.9356390543516255,
-      "production_eta_derivative": -22.10264015848836,
+      "production_eta_derivative": -22.102640938089397,
       "production_fixed_log_derivatives": [
-        -22.102640158512834,
-        15.605544140483971
+        -22.102641073643575,
+        15.605544370693623
       ],
-      "production_state": 5.935639052193027,
-      "sensitivity_max_abs_error": 1.0958964224982992e-7,
-      "state_abs_error": 2.1585986331729146e-9,
+      "production_state": 5.9356391640129305,
+      "sensitivity_max_abs_error": 1.024720383213662e-6,
+      "state_abs_error": 1.0966130492562343e-7,
       "time": 8.0
     },
     {
@@ -99,17 +99,17 @@
         4.031838954552763
       ],
       "oracle_state": 0.8559619638688758,
-      "production_eta_derivative": -5.0814026256067555,
+      "production_eta_derivative": -5.081403066704759,
       "production_fixed_log_derivatives": [
-        -5.081402635274112,
-        4.031838679818803
+        -5.081403087237005,
+        4.0318389080461685
       ],
-      "production_state": 0.8559619380203816,
-      "sensitivity_max_abs_error": 5.594874634695657e-7,
-      "state_abs_error": 2.5848494233926544e-8,
+      "production_state": 0.8559619540078425,
+      "sensitivity_max_abs_error": 1.1838946001319073e-7,
+      "state_abs_error": 9.86103332323296e-9,
       "time": 12.0
     }
   ],
-  "sensitivity_max_abs_error": 5.594874634695657e-7,
-  "state_max_abs_error": 2.5848494233926544e-8
+  "sensitivity_max_abs_error": 2.7208278510215678e-6,
+  "state_max_abs_error": 2.8064870249977503e-7
 }

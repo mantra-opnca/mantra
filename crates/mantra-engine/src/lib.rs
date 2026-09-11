@@ -1452,31 +1452,43 @@ fn record_nll_derivatives(
 /// Exact gradient and Hessian of the per-subject conditional-mode objective (`conditional_nll`)
 /// with respect to `eta`, assembled via the chain rule from
 /// `simulate_subject_with_second_order_sensitivities`'s exact second-order prediction
+/// Progressively enriched subject conditional-mode evaluation carrier (issue #135).
+#[derive(Debug, Clone)]
+pub(crate) struct SubjectModeCarrier {
+    pub conditional_nll: f64,
+    pub gradient: Vec<f64>,
+    pub hessian: Vec<Vec<f64>>,
+    pub predictions: Vec<Prediction>,
+}
+
+/// Exact gradient and Hessian of the per-subject conditional-mode objective (`conditional_nll`)
+/// with respect to `eta`, assembled via the chain rule from
+/// `simulate_subject_with_second_order_sensitivities`'s exact second-order prediction
 /// sensitivities and `likelihood_derivatives`'s closed-form per-record NLL derivatives, plus the
 /// eta prior's exact `Omega^-1` gradient/Hessian (the same Cholesky machinery
 /// `eta_fisher_information` already uses for its prior term). No finite differencing anywhere in
-/// this chain. The returned value is obtained from `conditional_nll` directly, not re-derived
-/// from the second-order pass, so it is bit-identical to `conditional_nll(model, subject, eta)`
-/// — asserted by a regression test.
-// Assembles two `q x q` matrices (`hessian`, and per-record `sensitivity.eta_hessian`) by the
-// same `(i, j)` pair; see `SecondOrderDual`'s `impl DualNumber` in `mantra-model` for the same
-// precedent on this lint.
+/// this chain. The returned value and predictions are obtained directly from the second-order
+/// sensitivity pass, avoiding an independent 0th-order simulation (issue #135).
 #[allow(clippy::needless_range_loop)]
-pub fn conditional_nll_gradient_hessian(
+pub(crate) fn conditional_nll_gradient_hessian_internal(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
-) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
-    let nll = conditional_nll(model, subject, eta)?;
+) -> Result<SubjectModeCarrier> {
     let q = eta.len();
     let sensitivities = simulate_subject_with_second_order_sensitivities(model, subject, eta)?;
+    let mut observation_nll_val = 0.0;
     let mut gradient = vec![0.0; q];
     let mut hessian = vec![vec![0.0; q]; q];
+    let mut predictions = Vec::with_capacity(sensitivities.len());
     for sensitivity in &sensitivities {
-        let Some((_, d1, d2)) = record_nll_derivatives(&sensitivity.prediction, &model.residual)?
+        predictions.push(sensitivity.prediction.clone());
+        let Some((record_nll, d1, d2)) =
+            record_nll_derivatives(&sensitivity.prediction, &model.residual)?
         else {
             continue;
         };
+        observation_nll_val += record_nll;
         for i in 0..q {
             gradient[i] += d1 * sensitivity.eta_gradient[i];
             for j in 0..q {
@@ -1487,6 +1499,15 @@ pub fn conditional_nll_gradient_hessian(
     }
     let omega_lower = cholesky(&model.omega)?;
     let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    let quad = eta
+        .iter()
+        .zip(&omega_inv_eta)
+        .map(|(a, b)| a * b)
+        .sum::<f64>();
+    let logdet = logdet_from_cholesky(&omega_lower);
+    let prior_nll = 0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
+    let total_nll = observation_nll_val + prior_nll;
+
     for (g, o) in gradient.iter_mut().zip(&omega_inv_eta) {
         *g += o;
     }
@@ -1498,7 +1519,24 @@ pub fn conditional_nll_gradient_hessian(
             hessian[b][a] += value;
         }
     }
-    Ok((nll, gradient, hessian))
+    Ok(SubjectModeCarrier {
+        conditional_nll: total_nll,
+        gradient,
+        hessian,
+        predictions,
+    })
+}
+
+/// Exact gradient and Hessian of the per-subject conditional-mode objective (`conditional_nll`)
+/// with respect to `eta`. See [`conditional_nll_gradient_hessian_internal`].
+#[allow(clippy::needless_range_loop)]
+pub fn conditional_nll_gradient_hessian(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    let carrier = conditional_nll_gradient_hessian_internal(model, subject, eta)?;
+    Ok((carrier.conditional_nll, carrier.gradient, carrier.hessian))
 }
 
 /// Per-record `(nll, gradient, hessian)` in the local `[pred, sigma_1, .., sigma_r]` coordinate
@@ -1764,7 +1802,6 @@ pub fn conditional_nll_joint_gradient_hessian(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
-    let nll = conditional_nll(model, subject, eta)?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta.len();
@@ -1784,15 +1821,17 @@ pub fn conditional_nll_joint_gradient_hessian(
         .collect();
     let sensitivities =
         simulate_subject_with_joint_second_order_sensitivities(model, subject, eta)?;
+    let mut observation_nll_val = 0.0;
     let mut gradient = vec![0.0; n];
     let mut hessian = vec![vec![0.0; n]; n];
     let struct_index = |k: usize| if k < p { k } else { p + r + (k - p) };
     for sensitivity in &sensitivities {
-        let Some((_, local_gradient, local_hessian)) =
+        let Some((record_nll, local_gradient, local_hessian)) =
             record_nll_joint_derivatives(&sensitivity.prediction, &model.residual)?
         else {
             continue;
         };
+        observation_nll_val += record_nll;
         for i in 0..(p + q) {
             gradient[struct_index(i)] += local_gradient[0] * sensitivity.gradient[i];
             for j in 0..(p + q) {
@@ -1821,6 +1860,15 @@ pub fn conditional_nll_joint_gradient_hessian(
     }
     let omega_lower = cholesky(&model.omega)?;
     let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    let quad = eta
+        .iter()
+        .zip(&omega_inv_eta)
+        .map(|(a, b)| a * b)
+        .sum::<f64>();
+    let logdet = logdet_from_cholesky(&omega_lower);
+    let prior_nll = 0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
+    let total_nll = observation_nll_val + prior_nll;
+
     for (k, o) in omega_inv_eta.into_iter().enumerate() {
         gradient[p + r + k] += o;
     }
@@ -1832,7 +1880,7 @@ pub fn conditional_nll_joint_gradient_hessian(
             hessian[p + r + b][p + r + a] += value;
         }
     }
-    Ok((nll, gradient, hessian))
+    Ok((total_nll, gradient, hessian))
 }
 
 /// Widens a `p+q`-dimensional `[fixed_log; eta]` `HigherOrderDual` into the `n = p+r+q`-dimensional
@@ -2090,25 +2138,36 @@ pub fn conditional_nll_gradient(
     subject: &SubjectEvents,
     eta: &[f64],
 ) -> Result<(f64, Vec<f64>)> {
-    let nll = conditional_nll(model, subject, eta)?;
     let q = eta.len();
     let sensitivities = simulate_subject_with_sensitivities(model, subject, eta)?;
+    let mut observation_nll_val = 0.0;
     let mut gradient = vec![0.0; q];
     for sensitivity in &sensitivities {
-        let Some((_, d1, _)) = record_nll_derivatives(&sensitivity.prediction, &model.residual)?
+        let Some((record_nll, d1, _)) =
+            record_nll_derivatives(&sensitivity.prediction, &model.residual)?
         else {
             continue;
         };
+        observation_nll_val += record_nll;
         for (g, d) in gradient.iter_mut().zip(&sensitivity.eta_derivatives) {
             *g += d1 * d;
         }
     }
     let omega_lower = cholesky(&model.omega)?;
     let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    let quad = eta
+        .iter()
+        .zip(&omega_inv_eta)
+        .map(|(a, b)| a * b)
+        .sum::<f64>();
+    let logdet = logdet_from_cholesky(&omega_lower);
+    let prior_nll = 0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
+    let total_nll = observation_nll_val + prior_nll;
+
     for (g, o) in gradient.iter_mut().zip(&omega_inv_eta) {
         *g += o;
     }
-    Ok((nll, gradient))
+    Ok((total_nll, gradient))
 }
 
 /// Individual subject data Fisher Information Matrix F_i = J_i^T \Sigma_i^-1 J_i,
@@ -2680,25 +2739,24 @@ fn evaluate_subject_detailed_inner(
             .iter()
             .map(|&k| model.eta_ids[k].0.clone())
             .collect();
-        let (conditional, gradient, hessian) =
-            match conditional_nll_gradient_hessian(model, subject, &eta) {
-                Ok(res) => res,
-                Err(err) => {
-                    return Err(SubjectFailure {
-                        subject: subject.subject.clone(),
-                        stage: EvaluationStage::FinalHessian,
-                        error_kind: classify_subject_error(&err),
-                        message: err.to_string(),
-                        partial_state: Some(SubjectPartialState {
-                            iteration: 0,
-                            eta,
-                            gradient_norm: None,
-                        }),
-                    });
-                }
-            };
-        let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
-        let lower = match cholesky(&hessian) {
+        let carrier = match conditional_nll_gradient_hessian_internal(model, subject, &eta) {
+            Ok(res) => res,
+            Err(err) => {
+                return Err(SubjectFailure {
+                    subject: subject.subject.clone(),
+                    stage: EvaluationStage::FinalHessian,
+                    error_kind: classify_subject_error(&err),
+                    message: err.to_string(),
+                    partial_state: Some(SubjectPartialState {
+                        iteration: 0,
+                        eta,
+                        gradient_norm: None,
+                    }),
+                });
+            }
+        };
+        let gradient_norm = carrier.gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let lower = match cholesky(&carrier.hessian) {
             Ok(l) => l,
             Err(err) => {
                 return Err(SubjectFailure {
@@ -2715,33 +2773,17 @@ fn evaluate_subject_detailed_inner(
             }
         };
         let logdet = logdet_from_cholesky(&lower);
-        let laplace = conditional + 0.5 * logdet - 0.5 * q as f64 * (2.0 * PI).ln();
-        let predictions = match simulate_subject(model, subject, &eta) {
-            Ok(preds) => preds,
-            Err(err) => {
-                return Err(SubjectFailure {
-                    subject: subject.subject.clone(),
-                    stage: EvaluationStage::Predictions,
-                    error_kind: SubjectErrorKind::PredictionFailed,
-                    message: err.to_string(),
-                    partial_state: Some(SubjectPartialState {
-                        iteration: 0,
-                        eta,
-                        gradient_norm: Some(gradient_norm),
-                    }),
-                });
-            }
-        };
+        let laplace = carrier.conditional_nll + 0.5 * logdet - 0.5 * q as f64 * (2.0 * PI).ln();
         return Ok(SubjectEvaluation {
             subject: subject.subject.clone(),
             eta,
-            conditional_nll: conditional,
+            conditional_nll: carrier.conditional_nll,
             laplace_nll: laplace,
             hessian_log_determinant: logdet,
             iterations: 0,
             converged: true,
             gradient_norm,
-            predictions,
+            predictions: carrier.predictions,
             identified_dimensions: Some(0),
             clamped_etas,
         });
@@ -2763,6 +2805,7 @@ fn evaluate_subject_detailed_inner(
             }
         };
         let q_a = subspace.q_a;
+        let mut last_eval: Option<SubjectModeCarrier> = None;
         let (eta_a, iterations, converged, last_gradient_norm) = if policy.eta_optimizer
             == EtaOptimizerMode::TrustRegion
         {
@@ -2816,8 +2859,17 @@ fn evaluate_subject_detailed_inner(
                 let current_eta = subspace.lift(&eta_a);
                 let (gradient, curvature) = match policy.eta_optimizer {
                     EtaOptimizerMode::DampedNewton => {
-                        match conditional_nll_gradient_hessian(model, subject, &current_eta) {
-                            Ok((_, grad, hess)) => (grad, hess),
+                        match conditional_nll_gradient_hessian_internal(
+                            model,
+                            subject,
+                            &current_eta,
+                        ) {
+                            Ok(eval) => {
+                                let grad = eval.gradient.clone();
+                                let hess = eval.hessian.clone();
+                                last_eval = Some(eval);
+                                (grad, hess)
+                            }
                             Err(err) => {
                                 return Err(SubjectFailure {
                                     subject: subject.subject.clone(),
@@ -2922,8 +2974,9 @@ fn evaluate_subject_detailed_inner(
         };
 
         eta = subspace.lift(&eta_a);
-        let (conditional, gradient, hessian) =
-            match conditional_nll_gradient_hessian(model, subject, &eta) {
+        let carrier = match last_eval {
+            Some(eval) if converged => eval,
+            _ => match conditional_nll_gradient_hessian_internal(model, subject, &eta) {
                 Ok(res) => res,
                 Err(err) => {
                     return Err(SubjectFailure {
@@ -2938,10 +2991,11 @@ fn evaluate_subject_detailed_inner(
                         }),
                     });
                 }
-            };
+            },
+        };
 
-        let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
-        let lower = match cholesky(&hessian) {
+        let gradient_norm = carrier.gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let lower = match cholesky(&carrier.hessian) {
             Ok(l) => l,
             Err(err) => {
                 return Err(SubjectFailure {
@@ -2959,34 +3013,18 @@ fn evaluate_subject_detailed_inner(
         };
 
         let logdet = logdet_from_cholesky(&lower);
-        let laplace = conditional + 0.5 * logdet - 0.5 * q as f64 * (2.0 * PI).ln();
-        let predictions = match simulate_subject(model, subject, &eta) {
-            Ok(preds) => preds,
-            Err(err) => {
-                return Err(SubjectFailure {
-                    subject: subject.subject.clone(),
-                    stage: EvaluationStage::Predictions,
-                    error_kind: SubjectErrorKind::PredictionFailed,
-                    message: err.to_string(),
-                    partial_state: Some(SubjectPartialState {
-                        iteration: iterations,
-                        eta,
-                        gradient_norm: Some(gradient_norm),
-                    }),
-                });
-            }
-        };
+        let laplace = carrier.conditional_nll + 0.5 * logdet - 0.5 * q as f64 * (2.0 * PI).ln();
 
         return Ok(SubjectEvaluation {
             subject: subject.subject.clone(),
             eta,
-            conditional_nll: conditional,
+            conditional_nll: carrier.conditional_nll,
             laplace_nll: laplace,
             hessian_log_determinant: logdet,
             iterations,
             converged,
             gradient_norm,
-            predictions,
+            predictions: carrier.predictions,
             identified_dimensions: Some(q_a),
             clamped_etas: subspace.clamped_names,
         });
@@ -3011,6 +3049,7 @@ fn evaluate_subject_detailed_inner(
     let mut converged = false;
     let mut iterations = 0;
     let mut last_gradient_norm = None;
+    let mut last_eval: Option<SubjectModeCarrier> = None;
 
     if policy.eta_optimizer == EtaOptimizerMode::TrustRegion {
         let gradient_hessian =
@@ -3047,8 +3086,13 @@ fn evaluate_subject_detailed_inner(
             iterations = iteration + 1;
             let (gradient, curvature) = match policy.eta_optimizer {
                 EtaOptimizerMode::DampedNewton => {
-                    match conditional_nll_gradient_hessian(model, subject, &eta) {
-                        Ok((_, grad, hess)) => (grad, hess),
+                    match conditional_nll_gradient_hessian_internal(model, subject, &eta) {
+                        Ok(eval) => {
+                            let grad = eval.gradient.clone();
+                            let hess = eval.hessian.clone();
+                            last_eval = Some(eval);
+                            (grad, hess)
+                        }
                         Err(err) => {
                             return Err(SubjectFailure {
                                 subject: subject.subject.clone(),
@@ -3146,8 +3190,9 @@ fn evaluate_subject_detailed_inner(
         }
     }
 
-    let (conditional, gradient, hessian) =
-        match conditional_nll_gradient_hessian(model, subject, &eta) {
+    let carrier = match last_eval {
+        Some(eval) if converged => eval,
+        _ => match conditional_nll_gradient_hessian_internal(model, subject, &eta) {
             Ok(res) => res,
             Err(err) => {
                 return Err(SubjectFailure {
@@ -3162,10 +3207,11 @@ fn evaluate_subject_detailed_inner(
                     }),
                 });
             }
-        };
+        },
+    };
 
-    let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
-    let lower = match cholesky(&hessian) {
+    let gradient_norm = carrier.gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
+    let lower = match cholesky(&carrier.hessian) {
         Ok(l) => l,
         Err(err) => {
             return Err(SubjectFailure {
@@ -3183,34 +3229,18 @@ fn evaluate_subject_detailed_inner(
     };
 
     let logdet = logdet_from_cholesky(&lower);
-    let laplace = conditional + 0.5 * logdet - 0.5 * q as f64 * (2.0 * PI).ln();
-    let predictions = match simulate_subject(model, subject, &eta) {
-        Ok(preds) => preds,
-        Err(err) => {
-            return Err(SubjectFailure {
-                subject: subject.subject.clone(),
-                stage: EvaluationStage::Predictions,
-                error_kind: SubjectErrorKind::PredictionFailed,
-                message: err.to_string(),
-                partial_state: Some(SubjectPartialState {
-                    iteration: iterations,
-                    eta,
-                    gradient_norm: Some(gradient_norm),
-                }),
-            });
-        }
-    };
+    let laplace = carrier.conditional_nll + 0.5 * logdet - 0.5 * q as f64 * (2.0 * PI).ln();
 
     Ok(SubjectEvaluation {
         subject: subject.subject.clone(),
         eta,
-        conditional_nll: conditional,
+        conditional_nll: carrier.conditional_nll,
         laplace_nll: laplace,
         hessian_log_determinant: logdet,
         iterations,
         converged,
         gradient_norm,
-        predictions,
+        predictions: carrier.predictions,
         identified_dimensions: if policy.unidentifiable_eta_policy
             != UnidentifiableEtaPolicy::Ignore
         {

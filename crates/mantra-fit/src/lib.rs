@@ -936,31 +936,31 @@ fn run_descent(
         mantra_engine::SubjectFailure,
     > = std::collections::BTreeMap::new();
 
+    let mut active_population =
+        if !policy.capture_subject_failures || policy.retry_captured_subjects {
+            population.clone()
+        } else {
+            population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
+        };
+
+    let mut current_eval =
+        evaluate_population_with_cache(&model, &active_population, policy, Some(&cache))?;
+    let mut current = current_eval.objective_value()?;
+
+    if !policy.retry_captured_subjects {
+        for failure in &current_eval.failures {
+            permanently_excluded.insert(failure.subject.clone(), failure.clone());
+        }
+    }
+
+    if current_eval.evaluated_subjects < omega_dimension {
+        return Err(MantraError::Numerical(format!(
+            "only {} subjects successfully evaluated, but Omega estimation requires at least {omega_dimension} subjects",
+            current_eval.evaluated_subjects
+        )));
+    }
+
     for iteration in 0..config.max_iterations {
-        let active_population =
-            if !policy.capture_subject_failures || policy.retry_captured_subjects {
-                population.clone()
-            } else {
-                population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
-            };
-
-        let current_eval =
-            evaluate_population_with_cache(&model, &active_population, policy, Some(&cache))?;
-        let current = current_eval.objective_value()?;
-
-        if !policy.retry_captured_subjects {
-            for failure in &current_eval.failures {
-                permanently_excluded.insert(failure.subject.clone(), failure.clone());
-            }
-        }
-
-        if current_eval.evaluated_subjects < omega_dimension {
-            return Err(MantraError::Numerical(format!(
-                "only {} subjects successfully evaluated, but Omega estimation requires at least {omega_dimension} subjects",
-                current_eval.evaluated_subjects
-            )));
-        }
-
         let coordinates = read_coordinates(&model)?;
         let gradient = full_gradient(
             &model,
@@ -1017,9 +1017,7 @@ fn run_descent(
             step: if accepted.is_some() { alpha } else { 0.0 },
         });
 
-        if let Some((candidate, _candidate_objective, candidate_eval)) = accepted {
-            model = candidate;
-            cache.record_from_population(&candidate_eval);
+        if let Some((candidate, candidate_objective, candidate_eval)) = accepted {
             let current_common_obj: f64 = current_eval.subjects.iter().map(|s| s.laplace_nll).sum();
             let current_set: std::collections::BTreeSet<_> =
                 current_eval.subjects.iter().map(|s| &s.subject).collect();
@@ -1030,6 +1028,26 @@ fn run_descent(
                 .map(|s| s.laplace_nll)
                 .sum();
             let diff = current_common_obj - cand_common_obj;
+
+            model = candidate;
+            current = candidate_objective;
+            cache.record_from_population(&candidate_eval);
+
+            if !policy.retry_captured_subjects {
+                for failure in &candidate_eval.failures {
+                    permanently_excluded.insert(failure.subject.clone(), failure.clone());
+                }
+            }
+
+            active_population =
+                if !policy.capture_subject_failures || policy.retry_captured_subjects {
+                    population.clone()
+                } else {
+                    population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
+                };
+
+            current_eval = candidate_eval;
+
             if diff <= config.objective_tolerance * (1.0 + current_common_obj.abs()) {
                 converged = true;
                 break;

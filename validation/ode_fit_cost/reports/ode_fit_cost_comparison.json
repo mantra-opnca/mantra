@@ -3,8 +3,8 @@
   "description": "Phase 0.3 twin fit-cost fixture: analytical vs. generic_ode one-compartment IV-bolus elimination model (volume fixed at 1.0, see module doc), correctness gate at truth coordinates plus fit-cost evidence from a shared perturbed initial guess.",
   "correctness_gate": {
     "objective_analytical": 91.2397554800485,
-    "objective_generic_ode": 91.23975550210353,
-    "objective_relative_difference": 2.417261339547932e-10,
+    "objective_generic_ode": 91.23975545045427,
+    "objective_relative_difference": 3.2435677503072677e-10,
     "gradient_max_absolute_difference": 6.938000485234852e-8,
     "gradient_dimension": 3,
     "passes_solver_tolerance": true,
@@ -15,7 +15,7 @@
       "representation": "analytical",
       "converged": false,
       "outer_iterations": 20,
-      "wall_time_ms": 17.334125,
+      "wall_time_ms": 14.47125,
       "final_objective": 73.33033461755244,
       "telemetry": null
     },
@@ -23,29 +23,29 @@
       "representation": "generic_ode",
       "converged": false,
       "outer_iterations": 20,
-      "wall_time_ms": 165.107292,
-      "final_objective": 73.3303352712618,
+      "wall_time_ms": 105.42262500000001,
+      "final_objective": 73.3303347756473,
       "telemetry": {
         "schema_version": "mantra.solver-telemetry/v1alpha1",
         "by_order": [
           {
             "order": "value",
-            "solves": 4258,
-            "segment_targets": 17032,
-            "steps": 289154,
+            "solves": 1770,
+            "segment_targets": 7080,
+            "steps": 120407,
             "error_test_failures": 0,
-            "newton_iterations": 298866,
+            "newton_iterations": 124480,
             "newton_failures": 0,
-            "linear_solver_setups": 59726,
+            "linear_solver_setups": 24838,
             "linear_solver_setups_from_convergence_fail": 0,
             "linear_solver_setups_from_error_test_fail": 0,
             "mean_augmented_state_width": 1.0,
-            "mean_steps_per_solve": 67.90840770314702,
+            "mean_steps_per_solve": 68.02655367231638,
             "mean_targets_per_solve": 4.0,
-            "mean_newton_iterations_per_step": 1.033587638421049,
+            "mean_newton_iterations_per_step": 1.033826936972103,
             "error_test_failure_rate": 0.0,
-            "construction_wall_time_ns": 14266242,
-            "mean_construction_wall_time_ns": 3350.4560826679194
+            "construction_wall_time_ns": 5809910,
+            "mean_construction_wall_time_ns": 3282.4350282485875
           },
           {
             "order": "first",
@@ -63,27 +63,27 @@
             "mean_targets_per_solve": 4.0,
             "mean_newton_iterations_per_step": 3.123103370954481,
             "error_test_failure_rate": 0.02511398460273563,
-            "construction_wall_time_ns": 2134709,
-            "mean_construction_wall_time_ns": 12706.60119047619
+            "construction_wall_time_ns": 1833422,
+            "mean_construction_wall_time_ns": 10913.22619047619
           },
           {
             "order": "second",
-            "solves": 1968,
-            "segment_targets": 7872,
-            "steps": 213583,
-            "error_test_failures": 243,
-            "newton_iterations": 231631,
+            "solves": 1151,
+            "segment_targets": 4604,
+            "steps": 124839,
+            "error_test_failures": 144,
+            "newton_iterations": 135241,
             "newton_failures": 0,
-            "linear_solver_setups": 39793,
+            "linear_solver_setups": 23270,
             "linear_solver_setups_from_convergence_fail": 0,
-            "linear_solver_setups_from_error_test_fail": 243,
-            "mean_augmented_state_width": 3.6504065040650406,
-            "mean_steps_per_solve": 108.52794715447155,
+            "linear_solver_setups_from_error_test_fail": 144,
+            "mean_augmented_state_width": 3.5560382276281493,
+            "mean_steps_per_solve": 108.46133796698523,
             "mean_targets_per_solve": 4.0,
-            "mean_newton_iterations_per_step": 1.0832686389868398,
-            "error_test_failure_rate": 0.0011364380384050582,
-            "construction_wall_time_ns": 15582328,
-            "mean_construction_wall_time_ns": 7917.849593495935
+            "mean_newton_iterations_per_step": 1.0820751622220621,
+            "error_test_failure_rate": 0.0011521566933102901,
+            "construction_wall_time_ns": 9373952,
+            "mean_construction_wall_time_ns": 8144.1807124239795
           },
           {
             "order": "higher",
@@ -101,16 +101,16 @@
             "mean_targets_per_solve": 4.0,
             "mean_newton_iterations_per_step": 1.1005817711700066,
             "error_test_failure_rate": 0.02068519715578539,
-            "construction_wall_time_ns": 7403464,
-            "mean_construction_wall_time_ns": 46271.65
+            "construction_wall_time_ns": 6394537,
+            "mean_construction_wall_time_ns": 39965.85625
           }
         ],
-        "subject_evaluations": 520,
+        "subject_evaluations": 368,
         "subject_evaluations_unconverged": 15,
-        "conditional_mode_iterations": 1120,
-        "mean_conditional_mode_iterations": 2.1538461538461537,
-        "total_segment_solves": 6554,
-        "total_bdf_steps": 538505
+        "conditional_mode_iterations": 968,
+        "mean_conditional_mode_iterations": 2.630434782608696,
+        "total_segment_solves": 3249,
+        "total_bdf_steps": 281014
       }
     }
   ]

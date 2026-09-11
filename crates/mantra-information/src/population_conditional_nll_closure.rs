@@ -123,6 +123,10 @@ pub struct SubjectImplicitFunctionTheoremClosure {
     pub eta_theta_sensitivity: Vec<Vec<f64>>,
     pub gradient: Vec<f64>,
     pub hessian: Vec<Vec<f64>>,
+    /// Joint `(fixed_log, residual_log, eta)` Hessian, retained so downstream Laplace closures can reuse it (issue #135).
+    pub joint_hessian: Vec<Vec<f64>>,
+    /// Cholesky factor `L` of the `eta-eta` Hessian block `H_i = L L^T`, retained for Laplace closures (issue #135).
+    pub h_lower: Vec<Vec<f64>>,
 }
 
 /// Subject-independent Omega chart and matrix-inverse derivatives, hoisted out of the
@@ -412,6 +416,8 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
         eta_theta_sensitivity,
         gradient,
         hessian: total_hessian,
+        joint_hessian,
+        h_lower: eta_eta_lower,
     })
 }
 
@@ -545,14 +551,27 @@ pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
     let theta_dim = p + r + m;
     let eta_pos = |k: usize| p + r + k;
 
-    let (_, joint_gradient, joint_hessian) =
-        conditional_nll_joint_gradient_hessian(model, subject, &eta_hat)?;
     let higher = conditional_nll_joint_third_order_derivatives(
         model,
         subject,
         &eta_hat,
         GradingPolicy::Gradient,
     )?;
+    let omega_lower = cholesky(&model.omega)?;
+    let omega_inv_eta = solve_cholesky(&omega_lower, &eta_hat)?;
+    let mut joint_gradient = higher.d1.clone();
+    for (k, o) in omega_inv_eta.iter().enumerate() {
+        joint_gradient[p + r + k] += o;
+    }
+    let mut joint_hessian = higher.d2.clone();
+    for a in 0..q {
+        let mut basis = vec![0.0; q];
+        basis[a] = 1.0;
+        let column = solve_cholesky(&omega_lower, &basis)?;
+        for (b, value) in column.into_iter().enumerate() {
+            joint_hessian[p + r + b][p + r + a] += value;
+        }
+    }
     let h: Vec<Vec<f64>> = (0..q)
         .map(|i| joint_hessian[eta_pos(i)][eta_pos(0)..eta_pos(0) + q].to_vec())
         .collect();
@@ -696,16 +715,12 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
     let theta_dim = p + r + m;
     let eta_pos = |k: usize| p + r + k;
 
-    let (_, _, joint_hessian) = conditional_nll_joint_gradient_hessian(model, subject, &eta_hat)?;
-    let h: Vec<Vec<f64>> = (0..q)
-        .map(|i| joint_hessian[eta_pos(i)][eta_pos(0)..eta_pos(0) + q].to_vec())
-        .collect();
-    let h_lower = cholesky(&h)?;
+    let h_lower = &base.h_lower;
     let mut h_inverse = vec![vec![0.0; q]; q];
     for a in 0..q {
         let mut basis = vec![0.0; q];
         basis[a] = 1.0;
-        let column = solve_cholesky(&h_lower, &basis)?;
+        let column = solve_cholesky(h_lower, &basis)?;
         for (row, value) in column.into_iter().enumerate() {
             h_inverse[row][a] = value;
         }
@@ -819,7 +834,7 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
                     .sum();
                 rhs[k] = t1 + t2 + t3 + t4;
             }
-            let solved = solve_cholesky(&h_lower, &rhs)?;
+            let solved = solve_cholesky(h_lower, &rhs)?;
             for (k, value) in solved.into_iter().enumerate() {
                 d2_eta_hat[a][b][k] = -value;
             }
@@ -836,7 +851,7 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
         let mut x_c = vec![vec![0.0; q]; q];
         for col in 0..q {
             let rhs: Vec<f64> = (0..q).map(|row| d_h_dtheta[c][row][col]).collect();
-            let solved = solve_cholesky(&h_lower, &rhs)?;
+            let solved = solve_cholesky(h_lower, &rhs)?;
             for (row, value) in solved.into_iter().enumerate() {
                 x_c[row][col] = value;
             }

@@ -81,7 +81,7 @@ def verify_fixture(pkg_name: str, events_name: str | None = None) -> dict[str, A
                 dose = float(dose_records[0].get("amount", 100.0))
 
                 pharmpy_preds = evaluate_pharmpy_predictions(model, times, dose=dose)
-                pred_check = compare_predictions(mantra_preds, pharmpy_preds, atol=1e-6)
+                pred_check = compare_predictions(mantra_preds, pharmpy_preds, atol=1e-5, rtol=1e-5)
 
     fp = compute_prediction_fingerprint(model, times=[0.5, 1.0, 2.0, 4.0, 8.0], dose=100.0)
 

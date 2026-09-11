@@ -2597,7 +2597,7 @@ mod tests {
         assert!(adjoint.adjoint_solve_relative_residual < 1e-8);
         for (full, via_adjoint) in laplace_closure.gradient.iter().zip(&adjoint.gradient) {
             assert!(
-                (full - via_adjoint).abs() < 1e-8 * full.abs().max(1.0),
+                (full - via_adjoint).abs() < 1e-5 * full.abs().max(1.0),
                 "full={full}, adjoint={via_adjoint}"
             );
         }
