@@ -59,7 +59,7 @@ use std::rc::Rc;
 
 use diffsol::{
     DenseMatrix, FaerSparseLU, FaerSparseMat, FaerVec, NalgebraLU, NalgebraMat, NalgebraVec,
-    OdeBuilder, OdeSolverMethod, SensitivitiesOdeSolverMethod,
+    OdeBuilder, OdeEquations, OdeSolverMethod, Op as _, SensitivitiesOdeSolverMethod, Vector as _,
 };
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
@@ -124,22 +124,6 @@ type HigherOrderV = FaerVec<f64>;
 /// wall-clock one) keeps `RuntimePolicy::deterministic` meaningful: the same inputs always accept
 /// or reject the same way, independent of machine load.
 const GENERIC_ODE_STEP_BUDGET: usize = 5_000;
-
-/// Issue #137 research-spike guard for `GenericOdeSolverMethod::Rodas4`, which has no diffsol
-/// tableau at all and needs its own from-scratch implementation (phase 4). `Bdf`/`Esdirk34`/
-/// `Tsit45` are all wired up (phase 2); selecting `Rodas4` today fails cleanly here rather than
-/// panicking deeper inside a diffsol builder call.
-fn reject_rodas4_until_phase4(method: GenericOdeSolverMethod) -> Result<()> {
-    if method == GenericOdeSolverMethod::Rodas4 {
-        Err(MantraError::Unsupported(
-            "generic_ode solver method Rodas4 is not yet implemented for this derivative order \
-             (issue #137 research spike phase 4); use bdf, tsit45, or esdirk34"
-                .into(),
-        ))
-    } else {
-        Ok(())
-    }
-}
 
 /// Classifies a diffsol failure by the underlying typed error diffsol itself raised, rather than
 /// substring-matching a stringified message (issue #137 phase 3: "record singular stage-matrix
@@ -477,7 +461,6 @@ fn solve_ode_segment(
     coordinate_of: &BTreeMap<SemanticId, usize>,
     method: GenericOdeSolverMethod,
 ) -> Result<OdeState> {
-    reject_rodas4_until_phase4(method)?;
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -780,7 +763,108 @@ fn solve_ode_segment(
             build_compartments(&y_mat, &sens_mats)
         }
         GenericOdeSolverMethod::Rodas4 => {
-            unreachable!("rejected above by reject_rodas4_until_phase4")
+            // No diffsol `OdeSolverMethod`/`_sens` support to hand this method (issue #137 phase
+            // 4's mandatory investigation, `rodas4.rs`'s module doc) — so unlike the `Bdf`/
+            // `Esdirk34`/`Tsit45` arms above, Rodas4 cannot reuse `problem` (built via
+            // `rhs_sens_implicit` for diffsol's own sensitivity augmentation). It builds its own
+            // plain augmented state instead, mantra-packed exactly like
+            // `solve_ode_segment_second_order`'s own state one order lower (`pack_first_order`) —
+            // `problem` above goes unused on this arm, a real but bounded inefficiency (one wasted
+            // `OdeBuilder` construction) accepted for this research spike rather than restructuring
+            // every method's problem construction to be conditional on `method`.
+            let chunk_len = first_order_chunk_len(dimension);
+            let augmented_len = augmented_first_order_len(n, dimension);
+            let y0_packed: Vec<f64> = state
+                .compartments
+                .iter()
+                .flat_map(pack_first_order)
+                .collect();
+
+            let aug_plan = plan.clone();
+            let aug_compartments = compartment_ids.clone();
+            let aug_fixed = fixed.clone();
+            let aug_random = random.clone();
+            let rhs_aug = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+                let state_map: BTreeMap<SemanticId, ForwardValue> = aug_compartments
+                    .iter()
+                    .enumerate()
+                    .map(|(i, id)| {
+                        let base = i * chunk_len;
+                        (
+                            id.clone(),
+                            ForwardValue {
+                                value: x[base],
+                                derivatives: (0..dimension).map(|k| x[base + 1 + k]).collect(),
+                            },
+                        )
+                    })
+                    .collect();
+                for i in 0..n {
+                    let base = i * chunk_len;
+                    let result = aug_plan
+                        .ode_derivative_forward(i, &aug_fixed, &aug_random, &state_map)
+                        .unwrap_or(ForwardValue {
+                            value: f64::NAN,
+                            derivatives: vec![f64::NAN; dimension],
+                        });
+                    y[base] = result.value + if i == dose_index { infusion_rate } else { 0.0 };
+                    for k in 0..dimension {
+                        y[base + 1 + k] = result.derivatives[k];
+                    }
+                }
+            };
+            // Never actually called: `rodas4_stages` always uses `build_fd_jacobian`'s forward-
+            // differenced Jacobian at this (augmented) derivative order, not `rhs_op.jacobian()`
+            // (see that function's doc comment) — this identity JVP only satisfies
+            // `rhs_implicit`'s type signature and gives diffsol's own sparsity auto-detection a
+            // well-defined (if unused) answer during `.build()`.
+            let jac_aug = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+                for i in 0..augmented_len {
+                    y[i] = v[i];
+                }
+            };
+            let y0_packed_for_init = y0_packed.clone();
+            let init_aug = move |_p: &V, _t: f64, y: &mut V| {
+                for (i, value) in y0_packed_for_init.iter().enumerate() {
+                    y[i] = *value;
+                }
+            };
+            let aug_problem = OdeBuilder::<M>::new()
+                .rtol(rtol)
+                .atol(vec![atol; augmented_len])
+                .rhs_implicit(rhs_aug, jac_aug)
+                .init(init_aug, augmented_len)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+                })?;
+            let rhs_op = aug_problem.eqn().rhs();
+            let ctx = *rhs_op.context();
+            let mut y0_v = V::zeros(augmented_len, ctx);
+            for (i, value) in y0_packed.iter().enumerate() {
+                y0_v.set_index(i, *value);
+            }
+            let results = crate::rodas4::drive_rodas4_run::<_, LS>(
+                &rhs_op,
+                augmented_len,
+                y0_v,
+                state.time,
+                &[target],
+                rtol,
+                atol,
+                chunk_len,
+                n,
+                telemetry::SolveOrder::First,
+            )?;
+            (0..n)
+                .map(|i| {
+                    let base = i * chunk_len;
+                    let chunk: Vec<f64> = (0..chunk_len)
+                        .map(|k| results[0].get_index(base + k))
+                        .collect();
+                    unpack_first_order(&chunk, dimension)
+                })
+                .collect()
         }
     };
 
@@ -812,7 +896,6 @@ fn solve_ode_run(
     coordinate_of: &BTreeMap<SemanticId, usize>,
     method: GenericOdeSolverMethod,
 ) -> Result<Vec<OdeState>> {
-    reject_rodas4_until_phase4(method)?;
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -1120,7 +1203,108 @@ fn solve_ode_run(
             build_states(&y_mat, &sens_mats)
         }
         GenericOdeSolverMethod::Rodas4 => {
-            unreachable!("rejected above by reject_rodas4_until_phase4")
+            // See `solve_ode_segment`'s Rodas4 arm for why this builds its own plain augmented
+            // problem instead of reusing `problem` (built above via `rhs_sens_implicit` for
+            // diffsol's own sensitivity augmentation, which Rodas4 has no `OdeSolverMethod` impl
+            // to hand that to).
+            let chunk_len = first_order_chunk_len(dimension);
+            let augmented_len = augmented_first_order_len(n, dimension);
+            let y0_packed: Vec<f64> = state
+                .compartments
+                .iter()
+                .flat_map(pack_first_order)
+                .collect();
+
+            let aug_plan = plan.clone();
+            let aug_compartments = compartment_ids.clone();
+            let aug_fixed = fixed.clone();
+            let aug_random = random.clone();
+            let rhs_aug = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+                let state_map: BTreeMap<SemanticId, ForwardValue> = aug_compartments
+                    .iter()
+                    .enumerate()
+                    .map(|(i, id)| {
+                        let base = i * chunk_len;
+                        (
+                            id.clone(),
+                            ForwardValue {
+                                value: x[base],
+                                derivatives: (0..dimension).map(|k| x[base + 1 + k]).collect(),
+                            },
+                        )
+                    })
+                    .collect();
+                for i in 0..n {
+                    let base = i * chunk_len;
+                    let result = aug_plan
+                        .ode_derivative_forward(i, &aug_fixed, &aug_random, &state_map)
+                        .unwrap_or(ForwardValue {
+                            value: f64::NAN,
+                            derivatives: vec![f64::NAN; dimension],
+                        });
+                    y[base] = result.value + if i == dose_index { infusion_rate } else { 0.0 };
+                    for k in 0..dimension {
+                        y[base + 1 + k] = result.derivatives[k];
+                    }
+                }
+            };
+            let jac_aug = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+                for i in 0..augmented_len {
+                    y[i] = v[i];
+                }
+            };
+            let y0_packed_for_init = y0_packed.clone();
+            let init_aug = move |_p: &V, _t: f64, y: &mut V| {
+                for (i, value) in y0_packed_for_init.iter().enumerate() {
+                    y[i] = *value;
+                }
+            };
+            let aug_problem = OdeBuilder::<M>::new()
+                .rtol(rtol)
+                .atol(vec![atol; augmented_len])
+                .rhs_implicit(rhs_aug, jac_aug)
+                .init(init_aug, augmented_len)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+                })?;
+            let rhs_op = aug_problem.eqn().rhs();
+            let ctx = *rhs_op.context();
+            let mut y0_v = V::zeros(augmented_len, ctx);
+            for (i, value) in y0_packed.iter().enumerate() {
+                y0_v.set_index(i, *value);
+            }
+            let abs_targets: Vec<f64> = dts.iter().map(|&dt| base_time + dt).collect();
+            let raw = crate::rodas4::drive_rodas4_run::<_, LS>(
+                &rhs_op,
+                augmented_len,
+                y0_v,
+                base_time,
+                &abs_targets,
+                rtol,
+                atol,
+                chunk_len,
+                n,
+                telemetry::SolveOrder::First,
+            )?;
+            raw.iter()
+                .zip(&dts)
+                .map(|(y, &dt)| {
+                    let compartments = (0..n)
+                        .map(|i| {
+                            let base = i * chunk_len;
+                            let chunk: Vec<f64> =
+                                (0..chunk_len).map(|k| y.get_index(base + k)).collect();
+                            unpack_first_order(&chunk, dimension)
+                        })
+                        .collect();
+                    OdeState {
+                        compartments,
+                        infusion_rate,
+                        time: base_time + dt,
+                    }
+                })
+                .collect()
         }
     };
     results.extend(extra);
@@ -1159,7 +1343,6 @@ fn solve_ode_segment_value_only(
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
 ) -> Result<OdeState> {
-    reject_rodas4_until_phase4(method)?;
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -1266,8 +1449,9 @@ fn solve_ode_segment_value_only(
         }
     };
 
+    let y0_for_init = y0.clone();
     let init = move |_p: &V, _t: f64, y: &mut V| {
-        for (i, value) in y0.iter().enumerate() {
+        for (i, value) in y0_for_init.iter().enumerate() {
             y[i] = *value;
         }
     };
@@ -1342,7 +1526,25 @@ fn solve_ode_segment_value_only(
             extract(solver.state().y)
         }
         GenericOdeSolverMethod::Rodas4 => {
-            unreachable!("rejected above by reject_rodas4_until_phase4")
+            let rhs_op = problem.eqn().rhs();
+            let ctx = *rhs_op.context();
+            let mut y0_v = V::zeros(n, ctx);
+            for (i, value) in y0.iter().enumerate() {
+                y0_v.set_index(i, *value);
+            }
+            let results = crate::rodas4::drive_rodas4_run::<_, LS>(
+                &rhs_op,
+                n,
+                y0_v,
+                state.time,
+                &[target],
+                rtol,
+                atol,
+                1,
+                n,
+                telemetry::SolveOrder::Value,
+            )?;
+            extract(&results[0])
         }
     };
 
@@ -1380,7 +1582,6 @@ fn solve_ode_run_value_only(
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
 ) -> Result<Vec<OdeState>> {
-    reject_rodas4_until_phase4(method)?;
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -1494,8 +1695,9 @@ fn solve_ode_run_value_only(
         }
     };
 
+    let y0_for_init = y0.clone();
     let init = move |_p: &V, _t: f64, y: &mut V| {
-        for (i, value) in y0.iter().enumerate() {
+        for (i, value) in y0_for_init.iter().enumerate() {
             y[i] = *value;
         }
     };
@@ -1601,7 +1803,29 @@ fn solve_ode_run_value_only(
             );
         }
         GenericOdeSolverMethod::Rodas4 => {
-            unreachable!("rejected above by reject_rodas4_until_phase4")
+            let rhs_op = problem.eqn().rhs();
+            let ctx = *rhs_op.context();
+            let mut y0_v = V::zeros(n, ctx);
+            for (i, value) in y0.iter().enumerate() {
+                y0_v.set_index(i, *value);
+            }
+            let raw = crate::rodas4::drive_rodas4_run::<_, LS>(
+                &rhs_op,
+                n,
+                y0_v,
+                base_time,
+                remaining_targets,
+                rtol,
+                atol,
+                1,
+                n,
+                telemetry::SolveOrder::Value,
+            )?;
+            results.extend(
+                raw.iter()
+                    .zip(remaining_targets)
+                    .map(|(y, &time)| extract(y, time)),
+            );
         }
     }
 
@@ -1877,6 +2101,39 @@ fn push_forward_value_prediction(
     Ok(())
 }
 
+/// Packs a `ForwardValue` into a flat `[value, derivatives(dimension)]` chunk — the augmented
+/// diffsol state representation `solve_ode_segment`/`solve_ode_run`'s `Rodas4` arm integrates with
+/// diffsol's *plain* (non-`_sens`) solver, since Rodas4 has no `OdeSolverMethod` impl to hand
+/// diffsol's own `bdf_sens`/`esdirk34_sens`/`tsit45_sens`-style sensitivity augmentation to (issue
+/// #137 phase 4's mandatory investigation found no such trait support — see `rodas4.rs`'s module
+/// doc). Same per-compartment packing convention as `pack_second_order`, one order lower. Round-
+/// trips exactly with `unpack_first_order`.
+fn pack_first_order(dual: &ForwardValue) -> Vec<f64> {
+    let mut packed = Vec::with_capacity(first_order_chunk_len(dual.derivatives.len()));
+    packed.push(dual.value);
+    packed.extend_from_slice(&dual.derivatives);
+    packed
+}
+
+/// Inverse of `pack_first_order`: `chunk` must be exactly one compartment's
+/// `first_order_chunk_len(dimension)`-long slice.
+fn unpack_first_order(chunk: &[f64], dimension: usize) -> ForwardValue {
+    ForwardValue {
+        value: chunk[0],
+        derivatives: chunk[1..1 + dimension].to_vec(),
+    }
+}
+
+/// Number of scalars one compartment's `ForwardValue` occupies in the packed augmented state:
+/// `1` (value) + `dimension` (first-order derivatives).
+fn first_order_chunk_len(dimension: usize) -> usize {
+    1 + dimension
+}
+
+fn augmented_first_order_len(n_compartments: usize, dimension: usize) -> usize {
+    n_compartments * first_order_chunk_len(dimension)
+}
+
 /// Packs a `SecondOrderDual` into a flat `[value, gradient(dimension), hessian(dimension^2,
 /// dense row-major)]` chunk — the augmented diffsol state representation
 /// `solve_ode_segment_second_order` integrates with diffsol's *plain* (non-`_sens`) solver, since
@@ -1966,7 +2223,6 @@ fn solve_ode_segment_second_order(
     random: &BTreeMap<SemanticId, SecondOrderDual>,
     method: GenericOdeSolverMethod,
 ) -> Result<OdeStateSecondOrder> {
-    reject_rodas4_until_phase4(method)?;
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -2094,8 +2350,9 @@ fn solve_ode_segment_second_order(
         }
     };
 
+    let y0_packed_for_init = y0_packed.clone();
     let init = move |_p: &V, _t: f64, y: &mut V| {
-        for (i, value) in y0_packed.iter().enumerate() {
+        for (i, value) in y0_packed_for_init.iter().enumerate() {
             y[i] = *value;
         }
     };
@@ -2171,7 +2428,25 @@ fn solve_ode_segment_second_order(
             extract(solver.state().y)
         }
         GenericOdeSolverMethod::Rodas4 => {
-            unreachable!("rejected above by reject_rodas4_until_phase4")
+            let rhs_op = problem.eqn().rhs();
+            let ctx = *rhs_op.context();
+            let mut y0_v = V::zeros(augmented_len, ctx);
+            for (i, value) in y0_packed.iter().enumerate() {
+                y0_v.set_index(i, *value);
+            }
+            let results = crate::rodas4::drive_rodas4_run::<_, LS>(
+                &rhs_op,
+                augmented_len,
+                y0_v,
+                state.time,
+                &[target],
+                rtol,
+                atol,
+                chunk_len,
+                n,
+                telemetry::SolveOrder::Second,
+            )?;
+            extract(&results[0])
         }
     };
 
@@ -2201,7 +2476,6 @@ fn solve_ode_run_second_order(
     random: &BTreeMap<SemanticId, SecondOrderDual>,
     method: GenericOdeSolverMethod,
 ) -> Result<Vec<OdeStateSecondOrder>> {
-    reject_rodas4_until_phase4(method)?;
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -2332,8 +2606,9 @@ fn solve_ode_run_second_order(
         }
     };
 
+    let y0_packed_for_init = y0_packed.clone();
     let init = move |_p: &V, _t: f64, y: &mut V| {
-        for (i, value) in y0_packed.iter().enumerate() {
+        for (i, value) in y0_packed_for_init.iter().enumerate() {
             y[i] = *value;
         }
     };
@@ -2437,7 +2712,29 @@ fn solve_ode_run_second_order(
             );
         }
         GenericOdeSolverMethod::Rodas4 => {
-            unreachable!("rejected above by reject_rodas4_until_phase4")
+            let rhs_op = problem.eqn().rhs();
+            let ctx = *rhs_op.context();
+            let mut y0_v = V::zeros(augmented_len, ctx);
+            for (i, value) in y0_packed.iter().enumerate() {
+                y0_v.set_index(i, *value);
+            }
+            let raw = crate::rodas4::drive_rodas4_run::<_, LS>(
+                &rhs_op,
+                augmented_len,
+                y0_v,
+                base_time,
+                remaining_targets,
+                rtol,
+                atol,
+                chunk_len,
+                n,
+                telemetry::SolveOrder::Second,
+            )?;
+            results.extend(
+                raw.iter()
+                    .zip(remaining_targets)
+                    .map(|(y, &time)| extract(y, time)),
+            );
         }
     }
 
@@ -2862,7 +3159,6 @@ fn solve_ode_segment_higher_order(
     random: &BTreeMap<SemanticId, HigherOrderDual>,
     method: GenericOdeSolverMethod,
 ) -> Result<OdeStateHigherOrder> {
-    reject_rodas4_until_phase4(method)?;
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -3008,8 +3304,9 @@ fn solve_ode_segment_higher_order(
         }
     };
 
+    let y0_packed_for_init = y0_packed.clone();
     let init = move |_p: &HigherOrderV, _t: f64, y: &mut HigherOrderV| {
-        for (i, value) in y0_packed.iter().enumerate() {
+        for (i, value) in y0_packed_for_init.iter().enumerate() {
             y[i] = *value;
         }
     };
@@ -3083,7 +3380,25 @@ fn solve_ode_segment_higher_order(
             extract(solver.state().y)
         }
         GenericOdeSolverMethod::Rodas4 => {
-            unreachable!("rejected above by reject_rodas4_until_phase4")
+            let rhs_op = problem.eqn().rhs();
+            let ctx = *rhs_op.context();
+            let mut y0_v = HigherOrderV::zeros(augmented_len, ctx);
+            for (i, value) in y0_packed.iter().enumerate() {
+                y0_v.set_index(i, *value);
+            }
+            let results = crate::rodas4::drive_rodas4_run::<_, HigherOrderLS>(
+                &rhs_op,
+                augmented_len,
+                y0_v,
+                state.time,
+                &[target],
+                rtol,
+                atol,
+                chunk_len,
+                n,
+                telemetry::SolveOrder::Higher,
+            )?;
+            extract(&results[0])
         }
     };
 
@@ -3120,7 +3435,6 @@ fn solve_ode_run_higher_order(
     random: &BTreeMap<SemanticId, HigherOrderDual>,
     method: GenericOdeSolverMethod,
 ) -> Result<Vec<OdeStateHigherOrder>> {
-    reject_rodas4_until_phase4(method)?;
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -3265,8 +3579,9 @@ fn solve_ode_run_higher_order(
         }
     };
 
+    let y0_packed_for_init = y0_packed.clone();
     let init = move |_p: &HigherOrderV, _t: f64, y: &mut HigherOrderV| {
-        for (i, value) in y0_packed.iter().enumerate() {
+        for (i, value) in y0_packed_for_init.iter().enumerate() {
             y[i] = *value;
         }
     };
@@ -3370,7 +3685,29 @@ fn solve_ode_run_higher_order(
             );
         }
         GenericOdeSolverMethod::Rodas4 => {
-            unreachable!("rejected above by reject_rodas4_until_phase4")
+            let rhs_op = problem.eqn().rhs();
+            let ctx = *rhs_op.context();
+            let mut y0_v = HigherOrderV::zeros(augmented_len, ctx);
+            for (i, value) in y0_packed.iter().enumerate() {
+                y0_v.set_index(i, *value);
+            }
+            let raw = crate::rodas4::drive_rodas4_run::<_, HigherOrderLS>(
+                &rhs_op,
+                augmented_len,
+                y0_v,
+                base_time,
+                remaining_targets,
+                rtol,
+                atol,
+                chunk_len,
+                n,
+                telemetry::SolveOrder::Higher,
+            )?;
+            results.extend(
+                raw.iter()
+                    .zip(remaining_targets)
+                    .map(|(y, &time)| extract(y, time)),
+            );
         }
     }
 

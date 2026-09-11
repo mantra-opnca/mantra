@@ -4,6 +4,7 @@ pub mod matrix_exponential;
 mod michaelis_menten;
 pub mod ode;
 pub mod rng;
+mod rodas4;
 pub mod simulate;
 pub mod telemetry;
 mod transit_absorption;
