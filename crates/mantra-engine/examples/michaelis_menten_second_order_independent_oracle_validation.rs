@@ -30,7 +30,7 @@ use std::fs;
 
 use mantra_data::{compile_events, load_event_document};
 use mantra_engine::simulate_subject_with_joint_second_order_sensitivities;
-use mantra_model::load_model_package;
+use mantra_model::{load_model_package, GenericOdeSolverPolicy};
 use mantra_reference::nonlinear_ode::michaelis_menten_state_and_second_order_sensitivity;
 
 /// The `{log Vmax, log Km, eta}` 3x3 gradient/Hessian block from the oracle's raw
@@ -121,8 +121,13 @@ fn main() {
     let eta = vec![0.15]; // Nontrivial, so eta-direction Hessian entries are exercised.
     let second_dose_time = 8.0; // fixtures/one_compartment_michaelis_menten_multi_dose.events.json's second bolus_dose.
 
-    let production = simulate_subject_with_joint_second_order_sensitivities(&plan, subject, &eta)
-        .expect("production prediction + Hessian");
+    let production = simulate_subject_with_joint_second_order_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .expect("production prediction + Hessian");
 
     let vmax_i = vmax * eta[0].exp();
 

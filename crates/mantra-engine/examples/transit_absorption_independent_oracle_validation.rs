@@ -11,7 +11,7 @@ use std::fs;
 
 use mantra_data::{compile_events, load_event_document, EventKind};
 use mantra_engine::simulate_subject_with_sensitivities;
-use mantra_model::load_model_package;
+use mantra_model::{load_model_package, GenericOdeSolverPolicy};
 use mantra_reference::transit_absorption::{
     transit_absorption_matrix_exponential, transit_absorption_multi_dose_quadrature,
 };
@@ -37,8 +37,13 @@ fn validate_fixed_n() -> FixtureReport {
     let subject = &population.subjects[0];
 
     let eta = vec![0.0, 0.0, 0.0];
-    let production = simulate_subject_with_sensitivities(&plan, subject, &eta)
-        .expect("production prediction + sensitivities");
+    let production = simulate_subject_with_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .expect("production prediction + sensitivities");
 
     let lowered = mantra_data::lower_doses_for_execution(subject).expect("lower unified doses");
     let dose_events: Vec<(f64, f64)> = lowered
@@ -141,8 +146,13 @@ fn validate_savic() -> FixtureReport {
     let subject = &population.subjects[0];
 
     let eta = vec![0.0, 0.0, 0.0, 0.0];
-    let production = simulate_subject_with_sensitivities(&plan, subject, &eta)
-        .expect("production prediction + sensitivities");
+    let production = simulate_subject_with_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .expect("production prediction + sensitivities");
 
     let lowered = mantra_data::lower_doses_for_execution(subject).expect("lower unified doses");
     let dose_events: Vec<(f64, f64)> = lowered

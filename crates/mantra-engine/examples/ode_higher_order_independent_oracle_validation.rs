@@ -39,6 +39,7 @@ use std::fs;
 use mantra_data::{compile_events, load_event_document};
 use mantra_engine::simulate_subject_with_joint_higher_order_sensitivities;
 use mantra_model::load_model_package;
+use mantra_model::GenericOdeSolverPolicy;
 use mantra_model::GradingPolicy;
 use mantra_reference::ode::{linear_ode_state_and_higher_order_sensitivity, Mat};
 
@@ -136,6 +137,7 @@ fn main() {
         subject,
         &eta,
         GradingPolicy::Dense,
+        GenericOdeSolverPolicy::default(),
     )
     .expect("production joint higher-order sensitivities");
 

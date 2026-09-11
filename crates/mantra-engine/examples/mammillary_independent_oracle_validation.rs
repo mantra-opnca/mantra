@@ -50,7 +50,7 @@ use std::fs;
 
 use mantra_data::{compile_events, load_event_document, EventKind};
 use mantra_engine::{simulate_subject, simulate_subject_with_sensitivities};
-use mantra_model::load_model_package;
+use mantra_model::{load_model_package, GenericOdeSolverPolicy};
 use mantra_reference::ode::{expm, linear_ode_state_and_sensitivity, Mat};
 
 /// `A(central_cl, central_v, peripherals)`: central compartment (index 0) plus
@@ -294,8 +294,13 @@ fn validate_two_compartment() -> FixtureReport {
     let da = derivative_matrices(central_cl, central_v, &peripherals);
     let eta = vec![0.0];
 
-    let production = simulate_subject_with_sensitivities(&plan, subject, &eta)
-        .expect("production prediction + sensitivities");
+    let production = simulate_subject_with_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .expect("production prediction + sensitivities");
 
     let lowered = mantra_data::lower_doses_for_execution(subject).expect("lower unified doses");
     let dose_events: Vec<(f64, f64)> = lowered
@@ -384,8 +389,13 @@ fn validate_three_compartment() -> FixtureReport {
     let da = derivative_matrices(central_cl, central_v, &peripherals);
     let eta = vec![0.0];
 
-    let production = simulate_subject_with_sensitivities(&plan, subject, &eta)
-        .expect("production prediction + sensitivities");
+    let production = simulate_subject_with_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .expect("production prediction + sensitivities");
 
     // Oracle state trajectory: step through infusion on/off segments explicitly (no bolus/gut
     // dosing in this fixture).
@@ -528,8 +538,13 @@ fn validate_four_compartment_extravascular() -> FixtureReport {
     let n = augmented.len();
     let eta = vec![0.0];
 
-    let production = simulate_subject_with_sensitivities(&plan, subject, &eta)
-        .expect("production prediction + sensitivities");
+    let production = simulate_subject_with_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .expect("production prediction + sensitivities");
 
     let lowered = mantra_data::lower_doses_for_execution(subject).expect("lower unified doses");
     let dose_events: Vec<(f64, f64)> = lowered
@@ -741,8 +756,13 @@ fn validate_dual_absorption() -> FixtureReport {
         .collect();
     let eta = vec![0.0];
 
-    let production = simulate_subject_with_sensitivities(&plan, subject, &eta)
-        .expect("production prediction + sensitivities");
+    let production = simulate_subject_with_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .expect("production prediction + sensitivities");
     let oracle_states = oracle_depot_state_trajectory(
         &augmented,
         central_v,
@@ -849,8 +869,8 @@ fn validate_multi_depot_absorption() -> FixtureReport {
     let augmented = augment_with_depots(&a, &[ka1, ka2]);
     let eta = vec![0.0];
 
-    let production =
-        simulate_subject(&plan, subject, &eta).expect("production prediction + sensitivities");
+    let production = simulate_subject(&plan, subject, &eta, GenericOdeSolverPolicy::default())
+        .expect("production prediction + sensitivities");
     let oracle_states = oracle_depot_state_trajectory(
         &augmented,
         central_v,

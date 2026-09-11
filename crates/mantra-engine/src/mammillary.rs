@@ -1230,7 +1230,7 @@ mod tests {
     use super::*;
     use mantra_data::{compile_events, load_event_document};
     use mantra_model::{
-        load_model_package, AbsorptionModel, DoseValueSource, ForwardValue,
+        load_model_package, AbsorptionModel, DoseValueSource, ForwardValue, GenericOdeSolverPolicy,
         ParallelAbsorptionPathway, StructuralComponent,
     };
     use mantra_types::SemanticId;
@@ -1307,7 +1307,13 @@ mod tests {
     #[test]
     fn k0ka_matches_independently_derived_sequential_formula() {
         let (model, subject) = k0ka_fixture(false);
-        let predictions = crate::simulate_subject(&model, &subject, &[0.0, 0.0, 0.0]).unwrap();
+        let predictions = crate::simulate_subject(
+            &model,
+            &subject,
+            &[0.0, 0.0, 0.0],
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
         for prediction in &predictions {
             let expected = one_compartment_k0ka_formula(prediction.time, false);
             assert!(
@@ -1340,7 +1346,7 @@ mod tests {
         eta: &[f64],
         time: f64,
     ) -> f64 {
-        crate::simulate_subject(model, subject, eta)
+        crate::simulate_subject(model, subject, eta, GenericOdeSolverPolicy::default())
             .unwrap()
             .into_iter()
             .find(|prediction| prediction.time == time)
@@ -1377,7 +1383,13 @@ mod tests {
         .unwrap();
         let population = compile_events(&events.document.records).unwrap();
         let subject = &population.subjects[0];
-        let predictions = crate::simulate_subject(&model, subject, &[0.0, 0.0, 0.0]).unwrap();
+        let predictions = crate::simulate_subject(
+            &model,
+            subject,
+            &[0.0, 0.0, 0.0],
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
         // Formula agreement at every observation.
         for p in &predictions {
             let expected = one_compartment_k0ka_dose_formula(p.time, 0.0, 100.0, false);
@@ -1423,12 +1435,17 @@ mod tests {
     fn fitted_duration_iiv_sensitivity_matches_nontrivial_finite_difference() {
         let (model, subject) = k0ka_fixture(false);
 
-        let exact = crate::simulate_subject_with_sensitivities(&model, &subject, &[0.0, 0.0, 0.0])
-            .unwrap()
-            .into_iter()
-            .find(|prediction| prediction.prediction.time == 4.0)
-            .unwrap()
-            .eta_derivatives[0];
+        let exact = crate::simulate_subject_with_sensitivities(
+            &model,
+            &subject,
+            &[0.0, 0.0, 0.0],
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap()
+        .into_iter()
+        .find(|prediction| prediction.prediction.time == 4.0)
+        .unwrap()
+        .eta_derivatives[0];
         let step = 1e-5;
         let plus = predictions_at(&model, &subject, &[step, 0.0, 0.0], 4.0);
         let minus = predictions_at(&model, &subject, &[-step, 0.0, 0.0], 4.0);

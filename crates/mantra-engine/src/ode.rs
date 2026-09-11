@@ -64,8 +64,9 @@ use diffsol::{
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
     canonical_tuples, retained_indices_order3, retained_indices_order4, CompiledComponent,
-    CompiledOdeComponent, DualNumber, ExecutableModelPlan, ForwardValue, Grading, GradingPolicy,
-    HigherOrderDual, PredictionSource, SecondOrderDual, Tensor2, Tensor3, Tensor4,
+    CompiledOdeComponent, DualNumber, ExecutableModelPlan, ForwardValue, GenericOdeSolverMethod,
+    GenericOdeSolverPolicy, Grading, GradingPolicy, HigherOrderDual, PredictionSource,
+    SecondOrderDual, Tensor2, Tensor3, Tensor4,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
@@ -123,6 +124,24 @@ type HigherOrderV = FaerVec<f64>;
 /// wall-clock one) keeps `RuntimePolicy::deterministic` meaningful: the same inputs always accept
 /// or reject the same way, independent of machine load.
 const GENERIC_ODE_STEP_BUDGET: usize = 5_000;
+
+/// Issue #137 research-spike guard: every `solve_ode_*` call site below takes an explicit
+/// `method: GenericOdeSolverMethod` (threaded from `RuntimePolicy::generic_ode_solver`, itself
+/// defaulted to `Bdf` everywhere), but only `Bdf` is wired up so far. `Tsit45`/`Esdirk34` land in
+/// issue #137 phase 2 (both are drop-in diffsol builder-method swaps); `Rodas4` has no diffsol
+/// tableau at all and needs its own implementation (phase 4). This keeps the plumbing itself
+/// inert — selecting a not-yet-implemented method fails cleanly here rather than silently solving
+/// with the wrong stepper or panicking deeper inside a diffsol builder call.
+fn require_bdf(method: GenericOdeSolverMethod) -> Result<()> {
+    if method == GenericOdeSolverMethod::Bdf {
+        Ok(())
+    } else {
+        Err(MantraError::Unsupported(format!(
+            "generic_ode solver method {method:?} is not yet implemented for this derivative \
+             order (issue #137 research spike); only Bdf is currently wired up"
+        )))
+    }
+}
 
 /// Hands one finished solve's diffsol-side counters to [`crate::telemetry`].
 ///
@@ -280,6 +299,7 @@ fn generic_ode_kernel(model: &ExecutableModelPlan) -> Result<&CompiledOdeCompone
 /// by the caller (`simulate_subject_ode_forward`) outside this function, exactly like the spike's
 /// proven per-segment pattern (`validation/solver-spike/README.md`): diffsol only ever integrates
 /// one smooth segment at a time, seeded from an already-known `(y0, dy0/dp)`.
+#[allow(clippy::too_many_arguments)]
 fn solve_ode_segment(
     ode: &CompiledOdeComponent,
     plan: &Rc<ExecutableModelPlan>,
@@ -288,7 +308,9 @@ fn solve_ode_segment(
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     coordinate_of: &BTreeMap<SemanticId, usize>,
+    method: GenericOdeSolverMethod,
 ) -> Result<OdeState> {
+    require_bdf(method)?;
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -568,6 +590,7 @@ fn solve_ode_segment(
 /// multi-element, non-decreasing `t_eval` slice and does that loop internally. Every closure and
 /// problem-building step below is identical to `solve_ode_segment`'s; only the solve call and the
 /// unpacking of its now-multi-column result differ.
+#[allow(clippy::too_many_arguments)]
 fn solve_ode_run(
     ode: &CompiledOdeComponent,
     plan: &Rc<ExecutableModelPlan>,
@@ -576,7 +599,9 @@ fn solve_ode_run(
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     coordinate_of: &BTreeMap<SemanticId, usize>,
+    method: GenericOdeSolverMethod,
 ) -> Result<Vec<OdeState>> {
+    require_bdf(method)?;
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -873,7 +898,9 @@ fn solve_ode_segment_value_only(
     target: f64,
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
+    method: GenericOdeSolverMethod,
 ) -> Result<OdeState> {
+    require_bdf(method)?;
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -1077,7 +1104,9 @@ fn solve_ode_run_value_only(
     targets: &[f64],
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
+    method: GenericOdeSolverMethod,
 ) -> Result<Vec<OdeState>> {
+    require_bdf(method)?;
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -1318,6 +1347,7 @@ pub(crate) fn simulate_subject_ode_forward(
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     value_only: bool,
+    solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<(Prediction, ForwardValue)>> {
     let ode = generic_ode_kernel(model)?;
     let dimension = fixed
@@ -1365,8 +1395,15 @@ pub(crate) fn simulate_subject_ode_forward(
             }
             if i > run_start {
                 let targets: Vec<f64> = events[run_start..i].iter().map(|r| r.time).collect();
-                let run_states =
-                    solve_ode_run_value_only(ode, &plan, &state, &targets, fixed, random)?;
+                let run_states = solve_ode_run_value_only(
+                    ode,
+                    &plan,
+                    &state,
+                    &targets,
+                    fixed,
+                    random,
+                    solver.value_only,
+                )?;
                 for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                     state = run_state;
                     push_forward_value_prediction(
@@ -1381,7 +1418,15 @@ pub(crate) fn simulate_subject_ode_forward(
             }
 
             let record = &events[i];
-            state = solve_ode_segment_value_only(ode, &plan, &state, record.time, fixed, random)?;
+            state = solve_ode_segment_value_only(
+                ode,
+                &plan,
+                &state,
+                record.time,
+                fixed,
+                random,
+                solver.value_only,
+            )?;
             apply_ode_boundary_effect(ode, dimension, &mut state, record)?;
             push_forward_value_prediction(
                 &mut predictions,
@@ -1408,8 +1453,16 @@ pub(crate) fn simulate_subject_ode_forward(
         }
         if i > run_start {
             let targets: Vec<f64> = events[run_start..i].iter().map(|r| r.time).collect();
-            let run_states =
-                solve_ode_run(ode, &plan, &state, &targets, fixed, random, &coordinate_of)?;
+            let run_states = solve_ode_run(
+                ode,
+                &plan,
+                &state,
+                &targets,
+                fixed,
+                random,
+                &coordinate_of,
+                solver.first_order,
+            )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
                 push_forward_value_prediction(
@@ -1432,6 +1485,7 @@ pub(crate) fn simulate_subject_ode_forward(
             fixed,
             random,
             &coordinate_of,
+            solver.first_order,
         )?;
         apply_ode_boundary_effect(ode, dimension, &mut state, record)?;
         i += 1;
@@ -1629,7 +1683,9 @@ fn solve_ode_segment_second_order(
     target: f64,
     fixed: &BTreeMap<SemanticId, SecondOrderDual>,
     random: &BTreeMap<SemanticId, SecondOrderDual>,
+    method: GenericOdeSolverMethod,
 ) -> Result<OdeStateSecondOrder> {
+    require_bdf(method)?;
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -1846,7 +1902,9 @@ fn solve_ode_run_second_order(
     targets: &[f64],
     fixed: &BTreeMap<SemanticId, SecondOrderDual>,
     random: &BTreeMap<SemanticId, SecondOrderDual>,
+    method: GenericOdeSolverMethod,
 ) -> Result<Vec<OdeStateSecondOrder>> {
+    require_bdf(method)?;
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -2203,6 +2261,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
     subject: &SubjectEvents,
     fixed: &BTreeMap<SemanticId, SecondOrderDual>,
     random: &BTreeMap<SemanticId, SecondOrderDual>,
+    solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<(Prediction, SecondOrderDual)>> {
     let ode = generic_ode_kernel(model)?;
     let dimension = fixed
@@ -2249,8 +2308,15 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
         }
         if i > run_start {
             let targets: Vec<f64> = events[run_start..i].iter().map(|r| r.time).collect();
-            let run_states =
-                solve_ode_run_second_order(ode, &plan, &state, &targets, fixed, random)?;
+            let run_states = solve_ode_run_second_order(
+                ode,
+                &plan,
+                &state,
+                &targets,
+                fixed,
+                random,
+                solver.second_order,
+            )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
                 push_second_order_prediction(
@@ -2265,7 +2331,15 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
         }
 
         let record = &events[i];
-        state = solve_ode_segment_second_order(ode, &plan, &state, record.time, fixed, random)?;
+        state = solve_ode_segment_second_order(
+            ode,
+            &plan,
+            &state,
+            record.time,
+            fixed,
+            random,
+            solver.second_order,
+        )?;
         match record.event {
             EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),
             EventKind::BolusDose { amount } => {
@@ -2482,7 +2556,9 @@ fn solve_ode_segment_higher_order(
     target: f64,
     fixed: &BTreeMap<SemanticId, HigherOrderDual>,
     random: &BTreeMap<SemanticId, HigherOrderDual>,
+    method: GenericOdeSolverMethod,
 ) -> Result<OdeStateHigherOrder> {
+    require_bdf(method)?;
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -2722,7 +2798,9 @@ fn solve_ode_run_higher_order(
     targets: &[f64],
     fixed: &BTreeMap<SemanticId, HigherOrderDual>,
     random: &BTreeMap<SemanticId, HigherOrderDual>,
+    method: GenericOdeSolverMethod,
 ) -> Result<Vec<OdeStateHigherOrder>> {
+    require_bdf(method)?;
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -3049,6 +3127,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     subject: &SubjectEvents,
     fixed: &BTreeMap<SemanticId, HigherOrderDual>,
     random: &BTreeMap<SemanticId, HigherOrderDual>,
+    solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<(Prediction, HigherOrderDual)>> {
     let ode = generic_ode_kernel(model)?;
     let dimension = fixed.values().next().map_or(0, |value| value.d1.len());
@@ -3097,8 +3176,15 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
             // diffsol integration instead of `i - run_start` independent cold restarts (see
             // `solve_ode_run_higher_order`'s doc comment, issue #112).
             let targets: Vec<f64> = events[run_start..i].iter().map(|r| r.time).collect();
-            let run_states =
-                solve_ode_run_higher_order(ode, &plan, &state, &targets, fixed, random)?;
+            let run_states = solve_ode_run_higher_order(
+                ode,
+                &plan,
+                &state,
+                &targets,
+                fixed,
+                random,
+                solver.higher_order,
+            )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
                 push_observation_prediction(
@@ -3112,7 +3198,15 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
         }
 
         let record = &events[i];
-        state = solve_ode_segment_higher_order(ode, &plan, &state, record.time, fixed, random)?;
+        state = solve_ode_segment_higher_order(
+            ode,
+            &plan,
+            &state,
+            record.time,
+            fixed,
+            random,
+            solver.higher_order,
+        )?;
         match record.event {
             EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),
             EventKind::BolusDose { amount } => {
@@ -3587,7 +3681,13 @@ mod tests {
         let subject = bolus_then_observations(dose, &times);
 
         let eta = vec![0.0];
-        let sensitivities = simulate_subject_with_sensitivities(&plan, &subject, &eta).unwrap();
+        let sensitivities = simulate_subject_with_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
         assert_eq!(sensitivities.len(), times.len());
 
         let k = cl / v;
@@ -3604,8 +3704,20 @@ mod tests {
         let h: f64 = 1e-4;
         let plan_plus = one_compartment_generic_ode_model(cl * h.exp(), v);
         let plan_minus = one_compartment_generic_ode_model(cl * (-h).exp(), v);
-        let predictions_plus = simulate_subject(&plan_plus, &subject, &eta).unwrap();
-        let predictions_minus = simulate_subject(&plan_minus, &subject, &eta).unwrap();
+        let predictions_plus = simulate_subject(
+            &plan_plus,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let predictions_minus = simulate_subject(
+            &plan_minus,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
         for ((sensitivity, plus), minus) in sensitivities
             .iter()
             .zip(predictions_plus.iter())
@@ -3637,9 +3749,15 @@ mod tests {
         let subject = bolus_then_observations(dose, &times);
         let eta = vec![0.0];
 
-        let value_only = simulate_subject(&plan, &subject, &eta).unwrap();
-        let with_sensitivities =
-            simulate_subject_with_sensitivities(&plan, &subject, &eta).unwrap();
+        let value_only =
+            simulate_subject(&plan, &subject, &eta, GenericOdeSolverPolicy::default()).unwrap();
+        let with_sensitivities = simulate_subject_with_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
         assert_eq!(value_only.len(), with_sensitivities.len());
 
         for (value_prediction, sensitivity) in value_only.iter().zip(with_sensitivities.iter()) {
@@ -3673,7 +3791,13 @@ mod tests {
         let subject = bolus_then_observations(dose, &times);
 
         let eta = vec![0.0];
-        let sensitivities = simulate_subject_with_sensitivities(&plan, &subject, &eta).unwrap();
+        let sensitivities = simulate_subject_with_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
         assert_eq!(sensitivities.len(), times.len());
 
         let k = cl / v;
@@ -3691,8 +3815,20 @@ mod tests {
         let h: f64 = 1e-4;
         let plan_plus = one_compartment_generic_ode_model_real_cl(cl + h, v);
         let plan_minus = one_compartment_generic_ode_model_real_cl(cl - h, v);
-        let predictions_plus = simulate_subject(&plan_plus, &subject, &eta).unwrap();
-        let predictions_minus = simulate_subject(&plan_minus, &subject, &eta).unwrap();
+        let predictions_plus = simulate_subject(
+            &plan_plus,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let predictions_minus = simulate_subject(
+            &plan_minus,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
         for ((sensitivity, plus), minus) in sensitivities
             .iter()
             .zip(predictions_plus.iter())
@@ -3745,7 +3881,8 @@ mod tests {
             },
         ];
         let subject = compile_events(&records).unwrap().subjects.remove(0);
-        let predictions = simulate_subject(&plan, &subject, &[0.0]).unwrap();
+        let predictions =
+            simulate_subject(&plan, &subject, &[0.0], GenericOdeSolverPolicy::default()).unwrap();
         assert_eq!(predictions.len(), 2);
 
         let during_infusion = (rate / k) * (1.0 - (-k * 1.0f64).exp());
@@ -3777,7 +3914,7 @@ mod tests {
             event: EventKind::ExtravascularDose { amount: 100.0 },
         }];
         let subject = compile_events(&records).unwrap().subjects.remove(0);
-        let result = simulate_subject(&plan, &subject, &[0.0]);
+        let result = simulate_subject(&plan, &subject, &[0.0], GenericOdeSolverPolicy::default());
         assert!(matches!(result, Err(MantraError::Validation(_))));
     }
 
@@ -3833,12 +3970,18 @@ mod tests {
         let subject = bolus_then_observations(100.0, &[0.5, 1.0, 2.0, 4.0]);
         let eta = vec![0.15];
 
-        let ode_sensitivities =
-            simulate_subject_with_second_order_sensitivities(&ode_plan, &subject, &eta).unwrap();
+        let ode_sensitivities = simulate_subject_with_second_order_sensitivities(
+            &ode_plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
         let analytical_sensitivities = crate::simulate_subject_with_second_order_sensitivities(
             &analytical_plan,
             &subject,
             &eta,
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
         assert_eq!(ode_sensitivities.len(), analytical_sensitivities.len());
@@ -3934,14 +4077,19 @@ mod tests {
         );
         let eta_index = ode_plan.fixed_parameter_ids.len();
 
-        let ode_sensitivities =
-            simulate_subject_with_joint_second_order_sensitivities(&ode_plan, &subject, &eta)
-                .unwrap();
+        let ode_sensitivities = simulate_subject_with_joint_second_order_sensitivities(
+            &ode_plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
         let analytical_sensitivities =
             crate::simulate_subject_with_joint_second_order_sensitivities(
                 &analytical_plan,
                 &subject,
                 &eta,
+                GenericOdeSolverPolicy::default(),
             )
             .unwrap();
         assert_eq!(ode_sensitivities.len(), analytical_sensitivities.len());
@@ -4006,6 +4154,7 @@ mod tests {
             &subject,
             &eta,
             GradingPolicy::Dense,
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
         let analytical_sensitivities =
@@ -4014,6 +4163,7 @@ mod tests {
                 &subject,
                 &eta,
                 GradingPolicy::Dense,
+                GenericOdeSolverPolicy::default(),
             )
             .unwrap();
         assert_eq!(ode_sensitivities.len(), analytical_sensitivities.len());
@@ -4092,8 +4242,13 @@ mod tests {
         let subject = bolus_then_observations(dose, &times);
         let eta = vec![0.3];
 
-        let sensitivities =
-            simulate_subject_with_second_order_sensitivities(&plan, &subject, &eta).unwrap();
+        let sensitivities = simulate_subject_with_second_order_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
         assert_eq!(sensitivities.len(), times.len());
 
         // Closed form: pred(eta) = Dose * exp(-k(eta)), k(eta) = (CL/V) * exp(eta) * t, so
@@ -4126,8 +4281,20 @@ mod tests {
         // `generic_ode_bolus_matches_closed_form_and_finite_difference_sensitivities`'s own
         // value-vs-gradient finite-difference pattern one order up.
         let h = 1e-4;
-        let plus = simulate_subject_with_sensitivities(&plan, &subject, &[eta[0] + h]).unwrap();
-        let minus = simulate_subject_with_sensitivities(&plan, &subject, &[eta[0] - h]).unwrap();
+        let plus = simulate_subject_with_sensitivities(
+            &plan,
+            &subject,
+            &[eta[0] + h],
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let minus = simulate_subject_with_sensitivities(
+            &plan,
+            &subject,
+            &[eta[0] - h],
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
         for ((sensitivity, plus), minus) in sensitivities.iter().zip(plus.iter()).zip(minus.iter())
         {
             let fd = (plus.eta_derivatives[0] - minus.eta_derivatives[0]) / (2.0 * h);
@@ -4156,7 +4323,12 @@ mod tests {
         let subject = bolus_then_observations(dose, &times);
         let eta = vec![0.0];
 
-        let result = simulate_subject_with_sensitivities(&plan, &subject, &eta);
+        let result = simulate_subject_with_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        );
         crate::telemetry::disable();
         let snapshot = crate::telemetry::snapshot();
         result.unwrap();
@@ -4194,7 +4366,12 @@ mod tests {
         let subject = bolus_then_realistic_observations(cl, v, dose, &times);
         let eta = vec![0.0];
 
-        let result = simulate_subject_with_second_order_sensitivities(&plan, &subject, &eta);
+        let result = simulate_subject_with_second_order_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        );
         crate::telemetry::disable();
         let snapshot = crate::telemetry::snapshot();
         result.unwrap();
@@ -4234,7 +4411,7 @@ mod tests {
         let subject = bolus_then_observations(dose, &times);
         let eta = vec![0.0];
 
-        let result = simulate_subject(&plan, &subject, &eta);
+        let result = simulate_subject(&plan, &subject, &eta, GenericOdeSolverPolicy::default());
         crate::telemetry::disable();
         let snapshot = crate::telemetry::snapshot();
         result.unwrap();

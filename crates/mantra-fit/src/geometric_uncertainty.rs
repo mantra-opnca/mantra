@@ -265,6 +265,7 @@ impl<'a> PopulationMetricField<'a> {
                     &candidate,
                     self.population,
                     self.finite_difference_step,
+                    self.policy.generic_ode_solver,
                 )?
                 .values;
                 let residual = expected_information_residual_log_positive(

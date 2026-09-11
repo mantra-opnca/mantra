@@ -10,7 +10,7 @@ use std::fs;
 
 use mantra_data::{compile_events, load_event_document};
 use mantra_engine::{conditional_nll, conditional_nll_gradient_hessian, evaluate_subject};
-use mantra_model::{load_model_package, RuntimePolicy};
+use mantra_model::{load_model_package, GenericOdeSolverPolicy, RuntimePolicy};
 
 fn main() {
     let model_bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.json");
@@ -33,11 +33,14 @@ fn main() {
         .expect("evaluate subject conditional mode");
     let eta = evaluation.eta;
 
-    let (_, exact_gradient, exact_hessian) = conditional_nll_gradient_hessian(&plan, subject, &eta)
-        .expect("exact conditional-mode gradient/Hessian");
+    let (_, exact_gradient, exact_hessian) =
+        conditional_nll_gradient_hessian(&plan, subject, &eta, GenericOdeSolverPolicy::default())
+            .expect("exact conditional-mode gradient/Hessian");
 
-    let objective =
-        |value: &[f64]| conditional_nll(&plan, subject, value).map_err(|error| error.to_string());
+    let objective = |value: &[f64]| {
+        conditional_nll(&plan, subject, value, GenericOdeSolverPolicy::default())
+            .map_err(|error| error.to_string())
+    };
 
     let steps = [1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8];
     let mut rows = Vec::new();

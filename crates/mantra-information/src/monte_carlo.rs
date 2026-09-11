@@ -158,6 +158,7 @@ pub fn monte_carlo_expected_fim(
         with_residual_noise: true,
         run_id: None,
         capture_failures: false,
+        generic_ode_solver: policy.generic_ode_solver,
     };
 
     let model_hash = "monte_carlo_expected_fim_evaluation";

@@ -25,8 +25,8 @@ use mantra_engine::{
     PredictionRecordState,
 };
 use mantra_model::{
-    load_model_package, resolve_likelihood, DualNumber, GradingPolicy, HigherOrderDual,
-    ObservationLikelihood, ResidualError, RuntimePolicy,
+    load_model_package, resolve_likelihood, DualNumber, GenericOdeSolverPolicy, GradingPolicy,
+    HigherOrderDual, ObservationLikelihood, ResidualError, RuntimePolicy,
 };
 use mantra_reference::finite_difference_gradient_hessian;
 use mantra_reference::likelihood::{
@@ -343,10 +343,18 @@ fn main() {
     println!("  Laplace NLL: {:.6}", eval.laplace_nll);
 
     // Check exact gradient and Hessian against central differences
-    let (_, exact_grad, exact_hess) = conditional_nll_gradient_hessian(&plan, subject, &eval.eta)
-        .expect("exact conditional_nll_gradient_hessian");
+    let (_, exact_grad, exact_hess) = conditional_nll_gradient_hessian(
+        &plan,
+        subject,
+        &eval.eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .expect("exact conditional_nll_gradient_hessian");
 
-    let obj = |eta: &[f64]| conditional_nll(&plan, subject, eta).map_err(|e| e.to_string());
+    let obj = |eta: &[f64]| {
+        conditional_nll(&plan, subject, eta, GenericOdeSolverPolicy::default())
+            .map_err(|e| e.to_string())
+    };
     let (fd_grad, fd_hess) = finite_difference_gradient_hessian(&eval.eta, 1e-5, &obj)
         .expect("finite difference gradient and hessian");
 
@@ -375,6 +383,7 @@ fn main() {
         subject,
         &eval.eta,
         GradingPolicy::Dense,
+        GenericOdeSolverPolicy::default(),
     )
     .expect("joint higher order derivatives");
     println!(

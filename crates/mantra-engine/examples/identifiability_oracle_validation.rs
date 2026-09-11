@@ -21,7 +21,9 @@ use mantra_engine::{
     evaluate_population, evaluate_subject, evaluate_subject_detailed,
     subject_data_fisher_information, EvaluationStage,
 };
-use mantra_model::{load_model_package, RuntimePolicy, UnidentifiableEtaPolicy};
+use mantra_model::{
+    load_model_package, GenericOdeSolverPolicy, RuntimePolicy, UnidentifiableEtaPolicy,
+};
 use mantra_reference::one_compartment_oral;
 
 fn main() {
@@ -56,8 +58,13 @@ fn main() {
     let sigma_prop = 0.10;
 
     for subject in &population.subjects {
-        let prod_fim = subject_data_fisher_information(&plan, subject, &[0.0, 0.0, 0.0])
-            .expect("compute subject data fisher information");
+        let prod_fim = subject_data_fisher_information(
+            &plan,
+            subject,
+            &[0.0, 0.0, 0.0],
+            GenericOdeSolverPolicy::default(),
+        )
+        .expect("compute subject data fisher information");
 
         // Independent evaluation of J_i(0) = d y_j / d eta at eta=0
         let mut ref_fim = vec![vec![0.0; 3]; 3];

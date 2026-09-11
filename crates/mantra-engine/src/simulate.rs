@@ -3,7 +3,9 @@
 use crate::rng::KeyedRng;
 use crate::{simulate_subject, PredictionRecordState};
 use mantra_data::{SegmentedPopulation, SubjectEvents};
-use mantra_model::{cholesky, ExecutableModelPlan, ResidualError, RuntimePolicy};
+use mantra_model::{
+    cholesky, ExecutableModelPlan, GenericOdeSolverPolicy, ResidualError, RuntimePolicy,
+};
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use rayon::prelude::*;
 use schemars::JsonSchema;
@@ -54,6 +56,8 @@ pub struct SimulationConfig {
     pub run_id: Option<String>,
     #[serde(default)]
     pub capture_failures: bool,
+    #[serde(default)]
+    pub generic_ode_solver: GenericOdeSolverPolicy,
 }
 
 impl Default for SimulationConfig {
@@ -65,6 +69,7 @@ impl Default for SimulationConfig {
             with_residual_noise: true,
             run_id: None,
             capture_failures: false,
+            generic_ode_solver: GenericOdeSolverPolicy::default(),
         }
     }
 }
@@ -221,7 +226,7 @@ pub fn simulate_subject_stochastic(
         vec![0.0; model.eta_dimension()]
     };
 
-    let predictions = simulate_subject(model, subject, &eta)?;
+    let predictions = simulate_subject(model, subject, &eta, config.generic_ode_solver)?;
     let mut residual_rng = if config.with_residual_noise {
         Some(KeyedRng::new(
             config.seed,
@@ -653,6 +658,7 @@ mod tests {
             with_residual_noise: true,
             run_id: None,
             capture_failures: false,
+            generic_ode_solver: GenericOdeSolverPolicy::default(),
         };
         let policy = RuntimePolicy::default();
 
@@ -696,6 +702,7 @@ mod tests {
             with_residual_noise: true,
             run_id: None,
             capture_failures: false,
+            generic_ode_solver: GenericOdeSolverPolicy::default(),
         };
 
         let policy_1 = RuntimePolicy {
@@ -726,6 +733,7 @@ mod tests {
             with_residual_noise: true,
             run_id: None,
             capture_failures: false,
+            generic_ode_solver: GenericOdeSolverPolicy::default(),
         };
         let policy = RuntimePolicy::default();
 
@@ -766,6 +774,7 @@ mod tests {
             with_residual_noise: false,
             run_id: None,
             capture_failures: false,
+            generic_ode_solver: GenericOdeSolverPolicy::default(),
         };
         let policy = RuntimePolicy::default();
 
@@ -828,6 +837,7 @@ mod tests {
             with_residual_noise: true,
             run_id: None,
             capture_failures: false,
+            generic_ode_solver: GenericOdeSolverPolicy::default(),
         };
         let policy = RuntimePolicy::default();
 
@@ -891,6 +901,7 @@ mod tests {
             with_residual_noise: true,
             run_id: None,
             capture_failures: false,
+            generic_ode_solver: GenericOdeSolverPolicy::default(),
         };
         let policy = RuntimePolicy::default();
 
@@ -963,6 +974,7 @@ mod tests {
             with_residual_noise: true,
             run_id: None,
             capture_failures: true,
+            generic_ode_solver: GenericOdeSolverPolicy::default(),
         };
         let policy = RuntimePolicy::default();
 
@@ -1020,6 +1032,7 @@ mod tests {
             with_residual_noise: true,
             run_id: None,
             capture_failures: true,
+            generic_ode_solver: GenericOdeSolverPolicy::default(),
         };
         let policy = RuntimePolicy::default();
 

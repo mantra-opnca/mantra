@@ -15,7 +15,7 @@ use std::fs;
 
 use mantra_data::{compile_events, load_event_document};
 use mantra_engine::simulate_subject_with_sensitivities;
-use mantra_model::load_model_package;
+use mantra_model::{load_model_package, GenericOdeSolverPolicy};
 use mantra_reference::nonlinear_ode::michaelis_menten_state_and_sensitivity;
 
 fn main() {
@@ -40,8 +40,13 @@ fn main() {
     let dose = 100.0;
     let eta = vec![0.0]; // Vmax_i = Vmax * exp(eta) = Vmax at eta = 0.
 
-    let production = simulate_subject_with_sensitivities(&plan, subject, &eta)
-        .expect("production diffsol-backed prediction + sensitivities");
+    let production = simulate_subject_with_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .expect("production diffsol-backed prediction + sensitivities");
 
     let mut rows = Vec::new();
     let mut state_max_abs_error: f64 = 0.0;

@@ -327,8 +327,8 @@ fn evaluate_concentration_at_time<T: DualNumber>(
 mod tests {
     use mantra_data::{EventKind, EventRecord, SubjectEvents};
     use mantra_model::{
-        AbsorptionModel, ExecutableModelPlan, ParameterDomain, ParameterRole, PopulationParameter,
-        SemanticId, StructuralComponent, TransitShape,
+        AbsorptionModel, ExecutableModelPlan, GenericOdeSolverPolicy, ParameterDomain,
+        ParameterRole, PopulationParameter, SemanticId, StructuralComponent, TransitShape,
     };
     use mantra_reference::{
         transit_absorption_matrix_exponential, transit_absorption_multi_dose_quadrature,
@@ -500,7 +500,13 @@ mod tests {
                     events.push((t, EventKind::Observation { value: 0.0 }));
                 }
                 let subject = make_subject(events);
-                let preds = crate::simulate_subject(&plan, &subject, &[0.0]).unwrap();
+                let preds = crate::simulate_subject(
+                    &plan,
+                    &subject,
+                    &[0.0],
+                    GenericOdeSolverPolicy::default(),
+                )
+                .unwrap();
                 let peripherals: Vec<(f64, f64)> = if periph { vec![(2.0, 50.0)] } else { vec![] };
 
                 for (obs_idx, &t) in times.iter().enumerate() {
@@ -537,7 +543,9 @@ mod tests {
                 events.push((t, EventKind::Observation { value: 0.0 }));
             }
             let subject = make_subject(events);
-            let preds = crate::simulate_subject(&plan, &subject, &[0.0]).unwrap();
+            let preds =
+                crate::simulate_subject(&plan, &subject, &[0.0], GenericOdeSolverPolicy::default())
+                    .unwrap();
             let peripherals: Vec<(f64, f64)> = if periph { vec![(2.0, 50.0)] } else { vec![] };
 
             for (obs_idx, &t) in times.iter().enumerate() {
@@ -571,7 +579,13 @@ mod tests {
             events.push((t, EventKind::Observation { value: 0.0 }));
         }
         let subject = make_subject(events);
-        let sens = crate::simulate_subject_with_sensitivities(&plan, &subject, &[0.0]).unwrap();
+        let sens = crate::simulate_subject_with_sensitivities(
+            &plan,
+            &subject,
+            &[0.0],
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
 
         // Check sensitivity against central finite differences of simulate_subject across theta
         let base_coords = plan.fixed_log_coordinates();
@@ -583,8 +597,20 @@ mod tests {
             c_minus[p_idx] -= h;
             let plan_plus = plan.with_fixed_log_coordinates(&c_plus).unwrap();
             let plan_minus = plan.with_fixed_log_coordinates(&c_minus).unwrap();
-            let pred_plus = crate::simulate_subject(&plan_plus, &subject, &[0.0]).unwrap();
-            let pred_minus = crate::simulate_subject(&plan_minus, &subject, &[0.0]).unwrap();
+            let pred_plus = crate::simulate_subject(
+                &plan_plus,
+                &subject,
+                &[0.0],
+                GenericOdeSolverPolicy::default(),
+            )
+            .unwrap();
+            let pred_minus = crate::simulate_subject(
+                &plan_minus,
+                &subject,
+                &[0.0],
+                GenericOdeSolverPolicy::default(),
+            )
+            .unwrap();
 
             for (obs_idx, &t) in times.iter().enumerate() {
                 let fd =
@@ -621,7 +647,9 @@ mod tests {
         events.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
         let subject = make_subject(events);
 
-        let preds = crate::simulate_subject(&plan, &subject, &[0.0]).unwrap();
+        let preds =
+            crate::simulate_subject(&plan, &subject, &[0.0], GenericOdeSolverPolicy::default())
+                .unwrap();
         assert_eq!(preds.len(), 3);
 
         for (obs_idx, &t) in obs_times.iter().enumerate() {

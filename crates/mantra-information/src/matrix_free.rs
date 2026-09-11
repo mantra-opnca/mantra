@@ -6,7 +6,7 @@
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::{evaluate_subject, simulate_subject_with_sensitivities};
-use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
 use crate::population_conditional_nll_closure::population_laplace_nll_implicit_function_theorem_closure;
@@ -89,6 +89,7 @@ fn collect_weighted_jacobian_records<F>(
     population: &SegmentedPopulation,
     eta_at: F,
     kind: InformationKind,
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<MatrixFreeWeightedJacobian>
 where
     F: Fn(&SubjectEvents) -> Result<Vec<f64>>,
@@ -97,7 +98,8 @@ where
     let mut records = Vec::with_capacity(population.total_records);
     for subject in &population.subjects {
         let eta = eta_at(subject)?;
-        let sensitivities = simulate_subject_with_sensitivities(model, subject, &eta)?;
+        let sensitivities =
+            simulate_subject_with_sensitivities(model, subject, &eta, generic_ode_solver)?;
         let base: Vec<_> = sensitivities
             .iter()
             .map(|sensitivity| &sensitivity.prediction)
@@ -134,12 +136,14 @@ where
 pub fn matrix_free_expected_fim_eta_zero(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<MatrixFreeWeightedJacobian> {
     collect_weighted_jacobian_records(
         model,
         population,
         |_subject: &SubjectEvents| Ok(vec![0.0; model.eta_dimension()]),
         InformationKind::IndividualExpectedFimAtEtaZero,
+        generic_ode_solver,
     )
 }
 
@@ -154,6 +158,7 @@ pub fn matrix_free_conditional_gauss_newton(
         population,
         |subject: &SubjectEvents| Ok(evaluate_subject(model, subject, policy)?.eta),
         InformationKind::ConditionalGaussNewton,
+        policy.generic_ode_solver,
     )
 }
 
@@ -326,8 +331,15 @@ mod tests {
     #[test]
     fn matrix_free_expected_fim_eta_zero_matches_dense_matrix_multiplication() {
         let (model, population) = test_fixture();
-        let dense = expected_fim_eta_zero(&model, &population, 1e-4).unwrap();
-        let mf = matrix_free_expected_fim_eta_zero(&model, &population).unwrap();
+        let dense =
+            expected_fim_eta_zero(&model, &population, 1e-4, GenericOdeSolverPolicy::default())
+                .unwrap();
+        let mf = matrix_free_expected_fim_eta_zero(
+            &model,
+            &population,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
 
         assert_eq!(mf.dimension(), dense.values.len());
 

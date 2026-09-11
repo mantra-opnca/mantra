@@ -23,7 +23,7 @@ use mantra_engine::{
     simulate_subject, simulate_subject_with_joint_second_order_sensitivities,
     simulate_subject_with_sensitivities,
 };
-use mantra_model::load_model_package;
+use mantra_model::{load_model_package, GenericOdeSolverPolicy};
 
 #[derive(Debug, Serialize)]
 struct BenchmarkReport {
@@ -105,8 +105,8 @@ fn main() {
 
     // Warm-up
     for _ in 0..20 {
-        let _ = simulate_subject(&mat_plan, subject, &eta);
-        let _ = simulate_subject(&ode_plan, subject, &eta);
+        let _ = simulate_subject(&mat_plan, subject, &eta, GenericOdeSolverPolicy::default());
+        let _ = simulate_subject(&ode_plan, subject, &eta, GenericOdeSolverPolicy::default());
     }
 
     let iters = 2000;
@@ -114,14 +114,16 @@ fn main() {
     // State simulation benchmark
     let start = Instant::now();
     for _ in 0..iters {
-        let _ = simulate_subject(&mat_plan, subject, &eta).expect("mat sim");
+        let _ = simulate_subject(&mat_plan, subject, &eta, GenericOdeSolverPolicy::default())
+            .expect("mat sim");
     }
     let mat_state_dur = start.elapsed();
     let mat_state_us = mat_state_dur.as_secs_f64() * 1e6 / (iters as f64);
 
     let start = Instant::now();
     for _ in 0..iters {
-        let _ = simulate_subject(&ode_plan, subject, &eta).expect("ode sim");
+        let _ = simulate_subject(&ode_plan, subject, &eta, GenericOdeSolverPolicy::default())
+            .expect("ode sim");
     }
     let ode_state_dur = start.elapsed();
     let ode_state_us = ode_state_dur.as_secs_f64() * 1e6 / (iters as f64);
@@ -131,14 +133,26 @@ fn main() {
     let sens_iters = 1000;
     let start = Instant::now();
     for _ in 0..sens_iters {
-        let _ = simulate_subject_with_sensitivities(&mat_plan, subject, &eta).expect("mat sens");
+        let _ = simulate_subject_with_sensitivities(
+            &mat_plan,
+            subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .expect("mat sens");
     }
     let mat_sens_dur = start.elapsed();
     let mat_sens_us = mat_sens_dur.as_secs_f64() * 1e6 / (sens_iters as f64);
 
     let start = Instant::now();
     for _ in 0..sens_iters {
-        let _ = simulate_subject_with_sensitivities(&ode_plan, subject, &eta).expect("ode sens");
+        let _ = simulate_subject_with_sensitivities(
+            &ode_plan,
+            subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .expect("ode sens");
     }
     let ode_sens_dur = start.elapsed();
     let ode_sens_us = ode_sens_dur.as_secs_f64() * 1e6 / (sens_iters as f64);
@@ -148,16 +162,26 @@ fn main() {
     let hess_iters = 200;
     let start = Instant::now();
     for _ in 0..hess_iters {
-        let _ = simulate_subject_with_joint_second_order_sensitivities(&mat_plan, subject, &eta)
-            .expect("mat hess");
+        let _ = simulate_subject_with_joint_second_order_sensitivities(
+            &mat_plan,
+            subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .expect("mat hess");
     }
     let mat_hess_dur = start.elapsed();
     let mat_hess_us = mat_hess_dur.as_secs_f64() * 1e6 / (hess_iters as f64);
 
     let start = Instant::now();
     for _ in 0..hess_iters {
-        let _ = simulate_subject_with_joint_second_order_sensitivities(&ode_plan, subject, &eta)
-            .expect("ode hess");
+        let _ = simulate_subject_with_joint_second_order_sensitivities(
+            &ode_plan,
+            subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .expect("ode hess");
     }
     let ode_hess_dur = start.elapsed();
     let ode_hess_us = ode_hess_dur.as_secs_f64() * 1e6 / (hess_iters as f64);

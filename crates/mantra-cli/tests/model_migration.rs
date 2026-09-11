@@ -29,12 +29,14 @@ fn v1alpha1_migration_preserves_the_executable_scientific_slice() {
             &legacy_plan,
             subject,
             &vec![0.0; legacy_plan.eta_dimension()],
+            model::GenericOdeSolverPolicy::default(),
         )
         .unwrap();
         let current_predictions = engine::simulate_subject(
             &current_plan,
             subject,
             &vec![0.0; current_plan.eta_dimension()],
+            model::GenericOdeSolverPolicy::default(),
         )
         .unwrap();
         assert_eq!(legacy_predictions, current_predictions);
@@ -46,8 +48,20 @@ fn v1alpha1_migration_preserves_the_executable_scientific_slice() {
         engine::evaluate_population(&current_plan, &population, &policy).unwrap()
     );
     assert_eq!(
-        information::expected_fim_eta_zero(&legacy_plan, &population, 1e-5).unwrap(),
-        information::expected_fim_eta_zero(&current_plan, &population, 1e-5).unwrap()
+        information::expected_fim_eta_zero(
+            &legacy_plan,
+            &population,
+            1e-5,
+            model::GenericOdeSolverPolicy::default()
+        )
+        .unwrap(),
+        information::expected_fim_eta_zero(
+            &current_plan,
+            &population,
+            1e-5,
+            model::GenericOdeSolverPolicy::default()
+        )
+        .unwrap()
     );
     assert_eq!(
         geometry::analyze_geometry(

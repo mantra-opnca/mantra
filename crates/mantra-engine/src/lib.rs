@@ -39,9 +39,9 @@ mod likelihood_derivatives;
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_model::{
     cholesky, retained_indices_order3, retained_indices_order4, AdministrationRoute,
-    CompiledComponent, DualNumber, EtaOptimizerMode, ExecutableModelPlan, ForwardValue, Grading,
-    GradingPolicy, HigherOrderDual, ResidualError, RuntimePolicy, SecondOrderDual,
-    UnidentifiableEtaPolicy,
+    CompiledComponent, DualNumber, EtaOptimizerMode, ExecutableModelPlan, ForwardValue,
+    GenericOdeSolverPolicy, Grading, GradingPolicy, HigherOrderDual, ResidualError, RuntimePolicy,
+    SecondOrderDual, UnidentifiableEtaPolicy,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
@@ -287,6 +287,7 @@ pub fn simulate_subject(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<Prediction>> {
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
@@ -315,12 +316,17 @@ pub fn simulate_subject(
             // no need for `d(state)/d(theta)` at all — responsible for the majority of a fit's
             // total BDF step count.
             let (fixed, random) = ode::seed_fixed_and_random(model, eta);
-            Ok(
-                ode::simulate_subject_ode_forward(model, subject, &fixed, &random, true)?
-                    .into_iter()
-                    .map(|(prediction, _)| prediction)
-                    .collect(),
-            )
+            Ok(ode::simulate_subject_ode_forward(
+                model,
+                subject,
+                &fixed,
+                &random,
+                true,
+                generic_ode_solver,
+            )?
+            .into_iter()
+            .map(|(prediction, _)| prediction)
+            .collect())
         }
         CompiledComponent::MammillaryLinear(kernel) => {
             let values = model.mammillary_values(eta)?;
@@ -417,6 +423,7 @@ pub fn simulate_subject_with_sensitivities(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionSensitivity>> {
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
@@ -445,16 +452,21 @@ pub fn simulate_subject_with_sensitivities(
         CompiledComponent::GenericOde(_) => {
             let p = model.fixed_parameter_ids.len();
             let (fixed, random) = ode::seed_fixed_and_random(model, eta);
-            Ok(
-                ode::simulate_subject_ode_forward(model, subject, &fixed, &random, false)?
-                    .into_iter()
-                    .map(|(prediction, value)| PredictionSensitivity {
-                        prediction,
-                        fixed_log_derivatives: value.derivatives[..p].to_vec(),
-                        eta_derivatives: value.derivatives[p..].to_vec(),
-                    })
-                    .collect(),
-            )
+            Ok(ode::simulate_subject_ode_forward(
+                model,
+                subject,
+                &fixed,
+                &random,
+                false,
+                generic_ode_solver,
+            )?
+            .into_iter()
+            .map(|(prediction, value)| PredictionSensitivity {
+                prediction,
+                fixed_log_derivatives: value.derivatives[..p].to_vec(),
+                eta_derivatives: value.derivatives[p..].to_vec(),
+            })
+            .collect())
         }
         CompiledComponent::MammillaryLinear(kernel) => {
             let p = model.fixed_parameter_ids.len();
@@ -609,6 +621,7 @@ pub fn simulate_subject_with_second_order_sensitivities(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
@@ -632,16 +645,20 @@ pub fn simulate_subject_with_second_order_sensitivities(
         }
         CompiledComponent::GenericOde(_) => {
             let (fixed, random) = ode::seed_eta_second_order(model, eta);
-            Ok(
-                ode::simulate_subject_ode_forward_second_order(model, subject, &fixed, &random)?
-                    .into_iter()
-                    .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-                        prediction,
-                        eta_gradient: value.gradient,
-                        eta_hessian: value.hessian,
-                    })
-                    .collect(),
-            )
+            Ok(ode::simulate_subject_ode_forward_second_order(
+                model,
+                subject,
+                &fixed,
+                &random,
+                generic_ode_solver,
+            )?
+            .into_iter()
+            .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+                prediction,
+                eta_gradient: value.gradient,
+                eta_hessian: value.hessian,
+            })
+            .collect())
         }
         CompiledComponent::MammillaryLinear(kernel) => {
             let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
@@ -782,6 +799,7 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
@@ -807,18 +825,22 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
         }
         CompiledComponent::GenericOde(_) => {
             let (fixed, random) = ode::seed_joint_second_order(model, eta);
-            Ok(
-                ode::simulate_subject_ode_forward_second_order(model, subject, &fixed, &random)?
-                    .into_iter()
-                    .map(
-                        |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                            prediction,
-                            gradient: value.gradient,
-                            hessian: value.hessian,
-                        },
-                    )
-                    .collect(),
+            Ok(ode::simulate_subject_ode_forward_second_order(
+                model,
+                subject,
+                &fixed,
+                &random,
+                generic_ode_solver,
+            )?
+            .into_iter()
+            .map(
+                |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                    prediction,
+                    gradient: value.gradient,
+                    hessian: value.hessian,
+                },
             )
+            .collect())
         }
         CompiledComponent::MammillaryLinear(kernel) => {
             let join = |value: mantra_model::JointSecondOrderIndividualValue| SecondOrderDual {
@@ -978,8 +1000,16 @@ pub fn simulate_subject_with_joint_higher_order_sensitivities(
     subject: &SubjectEvents,
     eta: &[f64],
     policy: GradingPolicy,
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
-    simulate_subject_with_joint_derivatives_through_order(model, subject, eta, 4, policy)
+    simulate_subject_with_joint_derivatives_through_order(
+        model,
+        subject,
+        eta,
+        4,
+        policy,
+        generic_ode_solver,
+    )
 }
 
 /// Third-order-only sibling used by the implicit-adjoint Laplace gradient. It deliberately omits
@@ -990,8 +1020,16 @@ pub fn simulate_subject_with_joint_third_order_sensitivities(
     subject: &SubjectEvents,
     eta: &[f64],
     policy: GradingPolicy,
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
-    simulate_subject_with_joint_derivatives_through_order(model, subject, eta, 3, policy)
+    simulate_subject_with_joint_derivatives_through_order(
+        model,
+        subject,
+        eta,
+        3,
+        policy,
+        generic_ode_solver,
+    )
 }
 
 fn simulate_subject_with_joint_derivatives_through_order(
@@ -1000,6 +1038,7 @@ fn simulate_subject_with_joint_derivatives_through_order(
     eta: &[f64],
     max_order: u8,
     policy: GradingPolicy,
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
@@ -1032,15 +1071,16 @@ fn simulate_subject_with_joint_derivatives_through_order(
         CompiledComponent::GenericOde(_) => {
             let (fixed, random) =
                 ode::seed_joint_higher_order_through(model, eta, max_order, policy);
-            Ok(
-                ode::simulate_subject_ode_forward_higher_order(model, subject, &fixed, &random)?
-                    .into_iter()
-                    .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
-                        prediction,
-                        dual,
-                    })
-                    .collect(),
-            )
+            Ok(ode::simulate_subject_ode_forward_higher_order(
+                model,
+                subject,
+                &fixed,
+                &random,
+                generic_ode_solver,
+            )?
+            .into_iter()
+            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
+            .collect())
         }
         CompiledComponent::MammillaryLinear(kernel) => {
             let values = model.joint_higher_order_mammillary_values(eta)?;
@@ -1408,8 +1448,9 @@ pub fn conditional_nll(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<f64> {
-    let predictions = simulate_subject(model, subject, eta)?;
+    let predictions = simulate_subject(model, subject, eta, generic_ode_solver)?;
     Ok(observation_nll(&predictions, &model.residual)? + eta_prior_nll(eta, &model.omega)?)
 }
 
@@ -1474,9 +1515,11 @@ pub(crate) fn conditional_nll_gradient_hessian_internal(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<SubjectModeCarrier> {
     let q = eta.len();
-    let sensitivities = simulate_subject_with_second_order_sensitivities(model, subject, eta)?;
+    let sensitivities =
+        simulate_subject_with_second_order_sensitivities(model, subject, eta, generic_ode_solver)?;
     let mut observation_nll_val = 0.0;
     let mut gradient = vec![0.0; q];
     let mut hessian = vec![vec![0.0; q]; q];
@@ -1534,8 +1577,10 @@ pub fn conditional_nll_gradient_hessian(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
-    let carrier = conditional_nll_gradient_hessian_internal(model, subject, eta)?;
+    let carrier =
+        conditional_nll_gradient_hessian_internal(model, subject, eta, generic_ode_solver)?;
     Ok((carrier.conditional_nll, carrier.gradient, carrier.hessian))
 }
 
@@ -1801,6 +1846,7 @@ pub fn conditional_nll_joint_gradient_hessian(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
@@ -1819,8 +1865,12 @@ pub fn conditional_nll_joint_gradient_hessian(
         .into_iter()
         .map(|(_, value)| value)
         .collect();
-    let sensitivities =
-        simulate_subject_with_joint_second_order_sensitivities(model, subject, eta)?;
+    let sensitivities = simulate_subject_with_joint_second_order_sensitivities(
+        model,
+        subject,
+        eta,
+        generic_ode_solver,
+    )?;
     let mut observation_nll_val = 0.0;
     let mut gradient = vec![0.0; n];
     let mut hessian = vec![vec![0.0; n]; n];
@@ -2044,8 +2094,16 @@ pub fn conditional_nll_joint_higher_order_derivatives(
     subject: &SubjectEvents,
     eta: &[f64],
     policy: GradingPolicy,
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<HigherOrderDual> {
-    conditional_nll_joint_derivatives_through_order(model, subject, eta, 4, policy)
+    conditional_nll_joint_derivatives_through_order(
+        model,
+        subject,
+        eta,
+        4,
+        policy,
+        generic_ode_solver,
+    )
 }
 
 pub fn conditional_nll_joint_third_order_derivatives(
@@ -2053,8 +2111,16 @@ pub fn conditional_nll_joint_third_order_derivatives(
     subject: &SubjectEvents,
     eta: &[f64],
     policy: GradingPolicy,
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<HigherOrderDual> {
-    conditional_nll_joint_derivatives_through_order(model, subject, eta, 3, policy)
+    conditional_nll_joint_derivatives_through_order(
+        model,
+        subject,
+        eta,
+        3,
+        policy,
+        generic_ode_solver,
+    )
 }
 
 /// `policy` (issue #119) is passed down to the sensitivity seeding, but this function's own
@@ -2070,6 +2136,7 @@ fn conditional_nll_joint_derivatives_through_order(
     eta: &[f64],
     max_order: u8,
     policy: GradingPolicy,
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<HigherOrderDual> {
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
@@ -2081,9 +2148,21 @@ fn conditional_nll_joint_derivatives_through_order(
         .map(|(_, value)| value)
         .collect();
     let sensitivities = if max_order >= 4 {
-        simulate_subject_with_joint_higher_order_sensitivities(model, subject, eta, policy)?
+        simulate_subject_with_joint_higher_order_sensitivities(
+            model,
+            subject,
+            eta,
+            policy,
+            generic_ode_solver,
+        )?
     } else {
-        simulate_subject_with_joint_third_order_sensitivities(model, subject, eta, policy)?
+        simulate_subject_with_joint_third_order_sensitivities(
+            model,
+            subject,
+            eta,
+            policy,
+            generic_ode_solver,
+        )?
     };
     let mut total = match sensitivities.first() {
         Some(first) => HigherOrderDual::dimension_zeros_graded(
@@ -2137,9 +2216,11 @@ pub fn conditional_nll_gradient(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>)> {
     let q = eta.len();
-    let sensitivities = simulate_subject_with_sensitivities(model, subject, eta)?;
+    let sensitivities =
+        simulate_subject_with_sensitivities(model, subject, eta, generic_ode_solver)?;
     let mut observation_nll_val = 0.0;
     let mut gradient = vec![0.0; q];
     for sensitivity in &sensitivities {
@@ -2177,9 +2258,11 @@ pub fn subject_data_fisher_information(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<Vec<f64>>> {
     let q = eta.len();
-    let sensitivities = simulate_subject_with_sensitivities(model, subject, eta)?;
+    let sensitivities =
+        simulate_subject_with_sensitivities(model, subject, eta, generic_ode_solver)?;
     let mut information = vec![vec![0.0; q]; q];
     for sensitivity in &sensitivities {
         let prediction = &sensitivity.prediction;
@@ -2211,9 +2294,10 @@ fn eta_fisher_information(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<Vec<f64>>> {
     let q = eta.len();
-    let mut information = subject_data_fisher_information(model, subject, eta)?;
+    let mut information = subject_data_fisher_information(model, subject, eta, generic_ode_solver)?;
     let omega_lower = cholesky(&model.omega)?;
     for a in 0..q {
         let mut basis = vec![0.0; q];
@@ -2682,7 +2766,12 @@ fn evaluate_subject_detailed_inner(
 
     let (identified, unidentifiable) =
         if policy.unidentifiable_eta_policy != UnidentifiableEtaPolicy::Ignore {
-            let data_info = match subject_data_fisher_information(model, subject, &eta) {
+            let data_info = match subject_data_fisher_information(
+                model,
+                subject,
+                &eta,
+                policy.generic_ode_solver,
+            ) {
                 Ok(info) => info,
                 Err(err) => {
                     return Err(SubjectFailure {
@@ -2739,7 +2828,12 @@ fn evaluate_subject_detailed_inner(
             .iter()
             .map(|&k| model.eta_ids[k].0.clone())
             .collect();
-        let carrier = match conditional_nll_gradient_hessian_internal(model, subject, &eta) {
+        let carrier = match conditional_nll_gradient_hessian_internal(
+            model,
+            subject,
+            &eta,
+            policy.generic_ode_solver,
+        ) {
             Ok(res) => res,
             Err(err) => {
                 return Err(SubjectFailure {
@@ -2806,177 +2900,208 @@ fn evaluate_subject_detailed_inner(
         };
         let q_a = subspace.q_a;
         let mut last_eval: Option<SubjectModeCarrier> = None;
-        let (eta_a, iterations, converged, last_gradient_norm) = if policy.eta_optimizer
-            == EtaOptimizerMode::TrustRegion
-        {
-            let objective = |val_a: &[f64]| conditional_nll(model, subject, &subspace.lift(val_a));
-            let gradient_hessian = |val_a: &[f64]| {
-                conditional_nll_gradient_hessian(model, subject, &subspace.lift(val_a)).map(
-                    |(nll, grad, hess)| {
+        let (eta_a, iterations, converged, last_gradient_norm) =
+            if policy.eta_optimizer == EtaOptimizerMode::TrustRegion {
+                let objective = |val_a: &[f64]| {
+                    conditional_nll(
+                        model,
+                        subject,
+                        &subspace.lift(val_a),
+                        policy.generic_ode_solver,
+                    )
+                };
+                let gradient_hessian = |val_a: &[f64]| {
+                    conditional_nll_gradient_hessian(
+                        model,
+                        subject,
+                        &subspace.lift(val_a),
+                        policy.generic_ode_solver,
+                    )
+                    .map(|(nll, grad, hess)| {
                         (
                             nll,
                             subspace.project_gradient(&grad),
                             subspace.project_curvature(&hess),
                         )
-                    },
-                )
-            };
-            match trust_region_eta_search(
-                objective,
-                gradient_hessian,
-                &vec![0.0; q_a],
-                policy.eta_tolerance,
-                policy.eta_max_iterations,
-            ) {
-                Ok(outcome) => (
-                    outcome.point,
-                    outcome.iterations,
-                    outcome.converged,
-                    outcome.gradient_norm,
-                ),
-                Err(failure) => {
-                    return Err(SubjectFailure {
-                        subject: subject.subject.clone(),
-                        stage: EvaluationStage::ConditionalModeSearch,
-                        error_kind: classify_subject_error(&failure.error),
-                        message: failure.error.to_string(),
-                        partial_state: Some(SubjectPartialState {
-                            iteration: failure.iterations,
-                            eta: subspace.lift(&failure.point),
-                            gradient_norm: failure.gradient_norm,
-                        }),
-                    });
+                    })
+                };
+                match trust_region_eta_search(
+                    objective,
+                    gradient_hessian,
+                    &vec![0.0; q_a],
+                    policy.eta_tolerance,
+                    policy.eta_max_iterations,
+                ) {
+                    Ok(outcome) => (
+                        outcome.point,
+                        outcome.iterations,
+                        outcome.converged,
+                        outcome.gradient_norm,
+                    ),
+                    Err(failure) => {
+                        return Err(SubjectFailure {
+                            subject: subject.subject.clone(),
+                            stage: EvaluationStage::ConditionalModeSearch,
+                            error_kind: classify_subject_error(&failure.error),
+                            message: failure.error.to_string(),
+                            partial_state: Some(SubjectPartialState {
+                                iteration: failure.iterations,
+                                eta: subspace.lift(&failure.point),
+                                gradient_norm: failure.gradient_norm,
+                            }),
+                        });
+                    }
                 }
-            }
-        } else {
-            let mut eta_a = vec![0.0; q_a];
-            let mut converged = false;
-            let mut iterations = 0;
-            let mut last_gradient_norm = None;
+            } else {
+                let mut eta_a = vec![0.0; q_a];
+                let mut converged = false;
+                let mut iterations = 0;
+                let mut last_gradient_norm = None;
 
-            for iteration in 0..policy.eta_max_iterations {
-                iterations = iteration + 1;
-                let current_eta = subspace.lift(&eta_a);
-                let (gradient, curvature) = match policy.eta_optimizer {
-                    EtaOptimizerMode::DampedNewton => {
-                        match conditional_nll_gradient_hessian_internal(
-                            model,
-                            subject,
-                            &current_eta,
-                        ) {
-                            Ok(eval) => {
-                                let grad = eval.gradient.clone();
-                                let hess = eval.hessian.clone();
-                                last_eval = Some(eval);
-                                (grad, hess)
-                            }
-                            Err(err) => {
-                                return Err(SubjectFailure {
-                                    subject: subject.subject.clone(),
-                                    stage: EvaluationStage::ConditionalModeSearch,
-                                    error_kind: classify_subject_error(&err),
-                                    message: err.to_string(),
-                                    partial_state: Some(SubjectPartialState {
-                                        iteration: iterations,
-                                        eta: current_eta,
-                                        gradient_norm: last_gradient_norm,
-                                    }),
-                                });
+                for iteration in 0..policy.eta_max_iterations {
+                    iterations = iteration + 1;
+                    let current_eta = subspace.lift(&eta_a);
+                    let (gradient, curvature) = match policy.eta_optimizer {
+                        EtaOptimizerMode::DampedNewton => {
+                            match conditional_nll_gradient_hessian_internal(
+                                model,
+                                subject,
+                                &current_eta,
+                                policy.generic_ode_solver,
+                            ) {
+                                Ok(eval) => {
+                                    let grad = eval.gradient.clone();
+                                    let hess = eval.hessian.clone();
+                                    last_eval = Some(eval);
+                                    (grad, hess)
+                                }
+                                Err(err) => {
+                                    return Err(SubjectFailure {
+                                        subject: subject.subject.clone(),
+                                        stage: EvaluationStage::ConditionalModeSearch,
+                                        error_kind: classify_subject_error(&err),
+                                        message: err.to_string(),
+                                        partial_state: Some(SubjectPartialState {
+                                            iteration: iterations,
+                                            eta: current_eta,
+                                            gradient_norm: last_gradient_norm,
+                                        }),
+                                    });
+                                }
                             }
                         }
-                    }
-                    EtaOptimizerMode::FisherScoring => {
-                        let gradient = match conditional_nll_gradient(model, subject, &current_eta)
-                        {
-                            Ok((_, grad)) => grad,
-                            Err(err) => {
-                                return Err(SubjectFailure {
-                                    subject: subject.subject.clone(),
-                                    stage: EvaluationStage::ConditionalModeSearch,
-                                    error_kind: classify_subject_error(&err),
-                                    message: err.to_string(),
-                                    partial_state: Some(SubjectPartialState {
-                                        iteration: iterations,
-                                        eta: current_eta,
-                                        gradient_norm: last_gradient_norm,
-                                    }),
-                                });
-                            }
-                        };
-                        let information = match eta_fisher_information(model, subject, &current_eta)
-                        {
-                            Ok(info) => info,
-                            Err(err) => {
-                                return Err(SubjectFailure {
-                                    subject: subject.subject.clone(),
-                                    stage: EvaluationStage::ConditionalModeSearch,
-                                    error_kind: classify_subject_error(&err),
-                                    message: err.to_string(),
-                                    partial_state: Some(SubjectPartialState {
-                                        iteration: iterations,
-                                        eta: current_eta,
-                                        gradient_norm: last_gradient_norm,
-                                    }),
-                                });
-                            }
-                        };
-                        (gradient, information)
-                    }
-                    EtaOptimizerMode::TrustRegion => unreachable!("handled above"),
-                };
+                        EtaOptimizerMode::FisherScoring => {
+                            let gradient = match conditional_nll_gradient(
+                                model,
+                                subject,
+                                &current_eta,
+                                policy.generic_ode_solver,
+                            ) {
+                                Ok((_, grad)) => grad,
+                                Err(err) => {
+                                    return Err(SubjectFailure {
+                                        subject: subject.subject.clone(),
+                                        stage: EvaluationStage::ConditionalModeSearch,
+                                        error_kind: classify_subject_error(&err),
+                                        message: err.to_string(),
+                                        partial_state: Some(SubjectPartialState {
+                                            iteration: iterations,
+                                            eta: current_eta,
+                                            gradient_norm: last_gradient_norm,
+                                        }),
+                                    });
+                                }
+                            };
+                            let information = match eta_fisher_information(
+                                model,
+                                subject,
+                                &current_eta,
+                                policy.generic_ode_solver,
+                            ) {
+                                Ok(info) => info,
+                                Err(err) => {
+                                    return Err(SubjectFailure {
+                                        subject: subject.subject.clone(),
+                                        stage: EvaluationStage::ConditionalModeSearch,
+                                        error_kind: classify_subject_error(&err),
+                                        message: err.to_string(),
+                                        partial_state: Some(SubjectPartialState {
+                                            iteration: iterations,
+                                            eta: current_eta,
+                                            gradient_norm: last_gradient_norm,
+                                        }),
+                                    });
+                                }
+                            };
+                            (gradient, information)
+                        }
+                        EtaOptimizerMode::TrustRegion => unreachable!("handled above"),
+                    };
 
-                let g_a = subspace.project_gradient(&gradient);
-                let c_a = subspace.project_curvature(&curvature);
-                let g_a_norm = g_a.iter().map(|v| v * v).sum::<f64>().sqrt();
-                last_gradient_norm = Some(g_a_norm);
-                if g_a_norm <= policy.eta_tolerance {
-                    converged = true;
-                    break;
+                    let g_a = subspace.project_gradient(&gradient);
+                    let c_a = subspace.project_curvature(&curvature);
+                    let g_a_norm = g_a.iter().map(|v| v * v).sum::<f64>().sqrt();
+                    last_gradient_norm = Some(g_a_norm);
+                    if g_a_norm <= policy.eta_tolerance {
+                        converged = true;
+                        break;
+                    }
+
+                    let direction_a = match damped_newton_direction(&g_a, &c_a) {
+                        Ok(dir) => dir,
+                        Err(err) => {
+                            return Err(SubjectFailure {
+                                subject: subject.subject.clone(),
+                                stage: EvaluationStage::ConditionalModeSearch,
+                                error_kind: SubjectErrorKind::CurvatureSolveFailed,
+                                message: err.to_string(),
+                                partial_state: Some(SubjectPartialState {
+                                    iteration: iterations,
+                                    eta: current_eta,
+                                    gradient_norm: Some(g_a_norm),
+                                }),
+                            });
+                        }
+                    };
+
+                    let obj_a = |val_a: &[f64]| {
+                        conditional_nll(
+                            model,
+                            subject,
+                            &subspace.lift(val_a),
+                            policy.generic_ode_solver,
+                        )
+                    };
+                    match backtracking_line_search(obj_a, &eta_a, &direction_a) {
+                        Ok(Some(candidate)) => eta_a = candidate,
+                        Ok(None) => break,
+                        Err(err) => {
+                            return Err(SubjectFailure {
+                                subject: subject.subject.clone(),
+                                stage: EvaluationStage::ConditionalModeSearch,
+                                error_kind: SubjectErrorKind::LineSearchFailed,
+                                message: err.to_string(),
+                                partial_state: Some(SubjectPartialState {
+                                    iteration: iterations,
+                                    eta: current_eta,
+                                    gradient_norm: Some(g_a_norm),
+                                }),
+                            });
+                        }
+                    }
                 }
-
-                let direction_a = match damped_newton_direction(&g_a, &c_a) {
-                    Ok(dir) => dir,
-                    Err(err) => {
-                        return Err(SubjectFailure {
-                            subject: subject.subject.clone(),
-                            stage: EvaluationStage::ConditionalModeSearch,
-                            error_kind: SubjectErrorKind::CurvatureSolveFailed,
-                            message: err.to_string(),
-                            partial_state: Some(SubjectPartialState {
-                                iteration: iterations,
-                                eta: current_eta,
-                                gradient_norm: Some(g_a_norm),
-                            }),
-                        });
-                    }
-                };
-
-                let obj_a = |val_a: &[f64]| conditional_nll(model, subject, &subspace.lift(val_a));
-                match backtracking_line_search(obj_a, &eta_a, &direction_a) {
-                    Ok(Some(candidate)) => eta_a = candidate,
-                    Ok(None) => break,
-                    Err(err) => {
-                        return Err(SubjectFailure {
-                            subject: subject.subject.clone(),
-                            stage: EvaluationStage::ConditionalModeSearch,
-                            error_kind: SubjectErrorKind::LineSearchFailed,
-                            message: err.to_string(),
-                            partial_state: Some(SubjectPartialState {
-                                iteration: iterations,
-                                eta: current_eta,
-                                gradient_norm: Some(g_a_norm),
-                            }),
-                        });
-                    }
-                }
-            }
-            (eta_a, iterations, converged, last_gradient_norm)
-        };
+                (eta_a, iterations, converged, last_gradient_norm)
+            };
 
         eta = subspace.lift(&eta_a);
         let carrier = match last_eval {
             Some(eval) if converged => eval,
-            _ => match conditional_nll_gradient_hessian_internal(model, subject, &eta) {
+            _ => match conditional_nll_gradient_hessian_internal(
+                model,
+                subject,
+                &eta,
+                policy.generic_ode_solver,
+            ) {
                 Ok(res) => res,
                 Err(err) => {
                     return Err(SubjectFailure {
@@ -3045,15 +3170,17 @@ fn evaluate_subject_detailed_inner(
         }
     }
 
-    let objective = |value: &[f64]| conditional_nll(model, subject, value);
+    let objective =
+        |value: &[f64]| conditional_nll(model, subject, value, policy.generic_ode_solver);
     let mut converged = false;
     let mut iterations = 0;
     let mut last_gradient_norm = None;
     let mut last_eval: Option<SubjectModeCarrier> = None;
 
     if policy.eta_optimizer == EtaOptimizerMode::TrustRegion {
-        let gradient_hessian =
-            |value: &[f64]| conditional_nll_gradient_hessian(model, subject, value);
+        let gradient_hessian = |value: &[f64]| {
+            conditional_nll_gradient_hessian(model, subject, value, policy.generic_ode_solver)
+        };
         match trust_region_eta_search(
             objective,
             gradient_hessian,
@@ -3086,7 +3213,12 @@ fn evaluate_subject_detailed_inner(
             iterations = iteration + 1;
             let (gradient, curvature) = match policy.eta_optimizer {
                 EtaOptimizerMode::DampedNewton => {
-                    match conditional_nll_gradient_hessian_internal(model, subject, &eta) {
+                    match conditional_nll_gradient_hessian_internal(
+                        model,
+                        subject,
+                        &eta,
+                        policy.generic_ode_solver,
+                    ) {
                         Ok(eval) => {
                             let grad = eval.gradient.clone();
                             let hess = eval.hessian.clone();
@@ -3109,7 +3241,12 @@ fn evaluate_subject_detailed_inner(
                     }
                 }
                 EtaOptimizerMode::FisherScoring => {
-                    let gradient = match conditional_nll_gradient(model, subject, &eta) {
+                    let gradient = match conditional_nll_gradient(
+                        model,
+                        subject,
+                        &eta,
+                        policy.generic_ode_solver,
+                    ) {
                         Ok((_, grad)) => grad,
                         Err(err) => {
                             return Err(SubjectFailure {
@@ -3125,7 +3262,12 @@ fn evaluate_subject_detailed_inner(
                             });
                         }
                     };
-                    let information = match eta_fisher_information(model, subject, &eta) {
+                    let information = match eta_fisher_information(
+                        model,
+                        subject,
+                        &eta,
+                        policy.generic_ode_solver,
+                    ) {
                         Ok(info) => info,
                         Err(err) => {
                             return Err(SubjectFailure {
@@ -3192,7 +3334,12 @@ fn evaluate_subject_detailed_inner(
 
     let carrier = match last_eval {
         Some(eval) if converged => eval,
-        _ => match conditional_nll_gradient_hessian_internal(model, subject, &eta) {
+        _ => match conditional_nll_gradient_hessian_internal(
+            model,
+            subject,
+            &eta,
+            policy.generic_ode_solver,
+        ) {
             Ok(res) => res,
             Err(err) => {
                 return Err(SubjectFailure {
@@ -3774,6 +3921,7 @@ mod tests {
             &model(AdministrationRoute::IvBolus),
             &pop.subjects[0],
             &[0.0, 0.0],
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap()[0]
             .prediction;
@@ -3793,6 +3941,7 @@ mod tests {
             &model(AdministrationRoute::IvBolus),
             &population.subjects[0],
             &eta,
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap()
         .remove(0);
@@ -3822,6 +3971,7 @@ mod tests {
             &model(AdministrationRoute::Infusion),
             &population.subjects[0],
             &[0.0, 0.0],
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap()
         .remove(0);
@@ -3855,10 +4005,14 @@ mod tests {
             record(1, 2.0, None, EventKind::Observation { value: 0.0 }),
         ];
         let population = compile_events(&records).unwrap();
-        let sensitivity =
-            simulate_subject_with_sensitivities(&plan, &population.subjects[0], &[0.0, 0.0, 0.0])
-                .unwrap()
-                .remove(0);
+        let sensitivity = simulate_subject_with_sensitivities(
+            &plan,
+            &population.subjects[0],
+            &[0.0, 0.0, 0.0],
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap()
+        .remove(0);
         let kt = 0.4_f64;
         let prediction = 100.0 / 20.0 * 0.2 * 2.0 * (-kt).exp();
         let expected = [
@@ -3887,6 +4041,7 @@ mod tests {
             &model(AdministrationRoute::ExtravascularFirstOrder),
             &pop.subjects[0],
             &[0.0, 0.0, 0.0],
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
         assert!(pred[0].prediction > pred[1].prediction && pred[1].prediction >= 0.0);
@@ -3904,6 +4059,7 @@ mod tests {
             &model(AdministrationRoute::IvBolus),
             &population.subjects[0],
             &[0.0, 0.0],
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
         assert_eq!(predictions[0].source_row, 0);
@@ -3924,6 +4080,7 @@ mod tests {
             &model(AdministrationRoute::IvBolus),
             &population.subjects[0],
             &[0.0, 0.0],
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap()[0]
             .prediction;
@@ -3945,6 +4102,7 @@ mod tests {
             &model(AdministrationRoute::Infusion),
             &population.subjects[0],
             &[0.0, 0.0],
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
         let at_stop = 10.0 / 4.0 * (1.0 - (-0.2_f64).exp());
@@ -3965,6 +4123,7 @@ mod tests {
             &model(AdministrationRoute::Infusion),
             &population.subjects[0],
             &[0.0, 0.0],
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap_err()
         .to_string();
@@ -3983,6 +4142,7 @@ mod tests {
             &model(AdministrationRoute::IvBolus),
             &population.subjects[0],
             &[0.0, 0.0],
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
         assert_eq!(predictions[1].source_row, 2);
@@ -4014,6 +4174,7 @@ mod tests {
             &model(AdministrationRoute::IvBolus),
             &population.subjects[0],
             &[0.0, 0.0],
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
         assert_eq!(predictions[1].record_state, PredictionRecordState::Excluded);
@@ -4282,9 +4443,20 @@ mod tests {
         let population = compile_events(&records).unwrap();
         let plan = model(AdministrationRoute::IvBolus);
         let eta = [0.08, -0.05];
-        let (value, _, _) =
-            conditional_nll_gradient_hessian(&plan, &population.subjects[0], &eta).unwrap();
-        let expected = conditional_nll(&plan, &population.subjects[0], &eta).unwrap();
+        let (value, _, _) = conditional_nll_gradient_hessian(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let expected = conditional_nll(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
         assert_eq!(value.to_bits(), expected.to_bits());
     }
 
@@ -4300,10 +4472,21 @@ mod tests {
         let population = compile_events(&records).unwrap();
         let plan = model(AdministrationRoute::IvBolus);
         let eta = [0.08, -0.05];
-        let (_, gradient, hessian) =
-            conditional_nll_gradient_hessian(&plan, &population.subjects[0], &eta).unwrap();
+        let (_, gradient, hessian) = conditional_nll_gradient_hessian(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
         let objective = |value: &[f64]| {
-            conditional_nll(&plan, &population.subjects[0], value).map_err(|e| e.to_string())
+            conditional_nll(
+                &plan,
+                &population.subjects[0],
+                value,
+                GenericOdeSolverPolicy::default(),
+            )
+            .map_err(|e| e.to_string())
         };
         let (fd_gradient, fd_hessian) =
             mantra_reference::finite_difference_gradient_hessian(&eta, 1e-4, &objective).unwrap();
@@ -4350,10 +4533,21 @@ mod tests {
         ];
         let population = compile_events(&records).unwrap();
         let eta = [0.02, -0.01, 0.03];
-        let (_, gradient, hessian) =
-            conditional_nll_gradient_hessian(&plan, &population.subjects[0], &eta).unwrap();
+        let (_, gradient, hessian) = conditional_nll_gradient_hessian(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
         let objective = |value: &[f64]| {
-            conditional_nll(&plan, &population.subjects[0], value).map_err(|e| e.to_string())
+            conditional_nll(
+                &plan,
+                &population.subjects[0],
+                value,
+                GenericOdeSolverPolicy::default(),
+            )
+            .map_err(|e| e.to_string())
         };
         let (fd_gradient, fd_hessian) =
             mantra_reference::finite_difference_gradient_hessian(&eta, 1e-4, &objective).unwrap();
@@ -4396,12 +4590,27 @@ mod tests {
         ];
         let population = compile_events(&records).unwrap();
         let eta = [0.08, -0.05];
-        let (_, _, hessian) =
-            conditional_nll_gradient_hessian(&plan, &population.subjects[0], &eta).unwrap();
-        let gauss_newton = eta_fisher_information(&plan, &population.subjects[0], &eta).unwrap();
-        let sensitivities =
-            simulate_subject_with_second_order_sensitivities(&plan, &population.subjects[0], &eta)
-                .unwrap();
+        let (_, _, hessian) = conditional_nll_gradient_hessian(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let gauss_newton = eta_fisher_information(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let sensitivities = simulate_subject_with_second_order_sensitivities(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
         let q = eta.len();
         let mut nonlinearity = vec![vec![0.0; q]; q];
         for sensitivity in &sensitivities {
@@ -4446,12 +4655,27 @@ mod tests {
         ];
         let population = compile_events(&records).unwrap();
         let eta = [0.08, -0.05];
-        let (_, _, hessian) =
-            conditional_nll_gradient_hessian(&plan, &population.subjects[0], &eta).unwrap();
-        let gauss_newton = eta_fisher_information(&plan, &population.subjects[0], &eta).unwrap();
-        let sensitivities =
-            simulate_subject_with_second_order_sensitivities(&plan, &population.subjects[0], &eta)
-                .unwrap();
+        let (_, _, hessian) = conditional_nll_gradient_hessian(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let gauss_newton = eta_fisher_information(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let sensitivities = simulate_subject_with_second_order_sensitivities(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
         let q = eta.len();
         let mut mismatch = vec![vec![0.0; q]; q];
         let mut nonlinearity = vec![vec![0.0; q]; q];
@@ -4807,10 +5031,20 @@ mod tests {
         let p = plan.fixed_parameter_ids.len();
         let r = plan.residual_parameter_ids().len();
 
-        let (nll, gradient, hessian) =
-            conditional_nll_joint_gradient_hessian(&plan, &population.subjects[0], &eta).unwrap();
-        let (expected_nll, expected_gradient, expected_hessian) =
-            conditional_nll_gradient_hessian(&plan, &population.subjects[0], &eta).unwrap();
+        let (nll, gradient, hessian) = conditional_nll_joint_gradient_hessian(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let (expected_nll, expected_gradient, expected_hessian) = conditional_nll_gradient_hessian(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
 
         assert_eq!(nll.to_bits(), expected_nll.to_bits());
         for k in 0..eta.len() {
@@ -4847,8 +5081,13 @@ mod tests {
         let r = plan.residual_parameter_ids().len();
         let q = eta.len();
 
-        let (_, gradient, hessian) =
-            conditional_nll_joint_gradient_hessian(&plan, &population.subjects[0], &eta).unwrap();
+        let (_, gradient, hessian) = conditional_nll_joint_gradient_hessian(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
 
         let mut x0 = plan.fixed_log_coordinates();
         x0.extend_from_slice(&plan.residual_log_coordinates());
@@ -4861,7 +5100,13 @@ mod tests {
                 .with_fixed_log_coordinates(fixed_log)
                 .and_then(|updated| updated.with_residual_log_coordinates(residual_log))
                 .map_err(|e| e.to_string())?;
-            conditional_nll(&perturbed, &population.subjects[0], eta).map_err(|e| e.to_string())
+            conditional_nll(
+                &perturbed,
+                &population.subjects[0],
+                eta,
+                GenericOdeSolverPolicy::default(),
+            )
+            .map_err(|e| e.to_string())
         };
         let (fd_gradient, fd_hessian) =
             mantra_reference::finite_difference_gradient_hessian(&x0, 1e-4, &objective).unwrap();
@@ -4909,13 +5154,19 @@ mod tests {
         let q = eta.len();
         let n = p + r + q;
 
-        let (nll, gradient, hessian) =
-            conditional_nll_joint_gradient_hessian(&plan, &population.subjects[0], &eta).unwrap();
+        let (nll, gradient, hessian) = conditional_nll_joint_gradient_hessian(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
         let higher = conditional_nll_joint_higher_order_derivatives(
             &plan,
             &population.subjects[0],
             &eta,
             GradingPolicy::Dense,
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
 
@@ -4994,7 +5245,13 @@ mod tests {
                 .unwrap()
                 .with_residual_log_coordinates(residual_log)
                 .unwrap();
-            let nll = conditional_nll(&perturbed, &population.subjects[0], eta).unwrap();
+            let nll = conditional_nll(
+                &perturbed,
+                &population.subjects[0],
+                eta,
+                GenericOdeSolverPolicy::default(),
+            )
+            .unwrap();
             let eta_prior = eta_prior_nll(eta, &perturbed.omega).unwrap();
             nll - eta_prior
         };
@@ -5004,6 +5261,7 @@ mod tests {
             &population.subjects[0],
             &eta,
             GradingPolicy::Dense,
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
 

@@ -1284,7 +1284,9 @@ pub fn fit_natural_gradient(
         ),
         |model, coordinates, gradient, active_population, cache| {
             let step = config.finite_difference_step;
-            let fixed_metric = expected_fim_eta_zero(model, active_population, step)?.values;
+            let fixed_metric =
+                expected_fim_eta_zero(model, active_population, step, policy.generic_ode_solver)?
+                    .values;
             let fixed_direction = dense_natural_gradient_direction(
                 fixed_metric,
                 &gradient.fixed,
@@ -1374,7 +1376,13 @@ pub fn fit_fisher(
         ),
         |model, _coordinates, gradient, active_population, cache| {
             let step = config.finite_difference_step;
-            let fixed_metric = expected_fim_eta_zero(model, active_population, step)?.values;
+            let fixed_metric = expected_fim_eta_zero(
+                model,
+                active_population,
+                step,
+                policy.generic_ode_solver,
+            )?
+            .values;
             let fixed_direction =
                 dense_natural_gradient_direction(fixed_metric, &gradient.fixed, config.metric_ridge)?;
             let omega_metric = expected_information_omega_log_cholesky_cached(

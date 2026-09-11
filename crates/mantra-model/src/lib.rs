@@ -6984,6 +6984,44 @@ pub enum UnidentifiableEtaPolicy {
     StrictError,
 }
 
+/// Selects the diffsol (or, for `Rodas4`, MANTRA-native) time-stepping method used for one
+/// `generic_ode` derivative order (issue #137 research spike). `Bdf` is the sole variant
+/// validated in production today; `Tsit45`/`Esdirk34`/`Rodas4` are experimental research-policy
+/// choices for comparing stiffness/derivative-order behavior against it. This is deliberately
+/// distinct from `EtaOptimizerMode`: that selects the outer conditional-mode search algorithm,
+/// this selects the inner ODE time-stepper diffsol runs to evaluate the model itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum GenericOdeSolverMethod {
+    #[default]
+    Bdf,
+    Tsit45,
+    Esdirk34,
+    Rodas4,
+}
+
+/// Per-derivative-order `generic_ode` solver selection (issue #137). A single scalar is
+/// insufficient because the physical ODE and its forward-over-forward augmented derivative
+/// systems need not share the same stiffness characteristics — e.g. a non-stiff physical model's
+/// second-order augmented system can still be effectively stiff. Field names mirror
+/// `mantra_engine::telemetry::SolveOrder`'s four variants (`Value`/`First`/`Second`/`Higher`) so
+/// the mapping from policy to call site is unambiguous. Every field defaults to `Bdf`, so this
+/// policy is inert (byte-identical to pre-#137 behavior) unless explicitly overridden — solver
+/// choice starts as an explicit research policy, never an automatic default, per the issue's own
+/// decision-gate framing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GenericOdeSolverPolicy {
+    #[serde(default)]
+    pub value_only: GenericOdeSolverMethod,
+    #[serde(default)]
+    pub first_order: GenericOdeSolverMethod,
+    #[serde(default)]
+    pub second_order: GenericOdeSolverMethod,
+    #[serde(default)]
+    pub higher_order: GenericOdeSolverMethod,
+}
+
 pub fn default_identifiability_threshold() -> f64 {
     0.01
 }
@@ -7014,6 +7052,8 @@ pub struct RuntimePolicy {
     pub unidentifiable_eta_policy: UnidentifiableEtaPolicy,
     #[serde(default = "default_identifiability_threshold")]
     pub identifiability_threshold: f64,
+    #[serde(default)]
+    pub generic_ode_solver: GenericOdeSolverPolicy,
 }
 
 impl Default for RuntimePolicy {
@@ -7037,6 +7077,7 @@ impl Default for RuntimePolicy {
             retry_captured_subjects: default_retry_captured_subjects(),
             unidentifiable_eta_policy: UnidentifiableEtaPolicy::default(),
             identifiability_threshold: default_identifiability_threshold(),
+            generic_ode_solver: GenericOdeSolverPolicy::default(),
         }
     }
 }
@@ -8506,6 +8547,7 @@ mod tests {
             retry_captured_subjects: false,
             unidentifiable_eta_policy: UnidentifiableEtaPolicy::ShrinkToPriorMean,
             identifiability_threshold: 1e-6,
+            generic_ode_solver: GenericOdeSolverPolicy::default(),
         };
         assert_ne!(
             serde_json::to_string(&default_policy).unwrap(),

@@ -21,8 +21,8 @@ use mantra_engine::{
     PredictionRecordState,
 };
 use mantra_model::{
-    load_model_package, resolve_likelihood, DualNumber, HigherOrderDual, ObservationLikelihood,
-    ResidualError, RuntimePolicy,
+    load_model_package, resolve_likelihood, DualNumber, GenericOdeSolverPolicy, HigherOrderDual,
+    ObservationLikelihood, ResidualError, RuntimePolicy,
 };
 use mantra_reference::finite_difference_gradient_hessian;
 use mantra_reference::likelihood::reference_custom_higher_order_derivatives;
@@ -126,10 +126,14 @@ fn main() {
         evaluate_subject(&plan, subject, &RuntimePolicy::default()).expect("evaluate subject");
     let eta = eval.eta;
 
-    let (_, exact_gradient, exact_hessian) = conditional_nll_gradient_hessian(&plan, subject, &eta)
-        .expect("exact conditional-mode gradient and hessian");
+    let (_, exact_gradient, exact_hessian) =
+        conditional_nll_gradient_hessian(&plan, subject, &eta, GenericOdeSolverPolicy::default())
+            .expect("exact conditional-mode gradient and hessian");
 
-    let obj = |point: &[f64]| conditional_nll(&plan, subject, point).map_err(|e| e.to_string());
+    let obj = |point: &[f64]| {
+        conditional_nll(&plan, subject, point, GenericOdeSolverPolicy::default())
+            .map_err(|e| e.to_string())
+    };
 
     let mut subject_rows = Vec::new();
     println!("\nSubject conditional-mode gradient/Hessian errors vs FD step size:");

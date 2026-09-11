@@ -29,7 +29,7 @@ use std::fs;
 
 use mantra_data::{compile_events, load_event_document};
 use mantra_engine::simulate_subject_with_joint_second_order_sensitivities;
-use mantra_model::load_model_package;
+use mantra_model::{load_model_package, GenericOdeSolverPolicy};
 use mantra_reference::nonlinear_ode::michaelis_menten_state_and_second_order_sensitivity;
 
 /// Combines the oracle's raw `[Vmax, Km]`-indexed `(gradient, hessian)` into the joint
@@ -81,8 +81,13 @@ fn main() {
     let vmax_i = vmax * eta[0].exp();
     let values = [vmax_i, km];
 
-    let production = simulate_subject_with_joint_second_order_sensitivities(&plan, subject, &eta)
-        .expect("production joint second-order sensitivities");
+    let production = simulate_subject_with_joint_second_order_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .expect("production joint second-order sensitivities");
 
     let mut rows = Vec::new();
     let mut gradient_max_abs_error: f64 = 0.0;

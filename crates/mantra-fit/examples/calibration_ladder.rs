@@ -29,8 +29,8 @@ use mantra_fit::{
     ParameterUncertaintyRequest,
 };
 use mantra_model::{
-    load_model_package, EtaOptimizerMode, ExecutableModelPlan, ModelPackage, ParameterRole,
-    RuntimePolicy,
+    load_model_package, EtaOptimizerMode, ExecutableModelPlan, GenericOdeSolverPolicy,
+    ModelPackage, ParameterRole, RuntimePolicy,
 };
 use mantra_reference::marginal_likelihood::{
     reference_marginal_loglik_1d, reference_marginal_loglik_2d,
@@ -213,6 +213,7 @@ fn run_tier(
         with_residual_noise: true,
         run_id: Some(run_id.clone()),
         capture_failures: true,
+        generic_ode_solver: policy.generic_ode_solver,
     };
     let simulation_report =
         simulate_population_stochastic(&truth_plan, &population, &sim_config, &policy, &run_id)?;
@@ -581,7 +582,7 @@ fn subject_marginal_loglik_1d(
     omega: f64,
 ) -> f64 {
     let data_conditional_nll = |eta: f64| -> f64 {
-        simulate_subject(plan, subject, &[eta])
+        simulate_subject(plan, subject, &[eta], GenericOdeSolverPolicy::default())
             .and_then(|predictions| observation_nll(&predictions, &plan.residual))
             .unwrap_or(f64::INFINITY)
     };
@@ -596,9 +597,14 @@ fn subject_marginal_loglik_2d(
     omega_chol: [[f64; 2]; 2],
 ) -> f64 {
     let data_conditional_nll = |eta1: f64, eta2: f64| -> f64 {
-        simulate_subject(plan, subject, &[eta1, eta2])
-            .and_then(|predictions| observation_nll(&predictions, &plan.residual))
-            .unwrap_or(f64::INFINITY)
+        simulate_subject(
+            plan,
+            subject,
+            &[eta1, eta2],
+            GenericOdeSolverPolicy::default(),
+        )
+        .and_then(|predictions| observation_nll(&predictions, &plan.residual))
+        .unwrap_or(f64::INFINITY)
     };
     // A modest interval count keeps this audit-level check affordable for `generic_ode` tiers
     // (each node is a full ODE solve): 17x17 = 289 evaluations/subject is ample for a smooth

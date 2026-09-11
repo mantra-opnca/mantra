@@ -18,7 +18,7 @@ use serde::Serialize;
 use mantra_data::{compile_events, load_event_document};
 use mantra_engine::matrix_exponential::{LinearCompartmentalSystem, TransferMatrix};
 use mantra_engine::{simulate_subject, simulate_subject_with_sensitivities};
-use mantra_model::load_model_package;
+use mantra_model::{load_model_package, GenericOdeSolverPolicy};
 use mantra_reference::ode::{expm as ref_expm, linear_ode_state_and_sensitivity, Mat};
 
 #[derive(Debug, Serialize)]
@@ -106,9 +106,15 @@ fn main() {
     let subject = &population.subjects[0];
 
     let eta = vec![0.0];
-    let production_sim = simulate_subject(&plan, subject, &eta).expect("production simulation");
-    let production_sens = simulate_subject_with_sensitivities(&plan, subject, &eta)
-        .expect("production sensitivities");
+    let production_sim = simulate_subject(&plan, subject, &eta, GenericOdeSolverPolicy::default())
+        .expect("production simulation");
+    let production_sens = simulate_subject_with_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .expect("production sensitivities");
 
     // Analytical biexponential oracle for 2-compartment bolus:
     // CL=4, V1=20, Q=8, V2=40, Dose=100
@@ -242,7 +248,13 @@ fn main() {
     let ehc_subject = &ehc_population.subjects[0];
 
     let ehc_eta = vec![0.0];
-    let ehc_prod = simulate_subject(&ehc_plan, ehc_subject, &ehc_eta).expect("EHC simulation");
+    let ehc_prod = simulate_subject(
+        &ehc_plan,
+        ehc_subject,
+        &ehc_eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .expect("EHC simulation");
 
     // Hand-construct the 7x7 rate matrix K:
     // Order: [0: Gut, 1: CentralParent, 2: PeripheralTissue, 3: Liver, 4: BileDuct, 5: Gallbladder, 6: CentralMetabolite]

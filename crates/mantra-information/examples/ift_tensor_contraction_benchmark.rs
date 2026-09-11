@@ -636,13 +636,19 @@ fn main() {
         // Precompute base evaluation quantities common to both implementations
         let evaluation = evaluate_subject(&plan, subject, &policy).unwrap();
         let eta_hat = evaluation.eta;
-        let (_, joint_gradient, joint_hessian) =
-            conditional_nll_joint_gradient_hessian(&plan, subject, &eta_hat).unwrap();
+        let (_, joint_gradient, joint_hessian) = conditional_nll_joint_gradient_hessian(
+            &plan,
+            subject,
+            &eta_hat,
+            policy.generic_ode_solver,
+        )
+        .unwrap();
         let higher = conditional_nll_joint_higher_order_derivatives(
             &plan,
             subject,
             &eta_hat,
             GradingPolicy::Hessian,
+            policy.generic_ode_solver,
         )
         .unwrap();
 

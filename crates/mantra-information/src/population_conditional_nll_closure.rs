@@ -321,8 +321,12 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
     let r = model.residual_parameter_ids().len();
     let q = eta_hat.len();
 
-    let (_, joint_gradient, joint_hessian) =
-        conditional_nll_joint_gradient_hessian(model, subject, &eta_hat)?;
+    let (_, joint_gradient, joint_hessian) = conditional_nll_joint_gradient_hessian(
+        model,
+        subject,
+        &eta_hat,
+        policy.generic_ode_solver,
+    )?;
 
     let omega_jacobian = &precomputed.omega_jacobian;
     let omega_second = &precomputed.omega_second;
@@ -561,6 +565,7 @@ pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
         subject,
         &eta_hat,
         GradingPolicy::Gradient,
+        policy.generic_ode_solver,
     )?;
     let omega_lower = cholesky(&model.omega)?;
     let omega_inv_eta = solve_cholesky(&omega_lower, &eta_hat)?;
@@ -736,6 +741,7 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
         subject,
         &eta_hat,
         GradingPolicy::Hessian,
+        policy.generic_ode_solver,
     )?;
     let is_omega = |c: usize| c >= p + r;
 

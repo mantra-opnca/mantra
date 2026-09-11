@@ -23,6 +23,57 @@ struct Cli {
     /// in a run bundle. Applies to whichever subcommand is run.
     #[arg(long, global = true, value_name = "PATH")]
     solver_telemetry: Option<PathBuf>,
+    /// Override the `generic_ode` solver method for value-only solves (issue #137 research
+    /// spike): `bdf` (default), `tsit45`, `esdirk34`, or `rodas4`. An explicit, off-by-default
+    /// research policy — omitting this flag preserves today's validated `bdf`-everywhere
+    /// behavior exactly.
+    #[arg(long, global = true, value_name = "METHOD")]
+    generic_ode_solver_value_only: Option<String>,
+    /// Override the `generic_ode` solver method for first-order (native sensitivity) solves.
+    /// See `--generic-ode-solver-value-only`.
+    #[arg(long, global = true, value_name = "METHOD")]
+    generic_ode_solver_first_order: Option<String>,
+    /// Override the `generic_ode` solver method for eta-only/joint second-order augmented
+    /// solves. See `--generic-ode-solver-value-only`.
+    #[arg(long, global = true, value_name = "METHOD")]
+    generic_ode_solver_second_order: Option<String>,
+    /// Override the `generic_ode` solver method for joint third-/fourth-order augmented
+    /// solves. See `--generic-ode-solver-value-only`.
+    #[arg(long, global = true, value_name = "METHOD")]
+    generic_ode_solver_higher_order: Option<String>,
+}
+
+/// Parses one `--generic-ode-solver-*` CLI value into a `GenericOdeSolverMethod` (issue #137).
+fn parse_generic_ode_solver_method(value: &str) -> Result<model::GenericOdeSolverMethod> {
+    match value.to_ascii_lowercase().as_str() {
+        "bdf" => Ok(model::GenericOdeSolverMethod::Bdf),
+        "tsit45" => Ok(model::GenericOdeSolverMethod::Tsit45),
+        "esdirk34" => Ok(model::GenericOdeSolverMethod::Esdirk34),
+        "rodas4" => Ok(model::GenericOdeSolverMethod::Rodas4),
+        other => anyhow::bail!(
+            "unrecognized generic_ode solver method '{other}' (expected bdf, tsit45, esdirk34, \
+             or rodas4)"
+        ),
+    }
+}
+
+/// Assembles the `GenericOdeSolverPolicy` this invocation should use from the four
+/// `--generic-ode-solver-*` overrides, defaulting every unspecified order to `Bdf` (issue #137:
+/// solver choice starts as an explicit research policy, never an automatic default).
+fn generic_ode_solver_policy_from_cli(cli: &Cli) -> Result<model::GenericOdeSolverPolicy> {
+    let resolve = |value: &Option<String>| -> Result<model::GenericOdeSolverMethod> {
+        value
+            .as_deref()
+            .map(parse_generic_ode_solver_method)
+            .transpose()
+            .map(Option::unwrap_or_default)
+    };
+    Ok(model::GenericOdeSolverPolicy {
+        value_only: resolve(&cli.generic_ode_solver_value_only)?,
+        first_order: resolve(&cli.generic_ode_solver_first_order)?,
+        second_order: resolve(&cli.generic_ode_solver_second_order)?,
+        higher_order: resolve(&cli.generic_ode_solver_higher_order)?,
+    })
 }
 
 #[derive(Debug, Subcommand)]
@@ -543,6 +594,7 @@ fn main() -> Result<()> {
 }
 
 fn run(cli: Cli) -> Result<()> {
+    let generic_ode_solver = generic_ode_solver_policy_from_cli(&cli)?;
     match cli.command {
         Command::BindData {
             source,
@@ -617,12 +669,14 @@ fn run(cli: Cli) -> Result<()> {
                         with_residual_noise: !no_residual_noise,
                         run_id: None,
                         capture_failures,
+                        generic_ode_solver,
                     },
                     allow_unqualified_parameter_uncertainty,
                 };
                 let policy = model::RuntimePolicy {
                     num_threads: threads,
                     capture_subject_failures: capture_failures,
+                    generic_ode_solver,
                     ..model::RuntimePolicy::default()
                 };
                 let report = fit::simulate_population_with_uncertainty_report(
@@ -696,10 +750,12 @@ fn run(cli: Cli) -> Result<()> {
                     with_residual_noise: !no_residual_noise,
                     run_id: None,
                     capture_failures,
+                    generic_ode_solver,
                 };
                 let policy = model::RuntimePolicy {
                     num_threads: threads,
                     capture_subject_failures: capture_failures,
+                    generic_ode_solver,
                     ..model::RuntimePolicy::default()
                 };
                 let report = engine::simulate_population_stochastic(
@@ -719,8 +775,13 @@ fn run(cli: Cli) -> Result<()> {
                 let mut rows = Vec::new();
                 for subject in &population.subjects {
                     rows.extend(
-                        engine::simulate_subject(&plan, subject, &vec![0.0; plan.eta_dimension()])
-                            .map_err(anyhow::Error::msg)?,
+                        engine::simulate_subject(
+                            &plan,
+                            subject,
+                            &vec![0.0; plan.eta_dimension()],
+                            generic_ode_solver,
+                        )
+                        .map_err(anyhow::Error::msg)?,
                     );
                 }
                 write_json(&rows, output.as_deref())?;
@@ -742,6 +803,7 @@ fn run(cli: Cli) -> Result<()> {
                     &unidentifiable_eta_policy,
                 )?,
                 identifiability_threshold,
+                generic_ode_solver,
                 ..model::RuntimePolicy::default()
             };
             let result = engine::evaluate_population(&plan, &population, &policy)
@@ -759,7 +821,10 @@ fn run(cli: Cli) -> Result<()> {
         } => {
             let (package, population) = load(&source, &events)?;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
-            let policy = model::RuntimePolicy::default();
+            let policy = model::RuntimePolicy {
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
             let eval = engine::evaluate_population(&plan, &population, &policy)
                 .map_err(anyhow::Error::msg)?;
             let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
@@ -798,7 +863,10 @@ fn run(cli: Cli) -> Result<()> {
             let (package, population) = load(&source, &events)?;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
             let kind = parse_information_kind(&kind)?;
-            let policy = model::RuntimePolicy::default();
+            let policy = model::RuntimePolicy {
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
 
             if matrix_free_check {
                 let assert_matrices_close = |reconstructed: &[Vec<f64>],
@@ -816,10 +884,19 @@ fn run(cli: Cli) -> Result<()> {
 
                 match kind {
                     information::InformationKind::IndividualExpectedFimAtEtaZero => {
-                        let mf = information::matrix_free_expected_fim_eta_zero(&plan, &population)
-                            .map_err(anyhow::Error::msg)?;
-                        let dense = information::expected_fim_eta_zero(&plan, &population, 1e-5)
-                            .map_err(anyhow::Error::msg)?;
+                        let mf = information::matrix_free_expected_fim_eta_zero(
+                            &plan,
+                            &population,
+                            generic_ode_solver,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                        let dense = information::expected_fim_eta_zero(
+                            &plan,
+                            &population,
+                            1e-5,
+                            generic_ode_solver,
+                        )
+                        .map_err(anyhow::Error::msg)?;
                         let reconstructed = mf.to_explicit_matrix().map_err(anyhow::Error::msg)?;
                         assert_matrices_close(&reconstructed, &dense.values)?;
                     }
@@ -888,7 +965,10 @@ fn run(cli: Cli) -> Result<()> {
             let result = geometry::analyze_geometry(
                 &package,
                 &population,
-                &model::RuntimePolicy::default(),
+                &model::RuntimePolicy {
+                    generic_ode_solver,
+                    ..model::RuntimePolicy::default()
+                },
                 &request,
             )
             .map_err(anyhow::Error::msg)?;
@@ -913,6 +993,7 @@ fn run(cli: Cli) -> Result<()> {
             let policy = model::RuntimePolicy {
                 num_threads: threads,
                 capture_subject_failures: capture_failures,
+                generic_ode_solver,
                 ..model::RuntimePolicy::default()
             };
             let report = fit::estimate_parameter_uncertainty(
@@ -1030,6 +1111,7 @@ fn run(cli: Cli) -> Result<()> {
                     &unidentifiable_eta_policy,
                 )?,
                 identifiability_threshold,
+                generic_ode_solver,
                 ..model::RuntimePolicy::default()
             };
             let mut result =

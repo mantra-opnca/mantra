@@ -88,6 +88,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         with_residual_noise: true,
         run_id: Some("eta-predictor-spike-tier6".into()),
         capture_failures: true,
+        generic_ode_solver: base_policy.generic_ode_solver,
     };
     let simulation_report = simulate_population_stochastic(
         &truth_plan,

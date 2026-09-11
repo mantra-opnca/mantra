@@ -18,7 +18,7 @@ use super::{
     SimulationConfig,
 };
 use mantra_data::{SegmentedPopulation, SubjectEvents};
-use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -332,6 +332,7 @@ fn compute_subject_npde(
     observed_values: &[f64],
     replicates: usize,
     base_seed: u64,
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<f64>> {
     let n_obs = observed_indices.len();
     if n_obs == 0 || replicates == 0 {
@@ -345,6 +346,7 @@ fn compute_subject_npde(
         with_residual_noise: true,
         run_id: Some("npde".into()),
         capture_failures: false,
+        generic_ode_solver,
     };
 
     // 1. Simulate K replicates for this subject
@@ -444,7 +446,7 @@ pub fn compute_population_diagnostics(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     model_hash: &str,
-    _policy: &RuntimePolicy,
+    policy: &RuntimePolicy,
     evaluation: &PopulationEvaluation,
     config: &DiagnosticsConfig,
 ) -> Result<PopulationDiagnostics> {
@@ -508,8 +510,14 @@ pub fn compute_population_diagnostics(
         subject_etas.push(eta_hat.clone());
 
         // Predictions at eta = 0 (PRED) and eta = eta_hat (IPRED with sensitivities)
-        let pred_sim = simulate_subject(model, subject_events, &zero_eta)?;
-        let ipred_sens = simulate_subject_with_sensitivities(model, subject_events, eta_hat)?;
+        let pred_sim =
+            simulate_subject(model, subject_events, &zero_eta, policy.generic_ode_solver)?;
+        let ipred_sens = simulate_subject_with_sensitivities(
+            model,
+            subject_events,
+            eta_hat,
+            policy.generic_ode_solver,
+        )?;
 
         // Individual parameters evaluated at eta_hat
         let indiv_params = model.evaluate_all_individual_parameters(eta_hat)?;
@@ -519,7 +527,12 @@ pub fn compute_population_diagnostics(
             .collect();
 
         // Conditional Hessian and posterior covariance C_i = H_i^{-1}
-        let (_, _, hessian) = conditional_nll_gradient_hessian(model, subject_events, eta_hat)?;
+        let (_, _, hessian) = conditional_nll_gradient_hessian(
+            model,
+            subject_events,
+            eta_hat,
+            policy.generic_ode_solver,
+        )?;
         let posterior_cov = invert_symmetric_positive_definite(&hessian)?;
         let mut eta_se = vec![0.0; q];
         let mut indiv_shrinkage_pct = vec![0.0; q];
@@ -578,6 +591,7 @@ pub fn compute_population_diagnostics(
                 &y_obs,
                 config.npde_replicates,
                 base_seed,
+                policy.generic_ode_solver,
             )?
         } else {
             Vec::new()

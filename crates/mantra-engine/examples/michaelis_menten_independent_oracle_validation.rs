@@ -35,7 +35,7 @@ use std::fs;
 
 use mantra_data::{compile_events, load_event_document, EventKind};
 use mantra_engine::simulate_subject_with_sensitivities;
-use mantra_model::load_model_package;
+use mantra_model::{load_model_package, GenericOdeSolverPolicy};
 use mantra_reference::nonlinear_ode::{
     michaelis_menten_state, michaelis_menten_state_and_sensitivity,
 };
@@ -66,8 +66,13 @@ fn main() {
     let (vmax, km, v) = (40.0, 80.0, 50.0);
     let eta = vec![0.0];
 
-    let production = simulate_subject_with_sensitivities(&plan, subject, &eta)
-        .expect("production prediction + sensitivities");
+    let production = simulate_subject_with_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .expect("production prediction + sensitivities");
 
     let lowered = mantra_data::lower_doses_for_execution(subject).expect("lower unified doses");
     let dose_events: Vec<(f64, f64)> = lowered

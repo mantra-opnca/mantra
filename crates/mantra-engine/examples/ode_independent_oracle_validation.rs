@@ -18,7 +18,7 @@ use std::fs;
 
 use mantra_data::{compile_events, load_event_document};
 use mantra_engine::simulate_subject_with_sensitivities;
-use mantra_model::load_model_package;
+use mantra_model::{load_model_package, GenericOdeSolverPolicy};
 use mantra_reference::ode::{linear_ode_state_and_sensitivity, Mat};
 
 /// `A(CL_i, V1_i, Q_i, V2_i)` for `fixtures/two_compartment_iv_bolus.model.json`'s declared
@@ -66,8 +66,13 @@ fn main() {
     let dose = 100.0;
     let eta = vec![0.0]; // CL_i = CL * exp(eta) = CL at eta = 0.
 
-    let production = simulate_subject_with_sensitivities(&plan, subject, &eta)
-        .expect("production diffsol-backed prediction + sensitivities");
+    let production = simulate_subject_with_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .expect("production diffsol-backed prediction + sensitivities");
 
     let a = matrix(cl, v1, q, v2);
     let da = vec![

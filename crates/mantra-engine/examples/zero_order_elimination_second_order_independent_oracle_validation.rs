@@ -30,7 +30,7 @@ use std::fs;
 
 use mantra_data::{compile_events, load_event_document};
 use mantra_engine::simulate_subject_with_joint_second_order_sensitivities;
-use mantra_model::load_model_package;
+use mantra_model::{load_model_package, GenericOdeSolverPolicy};
 use mantra_reference::zero_order_elimination::zero_order_elimination_state_and_second_order_sensitivity;
 
 fn max_abs_error(a: &[f64], b: &[f64]) -> f64 {
@@ -69,8 +69,13 @@ fn main() {
     let eta = vec![0.15]; // Nontrivial, so eta-direction Hessian entries are exercised.
     let second_dose_time = 10.0; // fixtures/one_compartment_zero_order_elimination_multi_dose.events.json's second bolus_dose.
 
-    let production = simulate_subject_with_joint_second_order_sensitivities(&plan, subject, &eta)
-        .expect("production prediction + Hessian");
+    let production = simulate_subject_with_joint_second_order_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .expect("production prediction + Hessian");
 
     let k0_i = k0 * eta[0].exp();
 

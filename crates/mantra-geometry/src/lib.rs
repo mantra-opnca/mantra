@@ -7,7 +7,7 @@ use mantra_information::{
     population_laplace_nll_implicit_adjoint_gradient, InformationDecomposition, InformationKind,
     InformationMatrix, RecordInformationContribution, SubjectInformationContribution,
 };
-use mantra_model::{ExecutableModelPlan, ModelPackage, RuntimePolicy};
+use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, ModelPackage, RuntimePolicy};
 use mantra_types::{Diagnostic, MantraError, Provenance, Result, Status, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -588,6 +588,7 @@ fn parameter_values(model: &ExecutableModelPlan) -> Vec<NamedValue> {
 fn eta_zero_predictions(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<Prediction>> {
     let mut predictions = Vec::new();
     for subject in &population.subjects {
@@ -595,6 +596,7 @@ fn eta_zero_predictions(
             model,
             subject,
             &vec![0.0; model.eta_dimension()],
+            generic_ode_solver,
         )?);
     }
     Ok(predictions)
@@ -624,7 +626,7 @@ fn probe_branch(
     let evaluated = (|| -> Result<(ExecutableModelPlan, f64, Vec<Prediction>)> {
         let updated = model_at_coordinates(model, &coordinates)?;
         let objective = evaluate_population(&updated, population, policy)?.objective_value()?;
-        let predictions = eta_zero_predictions(&updated, population)?;
+        let predictions = eta_zero_predictions(&updated, population, policy.generic_ode_solver)?;
         if predictions.len() != baseline_predictions.len()
             || predictions
                 .iter()
@@ -811,7 +813,7 @@ pub fn analyze_geometry(
         });
     }
     let baseline_coordinates = fixed_log_coordinates(&model);
-    let baseline_predictions = eta_zero_predictions(&model, population)?;
+    let baseline_predictions = eta_zero_predictions(&model, population, policy.generic_ode_solver)?;
     let baseline_objective = evaluate_population(&model, population, policy)?.objective_value()?;
     let mut weak_direction_probes = Vec::new();
     for index in &weak_indices {

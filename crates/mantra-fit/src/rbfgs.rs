@@ -398,7 +398,8 @@ pub(crate) fn assemble_metric(
     cache: Option<&SubjectModeCache>,
 ) -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>)> {
     let step = config.finite_difference_step;
-    let fixed_metric = expected_fim_eta_zero(model, population, step)?.values;
+    let fixed_metric =
+        expected_fim_eta_zero(model, population, step, policy.generic_ode_solver)?.values;
     let omega_metric =
         expected_information_omega_log_cholesky_cached(model, population, policy, step, cache)?
             .values;

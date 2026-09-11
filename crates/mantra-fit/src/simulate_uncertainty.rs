@@ -487,6 +487,7 @@ mod tests {
                 with_residual_noise: true,
                 run_id: None,
                 capture_failures: false,
+                generic_ode_solver: mantra_model::GenericOdeSolverPolicy::default(),
             },
             finite_difference_step: 1e-4,
         }
@@ -796,6 +797,7 @@ mod tests {
                 with_residual_noise: false,
                 run_id: Some("supported-consumption-test".into()),
                 capture_failures: false,
+                generic_ode_solver: mantra_model::GenericOdeSolverPolicy::default(),
             },
             allow_unqualified_parameter_uncertainty: false,
         };

@@ -15,7 +15,7 @@ use std::path::Path;
 use mantra_data::{compile_events, load_event_document};
 use mantra_engine::diagnostics::{compute_population_diagnostics, DiagnosticsConfig};
 use mantra_engine::{evaluate_population, simulate_subject_with_sensitivities};
-use mantra_model::{load_model_package, RuntimePolicy};
+use mantra_model::{load_model_package, GenericOdeSolverPolicy, RuntimePolicy};
 use mantra_reference::diagnostics::{reference_cwres_via_eigendecomposition, reference_shrinkage};
 use serde_json::json;
 
@@ -61,8 +61,13 @@ fn main() {
         let subject_eval = &population_eval.subjects[s_idx];
         let eta_hat = &subject_eval.eta;
 
-        let sens_predictions =
-            simulate_subject_with_sensitivities(&plan, subject, eta_hat).expect("sensitivities");
+        let sens_predictions = simulate_subject_with_sensitivities(
+            &plan,
+            subject,
+            eta_hat,
+            GenericOdeSolverPolicy::default(),
+        )
+        .expect("sensitivities");
 
         let mut y_obs = Vec::new();
         let mut ipred_obs = Vec::new();

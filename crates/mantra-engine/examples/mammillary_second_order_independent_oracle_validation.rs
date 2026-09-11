@@ -20,7 +20,7 @@ use std::fs;
 
 use mantra_data::{compile_events, load_event_document};
 use mantra_engine::simulate_subject_with_second_order_sensitivities;
-use mantra_model::load_model_package;
+use mantra_model::{load_model_package, GenericOdeSolverPolicy};
 use mantra_reference::ode::{linear_ode_state_and_second_order_sensitivity, Mat};
 
 fn matrix(central_cl: f64, central_v: f64, peripherals: &[(f64, f64)]) -> Mat {
@@ -97,8 +97,13 @@ fn main() {
     y0[n - 1] = 1.0;
 
     let eta = vec![0.0];
-    let production = simulate_subject_with_second_order_sensitivities(&plan, subject, &eta)
-        .expect("production eta-only gradient/Hessian");
+    let production = simulate_subject_with_second_order_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .expect("production eta-only gradient/Hessian");
 
     let infusion_stop_time = 4.0;
     let mut rows = Vec::new();

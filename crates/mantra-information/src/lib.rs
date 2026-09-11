@@ -46,7 +46,8 @@ use mantra_engine::{
 };
 use mantra_manifolds::SpdPoint;
 use mantra_model::{
-    cholesky, ExecutableModelPlan, LaplaceGradientBackend, ResidualError, RuntimePolicy,
+    cholesky, ExecutableModelPlan, GenericOdeSolverPolicy, LaplaceGradientBackend, ResidualError,
+    RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use rayon::prelude::*;
@@ -228,6 +229,7 @@ fn weighted_jacobian_decomposition<F>(
     step: f64,
     eta_at: F,
     labels: WeightedJacobianLabels,
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<InformationDecomposition>
 where
     F: Fn(&SubjectEvents) -> Result<Vec<f64>> + Sync + Send,
@@ -243,7 +245,8 @@ where
         .par_iter()
         .map(|subject| {
             let eta = eta_at(subject)?;
-            let sensitivities = simulate_subject_with_sensitivities(model, subject, &eta)?;
+            let sensitivities =
+                simulate_subject_with_sensitivities(model, subject, &eta, generic_ode_solver)?;
             let base: Vec<_> = sensitivities
                 .iter()
                 .map(|sensitivity| &sensitivity.prediction)
@@ -344,6 +347,7 @@ pub fn expected_fim_eta_zero_decomposition(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     step: f64,
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<InformationDecomposition> {
     let labels = WeightedJacobianLabels {
         kind: InformationKind::IndividualExpectedFimAtEtaZero,
@@ -360,6 +364,7 @@ pub fn expected_fim_eta_zero_decomposition(
         step,
         |_subject: &SubjectEvents| Ok(vec![0.0; model.eta_dimension()]),
         labels,
+        generic_ode_solver,
     )
 }
 
@@ -367,8 +372,12 @@ pub fn expected_fim_eta_zero(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     step: f64,
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<InformationMatrix> {
-    Ok(expected_fim_eta_zero_decomposition(model, population, step)?.information)
+    Ok(
+        expected_fim_eta_zero_decomposition(model, population, step, generic_ode_solver)?
+            .information,
+    )
 }
 
 /// FOCE-style, data-informed Gauss-Newton approximation: identical construction to the
@@ -399,6 +408,7 @@ pub fn conditional_gauss_newton_decomposition(
         step,
         |subject: &SubjectEvents| Ok(evaluate_subject(model, subject, policy)?.eta),
         labels,
+        policy.generic_ode_solver,
     )
 }
 
@@ -766,9 +776,11 @@ fn subject_linearization(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<SubjectLinearization> {
     let q = model.eta_dimension();
-    let sensitivities = simulate_subject_with_sensitivities(model, subject, eta)?;
+    let sensitivities =
+        simulate_subject_with_sensitivities(model, subject, eta, generic_ode_solver)?;
     let base: Vec<_> = sensitivities
         .iter()
         .map(|sensitivity| &sensitivity.prediction)
@@ -823,7 +835,7 @@ fn subject_linearization_at_conditional_mode(
 ) -> Result<SubjectLinearization> {
     let seed = cache.and_then(|c| c.seed_for(&subject.subject));
     let eta_hat = evaluate_subject_seeded(model, subject, policy, seed)?.eta;
-    subject_linearization(model, subject, &eta_hat)
+    subject_linearization(model, subject, &eta_hat, policy.generic_ode_solver)
 }
 
 /// Given a subject's linearized marginal covariance `covariance` and a list of its derivatives
@@ -1325,7 +1337,7 @@ pub fn information_decomposition(
 ) -> Result<InformationDecomposition> {
     match kind {
         InformationKind::IndividualExpectedFimAtEtaZero => {
-            expected_fim_eta_zero_decomposition(model, population, step)
+            expected_fim_eta_zero_decomposition(model, population, step, policy.generic_ode_solver)
         }
         InformationKind::ConditionalGaussNewton => {
             conditional_gauss_newton_decomposition(model, population, policy, step)
@@ -1508,7 +1520,8 @@ mod tests {
             });
         }
         let pop = compile_events(&records).unwrap();
-        let fim = expected_fim_eta_zero(&model, &pop, 1e-5).unwrap();
+        let fim =
+            expected_fim_eta_zero(&model, &pop, 1e-5, GenericOdeSolverPolicy::default()).unwrap();
         assert!((fim.values[0][1] - fim.values[1][0]).abs() < 1e-12);
         assert!(fim.values[0][0] > 0.0 && fim.values[1][1] > 0.0);
         assert!(fim.values[0][0] * fim.values[1][1] - fim.values[0][1].powi(2) > 0.0);
@@ -1520,8 +1533,12 @@ mod tests {
         let model = iv_model(0.1);
         let population = richly_observed_population();
         let policy = RuntimePolicy::default();
-        let coarse = expected_fim_eta_zero(&model, &population, 1e-2).unwrap();
-        let fine = expected_fim_eta_zero(&model, &population, 1e-8).unwrap();
+        let coarse =
+            expected_fim_eta_zero(&model, &population, 1e-2, GenericOdeSolverPolicy::default())
+                .unwrap();
+        let fine =
+            expected_fim_eta_zero(&model, &population, 1e-8, GenericOdeSolverPolicy::default())
+                .unwrap();
         assert_eq!(coarse.values, fine.values);
 
         let coarse_omega =
@@ -1575,7 +1592,13 @@ mod tests {
             },
         ];
         let population = compile_events(&records).unwrap();
-        let result = expected_fim_eta_zero_decomposition(&model, &population, 1e-5).unwrap();
+        let result = expected_fim_eta_zero_decomposition(
+            &model,
+            &population,
+            1e-5,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
         assert_eq!(result.records.len(), records.len());
         assert_eq!(result.records[0].record_state, "bolus_dose");
         assert!(!result.records[0].included);
@@ -1608,7 +1631,9 @@ mod tests {
         let model = iv_model(0.05);
         let population = richly_observed_population();
         let policy = RuntimePolicy::default();
-        let eta_zero = expected_fim_eta_zero(&model, &population, 1e-5).unwrap();
+        let eta_zero =
+            expected_fim_eta_zero(&model, &population, 1e-5, GenericOdeSolverPolicy::default())
+                .unwrap();
         let gauss_newton = conditional_gauss_newton(&model, &population, &policy, 1e-5).unwrap();
         assert_eq!(gauss_newton.kind, InformationKind::ConditionalGaussNewton);
         assert!((gauss_newton.values[0][1] - gauss_newton.values[1][0]).abs() < 1e-8);
@@ -1971,7 +1996,9 @@ mod tests {
             .par_iter()
             .map(|subject| {
                 let eta = eta_of(subject);
-                let linearization = subject_linearization(model, subject, &eta).unwrap();
+                let linearization =
+                    subject_linearization(model, subject, &eta, GenericOdeSolverPolicy::default())
+                        .unwrap();
                 let m = linearization.jacobian.len();
                 let mut derivatives = Vec::with_capacity(dimension);
                 for domega in &omega_derivatives {
@@ -2016,7 +2043,9 @@ mod tests {
             .par_iter()
             .map(|subject| {
                 let eta = eta_of(subject);
-                let linearization = subject_linearization(model, subject, &eta).unwrap();
+                let linearization =
+                    subject_linearization(model, subject, &eta, GenericOdeSolverPolicy::default())
+                        .unwrap();
                 let m = linearization.included_predictions.len();
                 let mut derivatives = Vec::with_capacity(dimension);
                 for b in 0..dimension {

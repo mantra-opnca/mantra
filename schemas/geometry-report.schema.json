@@ -204,6 +204,39 @@
         }
       ]
     },
+    "GenericOdeSolverMethod": {
+      "description": "Selects the diffsol (or, for `Rodas4`, MANTRA-native) time-stepping method used for one\n`generic_ode` derivative order (issue #137 research spike). `Bdf` is the sole variant\nvalidated in production today; `Tsit45`/`Esdirk34`/`Rodas4` are experimental research-policy\nchoices for comparing stiffness/derivative-order behavior against it. This is deliberately\ndistinct from `EtaOptimizerMode`: that selects the outer conditional-mode search algorithm,\nthis selects the inner ODE time-stepper diffsol runs to evaluate the model itself.",
+      "enum": [
+        "bdf",
+        "tsit45",
+        "esdirk34",
+        "rodas4"
+      ],
+      "type": "string"
+    },
+    "GenericOdeSolverPolicy": {
+      "additionalProperties": false,
+      "description": "Per-derivative-order `generic_ode` solver selection (issue #137). A single scalar is\ninsufficient because the physical ODE and its forward-over-forward augmented derivative\nsystems need not share the same stiffness characteristics — e.g. a non-stiff physical model's\nsecond-order augmented system can still be effectively stiff. Field names mirror\n`mantra_engine::telemetry::SolveOrder`'s four variants (`Value`/`First`/`Second`/`Higher`) so\nthe mapping from policy to call site is unambiguous. Every field defaults to `Bdf`, so this\npolicy is inert (byte-identical to pre-#137 behavior) unless explicitly overridden — solver\nchoice starts as an explicit research policy, never an automatic default, per the issue's own\ndecision-gate framing.",
+      "properties": {
+        "first_order": {
+          "$ref": "#/$defs/GenericOdeSolverMethod",
+          "default": "bdf"
+        },
+        "higher_order": {
+          "$ref": "#/$defs/GenericOdeSolverMethod",
+          "default": "bdf"
+        },
+        "second_order": {
+          "$ref": "#/$defs/GenericOdeSolverMethod",
+          "default": "bdf"
+        },
+        "value_only": {
+          "$ref": "#/$defs/GenericOdeSolverMethod",
+          "default": "bdf"
+        }
+      },
+      "type": "object"
+    },
     "GeometryRequest": {
       "additionalProperties": false,
       "properties": {
@@ -638,6 +671,15 @@
         "eta_tolerance": {
           "format": "double",
           "type": "number"
+        },
+        "generic_ode_solver": {
+          "$ref": "#/$defs/GenericOdeSolverPolicy",
+          "default": {
+            "first_order": "bdf",
+            "higher_order": "bdf",
+            "second_order": "bdf",
+            "value_only": "bdf"
+          }
         },
         "identifiability_threshold": {
           "default": 0.01,

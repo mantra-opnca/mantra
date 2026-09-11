@@ -22,8 +22,8 @@ use mantra_engine::{
     PredictionRecordState,
 };
 use mantra_model::{
-    load_model_package, resolve_likelihood, DualNumber, HigherOrderDual, ObservationLikelihood,
-    ResidualError, RuntimePolicy,
+    load_model_package, resolve_likelihood, DualNumber, GenericOdeSolverPolicy, HigherOrderDual,
+    ObservationLikelihood, ResidualError, RuntimePolicy,
 };
 use mantra_reference::finite_difference_gradient_hessian;
 use mantra_reference::likelihood::reference_custom_higher_order_derivatives;
@@ -165,19 +165,38 @@ fn main() {
 
     // Warmup
     for _ in 0..100 {
-        black_box(conditional_nll_gradient_hessian(&plan, subject, &eta).unwrap());
+        black_box(
+            conditional_nll_gradient_hessian(
+                &plan,
+                subject,
+                &eta,
+                GenericOdeSolverPolicy::default(),
+            )
+            .unwrap(),
+        );
     }
 
     // Benchmark exact AD gradient + Hessian
     let start = Instant::now();
     for _ in 0..sub_iterations {
-        black_box(conditional_nll_gradient_hessian(&plan, subject, &eta).unwrap());
+        black_box(
+            conditional_nll_gradient_hessian(
+                &plan,
+                subject,
+                &eta,
+                GenericOdeSolverPolicy::default(),
+            )
+            .unwrap(),
+        );
     }
     let exact_grad_hess_elapsed = start.elapsed();
     let exact_grad_hess_us = exact_grad_hess_elapsed.as_micros() as f64 / sub_iterations as f64;
 
     // Benchmark finite-difference gradient + Hessian
-    let obj = |point: &[f64]| conditional_nll(&plan, subject, point).map_err(|e| e.to_string());
+    let obj = |point: &[f64]| {
+        conditional_nll(&plan, subject, point, GenericOdeSolverPolicy::default())
+            .map_err(|e| e.to_string())
+    };
     let start = Instant::now();
     for _ in 0..sub_iterations {
         black_box(finite_difference_gradient_hessian(&eta, 1e-5, &obj).unwrap());
