@@ -153,6 +153,14 @@ pub struct FitIteration {
     /// itself failed to construct/evaluate" — cases previously indistinguishable in the trace.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rejection_reason: Option<IterationRejectionReason>,
+    /// `Some(true)`/`Some(false)` for `OptimizerKind::Rtr` iterations that attempted a step:
+    /// whether this iteration used the curvature-disagreement Cauchy-point fallback (issue #144)
+    /// instead of the full Steihaug-Toint tCG subproblem, because the Rayleigh quotient of
+    /// `G^{-1} H_euc` along the steepest-descent direction signaled that G and H_euc disagree
+    /// sharply. `None` for other optimizers and for iterations where no step was attempted (e.g.
+    /// already converged).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub used_curvature_fallback: Option<bool>,
 }
 
 /// Why an `OptimizerKind::Rtr` iteration did not accept a step. See [`FitIteration::rejection_reason`].
@@ -2685,6 +2693,15 @@ mod tests {
             result.converged,
             "RTR should converge on this well-conditioned synthetic population within the \
              iteration budget (issue #115): {:?}",
+            result.iterations
+        );
+        assert!(
+            result
+                .iterations
+                .iter()
+                .all(|iter| iter.used_curvature_fallback != Some(true)),
+            "the curvature-disagreement fallback (issue #144) must not fire on a well-conditioned \
+             fixture: {:?}",
             result.iterations
         );
     }

@@ -18,19 +18,31 @@
 //! 3. Evaluates model vs. actual objective reduction $\rho_k = \frac{\Delta f}{\Delta m}$
 //!    along retraction $R_{x_k}(\eta) = x_k + \eta$, dynamically expanding or shrinking trust-region radius $\Delta_k$.
 //!
-//! ## Known limitations (issue #115)
+//! ## Curvature-disagreement fallback (issue #144)
 //!
 //! The trust-region ball is shaped by the block-diagonal *expected* Fisher information metric
 //! $G$ (`assemble_metric`, shared with R-BFGS), while the quadratic model $m_k$ above is built
-//! from the raw Euclidean *exact* implicit-function-theorem Hessian $H_{\text{euc}}$ — there is
-//! no $G$-weighting of the model itself. On an ill-conditioned or ridge-like likelihood,
-//! $H_{\text{euc}}$ can be nearly singular in a direction $G$ does not down-weight, so a
-//! $G$-defined "small step" can correspond to a poorly-scaled displacement in the directions
-//! that actually matter to the true objective. This is a plausible reason RTR's failure mode
-//! (a few good iterations, then a permanent flatline) looks structurally different from
-//! `NaturalGradient`'s single-shot line-search exhaustion on comparably hard problems. Not
-//! addressed here; tracked as a follow-up investigation into a metric-consistent quadratic
-//! model.
+//! from the raw Euclidean *exact* implicit-function-theorem Hessian $H_{\text{euc}}$. Issue #144
+//! investigated whether this needs "G-weighting": because $H_{\text{euc}}$ is symmetric, the
+//! operator $\mathcal{H}_k = G^{-1}H_{\text{euc}}$ is automatically self-adjoint under $G$, so
+//! $m_k$ as written above already *is* the correct, metric-invariant Riemannian-Newton model —
+//! re-deriving it with an explicit $G$-weighting is a coordinate change, not a fix.
+//!
+//! The real risk is narrower: $G$ (block-diagonal, expected) and $H_{\text{euc}}$ (dense, exact)
+//! can simply disagree sharply as approximations of the same curvature, making
+//! $\mathcal{H}_k = G^{-1}H_{\text{euc}}$ badly conditioned even though it is correctly built —
+//! e.g. a direction $G$ treats as ordinarily scaled but where $H_{\text{euc}}$ is nearly singular,
+//! so the exact quadratic model treats an enormous step there as nearly free.
+//! `curvature_disagreement_ratio` computes the Rayleigh quotient of $\mathcal{H}_k$ along the
+//! Riemannian steepest-descent direction each iteration; when it signals a wildly inflated
+//! curvature ratio there, `fit_rtr` substitutes a safeguarded `cauchy_point_fallback` step for
+//! that iteration's tCG solve rather than trusting the full Newton model to explore further
+//! conjugate directions that may compound the mismatch. (Negative curvature along that same
+//! direction is deliberately *not* treated as disagreement — see `CURVATURE_DISAGREEMENT_CEILING`
+//! — since tCG's own negative-curvature safeguard already produces an identical step.) This is a
+//! plausible explanation for why RTR's failure mode (a few good iterations, then a permanent
+//! flatline) looked structurally different from `NaturalGradient`'s single-shot line-search
+//! exhaustion on comparably hard problems.
 
 #![allow(clippy::needless_range_loop)]
 
@@ -94,6 +106,76 @@ fn full_gradient_and_hessian(
     }
 
     Ok((grad, hess))
+}
+
+/// Threshold on `chi` for a "wildly inflated" curvature ratio. `1e6` mirrors the standard
+/// double-precision "severely ill-conditioned" order-of-magnitude rule of thumb (~15-16
+/// significant digits; a curvature ratio beyond ~1e6-1e8 already consumes most of the model's
+/// usable precision).
+///
+/// There is deliberately no floor for negative/zero `chi`: G being SPD means negative `chi`
+/// signals ordinary negative curvature along the steepest-descent direction, not a G/H_euc
+/// disagreement — `steihaug_toint_tcg`'s own within-iteration negative-curvature branch already
+/// walks to the trust-region boundary along exactly this direction (`p_0 = -grad_riemann`, so its
+/// `kappa <= 0` case is literally this same Rayleigh-quotient numerator), producing a step
+/// algebraically identical to `cauchy_point_fallback`'s boundary branch (see
+/// `cauchy_point_fallback_matches_tcgs_own_negative_curvature_branch` in tests). A negative-`chi`
+/// trigger would therefore change nothing while flagging every ordinary nonconvex region a
+/// perturbed starting point passes through — confirmed empirically: mild negative curvature
+/// (`chi` around -0.04) shows up on iteration 0 of the well-conditioned synthetic-population
+/// fixture in `crates/mantra-fit/src/lib.rs`, purely from being far from the optimum, not from any
+/// G/H_euc disagreement.
+const CURVATURE_DISAGREEMENT_CEILING: f64 = 1e6;
+
+/// Rayleigh quotient of the self-adjoint (w.r.t. $G$) operator $G^{-1}H_{\text{euc}}$ along the
+/// Riemannian steepest-descent direction:
+/// $$\chi = \frac{\langle \text{grad\_riemann}, H_{\text{euc}} \, \text{grad\_riemann} \rangle}{\|\text{grad\_riemann}\|_G^2}$$
+/// Reuses the same $\kappa = \langle p, p \rangle_G$ identity already documented at
+/// `steihaug_toint_tcg`'s first iteration curvature check — no eigendecomposition, one extra
+/// $O(d^2)$ matvec.
+fn curvature_disagreement_ratio(
+    grad_riemann: &[f64],
+    grad_norm_sq: f64,
+    h_euc: &[Vec<f64>],
+) -> f64 {
+    let d = grad_riemann.len();
+    let mut kappa_grad = 0.0;
+    for i in 0..d {
+        let mut h_grad_i = 0.0;
+        for j in 0..d {
+            h_grad_i += h_euc[i][j] * grad_riemann[j];
+        }
+        kappa_grad += grad_riemann[i] * h_grad_i;
+    }
+    kappa_grad / grad_norm_sq.max(1e-300)
+}
+
+/// Exact minimizer of the same bilinear model `pred_reduction` uses, restricted to the ray
+/// $\eta(t) = -t \cdot \text{grad\_riemann}$, $t \ge 0$, clipped to $\|\eta\|_G = \Delta$. Used
+/// in place of `steihaug_toint_tcg` when `curvature_disagreement_ratio` signals that the full
+/// Newton model cannot be trusted this iteration (issue #144). `kappa_grad` is the curvature
+/// $\langle \text{grad\_riemann}, H_{\text{euc}} \, \text{grad\_riemann} \rangle$ already computed
+/// by `curvature_disagreement_ratio`, so no additional Cholesky solve is needed.
+fn cauchy_point_fallback(
+    grad_riemann: &[f64],
+    grad_norm_sq: f64,
+    kappa_grad: f64,
+    delta: f64,
+) -> (Vec<f64>, bool) {
+    let grad_norm = grad_norm_sq.sqrt();
+    let alpha_max = if grad_norm > 0.0 {
+        delta / grad_norm
+    } else {
+        0.0
+    };
+    let alpha = if kappa_grad <= 0.0 {
+        alpha_max
+    } else {
+        (grad_norm_sq / kappa_grad).min(alpha_max)
+    };
+    let eta: Vec<f64> = grad_riemann.iter().map(|&gi| -alpha * gi).collect();
+    let hit_boundary = alpha >= alpha_max;
+    (eta, hit_boundary)
 }
 
 /// Solves the scalar boundary root equation $\|\eta + \tau p\|_G^2 = \Delta^2$ for positive $\tau > 0$:
@@ -354,7 +436,7 @@ pub fn fit_rtr(
 
     let (mut g_k, mut lower_k) =
         assemble_metric(&model, &active_population, policy, config, Some(&cache))?;
-    let grad_riemann = solve_cholesky(&lower_k, &grad_coords)?;
+    let mut grad_riemann = solve_cholesky(&lower_k, &grad_coords)?;
     let mut grad_norm = riemannian_inner_product(&g_k, &grad_riemann, &grad_riemann)
         .abs()
         .sqrt();
@@ -377,6 +459,7 @@ pub fn fit_rtr(
                 step: 0.0,
                 trust_region_radius: Some(delta),
                 rejection_reason: Some(IterationRejectionReason::AlreadyConverged),
+                used_curvature_fallback: None,
             });
             break;
         }
@@ -385,8 +468,21 @@ pub fn fit_rtr(
 
         // Steihaug-Toint tCG stopping tolerance
         let cg_tol = (grad_norm.sqrt() * 0.1).min(0.1) * grad_norm;
-        let (eta, hit_boundary) =
-            steihaug_toint_tcg(&g_k, &lower_k, &grad_coords, &hess_coords, delta, cg_tol)?;
+
+        // Curvature-disagreement check (issue #144): decide whether G^{-1} H_euc can be trusted
+        // as this iteration's Newton model before solving the tCG subproblem.
+        let grad_norm_sq = grad_norm * grad_norm;
+        let chi = curvature_disagreement_ratio(&grad_riemann, grad_norm_sq, &hess_coords);
+        let used_curvature_fallback = chi >= CURVATURE_DISAGREEMENT_CEILING;
+
+        let (eta, hit_boundary) = if used_curvature_fallback {
+            // kappa_grad = chi * grad_norm_sq recovers the Rayleigh-quotient numerator without
+            // repeating curvature_disagreement_ratio's matvec.
+            let kappa_grad = chi * grad_norm_sq;
+            cauchy_point_fallback(&grad_riemann, grad_norm_sq, kappa_grad, delta)
+        } else {
+            steihaug_toint_tcg(&g_k, &lower_k, &grad_coords, &hess_coords, delta, cg_tol)?
+        };
 
         let step_norm = riemannian_inner_product(&g_k, &eta, &eta).abs().sqrt();
 
@@ -506,6 +602,7 @@ pub fn fit_rtr(
                         hess_coords = next_hess;
                         g_k = next_g;
                         lower_k = next_lower;
+                        grad_riemann = next_grad_riem;
                         grad_norm = next_grad_norm;
                     } else {
                         rejection_reason = Some(IterationRejectionReason::PoorModelAgreement);
@@ -552,6 +649,7 @@ pub fn fit_rtr(
             } else {
                 rejection_reason
             },
+            used_curvature_fallback: Some(used_curvature_fallback),
         });
 
         if grad_norm < config.gradient_tolerance {
@@ -795,6 +893,155 @@ mod tests {
         assert_eq!(
             resets, MAX_RADIUS_RESETS,
             "collapse must only fire once all radius resets are exhausted"
+        );
+    }
+
+    #[test]
+    fn curvature_disagreement_ratio_is_silent_when_g_and_h_euc_agree() {
+        let grad_riemann = vec![1.0, 0.0];
+        let grad_norm_sq = 1.0;
+        let h_euc = vec![vec![1.0, 0.0], vec![0.0, 1.0]];
+        let chi = curvature_disagreement_ratio(&grad_riemann, grad_norm_sq, &h_euc);
+        assert!(
+            chi < CURVATURE_DISAGREEMENT_CEILING,
+            "a well-conditioned, agreeing pair must not trip the ceiling: chi = {chi}"
+        );
+    }
+
+    /// Justifies `CURVATURE_DISAGREEMENT_CEILING`'s deliberate absence of a symmetric floor for
+    /// negative `chi`: when the Rayleigh-quotient numerator `kappa_grad` is negative,
+    /// `steihaug_toint_tcg`'s own first-iteration negative-curvature branch (`p_0 = -grad_riemann`,
+    /// `eta_0 = 0`) walks to the trust-region boundary along exactly the same ray
+    /// `cauchy_point_fallback` would — same formula, `tau = delta / ||grad_riemann||_G`, reached by
+    /// a different code path (`solve_boundary_intersection`'s quadratic root vs. direct division).
+    /// A negative-`chi` trigger would therefore be behaviorally inert and only add false-positive
+    /// diagnostic noise (confirmed empirically: ordinary negative curvature, `chi` around -0.04,
+    /// shows up on iteration 0 of the well-conditioned synthetic-population fixture in
+    /// `crates/mantra-fit/src/lib.rs`, far from any real G/H_euc disagreement).
+    #[test]
+    fn cauchy_point_fallback_matches_tcgs_own_negative_curvature_branch() {
+        let h_euc = vec![vec![-2.0, 0.3], vec![0.3, -1.0]];
+        let g_euc = vec![1.0, -0.5];
+        let g_metric = vec![vec![2.0, 0.1], vec![0.1, 1.5]];
+        let lower = cholesky(&g_metric).unwrap();
+        let delta = 0.75;
+
+        let grad_riemann = solve_cholesky(&lower, &g_euc).unwrap();
+        let grad_norm_sq = riemannian_inner_product(&g_metric, &grad_riemann, &grad_riemann);
+        let kappa_grad =
+            curvature_disagreement_ratio(&grad_riemann, grad_norm_sq, &h_euc) * grad_norm_sq;
+        assert!(kappa_grad < 0.0, "fixture must exercise negative curvature");
+
+        let (eta_tcg, hit_tcg) =
+            steihaug_toint_tcg(&g_metric, &lower, &g_euc, &h_euc, delta, 1e-12).unwrap();
+        let (eta_cauchy, hit_cauchy) =
+            cauchy_point_fallback(&grad_riemann, grad_norm_sq, kappa_grad, delta);
+
+        assert_eq!(hit_tcg, hit_cauchy);
+        for i in 0..eta_tcg.len() {
+            let diff = (eta_tcg[i] - eta_cauchy[i]).abs();
+            assert!(
+                diff < 1e-12,
+                "eta[{i}] should match to machine precision: tCG {}, Cauchy {} (diff {diff})",
+                eta_tcg[i],
+                eta_cauchy[i]
+            );
+        }
+    }
+
+    #[test]
+    fn cauchy_point_fallback_lands_on_boundary_under_negative_curvature() {
+        let grad_riemann = vec![1.0, 0.0];
+        let grad_norm_sq = 1.0;
+        let kappa_grad = -1.0;
+        let delta = 0.5;
+        let (eta, hit_boundary) =
+            cauchy_point_fallback(&grad_riemann, grad_norm_sq, kappa_grad, delta);
+        assert!(hit_boundary);
+        assert!((eta[0] - (-0.5)).abs() < 1e-12);
+        assert!(eta[1].abs() < 1e-12);
+    }
+
+    #[test]
+    fn cauchy_point_fallback_lands_at_unconstrained_minimizer_when_inside_radius() {
+        let grad_riemann = vec![1.0, 0.0];
+        let grad_norm_sq = 1.0;
+        let kappa_grad = 4.0;
+        let delta = 10.0;
+        let (eta, hit_boundary) =
+            cauchy_point_fallback(&grad_riemann, grad_norm_sq, kappa_grad, delta);
+        assert!(!hit_boundary);
+        assert!((eta[0] - (-0.25)).abs() < 1e-12);
+        assert!(eta[1].abs() < 1e-12);
+    }
+
+    /// The behavior-change demonstration issue #144 explicitly asks for: a constructed
+    /// adversarial (G, H_euc) pair where the full Newton/tCG step badly mispredicts the true
+    /// objective, while the curvature-disagreement fallback stays safe.
+    ///
+    /// `H_euc` has enormous curvature along one coordinate and near-zero (but still positive —
+    /// not negative, so tCG's own within-iteration negative-curvature safeguard does not fire)
+    /// curvature along the other. `G` is identity, so it has no opinion warning against this: the
+    /// disagreement is only visible by comparing the Rayleigh quotient along -grad to a magnitude
+    /// threshold. The exact quadratic model treats a huge step in the near-zero-curvature
+    /// direction as nearly free; a small quartic perturbation (which vanishes near the origin, so
+    /// H_euc/g_euc remain exact there) reveals that direction is only *locally* flat.
+    #[test]
+    fn cauchy_fallback_avoids_a_step_the_full_newton_model_badly_mispredicts() {
+        let h_euc = vec![vec![1e8, 0.0], vec![0.0, 1e-8]];
+        let g_euc = vec![1.0, 1.0];
+        let g_metric = vec![vec![1.0, 0.0], vec![0.0, 1.0]];
+        let lower = cholesky(&g_metric).unwrap();
+        let delta = 10.0;
+        let quartic_coeff = 0.01;
+
+        let grad_riemann = solve_cholesky(&lower, &g_euc).unwrap();
+        let grad_norm_sq = riemannian_inner_product(&g_metric, &grad_riemann, &grad_riemann);
+        let chi = curvature_disagreement_ratio(&grad_riemann, grad_norm_sq, &h_euc);
+        assert!(
+            chi >= CURVATURE_DISAGREEMENT_CEILING,
+            "this scenario must trip the disagreement ceiling: chi = {chi}"
+        );
+
+        let (eta_tcg, _) =
+            steihaug_toint_tcg(&g_metric, &lower, &g_euc, &h_euc, delta, 1e-10).unwrap();
+        let kappa_grad = chi * grad_norm_sq;
+        let (eta_cauchy, _) = cauchy_point_fallback(&grad_riemann, grad_norm_sq, kappa_grad, delta);
+
+        // The quadratic model m(eta) = g_euc . eta + 1/2 eta^T H_euc eta, exactly as pred_reduction
+        // computes it in fit_rtr.
+        let model_value = |eta: &[f64]| -> f64 {
+            let linear: f64 = (0..2).map(|i| g_euc[i] * eta[i]).sum();
+            let quadratic: f64 = (0..2)
+                .map(|i| (0..2).map(|j| eta[i] * h_euc[i][j] * eta[j]).sum::<f64>())
+                .sum();
+            linear + 0.5 * quadratic
+        };
+        // The true (non-quadratic) objective: identical to the model near the origin, but with a
+        // quartic penalty that only matters far from it.
+        let true_value = |eta: &[f64]| -> f64 {
+            let norm_sq: f64 = eta.iter().map(|v| v * v).sum();
+            model_value(eta) + quartic_coeff * norm_sq * norm_sq
+        };
+        let agreement_ratio = |eta: &[f64]| -> f64 {
+            let pred_reduction = -model_value(eta);
+            let actual_reduction = -true_value(eta);
+            actual_reduction / pred_reduction
+        };
+
+        let rho_tcg = agreement_ratio(&eta_tcg);
+        let rho_cauchy = agreement_ratio(&eta_cauchy);
+
+        assert!(
+            rho_tcg < 0.0,
+            "the unconstrained Newton/tCG step should overshoot into the quartic-dominated \
+             region and make the true objective worse than predicted: rho_tcg = {rho_tcg}, \
+             eta_tcg = {eta_tcg:?}"
+        );
+        assert!(
+            rho_cauchy > 0.9,
+            "the curvature-disagreement fallback should stay conservative enough that predicted \
+             and actual reduction agree well: rho_cauchy = {rho_cauchy}, eta_cauchy = {eta_cauchy:?}"
         );
     }
 }
