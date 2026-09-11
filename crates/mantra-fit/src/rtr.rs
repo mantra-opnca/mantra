@@ -21,8 +21,8 @@
 #![allow(clippy::needless_range_loop)]
 
 use mantra_data::SegmentedPopulation;
-use mantra_engine::{evaluate_population, solve_cholesky};
-use mantra_information::population_laplace_nll_implicit_function_theorem_closure;
+use mantra_engine::{evaluate_population_with_cache, solve_cholesky, SubjectModeCache};
+use mantra_information::population_laplace_nll_implicit_function_theorem_closure_cached;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
@@ -39,6 +39,7 @@ fn full_gradient_and_hessian(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     base: &JointCoordinates,
+    cache: Option<&SubjectModeCache>,
 ) -> Result<(Vec<f64>, Vec<Vec<f64>>)> {
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
@@ -46,7 +47,9 @@ fn full_gradient_and_hessian(
     let d = p + o + r;
 
     let (gradient_decomp, hessian_decomp) =
-        population_laplace_nll_implicit_function_theorem_closure(&candidate, population, policy)?;
+        population_laplace_nll_implicit_function_theorem_closure_cached(
+            &candidate, population, policy, cache,
+        )?;
 
     let theta = &gradient_decomp.gradient.values;
     let h_raw = &hessian_decomp.information.values;
@@ -193,6 +196,7 @@ pub fn fit_rtr(
     config: &FitConfig,
 ) -> Result<FitResult> {
     clear_closure_cache();
+    let mut cache = SubjectModeCache::new();
 
     let omega_dimension = initial.eta_dimension() * (initial.eta_dimension() + 1) / 2;
     if population.subjects.len() < omega_dimension {
@@ -217,7 +221,8 @@ pub fn fit_rtr(
             population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
         };
 
-    let mut current_eval = evaluate_population(initial, &active_population, policy)?;
+    let mut current_eval =
+        evaluate_population_with_cache(initial, &active_population, policy, Some(&cache))?;
     let mut current_obj = current_eval.objective_value()?;
 
     if !policy.retry_captured_subjects {
@@ -238,10 +243,16 @@ pub fn fit_rtr(
     let mut x_k = coordinates.to_vec();
     let d = x_k.len();
 
-    let (mut grad_coords, mut hess_coords) =
-        full_gradient_and_hessian(&model, &active_population, policy, &coordinates)?;
+    let (mut grad_coords, mut hess_coords) = full_gradient_and_hessian(
+        &model,
+        &active_population,
+        policy,
+        &coordinates,
+        Some(&cache),
+    )?;
 
-    let (mut g_k, mut lower_k) = assemble_metric(&model, &active_population, policy, config)?;
+    let (mut g_k, mut lower_k) =
+        assemble_metric(&model, &active_population, policy, config, Some(&cache))?;
     let grad_riemann = solve_cholesky(&lower_k, &grad_coords)?;
     let mut grad_norm = riemannian_inner_product(&g_k, &grad_riemann, &grad_riemann)
         .abs()
@@ -288,7 +299,12 @@ pub fn fit_rtr(
         let candidate_coords = coordinates.with_vec(&candidate_x);
 
         let eval_trial = apply_coordinates(&model, &candidate_coords).and_then(|cand_model| {
-            let cand_eval = evaluate_population(&cand_model, &active_population, policy)?;
+            let cand_eval = evaluate_population_with_cache(
+                &cand_model,
+                &active_population,
+                policy,
+                Some(&cache),
+            )?;
             let obj = cand_eval.objective_value()?;
             Ok((cand_model, obj, cand_eval))
         });
@@ -344,6 +360,7 @@ pub fn fit_rtr(
                         x_k = candidate_x;
                         current_obj = cand_obj;
                         current_eval = cand_eval;
+                        cache.record_from_population(&current_eval);
 
                         if !policy.retry_captured_subjects {
                             for failure in &current_eval.failures {
@@ -367,9 +384,15 @@ pub fn fit_rtr(
                             &active_population,
                             policy,
                             &coordinates,
+                            Some(&cache),
                         )?;
-                        let (next_g, next_lower) =
-                            assemble_metric(&model, &active_population, policy, config)?;
+                        let (next_g, next_lower) = assemble_metric(
+                            &model,
+                            &active_population,
+                            policy,
+                            config,
+                            Some(&cache),
+                        )?;
                         let next_grad_riem = solve_cholesky(&next_lower, &next_grad)?;
                         let next_grad_norm =
                             riemannian_inner_product(&next_g, &next_grad_riem, &next_grad_riem)
@@ -428,5 +451,6 @@ pub fn fit_rtr(
         converged,
         trace,
         &permanently_excluded,
+        Some(&cache),
     )
 }

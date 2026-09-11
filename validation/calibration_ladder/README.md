@@ -63,6 +63,10 @@ are reported here rather than only in commit history:
    `objective_tolerance` from 1e-4 to 1e-9 (with more iteration headroom) closed the gap: MANTRA
    now matches `lme4`'s exact ML estimate to **~1e-4 relative agreement on every one of 20 Monte
    Carlo replicates** (mean absolute difference in `THETA`: 0.0006; in `omega²`/`sigma²`: ~1e-7).
+   **This specific measurement was against the `domain: "positive"` workaround fixture, before
+   #111 reverted `THETA` to `domain: "real"` — it has not been re-checked since, and a fresh
+   `domain: "real"` run shows a very different (−12.8% mean signed bias) result; see
+   [#132](https://github.com/jprybylski/mantra/issues/132), filed while implementing #113.**
 4. **The same tightened tolerance revealed the opposite failure mode on Tier 1**: 19 of 20
    replicates report `converged: false` (hitting the iteration cap without satisfying either
    stopping criterion) — but the resulting `CL`/`V`/Omega estimates agree with an independent
@@ -107,7 +111,7 @@ Applying it to all four tiers here:
 | 0 | 40 | 1 (`var(ETA_THETA)`) | 40 | Comfortable — and this model needs repeated measures, not time-richness, to separate omega from sigma, which it has |
 | 1 | 24 | 3 (2 variances + 1 covariance, estimated even though truth's covariance is 0) | 8 | Technically under the rule, but 12 dense observations/subject appear to compensate — independently confirmed: `nlmixr2` shows the same magnitude of omega bias on the same data, so this is a real estimator/design property, not a MANTRA quirk |
 | 2 | 40 | 3 | 13.3 | Comfortable (raised from an initial 32, i.e. 10.7/term — right at the boundary) |
-| 6 | 8 | 3 (2 variances + 1 covariance) | 2.7 | **Well under the rule** — see the identifiability finding below |
+| 6 | 8 | 1 (`var(ETA_VMAX)`; `ETA_KA` was removed in #113's redesign) | 8 | Technically under the rule (matches Tier 1's precedent), and the identifiability ridge this table originally flagged is confirmed fixed — see below |
 
 None of these designs went through a formal design-optimality analysis (that's issues #45/#49's
 scope, not this one's) — this table is a cheap necessary-condition check, not a sufficiency
@@ -155,48 +159,75 @@ that later work. Tier 0's audit is an *exact* closed form (compound-symmetry mul
 normal via the matrix-determinant lemma), not quadrature at all, since Tier 0's own gate demands
 machine-precision agreement, a strictly stronger claim than adaptive-quadrature agreement.
 
-## Tier 6 is not calibration evidence yet: a cost problem and an identifiability problem
+## Tier 6: the identifiability ridge is fixed (#113); still not a full calibration claim (#133)
 
-Tier 6's `generic_ode` Michaelis-Menten component surfaced two distinct, filed problems, neither
-fixed in this issue (and neither touched by the tolerance fix above, which only applies to Tiers
-0/1/2):
+Tier 6's `generic_ode` Michaelis-Menten component surfaced three distinct, filed problems.
 
-**Cost — [issue #112](https://github.com/jprybylski/mantra/issues/112).** Fitting is
+**Cost — [issue #112](https://github.com/jprybylski/mantra/issues/112), fixed.** Fitting was
 disproportionately slow: a single 8-subject, 2-random-effect, 30-iteration fit took **23+
 CPU-minutes** before being killed, versus well under a second for Tier 1's 24-subject analytical
-kernel at 100 iterations. This is not attributable to genuine model stiffness (no unusually large
-rate constants) and was not root-caused inside `mantra-engine`/`mantra-fit` — see the issue.
-Two harness-level mitigations avoid the worst of it without fixing the underlying cause: Tier 6
-defaults to a smaller subject count (8, vs. 24-40 for the other tiers) and a smaller, independent
-replicate count (`--tier6-replicates`), and its `FitConfig.initial_step` is reduced to 0.1 (the
-other tiers keep the default 1.0), since the default step could otherwise push an early trial
-point into a region where diffsol's nonlinear ODE solver fails outright rather than converging
-slowly.
+kernel at 100 iterations. A chain of fixes (#117, #118, #119, #124) brought a 30-iteration fit down
+to ~17-45s, which is what unblocked the identifiability redesign below — fixing #113 properly
+(more/better-placed samples, rebalancing free-Omega-terms/subjects) would otherwise have made this
+cost problem worse. Tier 6's `FitConfig.initial_step` is still reduced to 0.1 (the other tiers keep
+the default 1.0): the default step can push an early natural-gradient trial point into a region
+where diffsol's nonlinear ODE solver fails outright rather than converging slowly.
 
-**Identifiability — [issue #113](https://github.com/jprybylski/mantra/issues/113), blocked on
-#112.** Per the design-adequacy table above (2.7 subjects/free-Omega-term, well under this
-repo's own ≥10 rule), and confirmed empirically: across the 5 replicates below, `KA` is biased
-low in *every* replicate (42-61%), trading off against `KM`/`VMAX` (low `KA` pairs with high
-`KM`+`VMAX`) — the signature of a genuine ridge in the likelihood from sparse single-dose
-sampling that doesn't guarantee separating the saturated (`C >> Km`) from sub-saturated
-(`C << Km`) regime, not slow optimizer convergence. One replicate's reported standard errors
-exceed the point estimates themselves.
+**Identifiability — [issue #113](https://github.com/jprybylski/mantra/issues/113), fixed.** The
+original design had 3 free Omega terms (`var(ETA_KA)`, `var(ETA_VMAX)`, their covariance) over 8
+subjects (2.7 subjects/term, well under this repo's own ≥10 rule), and 3 sparse per-subject sample
+windows chosen for "rough plausibility" that didn't guarantee separating the saturated
+(`C >> Km`, elimination ≈ `Vmax`) from sub-saturated (`C << Km`, only `Vmax/Km` identified) regime.
+Confirmed empirically: across 5 replicates, `KA` was biased low in *every* replicate (42-61%),
+trading off against `KM`/`VMAX` (low `KA` paired with high `KM`+`VMAX`) — the signature of a
+genuine likelihood ridge, not slow optimizer convergence.
 
-| Replicate | KA (truth 1.0) | KM (truth 2.0) | VMAX (truth 5.0) | SIGMA_ADD (truth 0.1) |
-|---|---|---|---|---|
-| 0 | 0.39 (−61%) | 6.65 (+233%) | 8.84 (+77%) | 0.25 (+153%) |
-| 1 | 0.48 (−52%) | 11.47 (+474%) | 7.84 (+57%) | 0.27 (+167%) |
-| 2 | 0.57 (−43%) | 2.56 (+28%) | 4.12 (−18%) | 0.11 (+5%) |
-| 3 | 0.58 (−42%) | 3.31 (+65%) | 4.31 (−14%) | 0.13 (+31%) |
-| 4 | 0.41 (−59%) | 9.46 (+373%) | 8.94 (+79%) | 0.35 (+246%) |
+The fix has two parts:
+1. **Dropped to a single random effect** — `ETA_KA` removed, so `Ka_i` is now a plain fixed
+   effect with no IIV (matching #113's own suggested compromise). This raises subjects/free-
+   Omega-term from 2.7 to 8, the same "technically under the ≥10 rule but empirically fine"
+   territory as Tier 1 (see the design-adequacy table above).
+2. **Repositioned the sparse sampling windows** using the truth model's actual probed
+   concentration-time profile (dose 100mg bolus into `Depot`, `Ka=1.0`, `V=5`, `Vmax=5.0`,
+   `Km=2.0`) rather than "rough plausibility": `(0.75, 1.5)` near the population-typical peak
+   (≈4-6x `Km`, and still ≈2-2.75x `Km` even for the fastest plausible eliminator in this
+   population), `(2.5, 4.0)` as a transition/shape window, and `(5.5, 9.0)` pushed later than the
+   original `(5.0, 8.0)` so the typical subject is reliably sub-`Km` for the whole window. No
+   fixed window guarantees both regimes for *every* possible per-subject draw — a slow eliminator
+   can still be above `Km` at t=9h, since time-to-sub-`Km` varies roughly 5x across this
+   population's plausible `Vmax_i` range — this is an accepted, documented limitation of sparse
+   sampling under unknown individual PK, not something a design can fully eliminate.
 
-**Fixing this properly (more/better-placed samples, and rebalancing the free-Omega-terms/subjects
-ratio, e.g. dropping to a single random effect) would raise Tier 6's cost further, so #113 is
-deliberately blocked on #112 rather than fixed here.** Until both land, Tier 6's numbers in this
-README are reported for transparency, not as a calibration claim — consistent with Tier 6 having
-no gated per-parameter accuracy check in `verify_calibration_ladder.py` (its only gate is the
-Laplace failure map's nonzero spread, which the fixture does satisfy regardless of the
-identifiability problem).
+**Confirmed fixed** via a measured 30-replicate full study (28/30 successful; `--seed 20260910`):
+`KA` mean absolute relative bias is now **8.9%**, with no consistent direction (vs. the old
+design's 42-61% *low in every replicate*). `V` similarly recovers cleanly (6.0%).
+
+A latent, unrelated numerical-stability bug was also found and fixed while wiring up this
+redesign's Laplace-vs-quadrature audit (Tier 6 now has 1 random effect, so the harness needed a
+univariate oracle rather than reusing Tier 0's intercept-model closed form — an existing but
+previously-unused `mantra-reference::marginal_likelihood::reference_marginal_loglik_1d`):
+`log_expectation_of_negated`'s numerical-stability shift used `g(0.0)` instead of the integration
+domain's actual minimum, which overflows `exp()` whenever a subject's true conditional mode is far
+from `z=0` — exactly what an under-converged fit produces. Every successful Tier 6 replicate's
+audit value was silently `None` (non-finite) before this fix; both the 1D and 2D oracles in
+`crates/mantra-reference/src/marginal_likelihood.rs` now pre-scan for a safe shift, with a
+regression test (`marginal_loglik_1d_stays_finite_when_the_mode_is_far_from_zero`).
+
+**Still not a full calibration claim — [issue #133](https://github.com/jprybylski/mantra/issues/133).**
+The ridge is gone, but Tier 6 fits remain measurably looser than Tiers 0-2: mean absolute relative
+bias over the same 28-replicate full study is `VMAX` 29.1%, `KM` 30.9%, `SIGMA_ADD` 65.0%,
+`omega_variance[ETA_VMAX]` 101.2%; 95% coverage is below nominal even for the well-identified `KA`
+(64.3% observed) and `V` (64.3% observed). Iteration counts (min 23, max the 250-iteration cap,
+mean 215.9) and a 0/28 `converged` rate point at a harder, still-converging objective surface
+rather than a design defect — `generic_ode` Michaelis-Menten is intrinsically harder to optimize
+than the other tiers' closed-form kernels, and this looks nothing like the suspiciously *early*
+stopping in #132's unrelated Tier 0 finding below. Per this, `verify_calibration_ladder.py` gives
+Tier 6 an explicit but deliberately loose relative-bias bound (a regression guard against a future
+gross blowup, not an accuracy claim — see the script's `THRESHOLDS` comments) and leaves its
+coverage/empirical-SD-vs-SE checks reported, not gated. The Laplace-vs-quadrature error remains
+Tier 6's only real gate: mean 596.9, range 33.2-1790.5 across 28 replicates — genuinely nonzero
+spread from a now-correct oracle, confirming the audit is sensitive to real curvature rather than
+silently degenerate.
 
 ## A finding: natural-gradient defect for `domain: "real"` fixed effects in `generic_ode`
 
@@ -213,16 +244,23 @@ was found) — the defect was specifically in the fixed-effect gradient/step for
 chart: `mantra-engine`'s diffsol-native forward-sensitivity closure for `generic_ode` hardcoded
 the log-chart's `dp/dtheta = p` factor for every fixed effect regardless of its declared domain.
 **Fixed** (see the commit closing #111); Tier 0's `THETA` uses `domain: "real"` again, as
-originally intended for this tier's linear-Gaussian demonstration.
+originally intended for this tier's linear-Gaussian demonstration. **This specific gradient defect
+is fixed** — regression tests in `mantra-engine::ode` and `mantra-fit` cover it directly — but a
+full-scale run since this fix landed surfaces a different, unexplained problem specific to
+`domain: "real"`: see [#132](https://github.com/jprybylski/mantra/issues/132).
 
 ## Filed issues from this work
 
 | Issue | What | Status here |
 |---|---|---|
 | [#111](https://github.com/jprybylski/mantra/issues/111) | `domain: "real"` fixed effects get ~zero gradient in `generic_ode` | Fixed (Tier 0 uses `domain: "real"` again) |
-| [#112](https://github.com/jprybylski/mantra/issues/112) | Tier 6 `generic_ode` fitting is disproportionately slow (23+ CPU-min for 8 subjects) | Mitigated (smaller N/replicates/step), not fixed |
-| [#113](https://github.com/jprybylski/mantra/issues/113) | Tier 6 fixture under-identified (2.7 subjects/Omega-term, KA/Km/Vmax ridge) | Blocked on #112, not fixed |
+| [#112](https://github.com/jprybylski/mantra/issues/112) | Tier 6 `generic_ode` fitting is disproportionately slow (23+ CPU-min for 8 subjects) | Fixed (#117, #118, #119, #124 — a 30-iteration fit is now ~17-45s) |
+| [#113](https://github.com/jprybylski/mantra/issues/113) | Tier 6 fixture under-identified (2.7 subjects/Omega-term, KA/Km/Vmax ridge) | **Fixed** — single random effect + repositioned sampling windows; `KA` mean absolute bias 42-61% → 8.9% |
 | [#114](https://github.com/jprybylski/mantra/issues/114) | `converged` flag unreliable in both directions | Worked around in verification methodology, not fixed |
+| [#132](https://github.com/jprybylski/mantra/issues/132) | Tier 0 (`domain: "real"`) fails every full-scale gate; optimizer stops after ~7 iterations (mean) of a 250 budget | Filed (side-discovery while implementing #113), not fixed — unrelated to Tier 6 |
+| [#133](https://github.com/jprybylski/mantra/issues/133) | Tier 6 fits still don't converge in 250 iterations; coverage below nominal even for `KA`/`V` | Filed (side-discovery while implementing #113), not fixed |
+| [#134](https://github.com/jprybylski/mantra/issues/134) | Tier 1/2 full-scale (500-replicate) gates have never been validated; some fail (omega/residual coverage, mean-absolute bias) | Filed (side-discovery while implementing #113), not fixed — likely a threshold-calibration gap, not a scientific defect |
+| a latent bug in `mantra-reference::marginal_likelihood` | `log_expectation_of_negated`'s numerical-stability shift overflowed `exp()` when a subject's true mode is far from `z=0` | **Fixed** while implementing #113 (both the 1D and 2D oracles), with a regression test |
 
 ## Reproduction
 
@@ -251,33 +289,45 @@ hand-typed.
 
 ## Results
 
-**Headline**: the smoke-scale run below (20 replicates for Tiers 0/1/2, 5 for Tier 6) verifies
-`verify_calibration_ladder.py --mode smoke` PASSED (76/76 checks). More importantly, Tiers 0-2
-were checked against independent external tools on the identical simulated data (see "External
-validation" above): Tier 0 matches `lme4`'s exact ML optimum to ~1e-4 relative agreement on every
-replicate; Tiers 1-2 match independent `nlmixr2` FOCEI fits to within ~1% (fixed effects) and
-~0.0003 absolute (Omega terms) on every replicate. This is a quick, checked-in illustration, not
-the statistically powered claim — that requires `just calibration-ladder`'s 500/30-replicate
-study, which was not run for this checked-in snapshot.
+**Headline**: with #112's cost fix, this session ran the full 500/30-replicate study
+(`just calibration-ladder`) for what appears to be the first time it has ever completed —
+previously too slow to run (see the old "not run for this checked-in snapshot" note this replaces).
+It does **not** report a clean `verify_calibration_ladder.py --mode full` PASS: Tier 0 fails almost
+every gated check ([#132](https://github.com/jprybylski/mantra/issues/132), a `domain: "real"`
+regression unrelated to Tier 6), and Tiers 1/2 miss several full-scale coverage/mean-absolute-bias
+thresholds that were apparently never checked against real data before now
+([#134](https://github.com/jprybylski/mantra/issues/134)). Both are side-discoveries from this
+session's #113 work, filed and tracked separately — neither is fixed here. What *is* confirmed:
+Tier 6's `KA`-vs-`KM`/`VMAX` identifiability ridge (#113) is fixed, and Tiers 1-2's smoke-scale
+numbers below (independently checked against `nlmixr2` — see "External validation" above) are
+reproduced unchanged by this session's full run in signed-bias terms, so that external-validation
+claim still stands for Tiers 1-2. **Tier 0's `lme4` external-validation claim above should now be
+treated as unverified** pending #132 — a fresh `domain: "real"` run shows −12.8% mean signed
+`THETA` bias, not the ~1e-4 relative agreement previously claimed (which was against the
+`domain: "positive"` workaround fixture, before #111's fix reverted it).
 
 | Tier | N | Converged (unreliable, see #114) | Fixed-effect mean bias | Omega/residual mean bias | Laplace-vs-quadrature (mean, max) |
 |---|---|---|---|---|---|
-| 0 | 40 | 20/20 | THETA +0.6% | SIGMA_ADD +0.4%, omega_variance −10.1% | 0.0, 0.0 (exact) |
-| 1 | 24 | 1/20 | CL +0.9%, V +0.1% | SIGMA_ADD +0.1%, omega_variance −5.5% / −8.9% | 10.4, 18.5 |
-| 2 | 40 | 19/20 | CL +1.2%, V −0.4%, Ka +0.2% | SIGMA_ADD −3.4%, SIGMA_PROP −4.6%, omega terms −3% to −13% | 1.6, 5.6 |
-| 6 | 8 | 0/5 (no floor — see gate) | not reported — see the identifiability finding above | not reported | 11.3, 26.0 |
+| 0 | 40 | 0/500 | THETA −12.8% — **see #132, not a calibration claim** | SIGMA_ADD +29.9%, omega_variance +36.1% — **see #132** | 38.5, — (ceiling 1e-6; **see #132**) |
+| 1 | 24 | 1/20 (smoke) | CL +0.9%, V +0.1% | SIGMA_ADD +0.1%, omega_variance −5.5% / −8.9% | 10.4, 18.5 (smoke) |
+| 2 | 40 | 19/20 (smoke) | CL +1.2%, V −0.4%, Ka +0.2% | SIGMA_ADD −3.4%, SIGMA_PROP −4.6%, omega terms −3% to −13% | 1.6, 5.6 (smoke) |
+| 6 | 8 | 0/30 (28 successful; no floor — see gate) | KA 8.9%, V 6.0% (mean absolute) | VMAX 29.1%, KM 30.9%, SIGMA_ADD 65.0%, omega_variance 101.2% (mean absolute, n=28) | 596.9 mean, 33.2-1790.5 range (n=28) |
 
-**Tier 0's row above is stale**: it was generated before #111's fix, with `THETA` on
-`domain: "positive"` (the workaround). The fixture now uses `domain: "real"` again (see the
-finding above), but `just calibration_ladder`'s example regenerates all four tiers in one run —
-including Tier 6, currently too slow to re-run routinely (#112) — so this table is intentionally
-left unregenerated until #112 lands rather than paying that cost for an unrelated tier. The
-regression tests added alongside #111's fix (`mantra-engine::ode` and `mantra-fit`) already cover
-the defect directly; don't treat this stale row as evidence either way in the meantime.
+**Tier 0's row is from the full 500-replicate study** (real `domain: "real"` data, superseding the
+old stale `domain: "positive"`-workaround placeholder) — it is deliberately reported, not
+presented as calibration evidence, per #132. **Tiers 1/2's rows are still the original smoke-scale
+(20-replicate) numbers**, unchanged by this session and independently verified against `nlmixr2`;
+their *full*-scale numbers exist in this session's run too but miss several coverage/bias
+thresholds (#134) that were never checked before, so they're not substituted in here pending that
+issue's resolution. **Tier 6's row is the full 30-replicate study** (28 successful; #113's own
+target), reported as mean *absolute* relative bias (not signed) since the point of this row is
+"how far off can a single fit be," not a directional claim — see the Tier 6 section above and
+issue #133 for why this remains looser than Tiers 1/2 despite the ridge being fixed.
 
-Tier 1's convergence rate (1/20) looks alarming in isolation but is the confirmed-false-negative
-from #114 above, not a sign the fits are wrong — its fixed-effect and omega bias numbers in this
-table are the ones independently verified against `nlmixr2` to be accurate.
+Tier 1's smoke-scale convergence rate (1/20) looks alarming in isolation but is the
+confirmed-false-negative from #114 above, not a sign the fits are wrong — its fixed-effect and
+omega bias numbers in this table are the ones independently verified against `nlmixr2` to be
+accurate.
 
 Omega-variance terms consistently show a modest **negative** bias (−3% to −13%) across every
 tier — per "External validation" above, this is now a *verified* property of Laplace/FOCE-type

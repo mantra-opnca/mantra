@@ -6,11 +6,16 @@
 //! native `.reset(...)`/mass-matrix event machinery is not used, matching the validated pattern
 //! in `validation/solver-spike/README.md`.
 //!
-//! Capability boundary (see `docs/architecture.md` and issue #29/#30): this module gives value
-//! simulation and first-order forward sensitivities in `[fixed_log; eta]` coordinates natively
-//! from diffsol's own `rhs_sens_implicit`/`bdf_sens` machinery. diffsol's public sensitivity API
-//! is first-order only, with no native second-order (Hessian) forward-sensitivity solve — issue
-//! #30 closes that gap, at every order up to fourth, without diffsol's help, via
+//! Capability boundary (see `docs/architecture.md` and issue #29/#30): this module gives
+//! first-order forward sensitivities in `[fixed_log; eta]` coordinates natively from diffsol's own
+//! `rhs_sens_implicit`/`bdf_sens` machinery (`solve_ode_segment`). Value-only simulation instead
+//! uses `solve_ode_segment_value_only`'s plain `rhs_implicit`/`bdf` (issue #117): solver telemetry
+//! found diffsol's native sensitivity Newton corrector far more expensive per step than this
+//! module's own hand-rolled augmented solves for this workload, so a value-only caller — a
+//! backtracking line-search trial evaluation, a final-prediction build — no longer pays for
+//! sensitivities it discards. diffsol's public sensitivity API is first-order only, with no native
+//! second-order (Hessian) forward-sensitivity solve — issue #30 closes that gap, at every order up
+//! to fourth, without diffsol's help, via
 //! **forward-over-forward sensitivity ODEs**: `mantra_model::ExecutableModelPlan::
 //! ode_derivative_forward` is already generic over `DualNumber`, so seeding the ODE **state**
 //! itself as a `SecondOrderDual`/`HigherOrderDual` whose derivative tensors already carry the
@@ -58,12 +63,13 @@ use diffsol::{
 };
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
-    CompiledComponent, CompiledOdeComponent, DualNumber, ExecutableModelPlan, ForwardValue,
+    canonical_tuples, retained_indices_order3, retained_indices_order4, CompiledComponent,
+    CompiledOdeComponent, DualNumber, ExecutableModelPlan, ForwardValue, Grading, GradingPolicy,
     HigherOrderDual, PredictionSource, SecondOrderDual, Tensor2, Tensor3, Tensor4,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
-use crate::{Prediction, PredictionRecordState};
+use crate::{telemetry, Prediction, PredictionRecordState};
 
 type M = NalgebraMat<f64>;
 type LS = NalgebraLU<f64>;
@@ -74,14 +80,23 @@ type V = NalgebraVec<f64>;
 /// mixed-partial tensor per compartment (`chunk_len` per `SymmetricIndex`, e.g. 210 at joint
 /// dimension 6 through order 4) and is `n_compartments * chunk_len` wide — hundreds of entries for
 /// realistic models. Unlike `M`/`V`/`LS` above (used by the plain forward solve and the eta-only
-/// second-order conditional-mode search, both small), this augmented Jacobian is genuinely sparse:
-/// `jac` below computes it one `chunk_len`-sized "slot" at a time, and each slot's output only
-/// depends on that same slot's input across compartments (the standard structural fact that a
-/// tensor-order component's sensitivity equation is driven by its own and lower orders, never
-/// higher ones, and — as this closure is written — not even by other components at the same
-/// order) — i.e. the true Jacobian is block-diagonal with `chunk_len` independent
-/// `n_compartments x n_compartments` blocks, not the dense `n_compartments*chunk_len` square
-/// matrix a dense solver would factor. `FaerSparseLU`/`FaerSparseMat` let diffsol's own
+/// second-order conditional-mode search, both small), the Jacobian `jac` below *supplies* is
+/// genuinely sparse: it is computed one `chunk_len`-sized "slot" at a time, and each slot's
+/// output depends only on that same slot's input across compartments — block-diagonal with
+/// `chunk_len` independent `n_compartments x n_compartments` blocks, not the dense
+/// `n_compartments*chunk_len` square matrix a dense solver would factor.
+///
+/// Note what that sentence does and does not claim. It describes the Jacobian this module
+/// *hands to diffsol*, which is deliberately approximate. The **true** Jacobian of the augmented
+/// system is block *lower triangular*, not block diagonal: by Faà di Bruno, slot `alpha`'s
+/// augmented RHS depends on every slot whose multi-index is a sub-multiset of `alpha`, so e.g.
+/// `d(F_{(i,j)})/d(x_{(i)}) = f_yy * x_{(j)}` is nonzero. The coupling is created inside
+/// `HigherOrderDual`'s own arithmetic, not by the expression tree (which only ever reads
+/// `State{id}` *value* leaves), which is why it is easy to miss. Dropping the strictly-lower part
+/// is legitimate — see `solve_ode_segment_second_order`'s doc comment for the argument that an
+/// approximate Jacobian changes the Newton convergence *rate* and not the root — and the sparsity
+/// detection below is honest because diffsol probes the supplied `jac`, never the true one.
+/// `FaerSparseLU`/`FaerSparseMat` let diffsol's own
 /// `OdeBuilder::build()` auto-detect this sparsity (via NaN-propagation probing of `jac`, its
 /// existing JVP closure — no hand-written sparsity pattern needed) and factor only the nonzero
 /// blocks, rather than a dense `chunk_len^2`-times-larger factorization (issue #112: this dense
@@ -108,6 +123,56 @@ type HigherOrderV = FaerVec<f64>;
 /// wall-clock one) keeps `RuntimePolicy::deterministic` meaningful: the same inputs always accept
 /// or reject the same way, independent of machine load.
 const GENERIC_ODE_STEP_BUDGET: usize = 5_000;
+
+/// Hands one finished solve's diffsol-side counters to [`crate::telemetry`].
+///
+/// diffsol already tracks exactly what is needed to tell apart the three candidate explanations
+/// for issue #112's "~170-230 steps per solve regardless of segment duration": Newton iterations
+/// (is the corrector the constraint?), local error-test failures (is accuracy the constraint?),
+/// and Jacobian/LU setups broken down by cause. Nothing read these before; the step counters in
+/// the loops below existed only to trip `GENERIC_ODE_STEP_BUDGET` and were then discarded.
+///
+/// `augmented_state_width` is the full diffsol state length and `targets` the number of record
+/// times this solve wrote out (1 for a per-record solve, more for a batched observation run), so
+/// the snapshot can report how wide the integrated system actually was and how much batching
+/// happened. `construction_wall_time_ns` is the caller-measured wall time of the `OdeBuilder::build()`
+/// call that produced this solve's solver instance — diffsol's own `OdeSolverStatistics` has no
+/// counter for construction or its internal Hairer-Norsett-Wanner `h0` search (issue #120: this is
+/// the slice a `reset`-based redesign would actually be able to save, as opposed to the BDF
+/// order/step-size ramp below, which a `reset` cannot preserve — see
+/// `crates/mantra-engine/src/telemetry.rs`'s `CONSTRUCTION_WALL_TIME_NS` doc). Costs a handful of
+/// relaxed atomic adds, and only when telemetry is enabled.
+fn record_solve_telemetry(
+    order: telemetry::SolveOrder,
+    augmented_state_width: usize,
+    targets: usize,
+    statistics: &diffsol::ode_solver::OdeSolverStatistics,
+    construction_wall_time_ns: u64,
+) {
+    if !telemetry::is_enabled() {
+        return;
+    }
+    telemetry::record_segment_solve(
+        order,
+        augmented_state_width,
+        targets,
+        telemetry::SegmentSolveStatistics {
+            steps: statistics.number_of_steps as u64,
+            error_test_failures: statistics.number_of_error_test_failures as u64,
+            newton_iterations: statistics.number_of_nonlinear_solver_iterations as u64,
+            newton_failures: statistics.number_of_nonlinear_solver_fails as u64,
+            linear_solver_setups: statistics.number_of_linear_solver_setups as u64,
+            linear_solver_setups_from_convergence_fail: (statistics
+                .number_of_linear_solver_setups_from_first_convergence_fail
+                + statistics.number_of_linear_solver_setups_from_second_convergence_fail)
+                as u64,
+            linear_solver_setups_from_error_test_fail: statistics
+                .number_of_linear_solver_setups_from_error_test_fail
+                as u64,
+        },
+        construction_wall_time_ns,
+    );
+}
 
 /// A `GenericOde` component's boundary state at one event-record time: each compartment's value
 /// plus its exact forward derivatives in the same `[fixed_log; eta]` coordinate order
@@ -447,6 +512,7 @@ fn solve_ode_segment(
     let atol = 1e-10;
     let p = vec![0.0; dimension];
 
+    let construction_started = std::time::Instant::now();
     let problem = OdeBuilder::<M>::new()
         .p(p)
         .rtol(rtol)
@@ -461,10 +527,20 @@ fn solve_ode_segment(
     let mut solver = problem
         .bdf_sens::<LS>()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
 
     let (y_mat, sens_mats, _stop) = solver
         .solve_dense_sensitivities(&[dt])
         .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
+    // `n * (1 + dimension)`: diffsol carries the state plus one sensitivity vector per parameter
+    // direction internally, so the effective integrated width is not just `n`.
+    record_solve_telemetry(
+        telemetry::SolveOrder::First,
+        n * (1 + dimension),
+        1,
+        solver.get_statistics(),
+        construction_wall_time_ns,
+    );
 
     let mut compartments = Vec::with_capacity(n);
     for i in 0..n {
@@ -482,16 +558,766 @@ fn solve_ode_segment(
     })
 }
 
+/// Batches every consecutive no-discontinuity target (`targets`, sorted ascending, all `>=
+/// state.time`) into ONE `bdf_sens` integration instead of one independent `solve_ode_segment`
+/// call per target — the first-order sibling of `solve_ode_run_higher_order` (issue #124; that
+/// function's doc comment has the full batching rationale and the step-count evidence from issue
+/// #112). Unlike the higher-order and second-order run-batched solves, this needs no hand-rolled
+/// step/interpolate loop: diffsol's own `SensitivitiesOdeSolverMethod::solve_dense_sensitivities`
+/// (`solve_ode_segment` already calls it, just with a single-element `t_eval`) accepts a
+/// multi-element, non-decreasing `t_eval` slice and does that loop internally. Every closure and
+/// problem-building step below is identical to `solve_ode_segment`'s; only the solve call and the
+/// unpacking of its now-multi-column result differ.
+fn solve_ode_run(
+    ode: &CompiledOdeComponent,
+    plan: &Rc<ExecutableModelPlan>,
+    state: &OdeState,
+    targets: &[f64],
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    coordinate_of: &BTreeMap<SemanticId, usize>,
+) -> Result<Vec<OdeState>> {
+    if targets.is_empty() {
+        return Ok(Vec::new());
+    }
+    for &t in targets {
+        if t < state.time {
+            return Err(MantraError::Validation(
+                "events are not time ordered".into(),
+            ));
+        }
+    }
+    let base_time = state.time;
+    let last_dt = targets.last().copied().unwrap_or(base_time) - base_time;
+    if last_dt == 0.0 {
+        // every target coincides with the current time; nothing to integrate.
+        return Ok(targets.iter().map(|_| state.clone()).collect());
+    }
+
+    let n = ode.compartments.len();
+    let dimension = fixed
+        .values()
+        .next()
+        .map_or(0, |value| value.derivatives.len());
+
+    for value in fixed.values().chain(random.values()) {
+        if !value.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite parameter passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+    for compartment in &state.compartments {
+        if !compartment.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite state passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+
+    let dose_index = ode
+        .compartments
+        .iter()
+        .position(|id| *id == ode.dose_compartment)
+        .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
+
+    let y0: Vec<f64> = state.compartments.iter().map(|c| c.value).collect();
+    let dy0_dp: Vec<Vec<f64>> = (0..dimension)
+        .map(|k| {
+            state
+                .compartments
+                .iter()
+                .map(|c| c.derivatives[k])
+                .collect()
+        })
+        .collect();
+
+    let compartment_ids = ode.compartments.clone();
+    let fixed_values: BTreeMap<SemanticId, f64> = fixed
+        .iter()
+        .map(|(id, value)| (id.clone(), value.value))
+        .collect();
+    let random_values: BTreeMap<SemanticId, f64> = random
+        .iter()
+        .map(|(id, value)| (id.clone(), value.value))
+        .collect();
+    let fixed_chart_derivative: BTreeMap<SemanticId, f64> = plan
+        .model
+        .parameters
+        .iter()
+        .map(|parameter| {
+            (
+                parameter.id.clone(),
+                parameter.domain.coordinate_derivatives(parameter.value).0,
+            )
+        })
+        .collect();
+    let infusion_rate = state.infusion_rate;
+
+    let rhs_plan = plan.clone();
+    let rhs_compartments = compartment_ids.clone();
+    let rhs_fixed = fixed_values.clone();
+    let rhs_random = random_values.clone();
+    let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+        let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
+            .iter()
+            .enumerate()
+            .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
+            .collect();
+        let fixed_map: BTreeMap<SemanticId, ForwardValue> = rhs_fixed
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+            .collect();
+        let random_map: BTreeMap<SemanticId, ForwardValue> = rhs_random
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+            .collect();
+        for i in 0..n {
+            let base = rhs_plan
+                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
+                .map(|value| value.value)
+                .unwrap_or(f64::NAN);
+            y[i] = base + if i == dose_index { infusion_rate } else { 0.0 };
+        }
+    };
+
+    let jac_plan = plan.clone();
+    let jac_compartments = compartment_ids.clone();
+    let jac_fixed = fixed_values.clone();
+    let jac_random = random_values.clone();
+    let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
+            .iter()
+            .enumerate()
+            .map(|(i, id)| {
+                (
+                    id.clone(),
+                    ForwardValue {
+                        value: x[i],
+                        derivatives: vec![v[i]],
+                    },
+                )
+            })
+            .collect();
+        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        for i in 0..n {
+            y[i] = jac_plan
+                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
+                .map(|value| value.derivatives[0])
+                .unwrap_or(f64::NAN);
+        }
+    };
+
+    let sens_plan = plan.clone();
+    let sens_compartments = compartment_ids.clone();
+    let sens_fixed = fixed_values.clone();
+    let sens_random = random_values.clone();
+    let sens_coordinate_of = coordinate_of.clone();
+    let sens_chart_derivative = fixed_chart_derivative.clone();
+    let sens = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        let state_map: BTreeMap<SemanticId, ForwardValue> = sens_compartments
+            .iter()
+            .enumerate()
+            .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 1)))
+            .collect();
+        let fixed_map: BTreeMap<SemanticId, ForwardValue> = sens_fixed
+            .iter()
+            .map(|(id, value)| {
+                let tangent = sens_coordinate_of.get(id).map_or(0.0, |&idx| {
+                    v[idx] * sens_chart_derivative.get(id).copied().unwrap_or(1.0)
+                });
+                (
+                    id.clone(),
+                    ForwardValue {
+                        value: *value,
+                        derivatives: vec![tangent],
+                    },
+                )
+            })
+            .collect();
+        let random_map: BTreeMap<SemanticId, ForwardValue> = sens_random
+            .iter()
+            .map(|(id, value)| {
+                let tangent = sens_coordinate_of.get(id).map_or(0.0, |&idx| v[idx]);
+                (
+                    id.clone(),
+                    ForwardValue {
+                        value: *value,
+                        derivatives: vec![tangent],
+                    },
+                )
+            })
+            .collect();
+        for i in 0..n {
+            y[i] = sens_plan
+                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
+                .map(|value| value.derivatives[0])
+                .unwrap_or(f64::NAN);
+        }
+    };
+
+    let y0_for_init = y0.clone();
+    let init = move |_p: &V, _t: f64, y: &mut V| {
+        for (i, value) in y0_for_init.iter().enumerate() {
+            y[i] = *value;
+        }
+    };
+    let dy0_dp_for_init = dy0_dp.clone();
+    let init_sens = move |_p: &V, _t: f64, v: &V, y: &mut V| {
+        for i in 0..n {
+            y[i] = dy0_dp_for_init
+                .iter()
+                .enumerate()
+                .map(|(k, row)| v[k] * row[i])
+                .sum();
+        }
+    };
+
+    let rtol = 1e-8;
+    let atol = 1e-10;
+    let p = vec![0.0; dimension];
+
+    let construction_started = std::time::Instant::now();
+    let problem = OdeBuilder::<M>::new()
+        .p(p)
+        .rtol(rtol)
+        .atol(vec![atol; n])
+        .sens_rtol(rtol)
+        .sens_atol(vec![atol; n])
+        .rhs_sens_implicit(rhs, jac, sens)
+        .init_sens(init, init_sens, n)
+        .build()
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+
+    let mut solver = problem
+        .bdf_sens::<LS>()
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+
+    let mut results: Vec<OdeState> = Vec::with_capacity(targets.len());
+    let mut next_idx = 0usize;
+    while next_idx < targets.len() && targets[next_idx] == base_time {
+        results.push(state.clone());
+        next_idx += 1;
+    }
+    if next_idx == targets.len() {
+        return Ok(results);
+    }
+
+    let dts: Vec<f64> = targets[next_idx..].iter().map(|&t| t - base_time).collect();
+    let (y_mat, sens_mats, _stop) = solver
+        .solve_dense_sensitivities(&dts)
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
+    // `n * (1 + dimension)`: same accounting as `solve_ode_segment` (diffsol carries the state plus
+    // one sensitivity vector per parameter direction internally).
+    record_solve_telemetry(
+        telemetry::SolveOrder::First,
+        n * (1 + dimension),
+        targets.len(),
+        solver.get_statistics(),
+        construction_wall_time_ns,
+    );
+
+    for (col, &dt) in dts.iter().enumerate() {
+        let mut compartments = Vec::with_capacity(n);
+        for i in 0..n {
+            let value = y_mat.get_index(i, col);
+            let derivatives: Vec<f64> = (0..dimension)
+                .map(|k| sens_mats[k].get_index(i, col))
+                .collect();
+            compartments.push(ForwardValue { value, derivatives });
+        }
+        results.push(OdeState {
+            compartments,
+            infusion_rate,
+            time: base_time + dt,
+        });
+    }
+
+    Ok(results)
+}
+
+/// The value-only sibling of `solve_ode_segment` (issue #117): plain `rhs_implicit` + `bdf`
+/// instead of `rhs_sens_implicit` + `bdf_sens`, with no sensitivity bookkeeping at all.
+///
+/// This exists because `solve_ode_segment`'s "one path always exercised" design — always
+/// computing first-order forward sensitivities and letting a value-only caller discard them —
+/// turned out not to hold the cost property its own doc comment claimed. Solver telemetry
+/// (`crate::telemetry`, issues #112/#116) measured diffsol's native `bdf_sens` Newton corrector at
+/// ~7.4 iterations/step on the calibration ladder's `generic_ode` Michaelis-Menten fixture — close
+/// to diffsol's default cap of 10, and nowhere near the ~1.1-1.15 iterations/step this module's own
+/// hand-rolled second/higher-order augmented solves achieve — while this path was *also* being
+/// called 2.6x more often than the path that actually needs derivatives (line-search trial
+/// evaluations and final-prediction builds only ever want the value). Across a 3-iteration Tier 6
+/// fit this one path produced 70% of every BDF step taken.
+///
+/// The `rhs`/`jac` closures below are copy-pasted from `solve_ode_segment` rather than shared,
+/// matching this file's existing convention of concrete duplication over premature genericization
+/// (see `solve_ode_segment_higher_order`'s doc comment): both evaluate the state-only Jacobian via
+/// a local order-1 `ForwardValue` tangent and never reference the outer sensitivity dimension, so
+/// the two copies are identical by construction, not merely similar — a change to one is a
+/// correctness bug if not mirrored in the other, exactly the failure mode a shared helper would
+/// prevent, but this module already accepts that trade for the reasons `solve_ode_segment_higher_order`
+/// gives.
+fn solve_ode_segment_value_only(
+    ode: &CompiledOdeComponent,
+    plan: &Rc<ExecutableModelPlan>,
+    state: &OdeState,
+    target: f64,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+) -> Result<OdeState> {
+    let dt = target - state.time;
+    if dt < 0.0 {
+        return Err(MantraError::Validation(
+            "events are not time ordered".into(),
+        ));
+    }
+    if dt == 0.0 {
+        return Ok(state.clone());
+    }
+
+    let n = ode.compartments.len();
+
+    for value in fixed.values().chain(random.values()) {
+        if !value.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite parameter passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+    for compartment in &state.compartments {
+        if !compartment.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite state passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+
+    let dose_index = ode
+        .compartments
+        .iter()
+        .position(|id| *id == ode.dose_compartment)
+        .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
+
+    let y0: Vec<f64> = state.compartments.iter().map(|c| c.value).collect();
+    let compartment_ids = ode.compartments.clone();
+    let fixed_values: BTreeMap<SemanticId, f64> = fixed
+        .iter()
+        .map(|(id, value)| (id.clone(), value.value))
+        .collect();
+    let random_values: BTreeMap<SemanticId, f64> = random
+        .iter()
+        .map(|(id, value)| (id.clone(), value.value))
+        .collect();
+    let infusion_rate = state.infusion_rate;
+
+    let rhs_plan = plan.clone();
+    let rhs_compartments = compartment_ids.clone();
+    let rhs_fixed = fixed_values.clone();
+    let rhs_random = random_values.clone();
+    let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+        let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
+            .iter()
+            .enumerate()
+            .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
+            .collect();
+        let fixed_map: BTreeMap<SemanticId, ForwardValue> = rhs_fixed
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+            .collect();
+        let random_map: BTreeMap<SemanticId, ForwardValue> = rhs_random
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+            .collect();
+        for i in 0..n {
+            let base = rhs_plan
+                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
+                .map(|value| value.value)
+                .unwrap_or(f64::NAN);
+            y[i] = base + if i == dose_index { infusion_rate } else { 0.0 };
+        }
+    };
+
+    let jac_plan = plan.clone();
+    let jac_compartments = compartment_ids.clone();
+    let jac_fixed = fixed_values.clone();
+    let jac_random = random_values.clone();
+    let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
+            .iter()
+            .enumerate()
+            .map(|(i, id)| {
+                (
+                    id.clone(),
+                    ForwardValue {
+                        value: x[i],
+                        derivatives: vec![v[i]],
+                    },
+                )
+            })
+            .collect();
+        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        for i in 0..n {
+            y[i] = jac_plan
+                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
+                .map(|value| value.derivatives[0])
+                .unwrap_or(f64::NAN);
+        }
+    };
+
+    let init = move |_p: &V, _t: f64, y: &mut V| {
+        for (i, value) in y0.iter().enumerate() {
+            y[i] = *value;
+        }
+    };
+
+    // Same tolerance choice as `solve_ode_segment`.
+    let rtol = 1e-8;
+    let atol = 1e-10;
+
+    let construction_started = std::time::Instant::now();
+    let problem = OdeBuilder::<M>::new()
+        .rtol(rtol)
+        .atol(vec![atol; n])
+        .rhs_implicit(rhs, jac)
+        .init(init, n)
+        .build()
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+
+    let mut solver = problem
+        .bdf::<LS>()
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+
+    solver
+        .set_stop_time(dt)
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
+    let mut steps = 0usize;
+    loop {
+        match solver
+            .step()
+            .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?
+        {
+            diffsol::OdeSolverStopReason::TstopReached => break,
+            diffsol::OdeSolverStopReason::InternalTimestep => {
+                steps += 1;
+                if steps > GENERIC_ODE_STEP_BUDGET {
+                    return Err(MantraError::Numerical(format!(
+                        "generic_ode solve exceeded the {GENERIC_ODE_STEP_BUDGET}-step budget \
+                         without reaching the target time"
+                    )));
+                }
+            }
+            diffsol::OdeSolverStopReason::RootFound(..) => {
+                unreachable!("generic_ode never configures a root/event operator on this problem")
+            }
+        }
+    }
+    record_solve_telemetry(
+        telemetry::SolveOrder::Value,
+        n,
+        1,
+        solver.get_statistics(),
+        construction_wall_time_ns,
+    );
+    let y = &solver.state().y;
+
+    let dimension = fixed
+        .values()
+        .next()
+        .map_or(0, |value| value.derivatives.len());
+    let compartments = (0..n)
+        .map(|i| ForwardValue::constant(y[i], dimension))
+        .collect();
+
+    Ok(OdeState {
+        compartments,
+        infusion_rate,
+        time: target,
+    })
+}
+
+/// Batches every consecutive no-discontinuity target (`targets`, sorted ascending, all `>=
+/// state.time`) into ONE continuous diffsol integration instead of one independent
+/// `solve_ode_segment_value_only` call per target — the value-only sibling of
+/// `solve_ode_run_higher_order`/`solve_ode_run_second_order` (issue #126; those functions' doc
+/// comments have the full batching rationale and the step-count evidence from issues #112/#124).
+/// Solver telemetry gathered for #124 and #125 measured this bucket at 11,238+ solves and
+/// ~67-75% of `total_bdf_steps` on the Tier 6 calibration-ladder fixture — the last and largest of
+/// the four `SolveOrder` buckets to receive this treatment (`higher`: #112, `first`/`second`:
+/// #124, `value`: this issue).
+///
+/// A direct structural port of `solve_ode_run_higher_order`'s hand-rolled `set_stop_time` +
+/// `step()`/`interpolate()` loop (there is no native diffsol multi-target API for the plain,
+/// non-`_sens` `bdf` solver `solve_ode_segment_value_only` uses), but at the unaugmented
+/// `OdeState`/`ForwardValue` width `n` rather than an augmented sensitivity state — no packing or
+/// symmetric-index bookkeeping is needed here at all. The `rhs`/`jac`/`init` closures are
+/// copy-pasted from `solve_ode_segment_value_only` rather than shared, a third copy of the same
+/// logic under this file's existing convention of concrete duplication over premature
+/// genericization (see that function's own doc comment).
+fn solve_ode_run_value_only(
+    ode: &CompiledOdeComponent,
+    plan: &Rc<ExecutableModelPlan>,
+    state: &OdeState,
+    targets: &[f64],
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+) -> Result<Vec<OdeState>> {
+    if targets.is_empty() {
+        return Ok(Vec::new());
+    }
+    for &t in targets {
+        if t < state.time {
+            return Err(MantraError::Validation(
+                "events are not time ordered".into(),
+            ));
+        }
+    }
+    let base_time = state.time;
+    let last_dt = targets.last().copied().unwrap_or(base_time) - base_time;
+    if last_dt == 0.0 {
+        // every target coincides with the current time; nothing to integrate.
+        return Ok(targets.iter().map(|_| state.clone()).collect());
+    }
+
+    let n = ode.compartments.len();
+
+    for value in fixed.values().chain(random.values()) {
+        if !value.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite parameter passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+    for compartment in &state.compartments {
+        if !compartment.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite state passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+
+    let dose_index = ode
+        .compartments
+        .iter()
+        .position(|id| *id == ode.dose_compartment)
+        .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
+
+    let y0: Vec<f64> = state.compartments.iter().map(|c| c.value).collect();
+    let compartment_ids = ode.compartments.clone();
+    let fixed_values: BTreeMap<SemanticId, f64> = fixed
+        .iter()
+        .map(|(id, value)| (id.clone(), value.value))
+        .collect();
+    let random_values: BTreeMap<SemanticId, f64> = random
+        .iter()
+        .map(|(id, value)| (id.clone(), value.value))
+        .collect();
+    let infusion_rate = state.infusion_rate;
+
+    let rhs_plan = plan.clone();
+    let rhs_compartments = compartment_ids.clone();
+    let rhs_fixed = fixed_values.clone();
+    let rhs_random = random_values.clone();
+    let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+        let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
+            .iter()
+            .enumerate()
+            .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
+            .collect();
+        let fixed_map: BTreeMap<SemanticId, ForwardValue> = rhs_fixed
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+            .collect();
+        let random_map: BTreeMap<SemanticId, ForwardValue> = rhs_random
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+            .collect();
+        for i in 0..n {
+            let base = rhs_plan
+                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
+                .map(|value| value.value)
+                .unwrap_or(f64::NAN);
+            y[i] = base + if i == dose_index { infusion_rate } else { 0.0 };
+        }
+    };
+
+    let jac_plan = plan.clone();
+    let jac_compartments = compartment_ids.clone();
+    let jac_fixed = fixed_values.clone();
+    let jac_random = random_values.clone();
+    let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
+            .iter()
+            .enumerate()
+            .map(|(i, id)| {
+                (
+                    id.clone(),
+                    ForwardValue {
+                        value: x[i],
+                        derivatives: vec![v[i]],
+                    },
+                )
+            })
+            .collect();
+        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        for i in 0..n {
+            y[i] = jac_plan
+                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
+                .map(|value| value.derivatives[0])
+                .unwrap_or(f64::NAN);
+        }
+    };
+
+    let init = move |_p: &V, _t: f64, y: &mut V| {
+        for (i, value) in y0.iter().enumerate() {
+            y[i] = *value;
+        }
+    };
+
+    // Same tolerance choice as `solve_ode_segment`.
+    let rtol = 1e-8;
+    let atol = 1e-10;
+
+    let construction_started = std::time::Instant::now();
+    let problem = OdeBuilder::<M>::new()
+        .rtol(rtol)
+        .atol(vec![atol; n])
+        .rhs_implicit(rhs, jac)
+        .init(init, n)
+        .build()
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+
+    let mut solver = problem
+        .bdf::<LS>()
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+
+    let dimension = fixed
+        .values()
+        .next()
+        .map_or(0, |value| value.derivatives.len());
+    let unpack_y = |y: &V| -> OdeState {
+        let compartments = (0..n)
+            .map(|i| ForwardValue::constant(y[i], dimension))
+            .collect();
+        OdeState {
+            compartments,
+            infusion_rate,
+            time: base_time,
+        }
+    };
+
+    let mut results: Vec<OdeState> = Vec::with_capacity(targets.len());
+    let mut next_idx = 0usize;
+    while next_idx < targets.len() && targets[next_idx] == base_time {
+        results.push(state.clone());
+        next_idx += 1;
+    }
+    if next_idx == targets.len() {
+        return Ok(results);
+    }
+
+    solver
+        .set_stop_time(last_dt)
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
+    let mut steps = 0usize;
+    loop {
+        match solver
+            .step()
+            .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?
+        {
+            diffsol::OdeSolverStopReason::TstopReached => {
+                let mut result = unpack_y(solver.state().y);
+                result.time = targets[next_idx];
+                results.push(result);
+                next_idx += 1;
+                debug_assert_eq!(next_idx, targets.len());
+                break;
+            }
+            diffsol::OdeSolverStopReason::InternalTimestep => {
+                steps += 1;
+                if steps > GENERIC_ODE_STEP_BUDGET {
+                    return Err(MantraError::Numerical(format!(
+                        "generic_ode solve exceeded the {GENERIC_ODE_STEP_BUDGET}-step budget \
+                         without reaching the target time"
+                    )));
+                }
+                while next_idx < targets.len() && targets[next_idx] - base_time <= solver.state().t
+                {
+                    let dt_target = targets[next_idx] - base_time;
+                    let mut result = if dt_target == solver.state().t {
+                        unpack_y(solver.state().y)
+                    } else {
+                        let y = solver.interpolate(dt_target).map_err(|e| {
+                            MantraError::Numerical(format!("generic_ode solve failed: {e}"))
+                        })?;
+                        unpack_y(&y)
+                    };
+                    result.time = targets[next_idx];
+                    results.push(result);
+                    next_idx += 1;
+                }
+            }
+            diffsol::OdeSolverStopReason::RootFound(..) => {
+                unreachable!("generic_ode never configures a root/event operator on this problem")
+            }
+        }
+    }
+
+    record_solve_telemetry(
+        telemetry::SolveOrder::Value,
+        n,
+        targets.len(),
+        solver.get_statistics(),
+        construction_wall_time_ns,
+    );
+
+    Ok(results)
+}
+
 /// The `GenericOde` analogue of `crate::simulate_subject_forward`: iterates `subject.events`,
 /// advancing state one diffsol solve per elapsed interval, applying each event's boundary effect
 /// (bolus/infusion/observation) exactly like the closed-form kernel's own `State`/`propagate`
 /// loop. `fixed`/`random` must already be seeded as `ForwardValue`s in the joint
 /// `[fixed_log_coordinates(); eta_ids]` coordinate (see `seed_fixed_and_random`).
+///
+/// `value_only` selects `solve_ode_segment_value_only` (plain `bdf`, no sensitivity equations)
+/// instead of `solve_ode_segment` (native diffsol `bdf_sens`) for every segment (issue #117). Both
+/// return the same `ForwardValue` shape at `fixed`/`random`'s dimension — `value_only` callers get
+/// a correctly-shaped zero-derivative result rather than a differently-typed one, so the returned
+/// predictions' derivative fields must never be read when `value_only` is set. `fixed`/`random`
+/// themselves needn't change shape between the two modes: `solve_ode_segment_value_only` never
+/// reads their `.derivatives`, only `.value`, so passing the same already-seeded maps either way
+/// is correct, not merely convenient.
 pub(crate) fn simulate_subject_ode_forward(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
+    value_only: bool,
 ) -> Result<Vec<(Prediction, ForwardValue)>> {
     let ode = generic_ode_kernel(model)?;
     let dimension = fixed
@@ -524,7 +1350,80 @@ pub(crate) fn simulate_subject_ode_forward(
     };
     let mut predictions = Vec::new();
     let lowered = mantra_data::lower_doses_for_execution(subject)?;
-    for record in &lowered.events {
+
+    // `value_only` batches maximal observation-like runs into one `solve_ode_run_value_only` call,
+    // the same run-detection technique the branch below already uses (issue #126, following up on
+    // #124's first-/second-order batching once telemetry showed the value-only path — left
+    // unbatched by #124's scoping — had become the dominant `total_bdf_steps` bucket).
+    if value_only {
+        let events = &lowered.events;
+        let mut i = 0usize;
+        while i < events.len() {
+            let run_start = i;
+            while i < events.len() && is_observation_like(&events[i].event) {
+                i += 1;
+            }
+            if i > run_start {
+                let targets: Vec<f64> = events[run_start..i].iter().map(|r| r.time).collect();
+                let run_states =
+                    solve_ode_run_value_only(ode, &plan, &state, &targets, fixed, random)?;
+                for (record, run_state) in events[run_start..i].iter().zip(run_states) {
+                    state = run_state;
+                    push_forward_value_prediction(
+                        &mut predictions,
+                        subject,
+                        record,
+                        &state,
+                        endpoint_index,
+                    )?;
+                }
+                continue;
+            }
+
+            let record = &events[i];
+            state = solve_ode_segment_value_only(ode, &plan, &state, record.time, fixed, random)?;
+            apply_ode_boundary_effect(ode, dimension, &mut state, record)?;
+            push_forward_value_prediction(
+                &mut predictions,
+                subject,
+                record,
+                &state,
+                endpoint_index,
+            )?;
+            i += 1;
+        }
+        return Ok(predictions);
+    }
+
+    // A maximal run of `is_observation_like` records never mutates compartmental state, so it can
+    // be integrated as one continuous `bdf_sens` solve instead of `solve_ode_segment` restarting a
+    // fresh solver at every record (issue #124; the first-order sibling of
+    // `simulate_subject_ode_forward_higher_order`'s already-proven run-batching loop, issue #112).
+    let events = &lowered.events;
+    let mut i = 0usize;
+    while i < events.len() {
+        let run_start = i;
+        while i < events.len() && is_observation_like(&events[i].event) {
+            i += 1;
+        }
+        if i > run_start {
+            let targets: Vec<f64> = events[run_start..i].iter().map(|r| r.time).collect();
+            let run_states =
+                solve_ode_run(ode, &plan, &state, &targets, fixed, random, &coordinate_of)?;
+            for (record, run_state) in events[run_start..i].iter().zip(run_states) {
+                state = run_state;
+                push_forward_value_prediction(
+                    &mut predictions,
+                    subject,
+                    record,
+                    &state,
+                    endpoint_index,
+                )?;
+            }
+            continue;
+        }
+
+        let record = &events[i];
         state = solve_ode_segment(
             ode,
             &plan,
@@ -534,102 +1433,113 @@ pub(crate) fn simulate_subject_ode_forward(
             random,
             &coordinate_of,
         )?;
-        match record.event {
-            EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),
-            EventKind::BolusDose { amount } => {
-                let dose_index = ode
-                    .compartments
-                    .iter()
-                    .position(|id| *id == ode.dose_compartment)
-                    .expect("dose_compartment validated at compile time");
-                state.compartments[dose_index] =
-                    state.compartments[dose_index].add(&ForwardValue::constant(amount, dimension));
-            }
-            EventKind::ExtravascularDose { .. } => {
-                return Err(MantraError::Validation(
-                    "extravascular event used with a generic_ode model; declare a depot compartment and \
-dose it with bolus/infusion instead"
-                        .into(),
-                ));
-            }
-            EventKind::InfusionStart { rate } => {
-                state.infusion_rate += rate;
-            }
-            EventKind::InfusionStop { rate } => {
-                if state.infusion_rate + 1e-12 < rate {
-                    return Err(MantraError::Validation(
-                        "infusion stop exceeds active rate".into(),
-                    ));
-                }
-                state.infusion_rate = (state.infusion_rate - rate).max(0.0);
-            }
-            EventKind::Observation { value } => {
-                let dual = state.compartments[endpoint_index].clone();
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        prediction: dual.value,
-                        record_state: PredictionRecordState::Observed,
-                        observation: Some(value),
-                        lloq: None,
-                        exclusion_reason: None,
-                    },
-                    dual,
-                ));
-            }
-            EventKind::CensoredObservation { lloq } => {
-                let dual = state.compartments[endpoint_index].clone();
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        prediction: dual.value,
-                        record_state: PredictionRecordState::Censored,
-                        observation: None,
-                        lloq: Some(lloq),
-                        exclusion_reason: None,
-                    },
-                    dual,
-                ));
-            }
-            EventKind::MissingObservation => {
-                let dual = state.compartments[endpoint_index].clone();
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        prediction: dual.value,
-                        record_state: PredictionRecordState::Missing,
-                        observation: None,
-                        lloq: None,
-                        exclusion_reason: None,
-                    },
-                    dual,
-                ));
-            }
-            EventKind::ExcludedObservation { value, ref reason } => {
-                let dual = state.compartments[endpoint_index].clone();
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        prediction: dual.value,
-                        record_state: PredictionRecordState::Excluded,
-                        observation: value,
-                        lloq: None,
-                        exclusion_reason: Some(reason.clone()),
-                    },
-                    dual,
-                ));
-            }
-        }
+        apply_ode_boundary_effect(ode, dimension, &mut state, record)?;
+        i += 1;
     }
     Ok(predictions)
+}
+
+/// Applies a dose/infusion event's boundary effect to `state` in place — shared by both of
+/// `simulate_subject_ode_forward`'s branches' dose/infusion-fallback cases (both call
+/// `solve_ode_segment*` per record there and then need the same mutation applied). A no-op for
+/// `is_observation_like` records, but as of #126 neither branch's fallback is ever actually
+/// reached with one: every maximal run of observation-like records is consumed by that branch's
+/// own run-detection loop first (`solve_ode_run_value_only`/`solve_ode_run`), so this only ever
+/// fires for dose/infusion records, alongside `push_forward_value_prediction`'s no-op handling of
+/// the same case. `EventKind::Dose` is unreachable because unified doses are lowered before
+/// execution.
+fn apply_ode_boundary_effect(
+    ode: &CompiledOdeComponent,
+    dimension: usize,
+    state: &mut OdeState,
+    record: &mantra_data::EventRecord,
+) -> Result<()> {
+    match record.event {
+        EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),
+        EventKind::BolusDose { amount } => {
+            let dose_index = ode
+                .compartments
+                .iter()
+                .position(|id| *id == ode.dose_compartment)
+                .expect("dose_compartment validated at compile time");
+            state.compartments[dose_index] =
+                state.compartments[dose_index].add(&ForwardValue::constant(amount, dimension));
+            Ok(())
+        }
+        EventKind::ExtravascularDose { .. } => Err(MantraError::Validation(
+            "extravascular event used with a generic_ode model; declare a depot compartment and \
+dose it with bolus/infusion instead"
+                .into(),
+        )),
+        EventKind::InfusionStart { rate } => {
+            state.infusion_rate += rate;
+            Ok(())
+        }
+        EventKind::InfusionStop { rate } => {
+            if state.infusion_rate + 1e-12 < rate {
+                return Err(MantraError::Validation(
+                    "infusion stop exceeds active rate".into(),
+                ));
+            }
+            state.infusion_rate = (state.infusion_rate - rate).max(0.0);
+            Ok(())
+        }
+        EventKind::Observation { .. }
+        | EventKind::CensoredObservation { .. }
+        | EventKind::MissingObservation
+        | EventKind::ExcludedObservation { .. } => Ok(()),
+    }
+}
+
+/// Shared prediction-push logic for every observation-like `EventKind`, the `ForwardValue` sibling
+/// of `push_observation_prediction` (this file's own "duplicate rather than genericize"
+/// convention — see `solve_ode_segment_value_only`'s doc comment). Called for both
+/// `value_only`/dose-boundary per-record solves and run-batched observation solves in
+/// `simulate_subject_ode_forward`, since both need the identical four-way match.
+fn push_forward_value_prediction(
+    predictions: &mut Vec<(Prediction, ForwardValue)>,
+    subject: &SubjectEvents,
+    record: &mantra_data::EventRecord,
+    state: &OdeState,
+    endpoint_index: usize,
+) -> Result<()> {
+    let (record_state, observation, lloq, exclusion_reason) = match &record.event {
+        EventKind::Observation { value } => {
+            (PredictionRecordState::Observed, Some(*value), None, None)
+        }
+        EventKind::CensoredObservation { lloq } => {
+            (PredictionRecordState::Censored, None, Some(*lloq), None)
+        }
+        EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None),
+        EventKind::ExcludedObservation { value, reason } => (
+            PredictionRecordState::Excluded,
+            *value,
+            None,
+            Some(reason.clone()),
+        ),
+        // A dose/infusion record still reaches this function on the `value_only`/dose-boundary
+        // per-record path above, which pushes no prediction for it.
+        EventKind::Dose { .. }
+        | EventKind::BolusDose { .. }
+        | EventKind::ExtravascularDose { .. }
+        | EventKind::InfusionStart { .. }
+        | EventKind::InfusionStop { .. } => return Ok(()),
+    };
+    let dual = state.compartments[endpoint_index].clone();
+    predictions.push((
+        Prediction {
+            subject: subject.subject.clone(),
+            time: record.time,
+            source_row: record.source_row,
+            prediction: dual.value,
+            record_state,
+            observation,
+            lloq,
+            exclusion_reason,
+        },
+        dual,
+    ));
+    Ok(())
 }
 
 /// Packs a `SecondOrderDual` into a flat `[value, gradient(dimension), hessian(dimension^2,
@@ -858,6 +1768,7 @@ fn solve_ode_segment_second_order(
     let rtol = 1e-8;
     let atol = 1e-10;
 
+    let construction_started = std::time::Instant::now();
     let problem = OdeBuilder::<M>::new()
         .rtol(rtol)
         .atol(vec![atol; augmented_len])
@@ -869,6 +1780,7 @@ fn solve_ode_segment_second_order(
     let mut solver = problem
         .bdf::<LS>()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
 
     solver
         .set_stop_time(dt)
@@ -894,6 +1806,13 @@ fn solve_ode_segment_second_order(
             }
         }
     }
+    record_solve_telemetry(
+        telemetry::SolveOrder::Second,
+        augmented_len,
+        1,
+        solver.get_statistics(),
+        construction_wall_time_ns,
+    );
     let y = &solver.state().y;
 
     let mut compartments = Vec::with_capacity(n);
@@ -908,6 +1827,259 @@ fn solve_ode_segment_second_order(
         infusion_rate,
         time: target,
     })
+}
+
+/// Batches every consecutive no-discontinuity target (`targets`, sorted ascending, all `>=
+/// state.time`) into ONE continuous diffsol integration instead of one independent
+/// `solve_ode_segment_second_order` call per target — the `SecondOrderDual` sibling of
+/// `solve_ode_run_higher_order` (issue #124; that function's doc comment has the full batching
+/// rationale and the step-count evidence from issue #112). A direct structural port: it uses the
+/// same low-level primitives (`bdf::<LS>()`, manual `step()`/`interpolate()` loop, the identical
+/// block-diagonal order-broadcast `jac` closure with the same zero-slot skip) that
+/// `solve_ode_segment_second_order` already uses, packed/unpacked via `pack_second_order`/
+/// `unpack_second_order` instead of the higher-order path's `SymmetricIndex` (there is no
+/// theta-graded-jet concept at second order — issue #119 is `HigherOrderDual`-only).
+fn solve_ode_run_second_order(
+    ode: &CompiledOdeComponent,
+    plan: &Rc<ExecutableModelPlan>,
+    state: &OdeStateSecondOrder,
+    targets: &[f64],
+    fixed: &BTreeMap<SemanticId, SecondOrderDual>,
+    random: &BTreeMap<SemanticId, SecondOrderDual>,
+) -> Result<Vec<OdeStateSecondOrder>> {
+    if targets.is_empty() {
+        return Ok(Vec::new());
+    }
+    for &t in targets {
+        if t < state.time {
+            return Err(MantraError::Validation(
+                "events are not time ordered".into(),
+            ));
+        }
+    }
+    let base_time = state.time;
+    let last_dt = targets.last().copied().unwrap_or(base_time) - base_time;
+    if last_dt == 0.0 {
+        // every target coincides with the current time; nothing to integrate.
+        return Ok(targets.iter().map(|_| state.clone()).collect());
+    }
+
+    let n = ode.compartments.len();
+    let dimension = fixed
+        .values()
+        .next()
+        .map_or(0, |value| value.gradient.len());
+    let chunk_len = second_order_chunk_len(dimension);
+    let augmented_len = augmented_second_order_len(n, dimension);
+
+    for value in fixed.values().chain(random.values()) {
+        if !value.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite parameter passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+    for compartment in &state.compartments {
+        if !compartment.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite state passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+
+    let dose_index = ode
+        .compartments
+        .iter()
+        .position(|id| *id == ode.dose_compartment)
+        .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
+
+    let y0_packed: Vec<f64> = state
+        .compartments
+        .iter()
+        .flat_map(pack_second_order)
+        .collect();
+
+    let compartment_ids = ode.compartments.clone();
+    let infusion_rate = state.infusion_rate;
+
+    let rhs_plan = plan.clone();
+    let rhs_compartments = compartment_ids.clone();
+    let rhs_fixed = fixed.clone();
+    let rhs_random = random.clone();
+    let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+        let state_map: BTreeMap<SemanticId, SecondOrderDual> = rhs_compartments
+            .iter()
+            .enumerate()
+            .map(|(i, id)| {
+                let base = i * chunk_len;
+                let chunk: Vec<f64> = (0..chunk_len).map(|k| x[base + k]).collect();
+                (id.clone(), unpack_second_order(&chunk, dimension))
+            })
+            .collect();
+        for i in 0..n {
+            let derivative = rhs_plan
+                .ode_derivative_forward(i, &rhs_fixed, &rhs_random, &state_map)
+                .unwrap_or_else(|_| SecondOrderDual::constant(f64::NAN, dimension));
+            let mut packed = pack_second_order(&derivative);
+            if i == dose_index {
+                packed[0] += infusion_rate;
+            }
+            let base = i * chunk_len;
+            for (k, value) in packed.into_iter().enumerate() {
+                y[base + k] = value;
+            }
+        }
+    };
+
+    let jac_plan = plan.clone();
+    let jac_compartments = compartment_ids.clone();
+    let jac_fixed_values: BTreeMap<SemanticId, f64> =
+        fixed.iter().map(|(id, v)| (id.clone(), v.value)).collect();
+    let jac_random_values: BTreeMap<SemanticId, f64> =
+        random.iter().map(|(id, v)| (id.clone(), v.value)).collect();
+    let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed_values
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random_values
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        for slot in 0..chunk_len {
+            if (0..n).all(|i| v[i * chunk_len + slot] == 0.0) {
+                for i in 0..n {
+                    y[i * chunk_len + slot] = 0.0;
+                }
+                continue;
+            }
+            let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
+                .iter()
+                .enumerate()
+                .map(|(i, id)| {
+                    let base = i * chunk_len;
+                    (
+                        id.clone(),
+                        ForwardValue {
+                            value: x[base],
+                            derivatives: vec![v[base + slot]],
+                        },
+                    )
+                })
+                .collect();
+            for i in 0..n {
+                let base = i * chunk_len;
+                y[base + slot] = jac_plan
+                    .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
+                    .map(|value| value.derivatives[0])
+                    .unwrap_or(f64::NAN);
+            }
+        }
+    };
+
+    let init = move |_p: &V, _t: f64, y: &mut V| {
+        for (i, value) in y0_packed.iter().enumerate() {
+            y[i] = *value;
+        }
+    };
+
+    let rtol = 1e-8;
+    let atol = 1e-10;
+
+    let construction_started = std::time::Instant::now();
+    let problem = OdeBuilder::<M>::new()
+        .rtol(rtol)
+        .atol(vec![atol; augmented_len])
+        .rhs_implicit(rhs, jac)
+        .init(init, augmented_len)
+        .build()
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+
+    let mut solver = problem
+        .bdf::<LS>()
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+
+    let unpack_y = |y: &V| -> OdeStateSecondOrder {
+        let mut compartments = Vec::with_capacity(n);
+        for i in 0..n {
+            let base = i * chunk_len;
+            let chunk: Vec<f64> = (0..chunk_len).map(|k| y[base + k]).collect();
+            compartments.push(unpack_second_order(&chunk, dimension));
+        }
+        OdeStateSecondOrder {
+            compartments,
+            infusion_rate,
+            time: base_time,
+        }
+    };
+
+    let mut results: Vec<OdeStateSecondOrder> = Vec::with_capacity(targets.len());
+    let mut next_idx = 0usize;
+    while next_idx < targets.len() && targets[next_idx] == base_time {
+        results.push(state.clone());
+        next_idx += 1;
+    }
+    if next_idx == targets.len() {
+        return Ok(results);
+    }
+
+    solver
+        .set_stop_time(last_dt)
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
+    let mut steps = 0usize;
+    loop {
+        match solver
+            .step()
+            .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?
+        {
+            diffsol::OdeSolverStopReason::TstopReached => {
+                let mut result = unpack_y(solver.state().y);
+                result.time = targets[next_idx];
+                results.push(result);
+                next_idx += 1;
+                debug_assert_eq!(next_idx, targets.len());
+                break;
+            }
+            diffsol::OdeSolverStopReason::InternalTimestep => {
+                steps += 1;
+                if steps > GENERIC_ODE_STEP_BUDGET {
+                    return Err(MantraError::Numerical(format!(
+                        "generic_ode solve exceeded the {GENERIC_ODE_STEP_BUDGET}-step budget \
+                         without reaching the target time"
+                    )));
+                }
+                while next_idx < targets.len() && targets[next_idx] - base_time <= solver.state().t
+                {
+                    let dt_target = targets[next_idx] - base_time;
+                    let mut result = if dt_target == solver.state().t {
+                        unpack_y(solver.state().y)
+                    } else {
+                        let y = solver.interpolate(dt_target).map_err(|e| {
+                            MantraError::Numerical(format!("generic_ode solve failed: {e}"))
+                        })?;
+                        unpack_y(&y)
+                    };
+                    result.time = targets[next_idx];
+                    results.push(result);
+                    next_idx += 1;
+                }
+            }
+            diffsol::OdeSolverStopReason::RootFound(..) => {
+                unreachable!("generic_ode never configures a root/event operator on this problem")
+            }
+        }
+    }
+
+    record_solve_telemetry(
+        telemetry::SolveOrder::Second,
+        augmented_len,
+        targets.len(),
+        solver.get_statistics(),
+        construction_wall_time_ns,
+    );
+
+    Ok(results)
 }
 
 /// Seeds fixed effects (held constant: zero gradient/Hessian) and every eta (identity gradient,
@@ -1062,7 +2234,37 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
     };
     let mut predictions = Vec::new();
     let lowered = mantra_data::lower_doses_for_execution(subject)?;
-    for record in &lowered.events {
+
+    // Run-batched: same rationale and shape as `simulate_subject_ode_forward`'s sensitivity branch
+    // and `simulate_subject_ode_forward_higher_order` (issue #124/#112) — a maximal run of
+    // `is_observation_like` records is one continuous `solve_ode_run_second_order` integration
+    // instead of `solve_ode_segment_second_order` restarting per record; dose/infusion records fall
+    // back to a single-record solve since they need a boundary effect applied between solves.
+    let events = &lowered.events;
+    let mut i = 0usize;
+    while i < events.len() {
+        let run_start = i;
+        while i < events.len() && is_observation_like(&events[i].event) {
+            i += 1;
+        }
+        if i > run_start {
+            let targets: Vec<f64> = events[run_start..i].iter().map(|r| r.time).collect();
+            let run_states =
+                solve_ode_run_second_order(ode, &plan, &state, &targets, fixed, random)?;
+            for (record, run_state) in events[run_start..i].iter().zip(run_states) {
+                state = run_state;
+                push_second_order_prediction(
+                    &mut predictions,
+                    subject,
+                    record,
+                    &state,
+                    endpoint_index,
+                )?;
+            }
+            continue;
+        }
+
+        let record = &events[i];
         state = solve_ode_segment_second_order(ode, &plan, &state, record.time, fixed, random)?;
         match record.event {
             EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),
@@ -1093,98 +2295,61 @@ dose it with bolus/infusion instead"
                 }
                 state.infusion_rate = (state.infusion_rate - rate).max(0.0);
             }
-            EventKind::Observation { value } => {
-                let dual = state.compartments[endpoint_index].clone();
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        prediction: dual.value,
-                        record_state: PredictionRecordState::Observed,
-                        observation: Some(value),
-                        lloq: None,
-                        exclusion_reason: None,
-                    },
-                    dual,
-                ));
-            }
-            EventKind::CensoredObservation { lloq } => {
-                let dual = state.compartments[endpoint_index].clone();
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        prediction: dual.value,
-                        record_state: PredictionRecordState::Censored,
-                        observation: None,
-                        lloq: Some(lloq),
-                        exclusion_reason: None,
-                    },
-                    dual,
-                ));
-            }
-            EventKind::MissingObservation => {
-                let dual = state.compartments[endpoint_index].clone();
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        prediction: dual.value,
-                        record_state: PredictionRecordState::Missing,
-                        observation: None,
-                        lloq: None,
-                        exclusion_reason: None,
-                    },
-                    dual,
-                ));
-            }
-            EventKind::ExcludedObservation { value, ref reason } => {
-                let dual = state.compartments[endpoint_index].clone();
-                predictions.push((
-                    Prediction {
-                        subject: subject.subject.clone(),
-                        time: record.time,
-                        source_row: record.source_row,
-                        prediction: dual.value,
-                        record_state: PredictionRecordState::Excluded,
-                        observation: value,
-                        lloq: None,
-                        exclusion_reason: Some(reason.clone()),
-                    },
-                    dual,
-                ));
+            EventKind::Observation { .. }
+            | EventKind::CensoredObservation { .. }
+            | EventKind::MissingObservation
+            | EventKind::ExcludedObservation { .. } => {
+                unreachable!("observation-like records are consumed by the run loop above")
             }
         }
+        i += 1;
     }
     Ok(predictions)
 }
 
-/// All canonical (sorted, non-decreasing — combinations-with-repetition) index tuples of exactly
-/// `order` indices drawn from `0..dimension`.
-fn canonical_tuples(dimension: usize, order: usize) -> Vec<Vec<usize>> {
-    fn recurse(
-        dimension: usize,
-        order: usize,
-        start: usize,
-        current: &mut Vec<usize>,
-        out: &mut Vec<Vec<usize>>,
-    ) {
-        if current.len() == order {
-            out.push(current.clone());
-            return;
+/// Shared prediction-push logic for every observation-like `EventKind`, the `SecondOrderDual`
+/// sibling of `push_observation_prediction`/`push_forward_value_prediction` (this file's own
+/// "duplicate rather than genericize" convention).
+fn push_second_order_prediction(
+    predictions: &mut Vec<(Prediction, SecondOrderDual)>,
+    subject: &SubjectEvents,
+    record: &mantra_data::EventRecord,
+    state: &OdeStateSecondOrder,
+    endpoint_index: usize,
+) -> Result<()> {
+    let (record_state, observation, lloq, exclusion_reason) = match &record.event {
+        EventKind::Observation { value } => {
+            (PredictionRecordState::Observed, Some(*value), None, None)
         }
-        for v in start..dimension {
-            current.push(v);
-            recurse(dimension, order, v, current, out);
-            current.pop();
+        EventKind::CensoredObservation { lloq } => {
+            (PredictionRecordState::Censored, None, Some(*lloq), None)
         }
-    }
-    let mut out = Vec::new();
-    recurse(dimension, order, 0, &mut Vec::new(), &mut out);
-    out
+        EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None),
+        EventKind::ExcludedObservation { value, reason } => (
+            PredictionRecordState::Excluded,
+            *value,
+            None,
+            Some(reason.clone()),
+        ),
+        other => {
+            unreachable!("push_second_order_prediction called with non-observation event {other:?}")
+        }
+    };
+    let dual = state.compartments[endpoint_index].clone();
+    predictions.push((
+        Prediction {
+            subject: subject.subject.clone(),
+            time: record.time,
+            source_row: record.source_row,
+            prediction: dual.value,
+            record_state,
+            observation,
+            lloq,
+            exclusion_reason,
+        },
+        dual,
+    ));
+    Ok(())
 }
 
 /// A canonical symmetric-index scheme for packing a `HigherOrderDual`'s second-/third-/
@@ -1194,32 +2359,30 @@ fn canonical_tuples(dimension: usize, order: usize) -> Vec<Vec<usize>> {
 /// loses no information while cutting the per-compartment chunk from a dense `dimension^4`-scaling
 /// count down to a `binomial(dimension+3, 4)`-scaling one (126 vs. 781 at this fixture's joint
 /// dimension 5 — the difference between a diffsol solve that finishes in seconds and one that
-/// doesn't finish in five minutes, confirmed empirically while implementing this). The canonical
-/// tuple lists are built once per `dimension`; `Tensor3`/`Tensor4` use the identical packed rank.
+/// doesn't finish in five minutes, confirmed empirically while implementing this). `order3`/
+/// `order4` additionally respect `HigherOrderDual`'s own theta-graded jets (issue #119): they list
+/// only the multi-indices the fixed-effect/eta duals passed to `build` actually retain, so the
+/// augmented state shrinks with the grading too, not just with the dense-symmetric packing.
 struct SymmetricIndex {
     dimension: usize,
     order2: Vec<[usize; 2]>,
-    order3: Vec<[usize; 3]>,
-    order4: Vec<[usize; 4]>,
+    order3: Rc<Vec<[usize; 3]>>,
+    order4: Rc<Vec<[usize; 4]>>,
+    d3_grading: Grading,
+    d4_grading: Grading,
 }
 
 impl SymmetricIndex {
-    fn build(dimension: usize, max_order: u8) -> Self {
+    fn build(dimension: usize, max_order: u8, d3_grading: Grading, d4_grading: Grading) -> Self {
         let order2: Vec<[usize; 2]> = canonical_tuples(dimension, 2)
             .into_iter()
             .map(|v| [v[0], v[1]])
             .collect();
-        let order3: Vec<[usize; 3]> = canonical_tuples(dimension, 3)
-            .into_iter()
-            .map(|v| [v[0], v[1], v[2]])
-            .collect();
-        let order4: Vec<[usize; 4]> = if max_order >= 4 {
-            canonical_tuples(dimension, 4)
-                .into_iter()
-                .map(|v| [v[0], v[1], v[2], v[3]])
-                .collect()
+        let order3 = retained_indices_order3(dimension, d3_grading);
+        let order4 = if max_order >= 4 {
+            retained_indices_order4(dimension, d4_grading)
         } else {
-            Vec::new()
+            Rc::new(Vec::new())
         };
 
         Self {
@@ -1227,6 +2390,8 @@ impl SymmetricIndex {
             order2,
             order3,
             order4,
+            d3_grading,
+            d4_grading,
         }
     }
 
@@ -1243,17 +2408,17 @@ impl SymmetricIndex {
         for idx in &self.order2 {
             packed.push(dual.d2[idx[0]][idx[1]]);
         }
-        for idx in &self.order3 {
+        for idx in self.order3.iter() {
             packed.push(dual.d3[*idx]);
         }
-        for idx in &self.order4 {
+        for idx in self.order4.iter() {
             packed.push(dual.d4[*idx]);
         }
         packed
     }
 
     /// Inverse of `pack`: writes each canonical-slot value directly into the symmetric tensor
-    /// representation used by `HigherOrderDual`.
+    /// representation used by `HigherOrderDual`, at this scheme's own grading.
     fn unpack(&self, chunk: &[f64]) -> HigherOrderDual {
         let dim = self.dimension;
         let value = chunk[0];
@@ -1266,12 +2431,16 @@ impl SymmetricIndex {
             d2[j][i] = entry;
         }
         let base3 = base2 + self.order2.len();
-        let mut d3 = Tensor3::zeros(dim);
+        let mut d3 = Tensor3::zeros(dim, self.d3_grading);
         for (slot, &idx) in self.order3.iter().enumerate() {
             d3[idx] = chunk[base3 + slot];
         }
         let base4 = base3 + self.order3.len();
-        let mut d4 = Tensor4::zeros(if self.order4.is_empty() { 0 } else { dim });
+        let mut d4 = if self.order4.is_empty() {
+            Tensor4::zeros(0, Grading::dense())
+        } else {
+            Tensor4::zeros(dim, self.d4_grading)
+        };
         for (slot, &idx) in self.order4.iter().enumerate() {
             d4[idx] = chunk[base4 + slot];
         }
@@ -1327,7 +2496,17 @@ fn solve_ode_segment_higher_order(
     let n = ode.compartments.len();
     let dimension = fixed.values().next().map_or(0, |value| value.d1.len());
     let max_order = fixed.values().next().map_or(4, |value| value.max_order);
-    let index = Rc::new(SymmetricIndex::build(dimension, max_order));
+    let d3_grading = fixed
+        .values()
+        .next()
+        .map_or_else(Grading::dense, |value| value.d3.grading());
+    let d4_grading = fixed
+        .values()
+        .next()
+        .map_or_else(Grading::dense, |value| value.d4.grading());
+    let index = Rc::new(SymmetricIndex::build(
+        dimension, max_order, d3_grading, d4_grading,
+    ));
     let chunk_len = index.chunk_len();
     let augmented_len = augmented_higher_order_len(n, &index);
 
@@ -1458,6 +2637,7 @@ fn solve_ode_segment_higher_order(
     let rtol = 1e-8;
     let atol = 1e-10;
 
+    let construction_started = std::time::Instant::now();
     let problem = OdeBuilder::<HigherOrderM>::new()
         .rtol(rtol)
         .atol(vec![atol; augmented_len])
@@ -1469,6 +2649,7 @@ fn solve_ode_segment_higher_order(
     let mut solver = problem
         .bdf::<HigherOrderLS>()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
 
     solver
         .set_stop_time(dt)
@@ -1494,6 +2675,13 @@ fn solve_ode_segment_higher_order(
             }
         }
     }
+    record_solve_telemetry(
+        telemetry::SolveOrder::Higher,
+        augmented_len,
+        1,
+        solver.get_statistics(),
+        construction_wall_time_ns,
+    );
     let y = &solver.state().y;
 
     let mut compartments = Vec::with_capacity(n);
@@ -1555,7 +2743,17 @@ fn solve_ode_run_higher_order(
     let n = ode.compartments.len();
     let dimension = fixed.values().next().map_or(0, |value| value.d1.len());
     let max_order = fixed.values().next().map_or(4, |value| value.max_order);
-    let index = Rc::new(SymmetricIndex::build(dimension, max_order));
+    let d3_grading = fixed
+        .values()
+        .next()
+        .map_or_else(Grading::dense, |value| value.d3.grading());
+    let d4_grading = fixed
+        .values()
+        .next()
+        .map_or_else(Grading::dense, |value| value.d4.grading());
+    let index = Rc::new(SymmetricIndex::build(
+        dimension, max_order, d3_grading, d4_grading,
+    ));
     let chunk_len = index.chunk_len();
     let augmented_len = augmented_higher_order_len(n, &index);
 
@@ -1678,6 +2876,7 @@ fn solve_ode_run_higher_order(
     let rtol = 1e-8;
     let atol = 1e-10;
 
+    let construction_started = std::time::Instant::now();
     let problem = OdeBuilder::<HigherOrderM>::new()
         .rtol(rtol)
         .atol(vec![atol; augmented_len])
@@ -1689,6 +2888,7 @@ fn solve_ode_run_higher_order(
     let mut solver = problem
         .bdf::<HigherOrderLS>()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
 
     let unpack_y = |y: &HigherOrderV| -> OdeStateHigherOrder {
         let mut compartments = Vec::with_capacity(n);
@@ -1761,6 +2961,14 @@ fn solve_ode_run_higher_order(
         }
     }
 
+    record_solve_telemetry(
+        telemetry::SolveOrder::Higher,
+        augmented_len,
+        targets.len(),
+        solver.get_statistics(),
+        construction_wall_time_ns,
+    );
+
     Ok(results)
 }
 
@@ -1770,10 +2978,16 @@ fn solve_ode_run_higher_order(
 /// the log-positive chart's exact derivative at *every* order (`d^n(exp(theta))/d(theta)^n =
 /// parameter` for all `n`, the same fixed-point identity `seed_joint_second_order` uses at orders
 /// 1-2, extended without new derivation); eta carries an identity first derivative and zero beyond.
+///
+/// `policy` (issue #119, theta-graded jets) seeds directly at the intended grading — `theta_count
+/// = p`, this coordinate's own fixed-effect count — rather than seeding dense and truncating after
+/// the fact, which is required for the adjoint-gradient policy's stricter order-3 cap (see
+/// `GradingPolicy`'s doc comment).
 pub(crate) fn seed_joint_higher_order_through(
     model: &ExecutableModelPlan,
     eta: &[f64],
     max_order: u8,
+    policy: GradingPolicy,
 ) -> (
     BTreeMap<SemanticId, HigherOrderDual>,
     BTreeMap<SemanticId, HigherOrderDual>,
@@ -1785,8 +2999,13 @@ pub(crate) fn seed_joint_higher_order_through(
         .parameters
         .iter()
         .map(|parameter| {
-            let mut dual =
-                HigherOrderDual::constant_through_order(parameter.value, dimension, max_order);
+            let mut dual = HigherOrderDual::constant_through_order_graded(
+                parameter.value,
+                dimension,
+                max_order,
+                p,
+                policy,
+            );
             if let Some(index) = model
                 .fixed_parameter_ids
                 .iter()
@@ -1795,8 +3014,10 @@ pub(crate) fn seed_joint_higher_order_through(
                 let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
                 dual.d1[index] = d1;
                 dual.d2[index][index] = d2;
-                dual.d3[[index, index, index]] = d3;
-                if max_order >= 4 {
+                if dual.d3.retains([index, index, index]) {
+                    dual.d3[[index, index, index]] = d3;
+                }
+                if max_order >= 4 && dual.d4.retains([index, index, index, index]) {
                     dual.d4[[index, index, index, index]] = d4;
                 }
             }
@@ -1809,8 +3030,9 @@ pub(crate) fn seed_joint_higher_order_through(
         .cloned()
         .enumerate()
         .map(|(index, id)| {
-            let mut dual =
-                HigherOrderDual::constant_through_order(eta[index], dimension, max_order);
+            let mut dual = HigherOrderDual::constant_through_order_graded(
+                eta[index], dimension, max_order, p, policy,
+            );
             dual.d1[p + index] = 1.0;
             (id, dual)
         })
@@ -1848,15 +3070,16 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     };
 
     let plan = Rc::new(model.clone());
+    // Grading (issue #119) must match `fixed`'s: this zero state is combined with `fixed`/`random`
+    // via dual arithmetic inside the RHS closure, and mismatched non-dense gradings there would be
+    // a genuine bug, not a case `effective_grading` should paper over.
+    let zero_compartment = fixed
+        .values()
+        .next()
+        .map(HigherOrderDual::zeros_like)
+        .unwrap_or_else(|| HigherOrderDual::constant(0.0, dimension));
     let mut state = OdeStateHigherOrder {
-        compartments: vec![
-            HigherOrderDual::constant_through_order(
-                0.0,
-                dimension,
-                fixed.values().next().map_or(4, |value| value.max_order),
-            );
-            n
-        ],
+        compartments: vec![zero_compartment; n],
         infusion_rate: 0.0,
         time: 0.0,
     };
@@ -1989,6 +3212,13 @@ fn push_observation_prediction(
 
 #[cfg(test)]
 mod tests {
+    // Every test here acquires `telemetry::TEST_SERIAL` first (issue #124): two tests below turn
+    // solver telemetry on for their duration to assert observation-run batching by solve count,
+    // and `crate::telemetry`'s counters are process-global — without this, any other test in this
+    // module running its own `GenericOde` solve concurrently (`cargo test`'s default) would get
+    // silently counted into that window. Taking the same lock everywhere, not just in the two
+    // telemetry-reading tests, is what actually rules that out: it forces every test whose solve
+    // could otherwise land inside that window to wait its turn instead.
     use super::*;
     use crate::{
         simulate_subject, simulate_subject_with_joint_second_order_sensitivities,
@@ -2348,6 +3578,7 @@ mod tests {
 
     #[test]
     fn generic_ode_bolus_matches_closed_form_and_finite_difference_sensitivities() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -2387,6 +3618,42 @@ mod tests {
         }
     }
 
+    /// Issue #117: `simulate_subject` (value-only) now routes through
+    /// `solve_ode_segment_value_only`'s plain `bdf`, not `solve_ode_segment`'s `bdf_sens`. These
+    /// are genuinely different diffsol code paths (different Newton corrector, different implicit
+    /// step sequence), so exact bitwise agreement isn't the right bar — solver-tolerance agreement
+    /// is (matching this file's own existing `1e-6`/`1e-4` relative tolerances for cross-path
+    /// checks elsewhere, e.g. the closed-form check just above). This is the regression guard for
+    /// that split: if a future change makes the two paths disagree by more than a couple of
+    /// tolerance-widths, one of them is wrong.
+    #[test]
+    fn generic_ode_value_only_path_matches_sensitivity_path_value_within_solver_tolerance() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let cl = 4.0;
+        let v = 20.0;
+        let plan = one_compartment_generic_ode_model(cl, v);
+        let dose = 100.0;
+        let times = [0.5, 1.0, 2.0, 4.0, 8.0];
+        let subject = bolus_then_observations(dose, &times);
+        let eta = vec![0.0];
+
+        let value_only = simulate_subject(&plan, &subject, &eta).unwrap();
+        let with_sensitivities =
+            simulate_subject_with_sensitivities(&plan, &subject, &eta).unwrap();
+        assert_eq!(value_only.len(), with_sensitivities.len());
+
+        for (value_prediction, sensitivity) in value_only.iter().zip(with_sensitivities.iter()) {
+            let a = value_prediction.prediction;
+            let b = sensitivity.prediction.prediction;
+            let rel = (a - b).abs() / a.abs().max(1.0);
+            assert!(
+                rel < 1e-6,
+                "value-only={a} sensitivity-path={b} rel={rel} at t={}",
+                value_prediction.time
+            );
+        }
+    }
+
     /// Regression coverage for issue #111: the diffsol-native `sens` closure in
     /// `solve_ode_segment` used to hardcode the log-chart's `dp/dtheta = p` chain-rule factor for
     /// every fixed effect, which is only correct when the parameter's declared domain is
@@ -2397,6 +3664,7 @@ mod tests {
     /// closed-form *value* check above, since only the *sensitivity* was affected.
     #[test]
     fn generic_ode_bolus_real_domain_fixed_effect_sensitivity_matches_finite_difference() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model_real_cl(cl, v);
@@ -2439,6 +3707,7 @@ mod tests {
 
     #[test]
     fn generic_ode_infusion_segments_match_closed_form() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
         let cl = 4.0;
         let v = 20.0;
         let k = cl / v;
@@ -2498,6 +3767,7 @@ mod tests {
 
     #[test]
     fn generic_ode_rejects_extravascular_event() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
         let plan = one_compartment_generic_ode_model(4.0, 20.0);
         let records = vec![EventRecord {
             subject: SubjectId("s1".into()),
@@ -2513,6 +3783,7 @@ mod tests {
 
     #[test]
     fn generic_ode_conditional_mode_supports_damped_newton_and_fisher_scoring_consistently() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
         // `crate::evaluate_subject` is the only conditional-mode entry point for `GenericOde`
         // models now (issue #35 removed this module's own near-duplicate); it must agree with
         // itself across `EtaOptimizerMode`s exactly as it already does for the analytical kernel.
@@ -2543,6 +3814,7 @@ mod tests {
 
     #[test]
     fn generic_ode_eta_hessian_matches_analytical_kernel_at_fixed_eta() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
         // Same physical ODE, two independent component executors: `GenericOde` (diffsol,
         // forward-over-forward augmented sensitivities under test) and `OneCompartmentLinear`
         // (closed-form `SecondOrderDual` propagation, already validated). Their endpoints are
@@ -2628,6 +3900,7 @@ mod tests {
 
     #[test]
     fn generic_ode_joint_second_order_hessian_matches_analytical_kernel_at_fixed_point() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
         // The joint `[fixed_log; eta]` sibling of
         // `generic_ode_eta_hessian_matches_analytical_kernel_at_fixed_eta`. The same
         // `prediction_analytical = prediction_ode / V` relationship holds here too, but *only* for
@@ -2708,6 +3981,7 @@ mod tests {
 
     #[test]
     fn generic_ode_joint_higher_order_dual_matches_analytical_kernel_at_fixed_point() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
         // The `HigherOrderDual` (third-/fourth-order, issue #30 milestone 3) sibling of
         // `generic_ode_joint_second_order_hessian_matches_analytical_kernel_at_fixed_point` — same
         // `[CL; eta]` sub-block restriction, same `/ v` scaling rationale (`V`'s own direction is
@@ -2728,7 +4002,10 @@ mod tests {
         let directions = [cl_index, eta_index];
 
         let ode_sensitivities = crate::simulate_subject_with_joint_higher_order_sensitivities(
-            &ode_plan, &subject, &eta,
+            &ode_plan,
+            &subject,
+            &eta,
+            GradingPolicy::Dense,
         )
         .unwrap();
         let analytical_sensitivities =
@@ -2736,6 +4013,7 @@ mod tests {
                 &analytical_plan,
                 &subject,
                 &eta,
+                GradingPolicy::Dense,
             )
             .unwrap();
         assert_eq!(ode_sensitivities.len(), analytical_sensitivities.len());
@@ -2805,6 +4083,7 @@ mod tests {
 
     #[test]
     fn generic_ode_eta_hessian_matches_closed_form_and_finite_difference() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -2856,5 +4135,123 @@ mod tests {
             let scale = exact.abs().max(1.0);
             assert!((fd - exact).abs() / scale < 1e-4, "fd={fd} exact={exact}");
         }
+    }
+
+    /// Regression coverage for issue #124: a maximal run of observation records after one bolus
+    /// must be integrated as ONE `bdf_sens` solve, not `times.len()` independent per-record
+    /// restarts. This is the bar `validation/README.md` sets for a scientific-kernel test — a
+    /// value-level closed-form check (like the tests above) would still pass under a plausible
+    /// wrong implementation that reverted to per-record solving; only counting solves catches that.
+    #[test]
+    fn generic_ode_first_order_batches_an_observation_run_into_one_solve() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        crate::telemetry::reset();
+        crate::telemetry::enable();
+
+        let cl = 4.0;
+        let v = 20.0;
+        let plan = one_compartment_generic_ode_model(cl, v);
+        let dose = 100.0;
+        let times = [0.5, 1.0, 2.0, 4.0, 8.0];
+        let subject = bolus_then_observations(dose, &times);
+        let eta = vec![0.0];
+
+        let result = simulate_subject_with_sensitivities(&plan, &subject, &eta);
+        crate::telemetry::disable();
+        let snapshot = crate::telemetry::snapshot();
+        result.unwrap();
+
+        let first_order = snapshot
+            .by_order
+            .iter()
+            .find(|order| order.order == "first")
+            .expect("telemetry always reports every SolveOrder");
+        assert_eq!(
+            first_order.solves,
+            1,
+            "one bolus followed by {} observations should batch into a single bdf_sens solve, \
+             got {} solves",
+            times.len(),
+            first_order.solves
+        );
+        assert_eq!(first_order.segment_targets, times.len() as u64);
+    }
+
+    /// The `SecondOrderDual` sibling of `generic_ode_first_order_batches_an_observation_run_into_one_solve`
+    /// (issue #124): `simulate_subject_with_second_order_sensitivities` has no `value_only` branch,
+    /// so its entire observation run after the bolus must batch into one solve.
+    #[test]
+    fn generic_ode_second_order_batches_an_observation_run_into_one_solve() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        crate::telemetry::reset();
+        crate::telemetry::enable();
+
+        let cl = 4.0;
+        let v = 20.0;
+        let plan = one_compartment_generic_ode_model(cl, v);
+        let dose = 100.0;
+        let times = [0.5, 1.0, 2.0, 4.0, 8.0];
+        let subject = bolus_then_realistic_observations(cl, v, dose, &times);
+        let eta = vec![0.0];
+
+        let result = simulate_subject_with_second_order_sensitivities(&plan, &subject, &eta);
+        crate::telemetry::disable();
+        let snapshot = crate::telemetry::snapshot();
+        result.unwrap();
+
+        let second_order = snapshot
+            .by_order
+            .iter()
+            .find(|order| order.order == "second")
+            .expect("telemetry always reports every SolveOrder");
+        assert_eq!(
+            second_order.solves,
+            1,
+            "one bolus followed by {} observations should batch into a single augmented solve, \
+             got {} solves",
+            times.len(),
+            second_order.solves
+        );
+        assert_eq!(second_order.segment_targets, times.len() as u64);
+    }
+
+    /// The value-only sibling of `generic_ode_first_order_batches_an_observation_run_into_one_solve`
+    /// (issue #126): `crate::simulate_subject` routes every `GenericOde` subject through
+    /// `simulate_subject_ode_forward(..., value_only: true)`, so its observation run after the
+    /// bolus must batch into one solve exactly like the sensitivity-computing branches already do
+    /// (#124).
+    #[test]
+    fn generic_ode_value_only_batches_an_observation_run_into_one_solve() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        crate::telemetry::reset();
+        crate::telemetry::enable();
+
+        let cl = 4.0;
+        let v = 20.0;
+        let plan = one_compartment_generic_ode_model(cl, v);
+        let dose = 100.0;
+        let times = [0.5, 1.0, 2.0, 4.0, 8.0];
+        let subject = bolus_then_observations(dose, &times);
+        let eta = vec![0.0];
+
+        let result = simulate_subject(&plan, &subject, &eta);
+        crate::telemetry::disable();
+        let snapshot = crate::telemetry::snapshot();
+        result.unwrap();
+
+        let value = snapshot
+            .by_order
+            .iter()
+            .find(|order| order.order == "value")
+            .expect("telemetry always reports every SolveOrder");
+        assert_eq!(
+            value.solves,
+            1,
+            "one bolus followed by {} observations should batch into a single value-only solve, \
+             got {} solves",
+            times.len(),
+            value.solves
+        );
+        assert_eq!(value.segment_targets, times.len() as u64);
     }
 }

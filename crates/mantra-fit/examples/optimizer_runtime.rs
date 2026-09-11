@@ -146,10 +146,15 @@ fn main() {
         eta_optimizer: EtaOptimizerMode::FisherScoring,
         ..RuntimePolicy::default()
     };
+    let trust_region_policy = RuntimePolicy {
+        eta_optimizer: EtaOptimizerMode::TrustRegion,
+        ..RuntimePolicy::default()
+    };
     const REPEATS: u32 = 200;
     for (label, policy) in [
         ("damped_newton", &damped_policy),
         ("fisher_scoring", &fisher_policy),
+        ("trust_region", &trust_region_policy),
     ] {
         let start = Instant::now();
         let mut total_iterations = 0usize;

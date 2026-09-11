@@ -29,14 +29,15 @@ pub use uncertainty::{
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{
-    compute_population_diagnostics, evaluate_population, solve_cholesky, DiagnosticsConfig,
-    PopulationDiagnostics, PopulationEvaluation,
+    compute_population_diagnostics, evaluate_population, evaluate_population_with_cache,
+    solve_cholesky, DiagnosticsConfig, PopulationDiagnostics, PopulationEvaluation,
+    SubjectModeCache,
 };
 use mantra_information::{
-    expected_fim_eta_zero, expected_information_omega_log_cholesky,
-    expected_information_residual_log_positive, fixed_log_coordinates,
-    population_laplace_nll_implicit_adjoint_gradient,
-    population_laplace_nll_implicit_function_theorem_closure,
+    expected_fim_eta_zero, expected_information_omega_log_cholesky_cached,
+    expected_information_residual_log_positive_cached, fixed_log_coordinates,
+    population_laplace_nll_implicit_adjoint_gradient_cached,
+    population_laplace_nll_implicit_function_theorem_closure_cached,
     population_observed_hessian_decomposition,
 };
 use mantra_manifolds::{symmetric_eigenvalues, SpdPoint};
@@ -338,6 +339,17 @@ fn block_offsets(model: &ExecutableModelPlan) -> (usize, usize) {
 use std::cell::RefCell;
 
 thread_local! {
+    /// Exact-coordinate memo for `population_laplace_nll_implicit_function_theorem_closure`'s
+    /// `(gradient, hessian)` result. This is *not* subsumed by `SubjectModeCache`'s warm-starting
+    /// (issue #118): `full_gradient` and `omega_and_residual_diagonal_curvature`/
+    /// `block_diagonal_curvature` are called at the identical coordinate within one outer
+    /// iteration (`fit_natural_gradient`'s `direction_of`), and each call redoes the full
+    /// higher-order joint-derivative tensor assembly, not just the (cheap, warm-started)
+    /// conditional-mode search — measured regression without this: Tier 6 wall time rose ~39%
+    /// (15.3s -> 21.3s) when this memo was first replaced by warm-starting alone, because the
+    /// second call's tensor work was no longer free, only cheaper. Keep both: this memo removes
+    /// the redundant call entirely on a hit; `SubjectModeCache` warm-starts the miss path (a
+    /// genuinely new coordinate) instead of restarting the eta search from zero.
     static CLOSURE_CACHE: RefCell<Option<(Vec<f64>, mantra_information::PopulationGradientDecomposition, mantra_information::InformationDecomposition)>> = const { RefCell::new(None) };
 }
 
@@ -350,6 +362,7 @@ fn evaluate_cached_closure(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     base: &JointCoordinates,
+    cache: Option<&SubjectModeCache>,
 ) -> Result<(
     mantra_information::PopulationGradientDecomposition,
     mantra_information::InformationDecomposition,
@@ -366,8 +379,9 @@ fn evaluate_cached_closure(
     if let Some((grad, hess)) = cached {
         return Ok((grad, hess));
     }
-    let res =
-        population_laplace_nll_implicit_function_theorem_closure(candidate, population, policy)?;
+    let res = population_laplace_nll_implicit_function_theorem_closure_cached(
+        candidate, population, policy, cache,
+    )?;
     CLOSURE_CACHE.with(|c| {
         *c.borrow_mut() = Some((flat, res.0.clone(), res.1.clone()));
     });
@@ -379,23 +393,28 @@ fn evaluate_cached_closure(
 /// #27) — the exact closed-form replacement for this function's former finite-difference body
 /// (which separately central-differenced each block). `base` is applied to `model` first since the
 /// closure evaluates at a single point, not perturbations of it.
+///
+/// `cache`, when present, warm-starts each subject's conditional-mode search on a
+/// `CLOSURE_CACHE` miss (issue #118), instead of it restarting from zero.
 pub(crate) fn full_gradient(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     base: &JointCoordinates,
+    cache: Option<&SubjectModeCache>,
 ) -> Result<JointCoordinates> {
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
     let theta = match policy.laplace_gradient_backend {
         LaplaceGradientBackend::FullImplicitClosure => {
             let (gradient_decomposition, _) =
-                evaluate_cached_closure(&candidate, population, policy, base)?;
+                evaluate_cached_closure(&candidate, population, policy, base, cache)?;
             gradient_decomposition.gradient.values
         }
         LaplaceGradientBackend::ImplicitAdjoint => {
-            let adjoint =
-                population_laplace_nll_implicit_adjoint_gradient(&candidate, population, policy)?;
+            let adjoint = population_laplace_nll_implicit_adjoint_gradient_cached(
+                &candidate, population, policy, cache,
+            )?;
             adjoint.gradient.gradient.values
         }
     };
@@ -420,10 +439,12 @@ pub(crate) fn block_diagonal_curvature(
     policy: &RuntimePolicy,
     base: &JointCoordinates,
     block: Block,
+    cache: Option<&SubjectModeCache>,
 ) -> Result<Vec<f64>> {
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
-    let (_, hessian_decomposition) = evaluate_cached_closure(&candidate, population, policy, base)?;
+    let (_, hessian_decomposition) =
+        evaluate_cached_closure(&candidate, population, policy, base, cache)?;
     let hessian = &hessian_decomposition.information.values;
     let offset = match block {
         Block::Residual => p,
@@ -447,10 +468,12 @@ fn omega_and_residual_diagonal_curvature(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     base: &JointCoordinates,
+    cache: Option<&SubjectModeCache>,
 ) -> Result<(Vec<f64>, Vec<f64>)> {
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
-    let (_, hessian_decomposition) = evaluate_cached_closure(&candidate, population, policy, base)?;
+    let (_, hessian_decomposition) =
+        evaluate_cached_closure(&candidate, population, policy, base, cache)?;
     let hessian = &hessian_decomposition.information.values;
     let residual = (0..r).map(|i| hessian[p + i][p + i]).collect();
     let omega = (0..base.omega.len())
@@ -566,7 +589,7 @@ fn omega_uncertainty(
 ) -> Result<Vec<LegacyParameterUncertainty>> {
     let coordinates = read_coordinates(model)?;
     let curvature =
-        block_diagonal_curvature(model, population, policy, &coordinates, Block::Omega)?;
+        block_diagonal_curvature(model, population, policy, &coordinates, Block::Omega, None)?;
     let mut coordinate_variances = Vec::with_capacity(curvature.len());
     for (index, value) in curvature.iter().enumerate() {
         let variance = 1.0 / value;
@@ -621,8 +644,14 @@ fn residual_uncertainty(
     policy: &RuntimePolicy,
 ) -> Result<Vec<LegacyParameterUncertainty>> {
     let coordinates = read_coordinates(model)?;
-    let curvature =
-        block_diagonal_curvature(model, population, policy, &coordinates, Block::Residual)?;
+    let curvature = block_diagonal_curvature(
+        model,
+        population,
+        policy,
+        &coordinates,
+        Block::Residual,
+        None,
+    )?;
     let ids = model.residual_parameter_ids();
     let mut result = Vec::with_capacity(ids.len());
     for (i, id) in ids.into_iter().enumerate() {
@@ -745,16 +774,17 @@ pub(crate) fn finalize_result(
         mantra_types::SubjectId,
         mantra_engine::SubjectFailure,
     >,
+    cache: Option<&SubjectModeCache>,
 ) -> Result<FitResult> {
     let (active_population, population_evaluation) = if !policy.capture_subject_failures
         || policy.retry_captured_subjects
         || permanently_excluded.is_empty()
     {
-        let eval = evaluate_population(&model, population, policy)?;
+        let eval = evaluate_population_with_cache(&model, population, policy, cache)?;
         (population.clone(), eval)
     } else {
         let active = population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject));
-        let mut eval = evaluate_population(&model, &active, policy)?;
+        let mut eval = evaluate_population_with_cache(&model, &active, policy, cache)?;
         eval.total_subjects = population.subjects.len();
         for failure in permanently_excluded.values() {
             eval.failures.push(failure.clone());
@@ -877,9 +907,11 @@ fn run_descent(
         &JointCoordinates,
         &JointCoordinates,
         &SegmentedPopulation,
+        &SubjectModeCache,
     ) -> Result<JointCoordinates>,
 ) -> Result<FitResult> {
     clear_closure_cache();
+    let mut cache = SubjectModeCache::new();
 
     // Omega's log-Cholesky block has eta_dimension * (eta_dimension + 1) / 2 free coordinates;
     // with fewer subjects than that, population covariance estimation is not well-posed (the
@@ -912,7 +944,8 @@ fn run_descent(
                 population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
             };
 
-        let current_eval = evaluate_population(&model, &active_population, policy)?;
+        let current_eval =
+            evaluate_population_with_cache(&model, &active_population, policy, Some(&cache))?;
         let current = current_eval.objective_value()?;
 
         if !policy.retry_captured_subjects {
@@ -929,7 +962,13 @@ fn run_descent(
         }
 
         let coordinates = read_coordinates(&model)?;
-        let gradient = full_gradient(&model, &active_population, policy, &coordinates)?;
+        let gradient = full_gradient(
+            &model,
+            &active_population,
+            policy,
+            &coordinates,
+            Some(&cache),
+        )?;
         let norm = joint_norm(&gradient);
         if norm < config.gradient_tolerance {
             converged = true;
@@ -942,16 +981,19 @@ fn run_descent(
             break;
         }
 
-        let direction = direction_of(&model, &coordinates, &gradient, &active_population)?;
+        let direction = direction_of(&model, &coordinates, &gradient, &active_population, &cache)?;
         let mut alpha = config.initial_step;
         let mut accepted = None;
 
         for _ in 0..20 {
             let candidate_coordinates = step_joint(&coordinates, &direction, alpha);
             if let Ok(candidate) = apply_coordinates(&model, &candidate_coordinates) {
-                if let Ok(candidate_eval) =
-                    evaluate_population(&candidate, &active_population, policy)
-                {
+                if let Ok(candidate_eval) = evaluate_population_with_cache(
+                    &candidate,
+                    &active_population,
+                    policy,
+                    Some(&cache),
+                ) {
                     if let Ok(candidate_objective) = candidate_eval.objective_value() {
                         if is_step_acceptable(
                             &current_eval,
@@ -977,6 +1019,7 @@ fn run_descent(
 
         if let Some((candidate, _candidate_objective, candidate_eval)) = accepted {
             model = candidate;
+            cache.record_from_population(&candidate_eval);
             let current_common_obj: f64 = current_eval.subjects.iter().map(|s| s.laplace_nll).sum();
             let current_set: std::collections::BTreeSet<_> =
                 current_eval.subjects.iter().map(|s| &s.subject).collect();
@@ -1004,6 +1047,7 @@ fn run_descent(
         converged,
         trace,
         &permanently_excluded,
+        Some(&cache),
     )
 }
 
@@ -1046,7 +1090,7 @@ pub fn fit_natural_gradient(
              diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature \
              (residual, log-positive); cross-block curvature approximated as zero",
         ),
-        |model, coordinates, gradient, active_population| {
+        |model, coordinates, gradient, active_population, cache| {
             let step = config.finite_difference_step;
             let fixed_metric = expected_fim_eta_zero(model, active_population, step)?.values;
             let fixed_direction = dense_natural_gradient_direction(
@@ -1059,6 +1103,7 @@ pub fn fit_natural_gradient(
                 active_population,
                 policy,
                 coordinates,
+                Some(cache),
             )?;
             let omega_direction =
                 diagonal_direction(&gradient.omega, &omega_curvature, config.metric_ridge);
@@ -1090,7 +1135,7 @@ pub fn fit_euclidean(
             "euclidean_steepest_descent_product_manifold",
             "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual)",
         ),
-        |_model, _coordinates, gradient, _active_population| {
+        |_model, _coordinates, gradient, _active_population, _cache| {
             let scale = joint_norm(gradient).max(1.0);
             Ok(JointCoordinates {
                 fixed: gradient.fixed.iter().map(|value| value / scale).collect(),
@@ -1135,18 +1180,29 @@ pub fn fit_fisher(
              linearized expected information (Omega, log-Cholesky, dense) + linearized expected \
              information (residual, log-positive, dense); cross-block curvature approximated as zero",
         ),
-        |model, _coordinates, gradient, active_population| {
+        |model, _coordinates, gradient, active_population, cache| {
             let step = config.finite_difference_step;
             let fixed_metric = expected_fim_eta_zero(model, active_population, step)?.values;
             let fixed_direction =
                 dense_natural_gradient_direction(fixed_metric, &gradient.fixed, config.metric_ridge)?;
-            let omega_metric =
-                expected_information_omega_log_cholesky(model, active_population, policy, step)?.values;
+            let omega_metric = expected_information_omega_log_cholesky_cached(
+                model,
+                active_population,
+                policy,
+                step,
+                Some(cache),
+            )?
+            .values;
             let omega_direction =
                 dense_natural_gradient_direction(omega_metric, &gradient.omega, config.metric_ridge)?;
-            let residual_metric =
-                expected_information_residual_log_positive(model, active_population, policy, step)?
-                    .values;
+            let residual_metric = expected_information_residual_log_positive_cached(
+                model,
+                active_population,
+                policy,
+                step,
+                Some(cache),
+            )?
+            .values;
             let residual_direction = dense_natural_gradient_direction(
                 residual_metric,
                 &gradient.residual,

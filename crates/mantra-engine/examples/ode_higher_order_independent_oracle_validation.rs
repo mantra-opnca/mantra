@@ -39,6 +39,7 @@ use std::fs;
 use mantra_data::{compile_events, load_event_document};
 use mantra_engine::simulate_subject_with_joint_higher_order_sensitivities;
 use mantra_model::load_model_package;
+use mantra_model::GradingPolicy;
 use mantra_reference::ode::{linear_ode_state_and_higher_order_sensitivity, Mat};
 
 /// One monomial term of an `A` entry: `coefficient * cl_i^exponents[0] * v1^exponents[1] *
@@ -130,8 +131,13 @@ fn main() {
     let cl_i = cl * eta[0].exp();
     let values = [cl_i, v1, q, v2];
 
-    let production = simulate_subject_with_joint_higher_order_sensitivities(&plan, subject, &eta)
-        .expect("production joint higher-order sensitivities");
+    let production = simulate_subject_with_joint_higher_order_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        GradingPolicy::Dense,
+    )
+    .expect("production joint higher-order sensitivities");
 
     let a0 = a_joint_derivative(values, &[0, 0, 0, 0, 0]);
     let y0 = vec![dose, 0.0];

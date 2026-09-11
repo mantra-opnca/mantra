@@ -25,7 +25,9 @@ use mantra_information::{
     subject_laplace_implicit_function_theorem_closure_with_precomputed, OmegaPrecomputedDerivatives,
 };
 use mantra_manifolds::SpdPoint;
-use mantra_model::{cholesky, ExecutableModelPlan, HigherOrderDual, ModelPackage, RuntimePolicy};
+use mantra_model::{
+    cholesky, ExecutableModelPlan, GradingPolicy, HigherOrderDual, ModelPackage, RuntimePolicy,
+};
 use mantra_types::SubjectId;
 use serde_json::json;
 
@@ -636,8 +638,13 @@ fn main() {
         let eta_hat = evaluation.eta;
         let (_, joint_gradient, joint_hessian) =
             conditional_nll_joint_gradient_hessian(&plan, subject, &eta_hat).unwrap();
-        let higher =
-            conditional_nll_joint_higher_order_derivatives(&plan, subject, &eta_hat).unwrap();
+        let higher = conditional_nll_joint_higher_order_derivatives(
+            &plan,
+            subject,
+            &eta_hat,
+            GradingPolicy::Hessian,
+        )
+        .unwrap();
 
         let omega_point = SpdPoint::new(plan.omega.clone()).unwrap();
         let (_, omega_jacobian) = omega_point

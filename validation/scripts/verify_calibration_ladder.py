@@ -7,9 +7,9 @@ and checks, per tier (0, 1, 2, 6 — Tiers 3/4/5/7/8/9 are out of scope for this
 
   - every requested replicate produced a record (never silently dropped, per AGENTS.md's
     "estimator failures... remain in denominators and reports" invariant);
-  - unconditional convergence rate (Tiers 0/1/2 only; Tier 6's gate is the Laplace failure map,
-    not a convergence floor);
-  - conditional-on-converged relative bias per parameter;
+  - unconditional convergence rate (reported for all four tiers, gated for none — see #114);
+  - conditional-on-converged relative bias per parameter (real accuracy gates for Tiers 0/1/2;
+    Tier 6 gets an explicit but loose regression-guard bound, not an accuracy claim — see below);
   - 95% interval coverage, checked via a Wilson score confidence interval on the observed
     coverage proportion containing the nominal 0.95 (spec section 7.9: coverage "should not be
     accepted merely because a rounded estimate lies between two arbitrary percentages" — a
@@ -23,12 +23,25 @@ and checks, per tier (0, 1, 2, 6 — Tiers 3/4/5/7/8/9 are out of scope for this
     "Laplace-approximation failure map" — checked for nonzero spread across replicates, which is
     what makes it a genuine per-replicate curvature diagnostic rather than a constant).
 
+  Tier 6 (issue #113's redesigned, single-random-effect fixture): its `KA`-vs-`KM`/`VMAX`
+  likelihood ridge is fixed (confirmed via a measured full-study run — `KA` mean absolute relative
+  bias 8.9%, vs. the old design's 42-61% *low in every replicate*), but `VMAX`/`KM`/`SIGMA_ADD`/
+  `omega_variance[ETA_VMAX]` and even `KA`/`V`'s own 95% coverage remain well short of Tiers 0-2's
+  reliability (see issue #133 — most replicates use nearly the full 250-iteration budget without
+  the `converged` flag ever reporting true, consistent with a harder, still-converging objective
+  surface rather than a design defect). Per that evidence, Tier 6 is intentionally **not** given
+  real per-parameter bias/coverage/SD-vs-SE accuracy gates in this pass — only an explicit, loose
+  regression-guard bound on relative bias (well above anything currently observed, just enough to
+  catch a future gross blowup) and coverage/SD-vs-SE remain reported, not gated.
+
 `--mode smoke` (few replicates, run inside `just validation` on every commit) relaxes the hard
 floors relative to `--mode full` (many replicates, run on demand via `just calibration-ladder`);
 the Wilson-interval coverage check and the Tier 6 spread check use the same, mode-independent
 logic in both, since they are well-defined at any sample size.
 
-Writes `validation/calibration_ladder/reports/calibration_ladder_verification_<mode>.json`.
+Writes `validation/calibration_ladder/reports/calibration_ladder_verification_<mode>.json`
+unconditionally (pass or fail) and exits nonzero on any failing check, so a failing run still
+leaves a checked-in record of exactly what failed instead of silently skipping the write.
 """
 
 import json
@@ -36,12 +49,17 @@ import math
 import pathlib
 import sys
 
-TIERS_WITH_CONVERGENCE_FLOOR = {0, 1, 2}
+TIERS_WITH_CONVERGENCE_FLOOR = {0, 1, 2, 6}
 
 THRESHOLDS = {
     "smoke": {
-        "convergence_floor": {0: 0.5, 1: 0.5, 2: 0.4},
-        "relative_bias_bound_percent": {0: 60.0, 1: 60.0, 2: 80.0},
+        "convergence_floor": {0: 0.5, 1: 0.5, 2: 0.4, 6: 0.0},
+        # Tier 6's bound is a loose regression guard, not an accuracy claim — see module doc and
+        # issue #133. A measured smoke run (post-#113) showed mean absolute relative bias of
+        # KA 0.5-11.8%, V -0.2-7.4%, VMAX/KM/SIGMA_ADD/omega up to ~430% on individual replicates
+        # at this tiny n=4; 500% is comfortably above that, tight enough to catch a genuine future
+        # blowup without pretending this is a calibration claim.
+        "relative_bias_bound_percent": {0: 60.0, 1: 60.0, 2: 80.0, 6: 500.0},
         "empirical_sd_vs_se_ratio_bounds": (0.2, 5.0),
         "false_convergence_max_fraction": 0.5,
         # Tiers 1/2's ceilings are calibrated against a real measured run (see
@@ -56,8 +74,12 @@ THRESHOLDS = {
         "boundary_must_be_zero": False,
     },
     "full": {
-        "convergence_floor": {0: 0.98, 1: 0.95, 2: 0.90},
-        "relative_bias_bound_percent": {0: 5.0, 1: 5.0, 2: 15.0},
+        "convergence_floor": {0: 0.98, 1: 0.95, 2: 0.90, 6: 0.0},
+        # Tier 6: same loose-regression-guard rationale as smoke, calibrated against a measured
+        # 30-replicate full run (post-#113) showing mean absolute relative bias of KA 8.9%, V 6.0%,
+        # VMAX 29.1%, KM 30.9%, SIGMA_ADD 65.0%, omega_variance[ETA_VMAX] 101.2% — 300% leaves
+        # comfortable headroom above all of these without being toothless.
+        "relative_bias_bound_percent": {0: 5.0, 1: 5.0, 2: 15.0, 6: 300.0},
         "empirical_sd_vs_se_ratio_bounds": (0.7, 1.4),
         "false_convergence_max_fraction": 0.05,
         "laplace_vs_quadrature_ceiling": {0: 1e-6, 1: 20.0, 2: 10.0},
@@ -351,18 +373,19 @@ def main() -> None:
         report = json.load(f)
 
     checks = run_checks(report, THRESHOLDS[mode], mode)
+    failed = [check for check in checks if not check["passed"]]
 
-    for check in checks:
-        if not check["passed"]:
-            print(f"FAILED: {check['test']}: {check}", file=sys.stderr)
-            sys.exit(1)
-
+    # Written unconditionally, pass or fail: per AGENTS.md's "estimator failures... remain in
+    # denominators and reports" invariant, a failing check should leave a checked-in record of
+    # what failed, not silently skip writing the artifact — a prior version of this script
+    # returned before writing on the first failure, which meant this file's checked-in copy could
+    # go stale (reflecting the last *passing* run) exactly when there was a real regression to see.
     summary = {
-        "status": "PASSED",
+        "status": "PASSED" if not failed else "FAILED",
         "mode": mode,
         "total_checks": len(checks),
         "passed_checks": sum(1 for c in checks if c["passed"]),
-        "failed_checks": sum(1 for c in checks if not c["passed"]),
+        "failed_checks": len(failed),
         "tiers_verified": [tier["tier"] for tier in report["tiers"]],
         "replicates_per_tier": report["replicates_per_tier"],
         "checks": checks,
@@ -370,6 +393,17 @@ def main() -> None:
 
     with open(output_file, "w") as f:
         json.dump(summary, f, indent=2)
+
+    if failed:
+        for check in failed:
+            print(f"FAILED: {check['test']}: {check}", file=sys.stderr)
+        print(
+            f"CALIBRATION LADDER VERIFICATION ({mode}) FAILED: "
+            f"{summary['failed_checks']}/{summary['total_checks']} checks failed.",
+            file=sys.stderr,
+        )
+        print(f"Summary written to: {output_file}", file=sys.stderr)
+        sys.exit(1)
 
     print(f"CALIBRATION LADDER VERIFICATION ({mode}) PASSED: {summary['passed_checks']}/{summary['total_checks']} checks passed.")
     print(f"Summary written to: {output_file}")

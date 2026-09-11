@@ -1,0 +1,433 @@
+//! Solver and loop telemetry for diagnosing `generic_ode` fitting cost (issue #112 follow-up).
+//!
+//! Before this module, nothing in `crates/*/src` counted an ODE solve, a BDF step, a Newton
+//! iteration, or an eta iteration outside a single subject's own [`crate::SubjectEvaluation`].
+//! Every timing number in the repository was a whole-call lump sum produced by a binary under
+//! `examples/`, which is why issue #112 could only be partially resolved: the measured symptom
+//! ("~170-230 steps per solve regardless of segment duration") had at least three candidate
+//! explanations — a Newton corrector running out of iterations, a start-up step-size ramp paid
+//! afresh at every segment boundary, and a flat absolute tolerance applied across augmented
+//! components whose magnitudes span many decades — and no way to tell them apart.
+//!
+//! diffsol already tracks exactly the counters that separate those three
+//! (`OdeSolverStatistics`: steps, error-test failures, Newton iterations, Newton convergence
+//! failures, and Jacobian/LU setups broken down by *cause*). This module accumulates them across
+//! the many short segment solves a subject evaluation performs, split by derivative order, and
+//! adds the loop-level counts (subject evaluations, conditional-mode iterations) that diffsol
+//! cannot know about.
+//!
+//! **This is a diagnostic, not runtime policy.** Recording is process-global and off by default;
+//! it is deliberately *not* a [`mantra_model::RuntimePolicy`] field, because policy is a
+//! serialized artifact that travels in run bundles and schemas, and whether this process is
+//! counting its own ODE steps is not a property of the scientific analysis being requested.
+//! Enabling it changes no numerical result: every counter is a `Relaxed` atomic add on a path
+//! that has just finished an adaptive implicit solve.
+//!
+//! Counters are additive across threads, so a rayon-parallel population evaluation accumulates
+//! correctly, but the totals are *not* a deterministic function of thread count in the way
+//! objective values are — a scheduling difference cannot change a step count, but a failed and
+//! retried subject can. Treat these as cost evidence, never as a correctness gate.
+
+use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+/// Which derivative order a `generic_ode` segment solve was carrying. The four classes have
+/// materially different augmented state widths and are driven by different callers, so lumping
+/// them together hides the thing worth seeing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SolveOrder {
+    /// Plain `bdf`, no sensitivity equations at all (`solve_ode_segment_value_only`, issue #117).
+    /// Split out from `First` because measurement showed it has a completely different cost
+    /// profile from the native sensitivity solve below, not just a smaller one.
+    Value,
+    /// Value and first-order forward sensitivities, via diffsol's native `bdf_sens`.
+    First,
+    /// Forward-over-forward second order (eta-only or joint `[fixed_log; eta]`).
+    Second,
+    /// Forward-over-forward third/fourth order.
+    Higher,
+}
+
+impl SolveOrder {
+    fn index(self) -> usize {
+        match self {
+            SolveOrder::Value => 0,
+            SolveOrder::First => 1,
+            SolveOrder::Second => 2,
+            SolveOrder::Higher => 3,
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            SolveOrder::Value => "value",
+            SolveOrder::First => "first",
+            SolveOrder::Second => "second",
+            SolveOrder::Higher => "higher",
+        }
+    }
+}
+
+const ORDER_COUNT: usize = 4;
+
+static ENABLED: AtomicBool = AtomicBool::new(false);
+
+// One array per counter, indexed by `SolveOrder::index`. Declared individually rather than as a
+// struct-of-atomics so the hot path is a plain indexed `fetch_add` with no pointer chasing.
+#[allow(clippy::declare_interior_mutable_const)]
+const ZERO_COUNTER: AtomicU64 = AtomicU64::new(0);
+static SOLVES: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+static STEPS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+static ERROR_TEST_FAILURES: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+static NEWTON_ITERATIONS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+static NEWTON_FAILURES: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+static LU_SETUPS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+static LU_SETUPS_FROM_CONVERGENCE_FAIL: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+static LU_SETUPS_FROM_ERROR_TEST_FAIL: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+static AUGMENTED_STATE_WIDTH_SUM: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+static SEGMENT_TARGETS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+// Wall-clock nanoseconds spent in `OdeBuilder::build()` (construction + diffsol's internal HNW
+// `h0` search), timed by the caller with `std::time::Instant` — diffsol's own `OdeSolverStatistics`
+// has no counter for this (issue #120: this is what a `reset`-based redesign would actually save,
+// as opposed to the BDF order/step-size ramp, which `reset` cannot preserve — see `ode.rs`'s
+// `record_solve_telemetry` doc).
+static CONSTRUCTION_WALL_TIME_NS: [AtomicU64; ORDER_COUNT] = [ZERO_COUNTER; ORDER_COUNT];
+
+static SUBJECT_EVALUATIONS: AtomicU64 = AtomicU64::new(0);
+static SUBJECT_EVALUATIONS_UNCONVERGED: AtomicU64 = AtomicU64::new(0);
+static CONDITIONAL_MODE_ITERATIONS: AtomicU64 = AtomicU64::new(0);
+
+/// Turns recording on. Off by default; call [`reset`] first if a previous phase already recorded.
+pub fn enable() {
+    ENABLED.store(true, Ordering::Relaxed);
+}
+
+/// Turns recording off without clearing the counters, so a snapshot can be taken afterwards.
+pub fn disable() {
+    ENABLED.store(false, Ordering::Relaxed);
+}
+
+/// Whether recording is currently on.
+pub fn is_enabled() -> bool {
+    ENABLED.load(Ordering::Relaxed)
+}
+
+/// Clears every counter. Does not change the enabled flag.
+pub fn reset() {
+    for order in 0..ORDER_COUNT {
+        for counter in [
+            &SOLVES,
+            &STEPS,
+            &ERROR_TEST_FAILURES,
+            &NEWTON_ITERATIONS,
+            &NEWTON_FAILURES,
+            &LU_SETUPS,
+            &LU_SETUPS_FROM_CONVERGENCE_FAIL,
+            &LU_SETUPS_FROM_ERROR_TEST_FAIL,
+            &AUGMENTED_STATE_WIDTH_SUM,
+            &SEGMENT_TARGETS,
+            &CONSTRUCTION_WALL_TIME_NS,
+        ] {
+            counter[order].store(0, Ordering::Relaxed);
+        }
+    }
+    SUBJECT_EVALUATIONS.store(0, Ordering::Relaxed);
+    SUBJECT_EVALUATIONS_UNCONVERGED.store(0, Ordering::Relaxed);
+    CONDITIONAL_MODE_ITERATIONS.store(0, Ordering::Relaxed);
+}
+
+/// The diffsol-side counters for one completed segment solve, as read from
+/// `OdeSolverStatistics` after the stepping loop finishes.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SegmentSolveStatistics {
+    pub steps: u64,
+    pub error_test_failures: u64,
+    pub newton_iterations: u64,
+    pub newton_failures: u64,
+    pub linear_solver_setups: u64,
+    pub linear_solver_setups_from_convergence_fail: u64,
+    pub linear_solver_setups_from_error_test_fail: u64,
+}
+
+/// Records one completed `generic_ode` segment (or batched run) solve.
+///
+/// `augmented_state_width` is the full diffsol state length, so
+/// `augmented_state_width_sum / solves` in a snapshot gives the mean augmented width actually
+/// integrated — the quantity the graded-jet work is meant to move. `targets` is the number of
+/// record times the solve wrote out, which is 1 for a per-record solve and >1 for a batched
+/// observation run, so `segment_targets / solves` shows how much batching is actually happening.
+/// `construction_wall_time_ns` is the caller-measured wall time of the `OdeBuilder::build()` call
+/// that produced this solve's solver instance — kept as a plain argument rather than a
+/// `SegmentSolveStatistics` field because it is timed by the caller, not read from diffsol's own
+/// `OdeSolverStatistics`.
+pub fn record_segment_solve(
+    order: SolveOrder,
+    augmented_state_width: usize,
+    targets: usize,
+    statistics: SegmentSolveStatistics,
+    construction_wall_time_ns: u64,
+) {
+    if !is_enabled() {
+        return;
+    }
+    let i = order.index();
+    SOLVES[i].fetch_add(1, Ordering::Relaxed);
+    AUGMENTED_STATE_WIDTH_SUM[i].fetch_add(augmented_state_width as u64, Ordering::Relaxed);
+    SEGMENT_TARGETS[i].fetch_add(targets as u64, Ordering::Relaxed);
+    CONSTRUCTION_WALL_TIME_NS[i].fetch_add(construction_wall_time_ns, Ordering::Relaxed);
+    STEPS[i].fetch_add(statistics.steps, Ordering::Relaxed);
+    ERROR_TEST_FAILURES[i].fetch_add(statistics.error_test_failures, Ordering::Relaxed);
+    NEWTON_ITERATIONS[i].fetch_add(statistics.newton_iterations, Ordering::Relaxed);
+    NEWTON_FAILURES[i].fetch_add(statistics.newton_failures, Ordering::Relaxed);
+    LU_SETUPS[i].fetch_add(statistics.linear_solver_setups, Ordering::Relaxed);
+    LU_SETUPS_FROM_CONVERGENCE_FAIL[i].fetch_add(
+        statistics.linear_solver_setups_from_convergence_fail,
+        Ordering::Relaxed,
+    );
+    LU_SETUPS_FROM_ERROR_TEST_FAIL[i].fetch_add(
+        statistics.linear_solver_setups_from_error_test_fail,
+        Ordering::Relaxed,
+    );
+}
+
+/// Records one completed conditional-mode (empirical-Bayes) search for one subject.
+pub fn record_subject_evaluation(iterations: usize, converged: bool) {
+    if !is_enabled() {
+        return;
+    }
+    SUBJECT_EVALUATIONS.fetch_add(1, Ordering::Relaxed);
+    if !converged {
+        SUBJECT_EVALUATIONS_UNCONVERGED.fetch_add(1, Ordering::Relaxed);
+    }
+    CONDITIONAL_MODE_ITERATIONS.fetch_add(iterations as u64, Ordering::Relaxed);
+}
+
+/// Per-derivative-order totals plus the derived per-solve means that make them readable.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct OrderTelemetry {
+    pub order: String,
+    pub solves: u64,
+    pub segment_targets: u64,
+    pub steps: u64,
+    pub error_test_failures: u64,
+    pub newton_iterations: u64,
+    pub newton_failures: u64,
+    pub linear_solver_setups: u64,
+    pub linear_solver_setups_from_convergence_fail: u64,
+    pub linear_solver_setups_from_error_test_fail: u64,
+    /// Mean diffsol state length integrated per solve.
+    pub mean_augmented_state_width: f64,
+    /// Mean BDF steps per solve. The ~170-230 figure issue #112 measured.
+    pub mean_steps_per_solve: f64,
+    /// Mean record times written out per solve; 1.0 means no observation-run batching happened.
+    pub mean_targets_per_solve: f64,
+    /// Mean Newton iterations per accepted-or-rejected step. **This is the #116 discriminator.**
+    /// diffsol's default `max_nonlinear_solver_iterations` is 10; a value near that cap means the
+    /// corrector is the constraint, and a value near 1-2 means it is not.
+    pub mean_newton_iterations_per_step: f64,
+    /// Fraction of steps rejected by the local error test. High means accuracy-limited.
+    pub error_test_failure_rate: f64,
+    /// Total wall-clock nanoseconds spent in `OdeBuilder::build()` across every solve of this
+    /// order (issue #120: the slice a `reset`-based redesign would actually save).
+    pub construction_wall_time_ns: u64,
+    /// Mean `OdeBuilder::build()` wall-clock nanoseconds per solve of this order.
+    pub mean_construction_wall_time_ns: f64,
+}
+
+/// A point-in-time read of every counter.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct TelemetrySnapshot {
+    pub schema_version: String,
+    pub by_order: Vec<OrderTelemetry>,
+    pub subject_evaluations: u64,
+    pub subject_evaluations_unconverged: u64,
+    pub conditional_mode_iterations: u64,
+    /// Mean damped-Newton / Fisher-scoring iterations per conditional-mode search.
+    pub mean_conditional_mode_iterations: f64,
+    /// Total `generic_ode` segment solves across every order.
+    pub total_segment_solves: u64,
+    /// Total BDF steps across every order — the single number to watch shrink.
+    pub total_bdf_steps: u64,
+}
+
+pub const TELEMETRY_SNAPSHOT_SCHEMA: &str = "mantra.solver-telemetry/v1alpha1";
+
+fn ratio(numerator: u64, denominator: u64) -> f64 {
+    if denominator == 0 {
+        0.0
+    } else {
+        numerator as f64 / denominator as f64
+    }
+}
+
+/// Reads every counter. Safe to call while recording is on, though a concurrent evaluation makes
+/// the individual counters mutually slightly stale.
+pub fn snapshot() -> TelemetrySnapshot {
+    let mut by_order = Vec::with_capacity(ORDER_COUNT);
+    let mut total_segment_solves = 0;
+    let mut total_bdf_steps = 0;
+    for order in [
+        SolveOrder::Value,
+        SolveOrder::First,
+        SolveOrder::Second,
+        SolveOrder::Higher,
+    ] {
+        let i = order.index();
+        let load = |c: &[AtomicU64; ORDER_COUNT]| c[i].load(Ordering::Relaxed);
+        let solves = load(&SOLVES);
+        let steps = load(&STEPS);
+        let error_test_failures = load(&ERROR_TEST_FAILURES);
+        let newton_iterations = load(&NEWTON_ITERATIONS);
+        total_segment_solves += solves;
+        total_bdf_steps += steps;
+        by_order.push(OrderTelemetry {
+            order: order.label().to_string(),
+            solves,
+            segment_targets: load(&SEGMENT_TARGETS),
+            steps,
+            error_test_failures,
+            newton_iterations,
+            newton_failures: load(&NEWTON_FAILURES),
+            linear_solver_setups: load(&LU_SETUPS),
+            linear_solver_setups_from_convergence_fail: load(&LU_SETUPS_FROM_CONVERGENCE_FAIL),
+            linear_solver_setups_from_error_test_fail: load(&LU_SETUPS_FROM_ERROR_TEST_FAIL),
+            mean_augmented_state_width: ratio(load(&AUGMENTED_STATE_WIDTH_SUM), solves),
+            mean_steps_per_solve: ratio(steps, solves),
+            mean_targets_per_solve: ratio(load(&SEGMENT_TARGETS), solves),
+            construction_wall_time_ns: load(&CONSTRUCTION_WALL_TIME_NS),
+            mean_construction_wall_time_ns: ratio(load(&CONSTRUCTION_WALL_TIME_NS), solves),
+            // Steps here are *accepted* steps; error-test failures are rejected trial steps that
+            // also ran the corrector, so the denominator is their sum.
+            mean_newton_iterations_per_step: ratio(newton_iterations, steps + error_test_failures),
+            error_test_failure_rate: ratio(error_test_failures, steps + error_test_failures),
+        });
+    }
+    let subject_evaluations = SUBJECT_EVALUATIONS.load(Ordering::Relaxed);
+    let conditional_mode_iterations = CONDITIONAL_MODE_ITERATIONS.load(Ordering::Relaxed);
+    TelemetrySnapshot {
+        schema_version: TELEMETRY_SNAPSHOT_SCHEMA.to_string(),
+        by_order,
+        subject_evaluations,
+        subject_evaluations_unconverged: SUBJECT_EVALUATIONS_UNCONVERGED.load(Ordering::Relaxed),
+        conditional_mode_iterations,
+        mean_conditional_mode_iterations: ratio(conditional_mode_iterations, subject_evaluations),
+        total_segment_solves,
+        total_bdf_steps,
+    }
+}
+
+/// Guards the process-global counters above so tests that call `enable`/`reset`/`snapshot` don't
+/// race each other — used by this module's own tests and by `ode::tests`' batching-regression
+/// tests (issue #124), which are the only other place in this crate that touches telemetry state.
+#[cfg(test)]
+pub(crate) static TEST_SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stats(steps: u64, newton: u64) -> SegmentSolveStatistics {
+        SegmentSolveStatistics {
+            steps,
+            newton_iterations: newton,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn disabled_recording_leaves_every_counter_at_zero() {
+        let _guard = TEST_SERIAL.lock().unwrap();
+        reset();
+        disable();
+        record_segment_solve(SolveOrder::Second, 14, 1, stats(200, 400), 1_000);
+        record_subject_evaluation(6, true);
+        let snap = snapshot();
+        assert_eq!(snap.total_segment_solves, 0);
+        assert_eq!(snap.total_bdf_steps, 0);
+        assert_eq!(snap.subject_evaluations, 0);
+        assert_eq!(
+            snap.by_order[SolveOrder::Second.index()].construction_wall_time_ns,
+            0
+        );
+    }
+
+    #[test]
+    fn snapshot_separates_orders_and_derives_the_newton_discriminator() {
+        let _guard = TEST_SERIAL.lock().unwrap();
+        reset();
+        enable();
+        // Two second-order solves: 100 accepted steps and 25 rejected, 250 Newton iterations.
+        for _ in 0..2 {
+            record_segment_solve(
+                SolveOrder::Second,
+                14,
+                1,
+                SegmentSolveStatistics {
+                    steps: 50,
+                    error_test_failures: 12,
+                    newton_iterations: 125,
+                    ..Default::default()
+                },
+                3_000,
+            );
+        }
+        // One higher-order solve on a batched run of 3 targets.
+        record_segment_solve(SolveOrder::Higher, 420, 3, stats(180, 200), 500);
+        record_subject_evaluation(6, true);
+        record_subject_evaluation(200, false);
+        disable();
+
+        let snap = snapshot();
+        let second = &snap.by_order[SolveOrder::Second.index()];
+        assert_eq!(second.solves, 2);
+        assert_eq!(second.steps, 100);
+        assert_eq!(second.mean_steps_per_solve, 50.0);
+        assert_eq!(second.mean_augmented_state_width, 14.0);
+        assert_eq!(second.mean_targets_per_solve, 1.0);
+        // 250 Newton iterations over 100 accepted + 24 rejected steps.
+        assert!((second.mean_newton_iterations_per_step - 250.0 / 124.0).abs() < 1e-12);
+        assert!((second.error_test_failure_rate - 24.0 / 124.0).abs() < 1e-12);
+        // Two solves, 3,000 ns each recorded above.
+        assert_eq!(second.construction_wall_time_ns, 6_000);
+        assert_eq!(second.mean_construction_wall_time_ns, 3_000.0);
+
+        let higher = &snap.by_order[SolveOrder::Higher.index()];
+        assert_eq!(higher.solves, 1);
+        assert_eq!(higher.mean_targets_per_solve, 3.0);
+        assert_eq!(higher.mean_augmented_state_width, 420.0);
+        assert_eq!(higher.construction_wall_time_ns, 500);
+
+        // First order and value-only both untouched.
+        assert_eq!(snap.by_order[SolveOrder::First.index()].solves, 0);
+        assert_eq!(snap.by_order[SolveOrder::Value.index()].solves, 0);
+
+        assert_eq!(snap.total_segment_solves, 3);
+        assert_eq!(snap.total_bdf_steps, 280);
+        assert_eq!(snap.subject_evaluations, 2);
+        assert_eq!(snap.subject_evaluations_unconverged, 1);
+        assert_eq!(snap.conditional_mode_iterations, 206);
+        assert_eq!(snap.mean_conditional_mode_iterations, 103.0);
+        reset();
+    }
+
+    #[test]
+    fn reset_clears_counters_but_not_the_enabled_flag() {
+        let _guard = TEST_SERIAL.lock().unwrap();
+        reset();
+        enable();
+        record_segment_solve(SolveOrder::First, 6, 1, stats(10, 20), 2_000);
+        assert_eq!(snapshot().total_bdf_steps, 10);
+        assert_eq!(
+            snapshot().by_order[SolveOrder::First.index()].construction_wall_time_ns,
+            2_000
+        );
+        reset();
+        assert_eq!(snapshot().total_bdf_steps, 0);
+        assert_eq!(
+            snapshot().by_order[SolveOrder::First.index()].construction_wall_time_ns,
+            0
+        );
+        assert!(is_enabled());
+        disable();
+    }
+}

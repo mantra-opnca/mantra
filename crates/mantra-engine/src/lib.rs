@@ -5,6 +5,7 @@ mod michaelis_menten;
 pub mod ode;
 pub mod rng;
 pub mod simulate;
+pub mod telemetry;
 mod transit_absorption;
 pub mod variability;
 mod zero_order_elimination;
@@ -37,9 +38,10 @@ mod likelihood_derivatives;
 
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_model::{
-    cholesky, AdministrationRoute, CompiledComponent, DualNumber, EtaOptimizerMode,
-    ExecutableModelPlan, ForwardValue, HigherOrderDual, ResidualError, RuntimePolicy,
-    SecondOrderDual, UnidentifiableEtaPolicy,
+    cholesky, retained_indices_order3, retained_indices_order4, AdministrationRoute,
+    CompiledComponent, DualNumber, EtaOptimizerMode, ExecutableModelPlan, ForwardValue, Grading,
+    GradingPolicy, HigherOrderDual, ResidualError, RuntimePolicy, SecondOrderDual,
+    UnidentifiableEtaPolicy,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
@@ -303,13 +305,18 @@ pub fn simulate_subject(
             .collect())
         }
         CompiledComponent::GenericOde(_) => {
-            // Reuses the sensitivity-computing diffsol path and discards the derivatives: diffsol
-            // gives first-order sensitivities natively and cheaply (see `ode`'s module doc), so
-            // there is no separate "value only" diffsol solve to maintain — one code path, always
-            // exercised, rather than two paths where only one is validated.
+            // Plain `bdf` (no sensitivity equations) via `solve_ode_segment_value_only` (issue
+            // #117). This used to always route through the sensitivity-computing `bdf_sens` path
+            // and discard the derivatives, on the premise that diffsol's native sensitivities were
+            // "natively and cheaply" computed regardless; solver telemetry (issues #112/#116)
+            // measured that premise false for this workload (~7.4 Newton iterations/step on
+            // `bdf_sens`, close to diffsol's default cap of 10, vs ~1.1-1.15 for this module's
+            // hand-rolled second/higher-order paths) and found this exact call site — value-only,
+            // no need for `d(state)/d(theta)` at all — responsible for the majority of a fit's
+            // total BDF step count.
             let (fixed, random) = ode::seed_fixed_and_random(model, eta);
             Ok(
-                ode::simulate_subject_ode_forward(model, subject, &fixed, &random)?
+                ode::simulate_subject_ode_forward(model, subject, &fixed, &random, true)?
                     .into_iter()
                     .map(|(prediction, _)| prediction)
                     .collect(),
@@ -439,7 +446,7 @@ pub fn simulate_subject_with_sensitivities(
             let p = model.fixed_parameter_ids.len();
             let (fixed, random) = ode::seed_fixed_and_random(model, eta);
             Ok(
-                ode::simulate_subject_ode_forward(model, subject, &fixed, &random)?
+                ode::simulate_subject_ode_forward(model, subject, &fixed, &random, false)?
                     .into_iter()
                     .map(|(prediction, value)| PredictionSensitivity {
                         prediction,
@@ -959,12 +966,20 @@ pub struct PredictionJointHigherOrderSensitivity {
 /// `ode::seed_joint_higher_order` + `ode::simulate_subject_ode_forward_higher_order` supply the
 /// third-/fourth-order sensitivities (issue #30 milestone 3), needed for
 /// `conditional_nll_joint_higher_order_derivatives`'s Laplace log-determinant `theta`-sensitivity.
+///
+/// `policy` (issue #119, theta-graded jets) is honored by the `GenericOde`/`MatrixExponential`
+/// arms, which seed via `ode::seed_joint_higher_order_through` at this coordinate's own
+/// `theta_count = p`; every other component kind still seeds dense regardless of `policy` (a
+/// scoped fast-follow, not yet graded) — callers must not assume `policy` took effect and should
+/// derive any downstream grading from the returned duals' own `.d3.grading()`/`.d4.grading()`
+/// rather than from `policy` itself.
 pub fn simulate_subject_with_joint_higher_order_sensitivities(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    policy: GradingPolicy,
 ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
-    simulate_subject_with_joint_derivatives_through_order(model, subject, eta, 4)
+    simulate_subject_with_joint_derivatives_through_order(model, subject, eta, 4, policy)
 }
 
 /// Third-order-only sibling used by the implicit-adjoint Laplace gradient. It deliberately omits
@@ -974,8 +989,9 @@ pub fn simulate_subject_with_joint_third_order_sensitivities(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    policy: GradingPolicy,
 ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
-    simulate_subject_with_joint_derivatives_through_order(model, subject, eta, 3)
+    simulate_subject_with_joint_derivatives_through_order(model, subject, eta, 3, policy)
 }
 
 fn simulate_subject_with_joint_derivatives_through_order(
@@ -983,6 +999,7 @@ fn simulate_subject_with_joint_derivatives_through_order(
     subject: &SubjectEvents,
     eta: &[f64],
     max_order: u8,
+    policy: GradingPolicy,
 ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
@@ -1013,7 +1030,8 @@ fn simulate_subject_with_joint_derivatives_through_order(
             .collect())
         }
         CompiledComponent::GenericOde(_) => {
-            let (fixed, random) = ode::seed_joint_higher_order_through(model, eta, max_order);
+            let (fixed, random) =
+                ode::seed_joint_higher_order_through(model, eta, max_order, policy);
             Ok(
                 ode::simulate_subject_ode_forward_higher_order(model, subject, &fixed, &random)?
                     .into_iter()
@@ -1106,7 +1124,8 @@ fn simulate_subject_with_joint_derivatives_through_order(
             .collect())
         }
         CompiledComponent::MatrixExponential(_) => {
-            let (fixed, random) = ode::seed_joint_higher_order_through(model, eta, max_order);
+            let (fixed, random) =
+                ode::seed_joint_higher_order_through(model, eta, max_order, policy);
             Ok(
                 matrix_exponential::simulate_subject_forward(model, subject, &fixed, &random)?
                     .into_iter()
@@ -1821,11 +1840,36 @@ pub fn conditional_nll_joint_gradient_hessian(
 /// correct because structural predictions never depend on residual parameters at all (`pred`'s
 /// residual-direction derivatives are exactly zero, not merely unmodeled). Mirrors
 /// `conditional_nll_joint_gradient_hessian`'s `struct_index` remapping, generalized to every order.
+///
+/// The output's grading (issue #119) is `dual`'s own grading re-tagged from `theta_count = p` to
+/// `theta_count = p + r` (`Grading::with_theta_count`) — sound because `struct_index` never turns
+/// a theta-typed index into an eta-typed one or vice versa, so a retained source slot always maps
+/// to a retained destination slot. `d3`/`d4` are populated by iterating the *output*'s retained
+/// indices and reverse-mapping to a source index (`inverse_struct_index`); an output index that
+/// touches the residual block (`[p, p+r)`, which has no source at all — residual parameters don't
+/// exist in `dual`'s domain) is left at its zero-initialized default, which is exactly correct
+/// (any mixed partial with a residual direction is zero, since `pred` doesn't depend on residual
+/// parameters at any order).
 #[allow(clippy::needless_range_loop)]
 fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> HigherOrderDual {
     let n = p + r + q;
     let struct_index = |k: usize| if k < p { k } else { p + r + (k - p) };
-    let mut out = HigherOrderDual::constant_through_order(dual.value, n, dual.max_order);
+    let inverse_struct_index = |si: usize| -> Option<usize> {
+        if si < p {
+            Some(si)
+        } else if si >= p + r {
+            Some(si - r)
+        } else {
+            None
+        }
+    };
+    let mut out = HigherOrderDual::dimension_zeros_graded(
+        n,
+        dual.max_order,
+        dual.d3.grading().with_theta_count(p + r),
+        dual.d4.grading().with_theta_count(p + r),
+    );
+    out.value = dual.value;
     let m = p + q;
     for i in 0..m {
         let si = struct_index(i);
@@ -1834,15 +1878,17 @@ fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> Hig
             let sj = struct_index(j);
             out.d2[si][sj] = dual.d2[i][j];
             out.d2[sj][si] = dual.d2[j][i];
-            for k in j..m {
-                let sk = struct_index(k);
-                out.d3[[si, sj, sk]] = dual.d3[[i, j, k]];
-                if dual.max_order >= 4 {
-                    for l in k..m {
-                        let sl = struct_index(l);
-                        out.d4[[si, sj, sk, sl]] = dual.d4[[i, j, k, l]];
-                    }
-                }
+        }
+    }
+    for &idx in retained_indices_order3(n, out.d3.grading()).iter() {
+        if let [Some(i), Some(j), Some(k)] = idx.map(inverse_struct_index) {
+            out.d3[idx] = dual.d3[[i, j, k]];
+        }
+    }
+    if dual.max_order >= 4 {
+        for &idx in retained_indices_order4(n, out.d4.grading()).iter() {
+            if let [Some(i), Some(j), Some(k), Some(l)] = idx.map(inverse_struct_index) {
+                out.d4[idx] = dual.d4[[i, j, k, l]];
             }
         }
     }
@@ -1854,17 +1900,27 @@ fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> Hig
 /// (`d^k(sigma)/d(log sigma)^k = sigma` for all `k`, the same fixed-point identity
 /// `joint_higher_order_individual_values` uses for fixed effects) — residual parameters never flow
 /// through the AD kernel, so this seeding is applied directly rather than via the generic evaluator.
+///
+/// `d3_grading`/`d4_grading` (issue #119) are supplied explicitly by the caller, rather than
+/// derived from a `GradingPolicy` here, because they must match whatever grading the *other*
+/// duals this result will be arithmetic-combined with (`pred` in `record_nll_dual`) actually carry
+/// — which is not always what `policy` requested, since not every component kind honors it yet.
 fn seed_residual_log_positive_through(
     n: usize,
     position: usize,
     value: f64,
     max_order: u8,
+    d3_grading: Grading,
+    d4_grading: Grading,
 ) -> HigherOrderDual {
-    let mut d = HigherOrderDual::constant_through_order(value, n, max_order);
+    let mut d = HigherOrderDual::dimension_zeros_graded(n, max_order, d3_grading, d4_grading);
+    d.value = value;
     d.d1[position] = value;
     d.d2[position][position] = value;
-    d.d3[[position, position, position]] = value;
-    if max_order >= 4 {
+    if d.d3.retains([position, position, position]) {
+        d.d3[[position, position, position]] = value;
+    }
+    if max_order >= 4 && d.d4.retains([position, position, position, position]) {
         d.d4[[position, position, position, position]] = value;
     }
     d
@@ -1939,23 +1995,33 @@ pub fn conditional_nll_joint_higher_order_derivatives(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    policy: GradingPolicy,
 ) -> Result<HigherOrderDual> {
-    conditional_nll_joint_derivatives_through_order(model, subject, eta, 4)
+    conditional_nll_joint_derivatives_through_order(model, subject, eta, 4, policy)
 }
 
 pub fn conditional_nll_joint_third_order_derivatives(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
+    policy: GradingPolicy,
 ) -> Result<HigherOrderDual> {
-    conditional_nll_joint_derivatives_through_order(model, subject, eta, 3)
+    conditional_nll_joint_derivatives_through_order(model, subject, eta, 3, policy)
 }
 
+/// `policy` (issue #119) is passed down to the sensitivity seeding, but this function's own
+/// widened-carrier grading is **derived from what the sensitivities actually carry**
+/// (`sensitivities.first()`'s widened `d3`/`d4` grading), not assumed from `policy` — component
+/// kinds `#119`'s fast-follow hasn't graded yet ignore `policy` and stay dense regardless, and
+/// treating them as graded here would silently truncate their tensors in the `add_owned` loop
+/// below. `seed_residual_log_positive_through`'s grading is derived the same way, so `sigma_duals`
+/// always matches `pred`'s actual grading exactly.
 fn conditional_nll_joint_derivatives_through_order(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
     max_order: u8,
+    policy: GradingPolicy,
 ) -> Result<HigherOrderDual> {
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
@@ -1966,17 +2032,39 @@ fn conditional_nll_joint_derivatives_through_order(
         .into_iter()
         .map(|(_, value)| value)
         .collect();
+    let sensitivities = if max_order >= 4 {
+        simulate_subject_with_joint_higher_order_sensitivities(model, subject, eta, policy)?
+    } else {
+        simulate_subject_with_joint_third_order_sensitivities(model, subject, eta, policy)?
+    };
+    let mut total = match sensitivities.first() {
+        Some(first) => HigherOrderDual::dimension_zeros_graded(
+            n,
+            first.dual.max_order,
+            first.dual.d3.grading().with_theta_count(p + r),
+            first.dual.d4.grading().with_theta_count(p + r),
+        ),
+        None => HigherOrderDual::dimension_zeros_graded(
+            n,
+            max_order,
+            Grading::dense(),
+            Grading::dense(),
+        ),
+    };
     let sigma_duals: Vec<HigherOrderDual> = sigma
         .iter()
         .enumerate()
-        .map(|(a, &value)| seed_residual_log_positive_through(n, p + a, value, max_order))
+        .map(|(a, &value)| {
+            seed_residual_log_positive_through(
+                n,
+                p + a,
+                value,
+                max_order,
+                total.d3.grading(),
+                total.d4.grading(),
+            )
+        })
         .collect();
-    let sensitivities = if max_order >= 4 {
-        simulate_subject_with_joint_higher_order_sensitivities(model, subject, eta)?
-    } else {
-        simulate_subject_with_joint_third_order_sensitivities(model, subject, eta)?
-    };
-    let mut total = HigherOrderDual::constant_through_order(0.0, n, max_order);
     for sensitivity in &sensitivities {
         let pred = widen_structural(&sensitivity.dual, p, r, q);
         let Some(local) = record_nll_dual(
@@ -2149,6 +2237,201 @@ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>>(
     Ok(None)
 }
 
+/// Exact positive root `tau` of `||step + tau*p||^2 = delta^2` — the flat-Euclidean boundary
+/// intersection used by [`eta_steihaug_toint_tcg`]. No metric weighting: see
+/// `EtaOptimizerMode::TrustRegion`'s doc comment for why the per-subject eta coordinate needs
+/// none (unlike `mantra-fit::rtr`'s population-level Riemannian tCG, which this mirrors
+/// algorithmically but not numerically — the two are independent implementations at different
+/// scales, not a shared/reused solver, since `mantra-engine` sits below `mantra-fit`).
+fn eta_boundary_intersection(step: &[f64], p: &[f64], delta: f64) -> f64 {
+    let p_dot_p: f64 = p.iter().map(|v| v * v).sum();
+    let step_dot_p: f64 = step.iter().zip(p).map(|(s, pi)| s * pi).sum();
+    let step_dot_step: f64 = step.iter().map(|v| v * v).sum();
+    let c = step_dot_step - delta * delta;
+    if p_dot_p <= 1e-16 {
+        return 0.0;
+    }
+    let disc = (step_dot_p * step_dot_p - p_dot_p * c).max(0.0);
+    (-step_dot_p + disc.sqrt()) / p_dot_p
+}
+
+/// Plain (non-Riemannian) Steihaug-Toint truncated CG: solves
+/// `min_{||s|| <= delta} g^T s + 0.5 s^T H s` for the per-subject eta trust-region subproblem.
+/// Positive-curvature directions take an interior CG step; non-positive curvature or a step that
+/// would exit the trust region instead follows the current direction to the exact boundary via
+/// [`eta_boundary_intersection`] and stops there. Returns `(step, hit_boundary)`, where `step` is
+/// meant to be *added* to the current point (matching `mantra-fit::rtr`'s `x + eta` convention —
+/// the opposite sign convention from [`damped_newton_direction`], which callers subtract).
+fn eta_steihaug_toint_tcg(
+    gradient: &[f64],
+    hessian: &[Vec<f64>],
+    delta: f64,
+    cg_tolerance: f64,
+) -> (Vec<f64>, bool) {
+    let d = gradient.len();
+    let mut step = vec![0.0; d];
+    let mut r = gradient.to_vec();
+    let mut p: Vec<f64> = r.iter().map(|&ri| -ri).collect();
+    let mut r_dot_r: f64 = r.iter().map(|v| v * v).sum();
+    if r_dot_r.sqrt() < cg_tolerance {
+        return (step, false);
+    }
+
+    for _ in 0..d.max(1) {
+        let mut hp = vec![0.0; d];
+        for i in 0..d {
+            let mut sum = 0.0;
+            for j in 0..d {
+                sum += hessian[i][j] * p[j];
+            }
+            hp[i] = sum;
+        }
+        let kappa: f64 = (0..d).map(|i| p[i] * hp[i]).sum();
+
+        if kappa <= 0.0 {
+            let tau = eta_boundary_intersection(&step, &p, delta);
+            for i in 0..d {
+                step[i] += tau * p[i];
+            }
+            return (step, true);
+        }
+
+        let alpha = r_dot_r / kappa;
+        let next_step: Vec<f64> = step.iter().zip(&p).map(|(s, pi)| s + alpha * pi).collect();
+        let next_norm_sq: f64 = next_step.iter().map(|v| v * v).sum();
+        if next_norm_sq >= delta * delta {
+            let tau = eta_boundary_intersection(&step, &p, delta);
+            for i in 0..d {
+                step[i] += tau * p[i];
+            }
+            return (step, true);
+        }
+        step = next_step;
+
+        for i in 0..d {
+            r[i] += alpha * hp[i];
+        }
+        let next_r_dot_r: f64 = r.iter().map(|v| v * v).sum();
+        if next_r_dot_r.sqrt() < cg_tolerance {
+            return (step, false);
+        }
+        let beta = next_r_dot_r / r_dot_r;
+        for i in 0..d {
+            p[i] = -r[i] + beta * p[i];
+        }
+        r_dot_r = next_r_dot_r;
+    }
+    (step, false)
+}
+
+struct TrustRegionOutcome {
+    point: Vec<f64>,
+    iterations: usize,
+    converged: bool,
+    gradient_norm: Option<f64>,
+}
+
+struct TrustRegionFailure {
+    error: MantraError,
+    iterations: usize,
+    point: Vec<f64>,
+    gradient_norm: Option<f64>,
+}
+
+/// Per-subject conditional-mode search under `EtaOptimizerMode::TrustRegion`: plain
+/// (non-Riemannian) Steihaug-Toint trust-region steps on the exact observed Hessian, with radius
+/// bookkeeping mirroring `mantra-fit::rtr`'s population-level optimizer exactly (shrink
+/// `rho<0.25`, grow `rho>0.75` when the step used most of the radius, accept `rho>1e-4`; initial
+/// `delta=1.0`, `delta_min=1e-12`, `delta_max=100.0`). Generic over the coordinate space via
+/// `objective`/`gradient_hessian` closures (mirroring [`backtracking_line_search`]'s closure
+/// convention) so both the identifiability-subspace loop and the full-dimension loop in
+/// [`evaluate_subject_detailed_inner`] can share one implementation without duplicating the
+/// accept/reject bookkeeping.
+fn trust_region_eta_search<
+    Obj: Fn(&[f64]) -> Result<f64>,
+    GradHess: Fn(&[f64]) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)>,
+>(
+    objective: Obj,
+    gradient_hessian: GradHess,
+    initial: &[f64],
+    tolerance: f64,
+    max_iterations: usize,
+) -> std::result::Result<TrustRegionOutcome, TrustRegionFailure> {
+    const DELTA_MIN: f64 = 1e-12;
+    const DELTA_MAX: f64 = 100.0;
+
+    let mut point = initial.to_vec();
+    let mut delta = 1.0_f64;
+    let mut converged = false;
+    let mut iterations = 0;
+    let mut last_gradient_norm = None;
+
+    for iteration in 0..max_iterations {
+        iterations = iteration + 1;
+        let (current_obj, gradient, hessian) = match gradient_hessian(&point) {
+            Ok(res) => res,
+            Err(err) => {
+                return Err(TrustRegionFailure {
+                    error: err,
+                    iterations,
+                    point,
+                    gradient_norm: last_gradient_norm,
+                });
+            }
+        };
+        let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
+        last_gradient_norm = Some(gradient_norm);
+        if gradient_norm <= tolerance {
+            converged = true;
+            break;
+        }
+        if delta <= DELTA_MIN {
+            break;
+        }
+
+        let cg_tolerance = 0.1_f64.min(gradient_norm.sqrt()) * gradient_norm;
+        let (step, hit_boundary) = eta_steihaug_toint_tcg(&gradient, &hessian, delta, cg_tolerance);
+        let step_norm = step.iter().map(|v| v * v).sum::<f64>().sqrt();
+
+        let dim = gradient.len();
+        let mut h_step = vec![0.0; dim];
+        for i in 0..dim {
+            for j in 0..dim {
+                h_step[i] += hessian[i][j] * step[j];
+            }
+        }
+        let g_dot_step: f64 = gradient.iter().zip(&step).map(|(g, s)| g * s).sum();
+        let step_h_step: f64 = step.iter().zip(&h_step).map(|(s, hs)| s * hs).sum();
+        let pred_reduction = -g_dot_step - 0.5 * step_h_step;
+
+        let candidate: Vec<f64> = point.iter().zip(&step).map(|(x, s)| x + s).collect();
+        let candidate_obj = objective(&candidate);
+
+        let rho = match candidate_obj {
+            Ok(obj) if pred_reduction.abs() > 1e-14 => (current_obj - obj) / pred_reduction,
+            Ok(obj) if obj < current_obj => 1.0,
+            _ => 0.0,
+        };
+
+        if rho < 0.25 {
+            delta = (0.25 * delta).max(DELTA_MIN);
+        } else if rho > 0.75 && (hit_boundary || step_norm >= 0.8 * delta) {
+            delta = (2.0 * delta).min(DELTA_MAX);
+        }
+
+        if rho > 1e-4 {
+            point = candidate;
+        }
+    }
+
+    Ok(TrustRegionOutcome {
+        point,
+        iterations,
+        converged,
+        gradient_norm: last_gradient_norm,
+    })
+}
+
 fn classify_subject_error(err: &MantraError) -> SubjectErrorKind {
     match err {
         MantraError::Numerical(msg) => {
@@ -2285,10 +2568,55 @@ impl SubspaceProjection {
     }
 }
 
+/// Thin telemetry wrapper over [`evaluate_subject_detailed_inner`].
+///
+/// Counting conditional-mode iterations here rather than at each of the three
+/// `Ok(SubjectEvaluation)` sites keeps one place responsible for it and, more importantly, catches
+/// the `Err(SubjectFailure)` paths too: a subject whose mode search burned 200 iterations and then
+/// failed is exactly the kind of cost that must stay visible rather than vanishing from the
+/// denominator (AGENTS.md — "estimator failures remain in denominators and reports").
 pub fn evaluate_subject_detailed(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
+) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
+    evaluate_subject_detailed_seeded(model, subject, policy, None)
+}
+
+/// Same as [`evaluate_subject_detailed`], but warm-starts the conditional-mode search from
+/// `seed` (this subject's `eta_hat` from a previous evaluation, typically the last *accepted*
+/// outer-iteration coordinate) instead of zero. `seed` is ignored by the identifiability-check
+/// and `ShrinkToPriorMean` paths; see the comment at the seed-application site in
+/// [`evaluate_subject_detailed_inner`].
+pub fn evaluate_subject_detailed_seeded(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    seed: Option<&[f64]>,
+) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
+    let result = evaluate_subject_detailed_inner(model, subject, policy, seed);
+    if telemetry::is_enabled() {
+        match &result {
+            Ok(evaluation) => {
+                telemetry::record_subject_evaluation(evaluation.iterations, evaluation.converged)
+            }
+            Err(failure) => telemetry::record_subject_evaluation(
+                failure
+                    .partial_state
+                    .as_ref()
+                    .map_or(0, |state| state.iteration),
+                false,
+            ),
+        }
+    }
+    result
+}
+
+fn evaluate_subject_detailed_inner(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    seed: Option<&[f64]>,
 ) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
     let q = model.eta_dimension();
     let mut eta = vec![0.0; q];
@@ -2435,115 +2763,163 @@ pub fn evaluate_subject_detailed(
             }
         };
         let q_a = subspace.q_a;
-        let mut eta_a = vec![0.0; q_a];
-        let mut converged = false;
-        let mut iterations = 0;
-        let mut last_gradient_norm = None;
+        let (eta_a, iterations, converged, last_gradient_norm) = if policy.eta_optimizer
+            == EtaOptimizerMode::TrustRegion
+        {
+            let objective = |val_a: &[f64]| conditional_nll(model, subject, &subspace.lift(val_a));
+            let gradient_hessian = |val_a: &[f64]| {
+                conditional_nll_gradient_hessian(model, subject, &subspace.lift(val_a)).map(
+                    |(nll, grad, hess)| {
+                        (
+                            nll,
+                            subspace.project_gradient(&grad),
+                            subspace.project_curvature(&hess),
+                        )
+                    },
+                )
+            };
+            match trust_region_eta_search(
+                objective,
+                gradient_hessian,
+                &vec![0.0; q_a],
+                policy.eta_tolerance,
+                policy.eta_max_iterations,
+            ) {
+                Ok(outcome) => (
+                    outcome.point,
+                    outcome.iterations,
+                    outcome.converged,
+                    outcome.gradient_norm,
+                ),
+                Err(failure) => {
+                    return Err(SubjectFailure {
+                        subject: subject.subject.clone(),
+                        stage: EvaluationStage::ConditionalModeSearch,
+                        error_kind: classify_subject_error(&failure.error),
+                        message: failure.error.to_string(),
+                        partial_state: Some(SubjectPartialState {
+                            iteration: failure.iterations,
+                            eta: subspace.lift(&failure.point),
+                            gradient_norm: failure.gradient_norm,
+                        }),
+                    });
+                }
+            }
+        } else {
+            let mut eta_a = vec![0.0; q_a];
+            let mut converged = false;
+            let mut iterations = 0;
+            let mut last_gradient_norm = None;
 
-        for iteration in 0..policy.eta_max_iterations {
-            iterations = iteration + 1;
-            let current_eta = subspace.lift(&eta_a);
-            let (gradient, curvature) = match policy.eta_optimizer {
-                EtaOptimizerMode::DampedNewton => {
-                    match conditional_nll_gradient_hessian(model, subject, &current_eta) {
-                        Ok((_, grad, hess)) => (grad, hess),
-                        Err(err) => {
-                            return Err(SubjectFailure {
-                                subject: subject.subject.clone(),
-                                stage: EvaluationStage::ConditionalModeSearch,
-                                error_kind: classify_subject_error(&err),
-                                message: err.to_string(),
-                                partial_state: Some(SubjectPartialState {
-                                    iteration: iterations,
-                                    eta: current_eta,
-                                    gradient_norm: last_gradient_norm,
-                                }),
-                            });
+            for iteration in 0..policy.eta_max_iterations {
+                iterations = iteration + 1;
+                let current_eta = subspace.lift(&eta_a);
+                let (gradient, curvature) = match policy.eta_optimizer {
+                    EtaOptimizerMode::DampedNewton => {
+                        match conditional_nll_gradient_hessian(model, subject, &current_eta) {
+                            Ok((_, grad, hess)) => (grad, hess),
+                            Err(err) => {
+                                return Err(SubjectFailure {
+                                    subject: subject.subject.clone(),
+                                    stage: EvaluationStage::ConditionalModeSearch,
+                                    error_kind: classify_subject_error(&err),
+                                    message: err.to_string(),
+                                    partial_state: Some(SubjectPartialState {
+                                        iteration: iterations,
+                                        eta: current_eta,
+                                        gradient_norm: last_gradient_norm,
+                                    }),
+                                });
+                            }
                         }
                     }
-                }
-                EtaOptimizerMode::FisherScoring => {
-                    let gradient = match conditional_nll_gradient(model, subject, &current_eta) {
-                        Ok((_, grad)) => grad,
-                        Err(err) => {
-                            return Err(SubjectFailure {
-                                subject: subject.subject.clone(),
-                                stage: EvaluationStage::ConditionalModeSearch,
-                                error_kind: classify_subject_error(&err),
-                                message: err.to_string(),
-                                partial_state: Some(SubjectPartialState {
-                                    iteration: iterations,
-                                    eta: current_eta,
-                                    gradient_norm: last_gradient_norm,
-                                }),
-                            });
-                        }
-                    };
-                    let information = match eta_fisher_information(model, subject, &current_eta) {
-                        Ok(info) => info,
-                        Err(err) => {
-                            return Err(SubjectFailure {
-                                subject: subject.subject.clone(),
-                                stage: EvaluationStage::ConditionalModeSearch,
-                                error_kind: classify_subject_error(&err),
-                                message: err.to_string(),
-                                partial_state: Some(SubjectPartialState {
-                                    iteration: iterations,
-                                    eta: current_eta,
-                                    gradient_norm: last_gradient_norm,
-                                }),
-                            });
-                        }
-                    };
-                    (gradient, information)
-                }
-            };
+                    EtaOptimizerMode::FisherScoring => {
+                        let gradient = match conditional_nll_gradient(model, subject, &current_eta)
+                        {
+                            Ok((_, grad)) => grad,
+                            Err(err) => {
+                                return Err(SubjectFailure {
+                                    subject: subject.subject.clone(),
+                                    stage: EvaluationStage::ConditionalModeSearch,
+                                    error_kind: classify_subject_error(&err),
+                                    message: err.to_string(),
+                                    partial_state: Some(SubjectPartialState {
+                                        iteration: iterations,
+                                        eta: current_eta,
+                                        gradient_norm: last_gradient_norm,
+                                    }),
+                                });
+                            }
+                        };
+                        let information = match eta_fisher_information(model, subject, &current_eta)
+                        {
+                            Ok(info) => info,
+                            Err(err) => {
+                                return Err(SubjectFailure {
+                                    subject: subject.subject.clone(),
+                                    stage: EvaluationStage::ConditionalModeSearch,
+                                    error_kind: classify_subject_error(&err),
+                                    message: err.to_string(),
+                                    partial_state: Some(SubjectPartialState {
+                                        iteration: iterations,
+                                        eta: current_eta,
+                                        gradient_norm: last_gradient_norm,
+                                    }),
+                                });
+                            }
+                        };
+                        (gradient, information)
+                    }
+                    EtaOptimizerMode::TrustRegion => unreachable!("handled above"),
+                };
 
-            let g_a = subspace.project_gradient(&gradient);
-            let c_a = subspace.project_curvature(&curvature);
-            let g_a_norm = g_a.iter().map(|v| v * v).sum::<f64>().sqrt();
-            last_gradient_norm = Some(g_a_norm);
-            if g_a_norm <= policy.eta_tolerance {
-                converged = true;
-                break;
+                let g_a = subspace.project_gradient(&gradient);
+                let c_a = subspace.project_curvature(&curvature);
+                let g_a_norm = g_a.iter().map(|v| v * v).sum::<f64>().sqrt();
+                last_gradient_norm = Some(g_a_norm);
+                if g_a_norm <= policy.eta_tolerance {
+                    converged = true;
+                    break;
+                }
+
+                let direction_a = match damped_newton_direction(&g_a, &c_a) {
+                    Ok(dir) => dir,
+                    Err(err) => {
+                        return Err(SubjectFailure {
+                            subject: subject.subject.clone(),
+                            stage: EvaluationStage::ConditionalModeSearch,
+                            error_kind: SubjectErrorKind::CurvatureSolveFailed,
+                            message: err.to_string(),
+                            partial_state: Some(SubjectPartialState {
+                                iteration: iterations,
+                                eta: current_eta,
+                                gradient_norm: Some(g_a_norm),
+                            }),
+                        });
+                    }
+                };
+
+                let obj_a = |val_a: &[f64]| conditional_nll(model, subject, &subspace.lift(val_a));
+                match backtracking_line_search(obj_a, &eta_a, &direction_a) {
+                    Ok(Some(candidate)) => eta_a = candidate,
+                    Ok(None) => break,
+                    Err(err) => {
+                        return Err(SubjectFailure {
+                            subject: subject.subject.clone(),
+                            stage: EvaluationStage::ConditionalModeSearch,
+                            error_kind: SubjectErrorKind::LineSearchFailed,
+                            message: err.to_string(),
+                            partial_state: Some(SubjectPartialState {
+                                iteration: iterations,
+                                eta: current_eta,
+                                gradient_norm: Some(g_a_norm),
+                            }),
+                        });
+                    }
+                }
             }
-
-            let direction_a = match damped_newton_direction(&g_a, &c_a) {
-                Ok(dir) => dir,
-                Err(err) => {
-                    return Err(SubjectFailure {
-                        subject: subject.subject.clone(),
-                        stage: EvaluationStage::ConditionalModeSearch,
-                        error_kind: SubjectErrorKind::CurvatureSolveFailed,
-                        message: err.to_string(),
-                        partial_state: Some(SubjectPartialState {
-                            iteration: iterations,
-                            eta: current_eta,
-                            gradient_norm: Some(g_a_norm),
-                        }),
-                    });
-                }
-            };
-
-            let obj_a = |val_a: &[f64]| conditional_nll(model, subject, &subspace.lift(val_a));
-            match backtracking_line_search(obj_a, &eta_a, &direction_a) {
-                Ok(Some(candidate)) => eta_a = candidate,
-                Ok(None) => break,
-                Err(err) => {
-                    return Err(SubjectFailure {
-                        subject: subject.subject.clone(),
-                        stage: EvaluationStage::ConditionalModeSearch,
-                        error_kind: SubjectErrorKind::LineSearchFailed,
-                        message: err.to_string(),
-                        partial_state: Some(SubjectPartialState {
-                            iteration: iterations,
-                            eta: current_eta,
-                            gradient_norm: Some(g_a_norm),
-                        }),
-                    });
-                }
-            }
-        }
+            (eta_a, iterations, converged, last_gradient_norm)
+        };
 
         eta = subspace.lift(&eta_a);
         let (conditional, gradient, hessian) =
@@ -2616,108 +2992,156 @@ pub fn evaluate_subject_detailed(
         });
     }
 
+    // Identifiability screening and the ShrinkToPriorMean subspace search above always run
+    // from a cold `eta`, regardless of `seed` (AGENTS.md: which etas are "identified" must be a
+    // fixed, reproducible property of the subject's data, not a function of optimizer history).
+    // Only the default full-dimension search below is warm-startable.
+    if let Some(seed) = seed {
+        debug_assert_eq!(
+            seed.len(),
+            q,
+            "eta warm-start seed dimension must match the subject's eta dimension"
+        );
+        if seed.len() == q {
+            eta = seed.to_vec();
+        }
+    }
+
     let objective = |value: &[f64]| conditional_nll(model, subject, value);
     let mut converged = false;
     let mut iterations = 0;
     let mut last_gradient_norm = None;
 
-    for iteration in 0..policy.eta_max_iterations {
-        iterations = iteration + 1;
-        let (gradient, curvature) = match policy.eta_optimizer {
-            EtaOptimizerMode::DampedNewton => {
-                match conditional_nll_gradient_hessian(model, subject, &eta) {
-                    Ok((_, grad, hess)) => (grad, hess),
-                    Err(err) => {
-                        return Err(SubjectFailure {
-                            subject: subject.subject.clone(),
-                            stage: EvaluationStage::ConditionalModeSearch,
-                            error_kind: classify_subject_error(&err),
-                            message: err.to_string(),
-                            partial_state: Some(SubjectPartialState {
-                                iteration: iterations,
-                                eta,
-                                gradient_norm: last_gradient_norm,
-                            }),
-                        });
+    if policy.eta_optimizer == EtaOptimizerMode::TrustRegion {
+        let gradient_hessian =
+            |value: &[f64]| conditional_nll_gradient_hessian(model, subject, value);
+        match trust_region_eta_search(
+            objective,
+            gradient_hessian,
+            &eta,
+            policy.eta_tolerance,
+            policy.eta_max_iterations,
+        ) {
+            Ok(outcome) => {
+                eta = outcome.point;
+                iterations = outcome.iterations;
+                converged = outcome.converged;
+                last_gradient_norm = outcome.gradient_norm;
+            }
+            Err(failure) => {
+                return Err(SubjectFailure {
+                    subject: subject.subject.clone(),
+                    stage: EvaluationStage::ConditionalModeSearch,
+                    error_kind: classify_subject_error(&failure.error),
+                    message: failure.error.to_string(),
+                    partial_state: Some(SubjectPartialState {
+                        iteration: failure.iterations,
+                        eta: failure.point,
+                        gradient_norm: failure.gradient_norm,
+                    }),
+                });
+            }
+        }
+    } else {
+        for iteration in 0..policy.eta_max_iterations {
+            iterations = iteration + 1;
+            let (gradient, curvature) = match policy.eta_optimizer {
+                EtaOptimizerMode::DampedNewton => {
+                    match conditional_nll_gradient_hessian(model, subject, &eta) {
+                        Ok((_, grad, hess)) => (grad, hess),
+                        Err(err) => {
+                            return Err(SubjectFailure {
+                                subject: subject.subject.clone(),
+                                stage: EvaluationStage::ConditionalModeSearch,
+                                error_kind: classify_subject_error(&err),
+                                message: err.to_string(),
+                                partial_state: Some(SubjectPartialState {
+                                    iteration: iterations,
+                                    eta,
+                                    gradient_norm: last_gradient_norm,
+                                }),
+                            });
+                        }
                     }
                 }
-            }
-            EtaOptimizerMode::FisherScoring => {
-                let gradient = match conditional_nll_gradient(model, subject, &eta) {
-                    Ok((_, grad)) => grad,
-                    Err(err) => {
-                        return Err(SubjectFailure {
-                            subject: subject.subject.clone(),
-                            stage: EvaluationStage::ConditionalModeSearch,
-                            error_kind: classify_subject_error(&err),
-                            message: err.to_string(),
-                            partial_state: Some(SubjectPartialState {
-                                iteration: iterations,
-                                eta,
-                                gradient_norm: last_gradient_norm,
-                            }),
-                        });
-                    }
-                };
-                let information = match eta_fisher_information(model, subject, &eta) {
-                    Ok(info) => info,
-                    Err(err) => {
-                        return Err(SubjectFailure {
-                            subject: subject.subject.clone(),
-                            stage: EvaluationStage::ConditionalModeSearch,
-                            error_kind: classify_subject_error(&err),
-                            message: err.to_string(),
-                            partial_state: Some(SubjectPartialState {
-                                iteration: iterations,
-                                eta,
-                                gradient_norm: last_gradient_norm,
-                            }),
-                        });
-                    }
-                };
-                (gradient, information)
-            }
-        };
+                EtaOptimizerMode::FisherScoring => {
+                    let gradient = match conditional_nll_gradient(model, subject, &eta) {
+                        Ok((_, grad)) => grad,
+                        Err(err) => {
+                            return Err(SubjectFailure {
+                                subject: subject.subject.clone(),
+                                stage: EvaluationStage::ConditionalModeSearch,
+                                error_kind: classify_subject_error(&err),
+                                message: err.to_string(),
+                                partial_state: Some(SubjectPartialState {
+                                    iteration: iterations,
+                                    eta,
+                                    gradient_norm: last_gradient_norm,
+                                }),
+                            });
+                        }
+                    };
+                    let information = match eta_fisher_information(model, subject, &eta) {
+                        Ok(info) => info,
+                        Err(err) => {
+                            return Err(SubjectFailure {
+                                subject: subject.subject.clone(),
+                                stage: EvaluationStage::ConditionalModeSearch,
+                                error_kind: classify_subject_error(&err),
+                                message: err.to_string(),
+                                partial_state: Some(SubjectPartialState {
+                                    iteration: iterations,
+                                    eta,
+                                    gradient_norm: last_gradient_norm,
+                                }),
+                            });
+                        }
+                    };
+                    (gradient, information)
+                }
+                EtaOptimizerMode::TrustRegion => unreachable!("handled above"),
+            };
 
-        let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
-        last_gradient_norm = Some(gradient_norm);
-        if gradient_norm <= policy.eta_tolerance {
-            converged = true;
-            break;
-        }
-
-        let direction = match damped_newton_direction(&gradient, &curvature) {
-            Ok(dir) => dir,
-            Err(err) => {
-                return Err(SubjectFailure {
-                    subject: subject.subject.clone(),
-                    stage: EvaluationStage::ConditionalModeSearch,
-                    error_kind: SubjectErrorKind::CurvatureSolveFailed,
-                    message: err.to_string(),
-                    partial_state: Some(SubjectPartialState {
-                        iteration: iterations,
-                        eta,
-                        gradient_norm: Some(gradient_norm),
-                    }),
-                });
+            let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
+            last_gradient_norm = Some(gradient_norm);
+            if gradient_norm <= policy.eta_tolerance {
+                converged = true;
+                break;
             }
-        };
 
-        match backtracking_line_search(objective, &eta, &direction) {
-            Ok(Some(candidate)) => eta = candidate,
-            Ok(None) => break,
-            Err(err) => {
-                return Err(SubjectFailure {
-                    subject: subject.subject.clone(),
-                    stage: EvaluationStage::ConditionalModeSearch,
-                    error_kind: SubjectErrorKind::LineSearchFailed,
-                    message: err.to_string(),
-                    partial_state: Some(SubjectPartialState {
-                        iteration: iterations,
-                        eta,
-                        gradient_norm: Some(gradient_norm),
-                    }),
-                });
+            let direction = match damped_newton_direction(&gradient, &curvature) {
+                Ok(dir) => dir,
+                Err(err) => {
+                    return Err(SubjectFailure {
+                        subject: subject.subject.clone(),
+                        stage: EvaluationStage::ConditionalModeSearch,
+                        error_kind: SubjectErrorKind::CurvatureSolveFailed,
+                        message: err.to_string(),
+                        partial_state: Some(SubjectPartialState {
+                            iteration: iterations,
+                            eta,
+                            gradient_norm: Some(gradient_norm),
+                        }),
+                    });
+                }
+            };
+
+            match backtracking_line_search(objective, &eta, &direction) {
+                Ok(Some(candidate)) => eta = candidate,
+                Ok(None) => break,
+                Err(err) => {
+                    return Err(SubjectFailure {
+                        subject: subject.subject.clone(),
+                        stage: EvaluationStage::ConditionalModeSearch,
+                        error_kind: SubjectErrorKind::LineSearchFailed,
+                        message: err.to_string(),
+                        partial_state: Some(SubjectPartialState {
+                            iteration: iterations,
+                            eta,
+                            gradient_norm: Some(gradient_norm),
+                        }),
+                    });
+                }
             }
         }
     }
@@ -2803,7 +3227,18 @@ pub fn evaluate_subject(
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
 ) -> Result<SubjectEvaluation> {
-    evaluate_subject_detailed(model, subject, policy).map_err(|failure| {
+    evaluate_subject_seeded(model, subject, policy, None)
+}
+
+/// Same as [`evaluate_subject`], but warm-starts from `seed`; see
+/// [`evaluate_subject_detailed_seeded`].
+pub fn evaluate_subject_seeded(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    seed: Option<&[f64]>,
+) -> Result<SubjectEvaluation> {
+    evaluate_subject_detailed_seeded(model, subject, policy, seed).map_err(|failure| {
         MantraError::Numerical(format!(
             "subject {} failed during {:?}: {} (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)",
             failure.subject.0, failure.stage, failure.message
@@ -2811,10 +3246,63 @@ pub fn evaluate_subject(
     })
 }
 
+/// Per-subject conditional-mode ("EBE") warm-start store shared across a fit's outer
+/// iterations. Holds each subject's most recently *accepted* `eta_hat`, consulted by
+/// [`evaluate_subject_seeded`]/[`evaluate_population_with_cache`] and by `mantra-information`'s
+/// per-subject closures to seed the damped-Newton search instead of restarting from zero.
+///
+/// Entries must be written only from an optimizer's accept-commit point, never from a rejected
+/// line-search trial — otherwise the seed a subject receives would depend on how many trial
+/// points were tried, breaking the deterministic-across-thread-counts guarantee. Reading the
+/// store (`seed_for`) is always safe from inside a parallel per-subject evaluation, since writes
+/// only ever happen in the single-threaded stretch between such evaluations.
+#[derive(Debug, Clone, Default)]
+pub struct SubjectModeCache {
+    eta_hat: std::collections::BTreeMap<SubjectId, Vec<f64>>,
+}
+
+impl SubjectModeCache {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// This subject's last accepted `eta_hat`, if any evaluation has been recorded for it yet.
+    pub fn seed_for(&self, subject: &SubjectId) -> Option<&[f64]> {
+        self.eta_hat.get(subject).map(Vec::as_slice)
+    }
+
+    /// Record (or overwrite) one subject's accepted `eta_hat`. Call only from an accept-commit
+    /// point in an optimizer's outer loop.
+    pub fn record(&mut self, subject: SubjectId, eta: Vec<f64>) {
+        self.eta_hat.insert(subject, eta);
+    }
+
+    /// Record every subject's `eta_hat` from an accepted [`PopulationEvaluation`]. Call only
+    /// from an accept-commit point.
+    pub fn record_from_population(&mut self, evaluation: &PopulationEvaluation) {
+        for subject_eval in &evaluation.subjects {
+            self.record(subject_eval.subject.clone(), subject_eval.eta.clone());
+        }
+    }
+}
+
 pub fn evaluate_population(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+) -> Result<PopulationEvaluation> {
+    evaluate_population_with_cache(model, population, policy, None)
+}
+
+/// Same as [`evaluate_population`], but each subject's evaluation is warm-started from `cache`
+/// (when present) via [`evaluate_subject_seeded`]/[`evaluate_subject_detailed_seeded`]. Does not
+/// itself update `cache` — callers own the cache's lifecycle and must record accepted results
+/// back into it (see [`SubjectModeCache::record_from_population`]).
+pub fn evaluate_population_with_cache(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
 ) -> Result<PopulationEvaluation> {
     let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
     ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
@@ -2844,7 +3332,10 @@ pub fn evaluate_population(
         let evaluate_all = || -> Result<Vec<SubjectEvaluation>> {
             ordered_subjects
                 .par_iter()
-                .map(|subject| evaluate_subject(model, subject, policy))
+                .map(|subject| {
+                    let seed = cache.and_then(|c| c.seed_for(&subject.subject));
+                    evaluate_subject_seeded(model, subject, policy, seed)
+                })
                 .collect()
         };
 
@@ -2890,7 +3381,10 @@ pub fn evaluate_population(
     let evaluate_all = || -> Vec<std::result::Result<SubjectEvaluation, SubjectFailure>> {
         ordered_subjects
             .par_iter()
-            .map(|subject| evaluate_subject_detailed(model, subject, policy))
+            .map(|subject| {
+                let seed = cache.and_then(|c| c.seed_for(&subject.subject));
+                evaluate_subject_detailed_seeded(model, subject, policy, seed)
+            })
             .collect()
     };
 
@@ -2971,6 +3465,77 @@ mod tests {
     use super::*;
     use mantra_data::{compile_events, EventRecord};
     use mantra_model::{load_model_package, ResidualError, StructuralComponent};
+
+    #[test]
+    fn widen_structural_matches_a_reference_forward_loop_implementation() {
+        let plan = model(AdministrationRoute::IvBolus);
+        let p = plan.fixed_parameter_ids.len();
+        let r = plan.residual_parameter_ids().len();
+        let q = 2;
+        let m = p + q;
+        let n = p + r + q;
+
+        let mut dual = HigherOrderDual::constant(0.0, m);
+        dual.value = 1.23;
+        for i in 0..m {
+            dual.d1[i] = 10.0 + i as f64;
+            for j in i..m {
+                let v2 = 100.0 + (i * m + j) as f64;
+                dual.d2[i][j] = v2;
+                dual.d2[j][i] = v2;
+                for k in j..m {
+                    dual.d3[[i, j, k]] = 1000.0 + (i * m * m + j * m + k) as f64;
+                    for l in k..m {
+                        dual.d4[[i, j, k, l]] = 10000.0 + (((i * m + j) * m + k) * m + l) as f64;
+                    }
+                }
+            }
+        }
+
+        let actual = widen_structural(&dual, p, r, q);
+
+        let struct_index = |k: usize| if k < p { k } else { p + r + (k - p) };
+        let mut expected = HigherOrderDual::constant(dual.value, n);
+        for i in 0..m {
+            let si = struct_index(i);
+            expected.d1[si] = dual.d1[i];
+            for j in i..m {
+                let sj = struct_index(j);
+                expected.d2[si][sj] = dual.d2[i][j];
+                expected.d2[sj][si] = dual.d2[j][i];
+                for k in j..m {
+                    let sk = struct_index(k);
+                    expected.d3[[si, sj, sk]] = dual.d3[[i, j, k]];
+                    for l in k..m {
+                        let sl = struct_index(l);
+                        expected.d4[[si, sj, sk, sl]] = dual.d4[[i, j, k, l]];
+                    }
+                }
+            }
+        }
+
+        assert_eq!(actual.value, expected.value);
+        for i in 0..n {
+            assert_eq!(actual.d1[i], expected.d1[i], "d1[{i}]");
+            for j in 0..n {
+                assert_eq!(actual.d2[i][j], expected.d2[i][j], "d2[{i}][{j}]");
+                for k in 0..n {
+                    assert_eq!(
+                        actual.d3[[i, j, k]],
+                        expected.d3[[i, j, k]],
+                        "d3[{i}][{j}][{k}]"
+                    );
+                    for l in 0..n {
+                        assert_eq!(
+                            actual.d4[[i, j, k, l]],
+                            expected.d4[[i, j, k, l]],
+                            "d4[{i}][{j}][{k}][{l}]"
+                        );
+                    }
+                }
+            }
+        }
+    }
 
     fn model(route: AdministrationRoute) -> ExecutableModelPlan {
         let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json");
@@ -3400,9 +3965,15 @@ mod tests {
             eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
             ..RuntimePolicy::default()
         };
+        let trust_region_policy = RuntimePolicy {
+            eta_optimizer: mantra_model::EtaOptimizerMode::TrustRegion,
+            ..RuntimePolicy::default()
+        };
 
         let damped = evaluate_subject(&plan, &population.subjects[0], &damped_policy).unwrap();
         let fisher = evaluate_subject(&plan, &population.subjects[0], &fisher_policy).unwrap();
+        let trust_region =
+            evaluate_subject(&plan, &population.subjects[0], &trust_region_policy).unwrap();
 
         assert!(
             damped.converged,
@@ -3412,10 +3983,20 @@ mod tests {
             fisher.converged,
             "Fisher scoring should converge on informative data"
         );
+        assert!(
+            trust_region.converged,
+            "trust region should converge on informative data"
+        );
         for (a, b) in damped.eta.iter().zip(&fisher.eta) {
             assert!(
                 (a - b).abs() < 1e-4,
                 "eta mismatch between optimizer modes: damped {a}, fisher {b}"
+            );
+        }
+        for (a, b) in damped.eta.iter().zip(&trust_region.eta) {
+            assert!(
+                (a - b).abs() < 1e-4,
+                "eta mismatch between optimizer modes: damped {a}, trust region {b}"
             );
         }
         assert!(
@@ -3423,6 +4004,97 @@ mod tests {
             "both modes should find the same conditional mode of the same objective: damped {}, fisher {}",
             damped.laplace_nll,
             fisher.laplace_nll
+        );
+        assert!(
+            (damped.laplace_nll - trust_region.laplace_nll).abs() < 1e-6,
+            "both modes should find the same conditional mode of the same objective: damped {}, trust region {}",
+            damped.laplace_nll,
+            trust_region.laplace_nll
+        );
+    }
+
+    #[test]
+    fn eta_steihaug_toint_reaches_exact_boundary_under_negative_curvature() {
+        // Indefinite matrix (negative eigenvalue direction), mirroring
+        // mantra-reference::optimizers::steihaug_toint_reaches_exact_boundary_under_negative_curvature
+        // but with no metric (g_metric = I), since the per-subject eta subproblem is flat.
+        let hessian = vec![
+            vec![-2.0, 0.5, 0.0],
+            vec![0.5, 3.0, 0.2],
+            vec![0.0, 0.2, 1.5],
+        ];
+        let gradient = vec![1.0, -0.5, 0.8];
+        let delta = 0.75;
+
+        let (step, hit_boundary) = eta_steihaug_toint_tcg(&gradient, &hessian, delta, 1e-10);
+
+        assert!(hit_boundary, "must terminate on trust-region boundary");
+
+        let norm: f64 = step.iter().map(|v| v * v).sum::<f64>().sqrt();
+        assert!(
+            (norm - delta).abs() < 1e-14,
+            "norm was {norm}, expected delta {delta}"
+        );
+
+        let d = step.len();
+        let g_step: f64 = (0..d).map(|i| gradient[i] * step[i]).sum();
+        let step_h_step: f64 = (0..d)
+            .map(|i| step[i] * (0..d).map(|j| hessian[i][j] * step[j]).sum::<f64>())
+            .sum();
+        let pred_reduction = -g_step - 0.5 * step_h_step;
+        assert!(
+            pred_reduction > 0.0,
+            "predicted reduction must be positive, got {pred_reduction}"
+        );
+    }
+
+    #[test]
+    fn eta_steihaug_toint_recovers_unconstrained_newton_step_when_radius_is_large() {
+        let hessian = vec![
+            vec![4.0, 1.0, 0.5],
+            vec![1.0, 3.0, 0.2],
+            vec![0.5, 0.2, 2.0],
+        ];
+        let gradient = vec![2.0, -1.0, 3.0];
+        let delta = 100.0;
+
+        let (step, hit_boundary) = eta_steihaug_toint_tcg(&gradient, &hessian, delta, 1e-12);
+
+        assert!(
+            !hit_boundary,
+            "unconstrained solution should not hit boundary"
+        );
+
+        // Exact unconstrained Newton step is -H^{-1} g, so H * step + g == 0
+        let d = step.len();
+        for i in 0..d {
+            let h_step_i: f64 = (0..d).map(|j| hessian[i][j] * step[j]).sum();
+            let res = h_step_i + gradient[i];
+            assert!(
+                res.abs() < 1e-11,
+                "residual at coordinate {i} was {res}, expected < 1e-11"
+            );
+        }
+    }
+
+    #[test]
+    fn eta_steihaug_toint_reaches_exact_boundary_when_step_exceeds_radius() {
+        let hessian = vec![
+            vec![4.0, 1.0, 0.5],
+            vec![1.0, 3.0, 0.2],
+            vec![0.5, 0.2, 2.0],
+        ];
+        let gradient = vec![10.0, -5.0, 8.0];
+        let delta = 0.5;
+
+        let (step, hit_boundary) = eta_steihaug_toint_tcg(&gradient, &hessian, delta, 1e-12);
+
+        assert!(hit_boundary, "small radius must hit boundary");
+
+        let norm: f64 = step.iter().map(|v| v * v).sum::<f64>().sqrt();
+        assert!(
+            (norm - delta).abs() < 1e-14,
+            "norm was {norm}, expected delta {delta}"
         );
     }
 
@@ -3692,6 +4364,89 @@ mod tests {
         assert_eq!(eval_1.failed_subjects, eval_4.failed_subjects);
     }
 
+    /// Issue #118's correctness gates for `SubjectModeCache`-driven warm-starting: a non-trivial
+    /// seed (deliberately perturbed away from the true conditional mode, as an accepted outer
+    /// iterate's `eta_hat` would be mid-fit) must (a) still converge to the same per-thread-count
+    /// bitwise-identical result as any other coordinate, and (b) land within `eta_tolerance` of
+    /// the cold-start (`eta = 0`) conditional mode — cold and warm starts are two different
+    /// damped-Newton paths to the same stationary point, so solver-tolerance agreement is the
+    /// right bar (the same distinction #117 established), not bitwise agreement with cold start.
+    #[test]
+    fn evaluate_population_with_warm_start_is_bitwise_identical_across_thread_counts_and_matches_cold_start(
+    ) {
+        let mut records = Vec::new();
+        for id in 1..=8 {
+            let s = format!("ID{id:03}");
+            records.push(record_for_subject(
+                &s,
+                (id - 1) * 3,
+                0.0,
+                None,
+                EventKind::BolusDose { amount: 100.0 },
+            ));
+            records.push(record_for_subject(
+                &s,
+                (id - 1) * 3 + 1,
+                1.0,
+                None,
+                EventKind::Observation {
+                    value: 4.5 + id as f64 * 0.1,
+                },
+            ));
+            records.push(record_for_subject(
+                &s,
+                (id - 1) * 3 + 2,
+                4.0,
+                None,
+                EventKind::Observation {
+                    value: 1.5 + id as f64 * 0.05,
+                },
+            ));
+        }
+        let population = compile_events(&records).unwrap();
+        let plan = model(AdministrationRoute::IvBolus);
+
+        let policy_1 = RuntimePolicy {
+            num_threads: Some(1),
+            ..RuntimePolicy::default()
+        };
+        let policy_4 = RuntimePolicy {
+            num_threads: Some(4),
+            ..RuntimePolicy::default()
+        };
+
+        let cold = evaluate_population(&plan, &population, &policy_1).unwrap();
+
+        let mut cache = SubjectModeCache::new();
+        for subject_eval in &cold.subjects {
+            let perturbed_seed: Vec<f64> =
+                subject_eval.eta.iter().map(|value| value + 0.05).collect();
+            cache.record(subject_eval.subject.clone(), perturbed_seed);
+        }
+
+        let warm_1 =
+            evaluate_population_with_cache(&plan, &population, &policy_1, Some(&cache)).unwrap();
+        let warm_4 =
+            evaluate_population_with_cache(&plan, &population, &policy_4, Some(&cache)).unwrap();
+
+        assert_eq!(warm_1.objective, warm_4.objective);
+        assert_eq!(warm_1.subjects, warm_4.subjects);
+        assert_eq!(warm_1.failed_subjects, warm_4.failed_subjects);
+
+        assert_eq!(cold.subjects.len(), warm_1.subjects.len());
+        for (cold_subject, warm_subject) in cold.subjects.iter().zip(&warm_1.subjects) {
+            assert_eq!(cold_subject.subject, warm_subject.subject);
+            for (c, w) in cold_subject.eta.iter().zip(&warm_subject.eta) {
+                assert!(
+                    (c - w).abs() <= policy_1.eta_tolerance,
+                    "subject {}: cold eta {c} vs warm-started eta {w} disagree by more than eta_tolerance {}",
+                    cold_subject.subject.0,
+                    policy_1.eta_tolerance
+                );
+            }
+        }
+    }
+
     #[test]
     fn joint_hessian_eta_eta_block_matches_conditional_nll_gradient_hessian() {
         // The strongest regression guard for the joint [fixed_log; residual_log; eta] extension:
@@ -3815,9 +4570,13 @@ mod tests {
 
         let (nll, gradient, hessian) =
             conditional_nll_joint_gradient_hessian(&plan, &population.subjects[0], &eta).unwrap();
-        let higher =
-            conditional_nll_joint_higher_order_derivatives(&plan, &population.subjects[0], &eta)
-                .unwrap();
+        let higher = conditional_nll_joint_higher_order_derivatives(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GradingPolicy::Dense,
+        )
+        .unwrap();
 
         let eta_prior_value = eta_prior_nll(&eta, &plan.omega).unwrap();
         let omega_lower = cholesky(&plan.omega).unwrap();
@@ -3899,9 +4658,13 @@ mod tests {
             nll - eta_prior
         };
 
-        let higher =
-            conditional_nll_joint_higher_order_derivatives(&plan, &population.subjects[0], &eta)
-                .unwrap();
+        let higher = conditional_nll_joint_higher_order_derivatives(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GradingPolicy::Dense,
+        )
+        .unwrap();
 
         let h = 3e-3;
         let third_fd = |i: usize, j: usize, k: usize| -> f64 {

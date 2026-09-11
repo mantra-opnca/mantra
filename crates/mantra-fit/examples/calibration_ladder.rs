@@ -29,20 +29,23 @@ use mantra_fit::{
     ParameterUncertaintyRequest,
 };
 use mantra_model::{
-    load_model_package, ExecutableModelPlan, ModelPackage, ParameterRole, RuntimePolicy,
+    load_model_package, EtaOptimizerMode, ExecutableModelPlan, ModelPackage, ParameterRole,
+    RuntimePolicy,
 };
 use mantra_reference::marginal_likelihood::{
-    reference_marginal_loglik_2d, reference_normal_intercept_marginal_loglik,
+    reference_marginal_loglik_1d, reference_marginal_loglik_2d,
+    reference_normal_intercept_marginal_loglik,
 };
 
 struct TierSpec {
     index: usize,
     name: &'static str,
-    /// Number of random effects — bounds the Laplace-vs-quadrature oracle used (1 = Tier 0's
-    /// exact closed form, 2 = the bivariate adaptive-quadrature oracle). No calibration-ladder
-    /// tier currently exceeds 2; a tier that did would need the AGQ oracle extended or the
-    /// Laplace-vs-quadrature check skipped for it (see `marginal_likelihood.rs`'s module doc —
-    /// the general case is issue #53 / G3 scope).
+    /// Number of random effects — bounds the Laplace-vs-quadrature oracle used: Tier 0 (index 0)
+    /// is the only tier using the exact normal-intercept closed form; every other tier uses a
+    /// quadrature oracle keyed off this dimension (1 = univariate, 2 = the bivariate
+    /// adaptive-quadrature oracle). No calibration-ladder tier currently exceeds 2; a tier that
+    /// did would need the AGQ oracle extended or the Laplace-vs-quadrature check skipped for it
+    /// (see `marginal_likelihood.rs`'s module doc — the general case is issue #53 / G3 scope).
     eta_dimension: usize,
 }
 
@@ -65,15 +68,16 @@ const TIERS: &[TierSpec] = &[
     TierSpec {
         index: 6,
         name: "tier6_mm_oral_sparse",
-        eta_dimension: 2,
+        eta_dimension: 1,
     },
 ];
 
-fn parse_args() -> (usize, Option<usize>, u64, PathBuf) {
+fn parse_args() -> (usize, Option<usize>, u64, PathBuf, EtaOptimizerMode) {
     let mut replicates = 20usize;
     let mut tier6_replicates = None;
     let mut seed = 20260910u64;
     let mut output = None;
+    let mut eta_optimizer = EtaOptimizerMode::DampedNewton;
     let args: Vec<String> = std::env::args().collect();
     let mut i = 1;
     while i < args.len() {
@@ -98,6 +102,17 @@ fn parse_args() -> (usize, Option<usize>, u64, PathBuf) {
                 output = Some(PathBuf::from(&args[i + 1]));
                 i += 2;
             }
+            "--eta-optimizer" => {
+                eta_optimizer = match args[i + 1].as_str() {
+                    "fisher-scoring" => EtaOptimizerMode::FisherScoring,
+                    "trust-region" => EtaOptimizerMode::TrustRegion,
+                    "damped-newton" => EtaOptimizerMode::DampedNewton,
+                    other => panic!(
+                        "--eta-optimizer expects damped-newton|fisher-scoring|trust-region, got '{other}'"
+                    ),
+                };
+                i += 2;
+            }
             _ => i += 1,
         }
     }
@@ -105,7 +120,7 @@ fn parse_args() -> (usize, Option<usize>, u64, PathBuf) {
     let output = output.unwrap_or_else(|| {
         root.join("validation/calibration_ladder/reports/calibration_ladder.json")
     });
-    (replicates, tier6_replicates, seed, output)
+    (replicates, tier6_replicates, seed, output, eta_optimizer)
 }
 
 /// Per-tier replicate count. Tier 6's `generic_ode` Michaelis-Menten eta-mode search is
@@ -126,7 +141,7 @@ fn replicates_for_tier(
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let (replicates, tier6_replicates, seed, output_path) = parse_args();
+    let (replicates, tier6_replicates, seed, output_path, eta_optimizer) = parse_args();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let fixtures_dir = root.join("validation/calibration_ladder/fixtures");
     if let Some(parent) = output_path.parent() {
@@ -136,7 +151,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("==========================================================================");
     println!("MANTRA G1 Simulation-Estimation Calibration Ladder (Issue #10)");
     println!(
-        "Tiers 0, 1, 2, 6 | {replicates} replicates/tier (Tier 6: {}) | seed {seed}",
+        "Tiers 0, 1, 2, 6 | {replicates} replicates/tier (Tier 6: {}) | seed {seed} | eta_optimizer {eta_optimizer:?}",
         replicates_for_tier(&TIERS[3], replicates, tier6_replicates)
     );
     println!("==========================================================================");
@@ -148,7 +163,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "\n>>> Tier {}: {} ({tier_replicates} replicates)",
             tier.index, tier.name
         );
-        let report = run_tier(tier, &fixtures_dir, tier_replicates, seed)?;
+        let report = run_tier(tier, &fixtures_dir, tier_replicates, seed, eta_optimizer)?;
         tier_reports.push(report);
     }
 
@@ -170,6 +185,7 @@ fn run_tier(
     fixtures_dir: &Path,
     replicates: usize,
     seed: u64,
+    eta_optimizer: EtaOptimizerMode,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let truth_bytes = fs::read(fixtures_dir.join(format!("{}_truth.model.json", tier.name)))?;
     let initial_bytes = fs::read(fixtures_dir.join(format!("{}_initial.model.json", tier.name)))?;
@@ -185,6 +201,7 @@ fn run_tier(
 
     let policy = RuntimePolicy {
         capture_subject_failures: true,
+        eta_optimizer,
         ..RuntimePolicy::default()
     };
 
@@ -296,27 +313,25 @@ fn run_replicate(
     // `converged: true` at iteration 51 with a true gradient norm of ~23 — the objective-plateau
     // criterion fires in a shallow direction long before the optimum is reached. The same
     // dataset at `objective_tolerance = 1e-9` takes 179 iterations (~48s) and reaches a gradient
-    // norm of 0.076, a genuine optimum. Tiers 0/1/2 use this tight tolerance with enough
-    // iteration headroom, since they need real convergence to make any calibration claim at all.
-    // Tier 6 keeps the cheaper default tolerance/budget: it is not gated on a convergence-rate
-    // floor (its gate is the Laplace failure map, which does not require full convergence), and
-    // its `generic_ode` Michaelis-Menten eta-mode search is expensive enough per iteration that
-    // this tight a budget is prohibitively slow (see issue #112 and the cost note in
-    // `validation/calibration_ladder/README.md`).
+    // norm of 0.076, a genuine optimum. All four tiers use this tight tolerance with a
+    // `max_iterations = 250` budget, since they all need real convergence to make any calibration
+    // claim at all. Tier 6 used to keep a cheaper default tolerance/budget (30 iterations, loose
+    // tolerance) purely because its `generic_ode` Michaelis-Menten eta-mode search was
+    // prohibitively expensive per iteration (issue #112) — now that #112 is fixed (a 250-iteration
+    // fit is tens of seconds, not 23+ CPU-minutes), Tier 6 gets the same budget as everyone else;
+    // keeping it on the old loose tolerance was measured (while diagnosing #113) to leave omega
+    // and `SIGMA_ADD` substantially inflated purely from stopping too early, not from any
+    // remaining identifiability problem.
     //
-    // Tier 6 also uses a smaller-than-default initial step, keeping the very first
+    // Tier 6 still uses a smaller-than-default initial step, keeping the very first
     // natural-gradient trial point closer to the perturbed initial model: its stiff kinetics can
     // otherwise push `Vmax_i`/`Ka_i` into a numerically pathological region before the metric has
     // adapted, and diffsol's nonlinear solver then fails outright rather than converging slowly.
     // Tiers 0/1/2's closed-form analytical kernels have no such pathology.
     let config = FitConfig {
-        max_iterations: if tier.index == 6 { 30 } else { 250 },
+        max_iterations: 250,
         initial_step: if tier.index == 6 { 0.1 } else { 1.0 },
-        objective_tolerance: if tier.index == 6 {
-            FitConfig::default().objective_tolerance
-        } else {
-            1e-9
-        },
+        objective_tolerance: 1e-9,
         ..FitConfig::default()
     };
     let fit_result = fit_with_optimizer(
@@ -484,8 +499,11 @@ fn cholesky_lower_2x2(omega: &[Vec<f64>]) -> [[f64; 2]; 2] {
 
 /// Recompiles the fitted point into a plan and computes `|(-Laplace objective) - (quadrature or
 /// closed-form marginal log-likelihood)|` — this issue's "Laplace-vs-quadrature error" metric.
-/// Tier 0 (1 random effect) uses the exact closed form; Tiers 1/2/6 (2 random effects) use the
-/// bivariate adaptive-quadrature oracle. See `marginal_likelihood.rs` for the scope limit.
+/// Tier 0 is the only tier using the exact normal-intercept closed form (it is the only tier
+/// whose structural model actually *is* `y = theta + eta + sigma*err`); every other tier uses a
+/// general quadrature oracle keyed off `eta_dimension` regardless of its dynamics — 1 random
+/// effect (Tier 6, since #113's redesign) uses the univariate oracle, 2 (Tiers 1/2) the bivariate
+/// one. See `marginal_likelihood.rs` for the scope limit.
 fn laplace_vs_quadrature_error(
     tier: &TierSpec,
     initial_pkg: &ModelPackage,
@@ -495,7 +513,7 @@ fn laplace_vs_quadrature_error(
     let mut fitted_pkg = initial_pkg.clone();
     fitted_pkg.scientific_model = fit_result.model.clone();
 
-    let quadrature_loglik = if tier.eta_dimension == 1 {
+    let quadrature_loglik = if tier.index == 0 {
         let theta = fitted_pkg
             .scientific_model
             .parameters
@@ -536,6 +554,14 @@ fn laplace_vs_quadrature_error(
                 reference_normal_intercept_marginal_loglik(&y, theta, omega, sigma)
             })
             .sum::<f64>()
+    } else if tier.eta_dimension == 1 {
+        let fitted_plan = fitted_pkg.compile().map_err(|error| error.to_string())?;
+        let omega = fitted_plan.omega[0][0].max(0.0).sqrt();
+        let mut total = 0.0;
+        for subject in &replicate_population.subjects {
+            total += subject_marginal_loglik_1d(&fitted_plan, subject, omega);
+        }
+        total
     } else {
         let fitted_plan = fitted_pkg.compile().map_err(|error| error.to_string())?;
         let omega_chol = cholesky_lower_2x2(&fitted_plan.omega);
@@ -547,6 +573,21 @@ fn laplace_vs_quadrature_error(
     };
 
     Ok((-fit_result.objective - quadrature_loglik).abs())
+}
+
+fn subject_marginal_loglik_1d(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    omega: f64,
+) -> f64 {
+    let data_conditional_nll = |eta: f64| -> f64 {
+        simulate_subject(plan, subject, &[eta])
+            .and_then(|predictions| observation_nll(&predictions, &plan.residual))
+            .unwrap_or(f64::INFINITY)
+    };
+    // Same truncation/interval convention as `subject_marginal_loglik_2d` below — an audit-level
+    // check, not a high-precision scientific claim.
+    reference_marginal_loglik_1d(data_conditional_nll, omega, 6.0, 16)
 }
 
 fn subject_marginal_loglik_2d(

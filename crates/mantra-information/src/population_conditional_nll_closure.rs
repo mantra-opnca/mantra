@@ -31,10 +31,10 @@ use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
     conditional_nll_joint_gradient_hessian, conditional_nll_joint_higher_order_derivatives,
     conditional_nll_joint_third_order_derivatives, eta_prior_omega_natural_derivatives,
-    eta_prior_omega_natural_hessian, evaluate_subject, solve_cholesky,
+    eta_prior_omega_natural_hessian, evaluate_subject_seeded, solve_cholesky, SubjectModeCache,
 };
 use mantra_manifolds::SpdPoint;
-use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{cholesky, ExecutableModelPlan, GradingPolicy, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
 use schemars::JsonSchema;
@@ -283,14 +283,35 @@ impl OmegaPrecomputedDerivatives {
 }
 
 /// Computes `SubjectImplicitFunctionTheoremClosure` for one subject using precomputed Omega derivatives.
-#[allow(clippy::needless_range_loop)]
 pub fn subject_implicit_function_theorem_closure_with_precomputed(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
     precomputed: &OmegaPrecomputedDerivatives,
 ) -> Result<SubjectImplicitFunctionTheoremClosure> {
-    let evaluation = evaluate_subject(model, subject, policy)?;
+    subject_implicit_function_theorem_closure_with_precomputed_cached(
+        model,
+        subject,
+        policy,
+        precomputed,
+        None,
+    )
+}
+
+/// Same as [`subject_implicit_function_theorem_closure_with_precomputed`], but warm-starts (and,
+/// on an exact-coordinate re-solve, effectively no-ops the Newton search) the subject's
+/// conditional-mode search from `cache`'s last accepted `eta_hat` for this subject, instead of
+/// this closure re-solving the mode cold. `cache` is read-only here; callers own updating it.
+#[allow(clippy::needless_range_loop)]
+pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    precomputed: &OmegaPrecomputedDerivatives,
+    cache: Option<&SubjectModeCache>,
+) -> Result<SubjectImplicitFunctionTheoremClosure> {
+    let seed = cache.and_then(|c| c.seed_for(&subject.subject));
+    let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
     let eta_hat = evaluation.eta;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
@@ -488,14 +509,34 @@ pub struct PopulationLaplaceAdjointGradient {
     pub subjects: Vec<SubjectLaplaceAdjointGradient>,
 }
 
-#[allow(clippy::needless_range_loop)]
 pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
     precomputed: &OmegaPrecomputedDerivatives,
 ) -> Result<SubjectLaplaceAdjointGradient> {
-    let evaluation = evaluate_subject(model, subject, policy)?;
+    subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
+        model,
+        subject,
+        policy,
+        precomputed,
+        None,
+    )
+}
+
+/// Same as [`subject_laplace_implicit_adjoint_gradient_with_precomputed`], but warm-starts the
+/// subject's conditional-mode search from `cache`. See
+/// [`subject_implicit_function_theorem_closure_with_precomputed_cached`].
+#[allow(clippy::needless_range_loop)]
+pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    precomputed: &OmegaPrecomputedDerivatives,
+    cache: Option<&SubjectModeCache>,
+) -> Result<SubjectLaplaceAdjointGradient> {
+    let seed = cache.and_then(|c| c.seed_for(&subject.subject));
+    let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
     let eta_hat = evaluation.eta;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
@@ -506,7 +547,12 @@ pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed(
 
     let (_, joint_gradient, joint_hessian) =
         conditional_nll_joint_gradient_hessian(model, subject, &eta_hat)?;
-    let higher = conditional_nll_joint_third_order_derivatives(model, subject, &eta_hat)?;
+    let higher = conditional_nll_joint_third_order_derivatives(
+        model,
+        subject,
+        &eta_hat,
+        GradingPolicy::Gradient,
+    )?;
     let h: Vec<Vec<f64>> = (0..q)
         .map(|i| joint_hessian[eta_pos(i)][eta_pos(0)..eta_pos(0) + q].to_vec())
         .collect();
@@ -609,18 +655,38 @@ pub fn subject_laplace_implicit_adjoint_gradient(
     subject_laplace_implicit_adjoint_gradient_with_precomputed(model, subject, policy, &precomputed)
 }
 
-#[allow(clippy::needless_range_loop)]
 pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
     precomputed: &OmegaPrecomputedDerivatives,
 ) -> Result<SubjectLaplaceImplicitFunctionTheoremClosure> {
-    let base = subject_implicit_function_theorem_closure_with_precomputed(
+    subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(
         model,
         subject,
         policy,
         precomputed,
+        None,
+    )
+}
+
+/// Same as [`subject_laplace_implicit_function_theorem_closure_with_precomputed`], but warm-starts
+/// the subject's conditional-mode search from `cache`. See
+/// [`subject_implicit_function_theorem_closure_with_precomputed_cached`].
+#[allow(clippy::needless_range_loop)]
+pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    precomputed: &OmegaPrecomputedDerivatives,
+    cache: Option<&SubjectModeCache>,
+) -> Result<SubjectLaplaceImplicitFunctionTheoremClosure> {
+    let base = subject_implicit_function_theorem_closure_with_precomputed_cached(
+        model,
+        subject,
+        policy,
+        precomputed,
+        cache,
     )?;
     let eta_hat = base.eta_hat.clone();
     let p = model.fixed_parameter_ids.len();
@@ -645,7 +711,12 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed(
         }
     }
 
-    let higher = conditional_nll_joint_higher_order_derivatives(model, subject, &eta_hat)?;
+    let higher = conditional_nll_joint_higher_order_derivatives(
+        model,
+        subject,
+        &eta_hat,
+        GradingPolicy::Hessian,
+    )?;
     let is_omega = |c: usize| c >= p + r;
 
     // `dH_i/d(theta_c)`, a `q x q` matrix per `theta_c`.
@@ -1050,6 +1121,18 @@ pub fn population_laplace_nll_implicit_function_theorem_closure(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
 ) -> Result<(PopulationGradientDecomposition, InformationDecomposition)> {
+    population_laplace_nll_implicit_function_theorem_closure_cached(model, population, policy, None)
+}
+
+/// Same as [`population_laplace_nll_implicit_function_theorem_closure`], but warm-starts (and,
+/// on an exact-coordinate re-solve, effectively skips) each subject's conditional-mode search
+/// from `cache`. `cache` is read-only here; callers own updating it from the result.
+pub fn population_laplace_nll_implicit_function_theorem_closure_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
+) -> Result<(PopulationGradientDecomposition, InformationDecomposition)> {
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
 
@@ -1075,7 +1158,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure(
                     .subjects
                     .par_iter()
                     .map(|subject| {
-                        let closure = subject_laplace_implicit_function_theorem_closure_with_precomputed(model, subject, policy, &omega_precomputed)?;
+                        let closure = subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(model, subject, policy, &omega_precomputed, cache)?;
                         let records = subject_only_record_contributions(
                             subject,
                             theta_dim,
@@ -1104,7 +1187,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure(
                     .subjects
                     .par_iter()
                     .map(|subject| {
-                        subject_laplace_implicit_function_theorem_closure_with_precomputed(model, subject, policy, &omega_precomputed)
+                        subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(model, subject, policy, &omega_precomputed, cache)
                             .map(|closure| {
                                 let records = subject_only_record_contributions(
                                     subject,
@@ -1223,6 +1306,17 @@ pub fn population_laplace_nll_implicit_adjoint_gradient(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
 ) -> Result<PopulationLaplaceAdjointGradient> {
+    population_laplace_nll_implicit_adjoint_gradient_cached(model, population, policy, None)
+}
+
+/// Same as [`population_laplace_nll_implicit_adjoint_gradient`], but warm-starts each subject's
+/// conditional-mode search from `cache`. `cache` is read-only here; callers own updating it.
+pub fn population_laplace_nll_implicit_adjoint_gradient_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
+) -> Result<PopulationLaplaceAdjointGradient> {
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
     let precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
@@ -1232,11 +1326,12 @@ pub fn population_laplace_nll_implicit_adjoint_gradient(
             .par_iter()
             .map(|subject| {
                 let subject_id = subject.subject.clone();
-                let result = subject_laplace_implicit_adjoint_gradient_with_precomputed(
+                let result = subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
                     model,
                     subject,
                     policy,
                     &precomputed,
+                    cache,
                 );
                 (subject_id, result)
             })

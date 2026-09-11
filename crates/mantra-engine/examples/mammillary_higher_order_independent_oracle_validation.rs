@@ -23,6 +23,7 @@ use std::fs;
 
 use mantra_data::{compile_events, load_event_document};
 use mantra_engine::simulate_subject_with_joint_higher_order_sensitivities;
+use mantra_model::GradingPolicy;
 use mantra_model::{load_model_package, HigherOrderDual};
 use mantra_reference::ode::{linear_ode_state_and_higher_order_sensitivity, Mat};
 
@@ -176,8 +177,13 @@ fn main() {
     let cl_i = cl * eta[0].exp();
     let values = [cl_i, v, q1, v2, q2, v3, q3, v4, ka];
 
-    let production = simulate_subject_with_joint_higher_order_sensitivities(&plan, subject, &eta)
-        .expect("production joint higher-order sensitivities");
+    let production = simulate_subject_with_joint_higher_order_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        GradingPolicy::Dense,
+    )
+    .expect("production joint higher-order sensitivities");
 
     let a0 = a_joint_derivative(values, &[0; 10]);
     let dose = 100.0;

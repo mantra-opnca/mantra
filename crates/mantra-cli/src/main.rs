@@ -17,6 +17,12 @@ use std::path::{Path, PathBuf};
 struct Cli {
     #[command(subcommand)]
     command: Command,
+    /// Write `generic_ode` solver and conditional-mode loop telemetry to this path (issue #112
+    /// follow-up). A cost diagnostic, not runtime policy: it changes no numerical result and is
+    /// deliberately a process-level flag rather than a `RuntimePolicy` field, so it never travels
+    /// in a run bundle. Applies to whichever subcommand is run.
+    #[arg(long, global = true, value_name = "PATH")]
+    solver_telemetry: Option<PathBuf>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -145,7 +151,7 @@ enum Command {
         max_iterations: usize,
         #[arg(long, default_value = "natural-gradient", value_parser = ["natural-gradient", "fisher", "euclidean", "bfgs", "lbfgs", "rbfgs", "rtr", "riemannian-trust-region"])]
         optimizer: String,
-        #[arg(long, default_value = "damped-newton", value_parser = ["damped-newton", "fisher-scoring"])]
+        #[arg(long, default_value = "damped-newton", value_parser = ["damped-newton", "fisher-scoring", "trust-region"])]
         eta_optimizer: String,
         #[arg(long, default_value = "full-implicit-closure", value_parser = ["full-implicit-closure", "implicit-adjoint"])]
         laplace_gradient_backend: String,
@@ -516,6 +522,22 @@ fn load(
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
+    let solver_telemetry = cli.solver_telemetry.clone();
+    if solver_telemetry.is_some() {
+        engine::telemetry::reset();
+        engine::telemetry::enable();
+    }
+    let outcome = run(cli);
+    if let Some(path) = solver_telemetry {
+        engine::telemetry::disable();
+        // Written even when the command failed: a solve that ran out of step budget is exactly
+        // the case whose step counts are worth seeing.
+        write_json(&engine::telemetry::snapshot(), Some(path.as_path()))?;
+    }
+    outcome
+}
+
+fn run(cli: Cli) -> Result<()> {
     match cli.command {
         Command::BindData {
             source,
@@ -976,6 +998,7 @@ fn main() -> Result<()> {
             let opt_kind: fit::OptimizerKind = optimizer.parse().map_err(anyhow::Error::msg)?;
             let eta_mode = match eta_optimizer.as_str() {
                 "fisher-scoring" => model::EtaOptimizerMode::FisherScoring,
+                "trust-region" => model::EtaOptimizerMode::TrustRegion,
                 _ => model::EtaOptimizerMode::DampedNewton,
             };
             let gradient_backend = match laplace_gradient_backend.as_str() {
