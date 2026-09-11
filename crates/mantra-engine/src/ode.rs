@@ -125,22 +125,145 @@ type HigherOrderV = FaerVec<f64>;
 /// or reject the same way, independent of machine load.
 const GENERIC_ODE_STEP_BUDGET: usize = 5_000;
 
-/// Issue #137 research-spike guard: every `solve_ode_*` call site below takes an explicit
-/// `method: GenericOdeSolverMethod` (threaded from `RuntimePolicy::generic_ode_solver`, itself
-/// defaulted to `Bdf` everywhere), but only `Bdf` is wired up so far. `Tsit45`/`Esdirk34` land in
-/// issue #137 phase 2 (both are drop-in diffsol builder-method swaps); `Rodas4` has no diffsol
-/// tableau at all and needs its own implementation (phase 4). This keeps the plumbing itself
-/// inert — selecting a not-yet-implemented method fails cleanly here rather than silently solving
-/// with the wrong stepper or panicking deeper inside a diffsol builder call.
-fn require_bdf(method: GenericOdeSolverMethod) -> Result<()> {
-    if method == GenericOdeSolverMethod::Bdf {
-        Ok(())
+/// Issue #137 research-spike guard for `GenericOdeSolverMethod::Rodas4`, which has no diffsol
+/// tableau at all and needs its own from-scratch implementation (phase 4). `Bdf`/`Esdirk34`/
+/// `Tsit45` are all wired up (phase 2); selecting `Rodas4` today fails cleanly here rather than
+/// panicking deeper inside a diffsol builder call.
+fn reject_rodas4_until_phase4(method: GenericOdeSolverMethod) -> Result<()> {
+    if method == GenericOdeSolverMethod::Rodas4 {
+        Err(MantraError::Unsupported(
+            "generic_ode solver method Rodas4 is not yet implemented for this derivative order \
+             (issue #137 research spike phase 4); use bdf, tsit45, or esdirk34"
+                .into(),
+        ))
     } else {
-        Err(MantraError::Unsupported(format!(
-            "generic_ode solver method {method:?} is not yet implemented for this derivative \
-             order (issue #137 research spike); only Bdf is currently wired up"
-        )))
+        Ok(())
     }
+}
+
+/// Drives `solver` from its current state to `dt` via diffsol's manual step loop, shared across
+/// every `GenericOdeSolverMethod` whose concrete diffsol type differs (`Bdf<LS>`/`Sdirk<LS>`/
+/// `ExplicitRk`) but which all implement `OdeSolverMethod` (issue #137 phase 2). Used by the
+/// single-target `solve_ode_segment*` functions, which only need the final state once `dt` is
+/// reached — no interpolation. See `solve_ode_run_higher_order`'s doc comment for why this project
+/// drives diffsol manually instead of using its own `solve_dense`.
+fn drive_generic_ode_segment<'a, Eqn, S>(solver: &mut S, dt: f64) -> Result<()>
+where
+    Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
+    S: diffsol::OdeSolverMethod<'a, Eqn>,
+{
+    solver
+        .set_stop_time(dt)
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
+    let mut steps = 0usize;
+    loop {
+        match solver
+            .step()
+            .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?
+        {
+            diffsol::OdeSolverStopReason::TstopReached => break,
+            diffsol::OdeSolverStopReason::InternalTimestep => {
+                steps += 1;
+                if steps > GENERIC_ODE_STEP_BUDGET {
+                    return Err(MantraError::Numerical(format!(
+                        "generic_ode solve exceeded the {GENERIC_ODE_STEP_BUDGET}-step budget \
+                         without reaching the target time"
+                    )));
+                }
+            }
+            diffsol::OdeSolverStopReason::RootFound(..) => {
+                unreachable!("generic_ode never configures a root/event operator on this problem")
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The run-batched (multi-target) sibling of [`drive_generic_ode_segment`]: drives `solver` to
+/// `last_dt`, draining every one of `remaining_targets` (all `> 0` relative to `base_time`, sorted
+/// ascending) as it goes via a direct state read (when a target coincides with an accepted step)
+/// or `interpolate` (otherwise) — this file's own established dense-output convention (see
+/// `solve_ode_run_higher_order`'s doc comment), reused unchanged across every
+/// `GenericOdeSolverMethod`. `unpack` converts one raw solver-state vector plus its absolute
+/// target time into the caller's own per-order result type (`OdeState`/`OdeStateSecondOrder`/
+/// `OdeStateHigherOrder`).
+fn drive_generic_ode_run<'a, Eqn, S, R>(
+    solver: &mut S,
+    remaining_targets: &[f64],
+    base_time: f64,
+    last_dt: f64,
+    mut unpack: impl FnMut(&Eqn::V, f64) -> R,
+) -> Result<Vec<R>>
+where
+    Eqn: diffsol::OdeEquations + diffsol::Op<T = f64> + 'a,
+    S: diffsol::OdeSolverMethod<'a, Eqn>,
+{
+    let mut results = Vec::with_capacity(remaining_targets.len());
+    let mut next_idx = 0usize;
+    solver
+        .set_stop_time(last_dt)
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
+    let mut steps = 0usize;
+    loop {
+        match solver
+            .step()
+            .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?
+        {
+            diffsol::OdeSolverStopReason::TstopReached => {
+                // `last_dt` (this step's arrival time) is `>=` every remaining target by
+                // construction, so every one of them is now drainable — not just the last, as an
+                // earlier version of this loop assumed. That assumption held under BDF's
+                // characteristically fine-grained steps but was already wrong in general: nothing
+                // stops the *final* accepted step (the one landing exactly on `last_dt`, reported
+                // here rather than as `InternalTimestep`) from also being the first step whose
+                // interval covers two or more still-pending targets — exactly what an adaptive
+                // explicit method's much larger steps make routine (issue #137 phase 2 exposed
+                // this via `Tsit45`, which panicked the `debug_assert_eq!` this comment replaces).
+                while next_idx < remaining_targets.len() {
+                    let dt_target = remaining_targets[next_idx] - base_time;
+                    let value = if dt_target == solver.state().t {
+                        unpack(solver.state().y, remaining_targets[next_idx])
+                    } else {
+                        let y = solver.interpolate(dt_target).map_err(|e| {
+                            MantraError::Numerical(format!("generic_ode solve failed: {e}"))
+                        })?;
+                        unpack(&y, remaining_targets[next_idx])
+                    };
+                    results.push(value);
+                    next_idx += 1;
+                }
+                break;
+            }
+            diffsol::OdeSolverStopReason::InternalTimestep => {
+                steps += 1;
+                if steps > GENERIC_ODE_STEP_BUDGET {
+                    return Err(MantraError::Numerical(format!(
+                        "generic_ode solve exceeded the {GENERIC_ODE_STEP_BUDGET}-step budget \
+                         without reaching the target time"
+                    )));
+                }
+                while next_idx < remaining_targets.len()
+                    && remaining_targets[next_idx] - base_time <= solver.state().t
+                {
+                    let dt_target = remaining_targets[next_idx] - base_time;
+                    let value = if dt_target == solver.state().t {
+                        unpack(solver.state().y, remaining_targets[next_idx])
+                    } else {
+                        let y = solver.interpolate(dt_target).map_err(|e| {
+                            MantraError::Numerical(format!("generic_ode solve failed: {e}"))
+                        })?;
+                        unpack(&y, remaining_targets[next_idx])
+                    };
+                    results.push(value);
+                    next_idx += 1;
+                }
+            }
+            diffsol::OdeSolverStopReason::RootFound(..) => {
+                unreachable!("generic_ode never configures a root/event operator on this problem")
+            }
+        }
+    }
+    Ok(results)
 }
 
 /// Hands one finished solve's diffsol-side counters to [`crate::telemetry`].
@@ -310,7 +433,7 @@ fn solve_ode_segment(
     coordinate_of: &BTreeMap<SemanticId, usize>,
     method: GenericOdeSolverMethod,
 ) -> Result<OdeState> {
-    require_bdf(method)?;
+    reject_rodas4_until_phase4(method)?;
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -546,32 +669,76 @@ fn solve_ode_segment(
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
 
-    let mut solver = problem
-        .bdf_sens::<LS>()
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+    let build_compartments = |y_mat: &M, sens_mats: &[M]| -> Vec<ForwardValue> {
+        (0..n)
+            .map(|i| {
+                let value = y_mat.get_index(i, 0);
+                let derivatives: Vec<f64> = (0..dimension)
+                    .map(|k| sens_mats[k].get_index(i, 0))
+                    .collect();
+                ForwardValue { value, derivatives }
+            })
+            .collect()
+    };
 
-    let (y_mat, sens_mats, _stop) = solver
-        .solve_dense_sensitivities(&[dt])
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
     // `n * (1 + dimension)`: diffsol carries the state plus one sensitivity vector per parameter
     // direction internally, so the effective integrated width is not just `n`.
-    record_solve_telemetry(
-        telemetry::SolveOrder::First,
-        n * (1 + dimension),
-        1,
-        solver.get_statistics(),
-        construction_wall_time_ns,
-    );
-
-    let mut compartments = Vec::with_capacity(n);
-    for i in 0..n {
-        let value = y_mat.get_index(i, 0);
-        let derivatives: Vec<f64> = (0..dimension)
-            .map(|k| sens_mats[k].get_index(i, 0))
-            .collect();
-        compartments.push(ForwardValue { value, derivatives });
-    }
+    let compartments = match method {
+        GenericOdeSolverMethod::Bdf => {
+            let mut solver = problem.bdf_sens::<LS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            let (y_mat, sens_mats, _stop) = solver
+                .solve_dense_sensitivities(&[dt])
+                .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
+            record_solve_telemetry(
+                telemetry::SolveOrder::First,
+                n * (1 + dimension),
+                1,
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+            build_compartments(&y_mat, &sens_mats)
+        }
+        GenericOdeSolverMethod::Esdirk34 => {
+            let mut solver = problem.esdirk34_sens::<LS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            let (y_mat, sens_mats, _stop) = solver
+                .solve_dense_sensitivities(&[dt])
+                .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
+            record_solve_telemetry(
+                telemetry::SolveOrder::First,
+                n * (1 + dimension),
+                1,
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+            build_compartments(&y_mat, &sens_mats)
+        }
+        GenericOdeSolverMethod::Tsit45 => {
+            let mut solver = problem.tsit45_sens().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            let (y_mat, sens_mats, _stop) = solver
+                .solve_dense_sensitivities(&[dt])
+                .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
+            record_solve_telemetry(
+                telemetry::SolveOrder::First,
+                n * (1 + dimension),
+                1,
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+            build_compartments(&y_mat, &sens_mats)
+        }
+        GenericOdeSolverMethod::Rodas4 => {
+            unreachable!("rejected above by reject_rodas4_until_phase4")
+        }
+    };
 
     Ok(OdeState {
         compartments,
@@ -601,7 +768,7 @@ fn solve_ode_run(
     coordinate_of: &BTreeMap<SemanticId, usize>,
     method: GenericOdeSolverMethod,
 ) -> Result<Vec<OdeState>> {
-    require_bdf(method)?;
+    reject_rodas4_until_phase4(method)?;
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -821,11 +988,6 @@ fn solve_ode_run(
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
 
-    let mut solver = problem
-        .bdf_sens::<LS>()
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-
     let mut results: Vec<OdeState> = Vec::with_capacity(targets.len());
     let mut next_idx = 0usize;
     while next_idx < targets.len() && targets[next_idx] == base_time {
@@ -837,34 +999,87 @@ fn solve_ode_run(
     }
 
     let dts: Vec<f64> = targets[next_idx..].iter().map(|&t| t - base_time).collect();
-    let (y_mat, sens_mats, _stop) = solver
-        .solve_dense_sensitivities(&dts)
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
+    let build_states = |y_mat: &M, sens_mats: &[M]| -> Vec<OdeState> {
+        dts.iter()
+            .enumerate()
+            .map(|(col, &dt)| {
+                let compartments = (0..n)
+                    .map(|i| {
+                        let value = y_mat.get_index(i, col);
+                        let derivatives: Vec<f64> = (0..dimension)
+                            .map(|k| sens_mats[k].get_index(i, col))
+                            .collect();
+                        ForwardValue { value, derivatives }
+                    })
+                    .collect();
+                OdeState {
+                    compartments,
+                    infusion_rate,
+                    time: base_time + dt,
+                }
+            })
+            .collect()
+    };
+
     // `n * (1 + dimension)`: same accounting as `solve_ode_segment` (diffsol carries the state plus
     // one sensitivity vector per parameter direction internally).
-    record_solve_telemetry(
-        telemetry::SolveOrder::First,
-        n * (1 + dimension),
-        targets.len(),
-        solver.get_statistics(),
-        construction_wall_time_ns,
-    );
-
-    for (col, &dt) in dts.iter().enumerate() {
-        let mut compartments = Vec::with_capacity(n);
-        for i in 0..n {
-            let value = y_mat.get_index(i, col);
-            let derivatives: Vec<f64> = (0..dimension)
-                .map(|k| sens_mats[k].get_index(i, col))
-                .collect();
-            compartments.push(ForwardValue { value, derivatives });
+    let extra = match method {
+        GenericOdeSolverMethod::Bdf => {
+            let mut solver = problem.bdf_sens::<LS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            let (y_mat, sens_mats, _stop) = solver
+                .solve_dense_sensitivities(&dts)
+                .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
+            record_solve_telemetry(
+                telemetry::SolveOrder::First,
+                n * (1 + dimension),
+                targets.len(),
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+            build_states(&y_mat, &sens_mats)
         }
-        results.push(OdeState {
-            compartments,
-            infusion_rate,
-            time: base_time + dt,
-        });
-    }
+        GenericOdeSolverMethod::Esdirk34 => {
+            let mut solver = problem.esdirk34_sens::<LS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            let (y_mat, sens_mats, _stop) = solver
+                .solve_dense_sensitivities(&dts)
+                .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
+            record_solve_telemetry(
+                telemetry::SolveOrder::First,
+                n * (1 + dimension),
+                targets.len(),
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+            build_states(&y_mat, &sens_mats)
+        }
+        GenericOdeSolverMethod::Tsit45 => {
+            let mut solver = problem.tsit45_sens().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            let (y_mat, sens_mats, _stop) = solver
+                .solve_dense_sensitivities(&dts)
+                .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
+            record_solve_telemetry(
+                telemetry::SolveOrder::First,
+                n * (1 + dimension),
+                targets.len(),
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+            build_states(&y_mat, &sens_mats)
+        }
+        GenericOdeSolverMethod::Rodas4 => {
+            unreachable!("rejected above by reject_rodas4_until_phase4")
+        }
+    };
+    results.extend(extra);
 
     Ok(results)
 }
@@ -900,7 +1115,7 @@ fn solve_ode_segment_value_only(
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
 ) -> Result<OdeState> {
-    require_bdf(method)?;
+    reject_rodas4_until_phase4(method)?;
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -1017,6 +1232,16 @@ fn solve_ode_segment_value_only(
     let rtol = 1e-8;
     let atol = 1e-10;
 
+    let dimension = fixed
+        .values()
+        .next()
+        .map_or(0, |value| value.derivatives.len());
+    let extract = |y: &V| -> Vec<ForwardValue> {
+        (0..n)
+            .map(|i| ForwardValue::constant(y[i], dimension))
+            .collect()
+    };
+
     let construction_started = std::time::Instant::now();
     let problem = OdeBuilder::<M>::new()
         .rtol(rtol)
@@ -1026,51 +1251,56 @@ fn solve_ode_segment_value_only(
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
 
-    let mut solver = problem
-        .bdf::<LS>()
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-
-    solver
-        .set_stop_time(dt)
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
-    let mut steps = 0usize;
-    loop {
-        match solver
-            .step()
-            .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?
-        {
-            diffsol::OdeSolverStopReason::TstopReached => break,
-            diffsol::OdeSolverStopReason::InternalTimestep => {
-                steps += 1;
-                if steps > GENERIC_ODE_STEP_BUDGET {
-                    return Err(MantraError::Numerical(format!(
-                        "generic_ode solve exceeded the {GENERIC_ODE_STEP_BUDGET}-step budget \
-                         without reaching the target time"
-                    )));
-                }
-            }
-            diffsol::OdeSolverStopReason::RootFound(..) => {
-                unreachable!("generic_ode never configures a root/event operator on this problem")
-            }
+    let compartments = match method {
+        GenericOdeSolverMethod::Bdf => {
+            let mut solver = problem.bdf::<LS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            drive_generic_ode_segment(&mut solver, dt)?;
+            record_solve_telemetry(
+                telemetry::SolveOrder::Value,
+                n,
+                1,
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+            extract(solver.state().y)
         }
-    }
-    record_solve_telemetry(
-        telemetry::SolveOrder::Value,
-        n,
-        1,
-        solver.get_statistics(),
-        construction_wall_time_ns,
-    );
-    let y = &solver.state().y;
-
-    let dimension = fixed
-        .values()
-        .next()
-        .map_or(0, |value| value.derivatives.len());
-    let compartments = (0..n)
-        .map(|i| ForwardValue::constant(y[i], dimension))
-        .collect();
+        GenericOdeSolverMethod::Esdirk34 => {
+            let mut solver = problem.esdirk34::<LS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            drive_generic_ode_segment(&mut solver, dt)?;
+            record_solve_telemetry(
+                telemetry::SolveOrder::Value,
+                n,
+                1,
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+            extract(solver.state().y)
+        }
+        GenericOdeSolverMethod::Tsit45 => {
+            let mut solver = problem.tsit45().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            drive_generic_ode_segment(&mut solver, dt)?;
+            record_solve_telemetry(
+                telemetry::SolveOrder::Value,
+                n,
+                1,
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+            extract(solver.state().y)
+        }
+        GenericOdeSolverMethod::Rodas4 => {
+            unreachable!("rejected above by reject_rodas4_until_phase4")
+        }
+    };
 
     Ok(OdeState {
         compartments,
@@ -1106,7 +1336,7 @@ fn solve_ode_run_value_only(
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
 ) -> Result<Vec<OdeState>> {
-    require_bdf(method)?;
+    reject_rodas4_until_phase4(method)?;
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -1230,32 +1460,18 @@ fn solve_ode_run_value_only(
     let rtol = 1e-8;
     let atol = 1e-10;
 
-    let construction_started = std::time::Instant::now();
-    let problem = OdeBuilder::<M>::new()
-        .rtol(rtol)
-        .atol(vec![atol; n])
-        .rhs_implicit(rhs, jac)
-        .init(init, n)
-        .build()
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-
-    let mut solver = problem
-        .bdf::<LS>()
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-
     let dimension = fixed
         .values()
         .next()
         .map_or(0, |value| value.derivatives.len());
-    let unpack_y = |y: &V| -> OdeState {
+    let extract = |y: &V, time: f64| -> OdeState {
         let compartments = (0..n)
             .map(|i| ForwardValue::constant(y[i], dimension))
             .collect();
         OdeState {
             compartments,
             infusion_rate,
-            time: base_time,
+            time,
         }
     };
 
@@ -1268,61 +1484,82 @@ fn solve_ode_run_value_only(
     if next_idx == targets.len() {
         return Ok(results);
     }
+    let remaining_targets = &targets[next_idx..];
 
-    solver
-        .set_stop_time(last_dt)
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
-    let mut steps = 0usize;
-    loop {
-        match solver
-            .step()
-            .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?
-        {
-            diffsol::OdeSolverStopReason::TstopReached => {
-                let mut result = unpack_y(solver.state().y);
-                result.time = targets[next_idx];
-                results.push(result);
-                next_idx += 1;
-                debug_assert_eq!(next_idx, targets.len());
-                break;
-            }
-            diffsol::OdeSolverStopReason::InternalTimestep => {
-                steps += 1;
-                if steps > GENERIC_ODE_STEP_BUDGET {
-                    return Err(MantraError::Numerical(format!(
-                        "generic_ode solve exceeded the {GENERIC_ODE_STEP_BUDGET}-step budget \
-                         without reaching the target time"
-                    )));
-                }
-                while next_idx < targets.len() && targets[next_idx] - base_time <= solver.state().t
-                {
-                    let dt_target = targets[next_idx] - base_time;
-                    let mut result = if dt_target == solver.state().t {
-                        unpack_y(solver.state().y)
-                    } else {
-                        let y = solver.interpolate(dt_target).map_err(|e| {
-                            MantraError::Numerical(format!("generic_ode solve failed: {e}"))
-                        })?;
-                        unpack_y(&y)
-                    };
-                    result.time = targets[next_idx];
-                    results.push(result);
-                    next_idx += 1;
-                }
-            }
-            diffsol::OdeSolverStopReason::RootFound(..) => {
-                unreachable!("generic_ode never configures a root/event operator on this problem")
-            }
+    let construction_started = std::time::Instant::now();
+    let problem = OdeBuilder::<M>::new()
+        .rtol(rtol)
+        .atol(vec![atol; n])
+        .rhs_implicit(rhs, jac)
+        .init(init, n)
+        .build()
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+
+    match method {
+        GenericOdeSolverMethod::Bdf => {
+            let mut solver = problem.bdf::<LS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            results.extend(drive_generic_ode_run(
+                &mut solver,
+                remaining_targets,
+                base_time,
+                last_dt,
+                extract,
+            )?);
+            record_solve_telemetry(
+                telemetry::SolveOrder::Value,
+                n,
+                targets.len(),
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+        }
+        GenericOdeSolverMethod::Esdirk34 => {
+            let mut solver = problem.esdirk34::<LS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            results.extend(drive_generic_ode_run(
+                &mut solver,
+                remaining_targets,
+                base_time,
+                last_dt,
+                extract,
+            )?);
+            record_solve_telemetry(
+                telemetry::SolveOrder::Value,
+                n,
+                targets.len(),
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+        }
+        GenericOdeSolverMethod::Tsit45 => {
+            let mut solver = problem.tsit45().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            results.extend(drive_generic_ode_run(
+                &mut solver,
+                remaining_targets,
+                base_time,
+                last_dt,
+                extract,
+            )?);
+            record_solve_telemetry(
+                telemetry::SolveOrder::Value,
+                n,
+                targets.len(),
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+        }
+        GenericOdeSolverMethod::Rodas4 => {
+            unreachable!("rejected above by reject_rodas4_until_phase4")
         }
     }
-
-    record_solve_telemetry(
-        telemetry::SolveOrder::Value,
-        n,
-        targets.len(),
-        solver.get_statistics(),
-        construction_wall_time_ns,
-    );
 
     Ok(results)
 }
@@ -1685,7 +1922,7 @@ fn solve_ode_segment_second_order(
     random: &BTreeMap<SemanticId, SecondOrderDual>,
     method: GenericOdeSolverMethod,
 ) -> Result<OdeStateSecondOrder> {
-    require_bdf(method)?;
+    reject_rodas4_until_phase4(method)?;
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -1824,6 +2061,16 @@ fn solve_ode_segment_second_order(
     let rtol = 1e-8;
     let atol = 1e-10;
 
+    let extract = |y: &V| -> Vec<SecondOrderDual> {
+        (0..n)
+            .map(|i| {
+                let base = i * chunk_len;
+                let chunk: Vec<f64> = (0..chunk_len).map(|k| y[base + k]).collect();
+                unpack_second_order(&chunk, dimension)
+            })
+            .collect()
+    };
+
     let construction_started = std::time::Instant::now();
     let problem = OdeBuilder::<M>::new()
         .rtol(rtol)
@@ -1833,50 +2080,56 @@ fn solve_ode_segment_second_order(
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
 
-    let mut solver = problem
-        .bdf::<LS>()
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-
-    solver
-        .set_stop_time(dt)
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
-    let mut steps = 0usize;
-    loop {
-        match solver
-            .step()
-            .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?
-        {
-            diffsol::OdeSolverStopReason::TstopReached => break,
-            diffsol::OdeSolverStopReason::InternalTimestep => {
-                steps += 1;
-                if steps > GENERIC_ODE_STEP_BUDGET {
-                    return Err(MantraError::Numerical(format!(
-                        "generic_ode solve exceeded the {GENERIC_ODE_STEP_BUDGET}-step budget \
-                         without reaching the target time"
-                    )));
-                }
-            }
-            diffsol::OdeSolverStopReason::RootFound(..) => {
-                unreachable!("generic_ode never configures a root/event operator on this problem")
-            }
+    let compartments = match method {
+        GenericOdeSolverMethod::Bdf => {
+            let mut solver = problem.bdf::<LS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            drive_generic_ode_segment(&mut solver, dt)?;
+            record_solve_telemetry(
+                telemetry::SolveOrder::Second,
+                augmented_len,
+                1,
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+            extract(solver.state().y)
         }
-    }
-    record_solve_telemetry(
-        telemetry::SolveOrder::Second,
-        augmented_len,
-        1,
-        solver.get_statistics(),
-        construction_wall_time_ns,
-    );
-    let y = &solver.state().y;
-
-    let mut compartments = Vec::with_capacity(n);
-    for i in 0..n {
-        let base = i * chunk_len;
-        let chunk: Vec<f64> = (0..chunk_len).map(|k| y[base + k]).collect();
-        compartments.push(unpack_second_order(&chunk, dimension));
-    }
+        GenericOdeSolverMethod::Esdirk34 => {
+            let mut solver = problem.esdirk34::<LS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            drive_generic_ode_segment(&mut solver, dt)?;
+            record_solve_telemetry(
+                telemetry::SolveOrder::Second,
+                augmented_len,
+                1,
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+            extract(solver.state().y)
+        }
+        GenericOdeSolverMethod::Tsit45 => {
+            let mut solver = problem.tsit45().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            drive_generic_ode_segment(&mut solver, dt)?;
+            record_solve_telemetry(
+                telemetry::SolveOrder::Second,
+                augmented_len,
+                1,
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+            extract(solver.state().y)
+        }
+        GenericOdeSolverMethod::Rodas4 => {
+            unreachable!("rejected above by reject_rodas4_until_phase4")
+        }
+    };
 
     Ok(OdeStateSecondOrder {
         compartments,
@@ -1904,7 +2157,7 @@ fn solve_ode_run_second_order(
     random: &BTreeMap<SemanticId, SecondOrderDual>,
     method: GenericOdeSolverMethod,
 ) -> Result<Vec<OdeStateSecondOrder>> {
-    require_bdf(method)?;
+    reject_rodas4_until_phase4(method)?;
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -2044,21 +2297,7 @@ fn solve_ode_run_second_order(
     let rtol = 1e-8;
     let atol = 1e-10;
 
-    let construction_started = std::time::Instant::now();
-    let problem = OdeBuilder::<M>::new()
-        .rtol(rtol)
-        .atol(vec![atol; augmented_len])
-        .rhs_implicit(rhs, jac)
-        .init(init, augmented_len)
-        .build()
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-
-    let mut solver = problem
-        .bdf::<LS>()
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-
-    let unpack_y = |y: &V| -> OdeStateSecondOrder {
+    let extract = |y: &V, time: f64| -> OdeStateSecondOrder {
         let mut compartments = Vec::with_capacity(n);
         for i in 0..n {
             let base = i * chunk_len;
@@ -2068,7 +2307,7 @@ fn solve_ode_run_second_order(
         OdeStateSecondOrder {
             compartments,
             infusion_rate,
-            time: base_time,
+            time,
         }
     };
 
@@ -2081,61 +2320,82 @@ fn solve_ode_run_second_order(
     if next_idx == targets.len() {
         return Ok(results);
     }
+    let remaining_targets = &targets[next_idx..];
 
-    solver
-        .set_stop_time(last_dt)
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
-    let mut steps = 0usize;
-    loop {
-        match solver
-            .step()
-            .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?
-        {
-            diffsol::OdeSolverStopReason::TstopReached => {
-                let mut result = unpack_y(solver.state().y);
-                result.time = targets[next_idx];
-                results.push(result);
-                next_idx += 1;
-                debug_assert_eq!(next_idx, targets.len());
-                break;
-            }
-            diffsol::OdeSolverStopReason::InternalTimestep => {
-                steps += 1;
-                if steps > GENERIC_ODE_STEP_BUDGET {
-                    return Err(MantraError::Numerical(format!(
-                        "generic_ode solve exceeded the {GENERIC_ODE_STEP_BUDGET}-step budget \
-                         without reaching the target time"
-                    )));
-                }
-                while next_idx < targets.len() && targets[next_idx] - base_time <= solver.state().t
-                {
-                    let dt_target = targets[next_idx] - base_time;
-                    let mut result = if dt_target == solver.state().t {
-                        unpack_y(solver.state().y)
-                    } else {
-                        let y = solver.interpolate(dt_target).map_err(|e| {
-                            MantraError::Numerical(format!("generic_ode solve failed: {e}"))
-                        })?;
-                        unpack_y(&y)
-                    };
-                    result.time = targets[next_idx];
-                    results.push(result);
-                    next_idx += 1;
-                }
-            }
-            diffsol::OdeSolverStopReason::RootFound(..) => {
-                unreachable!("generic_ode never configures a root/event operator on this problem")
-            }
+    let construction_started = std::time::Instant::now();
+    let problem = OdeBuilder::<M>::new()
+        .rtol(rtol)
+        .atol(vec![atol; augmented_len])
+        .rhs_implicit(rhs, jac)
+        .init(init, augmented_len)
+        .build()
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+
+    match method {
+        GenericOdeSolverMethod::Bdf => {
+            let mut solver = problem.bdf::<LS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            results.extend(drive_generic_ode_run(
+                &mut solver,
+                remaining_targets,
+                base_time,
+                last_dt,
+                extract,
+            )?);
+            record_solve_telemetry(
+                telemetry::SolveOrder::Second,
+                augmented_len,
+                targets.len(),
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+        }
+        GenericOdeSolverMethod::Esdirk34 => {
+            let mut solver = problem.esdirk34::<LS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            results.extend(drive_generic_ode_run(
+                &mut solver,
+                remaining_targets,
+                base_time,
+                last_dt,
+                extract,
+            )?);
+            record_solve_telemetry(
+                telemetry::SolveOrder::Second,
+                augmented_len,
+                targets.len(),
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+        }
+        GenericOdeSolverMethod::Tsit45 => {
+            let mut solver = problem.tsit45().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            results.extend(drive_generic_ode_run(
+                &mut solver,
+                remaining_targets,
+                base_time,
+                last_dt,
+                extract,
+            )?);
+            record_solve_telemetry(
+                telemetry::SolveOrder::Second,
+                augmented_len,
+                targets.len(),
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+        }
+        GenericOdeSolverMethod::Rodas4 => {
+            unreachable!("rejected above by reject_rodas4_until_phase4")
         }
     }
-
-    record_solve_telemetry(
-        telemetry::SolveOrder::Second,
-        augmented_len,
-        targets.len(),
-        solver.get_statistics(),
-        construction_wall_time_ns,
-    );
 
     Ok(results)
 }
@@ -2558,7 +2818,7 @@ fn solve_ode_segment_higher_order(
     random: &BTreeMap<SemanticId, HigherOrderDual>,
     method: GenericOdeSolverMethod,
 ) -> Result<OdeStateHigherOrder> {
-    require_bdf(method)?;
+    reject_rodas4_until_phase4(method)?;
     let dt = target - state.time;
     if dt < 0.0 {
         return Err(MantraError::Validation(
@@ -2713,6 +2973,16 @@ fn solve_ode_segment_higher_order(
     let rtol = 1e-8;
     let atol = 1e-10;
 
+    let extract = |y: &HigherOrderV| -> Vec<HigherOrderDual> {
+        (0..n)
+            .map(|i| {
+                let base = i * chunk_len;
+                let chunk: Vec<f64> = (0..chunk_len).map(|k| y[base + k]).collect();
+                index.unpack(&chunk)
+            })
+            .collect()
+    };
+
     let construction_started = std::time::Instant::now();
     let problem = OdeBuilder::<HigherOrderM>::new()
         .rtol(rtol)
@@ -2722,50 +2992,56 @@ fn solve_ode_segment_higher_order(
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
 
-    let mut solver = problem
-        .bdf::<HigherOrderLS>()
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-
-    solver
-        .set_stop_time(dt)
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
-    let mut steps = 0usize;
-    loop {
-        match solver
-            .step()
-            .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?
-        {
-            diffsol::OdeSolverStopReason::TstopReached => break,
-            diffsol::OdeSolverStopReason::InternalTimestep => {
-                steps += 1;
-                if steps > GENERIC_ODE_STEP_BUDGET {
-                    return Err(MantraError::Numerical(format!(
-                        "generic_ode solve exceeded the {GENERIC_ODE_STEP_BUDGET}-step budget \
-                         without reaching the target time"
-                    )));
-                }
-            }
-            diffsol::OdeSolverStopReason::RootFound(..) => {
-                unreachable!("generic_ode never configures a root/event operator on this problem")
-            }
+    let compartments = match method {
+        GenericOdeSolverMethod::Bdf => {
+            let mut solver = problem.bdf::<HigherOrderLS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            drive_generic_ode_segment(&mut solver, dt)?;
+            record_solve_telemetry(
+                telemetry::SolveOrder::Higher,
+                augmented_len,
+                1,
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+            extract(solver.state().y)
         }
-    }
-    record_solve_telemetry(
-        telemetry::SolveOrder::Higher,
-        augmented_len,
-        1,
-        solver.get_statistics(),
-        construction_wall_time_ns,
-    );
-    let y = &solver.state().y;
-
-    let mut compartments = Vec::with_capacity(n);
-    for i in 0..n {
-        let base = i * chunk_len;
-        let chunk: Vec<f64> = (0..chunk_len).map(|k| y[base + k]).collect();
-        compartments.push(index.unpack(&chunk));
-    }
+        GenericOdeSolverMethod::Esdirk34 => {
+            let mut solver = problem.esdirk34::<HigherOrderLS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            drive_generic_ode_segment(&mut solver, dt)?;
+            record_solve_telemetry(
+                telemetry::SolveOrder::Higher,
+                augmented_len,
+                1,
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+            extract(solver.state().y)
+        }
+        GenericOdeSolverMethod::Tsit45 => {
+            let mut solver = problem.tsit45().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            drive_generic_ode_segment(&mut solver, dt)?;
+            record_solve_telemetry(
+                telemetry::SolveOrder::Higher,
+                augmented_len,
+                1,
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+            extract(solver.state().y)
+        }
+        GenericOdeSolverMethod::Rodas4 => {
+            unreachable!("rejected above by reject_rodas4_until_phase4")
+        }
+    };
 
     Ok(OdeStateHigherOrder {
         compartments,
@@ -2800,7 +3076,7 @@ fn solve_ode_run_higher_order(
     random: &BTreeMap<SemanticId, HigherOrderDual>,
     method: GenericOdeSolverMethod,
 ) -> Result<Vec<OdeStateHigherOrder>> {
-    require_bdf(method)?;
+    reject_rodas4_until_phase4(method)?;
     if targets.is_empty() {
         return Ok(Vec::new());
     }
@@ -2954,21 +3230,7 @@ fn solve_ode_run_higher_order(
     let rtol = 1e-8;
     let atol = 1e-10;
 
-    let construction_started = std::time::Instant::now();
-    let problem = OdeBuilder::<HigherOrderM>::new()
-        .rtol(rtol)
-        .atol(vec![atol; augmented_len])
-        .rhs_implicit(rhs, jac)
-        .init(init, augmented_len)
-        .build()
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-
-    let mut solver = problem
-        .bdf::<HigherOrderLS>()
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
-    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
-
-    let unpack_y = |y: &HigherOrderV| -> OdeStateHigherOrder {
+    let extract = |y: &HigherOrderV, time: f64| -> OdeStateHigherOrder {
         let mut compartments = Vec::with_capacity(n);
         for i in 0..n {
             let base = i * chunk_len;
@@ -2978,7 +3240,7 @@ fn solve_ode_run_higher_order(
         OdeStateHigherOrder {
             compartments,
             infusion_rate,
-            time: base_time,
+            time,
         }
     };
 
@@ -2991,61 +3253,82 @@ fn solve_ode_run_higher_order(
     if next_idx == targets.len() {
         return Ok(results);
     }
+    let remaining_targets = &targets[next_idx..];
 
-    solver
-        .set_stop_time(last_dt)
-        .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?;
-    let mut steps = 0usize;
-    loop {
-        match solver
-            .step()
-            .map_err(|e| MantraError::Numerical(format!("generic_ode solve failed: {e}")))?
-        {
-            diffsol::OdeSolverStopReason::TstopReached => {
-                let mut result = unpack_y(solver.state().y);
-                result.time = targets[next_idx];
-                results.push(result);
-                next_idx += 1;
-                debug_assert_eq!(next_idx, targets.len());
-                break;
-            }
-            diffsol::OdeSolverStopReason::InternalTimestep => {
-                steps += 1;
-                if steps > GENERIC_ODE_STEP_BUDGET {
-                    return Err(MantraError::Numerical(format!(
-                        "generic_ode solve exceeded the {GENERIC_ODE_STEP_BUDGET}-step budget \
-                         without reaching the target time"
-                    )));
-                }
-                while next_idx < targets.len() && targets[next_idx] - base_time <= solver.state().t
-                {
-                    let dt_target = targets[next_idx] - base_time;
-                    let mut result = if dt_target == solver.state().t {
-                        unpack_y(solver.state().y)
-                    } else {
-                        let y = solver.interpolate(dt_target).map_err(|e| {
-                            MantraError::Numerical(format!("generic_ode solve failed: {e}"))
-                        })?;
-                        unpack_y(&y)
-                    };
-                    result.time = targets[next_idx];
-                    results.push(result);
-                    next_idx += 1;
-                }
-            }
-            diffsol::OdeSolverStopReason::RootFound(..) => {
-                unreachable!("generic_ode never configures a root/event operator on this problem")
-            }
+    let construction_started = std::time::Instant::now();
+    let problem = OdeBuilder::<HigherOrderM>::new()
+        .rtol(rtol)
+        .atol(vec![atol; augmented_len])
+        .rhs_implicit(rhs, jac)
+        .init(init, augmented_len)
+        .build()
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+
+    match method {
+        GenericOdeSolverMethod::Bdf => {
+            let mut solver = problem.bdf::<HigherOrderLS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            results.extend(drive_generic_ode_run(
+                &mut solver,
+                remaining_targets,
+                base_time,
+                last_dt,
+                extract,
+            )?);
+            record_solve_telemetry(
+                telemetry::SolveOrder::Higher,
+                augmented_len,
+                targets.len(),
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+        }
+        GenericOdeSolverMethod::Esdirk34 => {
+            let mut solver = problem.esdirk34::<HigherOrderLS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            results.extend(drive_generic_ode_run(
+                &mut solver,
+                remaining_targets,
+                base_time,
+                last_dt,
+                extract,
+            )?);
+            record_solve_telemetry(
+                telemetry::SolveOrder::Higher,
+                augmented_len,
+                targets.len(),
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+        }
+        GenericOdeSolverMethod::Tsit45 => {
+            let mut solver = problem.tsit45().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            results.extend(drive_generic_ode_run(
+                &mut solver,
+                remaining_targets,
+                base_time,
+                last_dt,
+                extract,
+            )?);
+            record_solve_telemetry(
+                telemetry::SolveOrder::Higher,
+                augmented_len,
+                targets.len(),
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+        }
+        GenericOdeSolverMethod::Rodas4 => {
+            unreachable!("rejected above by reject_rodas4_until_phase4")
         }
     }
-
-    record_solve_telemetry(
-        telemetry::SolveOrder::Higher,
-        augmented_len,
-        targets.len(),
-        solver.get_statistics(),
-        construction_wall_time_ns,
-    );
 
     Ok(results)
 }
