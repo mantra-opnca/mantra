@@ -155,6 +155,11 @@ enum Command {
         eta_optimizer: String,
         #[arg(long, default_value = "full-implicit-closure", value_parser = ["full-implicit-closure", "implicit-adjoint"])]
         laplace_gradient_backend: String,
+        /// Issue #138 IFT predictor-corrector eta warm start (research spike, default off).
+        /// Requires `laplace_gradient_backend = full-implicit-closure`; only wired for
+        /// `optimizer` in {natural-gradient, fisher, euclidean, bfgs, lbfgs}.
+        #[arg(long, default_value = "off", value_parser = ["off", "accepted-step", "accepted-step-and-line-search"])]
+        eta_predictor: String,
         #[arg(long, default_value = "ignore", value_parser = ["ignore", "shrink-to-prior-mean", "strict-error"])]
         unidentifiable_eta_policy: String,
         #[arg(long, default_value_t = 0.01)]
@@ -975,6 +980,7 @@ fn run(cli: Cli) -> Result<()> {
             optimizer,
             eta_optimizer,
             laplace_gradient_backend,
+            eta_predictor,
             unidentifiable_eta_policy,
             identifiability_threshold,
             threads,
@@ -1005,6 +1011,13 @@ fn run(cli: Cli) -> Result<()> {
                 "implicit-adjoint" => model::LaplaceGradientBackend::ImplicitAdjoint,
                 _ => model::LaplaceGradientBackend::FullImplicitClosure,
             };
+            let predictor_mode = match eta_predictor.as_str() {
+                "accepted-step" => model::EtaPredictorMode::AcceptedStep,
+                "accepted-step-and-line-search" => {
+                    model::EtaPredictorMode::AcceptedStepAndLineSearch
+                }
+                _ => model::EtaPredictorMode::Off,
+            };
             let retry_captured = retry_captured_subjects && !no_retry_captured_subjects;
             let policy = model::RuntimePolicy {
                 num_threads: threads,
@@ -1012,6 +1025,7 @@ fn run(cli: Cli) -> Result<()> {
                 retry_captured_subjects: retry_captured,
                 eta_optimizer: eta_mode,
                 laplace_gradient_backend: gradient_backend,
+                eta_predictor: predictor_mode,
                 unidentifiable_eta_policy: parse_unidentifiable_eta_policy(
                     &unidentifiable_eta_policy,
                 )?,

@@ -159,6 +159,26 @@
       ],
       "type": "string"
     },
+    "EtaPredictorMode": {
+      "description": "Selects whether the conditional-mode search's warm-start seed is refined by the IFT\npredictor-corrector spike (issue #138): a first-order Taylor prediction\n`eta_hat_accepted + d(eta_hat)/d(theta) * delta_theta` from the last accepted point, used only\nto *propose* a starting point for the existing exact damped-Newton corrector — the corrector's\nown stationarity/curvature checks remain the sole authority over convergence, and a non-finite\nor otherwise unusable prediction always falls back to the plain last-accepted-`eta_hat` seed\n(or cold start), never to a hard failure. `#[default]` is `Off`: this is an opt-in research\nspike, not a default-on behavior change, per the issue's own decision-gate framing. Requires\n`LaplaceGradientBackend::FullImplicitClosure` — `ImplicitAdjoint` deliberately never forms\n`d(eta_hat)/d(theta)` (that is the entire point of the adjoint trick), so combining it with a\nnon-`Off` predictor mode is rejected rather than silently no-op'd.",
+      "oneOf": [
+        {
+          "const": "off",
+          "description": "No predictor: every conditional-mode search is seeded from the plain last-accepted\n`eta_hat` (issue #118), exactly as before this spike.",
+          "type": "string"
+        },
+        {
+          "const": "accepted_step",
+          "description": "Predict the seed for the next outer iteration's accepted candidate from the last accepted\npoint's mode sensitivity, but reseed rejected line-search trials from the plain\nlast-accepted `eta_hat` as before.",
+          "type": "string"
+        },
+        {
+          "const": "accepted_step_and_line_search",
+          "description": "`AcceptedStep`, plus also predict each line-search trial's seed from the same accepted\nbase and that trial's own `delta_theta` (`alpha * direction`), instead of reseeding every\ntrial from the same stale last-accepted `eta_hat` regardless of how far it moved.",
+          "type": "string"
+        }
+      ]
+    },
     "EvaluationStage": {
       "enum": [
         "identifiability_check",
@@ -612,6 +632,10 @@
         "eta_optimizer": {
           "$ref": "#/$defs/EtaOptimizerMode",
           "default": "damped_newton"
+        },
+        "eta_predictor": {
+          "$ref": "#/$defs/EtaPredictorMode",
+          "default": "off"
         },
         "eta_tolerance": {
           "format": "double",

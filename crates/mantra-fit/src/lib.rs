@@ -30,19 +30,21 @@ pub use uncertainty::{
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{
     compute_population_diagnostics, evaluate_population, evaluate_population_with_cache,
-    solve_cholesky, DiagnosticsConfig, PopulationDiagnostics, PopulationEvaluation,
-    SubjectModeCache,
+    evaluate_population_with_predicted_seed, solve_cholesky, DiagnosticsConfig,
+    PopulationDiagnostics, PopulationEvaluation, SubjectModeCache,
 };
 use mantra_information::{
     expected_fim_eta_zero, expected_information_omega_log_cholesky_cached,
     expected_information_residual_log_positive_cached, fixed_log_coordinates,
     population_laplace_nll_implicit_adjoint_gradient_cached,
     population_laplace_nll_implicit_function_theorem_closure_cached,
-    population_observed_hessian_decomposition,
+    population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
+    population_observed_hessian_decomposition, SubjectSensitivityMap,
 };
 use mantra_manifolds::{symmetric_eigenvalues, SpdPoint};
 use mantra_model::{
-    cholesky, ExecutableModelPlan, LaplaceGradientBackend, RuntimePolicy, ScientificModel,
+    cholesky, EtaPredictorMode, ExecutableModelPlan, LaplaceGradientBackend, RuntimePolicy,
+    ScientificModel,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 use serde::{Deserialize, Serialize};
@@ -110,6 +112,7 @@ pub fn fit_with_optimizer(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
+    validate_eta_predictor_policy(optimizer, policy)?;
     let run = || match optimizer {
         OptimizerKind::NaturalGradient => fit_natural_gradient(initial, population, policy, config),
         OptimizerKind::Fisher => fit_fisher(initial, population, policy, config),
@@ -264,6 +267,20 @@ impl JointCoordinates {
             omega: flat[p..p + o].to_vec(),
             residual: flat[p + o..].to_vec(),
         }
+    }
+
+    /// Flattens into `mantra-information`'s IFT closure order — `[fixed_log; residual_log;
+    /// omega_log_cholesky]` (`theta_parameter_names`/`eta_theta_sensitivity` column order) —
+    /// deliberately *not* [`Self::to_vec`]'s `[fixed; omega; residual]` order. Issue #138's
+    /// predictor-corrector multiplies `eta_theta_sensitivity` against a `theta` in this order;
+    /// using `to_vec`'s order here would silently swap the omega and residual sensitivity blocks.
+    pub(crate) fn to_theta_order_vec(&self) -> Vec<f64> {
+        let mut flat =
+            Vec::with_capacity(self.fixed.len() + self.residual.len() + self.omega.len());
+        flat.extend_from_slice(&self.fixed);
+        flat.extend_from_slice(&self.residual);
+        flat.extend_from_slice(&self.omega);
+        flat
     }
 }
 
@@ -423,6 +440,89 @@ pub(crate) fn full_gradient(
         residual: theta[p..p + r].to_vec(),
         omega: theta[p + r..].to_vec(),
     })
+}
+
+/// Same as [`full_gradient`], but also returns each subject's `d(eta_hat)/d(theta)` mode
+/// sensitivity from the *same* closure evaluation (issue #138's predictor-corrector) — no second
+/// solve. Requires `policy.laplace_gradient_backend == FullImplicitClosure` (enforced by
+/// [`validate_eta_predictor_policy`] before any optimizer entry point calls this); the
+/// `ImplicitAdjoint` backend never forms this sensitivity by design. Also refreshes
+/// `CLOSURE_CACHE` with this call's `(gradient, hessian)` result, exactly as
+/// `evaluate_cached_closure` would, so a same-iteration `omega_and_residual_diagonal_curvature`/
+/// `block_diagonal_curvature` call at the identical coordinate still hits the memo instead of
+/// redoing the third/fourth-order tensor assembly (see `CLOSURE_CACHE`'s doc comment).
+fn full_gradient_with_sensitivities(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    base: &JointCoordinates,
+    cache: Option<&SubjectModeCache>,
+) -> Result<(JointCoordinates, SubjectSensitivityMap)> {
+    let candidate = apply_coordinates(model, base)?;
+    let (p, r) = block_offsets(&candidate);
+    let flat = base.to_vec();
+    let (gradient_decomposition, hessian_decomposition, sensitivities) =
+        population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
+            &candidate, population, policy, cache,
+        )?;
+    CLOSURE_CACHE.with(|c| {
+        *c.borrow_mut() = Some((
+            flat,
+            gradient_decomposition.clone(),
+            hessian_decomposition.clone(),
+        ));
+    });
+    let theta = gradient_decomposition.gradient.values;
+    Ok((
+        JointCoordinates {
+            fixed: theta[..p].to_vec(),
+            residual: theta[p..p + r].to_vec(),
+            omega: theta[p + r..].to_vec(),
+        },
+        sensitivities,
+    ))
+}
+
+/// Rejects `RuntimePolicy` combinations issue #138's predictor-corrector can't honor rather than
+/// silently no-op'ing them (CLAUDE.md's "no silent shortcuts" convention): `ImplicitAdjoint`
+/// deliberately never forms `d(eta_hat)/d(theta)` (that's the entire point of the adjoint trick —
+/// see `subject_laplace_implicit_adjoint_gradient_with_precomputed_cached`), and this initial
+/// implementation only wires the two scopes into `run_descent`'s optimizer family
+/// (`NaturalGradient`/`Fisher`/`Euclidean`) and `bfgs.rs` (`Bfgs`/`Lbfgs`) — `Rtr`/`Rbfgs` take a
+/// single trust-region step per outer iteration with no accept-commit sensitivity wiring yet.
+pub(crate) fn validate_eta_predictor_backend(policy: &RuntimePolicy) -> Result<()> {
+    if policy.eta_predictor != EtaPredictorMode::Off
+        && policy.laplace_gradient_backend == LaplaceGradientBackend::ImplicitAdjoint
+    {
+        return Err(MantraError::Validation(
+            "eta_predictor requires laplace_gradient_backend = full_implicit_closure; \
+             implicit_adjoint deliberately never forms d(eta_hat)/d(theta) (issue #138)"
+                .into(),
+        ));
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_eta_predictor_policy(
+    optimizer: OptimizerKind,
+    policy: &RuntimePolicy,
+) -> Result<()> {
+    validate_eta_predictor_backend(policy)?;
+    if policy.eta_predictor == EtaPredictorMode::Off {
+        return Ok(());
+    }
+    match optimizer {
+        OptimizerKind::NaturalGradient
+        | OptimizerKind::Fisher
+        | OptimizerKind::Euclidean
+        | OptimizerKind::Bfgs
+        | OptimizerKind::Lbfgs => Ok(()),
+        OptimizerKind::Rbfgs | OptimizerKind::Rtr => Err(MantraError::Validation(format!(
+            "eta_predictor is not yet wired for the {optimizer:?} optimizer (issue #138's initial \
+             implementation only covers run_descent's optimizer family and bfgs/lbfgs); set \
+             eta_predictor = Off or choose a different optimizer"
+        ))),
+    }
 }
 
 /// Diagonal (cross-coordinate terms within the block ignored) of the exact population `laplace_nll`
@@ -910,6 +1010,7 @@ fn run_descent(
         &SubjectModeCache,
     ) -> Result<JointCoordinates>,
 ) -> Result<FitResult> {
+    validate_eta_predictor_backend(policy)?;
     clear_closure_cache();
     let mut cache = SubjectModeCache::new();
 
@@ -962,13 +1063,31 @@ fn run_descent(
 
     for iteration in 0..config.max_iterations {
         let coordinates = read_coordinates(&model)?;
-        let gradient = full_gradient(
-            &model,
-            &active_population,
-            policy,
-            &coordinates,
-            Some(&cache),
-        )?;
+        // Issue #138: when the predictor is on, also pull each subject's `d(eta_hat)/d(theta)`
+        // sensitivity out of this same closure evaluation (no second solve), and record it as
+        // the accepted base for this iteration's line-search trials below — `coordinates` here
+        // *is* the last accepted point (either `initial` or last iteration's accepted candidate),
+        // so this is exactly the "retain each subject's mode sensitivity at the accepted outer
+        // point" the issue describes.
+        let gradient = if policy.eta_predictor != EtaPredictorMode::Off {
+            let (gradient, sensitivities) = full_gradient_with_sensitivities(
+                &model,
+                &active_population,
+                policy,
+                &coordinates,
+                Some(&cache),
+            )?;
+            cache.record_predictor_state(coordinates.to_theta_order_vec(), sensitivities);
+            gradient
+        } else {
+            full_gradient(
+                &model,
+                &active_population,
+                policy,
+                &coordinates,
+                Some(&cache),
+            )?
+        };
         let norm = joint_norm(&gradient);
         if norm < config.gradient_tolerance {
             converged = true;
@@ -985,14 +1104,29 @@ fn run_descent(
         let mut alpha = config.initial_step;
         let mut accepted = None;
 
-        for _ in 0..20 {
+        for trial in 0..20 {
             let candidate_coordinates = step_joint(&coordinates, &direction, alpha);
+            // `AcceptedStep` only predicts the first (undamped) trial each outer iteration — the
+            // one most likely to actually move the mode appreciably; backtracked trials fall back
+            // to the plain last-accepted `eta_hat` seed, same as issue #118. `AcceptedStepAndLineSearch`
+            // predicts every serial trial from the same accepted base (issue #138's "line-search
+            // continuation" scope) — never from a rejected trial, since `target_theta` is always
+            // computed relative to the accepted `coordinates`/`cache`'s recorded predictor state,
+            // not to any prior trial in this loop.
+            let predict_this_trial = match policy.eta_predictor {
+                EtaPredictorMode::AcceptedStepAndLineSearch => true,
+                EtaPredictorMode::AcceptedStep => trial == 0,
+                EtaPredictorMode::Off => false,
+            };
+            let target_theta =
+                predict_this_trial.then(|| candidate_coordinates.to_theta_order_vec());
             if let Ok(candidate) = apply_coordinates(&model, &candidate_coordinates) {
-                if let Ok(candidate_eval) = evaluate_population_with_cache(
+                if let Ok(candidate_eval) = evaluate_population_with_predicted_seed(
                     &candidate,
                     &active_population,
                     policy,
                     Some(&cache),
+                    target_theta.as_deref(),
                 ) {
                     if let Ok(candidate_objective) = candidate_eval.objective_value() {
                         if is_step_acceptable(
@@ -1459,6 +1593,171 @@ mod tests {
         );
 
         assert!(result.uncertainty.is_none());
+    }
+
+    /// Issue #138's decision-gate evidence: the predictor only *proposes* a conditional-mode
+    /// starting point, so `fit_natural_gradient` (via `run_descent`) with the predictor on must
+    /// converge to the same stationary point as with it off — same fixed/Omega/residual
+    /// estimates, same objective — not merely "close," since both runs use the identical exact
+    /// stationarity/curvature convergence test and share no randomness. A predictor bug that
+    /// corrupts the accepted-point sensitivity, the `[fixed;omega;residual]` vs.
+    /// `[fixed;residual;omega]` reordering, or the non-finite-rejection fallback would plausibly
+    /// still "converge" to a nearby but measurably different point, so this compares tightly, not
+    /// just qualitatively.
+    #[test]
+    fn predictor_corrector_line_search_continuation_matches_baseline_fit() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let config = FitConfig {
+            max_iterations: 60,
+            ..FitConfig::default()
+        };
+
+        let baseline_policy = RuntimePolicy::default();
+        let baseline =
+            fit_natural_gradient(&initial, &population, &baseline_policy, &config).unwrap();
+
+        let predictor_policy = RuntimePolicy {
+            eta_predictor: mantra_model::EtaPredictorMode::AcceptedStepAndLineSearch,
+            ..RuntimePolicy::default()
+        };
+        let predicted =
+            fit_natural_gradient(&initial, &population, &predictor_policy, &config).unwrap();
+
+        assert!(
+            (baseline.objective - predicted.objective).abs() < 1e-6,
+            "baseline objective {} vs predictor-corrector objective {} disagree",
+            baseline.objective,
+            predicted.objective
+        );
+        for parameter in ["CL", "V", "SIGMA_ADD"] {
+            let baseline_value = baseline
+                .model
+                .parameters
+                .iter()
+                .find(|p| p.id.0 == parameter)
+                .unwrap()
+                .value;
+            let predicted_value = predicted
+                .model
+                .parameters
+                .iter()
+                .find(|p| p.id.0 == parameter)
+                .unwrap()
+                .value;
+            assert!(
+                (baseline_value - predicted_value).abs() < 1e-6,
+                "{parameter}: baseline {baseline_value} vs predictor-corrector {predicted_value} disagree"
+            );
+        }
+        for (baseline_row, predicted_row) in baseline.model.random_effects[0]
+            .covariance
+            .iter()
+            .zip(&predicted.model.random_effects[0].covariance)
+        {
+            for (b, p) in baseline_row.iter().zip(predicted_row) {
+                assert!((b - p).abs() < 1e-6, "Omega entry {b} vs {p} disagree");
+            }
+        }
+    }
+
+    /// Same comparison as above but for `AcceptedStep` (predicts only the first/undamped trial
+    /// each outer iteration) — the cheaper of the two predictor modes must be just as exact.
+    #[test]
+    fn predictor_corrector_accepted_step_only_matches_baseline_fit() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let config = FitConfig {
+            max_iterations: 60,
+            ..FitConfig::default()
+        };
+
+        let baseline =
+            fit_natural_gradient(&initial, &population, &RuntimePolicy::default(), &config)
+                .unwrap();
+
+        let predictor_policy = RuntimePolicy {
+            eta_predictor: mantra_model::EtaPredictorMode::AcceptedStep,
+            ..RuntimePolicy::default()
+        };
+        let predicted =
+            fit_natural_gradient(&initial, &population, &predictor_policy, &config).unwrap();
+
+        assert!(
+            (baseline.objective - predicted.objective).abs() < 1e-6,
+            "baseline objective {} vs predictor-corrector objective {} disagree",
+            baseline.objective,
+            predicted.objective
+        );
+    }
+
+    /// Issue #138's "no silent shortcuts" safeguard: `ImplicitAdjoint` never forms
+    /// `d(eta_hat)/d(theta)`, so combining it with a non-`Off` predictor must be an explicit
+    /// error, not a quiet no-op.
+    #[test]
+    fn eta_predictor_with_implicit_adjoint_backend_is_an_explicit_error() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy {
+            eta_predictor: mantra_model::EtaPredictorMode::AcceptedStep,
+            laplace_gradient_backend: mantra_model::LaplaceGradientBackend::ImplicitAdjoint,
+            ..RuntimePolicy::default()
+        };
+        let config = FitConfig::default();
+        let error = fit_natural_gradient(&initial, &population, &policy, &config).unwrap_err();
+        assert!(error.to_string().contains("implicit_adjoint"));
+    }
+
+    /// Issue #138's initial implementation only wires `run_descent`'s optimizer family and
+    /// bfgs/lbfgs; `Rtr`/`Rbfgs` must reject a non-`Off` predictor explicitly rather than
+    /// silently ignoring it (which would otherwise look like the policy was honored).
+    #[test]
+    fn eta_predictor_is_rejected_for_unwired_optimizers() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy {
+            eta_predictor: mantra_model::EtaPredictorMode::AcceptedStep,
+            ..RuntimePolicy::default()
+        };
+        let config = FitConfig::default();
+        let error = fit_with_optimizer(OptimizerKind::Rtr, &initial, &population, &policy, &config)
+            .unwrap_err();
+        assert!(error.to_string().contains("not yet wired"));
+
+        let error = fit_with_optimizer(
+            OptimizerKind::Rbfgs,
+            &initial,
+            &population,
+            &policy,
+            &config,
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("not yet wired"));
+    }
+
+    /// Issue #138's single highest-risk implementation detail: `JointCoordinates::to_vec()` is
+    /// `[fixed; omega; residual]` order, but the IFT closure's `theta` (and hence
+    /// `eta_theta_sensitivity`'s columns) is `[fixed_log; residual_log; omega_log_cholesky]`
+    /// order. `to_theta_order_vec` must actually reorder, not just relabel — this test would catch
+    /// a copy-paste of `to_vec`'s body that silently kept the wrong order.
+    #[test]
+    fn to_theta_order_vec_reorders_omega_and_residual_relative_to_to_vec() {
+        let coordinates = JointCoordinates {
+            fixed: vec![1.0, 2.0],
+            omega: vec![30.0, 31.0, 32.0],
+            residual: vec![4.0],
+        };
+        assert_eq!(
+            coordinates.to_vec(),
+            vec![1.0, 2.0, 30.0, 31.0, 32.0, 4.0],
+            "to_vec must stay [fixed; omega; residual] (JointCoordinates::with_vec's own contract)"
+        );
+        assert_eq!(
+            coordinates.to_theta_order_vec(),
+            vec![1.0, 2.0, 4.0, 30.0, 31.0, 32.0],
+            "to_theta_order_vec must be [fixed; residual; omega], matching \
+             mantra-information's theta_parameter_names/eta_theta_sensitivity column order"
+        );
     }
 
     #[test]

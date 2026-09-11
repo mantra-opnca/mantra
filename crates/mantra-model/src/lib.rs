@@ -6943,6 +6943,34 @@ pub enum LaplaceGradientBackend {
     ImplicitAdjoint,
 }
 
+/// Selects whether the conditional-mode search's warm-start seed is refined by the IFT
+/// predictor-corrector spike (issue #138): a first-order Taylor prediction
+/// `eta_hat_accepted + d(eta_hat)/d(theta) * delta_theta` from the last accepted point, used only
+/// to *propose* a starting point for the existing exact damped-Newton corrector — the corrector's
+/// own stationarity/curvature checks remain the sole authority over convergence, and a non-finite
+/// or otherwise unusable prediction always falls back to the plain last-accepted-`eta_hat` seed
+/// (or cold start), never to a hard failure. `#[default]` is `Off`: this is an opt-in research
+/// spike, not a default-on behavior change, per the issue's own decision-gate framing. Requires
+/// `LaplaceGradientBackend::FullImplicitClosure` — `ImplicitAdjoint` deliberately never forms
+/// `d(eta_hat)/d(theta)` (that is the entire point of the adjoint trick), so combining it with a
+/// non-`Off` predictor mode is rejected rather than silently no-op'd.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum EtaPredictorMode {
+    /// No predictor: every conditional-mode search is seeded from the plain last-accepted
+    /// `eta_hat` (issue #118), exactly as before this spike.
+    #[default]
+    Off,
+    /// Predict the seed for the next outer iteration's accepted candidate from the last accepted
+    /// point's mode sensitivity, but reseed rejected line-search trials from the plain
+    /// last-accepted `eta_hat` as before.
+    AcceptedStep,
+    /// `AcceptedStep`, plus also predict each line-search trial's seed from the same accepted
+    /// base and that trial's own `delta_theta` (`alpha * direction`), instead of reseeding every
+    /// trial from the same stale last-accepted `eta_hat` regardless of how far it moved.
+    AcceptedStepAndLineSearch,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum UnidentifiableEtaPolicy {
@@ -6974,6 +7002,8 @@ pub struct RuntimePolicy {
     pub eta_optimizer: EtaOptimizerMode,
     #[serde(default)]
     pub laplace_gradient_backend: LaplaceGradientBackend,
+    #[serde(default)]
+    pub eta_predictor: EtaPredictorMode,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub num_threads: Option<usize>,
     #[serde(default)]
@@ -7001,6 +7031,7 @@ impl Default for RuntimePolicy {
             eta_max_iterations: 200,
             eta_optimizer: EtaOptimizerMode::DampedNewton,
             laplace_gradient_backend: LaplaceGradientBackend::FullImplicitClosure,
+            eta_predictor: EtaPredictorMode::default(),
             num_threads: None,
             capture_subject_failures: false,
             retry_captured_subjects: default_retry_captured_subjects(),
@@ -8469,6 +8500,7 @@ mod tests {
             eta_max_iterations: 500,
             eta_optimizer: EtaOptimizerMode::FisherScoring,
             laplace_gradient_backend: LaplaceGradientBackend::ImplicitAdjoint,
+            eta_predictor: EtaPredictorMode::Off,
             num_threads: Some(4),
             capture_subject_failures: true,
             retry_captured_subjects: false,

@@ -27,7 +27,8 @@ use mantra_types::{MantraError, Result};
 
 use crate::{
     apply_coordinates, clear_closure_cache, finalize_result, full_gradient,
-    is_step_acceptable_armijo, read_coordinates, FitConfig, FitIteration, FitResult,
+    is_step_acceptable_armijo, read_coordinates, validate_eta_predictor_policy, FitConfig,
+    FitIteration, FitResult, OptimizerKind,
 };
 
 /// Fits the population model using Riemannian BFGS (R-BFGS) on the product manifold.
@@ -37,6 +38,7 @@ pub fn fit_rbfgs(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
+    validate_eta_predictor_policy(OptimizerKind::Rbfgs, policy)?;
     clear_closure_cache();
     let mut cache = SubjectModeCache::new();
 

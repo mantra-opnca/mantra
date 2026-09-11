@@ -5,11 +5,14 @@
 
 use crate::{
     apply_coordinates, clear_closure_cache, finalize_result, full_gradient,
-    is_step_acceptable_armijo, read_coordinates, FitConfig, FitIteration, FitResult,
+    full_gradient_with_sensitivities, is_step_acceptable_armijo, read_coordinates,
+    validate_eta_predictor_backend, FitConfig, FitIteration, FitResult,
 };
 use mantra_data::SegmentedPopulation;
-use mantra_engine::{evaluate_population_with_cache, SubjectModeCache};
-use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_engine::{
+    evaluate_population_with_cache, evaluate_population_with_predicted_seed, SubjectModeCache,
+};
+use mantra_model::{EtaPredictorMode, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
 pub fn dot(a: &[f64], b: &[f64]) -> f64 {
@@ -134,6 +137,7 @@ pub(crate) fn run_quasi_newton(
     is_limited_memory: bool,
     history_size: usize,
 ) -> Result<FitResult> {
+    validate_eta_predictor_backend(policy)?;
     clear_closure_cache();
     let mut cache = SubjectModeCache::new();
 
@@ -189,13 +193,28 @@ pub(crate) fn run_quasi_newton(
     let mut b_k = eye(dim);
     let mut lbfgs_history: Vec<(Vec<f64>, Vec<f64>, f64)> = Vec::new();
 
-    let current_grad_coords = full_gradient(
-        &model,
-        &active_population,
-        policy,
-        &coordinates,
-        Some(&cache),
-    )?;
+    // Issue #138: record this (already-accepted) point's mode sensitivity for the first outer
+    // iteration's line-search trials below — see the identical pattern/rationale in
+    // `run_descent`.
+    let current_grad_coords = if policy.eta_predictor != EtaPredictorMode::Off {
+        let (gradient, sensitivities) = full_gradient_with_sensitivities(
+            &model,
+            &active_population,
+            policy,
+            &coordinates,
+            Some(&cache),
+        )?;
+        cache.record_predictor_state(coordinates.to_theta_order_vec(), sensitivities);
+        gradient
+    } else {
+        full_gradient(
+            &model,
+            &active_population,
+            policy,
+            &coordinates,
+            Some(&cache),
+        )?
+    };
     let mut g_k = current_grad_coords.to_vec();
     let mut norm = l2_norm(&g_k);
 
@@ -233,15 +252,26 @@ pub(crate) fn run_quasi_newton(
         let mut alpha = config.initial_step;
         let mut accepted = None;
 
-        for _ in 0..25 {
+        for trial in 0..25 {
             let candidate_x = axpy_add(&x_k, &p_k, alpha);
             let candidate_coords = coordinates.with_vec(&candidate_x);
+            // See the identical rationale in `run_descent`: `AcceptedStep` only predicts the
+            // first (undamped) trial each outer iteration; `AcceptedStepAndLineSearch` predicts
+            // every serial trial from the same accepted base recorded above/at the previous
+            // accept-commit.
+            let predict_this_trial = match policy.eta_predictor {
+                EtaPredictorMode::AcceptedStepAndLineSearch => true,
+                EtaPredictorMode::AcceptedStep => trial == 0,
+                EtaPredictorMode::Off => false,
+            };
+            let target_theta = predict_this_trial.then(|| candidate_coords.to_theta_order_vec());
             if let Ok(candidate_model) = apply_coordinates(&model, &candidate_coords) {
-                if let Ok(candidate_eval) = evaluate_population_with_cache(
+                if let Ok(candidate_eval) = evaluate_population_with_predicted_seed(
                     &candidate_model,
                     &active_population,
                     policy,
                     Some(&cache),
+                    target_theta.as_deref(),
                 ) {
                     if let Ok(candidate_obj) = candidate_eval.objective_value() {
                         let arm_threshold = current_obj + c1 * alpha * g_dot_p;
@@ -306,13 +336,28 @@ pub(crate) fn run_quasi_newton(
                 };
 
             let s_k: Vec<f64> = next_x.iter().zip(&x_k).map(|(nx, x)| nx - x).collect();
-            let next_grad_coords = full_gradient(
-                &next_model,
-                &active_population,
-                policy,
-                &next_coords,
-                Some(&cache),
-            )?;
+            // Issue #138: `next_coords` is the newly accepted base — record its sensitivity for
+            // the *next* outer iteration's line-search trials, same as the pre-loop computation
+            // above.
+            let next_grad_coords = if policy.eta_predictor != EtaPredictorMode::Off {
+                let (gradient, sensitivities) = full_gradient_with_sensitivities(
+                    &next_model,
+                    &active_population,
+                    policy,
+                    &next_coords,
+                    Some(&cache),
+                )?;
+                cache.record_predictor_state(next_coords.to_theta_order_vec(), sensitivities);
+                gradient
+            } else {
+                full_gradient(
+                    &next_model,
+                    &active_population,
+                    policy,
+                    &next_coords,
+                    Some(&cache),
+                )?
+            };
             let next_g = next_grad_coords.to_vec();
             let y_k: Vec<f64> = next_g.iter().zip(&g_k).map(|(ng, g)| ng - g).collect();
 

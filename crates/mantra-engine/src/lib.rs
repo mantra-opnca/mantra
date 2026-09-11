@@ -3286,9 +3286,28 @@ pub fn evaluate_subject_seeded(
 /// points were tried, breaking the deterministic-across-thread-counts guarantee. Reading the
 /// store (`seed_for`) is always safe from inside a parallel per-subject evaluation, since writes
 /// only ever happen in the single-threaded stretch between such evaluations.
+/// Per-subject `d(eta_hat)/d(theta)` sensitivity (`q x theta_dim`, `[fixed_log; residual_log;
+/// omega_log_cholesky]` column order) — mirrors `mantra-information`'s
+/// `SubjectSensitivityMap` (this crate doesn't depend on `mantra-information`, so it's redeclared
+/// here rather than shared) for issue #138's IFT predictor-corrector.
+pub type SubjectSensitivityMap = std::collections::BTreeMap<SubjectId, Vec<Vec<f64>>>;
+
+/// Issue #138's IFT predictor-corrector state: the accepted point (canonical
+/// `[fixed_log; residual_log; omega_log_cholesky]` order, matching
+/// `mantra-information`'s `theta_parameter_names`/`eta_theta_sensitivity` column order — *not*
+/// `mantra-fit`'s `JointCoordinates::to_vec()` order, which is `[fixed; omega; residual]`; callers
+/// must reorder before calling [`SubjectModeCache::predicted_seed_for`]) and each subject's
+/// `d(eta_hat)/d(theta)` sensitivity at that point.
+#[derive(Debug, Clone)]
+struct PredictorState {
+    theta_base: Vec<f64>,
+    sensitivity: SubjectSensitivityMap,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct SubjectModeCache {
     eta_hat: std::collections::BTreeMap<SubjectId, Vec<f64>>,
+    predictor: Option<PredictorState>,
 }
 
 impl SubjectModeCache {
@@ -3314,6 +3333,99 @@ impl SubjectModeCache {
             self.record(subject_eval.subject.clone(), subject_eval.eta.clone());
         }
     }
+
+    /// Records the accepted-point IFT mode sensitivities issue #138's predictor-corrector uses
+    /// to predict a warm-start seed at a nearby `theta`. `theta_base` must already be in the
+    /// canonical `[fixed_log; residual_log; omega_log_cholesky]` order documented on
+    /// [`PredictorState`]. Call only from an accept-commit point, alongside
+    /// [`Self::record_from_population`] — never from a rejected line-search trial (same
+    /// determinism-across-thread-counts discipline the rest of this cache follows).
+    pub fn record_predictor_state(
+        &mut self,
+        theta_base: Vec<f64>,
+        sensitivity: SubjectSensitivityMap,
+    ) {
+        self.predictor = Some(PredictorState {
+            theta_base,
+            sensitivity,
+        });
+    }
+
+    /// Predicts this subject's conditional mode at `target_theta` (same canonical order as
+    /// `theta_base`, see [`PredictorState`]) via the first-order IFT Taylor expansion around the
+    /// last accepted point: `eta_hat_accepted + S * (target_theta - theta_base)`.
+    ///
+    /// Returns `None` — never a panic, never a clamped/garbage value — if no predictor state or
+    /// accepted `eta_hat` has been recorded yet for this subject, if `target_theta`'s dimension
+    /// doesn't match the recorded `theta_base`, or if any predicted coordinate is non-finite
+    /// (issue #138's "reject non-finite predicted coordinates" safeguard). Callers should fall
+    /// back to [`Self::seed_for`] (and ultimately cold-start, i.e. `None` seed) in that case:
+    /// `cache.predicted_seed_for(subject, theta).or_else(|| cache.seed_for(subject).map(<[f64]>::to_vec))`.
+    pub fn predicted_seed_for(
+        &self,
+        subject: &SubjectId,
+        target_theta: &[f64],
+    ) -> Option<Vec<f64>> {
+        match self.try_predict(subject, target_theta) {
+            PredictOutcome::Used(seed) => {
+                telemetry::record_predictor_seed_attempt(telemetry::PredictorSeedOutcome::Used);
+                Some(seed)
+            }
+            PredictOutcome::Unavailable => {
+                telemetry::record_predictor_seed_attempt(
+                    telemetry::PredictorSeedOutcome::FallbackUnavailable,
+                );
+                None
+            }
+            PredictOutcome::NonFinite => {
+                telemetry::record_predictor_seed_attempt(
+                    telemetry::PredictorSeedOutcome::FallbackNonFinite,
+                );
+                None
+            }
+        }
+    }
+
+    fn try_predict(&self, subject: &SubjectId, target_theta: &[f64]) -> PredictOutcome {
+        let Some(predictor) = self.predictor.as_ref() else {
+            return PredictOutcome::Unavailable;
+        };
+        if target_theta.len() != predictor.theta_base.len() {
+            return PredictOutcome::Unavailable;
+        }
+        let Some(eta_hat) = self.eta_hat.get(subject) else {
+            return PredictOutcome::Unavailable;
+        };
+        let Some(sensitivity) = predictor.sensitivity.get(subject) else {
+            return PredictOutcome::Unavailable;
+        };
+        if sensitivity.len() != eta_hat.len() {
+            return PredictOutcome::Unavailable;
+        }
+        let delta: Vec<f64> = target_theta
+            .iter()
+            .zip(&predictor.theta_base)
+            .map(|(t, b)| t - b)
+            .collect();
+        let mut predicted = eta_hat.clone();
+        for (k, row) in sensitivity.iter().enumerate() {
+            if row.len() != delta.len() {
+                return PredictOutcome::Unavailable;
+            }
+            predicted[k] += row.iter().zip(&delta).map(|(s, d)| s * d).sum::<f64>();
+        }
+        if predicted.iter().all(|v| v.is_finite()) {
+            PredictOutcome::Used(predicted)
+        } else {
+            PredictOutcome::NonFinite
+        }
+    }
+}
+
+enum PredictOutcome {
+    Used(Vec<f64>),
+    Unavailable,
+    NonFinite,
 }
 
 pub fn evaluate_population(
@@ -3334,6 +3446,37 @@ pub fn evaluate_population_with_cache(
     policy: &RuntimePolicy,
     cache: Option<&SubjectModeCache>,
 ) -> Result<PopulationEvaluation> {
+    evaluate_population_with_predicted_seed(model, population, policy, cache, None)
+}
+
+/// Same as [`evaluate_population_with_cache`], but each subject's seed is first attempted via
+/// `cache`'s issue #138 predictor-corrector (`SubjectModeCache::predicted_seed_for`) against
+/// `target_theta` — `mantra-fit`'s canonical `[fixed_log; residual_log; omega_log_cholesky]`
+/// order, *not* `JointCoordinates::to_vec()`'s `[fixed; omega; residual]` order — falling back to
+/// the plain last-accepted `eta_hat` ([`SubjectModeCache::seed_for`]) when the predictor has
+/// nothing to offer yet or produces a non-finite coordinate, and to cold-start when neither is
+/// available. `target_theta: None` reproduces [`evaluate_population_with_cache`] exactly (used by
+/// it, and by every optimizer that hasn't wired issue #138's predictor — for those, `cache` never
+/// has predictor state recorded into it either, so `predicted_seed_for` would return `None`
+/// regardless).
+pub fn evaluate_population_with_predicted_seed(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
+    target_theta: Option<&[f64]>,
+) -> Result<PopulationEvaluation> {
+    let resolve_seed = |subject_id: &SubjectId| -> Option<Vec<f64>> {
+        if let Some(theta) = target_theta {
+            if let Some(seed) = cache.and_then(|c| c.predicted_seed_for(subject_id, theta)) {
+                return Some(seed);
+            }
+        }
+        cache
+            .and_then(|c| c.seed_for(subject_id))
+            .map(<[f64]>::to_vec)
+    };
+
     let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
     ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
     let total_subjects = ordered_subjects.len();
@@ -3363,8 +3506,8 @@ pub fn evaluate_population_with_cache(
             ordered_subjects
                 .par_iter()
                 .map(|subject| {
-                    let seed = cache.and_then(|c| c.seed_for(&subject.subject));
-                    evaluate_subject_seeded(model, subject, policy, seed)
+                    let seed = resolve_seed(&subject.subject);
+                    evaluate_subject_seeded(model, subject, policy, seed.as_deref())
                 })
                 .collect()
         };
@@ -3412,8 +3555,8 @@ pub fn evaluate_population_with_cache(
         ordered_subjects
             .par_iter()
             .map(|subject| {
-                let seed = cache.and_then(|c| c.seed_for(&subject.subject));
-                evaluate_subject_detailed_seeded(model, subject, policy, seed)
+                let seed = resolve_seed(&subject.subject);
+                evaluate_subject_detailed_seeded(model, subject, policy, seed.as_deref())
             })
             .collect()
     };
@@ -4470,6 +4613,174 @@ mod tests {
                 assert!(
                     (c - w).abs() <= policy_1.eta_tolerance,
                     "subject {}: cold eta {c} vs warm-started eta {w} disagree by more than eta_tolerance {}",
+                    cold_subject.subject.0,
+                    policy_1.eta_tolerance
+                );
+            }
+        }
+    }
+
+    /// Issue #138's IFT predictor-corrector: unit-level algebra check on
+    /// `SubjectModeCache::predicted_seed_for`, independent of any solver call. At `target_theta ==
+    /// theta_base` the prediction must be exactly `eta_hat_accepted` (zero displacement, so the
+    /// sensitivity term vanishes regardless of its values); at a displaced `target_theta`, the
+    /// prediction must match the hand-computed `eta_hat + S * delta` exactly (this is linear
+    /// algebra, not a numerical solve, so the bar is exact equality, not a tolerance).
+    #[test]
+    fn predicted_seed_for_matches_hand_computed_linear_taylor_prediction() {
+        let subject = SubjectId("ID001".into());
+        let mut cache = SubjectModeCache::new();
+        cache.record(subject.clone(), vec![0.10, -0.20]);
+
+        let theta_base = vec![1.0, 2.0, 3.0];
+        // S: 2x3, rows = eta components, columns = [fixed_log; residual_log; omega_log_cholesky].
+        let sensitivity = vec![vec![0.5, -1.0, 0.25], vec![-0.5, 0.0, 2.0]];
+        let mut sensitivities = std::collections::BTreeMap::new();
+        sensitivities.insert(subject.clone(), sensitivity.clone());
+        cache.record_predictor_state(theta_base.clone(), sensitivities);
+
+        // Zero displacement: prediction must equal the recorded eta_hat exactly.
+        let at_base = cache.predicted_seed_for(&subject, &theta_base).unwrap();
+        assert_eq!(at_base, vec![0.10, -0.20]);
+
+        // Displaced target: hand-computed S * delta.
+        let target_theta = vec![1.2, 1.5, 3.0]; // delta = [0.2, -0.5, 0.0]
+        let predicted = cache.predicted_seed_for(&subject, &target_theta).unwrap();
+        let expected = vec![
+            0.10 + (0.5 * 0.2 + -1.0 * -0.5 + 0.25 * 0.0),
+            -0.20 + (-0.5 * 0.2 + 0.0 * -0.5 + 2.0 * 0.0),
+        ];
+        for (p, e) in predicted.iter().zip(&expected) {
+            assert!(
+                (p - e).abs() < 1e-12,
+                "predicted {predicted:?} vs expected {expected:?}"
+            );
+        }
+
+        // A subject with no recorded eta_hat, dimension mismatch, or no predictor state at all
+        // must fall back to `None`, never panic or fabricate a value.
+        let unknown_subject = SubjectId("ID999".into());
+        assert!(cache
+            .predicted_seed_for(&unknown_subject, &target_theta)
+            .is_none());
+        assert!(cache
+            .predicted_seed_for(&subject, &[1.0, 2.0]) // dimension mismatch vs theta_base
+            .is_none());
+        let empty_cache = SubjectModeCache::new();
+        assert!(empty_cache
+            .predicted_seed_for(&subject, &target_theta)
+            .is_none());
+    }
+
+    /// Issue #138's "reject non-finite predicted coordinates" safeguard: a sensitivity that
+    /// produces a NaN/Inf prediction must fall back to `None`, never propagate the non-finite
+    /// value into a seed a Newton search would then be started from.
+    #[test]
+    fn predicted_seed_for_rejects_non_finite_predictions() {
+        let subject = SubjectId("ID001".into());
+        let mut cache = SubjectModeCache::new();
+        cache.record(subject.clone(), vec![0.0]);
+
+        let theta_base = vec![0.0];
+        let mut sensitivities = std::collections::BTreeMap::new();
+        sensitivities.insert(subject.clone(), vec![vec![f64::INFINITY]]);
+        cache.record_predictor_state(theta_base, sensitivities);
+
+        assert!(cache.predicted_seed_for(&subject, &[1.0]).is_none());
+    }
+
+    /// Issue #138 end-to-end: `evaluate_population_with_predicted_seed` with a predictor state
+    /// recorded at the cold-start point (`theta_base` arbitrary since `target_theta` is set equal
+    /// to it, i.e. zero displacement) must reproduce the same bitwise-across-thread-counts and
+    /// within-`eta_tolerance`-of-cold-start guarantees the plain warm-start cache already gives
+    /// (see the sibling `evaluate_population_with_warm_start_...` test above) — the predictor path
+    /// must never be a *worse* guarantee than the plain cache path it extends.
+    #[test]
+    fn evaluate_population_with_predicted_seed_is_bitwise_identical_across_thread_counts_and_matches_cold_start(
+    ) {
+        let mut records = Vec::new();
+        for id in 1..=8 {
+            let s = format!("ID{id:03}");
+            records.push(record_for_subject(
+                &s,
+                (id - 1) * 3,
+                0.0,
+                None,
+                EventKind::BolusDose { amount: 100.0 },
+            ));
+            records.push(record_for_subject(
+                &s,
+                (id - 1) * 3 + 1,
+                1.0,
+                None,
+                EventKind::Observation {
+                    value: 4.5 + id as f64 * 0.1,
+                },
+            ));
+            records.push(record_for_subject(
+                &s,
+                (id - 1) * 3 + 2,
+                4.0,
+                None,
+                EventKind::Observation {
+                    value: 1.5 + id as f64 * 0.05,
+                },
+            ));
+        }
+        let population = compile_events(&records).unwrap();
+        let plan = model(AdministrationRoute::IvBolus);
+
+        let policy_1 = RuntimePolicy {
+            num_threads: Some(1),
+            ..RuntimePolicy::default()
+        };
+        let policy_4 = RuntimePolicy {
+            num_threads: Some(4),
+            ..RuntimePolicy::default()
+        };
+
+        let cold = evaluate_population(&plan, &population, &policy_1).unwrap();
+
+        let theta_base = vec![0.0];
+        let mut cache = SubjectModeCache::new();
+        let mut sensitivities = std::collections::BTreeMap::new();
+        for subject_eval in &cold.subjects {
+            let perturbed_seed: Vec<f64> =
+                subject_eval.eta.iter().map(|value| value + 0.05).collect();
+            cache.record(subject_eval.subject.clone(), perturbed_seed);
+            let q = subject_eval.eta.len();
+            sensitivities.insert(subject_eval.subject.clone(), vec![vec![0.0]; q]);
+        }
+        cache.record_predictor_state(theta_base.clone(), sensitivities);
+
+        let predicted_1 = evaluate_population_with_predicted_seed(
+            &plan,
+            &population,
+            &policy_1,
+            Some(&cache),
+            Some(&theta_base),
+        )
+        .unwrap();
+        let predicted_4 = evaluate_population_with_predicted_seed(
+            &plan,
+            &population,
+            &policy_4,
+            Some(&cache),
+            Some(&theta_base),
+        )
+        .unwrap();
+
+        assert_eq!(predicted_1.objective, predicted_4.objective);
+        assert_eq!(predicted_1.subjects, predicted_4.subjects);
+        assert_eq!(predicted_1.failed_subjects, predicted_4.failed_subjects);
+
+        assert_eq!(cold.subjects.len(), predicted_1.subjects.len());
+        for (cold_subject, predicted_subject) in cold.subjects.iter().zip(&predicted_1.subjects) {
+            assert_eq!(cold_subject.subject, predicted_subject.subject);
+            for (c, p) in cold_subject.eta.iter().zip(&predicted_subject.eta) {
+                assert!(
+                    (c - p).abs() <= policy_1.eta_tolerance,
+                    "subject {}: cold eta {c} vs predicted-seeded eta {p} disagree by more than eta_tolerance {}",
                     cold_subject.subject.0,
                     policy_1.eta_tolerance
                 );

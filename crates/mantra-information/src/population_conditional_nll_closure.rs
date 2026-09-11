@@ -482,6 +482,11 @@ pub struct SubjectLaplaceImplicitFunctionTheoremClosure {
     pub eta_hat: Vec<f64>,
     pub gradient: Vec<f64>,
     pub hessian: Vec<Vec<f64>>,
+    /// `d(eta_hat)/d(theta)`, `q x theta_dim` (`[fixed_log; residual_log; omega_log_cholesky]`
+    /// order), carried through from the inner `SubjectImplicitFunctionTheoremClosure` for issue
+    /// #138's IFT predictor-corrector warm start. Internal-only (this struct has no
+    /// `Serialize`/`JsonSchema` derive): never surfaced in a run bundle or report schema.
+    pub eta_theta_sensitivity: Vec<Vec<f64>>,
 }
 
 /// Exact subject-level gradient-only adjoint result. `stop_gradient` holds the mode fixed during
@@ -946,6 +951,7 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
         eta_hat,
         gradient,
         hessian: total_hessian,
+        eta_theta_sensitivity: base.eta_theta_sensitivity,
     })
 }
 
@@ -1148,6 +1154,35 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_cached(
     policy: &RuntimePolicy,
     cache: Option<&SubjectModeCache>,
 ) -> Result<(PopulationGradientDecomposition, InformationDecomposition)> {
+    let (gradient, hessian, _sensitivities) =
+        population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
+            model, population, policy, cache,
+        )?;
+    Ok((gradient, hessian))
+}
+
+/// Per-subject `d(eta_hat)/d(theta)` sensitivity (`q x theta_dim`, `[fixed_log; residual_log;
+/// omega_log_cholesky]` column order), as returned by
+/// [`population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached`] for
+/// issue #138's IFT predictor-corrector.
+pub type SubjectSensitivityMap = std::collections::BTreeMap<SubjectId, Vec<Vec<f64>>>;
+
+/// Same as [`population_laplace_nll_implicit_function_theorem_closure_cached`], but also returns
+/// each subject's `d(eta_hat)/d(theta)` sensitivity (issue #138's IFT predictor-corrector warm
+/// start) — collected from the *same* per-subject closure evaluations the gradient/Hessian
+/// aggregation already performs below, not a second pass. `mantra-fit`'s predictor plumbing is
+/// the only intended caller; the sensitivity map is internal-only (not part of any serialized
+/// `PopulationGradientDecomposition`/`InformationDecomposition` report schema).
+pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
+) -> Result<(
+    PopulationGradientDecomposition,
+    InformationDecomposition,
+    SubjectSensitivityMap,
+)> {
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
 
@@ -1238,6 +1273,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_cached(
         successful
     };
 
+    let mut sensitivities = std::collections::BTreeMap::new();
     for (subject, closure, records) in subject_closures {
         for (total, value) in gradient_values.iter_mut().zip(&closure.gradient) {
             *total += value;
@@ -1248,9 +1284,10 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_cached(
             values: closure.gradient.clone(),
         });
         hessian_subjects.push(SubjectInformationContribution {
-            subject,
+            subject: subject.clone(),
             values: closure.hessian.clone(),
         });
+        sensitivities.insert(subject, closure.eta_theta_sensitivity);
         record_contributions.extend(records);
     }
 
@@ -1311,7 +1348,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_cached(
         subjects: hessian_subjects,
         records: record_contributions,
     };
-    Ok((gradient, hessian))
+    Ok((gradient, hessian, sensitivities))
 }
 
 /// Exact population `LaplaceContinuous` gradient using one conditional-mode adjoint solve per

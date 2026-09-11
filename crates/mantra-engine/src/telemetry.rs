@@ -97,6 +97,15 @@ static SUBJECT_EVALUATIONS: AtomicU64 = AtomicU64::new(0);
 static SUBJECT_EVALUATIONS_UNCONVERGED: AtomicU64 = AtomicU64::new(0);
 static CONDITIONAL_MODE_ITERATIONS: AtomicU64 = AtomicU64::new(0);
 
+// Issue #138's IFT predictor-corrector warm start: counts how often a predicted seed was
+// actually used vs. fell back (to the last-accepted `eta_hat`, or cold start), split by fallback
+// cause so a spike report can tell "predictor wasn't attempted here" apart from "predictor
+// produced a non-finite/dimension-mismatched seed and was rejected".
+static PREDICTOR_SEED_ATTEMPTS: AtomicU64 = AtomicU64::new(0);
+static PREDICTOR_SEED_USED: AtomicU64 = AtomicU64::new(0);
+static PREDICTOR_SEED_FALLBACK_NONFINITE: AtomicU64 = AtomicU64::new(0);
+static PREDICTOR_SEED_FALLBACK_UNAVAILABLE: AtomicU64 = AtomicU64::new(0);
+
 /// Turns recording on. Off by default; call [`reset`] first if a previous phase already recorded.
 pub fn enable() {
     ENABLED.store(true, Ordering::Relaxed);
@@ -134,6 +143,41 @@ pub fn reset() {
     SUBJECT_EVALUATIONS.store(0, Ordering::Relaxed);
     SUBJECT_EVALUATIONS_UNCONVERGED.store(0, Ordering::Relaxed);
     CONDITIONAL_MODE_ITERATIONS.store(0, Ordering::Relaxed);
+    PREDICTOR_SEED_ATTEMPTS.store(0, Ordering::Relaxed);
+    PREDICTOR_SEED_USED.store(0, Ordering::Relaxed);
+    PREDICTOR_SEED_FALLBACK_NONFINITE.store(0, Ordering::Relaxed);
+    PREDICTOR_SEED_FALLBACK_UNAVAILABLE.store(0, Ordering::Relaxed);
+}
+
+/// Which outcome a predictor-corrector seed attempt (issue #138) had for one subject evaluation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PredictorSeedOutcome {
+    /// A finite predicted seed was built and used to warm-start the conditional-mode search.
+    Used,
+    /// The predictor produced a non-finite (NaN/Inf) coordinate and was rejected; the caller fell
+    /// back to the last-accepted `eta_hat` (or cold start).
+    FallbackNonFinite,
+    /// No predictor state was available yet for this subject/coordinate (e.g. first outer
+    /// iteration, or predictor policy off) — not a rejection, just nothing to predict from.
+    FallbackUnavailable,
+}
+
+/// Records one predictor-corrector seed attempt (issue #138). A no-op when recording is disabled,
+/// same as every other counter in this module.
+pub fn record_predictor_seed_attempt(outcome: PredictorSeedOutcome) {
+    if !is_enabled() {
+        return;
+    }
+    PREDICTOR_SEED_ATTEMPTS.fetch_add(1, Ordering::Relaxed);
+    match outcome {
+        PredictorSeedOutcome::Used => PREDICTOR_SEED_USED.fetch_add(1, Ordering::Relaxed),
+        PredictorSeedOutcome::FallbackNonFinite => {
+            PREDICTOR_SEED_FALLBACK_NONFINITE.fetch_add(1, Ordering::Relaxed)
+        }
+        PredictorSeedOutcome::FallbackUnavailable => {
+            PREDICTOR_SEED_FALLBACK_UNAVAILABLE.fetch_add(1, Ordering::Relaxed)
+        }
+    };
 }
 
 /// The diffsol-side counters for one completed segment solve, as read from
@@ -248,6 +292,14 @@ pub struct TelemetrySnapshot {
     pub total_segment_solves: u64,
     /// Total BDF steps across every order — the single number to watch shrink.
     pub total_bdf_steps: u64,
+    /// Issue #138 IFT predictor-corrector: total seed attempts, how many produced a used
+    /// prediction vs. fell back, and the derived fallback rate — the decision-gate evidence the
+    /// issue's "Evaluation" section asks for (predictor fallback rate).
+    pub predictor_seed_attempts: u64,
+    pub predictor_seed_used: u64,
+    pub predictor_seed_fallback_nonfinite: u64,
+    pub predictor_seed_fallback_unavailable: u64,
+    pub predictor_seed_fallback_rate: f64,
 }
 
 pub const TELEMETRY_SNAPSHOT_SCHEMA: &str = "mantra.solver-telemetry/v1alpha1";
@@ -304,6 +356,12 @@ pub fn snapshot() -> TelemetrySnapshot {
     }
     let subject_evaluations = SUBJECT_EVALUATIONS.load(Ordering::Relaxed);
     let conditional_mode_iterations = CONDITIONAL_MODE_ITERATIONS.load(Ordering::Relaxed);
+    let predictor_seed_attempts = PREDICTOR_SEED_ATTEMPTS.load(Ordering::Relaxed);
+    let predictor_seed_used = PREDICTOR_SEED_USED.load(Ordering::Relaxed);
+    let predictor_seed_fallback_nonfinite =
+        PREDICTOR_SEED_FALLBACK_NONFINITE.load(Ordering::Relaxed);
+    let predictor_seed_fallback_unavailable =
+        PREDICTOR_SEED_FALLBACK_UNAVAILABLE.load(Ordering::Relaxed);
     TelemetrySnapshot {
         schema_version: TELEMETRY_SNAPSHOT_SCHEMA.to_string(),
         by_order,
@@ -313,6 +371,14 @@ pub fn snapshot() -> TelemetrySnapshot {
         mean_conditional_mode_iterations: ratio(conditional_mode_iterations, subject_evaluations),
         total_segment_solves,
         total_bdf_steps,
+        predictor_seed_attempts,
+        predictor_seed_used,
+        predictor_seed_fallback_nonfinite,
+        predictor_seed_fallback_unavailable,
+        predictor_seed_fallback_rate: ratio(
+            predictor_seed_fallback_nonfinite + predictor_seed_fallback_unavailable,
+            predictor_seed_attempts,
+        ),
     }
 }
 
