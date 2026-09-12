@@ -2,11 +2,14 @@
 """Generate reproducible multi-tier PK models and datasets for population optimizer scaling benchmarks (Issue #75).
 
 Features:
-- 4 parameter dimension tiers isolating fixed, random, and residual effect scaling:
+- 5 parameter dimension tiers isolating fixed, random, and residual effect scaling:
     * Tier 1: 1-compartment additive (p=3, q=1, dim(Omega)=1, r=1, total D=5)
     * Tier 2: 1-compartment combined (p=3, q=2, dim(Omega)=3, r=2, total D=8)
     * Tier 3: 1-compartment full IIV (p=3, q=3, dim(Omega)=6, r=2, total D=11)
     * Tier 4: 2-compartment mammillary (p=5, q=3, dim(Omega)=6, r=2, total D=13)
+    * Tier 5: 3-compartment mammillary (p=7, q=4, dim(Omega)=10, r=2, total D=19) — added for
+      issue #89 round 2's unconfounded higher-dimension read; not consumed by
+      optimizer_scaling_benchmark.rs (issue #75) unless a future round adds it there too.
 - 16 subjects with repeated extravascular doses (t=0, 24 h) and rich multi-phase PK sampling
   (absorption, distribution alpha, disposition beta, terminal elimination gamma).
 - Uses MANTRA's native deterministic simulation engine (`mantra simulate --seed ... --with-variability`)
@@ -94,6 +97,23 @@ TIERS = {
         "likelihood": {"kind": "combined_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"},
         "kind": "mammillary_linear",
         "peripherals": [{"clearance": "Q1_i", "volume": "V2_i"}],
+    },
+    5: {
+        "name": "tier5_3cmt_mammillary",
+        "description": "3-compartment mammillary (p=7 fixed, q=4 random, r=2 residual -> D=19)",
+        "fixed_truth": {"CL": 1.8, "V": 16.0, "Q1": 2.4, "V2": 24.0, "Q2": 1.2, "V3": 40.0, "Ka": 1.0},
+        "fixed_init":  {"CL": 2.1, "V": 14.0, "Q1": 2.8, "V2": 20.0, "Q2": 1.5, "V3": 34.0, "Ka": 0.85},
+        "omega_diag_truth": [0.09, 0.04, 0.03, 0.04],
+        "omega_diag_init":  [0.11, 0.05, 0.04, 0.05],
+        "effects": ["ETA_CL", "ETA_V", "ETA_Q1", "ETA_KA"],
+        "sigma_truth": {"SIGMA_ADD": 0.04, "SIGMA_PROP": 0.08},
+        "sigma_init":  {"SIGMA_ADD": 0.05, "SIGMA_PROP": 0.10},
+        "likelihood": {"kind": "combined_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"},
+        "kind": "mammillary_linear",
+        "peripherals": [
+            {"clearance": "Q1_i", "volume": "V2_i"},
+            {"clearance": "Q2_i", "volume": "V3_i"},
+        ],
     },
 }
 
@@ -263,8 +283,10 @@ def main():
 
         with open(truth_path, "w") as f:
             json.dump(truth_pkg, f, indent=2)
+            f.write("\n")
         with open(init_path, "w") as f:
             json.dump(init_pkg, f, indent=2)
+            f.write("\n")
         with open(template_events_path, "w") as f:
             json.dump(template_events, f, indent=2)
 

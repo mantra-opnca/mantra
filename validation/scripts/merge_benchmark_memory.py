@@ -76,10 +76,43 @@ def merge_optimizer_scaling(root):
     memory_path.unlink()
 
 
+def merge_adjoint_gradient_backend_round2(root):
+    timing_path = (
+        root / "validation/adjoint_laplace/reports/gradient_backend_optimizer_scaling_round2.json"
+    )
+    memory_path = (
+        root
+        / "validation/adjoint_laplace/reports/gradient_backend_optimizer_scaling_round2_memory.json"
+    )
+    if not timing_path.exists() or not memory_path.exists():
+        return
+    timing = load(timing_path)
+    memory = load(memory_path)
+    timing["memory_measurement"] = memory["memory_measurement"]
+    memory_tiers = {tier["tier"]: tier for tier in memory["tiers"]}
+    for tier in timing["tiers"]:
+        memory_tier = memory_tiers.get(tier["tier"])
+        if memory_tier is None:
+            # Not every tier is necessarily memory-instrumented (issue #89 round 2 skips its
+            # D=19 tier for memory — see the round-2 example's module docs for why).
+            continue
+        measured = {
+            (entry["optimizer"], entry.get("backend")): entry
+            for entry in memory_tier["optimizers"]
+        }
+        for entry in tier["optimizers"]:
+            match = measured.get((entry["optimizer"], entry.get("backend")))
+            if match is not None and "memory" in match:
+                entry["memory"] = match["memory"]
+    write(timing_path, timing)
+    memory_path.unlink()
+
+
 def main():
     root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     merge_large_scale(root)
     merge_optimizer_scaling(root)
+    merge_adjoint_gradient_backend_round2(root)
     print("Merged peak Rust-heap measurements into benchmark reports.")
 
 

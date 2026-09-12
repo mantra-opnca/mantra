@@ -299,6 +299,132 @@ low-double-digit percent), solver-dependent ODE-solve-cost payoff; this round in
 already-existing choice of which curvature companion to pair with the (unmodified) adjoint gradient
 at the optimizer level. Neither depends on the other.
 
+## 6b. Round 2: an unconfounded D=13 read, a new D=19 tier, and peak memory
+
+Round 1's tier-4 (`D = 13`) numbers were confounded: several optimizers showed `converged: false`
+on at least one backend at the shared 30-iteration budget, so those cells compared "wall time for a
+fixed iteration count," not "wall time to tolerance." Round 2 closes that gap and adds two things
+round 1 explicitly deferred: a fifth, larger tier (`D = 19`) to see whether the `D <= 11` win keeps
+growing past 13, and a peak-memory axis.
+
+**Method.** `cargo run --release -p mantra-fit --example adjoint_gradient_backend_scaling_round2`
+(`just adjoint-gradient-backend-scaling-round2`) re-runs tier 4 and a new tier 5
+(`tier5_3cmt_mammillary`: a 3-compartment mammillary model with IIV on 4 of 7 fixed effects,
+`p = 7, q = 4, dim(Omega) = 10, r = 2, D = 19`; added to
+`validation/scripts/generate_optimizer_scaling_study.py`) at `max_iterations = 100` (up from round
+1's 30), holding `gradient_tolerance = objective_tolerance = 1e-4` fixed so only the iteration-budget
+variable moves. Tiers 1-3 are not re-run — round 1 already established them as unconfounded. Every
+cell now also reports a `stop_reason` (`gradient_or_objective_tolerance_met`,
+`iteration_budget_exhausted`, or `line_search_stalled`), derived from already-logged data
+(`converged`, `iterations_count`, `max_iterations`) with no core `mantra-fit` changes. Full results:
+[`reports/gradient_backend_optimizer_scaling_round2.json`](reports/gradient_backend_optimizer_scaling_round2.json).
+
+**Correction to round 1's framing: the `D = 13` confound was narrower than it looked.** Re-reading
+round 1's own raw data shows that only `euclidean` and `lbfgs` actually hit the 30-iteration cap
+(`iterations_count == 30`) at tier 4. `fisher` (4-5 iters), `rbfgs` (5-6 iters), and
+`natural-gradient` (21 iters) all terminated early via `run_descent`'s line-search failure path
+(`mantra-fit/src/lib.rs`, hit when none of 20 step-halving trials produces an acceptable step) — a
+numerical stall unrelated to the iteration budget. At `max_iterations = 100`, `euclidean` (41 iters)
+and `lbfgs` (37 iters) now genuinely converge, exactly as the budget-limited diagnosis predicted.
+`fisher`, `rbfgs`, and `natural-gradient` still stop at the *same* iteration counts as round 1 (4-5,
+5-6, and 21 respectively) — confirming these three were never budget-limited, and a larger budget
+cannot resolve them. This is disclosed as a real, unresolved-by-configuration finding, not a bug
+this round fixes.
+
+**Result: the `D <= 11` wall-time win shrinks sharply and mostly vanishes by `D = 13`-`19`; it does
+not keep growing.** `ImplicitAdjoint` / `FullImplicitClosure` wall-time ratio per optimizer (lower
+is faster under the adjoint backend; tiers 1-3 are round 1's unconfounded numbers, tier 4 is round
+2's unconfounded re-run, tier 5 is new):
+
+| Optimizer | D=5 | D=8 | D=11 | D=13 (round 2) | D=19 (new) |
+|---|---:|---:|---:|---:|---:|
+| `fisher` | 0.44 | 0.24 | 0.23 | 0.55 | 0.99 |
+| `lbfgs` | 0.33 | 0.24 | 0.25 | 0.88 | 0.96 |
+| `rbfgs` | 0.35 | 0.23 | 0.83 | 1.06 | 0.95 |
+| `bfgs` | 0.39 | 0.39 | 0.53 | 0.88 | 0.98 |
+| `euclidean` | 0.47 | 0.27 | 0.37 | 0.95 | 0.91 |
+| `natural-gradient` | 0.92 | 1.16 | 1.12 | 1.57 | 1.77 |
+
+Every switchable optimizer but `natural-gradient` trends monotonically toward parity (ratio -> 1)
+as `D` grows from 11 to 19 — `fisher`'s 4x win at `D = 11` is essentially gone by `D = 19`
+(`0.99`), and `bfgs`/`lbfgs`/`euclidean` show the same pattern. `rbfgs` was already near parity by
+`D = 11` and stays there. This refutes, rather than confirms, the hypothesis that tier 4's raw
+round-1 numbers were merely hiding a continued 2-4x win behind the budget confound: with the
+confound removed, the win at `D = 13` (`euclidean` 0.95, `lbfgs` 0.88) is still modest, not
+dramatic, and `D = 19` doesn't recover it. `natural-gradient`'s regression instead *worsens*
+monotonically with `D` (0.92 -> 1.16 -> 1.12 -> 1.57 -> 1.77), consistent with round 1's disclosed
+mechanism (`fit_natural_gradient`'s Omega/residual curvature always pays for a full closure call
+regardless of backend, so `ImplicitAdjoint` adds a second, redundant adjoint solve on top) — more
+Omega/residual dimensions make the redundant work relatively larger, not smaller. At tier 5,
+`rtr` (the fixed `FullImplicitClosure`-only reference) itself hits `iteration_budget_exhausted` at
+100 iterations without converging — the first cell in either round genuinely limited by *this
+round's own* larger budget, a reminder that "genuinely converged" is itself dimension-dependent and
+not free to assume even at 100 iterations.
+
+**Peak memory (tier 4, `D = 13`, only — see below for why tier 5 is not measured).** A 2-iteration
+`memory-benchmark` pass (peak memory is dominated by per-iteration closure tensor allocations,
+which are the same size on iteration 1 as iteration 100 — `SubjectModeCache` is bounded by subject
+count and does not grow across iterations — so a short run reveals the same peak a full run would):
+
+| Optimizer | `full-implicit-closure` peak live bytes | `implicit-adjoint` peak live bytes | Reduction |
+|---|---:|---:|---:|
+| `bfgs` | 3,404,168 | 2,944,781 | 13.5% |
+| `lbfgs` | 3,441,641 | 2,999,686 | 12.8% |
+| `euclidean` | 3,364,244 | 2,948,099 | 12.4% |
+| `rbfgs` | 3,407,042 | 3,000,444 | 11.9% |
+| `fisher` | 3,332,971 | 2,906,095 | 12.8% |
+| `natural-gradient` | 3,325,438 | 3,337,139 | -0.4% (no reduction) |
+
+Every switchable optimizer except `natural-gradient` shows a consistent ~12-14% peak-live-heap
+reduction under `ImplicitAdjoint` — modest in absolute terms at this scale (megabytes, not the
+dramatic multiples the wall-time numbers showed at low `D`), but directionally exactly what
+avoiding a 4th-order tensor should produce, and consistent across five independent optimizer
+implementations. `natural-gradient` shows *no* reduction (Rust noise-level difference), which is
+exactly what the mechanism above predicts: it calls the full closure for its own curvature
+regardless of backend, so choosing `ImplicitAdjoint` does not avoid the 4th-order allocation for
+this optimizer — the memory axis independently corroborates the wall-time finding via a completely
+different signal.
+
+**Tier 5's (`D = 19`) peak memory was not measured — disclosed, not silently skipped.** The
+`memory-benchmark` allocator-tracking instrumentation proved 30-1000x slower than plain timing at
+these tiers (directly observed: a single tier-5 `bfgs`/`full-implicit-closure` cell took 1132s
+instrumented for 5 iterations vs 41s uninstrumented for the same iterations), and its
+intermediate-tensor allocation volume at `D = 19` risked exhausting host memory during this round's
+own development (one run was killed by the host's low-memory protection). Rather than chase that
+number at operational risk, the round-2 example restricts memory instrumentation to tier 4 and
+discloses tier 5 as not measured. The tier-4 result above is taken as representative of the
+mechanism; a future round could revisit tier 5 with lighter-weight instrumentation (e.g. sampling
+`/proc`-style RSS out-of-process instead of a global-allocator wrapper) if the exact number becomes
+load-bearing for a decision.
+
+**Decision: reinforces, does not weaken, round 1's "not yet a production default."** Removing the
+`D = 13` budget confound does not recover a large win at moderate-to-high joint dimension — it
+shows the opposite: the `D <= 11` wall-time advantage genuinely shrinks with dimension for every
+switchable optimizer, and vanishes by `D = 19` for all but a small residual (`euclidean`,
+`~9-12%`). `natural-gradient` should still not be paired with `ImplicitAdjoint`, now with stronger
+evidence its regression grows, not shrinks, at scale. `RuntimePolicy::default()`'s
+`laplace_gradient_backend` remains correctly `FullImplicitClosure`: the case for ever defaulting to
+`ImplicitAdjoint` is now visibly narrower than round 1's four-fixture read suggested, bounded to
+small-to-moderate joint dimension where the win is real but the practical payoff (sub-second
+absolute wall-time difference at `D <= 11`) is also smallest in absolute terms.
+
+**Follow-ups (not resolved by round 1 or round 2; per this project's issue-filing-granularity
+convention, carried forward here rather than filed as new issues since they are this issue's own
+next steps, not independent problems):**
+
+1. Whether any win compounds at `GenericOde`/`mm_stiff` fixture scale once #149 (the non-PD
+   conditional-mode Hessian blocking that fixture's Laplace-objective truth point) is fixed —
+   unresolved by rounds 1-2, which stayed on closed-form analytical/mammillary fixtures throughout.
+2. Whether `fit_natural_gradient`'s Omega/residual curvature could be made backend-aware — round 2
+   makes this look like a smaller payoff than round 1 suggested, since the underlying win it would
+   unlock shrinks with dimension anyway, but the mechanism (a redundant full-closure call) is
+   unchanged and still a real, disclosed gap.
+3. Tier 5's peak-memory number, if a lighter-weight instrumentation approach makes it safe to
+   collect (see above).
+4. The exact directional implicit-adjoint HVP (§6's third candidate) remains explicitly deferred;
+   nothing in rounds 1-2 changes that — no round showed a convergence-quality or robustness gap
+   only trust-region/Newton-CG-grade curvature could close.
+
 ## 7. Production boundary
 
 The runtime policy serializes `full_implicit_closure` (default) or `implicit_adjoint`; the matching

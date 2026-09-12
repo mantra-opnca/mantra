@@ -174,6 +174,16 @@ logdet-chart-seeded-solve-benchmark:
 adjoint-gradient-backend-benchmark:
     cargo run --release -p mantra-fit --example adjoint_gradient_backend_benchmark
 
+# Issue #89 round 2: an unconfounded wall-time-to-convergence read at D=13 (round 1's shared
+# 30-iteration budget confounded several optimizers there), a new D=19 tier, and a peak-memory
+# axis. Exploratory comparative research, not a correctness/scientific-invariant gate —
+# deliberately not part of `just validation`. See validation/adjoint_laplace/README.md §6b.
+adjoint-gradient-backend-scaling-round2:
+    python3 validation/scripts/generate_optimizer_scaling_study.py .
+    cargo run --release -p mantra-fit --example adjoint_gradient_backend_scaling_round2
+    cargo run --release -p mantra-fit --features memory-benchmark --example adjoint_gradient_backend_scaling_round2
+    python3 validation/scripts/merge_benchmark_memory.py .
+
 optimizer-scaling:
     python3 validation/scripts/generate_optimizer_scaling_study.py .
     cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark
