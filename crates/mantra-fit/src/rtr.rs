@@ -127,27 +127,53 @@ fn full_gradient_and_hessian(
 /// G/H_euc disagreement.
 const CURVATURE_DISAGREEMENT_CEILING: f64 = 1e6;
 
+/// A linear action $v \mapsto H_{\text{euc}} v$ on the Euclidean population Hessian, abstracting
+/// over whether $H_{\text{euc}}$ is held as a dense matrix or evaluated matrix-free per requested
+/// direction (issue #129 research question 3). `steihaug_toint_tcg`, `curvature_disagreement_ratio`,
+/// and `fit_rtr`'s own predicted-reduction matvec all go through this trait so the same tCG
+/// machinery serves both backends without duplicating it.
+trait HessianAction {
+    fn apply(&self, v: &[f64]) -> Result<Vec<f64>>;
+}
+
+/// The historical dense action: $H_{\text{euc}} v$ via ordinary matrix-vector multiplication, in
+/// the exact loop order every prior release used — `DenseHessianAction` is the only action
+/// `fit_rtr` itself constructs, so wrapping `h_euc` in it changes nothing about `fit_rtr`'s
+/// behavior; it only lets `steihaug_toint_tcg`/`curvature_disagreement_ratio` stay agnostic to
+/// where a Hessian action comes from.
+struct DenseHessianAction<'a> {
+    h_euc: &'a [Vec<f64>],
+}
+
+impl HessianAction for DenseHessianAction<'_> {
+    fn apply(&self, v: &[f64]) -> Result<Vec<f64>> {
+        let d = v.len();
+        let mut out = vec![0.0; d];
+        for i in 0..d {
+            let mut sum = 0.0;
+            for j in 0..d {
+                sum += self.h_euc[i][j] * v[j];
+            }
+            out[i] = sum;
+        }
+        Ok(out)
+    }
+}
+
 /// Rayleigh quotient of the self-adjoint (w.r.t. $G$) operator $G^{-1}H_{\text{euc}}$ along the
 /// Riemannian steepest-descent direction:
 /// $$\chi = \frac{\langle \text{grad\_riemann}, H_{\text{euc}} \, \text{grad\_riemann} \rangle}{\|\text{grad\_riemann}\|_G^2}$$
 /// Reuses the same $\kappa = \langle p, p \rangle_G$ identity already documented at
 /// `steihaug_toint_tcg`'s first iteration curvature check — no eigendecomposition, one extra
-/// $O(d^2)$ matvec.
+/// $O(d^2)$-or-cheaper matvec via `hessian_action`.
 fn curvature_disagreement_ratio(
     grad_riemann: &[f64],
     grad_norm_sq: f64,
-    h_euc: &[Vec<f64>],
-) -> f64 {
-    let d = grad_riemann.len();
-    let mut kappa_grad = 0.0;
-    for i in 0..d {
-        let mut h_grad_i = 0.0;
-        for j in 0..d {
-            h_grad_i += h_euc[i][j] * grad_riemann[j];
-        }
-        kappa_grad += grad_riemann[i] * h_grad_i;
-    }
-    kappa_grad / grad_norm_sq.max(1e-300)
+    hessian_action: &dyn HessianAction,
+) -> Result<f64> {
+    let h_grad = hessian_action.apply(grad_riemann)?;
+    let kappa_grad: f64 = grad_riemann.iter().zip(&h_grad).map(|(g, hg)| g * hg).sum();
+    Ok(kappa_grad / grad_norm_sq.max(1e-300))
 }
 
 /// Exact minimizer of the same bilinear model `pred_reduction` uses, restricted to the ray
@@ -207,7 +233,7 @@ fn steihaug_toint_tcg(
     g_metric: &[Vec<f64>],
     lower: &[Vec<f64>],
     g_euc: &[f64],
-    h_euc: &[Vec<f64>],
+    hessian_action: &dyn HessianAction,
     delta: f64,
     cg_tolerance: f64,
 ) -> Result<(Vec<f64>, bool)> {
@@ -225,14 +251,7 @@ fn steihaug_toint_tcg(
 
     for _ in 0..d {
         // Compute H_euc * p
-        let mut hp = vec![0.0; d];
-        for i in 0..d {
-            let mut sum = 0.0;
-            for j in 0..d {
-                sum += h_euc[i][j] * p[j];
-            }
-            hp[i] = sum;
-        }
+        let hp = hessian_action.apply(&p)?;
 
         // Curvature kappa = p^T H_euc p = <p, G^{-1} H_euc p>_G
         let kappa: f64 = (0..d).map(|i| p[i] * hp[i]).sum();
@@ -472,8 +491,11 @@ pub fn fit_rtr(
 
         // Curvature-disagreement check (issue #144): decide whether G^{-1} H_euc can be trusted
         // as this iteration's Newton model before solving the tCG subproblem.
+        let hessian_action = DenseHessianAction {
+            h_euc: &hess_coords,
+        };
         let grad_norm_sq = grad_norm * grad_norm;
-        let chi = curvature_disagreement_ratio(&grad_riemann, grad_norm_sq, &hess_coords);
+        let chi = curvature_disagreement_ratio(&grad_riemann, grad_norm_sq, &hessian_action)?;
         let used_curvature_fallback = chi >= CURVATURE_DISAGREEMENT_CEILING;
 
         let (eta, hit_boundary) = if used_curvature_fallback {
@@ -482,18 +504,13 @@ pub fn fit_rtr(
             let kappa_grad = chi * grad_norm_sq;
             cauchy_point_fallback(&grad_riemann, grad_norm_sq, kappa_grad, delta)
         } else {
-            steihaug_toint_tcg(&g_k, &lower_k, &grad_coords, &hess_coords, delta, cg_tol)?
+            steihaug_toint_tcg(&g_k, &lower_k, &grad_coords, &hessian_action, delta, cg_tol)?
         };
 
         let step_norm = riemannian_inner_product(&g_k, &eta, &eta).abs().sqrt();
 
         // Predicted reduction: m(0) - m(eta) = -g_euc^T eta - 1/2 eta^T H_euc eta
-        let mut h_eta = vec![0.0; d];
-        for i in 0..d {
-            for j in 0..d {
-                h_eta[i] += hess_coords[i][j] * eta[j];
-            }
-        }
+        let h_eta = hessian_action.apply(&eta)?;
         let g_dot_eta: f64 = (0..d).map(|i| grad_coords[i] * eta[i]).sum();
         let eta_h_eta: f64 = (0..d).map(|i| eta[i] * h_eta[i]).sum();
         let pred_reduction = -g_dot_eta - 0.5 * eta_h_eta;
@@ -703,8 +720,9 @@ mod tests {
         delta: f64,
     ) {
         let lower = cholesky(g_metric).expect("g_metric must be SPD");
+        let hessian_action = DenseHessianAction { h_euc };
         let (production_eta, production_hit) =
-            steihaug_toint_tcg(g_metric, &lower, g_euc, h_euc, delta, 1e-12)
+            steihaug_toint_tcg(g_metric, &lower, g_euc, &hessian_action, delta, 1e-12)
                 .expect("cholesky solves must succeed for a well-conditioned metric");
         let (reference_eta, reference_hit, _iters) =
             reference_steihaug_toint_tcg(h_euc, g_euc, g_metric, delta, 1e-12);
@@ -902,7 +920,9 @@ mod tests {
         let grad_riemann = vec![1.0, 0.0];
         let grad_norm_sq = 1.0;
         let h_euc = vec![vec![1.0, 0.0], vec![0.0, 1.0]];
-        let chi = curvature_disagreement_ratio(&grad_riemann, grad_norm_sq, &h_euc);
+        let hessian_action = DenseHessianAction { h_euc: &h_euc };
+        let chi =
+            curvature_disagreement_ratio(&grad_riemann, grad_norm_sq, &hessian_action).unwrap();
         assert!(
             chi < CURVATURE_DISAGREEMENT_CEILING,
             "a well-conditioned, agreeing pair must not trip the ceiling: chi = {chi}"
@@ -929,12 +949,14 @@ mod tests {
 
         let grad_riemann = solve_cholesky(&lower, &g_euc).unwrap();
         let grad_norm_sq = riemannian_inner_product(&g_metric, &grad_riemann, &grad_riemann);
-        let kappa_grad =
-            curvature_disagreement_ratio(&grad_riemann, grad_norm_sq, &h_euc) * grad_norm_sq;
+        let hessian_action = DenseHessianAction { h_euc: &h_euc };
+        let kappa_grad = curvature_disagreement_ratio(&grad_riemann, grad_norm_sq, &hessian_action)
+            .unwrap()
+            * grad_norm_sq;
         assert!(kappa_grad < 0.0, "fixture must exercise negative curvature");
 
         let (eta_tcg, hit_tcg) =
-            steihaug_toint_tcg(&g_metric, &lower, &g_euc, &h_euc, delta, 1e-12).unwrap();
+            steihaug_toint_tcg(&g_metric, &lower, &g_euc, &hessian_action, delta, 1e-12).unwrap();
         let (eta_cauchy, hit_cauchy) =
             cauchy_point_fallback(&grad_riemann, grad_norm_sq, kappa_grad, delta);
 
@@ -998,14 +1020,16 @@ mod tests {
 
         let grad_riemann = solve_cholesky(&lower, &g_euc).unwrap();
         let grad_norm_sq = riemannian_inner_product(&g_metric, &grad_riemann, &grad_riemann);
-        let chi = curvature_disagreement_ratio(&grad_riemann, grad_norm_sq, &h_euc);
+        let hessian_action = DenseHessianAction { h_euc: &h_euc };
+        let chi =
+            curvature_disagreement_ratio(&grad_riemann, grad_norm_sq, &hessian_action).unwrap();
         assert!(
             chi >= CURVATURE_DISAGREEMENT_CEILING,
             "this scenario must trip the disagreement ceiling: chi = {chi}"
         );
 
         let (eta_tcg, _) =
-            steihaug_toint_tcg(&g_metric, &lower, &g_euc, &h_euc, delta, 1e-10).unwrap();
+            steihaug_toint_tcg(&g_metric, &lower, &g_euc, &hessian_action, delta, 1e-10).unwrap();
         let kappa_grad = chi * grad_norm_sq;
         let (eta_cauchy, _) = cauchy_point_fallback(&grad_riemann, grad_norm_sq, kappa_grad, delta);
 

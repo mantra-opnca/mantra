@@ -170,4 +170,7 @@ production integration is a follow-up):
   iteration) actually needs it.
 - Research questions 3 (population-objective Hessian-vector products, `mantra-fit`'s
   `steihaug_toint_tcg`), 4 (log-determinant directional trace), and 5 (uncertainty boundary
-  documentation) — untouched by this round.
+  documentation) — untouched by this round. Research question 3 has since landed a fixed-effect-
+  block prototype building directly on this round's `(q+1)`-wide seeding pattern, generalized to a
+  fourth-order jet across every structural kernel — see
+  `validation/laplace_hessian_vector_spike/README.md`.

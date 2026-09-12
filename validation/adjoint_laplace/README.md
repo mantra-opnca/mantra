@@ -190,7 +190,7 @@ distinctions:
 |---|---|---|---|
 | Declared expected/observed information operator | Riemannian metric or preconditioner used to raise the gradient covector | the realized-data observed Hessian unless explicitly requested as that operator | existing capability; round-1-benchmarked pairing with `ImplicitAdjoint`, see §6a |
 | BFGS, L-BFGS, or Riemannian BFGS | Secant approximation accumulated from exact gradients | an information operator or exact curvature report | existing capability; round-1-benchmarked pairing with `ImplicitAdjoint`, see §6a |
-| Directional implicit-adjoint HVP | Potential exact action $v\mapsto \nabla^2\ell^{\mathrm{Lap}}v$ without a dense matrix | implemented or validated today | scoped research in [issue #89](https://github.com/jprybylski/mantra/issues/89); deferred by round 1, see §6a |
+| Directional implicit-adjoint HVP | Potential exact action $v\mapsto \nabla^2\ell^{\mathrm{Lap}}v$ without a dense matrix | fixed-effect-block prototype landed | scoped research in [issue #89](https://github.com/jprybylski/mantra/issues/89) and continued as issue #129 research question 3; see [`validation/laplace_hessian_vector_spike/README.md`](../laplace_hessian_vector_spike/README.md) — exact for the fixed-effect block, but does **not** achieve O(1)-in-p cost, and residual/Omega blocks/full RTR wiring remain deferred |
 
 Using an information operator as a metric can yield a Hessian-like *step direction*, but the report
 must retain that operator's expectation, chart, random-effect treatment, approximation, rank, and
@@ -287,12 +287,15 @@ is correct across the broader model space `mantra-fit` supports.
 4. Whether `fit_natural_gradient`'s Omega/residual curvature could be made backend-aware (e.g. an
    expected-information alternative to the observed diagonal it uses today) so it, too, benefits
    from `ImplicitAdjoint` — a genuine follow-up capability, not scoped into round 1.
-5. The exact directional implicit-adjoint HVP (§6's third candidate) remains explicitly deferred,
-   contingent on a future round showing a convergence-quality or robustness gap that only
-   trust-region/Newton-CG-grade curvature could close — not scoped merely because candidates 1-2
-   are now benchmarked. `matrix_free.rs`'s existing `directional_laplace_hessian_vector_product` is
-   a different, already-validated capability (a central-finite-difference HVP through the *full*
-   closure), not this candidate.
+5. The exact directional implicit-adjoint HVP (§6's third candidate) is no longer purely deferred:
+   issue #129 research question 3 (`validation/laplace_hessian_vector_spike/README.md`) landed an
+   exact, validated fixed-effect-block prototype, generalizing #128's directional-jet seeding to a
+   `HessianVector`-graded fourth-order jet across every structural kernel. It is not yet a
+   drop-in replacement for RTR's full-joint tCG (residual/Omega blocks and a full
+   `RtrHessianAction` wiring remain open), and it does not achieve O(1)-in-p cost — see that
+   spike's own "cost analysis" section. `matrix_free.rs`'s existing
+   `directional_laplace_hessian_vector_product` remains a different, already-validated capability
+   (a central-finite-difference HVP through the *full* closure), not this candidate.
 
 This is complementary to, not overlapping with, issue #146's chart-informed diagonal reparametrization
 (`validation/logdet_chart_curvature_spike/README.md`): #146 shrinks the same 3rd-order tensor
@@ -425,9 +428,9 @@ next steps, not independent problems):**
    unchanged and still a real, disclosed gap.
 3. Tier 5's peak-memory number, if a lighter-weight instrumentation approach makes it safe to
    collect (see above).
-4. The exact directional implicit-adjoint HVP (§6's third candidate) remains explicitly deferred;
-   nothing in rounds 1-2 changes that — no round showed a convergence-quality or robustness gap
-   only trust-region/Newton-CG-grade curvature could close.
+4. The exact directional implicit-adjoint HVP (§6's third candidate): see the update above — issue
+   #129 research question 3 has since landed a validated fixed-effect-block prototype
+   (`validation/laplace_hessian_vector_spike/README.md`), not a full-joint RTR-ready operator.
 
 ## 7. Production boundary
 

@@ -1390,7 +1390,7 @@ pub struct PredictionJointHigherOrderSensitivity {
 /// `conditional_nll_joint_higher_order_derivatives`'s Laplace log-determinant `theta`-sensitivity.
 ///
 /// `policy` (issue #119, theta-graded jets) is honored by the `GenericOde`/`MatrixExponential`
-/// arms, which seed via `ode::seed_joint_higher_order_through` at this coordinate's own
+/// arms, which seed via `ode::seed_joint_higher_order_through_directed` at this coordinate's own
 /// `theta_count = p`; every other component kind still seeds dense regardless of `policy` (a
 /// scoped fast-follow, not yet graded) — callers must not assume `policy` took effect and should
 /// derive any downstream grading from the returned duals' own `.d3.grading()`/`.d4.grading()`
@@ -1440,9 +1440,46 @@ fn simulate_subject_with_joint_derivatives_through_order(
     policy: GradingPolicy,
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
+    simulate_subject_with_joint_derivatives_through_order_directed(
+        model,
+        subject,
+        eta,
+        max_order,
+        policy,
+        None,
+        generic_ode_solver,
+    )
+}
+
+/// Same as [`simulate_subject_with_joint_derivatives_through_order`], but when
+/// `fixed_direction` is `Some`, seeds one trailing eta-typed direction column carrying that
+/// fixed-effect tangent through every kernel's own jet — the exact Laplace Hessian-vector-product
+/// primitive (issue #129 research question 3). With `fixed_direction: None` this is bit-identical
+/// to the undirected sibling.
+#[allow(clippy::too_many_arguments)]
+fn simulate_subject_with_joint_derivatives_through_order_directed(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    max_order: u8,
+    policy: GradingPolicy,
+    fixed_direction: Option<&[f64]>,
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
+    // `max_order` must match what the analytical/mammillary/MM/zero-order/transit seeders
+    // actually build (issue #129 round 3 fix): `GradingPolicy::Gradient`'s own contract requires
+    // `max_order <= 3` (its `d4` grading is unconditionally dense, valid only when `d4` is never
+    // actually built) — passing the historical implicit `4` here regardless of the caller's real
+    // `max_order` silently mixed a dense `d4` with a degree-capped `d3` and panicked the first
+    // time a non-`GenericOde`/`MatrixExponential` kernel was exercised under `Gradient` grading.
+    let seeding = mantra_model::JointJetSeeding {
+        policy,
+        fixed_direction,
+        max_order,
+    };
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
-            let individual = model.joint_higher_order_individual_values(eta)?;
+            let individual = model.joint_higher_order_individual_values_seeded(eta, &seeding)?;
             Ok(simulate_subject_forward(
                 model,
                 subject,
@@ -1469,8 +1506,13 @@ fn simulate_subject_with_joint_derivatives_through_order(
             .collect())
         }
         CompiledComponent::GenericOde(_) => {
-            let (fixed, random) =
-                ode::seed_joint_higher_order_through(model, eta, max_order, policy);
+            let (fixed, random) = ode::seed_joint_higher_order_through_directed(
+                model,
+                eta,
+                max_order,
+                policy,
+                fixed_direction,
+            );
             Ok(ode::simulate_subject_ode_forward_higher_order(
                 model,
                 subject,
@@ -1483,7 +1525,7 @@ fn simulate_subject_with_joint_derivatives_through_order(
             .collect())
         }
         CompiledComponent::MammillaryLinear(kernel) => {
-            let values = model.joint_higher_order_mammillary_values(eta)?;
+            let values = model.joint_higher_order_mammillary_values_seeded(eta, &seeding)?;
             let (central_cl, central_v, peripherals, depots, absorption_values) =
                 mammillary::unpack(values, kernel);
             Ok(mammillary::simulate_subject_forward(
@@ -1507,7 +1549,7 @@ fn simulate_subject_with_joint_derivatives_through_order(
             .collect())
         }
         CompiledComponent::OneCompartmentMichaelisMenten(_) => {
-            let values = model.joint_higher_order_michaelis_menten_values(eta)?;
+            let values = model.joint_higher_order_michaelis_menten_values_seeded(eta, &seeding)?;
             let (vmax, km, volume) = michaelis_menten::unpack(values);
             Ok(
                 michaelis_menten::simulate_subject_forward(model, subject, vmax, km, volume)?
@@ -1524,7 +1566,8 @@ fn simulate_subject_with_joint_derivatives_through_order(
             )
         }
         CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
-            let values = model.joint_higher_order_zero_order_elimination_values(eta)?;
+            let values =
+                model.joint_higher_order_zero_order_elimination_values_seeded(eta, &seeding)?;
             let (k0, volume) = zero_order_elimination::unpack(values);
             Ok(
                 zero_order_elimination::simulate_subject_forward(model, subject, k0, volume)?
@@ -1541,7 +1584,7 @@ fn simulate_subject_with_joint_derivatives_through_order(
             )
         }
         CompiledComponent::TransitAbsorptionLinear(_) => {
-            let values = model.higher_order_dual_transit_absorption_values(eta)?;
+            let values = model.higher_order_dual_transit_absorption_values_seeded(eta, &seeding)?;
             Ok(transit_absorption::simulate_subject_forward(
                 model,
                 subject,
@@ -1564,8 +1607,13 @@ fn simulate_subject_with_joint_derivatives_through_order(
             .collect())
         }
         CompiledComponent::MatrixExponential(_) => {
-            let (fixed, random) =
-                ode::seed_joint_higher_order_through(model, eta, max_order, policy);
+            let (fixed, random) = ode::seed_joint_higher_order_through_directed(
+                model,
+                eta,
+                max_order,
+                policy,
+                fixed_direction,
+            );
             Ok(
                 matrix_exponential::simulate_subject_forward(model, subject, &fixed, &random)?
                     .into_iter()
@@ -2415,15 +2463,51 @@ fn seed_residual_log_positive_through(
     d4_grading: Grading,
     scale: f64,
 ) -> HigherOrderDual {
+    seed_residual_log_positive_through_directed(
+        n, position, value, max_order, d3_grading, d4_grading, scale, None,
+    )
+}
+
+/// Same as [`seed_residual_log_positive_through`], but when `direction` (`(t_position, v)`) is
+/// `Some`, additionally seeds every mixed partial along a trailing direction column `t` — the
+/// residual parameter is then a function of the single scalar `theta_position + t * v`, so a slot
+/// with `a` copies of `position` and `b` copies of `t` is `v^b * scale^(a+b) * value` (the same
+/// single-scalar chain rule `mantra_model::HigherOrderDual::seeded_coordinate_through_order` uses
+/// for a fixed effect; issue #129 research question 3).
+#[allow(clippy::too_many_arguments)]
+fn seed_residual_log_positive_through_directed(
+    n: usize,
+    position: usize,
+    value: f64,
+    max_order: u8,
+    d3_grading: Grading,
+    d4_grading: Grading,
+    scale: f64,
+    direction: Option<(usize, f64)>,
+) -> HigherOrderDual {
     let mut d = HigherOrderDual::dimension_zeros_graded(n, max_order, d3_grading, d4_grading);
     d.value = value;
-    d.d1[position] = scale * value;
-    d.d2[position][position] = scale * scale * value;
-    if d.d3.retains([position, position, position]) {
-        d.d3[[position, position, position]] = scale * scale * scale * value;
+    let mut slots: Vec<(usize, f64)> = vec![(position, scale)];
+    if let Some((t, v)) = direction {
+        slots.push((t, scale * v));
     }
-    if max_order >= 4 && d.d4.retains([position, position, position, position]) {
-        d.d4[[position, position, position, position]] = scale * scale * scale * scale * value;
+    for &(i, si) in &slots {
+        d.d1[i] = si * value;
+        for &(j, sj) in &slots {
+            d.d2[i][j] = si * sj * value;
+            for &(k, sk) in &slots {
+                if d.d3.retains([i, j, k]) {
+                    d.d3[[i, j, k]] = si * sj * sk * value;
+                }
+                if max_order >= 4 {
+                    for &(l, sl) in &slots {
+                        if d.d4.retains([i, j, k, l]) {
+                            d.d4[[i, j, k, l]] = si * sj * sk * sl * value;
+                        }
+                    }
+                }
+            }
+        }
     }
     d
 }
@@ -2600,6 +2684,106 @@ fn conditional_nll_joint_derivatives_through_order(
         .collect();
     for sensitivity in &sensitivities {
         let pred = widen_structural(&sensitivity.dual, p, r, q);
+        let Some(local) = record_nll_dual(
+            &sensitivity.prediction,
+            &model.residual,
+            &pred,
+            &sigma_duals,
+        )?
+        else {
+            continue;
+        };
+        total = total.add_owned(&local);
+    }
+    Ok(total)
+}
+
+/// The exact matrix-free Laplace Hessian-vector-product jet (issue #129 research question 3):
+/// the joint `[fixed_log; residual_log; eta]` fourth-order `HigherOrderDual` of the per-subject
+/// `conditional_nll` data term, plus one trailing eta-typed direction column `t` carrying a
+/// caller-chosen `[fixed_log; residual_log]` direction `v` (length `p + r`) — dimension
+/// `p + r + q + 1`. Every mixed partial along `t` is the exact contraction of the ordinary
+/// `[fixed_log; residual_log; eta]` mixed partial against `v`
+/// (`mantra_model::HigherOrderDual::seeded_coordinate_through_order`'s doc comment proves the
+/// underlying single-scalar chain rule this relies on), retained under
+/// `GradingPolicy::HessianVector` (at most 1 theta-typed index at *both* order 3 and 4 — the
+/// slots `mantra_information::laplace_hessian_vector`'s operator actually reads, such as
+/// `d4[[eta,eta,theta_c,t]]`).
+///
+/// Like `conditional_nll_joint_higher_order_derivatives`, this returns only the **data term**: no
+/// eta-prior contribution (added by the caller from the closed-form `Omega^-1` quadratic, which
+/// has no dependence on `v` restricted to `[fixed_log; residual_log]` at all).
+pub fn conditional_nll_joint_hessian_vector_jet(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    fixed_residual_direction: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<HigherOrderDual> {
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
+    let q = eta.len();
+    if fixed_residual_direction.len() != p + r {
+        return Err(MantraError::Validation(format!(
+            "fixed/residual direction has length {} but the model has {p} fixed effects and {r} \
+             residual parameters (p + r = {})",
+            fixed_residual_direction.len(),
+            p + r
+        )));
+    }
+    let n = p + r + q + 1;
+    let t = n - 1;
+    let sigma: Vec<f64> = model
+        .residual_parameter_values()
+        .into_iter()
+        .map(|(_, value)| value)
+        .collect();
+    let sensitivities = simulate_subject_with_joint_derivatives_through_order_directed(
+        model,
+        subject,
+        eta,
+        4,
+        GradingPolicy::HessianVector,
+        Some(&fixed_residual_direction[..p]),
+        generic_ode_solver,
+    )?;
+    let mut total = match sensitivities.first() {
+        Some(first) => HigherOrderDual::dimension_zeros_graded(
+            n,
+            first.dual.max_order,
+            first.dual.d3.grading().with_theta_count(p + r),
+            first.dual.d4.grading().with_theta_count(p + r),
+        ),
+        None => HigherOrderDual::dimension_zeros_graded(
+            n,
+            4,
+            Grading::gradient(p + r),
+            Grading::gradient(p + r),
+        ),
+    };
+    let sigma_duals: Vec<HigherOrderDual> = sigma
+        .iter()
+        .enumerate()
+        .map(|(a, &value)| {
+            let scale = model.chart_scale.as_ref().map_or(1.0, |cs| cs[p + a]);
+            seed_residual_log_positive_through_directed(
+                n,
+                p + a,
+                value,
+                4,
+                total.d3.grading(),
+                total.d4.grading(),
+                scale,
+                Some((t, fixed_residual_direction[p + a])),
+            )
+        })
+        .collect();
+    for sensitivity in &sensitivities {
+        // The structural jet carries `q + 1` eta-typed columns (`eta` then the direction column
+        // `t`); `widen_structural(.., q + 1)` maps its trailing column to this carrier's own
+        // trailing position exactly as it maps every ordinary eta column, since `struct_index`
+        // treats every position `>= p` uniformly.
+        let pred = widen_structural(&sensitivity.dual, p, r, q + 1);
         let Some(local) = record_nll_dual(
             &sensitivity.prediction,
             &model.residual,
@@ -5857,6 +6041,108 @@ mod tests {
                 "d3[{i}][{j}][{k}]={}, fd={fd}",
                 higher.d3[[i, j, k]]
             );
+        }
+    }
+
+    #[test]
+    fn conditional_nll_joint_hessian_vector_jet_direction_column_matches_dense_jet_contraction() {
+        // Issue #129 research question 3: every mixed partial along the trailing direction
+        // column `t` must equal the contraction of the *same* mixed partial of the ordinary
+        // (undirected, `GradingPolicy::Dense`) joint jet against `fixed_residual_direction` — the
+        // single-scalar chain rule `conditional_nll_joint_hessian_vector_jet`'s own doc comment
+        // states. Checked against `conditional_nll_joint_higher_order_derivatives` directly
+        // (exact vs. exact), on the analytical `OneCompartmentLinear` kernel this fixture compiles
+        // to (`p = 2`, `r = 1`, `q = 1`).
+        let records = vec![
+            record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
+            record(1, 0.5, None, EventKind::Observation { value: 6.5 }),
+            record(2, 1.0, None, EventKind::CensoredObservation { lloq: 3.8 }),
+            record(3, 2.0, None, EventKind::Observation { value: 3.2 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let plan = model(AdministrationRoute::IvBolus);
+        let eta = [0.08, -0.05];
+        let p = plan.fixed_parameter_ids.len();
+        let r = plan.residual_parameter_ids().len();
+        let q = eta.len();
+        let n = p + r + q;
+        let direction: Vec<f64> = (0..(p + r)).map(|i| 0.4 - 0.35 * i as f64).collect();
+
+        let dense = conditional_nll_joint_higher_order_derivatives(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            GradingPolicy::Dense,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let hvp_jet = conditional_nll_joint_hessian_vector_jet(
+            &plan,
+            &population.subjects[0],
+            &eta,
+            &direction,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        assert_eq!(hvp_jet.dimension(), n + 1);
+        let t = n;
+
+        let d1_dt: f64 = (0..(p + r)).map(|j| direction[j] * dense.d1[j]).sum();
+        assert!(
+            (hvp_jet.d1[t] - d1_dt).abs() < 1e-9 * d1_dt.abs().max(1.0),
+            "d1[t]={} vs contraction {d1_dt}",
+            hvp_jet.d1[t]
+        );
+        for i in 0..n {
+            let d2_dt: f64 = (0..(p + r)).map(|j| direction[j] * dense.d2[i][j]).sum();
+            assert!(
+                (hvp_jet.d2[i][t] - d2_dt).abs() < 1e-9 * d2_dt.abs().max(1.0),
+                "d2[{i}][t]={} vs contraction {d2_dt}",
+                hvp_jet.d2[i][t]
+            );
+        }
+        // `d3[[i, j, t]]` is retained under `HessianVector` grading only when `(i, j)` itself has
+        // at most 1 theta-typed (fixed/residual) index — `t` is eta-typed and never raises the
+        // count. Restricted to the (eta, eta) and (theta, eta) slots this jet actually keeps.
+        for i in p + r..n {
+            for j in p + r..n {
+                let d3_dt: f64 = (0..(p + r))
+                    .map(|k| direction[k] * dense.d3[[i, j, k]])
+                    .sum();
+                assert!(
+                    (hvp_jet.d3[[i, j, t]] - d3_dt).abs() < 1e-9 * d3_dt.abs().max(1.0),
+                    "d3[{i}][{j}][t]={} vs contraction {d3_dt}",
+                    hvp_jet.d3[[i, j, t]]
+                );
+            }
+        }
+        for i in 0..(p + r) {
+            for j in p + r..n {
+                let d3_dt: f64 = (0..(p + r))
+                    .map(|k| direction[k] * dense.d3[[i, j, k]])
+                    .sum();
+                assert!(
+                    (hvp_jet.d3[[i, j, t]] - d3_dt).abs() < 1e-9 * d3_dt.abs().max(1.0),
+                    "d3[{i}][{j}][t]={} vs contraction {d3_dt}",
+                    hvp_jet.d3[[i, j, t]]
+                );
+            }
+        }
+        // `d4[[eta, eta, theta_c, t]]` — exactly the slot the HVP operator's log-determinant
+        // trace-derivative term reads.
+        for i in p + r..n {
+            for j in p + r..n {
+                for k in 0..(p + r) {
+                    let d4_dt: f64 = (0..(p + r))
+                        .map(|l| direction[l] * dense.d4[[i, j, k, l]])
+                        .sum();
+                    assert!(
+                        (hvp_jet.d4[[i, j, k, t]] - d4_dt).abs() < 1e-9 * d4_dt.abs().max(1.0),
+                        "d4[{i}][{j}][{k}][t]={} vs contraction {d4_dt}",
+                        hvp_jet.d4[[i, j, k, t]]
+                    );
+                }
+            }
         }
     }
 

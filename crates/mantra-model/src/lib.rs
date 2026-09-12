@@ -1089,6 +1089,41 @@ pub struct JointSecondOrderIndividualValues {
     pub absorption_rate: Option<JointSecondOrderIndividualValue>,
 }
 
+/// How a joint `[fixed_log; eta]` `HigherOrderDual` carrier is seeded.
+///
+/// `policy` picks which `d3`/`d4` slots are retained. `fixed_direction`, when present, has one
+/// entry per estimated fixed effect. It appends one trailing, eta-typed coordinate `t` (the
+/// carrier becomes `[fixed_log; eta; t]`), and fixed effect `j` is seeded as
+/// `x_j(theta_j + t * fixed_direction[j])`. Every derivative along `t` is therefore the contraction
+/// of the ordinary jet with the direction. This is the forward-mode direction column the exact
+/// Laplace Hessian-vector product needs (issue #129 research question 3). Eta coordinates never
+/// carry a `t` component.
+///
+/// `max_order` must match `policy`'s own contract: in particular `GradingPolicy::Gradient` is
+/// only ever valid at `max_order <= 3` (its own doc comment: "the gradient path never builds a
+/// `Tensor4` at all"), since its `d4` grading is unconditionally dense — building a *real*
+/// (non-zero-dimensional) `d4` under that policy would silently mix a dense `d4` with a
+/// degree-capped `d3`, breaking the down-set invariant `multiply_owned`/`compose_scalar_owned`
+/// rely on. Defaults to 4 (the historical implicit max order every `joint_higher_order_*`
+/// evaluator built at, truncated by the caller afterward when 3 was wanted) so existing callers
+/// using `JointJetSeeding::default()` are unaffected.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct JointJetSeeding<'a> {
+    pub policy: GradingPolicy,
+    pub fixed_direction: Option<&'a [f64]>,
+    pub max_order: u8,
+}
+
+impl Default for JointJetSeeding<'_> {
+    fn default() -> Self {
+        Self {
+            policy: GradingPolicy::Dense,
+            fixed_direction: None,
+            max_order: 4,
+        }
+    }
+}
+
 /// One compiled individual parameter's full `HigherOrderDual` (value plus gradient/Hessian/third-
 /// /fourth-order tensors) in the same joint `[fixed_log; eta]` coordinate as
 /// `JointSecondOrderIndividualValue` — the issue #27 extension of that type to third and fourth
@@ -1800,6 +1835,86 @@ impl ExecutableModelPlan {
         })
     }
 
+    /// Seeds the fixed-effect and eta `HigherOrderDual` maps for a joint `[fixed_log; eta]` carrier
+    /// (plus `seeding`'s optional trailing direction column), shared by every analytical
+    /// `joint_higher_order_*` evaluator. With `JointJetSeeding::default()` it writes exactly the
+    /// dense one-hot seed those evaluators always wrote.
+    #[allow(clippy::type_complexity)]
+    pub fn joint_higher_order_seeds(
+        &self,
+        eta: &[f64],
+        seeding: &JointJetSeeding<'_>,
+    ) -> Result<(
+        BTreeMap<SemanticId, HigherOrderDual>,
+        BTreeMap<SemanticId, HigherOrderDual>,
+    )> {
+        let p = self.fixed_parameter_ids.len();
+        let q = self.eta_ids.len();
+        if let Some(direction) = seeding.fixed_direction {
+            if direction.len() != p {
+                return Err(MantraError::Validation(format!(
+                    "fixed-effect direction has length {} but the model has {p} estimated fixed \
+                     effects",
+                    direction.len()
+                )));
+            }
+        }
+        let dimension = p + q + usize::from(seeding.fixed_direction.is_some());
+        let fixed = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let dual = match self
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    Some(index) => {
+                        let (d1, d2, d3, d4) =
+                            parameter.domain.coordinate_derivatives(parameter.value);
+                        HigherOrderDual::seeded_coordinate_through_order(
+                            parameter.value,
+                            dimension,
+                            seeding.max_order,
+                            p,
+                            seeding.policy,
+                            index,
+                            [d1, d2, d3, d4],
+                            seeding.fixed_direction.map(|v| (p + q, v[index])),
+                        )
+                    }
+                    None => HigherOrderDual::constant_through_order_graded(
+                        parameter.value,
+                        dimension,
+                        seeding.max_order,
+                        p,
+                        seeding.policy,
+                    ),
+                };
+                (parameter.id.clone(), dual)
+            })
+            .collect();
+        let random = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut dual = HigherOrderDual::constant_through_order_graded(
+                    eta[index],
+                    dimension,
+                    seeding.max_order,
+                    p,
+                    seeding.policy,
+                );
+                dual.d1[p + index] = 1.0;
+                (id, dual)
+            })
+            .collect();
+        Ok((fixed, random))
+    }
+
     /// Exact gradient/Hessian/third-order/fourth-order tensors of each compiled individual
     /// parameter in the joint `[fixed_log; eta]` coordinate — the issue #27 extension of
     /// `joint_second_order_individual_values` to `HigherOrderDual`, via the *same* generic
@@ -1813,6 +1928,16 @@ impl ExecutableModelPlan {
         &self,
         eta: &[f64],
     ) -> Result<JointHigherOrderIndividualValues> {
+        self.joint_higher_order_individual_values_seeded(eta, &JointJetSeeding::default())
+    }
+
+    /// Same as [`Self::joint_higher_order_individual_values`], seeded per `seeding` (grading policy and optional fixed-effect
+    /// direction column, issue #129 research question 3).
+    pub fn joint_higher_order_individual_values_seeded(
+        &self,
+        eta: &[f64],
+        seeding: &JointJetSeeding<'_>,
+    ) -> Result<JointHigherOrderIndividualValues> {
         if eta.len() != self.eta_ids.len() {
             return Err(MantraError::Validation(format!(
                 "eta dimension {} does not match model dimension {}",
@@ -1821,39 +1946,7 @@ impl ExecutableModelPlan {
             )));
         }
         let kernel = self.analytical_kernel()?;
-        let p = self.fixed_parameter_ids.len();
-        let dimension = p + self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                let mut dual = HigherOrderDual::constant(parameter.value, dimension);
-                if let Some(index) = self
-                    .fixed_parameter_ids
-                    .iter()
-                    .position(|id| *id == parameter.id)
-                {
-                    let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
-                    dual.d1[index] = d1;
-                    dual.d2[index][index] = d2;
-                    dual.d3[[index, index, index]] = d3;
-                    dual.d4[[index, index, index, index]] = d4;
-                }
-                (parameter.id.clone(), dual)
-            })
-            .collect();
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut dual = HigherOrderDual::constant(eta[index], dimension);
-                dual.d1[p + index] = 1.0;
-                (id, dual)
-            })
-            .collect();
+        let (fixed, random) = self.joint_higher_order_seeds(eta, seeding)?;
         let definitions: BTreeMap<_, _> = self
             .model
             .individual_parameters
@@ -2273,6 +2366,16 @@ dose fractions must be positive and finite"
         &self,
         eta: &[f64],
     ) -> Result<Vec<HigherOrderDual>> {
+        self.joint_higher_order_mammillary_values_seeded(eta, &JointJetSeeding::default())
+    }
+
+    /// Same as [`Self::joint_higher_order_mammillary_values`], seeded per `seeding` (grading policy and optional fixed-effect
+    /// direction column, issue #129 research question 3).
+    pub fn joint_higher_order_mammillary_values_seeded(
+        &self,
+        eta: &[f64],
+        seeding: &JointJetSeeding<'_>,
+    ) -> Result<Vec<HigherOrderDual>> {
         if eta.len() != self.eta_ids.len() {
             return Err(MantraError::Validation(format!(
                 "eta dimension {} does not match model dimension {}",
@@ -2282,39 +2385,7 @@ dose fractions must be positive and finite"
         }
         let kernel = self.mammillary_kernel()?;
         let ids = Self::mammillary_component_ids(kernel);
-        let p = self.fixed_parameter_ids.len();
-        let dimension = p + self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                let mut dual = HigherOrderDual::constant(parameter.value, dimension);
-                if let Some(index) = self
-                    .fixed_parameter_ids
-                    .iter()
-                    .position(|id| *id == parameter.id)
-                {
-                    let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
-                    dual.d1[index] = d1;
-                    dual.d2[index][index] = d2;
-                    dual.d3[[index, index, index]] = d3;
-                    dual.d4[[index, index, index, index]] = d4;
-                }
-                (parameter.id.clone(), dual)
-            })
-            .collect();
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut dual = HigherOrderDual::constant(eta[index], dimension);
-                dual.d1[p + index] = 1.0;
-                (id, dual)
-            })
-            .collect();
+        let (fixed, random) = self.joint_higher_order_seeds(eta, seeding)?;
         let definitions: BTreeMap<_, _> = self
             .model
             .individual_parameters
@@ -2717,6 +2788,16 @@ positive and finite"
         &self,
         eta: &[f64],
     ) -> Result<Vec<HigherOrderDual>> {
+        self.joint_higher_order_michaelis_menten_values_seeded(eta, &JointJetSeeding::default())
+    }
+
+    /// Same as [`Self::joint_higher_order_michaelis_menten_values`], seeded per `seeding` (grading policy and optional fixed-effect
+    /// direction column, issue #129 research question 3).
+    pub fn joint_higher_order_michaelis_menten_values_seeded(
+        &self,
+        eta: &[f64],
+        seeding: &JointJetSeeding<'_>,
+    ) -> Result<Vec<HigherOrderDual>> {
         if eta.len() != self.eta_ids.len() {
             return Err(MantraError::Validation(format!(
                 "eta dimension {} does not match model dimension {}",
@@ -2726,39 +2807,7 @@ positive and finite"
         }
         let kernel = self.michaelis_menten_kernel()?;
         let ids = Self::michaelis_menten_component_ids(kernel);
-        let p = self.fixed_parameter_ids.len();
-        let dimension = p + self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                let mut dual = HigherOrderDual::constant(parameter.value, dimension);
-                if let Some(index) = self
-                    .fixed_parameter_ids
-                    .iter()
-                    .position(|id| *id == parameter.id)
-                {
-                    let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
-                    dual.d1[index] = d1;
-                    dual.d2[index][index] = d2;
-                    dual.d3[[index, index, index]] = d3;
-                    dual.d4[[index, index, index, index]] = d4;
-                }
-                (parameter.id.clone(), dual)
-            })
-            .collect();
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut dual = HigherOrderDual::constant(eta[index], dimension);
-                dual.d1[p + index] = 1.0;
-                (id, dual)
-            })
-            .collect();
+        let (fixed, random) = self.joint_higher_order_seeds(eta, seeding)?;
         let definitions: BTreeMap<_, _> = self
             .model
             .individual_parameters
@@ -3159,6 +3208,19 @@ positive and finite"
         &self,
         eta: &[f64],
     ) -> Result<Vec<HigherOrderDual>> {
+        self.joint_higher_order_zero_order_elimination_values_seeded(
+            eta,
+            &JointJetSeeding::default(),
+        )
+    }
+
+    /// Same as [`Self::joint_higher_order_zero_order_elimination_values`], seeded per `seeding` (grading policy and optional fixed-effect
+    /// direction column, issue #129 research question 3).
+    pub fn joint_higher_order_zero_order_elimination_values_seeded(
+        &self,
+        eta: &[f64],
+        seeding: &JointJetSeeding<'_>,
+    ) -> Result<Vec<HigherOrderDual>> {
         if eta.len() != self.eta_ids.len() {
             return Err(MantraError::Validation(format!(
                 "eta dimension {} does not match model dimension {}",
@@ -3168,39 +3230,7 @@ positive and finite"
         }
         let kernel = self.zero_order_elimination_kernel()?;
         let ids = Self::zero_order_elimination_component_ids(kernel);
-        let p = self.fixed_parameter_ids.len();
-        let dimension = p + self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                let mut dual = HigherOrderDual::constant(parameter.value, dimension);
-                if let Some(index) = self
-                    .fixed_parameter_ids
-                    .iter()
-                    .position(|id| *id == parameter.id)
-                {
-                    let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
-                    dual.d1[index] = d1;
-                    dual.d2[index][index] = d2;
-                    dual.d3[[index, index, index]] = d3;
-                    dual.d4[[index, index, index, index]] = d4;
-                }
-                (parameter.id.clone(), dual)
-            })
-            .collect();
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut dual = HigherOrderDual::constant(eta[index], dimension);
-                dual.d1[p + index] = 1.0;
-                (id, dual)
-            })
-            .collect();
+        let (fixed, random) = self.joint_higher_order_seeds(eta, seeding)?;
         let definitions: BTreeMap<_, _> = self
             .model
             .individual_parameters
@@ -4055,6 +4085,16 @@ matrix_exponential_values family instead (see issue #37)"
         &self,
         eta: &[f64],
     ) -> Result<TransitAbsorptionValues<HigherOrderDual>> {
+        self.higher_order_dual_transit_absorption_values_seeded(eta, &JointJetSeeding::default())
+    }
+
+    /// Same as [`Self::higher_order_dual_transit_absorption_values`], seeded per `seeding` (grading policy and optional fixed-effect
+    /// direction column, issue #129 research question 3).
+    pub fn higher_order_dual_transit_absorption_values_seeded(
+        &self,
+        eta: &[f64],
+        seeding: &JointJetSeeding<'_>,
+    ) -> Result<TransitAbsorptionValues<HigherOrderDual>> {
         if eta.len() != self.eta_ids.len() {
             return Err(MantraError::Validation(format!(
                 "eta dimension {} does not match model dimension {}",
@@ -4063,39 +4103,7 @@ matrix_exponential_values family instead (see issue #37)"
             )));
         }
         let kernel = self.transit_absorption_kernel()?;
-        let p = self.fixed_parameter_ids.len();
-        let dimension = p + self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                let mut dual = HigherOrderDual::constant(parameter.value, dimension);
-                if let Some(index) = self
-                    .fixed_parameter_ids
-                    .iter()
-                    .position(|id| *id == parameter.id)
-                {
-                    let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
-                    dual.d1[index] = d1;
-                    dual.d2[index][index] = d2;
-                    dual.d3[[index, index, index]] = d3;
-                    dual.d4[[index, index, index, index]] = d4;
-                }
-                (parameter.id.clone(), dual)
-            })
-            .collect();
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut dual = HigherOrderDual::constant(eta[index], dimension);
-                dual.d1[p + index] = 1.0;
-                (id, dual)
-            })
-            .collect();
+        let (fixed, random) = self.joint_higher_order_seeds(eta, seeding)?;
         let definitions: BTreeMap<_, _> = self
             .model
             .individual_parameters
@@ -4163,7 +4171,9 @@ matrix_exponential_values family instead (see issue #37)"
                     &mut visiting,
                 )?;
                 let shape = match n {
-                    CompiledTransitShape::Fixed(val) => HigherOrderDual::constant(*val, dimension),
+                    CompiledTransitShape::Fixed(val) => {
+                        HigherOrderDual::constant(*val, central_clearance.dimension())
+                    }
                     CompiledTransitShape::Parameter(param_id) => evaluate_individual_forward(
                         param_id,
                         &definitions,
@@ -7997,6 +8007,141 @@ mod tests {
                 (higher.d3[[i, j, k]] - fd).abs() < 1e-2 * fd.abs().max(1.0),
                 "d3[{i}][{j}][{k}]={}, fd={fd}",
                 higher.d3[[i, j, k]]
+            );
+        }
+    }
+
+    #[test]
+    fn joint_higher_order_seeds_direction_column_contracts_the_dense_jet_at_every_retained_slot() {
+        // Issue #129 research question 3: `JointJetSeeding::fixed_direction` appends one
+        // eta-typed direction column `t` seeded as `x_j(theta_j + t * v_j)`. Since each seeded
+        // coordinate is then a function of the single scalar `theta_j + t*v_j`, every mixed
+        // partial involving `t` must equal the contraction of the *same* mixed partial (with `t`
+        // replaced by an extra `j`) against `v`. This checks that identity directly against the
+        // dense (ungraded, undirected) jet at every retained `HessianVector`-graded slot, for a
+        // 2-fixed/3-eta plan, independent of any particular structural kernel.
+        let package = load_model_package(legacy_fixture()).unwrap().package;
+        let plan = package.compile().unwrap();
+        let p = plan.fixed_parameter_ids.len();
+        let q = plan.eta_ids.len();
+        assert!(p >= 2, "fixture must have at least 2 fixed effects");
+        let eta = vec![0.05; q];
+        let direction: Vec<f64> = (0..p).map(|i| 0.3 + 0.1 * i as f64).collect();
+
+        let dense = plan
+            .joint_higher_order_seeds(&eta, &JointJetSeeding::default())
+            .unwrap();
+        let directed = plan
+            .joint_higher_order_seeds(
+                &eta,
+                &JointJetSeeding {
+                    policy: GradingPolicy::HessianVector,
+                    fixed_direction: Some(&direction),
+                    max_order: 4,
+                },
+            )
+            .unwrap();
+        let n = p + q;
+        let t = n; // trailing direction column
+                   // Sample one fixed-effect dual's directed seed (any parameter with a fixed_parameter_ids
+                   // slot works identically, since the seeding contract is per-coordinate).
+        let id = plan.fixed_parameter_ids[0].clone();
+        let dense_dual = &dense.0[&id];
+        let directed_dual = &directed.0[&id];
+        assert_eq!(directed_dual.dimension(), n + 1);
+
+        // d/dt = sum_j v_j * d/d(theta_j) at every order, restricted to the structural indices
+        // (0..n) that both a dense and a HessianVector-graded jet retain (theta-degree <= 1).
+        let d1_dt = (0..p).map(|j| direction[j] * dense_dual.d1[j]).sum::<f64>();
+        assert!((directed_dual.d1[t] - d1_dt).abs() < 1e-12);
+
+        for i in 0..n {
+            let d2_dt = (0..p)
+                .map(|j| direction[j] * dense_dual.d2[i][j])
+                .sum::<f64>();
+            assert!(
+                (directed_dual.d2[i][t] - d2_dt).abs() < 1e-12,
+                "d2[{i}][t] mismatch"
+            );
+        }
+        // `d3[[i, j, t]]`/`d4[[i, j, k, t]]` are only retained under `HessianVector` grading
+        // (cap: at most 1 theta-typed index) when `(i, j)`/`(i, j, k)` themselves have at most 1
+        // theta-typed (fixed-effect) index — `t` is eta-typed, so it never raises the count.
+        for &[i, j] in &[[0usize, p], [p, p], [p, p + 1]] {
+            if i >= n || j >= n {
+                continue;
+            }
+            let d3_dt = (0..p)
+                .map(|k| direction[k] * dense_dual.d3[[i, j, k]])
+                .sum::<f64>();
+            assert!(
+                (directed_dual.d3[[i, j, t]] - d3_dt).abs() < 1e-12,
+                "d3[{i}][{j}][t] mismatch"
+            );
+        }
+        for &[i, j, k] in &[[0usize, p, p + 1], [p, p + 1, p]] {
+            if i >= n || j >= n || k >= n {
+                continue;
+            }
+            let d4_dt = (0..p)
+                .map(|l| direction[l] * dense_dual.d4[[i, j, k, l]])
+                .sum::<f64>();
+            assert!(
+                (directed_dual.d4[[i, j, k, t]] - d4_dt).abs() < 1e-12,
+                "d4[{i}][{j}][{k}][t] mismatch"
+            );
+        }
+
+        // Every non-direction slot with theta-degree <= 1 (what `HessianVector` retains) is
+        // otherwise unchanged from the dense seed.
+        for i in 0..n {
+            assert_eq!(directed_dual.d1[i], dense_dual.d1[i]);
+            for j in 0..n {
+                assert_eq!(directed_dual.d2[i][j], dense_dual.d2[i][j]);
+            }
+        }
+    }
+
+    #[test]
+    fn joint_higher_order_individual_values_seeded_direction_column_matches_dense_contraction() {
+        // End-to-end sibling of the direct `joint_higher_order_seeds` check above, through the
+        // compiled analytical one-compartment-oral kernel's own evaluator.
+        let package = load_model_package(legacy_fixture()).unwrap().package;
+        let plan = package.compile().unwrap();
+        let p = plan.fixed_parameter_ids.len();
+        let q = plan.eta_ids.len();
+        let eta = vec![0.02; q];
+        let direction: Vec<f64> = (0..p).map(|i| 0.2 - 0.05 * i as f64).collect();
+
+        let dense = plan
+            .joint_higher_order_individual_values(&eta)
+            .unwrap()
+            .clearance;
+        let directed = plan
+            .joint_higher_order_individual_values_seeded(
+                &eta,
+                &JointJetSeeding {
+                    policy: GradingPolicy::HessianVector,
+                    fixed_direction: Some(&direction),
+                    max_order: 4,
+                },
+            )
+            .unwrap()
+            .clearance;
+        let n = p + q;
+        let t = n;
+        assert_eq!(directed.dimension(), n + 1);
+        let d1_dt = (0..p).map(|j| direction[j] * dense.d1[j]).sum::<f64>();
+        assert!(
+            (directed.d1[t] - d1_dt).abs() < 1e-9,
+            "d1[t]={}",
+            directed.d1[t]
+        );
+        for i in 0..n {
+            let d2_dt = (0..p).map(|j| direction[j] * dense.d2[i][j]).sum::<f64>();
+            assert!(
+                (directed.d2[i][t] - d2_dt).abs() < 1e-9,
+                "d2[{i}][t] mismatch"
             );
         }
     }

@@ -67,6 +67,14 @@ pub enum SolveOrder {
     /// `q+1` regardless of `p`, not `q` (eta-only) or `p+q` (joint) — lumping it into `Second`
     /// would hide exactly the kind of shape difference that bucket already exists to separate out.
     ConditionalModeDirectional,
+    /// Issue #129 research question 3: the widened `(p+q+1)`-dimensional joint fourth-order jet
+    /// (`GradingPolicy::HessianVector`) underlying the exact matrix-free Laplace Hessian-vector
+    /// product — one extra eta-typed direction column appended to `Second`/`Higher`'s own
+    /// `[fixed_log; eta]` carrier, at a `HessianVector`-graded (not `Hessian`-graded) `d3`/`d4`
+    /// cost profile. Distinct from `ConditionalModeDirectional` because this bucket runs at
+    /// `max_order = 4` (needed for the Laplace log-determinant's own theta-sensitivity), not that
+    /// bucket's second-order-only augmented solve.
+    HessianVector,
 }
 
 impl SolveOrder {
@@ -79,6 +87,7 @@ impl SolveOrder {
             SolveOrder::Directional => 4,
             SolveOrder::Adjoint => 5,
             SolveOrder::ConditionalModeDirectional => 6,
+            SolveOrder::HessianVector => 7,
         }
     }
 
@@ -91,11 +100,12 @@ impl SolveOrder {
             SolveOrder::Directional => "directional",
             SolveOrder::Adjoint => "adjoint",
             SolveOrder::ConditionalModeDirectional => "conditional_mode_directional",
+            SolveOrder::HessianVector => "hessian_vector",
         }
     }
 }
 
-const ORDER_COUNT: usize = 7;
+const ORDER_COUNT: usize = 8;
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 

@@ -72,6 +72,12 @@ pub enum GradingPolicy {
     /// Retains at most 1 theta-typed index at order 3 and never builds `d4` at all (mirrors
     /// `max_order < 4`'s existing zero-dimensional convention) — the adjoint-gradient path.
     Gradient,
+    /// Retains at most 1 theta-typed index at **both** order 3 and order 4 — the exact Laplace
+    /// Hessian-vector-product path (issue #129 research question 3). The caller appends one
+    /// trailing *eta-typed* direction column carrying a fixed/residual tangent `v`, so a slot such
+    /// as `(eta, eta, theta_c, direction)` has theta-degree 1 and is retained, while the
+    /// `(eta, eta, theta_a, theta_b)` slots the dense Hessian needs (theta-degree 2) are not.
+    HessianVector,
 }
 
 impl GradingPolicy {
@@ -79,7 +85,9 @@ impl GradingPolicy {
         match self {
             GradingPolicy::Dense => Grading::dense(),
             GradingPolicy::Hessian => Grading::hessian(theta_count),
-            GradingPolicy::Gradient => Grading::gradient(theta_count),
+            GradingPolicy::Gradient | GradingPolicy::HessianVector => {
+                Grading::gradient(theta_count)
+            }
         }
     }
 
@@ -89,6 +97,7 @@ impl GradingPolicy {
             GradingPolicy::Hessian => Grading::hessian(theta_count),
             // Never read: the Gradient policy's d4 is always zero-dimensional (max_order < 4).
             GradingPolicy::Gradient => Grading::dense(),
+            GradingPolicy::HessianVector => Grading::gradient(theta_count),
         }
     }
 }
@@ -320,6 +329,51 @@ impl HigherOrderDual {
         );
         out.value = value;
         out
+    }
+
+    /// Seeds one estimated coordinate `x_index(theta_index + t * direction)` through `max_order`,
+    /// where `outer = [d1, d2, d3, d4]` are the chart's own derivatives `d^k x / d theta^k` at the
+    /// base point (already multiplied by any affine chart scale). Every mixed partial along
+    /// `a` copies of `index` and `b` copies of the optional direction column is exactly
+    /// `direction^b * outer[a + b - 1]`, because the coordinate is a function of the single scalar
+    /// `theta_index + t * direction`; all other slots are zero. With `direction = None` this is the
+    /// ordinary one-hot coordinate seed every `joint_higher_order_*` seeder already writes.
+    #[allow(clippy::too_many_arguments)]
+    pub fn seeded_coordinate_through_order(
+        value: f64,
+        dimension: usize,
+        max_order: u8,
+        theta_count: usize,
+        policy: GradingPolicy,
+        index: usize,
+        outer: [f64; 4],
+        direction: Option<(usize, f64)>,
+    ) -> Self {
+        let mut dual =
+            Self::constant_through_order_graded(value, dimension, max_order, theta_count, policy);
+        let mut slots: Vec<(usize, f64)> = vec![(index, 1.0)];
+        if let Some((column, v)) = direction {
+            slots.push((column, v));
+        }
+        for &(i, vi) in &slots {
+            dual.d1[i] = vi * outer[0];
+            for &(j, vj) in &slots {
+                dual.d2[i][j] = vi * vj * outer[1];
+                for &(k, vk) in &slots {
+                    if dual.d3.retains([i, j, k]) {
+                        dual.d3[[i, j, k]] = vi * vj * vk * outer[2];
+                    }
+                    if max_order >= 4 {
+                        for &(l, vl) in &slots {
+                            if dual.d4.retains([i, j, k, l]) {
+                                dual.d4[[i, j, k, l]] = vi * vj * vk * vl * outer[3];
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        dual
     }
 
     /// An all-zero dual with the same dimension, order, and grading as `self` — for building an

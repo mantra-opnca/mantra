@@ -33,6 +33,11 @@ pub use matrix_free::{
     WeightedRecordSensitivity,
 };
 
+mod laplace_hessian_vector;
+pub use laplace_hessian_vector::{
+    PopulationLaplaceHessianVectorOperator, SubjectLaplaceHessianVectorOperator,
+};
+
 pub mod monte_carlo;
 pub use monte_carlo::{
     construct_replicate_population, monte_carlo_expected_fim, MonteCarloInformationConfig,

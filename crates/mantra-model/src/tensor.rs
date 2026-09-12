@@ -82,9 +82,9 @@ impl Grading {
         }
     }
 
-    /// The adjoint-gradient policy: retains a slot with at most 1 theta-typed index. Meant for
-    /// `Tensor3` only — the gradient path never builds a `Tensor4` at all (`max_order < 4`), so a
-    /// `Tensor4` never needs this cap.
+    /// The adjoint-gradient policy: retains a slot with at most 1 theta-typed index. The gradient
+    /// path uses it for `Tensor3` only (it never builds a `Tensor4`); the Hessian-vector-product
+    /// path (`GradingPolicy::HessianVector`, issue #129) applies the same cap to `Tensor4`.
     pub fn gradient(theta_count: usize) -> Self {
         Grading {
             theta_count,

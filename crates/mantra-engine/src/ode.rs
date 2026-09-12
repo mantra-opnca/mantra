@@ -5134,49 +5134,63 @@ fn solve_ode_run_higher_order(
 /// = p`, this coordinate's own fixed-effect count — rather than seeding dense and truncating after
 /// the fact, which is required for the adjoint-gradient policy's stricter order-3 cap (see
 /// `GradingPolicy`'s doc comment).
-pub(crate) fn seed_joint_higher_order_through(
+///
+/// When `fixed_direction` (length `p`) is `Some`, appends one trailing **eta-typed** direction
+/// column `t` (dimension `p + q + 1`) and seeds each fixed effect `j` as
+/// `x_j(theta_j + t * fixed_direction[j])` instead of the plain `x_j(theta_j)` — the forward-mode
+/// direction column the exact Laplace Hessian-vector product (issue #129 research question 3)
+/// needs. Every mixed partial along `t` is then exactly the contraction of the ordinary jet with
+/// `fixed_direction` (`mantra_model::HigherOrderDual::seeded_coordinate_through_order`'s own doc
+/// comment proves this). With `fixed_direction: None` this is bit-identical to the undirected seed.
+pub(crate) fn seed_joint_higher_order_through_directed(
     model: &ExecutableModelPlan,
     eta: &[f64],
     max_order: u8,
     policy: GradingPolicy,
+    fixed_direction: Option<&[f64]>,
 ) -> (
     BTreeMap<SemanticId, HigherOrderDual>,
     BTreeMap<SemanticId, HigherOrderDual>,
 ) {
     let p = model.fixed_parameter_ids.len();
-    let dimension = p + model.eta_ids.len();
+    let q = model.eta_ids.len();
+    let dimension = p + q + usize::from(fixed_direction.is_some());
     let fixed = model
         .model
         .parameters
         .iter()
         .map(|parameter| {
-            let mut dual = HigherOrderDual::constant_through_order_graded(
-                parameter.value,
-                dimension,
-                max_order,
-                p,
-                policy,
-            );
-            if let Some(index) = model
+            let dual = match model
                 .fixed_parameter_ids
                 .iter()
                 .position(|id| *id == parameter.id)
             {
-                let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
-                // Issue #146 round 2: diagonal affine chart-scale multiply. `s == 1.0` (the
-                // `chart_scale: None` default) makes this an exact no-op — see `chart_scale`'s
-                // doc comment on `ExecutableModelPlan`.
-                let s = model.chart_scale.as_ref().map_or(1.0, |scale| scale[index]);
-                let (d1, d2, d3, d4) = (s * d1, s * s * d2, s * s * s * d3, s * s * s * s * d4);
-                dual.d1[index] = d1;
-                dual.d2[index][index] = d2;
-                if dual.d3.retains([index, index, index]) {
-                    dual.d3[[index, index, index]] = d3;
+                Some(index) => {
+                    let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
+                    // Issue #146 round 2: diagonal affine chart-scale multiply. `s == 1.0` (the
+                    // `chart_scale: None` default) makes this an exact no-op — see
+                    // `chart_scale`'s doc comment on `ExecutableModelPlan`.
+                    let s = model.chart_scale.as_ref().map_or(1.0, |scale| scale[index]);
+                    let (d1, d2, d3, d4) = (s * d1, s * s * d2, s * s * s * d3, s * s * s * s * d4);
+                    HigherOrderDual::seeded_coordinate_through_order(
+                        parameter.value,
+                        dimension,
+                        max_order,
+                        p,
+                        policy,
+                        index,
+                        [d1, d2, d3, d4],
+                        fixed_direction.map(|v| (p + q, v[index])),
+                    )
                 }
-                if max_order >= 4 && dual.d4.retains([index, index, index, index]) {
-                    dual.d4[[index, index, index, index]] = d4;
-                }
-            }
+                None => HigherOrderDual::constant_through_order_graded(
+                    parameter.value,
+                    dimension,
+                    max_order,
+                    p,
+                    policy,
+                ),
+            };
             (parameter.id.clone(), dual)
         })
         .collect();
@@ -5805,6 +5819,59 @@ mod tests {
             let exact = sensitivity.fixed_log_derivatives[0];
             let scale = exact.abs().max(1.0);
             assert!((fd - exact).abs() / scale < 1e-4, "fd={fd} exact={exact}");
+        }
+    }
+
+    #[test]
+    fn seed_joint_higher_order_through_directed_direction_column_contracts_the_dense_jet() {
+        // Issue #129 research question 3: `seed_joint_higher_order_through_directed`'s trailing
+        // direction column `t` must equal the ordinary (undirected) jet contracted against the
+        // caller's fixed-effect direction, at every retained slot — checked directly against the
+        // seeding function itself (no ODE solve needed), with a non-default `chart_scale` applied
+        // (issue #146 round 2), since that's the one factor this GenericOde-specific seeder
+        // applies that `mantra_model`'s analytical seeders never do.
+        let plan = one_compartment_generic_ode_model(4.0, 20.0)
+            .with_chart_scale(&[1.0, 2.5, 1.0])
+            .unwrap();
+        let p = plan.fixed_parameter_ids.len();
+        let q = plan.eta_ids.len();
+        let n = p + q;
+        let eta = vec![0.05];
+        let direction = [0.3, -0.6];
+
+        let (dense_fixed, _) =
+            seed_joint_higher_order_through_directed(&plan, &eta, 4, GradingPolicy::Dense, None);
+        let (directed_fixed, _) = seed_joint_higher_order_through_directed(
+            &plan,
+            &eta,
+            4,
+            GradingPolicy::HessianVector,
+            Some(&direction),
+        );
+        let id = plan.fixed_parameter_ids[0].clone();
+        let dense_dual = &dense_fixed[&id];
+        let directed_dual = &directed_fixed[&id];
+        assert_eq!(directed_dual.dimension(), n + 1);
+        let t = n;
+
+        let d1_dt: f64 = (0..p).map(|j| direction[j] * dense_dual.d1[j]).sum();
+        assert!((directed_dual.d1[t] - d1_dt).abs() < 1e-12);
+        for i in 0..n {
+            let d2_dt: f64 = (0..p).map(|j| direction[j] * dense_dual.d2[i][j]).sum();
+            assert!(
+                (directed_dual.d2[i][t] - d2_dt).abs() < 1e-12,
+                "d2[{i}][t] mismatch"
+            );
+        }
+        // (eta, t) and (eta, eta, t)-shaped slots: theta-degree 0, always retained.
+        for i in p..n {
+            let d3_dt: f64 = (0..p)
+                .map(|j| direction[j] * dense_dual.d3[[i, i, j]])
+                .sum();
+            assert!(
+                (directed_dual.d3[[i, i, t]] - d3_dt).abs() < 1e-12,
+                "d3[{i}][{i}][t] mismatch"
+            );
         }
     }
 
