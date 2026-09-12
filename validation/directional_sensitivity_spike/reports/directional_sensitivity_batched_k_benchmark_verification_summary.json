@@ -1,0 +1,37 @@
+{
+  "schema_version": "mantra.validation.directional-sensitivity-batched-k-verification/v1alpha1",
+  "all_passed": true,
+  "checks": [
+    {
+      "name": "batched-k sweep measured at least four points",
+      "passed": true
+    },
+    {
+      "name": "k=1 batched and k-separate-solves wall time agree within 50% (same code path)",
+      "passed": true,
+      "k1_relative_difference": 0.21822373011266089
+    },
+    {
+      "name": "batched beats k-separate-solves by at least 1.3x for every swept k >= 2",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "name": "speedup is non-decreasing as k grows (batching's advantage widens, not narrows)",
+      "passed": true,
+      "speedups_by_k": [
+        1.7778024004112964,
+        2.369227772097634,
+        3.522847072367841,
+        5.078075454724434,
+        6.5858403788340345
+      ]
+    },
+    {
+      "name": "batched wall time grows with k far more slowly than k-separate-solves (linear-fit slope comparison)",
+      "passed": true,
+      "batched_slope_us_per_k": 75.93525960526314,
+      "k_separate_solves_slope_us_per_k": 1100.995584605263
+    }
+  ]
+}

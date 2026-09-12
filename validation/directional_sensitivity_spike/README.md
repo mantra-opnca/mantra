@@ -155,3 +155,155 @@ stage), but is enough to justify Round 2's investment.
 - Residual-parameter directions in `conditional_nll_directional_derivative`'s likelihood chain (the
   joint `[fixed_log; residual_log; eta]` coordinate), currently out of scope.
 - Composability check against #129's checkpointed-adjoint/HVP design once it exists.
+
+## Round 2: dimension sweep, batched directions, stiffness/event-density, and residual-parameter directions
+
+Round 2 closes four of round 1's five follow-ups. **Deferred**: composability against #129 — as of
+2026-09-12, #129 has no comments and no concrete API to check against yet; revisit once it does.
+
+### Residual-parameter directions
+
+`conditional_nll_directional_derivative`'s `directions` widen from `[fixed_log; eta]` (length
+`p+q`) to the joint `[fixed_log; residual_log; eta]` coordinate `conditional_nll_joint_gradient_hessian`
+already uses (length `n = p+r+q`) — a breaking, additive-dimension change to the round-1 function
+signature, with every existing caller updated in the same commit.
+`simulate_subject_with_directional_sensitivities` itself is unchanged (residual parameters never
+enter the `generic_ode` RHS).
+
+Since the function computes only a first-order directional derivative (a JVP of a scalar
+objective), the exact update is `gradient . v` in the wider coordinate — no cross-Hessian term is
+needed the way `conditional_nll_joint_gradient_hessian`'s own Hessian needs one (that cross block
+exists only because it differentiates twice). Concretely: the existing structural term
+(`local_gradient[0] * sensitivity.directional_derivatives[j]`, computed from `record_nll_joint_derivatives`
+instead of round 1's `record_nll_derivatives`) is unchanged in spirit; a new residual term
+`local_gradient[1 + a] * sigma[a] * direction[p + a]` is added per residual parameter `a` (the same
+post-hoc log-chart multiplier the dense joint gradient already applies); and the eta-prior term's
+slice offset moves from `direction[p..]` to `direction[p + r..]`.
+
+**Correctness** (two independent checks):
+
+| Check | Fixtures | Oracle | Directions | Max error |
+|---|---|---|---|---|
+| `ode_directional_residual_coordinate_oracle_validation` | `one_compartment_iv_bolus_michaelis_menten`, `two_compartment_iv_bolus` | `conditional_nll_joint_gradient_hessian`'s dense gradient dotted with the same direction | standard basis (isolating every residual slot) + 2 mixed | 4.7e-5 rel (MM fixture), 1.3e-8 rel (two-compartment); gate 1e-4 |
+| `ode_directional_finite_difference_cross_check` (extended) | `one_compartment_iv_bolus_michaelis_menten` | central-FD re-solve, now also perturbing `SIGMA_ADD` via `with_residual_log_coordinates` | 1 pure-residual + 4 others | pure-residual direction: 6.9e-9 rel (residual parameters don't flow through the ODE, so a zero-seeded structural sub-direction is exact on both sides) |
+
+The pure-residual-direction check catches exactly the plausible bugs a finite/no-panic assertion
+would miss: a wrong `local_gradient` index, a missing `sigma[a]` multiplier, or a stale
+`direction[p..]` eta-prior offset reading into the residual block instead of eta — all three would
+still produce a finite number.
+
+### Synthetic `generic_ode` fixture family
+
+`crates/mantra-fit/examples/support/synthetic_generic_ode.rs` (a shared, `#[path]`-included module,
+the same pattern `support/heap.rs` already uses) generates a linear compartment-chain `generic_ode`
+model with three independently controllable axes — `n_states`, `n_fixed`, `n_eta` — plus a `stiff`
+flag reproducing `mm_stiff`'s Michaelis-Menten terminal elimination. Dynamics:
+`dS_i/dt = KT_i*S_{i-1} - KT_i*S_i` (or the terminal `-KE_i*S_i`/MM term at `S_n`), so `n_states`
+grows the chain without touching parameter count. Parameters/etas beyond the structural floor
+become decoy multiplicative fixed effects (`SCALE_i`) / etas (`ETA_i`) chained into the carrier
+individual parameter — disclosed as a deliberate benchmark-design choice, not realistic PK
+structure.
+
+**Correctness** (`synthetic_chain_independent_oracle_validation`): a closed-form matrix-exponential
+oracle (the chain is an exact linear ODE when `stiff=false`) at two points, one deliberately with
+`n_fixed(5) > n_states(2)` and three decoy `SCALE`/two decoy `ETA` parameters — the case that would
+catch an implementation silently dropping a decoy's derivative instead of chaining it through the
+carrier — plus a central-FD cross-check for the `stiff=true` branch (no closed form for
+Michaelis-Menten elimination):
+
+| Case | n_states | n_fixed | n_eta | Max rel. error |
+|---|---:|---:|---:|---:|
+| A (structural floor, no decoys) | 3 | 2 | 1 | 1.3e-7 |
+| B (`n_fixed > n_states`, 3 decoy fixed + 2 decoy eta) | 2 | 5 | 3 | 5.7e-7 |
+| stiff (FD cross-check) | 1 | 2 | 1 | 3.9e-7 |
+
+### The state-count x parameter-count sweep (the actual "Benchmark design" deliverable)
+
+`directional_sensitivity_dimension_sweep_benchmark`, using the synthetic chain family, sweeps two
+axes independently — the measurement round 1's three real-PK fixtures could not produce, since each
+ties `n_states` and `dimension` together:
+
+- **`n_states` 1→10 at dimension fixed (5)**: wall-time ratio stays flat, 0.07-0.13 — both paths'
+  cost scales the same way with state count.
+- **dimension (`n_fixed`) 2→25 at `n_states` fixed (3)**: wall-time ratio **shrinks** from 0.17 down
+  to 0.018 as dimension grows — direct evidence for round 1's previously-unmeasured claim that
+  directional cost scales with direction count, not parameter count, while the dense path's own
+  `n*(1+dimension)` augmented width keeps growing.
+
+Plots: `assets/dimension_sweep_states_axis.svg`, `assets/dimension_sweep_dimension_axis.svg`.
+Verified by `verify_directional_sensitivity_dimension_sweep.py` (asserts the ratio shrinks with
+dimension and stays below 0.1 at the largest swept dimension, plus the architecture's predicted
+augmented-width formula at every point).
+
+### Batched/block directions (`k > 1`)
+
+Confirmed **no new production code was needed**: `seed_fixed_and_random_directional` already takes
+an arbitrary-length `directions` slice with no `k=1` special-casing — round 1's benchmark measured
+only `k=1` as a benchmark-design choice, not a code limitation. `directional_sensitivity_batched_k_benchmark`
+sweeps `k` from 1 to 13 (standard-basis directions) at one `(n_states=3, n_fixed=12, n_eta=1)`
+point, comparing one batched solve against `k` separate `k=1` solves:
+
+| k | batched (µs) | k separate solves (µs) | speedup |
+|---:|---:|---:|---:|
+| 1 | 1348 | 1107 | 0.82 (same code path; noise) |
+| 2 | 1191 | 2118 | 1.78 |
+| 3 | 1374 | 3255 | 2.37 |
+| 5 | 1559 | 5493 | 3.52 |
+| 8 | 1740 | 8834 | 5.08 |
+| 13 (= dimension) | 2165 | 14256 | 6.59 |
+
+Batching's advantage widens monotonically with `k`, exactly as the augmented-state architecture
+predicts (one solve's cost grows slowly with augmented width; `k` separate solves pay the full
+per-solve fixed cost `k` times). At `k = dimension`, batched directional (2165µs) also beats the
+existing dense path (32056µs) by ~15x, even though both now carry the same augmented width — the
+plain-diffsol augmented-state construction itself appears cheaper than diffsol's native `bdf_sens`
+at this dimension, a secondary finding worth a closer look in a future round. Plot:
+`assets/batched_k_scaling.svg`. Verified by `verify_directional_sensitivity_batched_k_scaling.py`
+(linear-fit slope comparison — the check that would fail if batching secretly re-solved the ODE `k`
+times internally instead of once).
+
+### Stiffness / event-density axis
+
+`directional_sensitivity_stiffness_event_density_benchmark` crosses `stiff` (`mm_stiff`'s shape at
+`n_states=1`) against dosing density (`synthetic_chain_multidose_subject`, a new parameterized
+dose-count/spacing helper — no reusable knob existed in this repo before this round):
+
+| stiff | dosing | dense (µs) | directional k=1 (µs) | ratio | dense steps | directional steps |
+|---|---|---:|---:|---:|---:|---:|
+| false | sparse (1 dose) | 755 | 117 | 0.155 | 122 | 138 |
+| false | dense (20 doses) | 6261 | 1248 | 0.199 | 1979 | 1948 |
+| true | sparse (1 dose) | 1170 | 169 | 0.144 | 168 | 157 |
+| true | dense (20 doses) | 8337 | 1083 | 0.130 | 1384 | 1235 |
+
+The directional primitive's advantage holds up across all four cells (0.13-0.20), including under
+both stiffness and heavier dosing — neither axis erodes the win. Plot:
+`assets/stiffness_event_density_ratio.svg`.
+
+### Method (Round 2 additions)
+
+```sh
+cargo run --release -p mantra-engine --example ode_directional_residual_coordinate_oracle_validation
+cargo run --release -p mantra-fit --example synthetic_chain_independent_oracle_validation
+cargo run --release -p mantra-fit --example directional_sensitivity_dimension_sweep_benchmark
+cargo run --release -p mantra-fit --example directional_sensitivity_batched_k_benchmark
+cargo run --release -p mantra-fit --example directional_sensitivity_stiffness_event_density_benchmark
+python3 validation/scripts/verify_directional_sensitivity_dimension_sweep.py
+python3 validation/scripts/verify_directional_sensitivity_batched_k_scaling.py
+python3 validation/scripts/verify_directional_sensitivity_stiffness_event_density.py
+```
+
+or `just directional-sensitivity-spike-round2` (round 1's own `just directional-sensitivity-spike`
+recipe is unchanged and still passes — see `ode_directional_finite_difference_cross_check`'s
+extended residual-coordinate coverage above).
+
+### Updated decision
+
+Still **positive**, with the previously-open decision-gate items now measured:
+
+- *Approximately direction-count rather than parameter-count scaling*: **confirmed**, not just
+  suggested — the dimension-axis sweep is the direct measurement round 1 lacked.
+- *Composes cleanly with #129*: still not assessed (#129 has no concrete API as of 2026-09-12) —
+  deferred to a future round.
+
+Round 3 (if pursued) should revisit the batched-directional-vs-dense secondary finding above, and
+the #129 composability check once that issue has a concrete design.

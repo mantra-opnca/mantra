@@ -10,7 +10,11 @@
 //!
 //! Covers two things the two oracle-validation examples do not:
 //! - **Likelihood-level** directional derivatives (`conditional_nll_directional_derivative`), not
-//!   just terminal prediction sensitivities.
+//!   just terminal prediction sensitivities. Since round 2 (issue #128), this function's
+//!   `directions` live in the joint `[fixed_log; residual_log; eta]` coordinate (length `p+r+q`),
+//!   distinct from `simulate_subject_with_directional_sensitivities`'s own `[fixed_log; eta]`
+//!   coordinate (length `p+q`) — this file perturbs `SIGMA_ADD` too and exercises both coordinates
+//!   side by side.
 //! - A second, independent confirmation that the fixture's bolus dose boundary
 //!   (`ode::apply_ode_boundary_effect`) propagates a mixed fixed+eta tangent correctly, since the
 //!   perturbed re-solve exercises the *exact* same event-lowering/boundary code path production
@@ -66,11 +70,33 @@ fn perturb_fixed_effects(
     perturbed
 }
 
-fn perturb_eta(eta: &[f64], direction: &[f64], p: usize, h: f64, sign: f64) -> Vec<f64> {
+fn perturb_eta(eta: &[f64], direction: &[f64], offset: usize, h: f64, sign: f64) -> Vec<f64> {
     eta.iter()
         .enumerate()
-        .map(|(i, e)| e + sign * h * direction[p + i])
+        .map(|(i, e)| e + sign * h * direction[offset + i])
         .collect()
+}
+
+/// Round 2 (issue #128): perturbs the model's residual-error parameter(s) along `direction`'s
+/// residual block (at joint-coordinate offset `p`) by `h` in the log-positive chart, via
+/// `with_residual_log_coordinates` — the same chart `residual_log_coordinates` reports and
+/// `conditional_nll_joint_gradient_hessian`'s post-hoc `sigma[a]` multiplier assumes. Residual
+/// parameters never enter the ODE, so unlike `perturb_fixed_effects` this never changes a
+/// prediction — only `conditional_nll`'s likelihood term.
+fn perturb_residual(
+    plan: &ExecutableModelPlan,
+    direction: &[f64],
+    p: usize,
+    h: f64,
+) -> ExecutableModelPlan {
+    let perturbed_log: Vec<f64> = plan
+        .residual_log_coordinates()
+        .iter()
+        .enumerate()
+        .map(|(a, &value)| value + h * direction[p + a])
+        .collect();
+    plan.with_residual_log_coordinates(&perturbed_log)
+        .expect("residual coordinate perturbation")
 }
 
 fn main() {
@@ -92,21 +118,36 @@ fn main() {
 
     let eta = vec![0.0];
     let p = plan.fixed_parameter_ids.len();
+    let r = plan.residual_parameter_ids().len();
     let policy = GenericOdeSolverPolicy::default();
     let h = 1e-4;
 
-    // Mixed fixed+eta directions, distinct from (but overlapping in spirit with) the oracle
-    // examples' directions, in the [fixed_log; eta] joint coordinate.
+    // Mixed fixed+residual+eta directions, distinct from (but overlapping in spirit with) the
+    // oracle examples' directions, in the joint `[fixed_log; residual_log; eta]` coordinate
+    // `conditional_nll_directional_derivative` takes since round 2 (issue #128).
     let directions: Vec<Vec<f64>> = vec![
-        vec![1.0, 0.0, 0.0],
-        vec![0.0, 1.0, 0.0],
-        vec![0.0, 0.0, 1.0],
-        vec![1.0, -1.0, 0.5],
+        vec![1.0, 0.0, 0.0, 0.0],
+        vec![0.0, 1.0, 0.0, 0.0],
+        vec![0.0, 0.0, 1.0, 0.0],
+        vec![0.0, 0.0, 0.0, 1.0],
+        vec![1.0, -1.0, 0.5, 0.5],
     ];
+    // `simulate_subject_with_directional_sensitivities` only ever takes the `[fixed_log; eta]`
+    // sub-coordinate (residual parameters never enter the ODE) — drop each direction's residual
+    // slice, the same way `conditional_nll_directional_derivative` does internally.
+    let ode_directions: Vec<Vec<f64>> = directions
+        .iter()
+        .map(|v| v[..p].iter().chain(&v[p + r..]).copied().collect())
+        .collect();
 
-    let production =
-        simulate_subject_with_directional_sensitivities(&plan, subject, &eta, &directions, policy)
-            .expect("production directional JVP");
+    let production = simulate_subject_with_directional_sensitivities(
+        &plan,
+        subject,
+        &eta,
+        &ode_directions,
+        policy,
+    )
+    .expect("production directional JVP");
     let production_nll_directional =
         conditional_nll_directional_derivative(&plan, subject, &eta, &directions, policy)
             .expect("production directional likelihood derivative");
@@ -123,14 +164,17 @@ fn main() {
     let mut prediction_max_rel_error: f64 = 0.0;
     let mut nll_max_rel_error: f64 = 0.0;
     for (direction_index, direction) in directions.iter().enumerate() {
-        let plan_plus = perturb_fixed_effects(&plan, direction, h);
-        let plan_minus = perturb_fixed_effects(&plan, direction, -h);
-        let eta_plus = perturb_eta(&eta, direction, p, h, 1.0);
-        let eta_minus = perturb_eta(&eta, direction, p, h, -1.0);
+        let ode_direction = &ode_directions[direction_index];
+        // Prediction-level check: residual parameters never enter the ODE, so only fixed+eta are
+        // perturbed here, via the ode-facing sub-direction (offset `p` for eta, as before round 2).
+        let ode_plan_plus = perturb_fixed_effects(&plan, ode_direction, h);
+        let ode_plan_minus = perturb_fixed_effects(&plan, ode_direction, -h);
+        let ode_eta_plus = perturb_eta(&eta, ode_direction, p, h, 1.0);
+        let ode_eta_minus = perturb_eta(&eta, ode_direction, p, h, -1.0);
 
-        let predictions_plus = simulate_subject(&plan_plus, subject, &eta_plus, policy)
+        let predictions_plus = simulate_subject(&ode_plan_plus, subject, &ode_eta_plus, policy)
             .expect("plain value-only solve at theta + h*v");
-        let predictions_minus = simulate_subject(&plan_minus, subject, &eta_minus, policy)
+        let predictions_minus = simulate_subject(&ode_plan_minus, subject, &ode_eta_minus, policy)
             .expect("plain value-only solve at theta - h*v");
 
         let mut per_time_errors = Vec::new();
@@ -149,6 +193,18 @@ fn main() {
             }));
         }
 
+        // nll-level check: perturbs fixed + residual + eta, the full joint coordinate
+        // `conditional_nll_directional_derivative` now takes.
+        let plan_plus =
+            perturb_residual(&perturb_fixed_effects(&plan, direction, h), direction, p, h);
+        let plan_minus = perturb_residual(
+            &perturb_fixed_effects(&plan, direction, -h),
+            direction,
+            p,
+            -h,
+        );
+        let eta_plus = perturb_eta(&eta, direction, p + r, h, 1.0);
+        let eta_minus = perturb_eta(&eta, direction, p + r, h, -1.0);
         let nll_plus = conditional_nll(&plan_plus, subject, &eta_plus, policy)
             .expect("plain conditional_nll at theta + h*v");
         let nll_minus = conditional_nll(&plan_minus, subject, &eta_minus, policy)
@@ -160,14 +216,14 @@ fn main() {
             (production_nll_directional_value - fd_nll_directional).abs() / nll_scale;
         nll_max_rel_error = nll_max_rel_error.max(nll_rel_error);
 
-        // Only meaningful when the direction's fixed-effect block is exactly zero: the dense eta
-        // gradient holds fixed effects constant, so it only equals the *total* directional
-        // derivative when the direction never perturbs them.
-        let is_pure_eta_direction = direction[..p].iter().all(|&x| x == 0.0);
+        // Only meaningful when the direction's fixed+residual block is exactly zero: the dense eta
+        // gradient holds fixed effects and residual parameters constant, so it only equals the
+        // *total* directional derivative when the direction never perturbs them.
+        let is_pure_eta_direction = direction[..p + r].iter().all(|&x| x == 0.0);
         let eta_cross_check_rel_error = if is_pure_eta_direction {
             let dense_projection: f64 = dense_eta_gradient
                 .iter()
-                .zip(&direction[p..])
+                .zip(&direction[p + r..])
                 .map(|(a, b)| a * b)
                 .sum();
             let error = (production_nll_directional_value - dense_projection).abs()
@@ -198,7 +254,7 @@ fn main() {
     }
 
     let report = serde_json::json!({
-        "description": "issue #128: mantra_engine::simulate_subject_with_directional_sensitivities and conditional_nll_directional_derivative vs. an independent central-finite-difference re-solve of the plain value-only path at theta +/- h*v, on fixtures/one_compartment_iv_bolus_michaelis_menten.",
+        "description": "issue #128 (round 2 adds residual-parameter directions): mantra_engine::simulate_subject_with_directional_sensitivities and conditional_nll_directional_derivative vs. an independent central-finite-difference re-solve of the plain value-only path at theta +/- h*v, on fixtures/one_compartment_iv_bolus_michaelis_menten.",
         "fixture": "fixtures/one_compartment_iv_bolus_michaelis_menten.model.json + fixtures/one_compartment_iv_bolus_michaelis_menten.events.json",
         "step_h": h,
         "directions": directions,

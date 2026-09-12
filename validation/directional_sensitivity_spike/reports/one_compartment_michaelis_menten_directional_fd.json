@@ -1,17 +1,26 @@
 {
-  "description": "issue #128: mantra_engine::simulate_subject_with_directional_sensitivities and conditional_nll_directional_derivative vs. an independent central-finite-difference re-solve of the plain value-only path at theta +/- h*v, on fixtures/one_compartment_iv_bolus_michaelis_menten.",
+  "description": "issue #128 (round 2 adds residual-parameter directions): mantra_engine::simulate_subject_with_directional_sensitivities and conditional_nll_directional_derivative vs. an independent central-finite-difference re-solve of the plain value-only path at theta +/- h*v, on fixtures/one_compartment_iv_bolus_michaelis_menten.",
   "directions": [
     [
       1.0,
       0.0,
+      0.0,
       0.0
     ],
     [
       0.0,
       1.0,
+      0.0,
       0.0
     ],
     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
       0.0,
       0.0,
       1.0
@@ -19,208 +28,263 @@
     [
       1.0,
       -1.0,
+      0.5,
       0.5
     ]
   ],
   "fixture": "fixtures/one_compartment_iv_bolus_michaelis_menten.model.json + fixtures/one_compartment_iv_bolus_michaelis_menten.events.json",
-  "nll_max_rel_error": 0.0018283717190863413,
-  "prediction_max_rel_error": 4.6752768277782095e-7,
+  "nll_max_rel_error": 0.0009317935517141884,
+  "prediction_max_rel_error": 4.6755095896090505e-7,
   "rows": [
     {
       "direction": [
         1.0,
         0.0,
+        0.0,
         0.0
       ],
       "eta_cross_check_rel_error": null,
       "fd_nll_directional_derivative": 0.4231399526244406,
-      "nll_rel_error": 0.000930610161104517,
+      "nll_rel_error": 0.0009317935517141884,
       "per_time": [
         {
           "fd_directional_derivative": -10.54206013911596,
-          "production_directional_derivative": -10.542059526203355,
-          "rel_error": 5.8139737196861795e-8,
+          "production_directional_derivative": -10.542059526362218,
+          "rel_error": 5.812466773768922e-8,
           "time": 0.5
         },
         {
           "fd_directional_derivative": -19.86527009350425,
-          "production_directional_derivative": -19.865268115862627,
-          "rel_error": 9.955271760652571e-8,
+          "production_directional_derivative": -19.865268122694246,
+          "rel_error": 9.920881995589122e-8,
           "time": 1.0
         },
         {
           "fd_directional_derivative": -34.40680632532889,
-          "production_directional_derivative": -34.40680362070422,
-          "rel_error": 7.860725707667313e-8,
+          "production_directional_derivative": -34.40680370331711,
+          "rel_error": 7.620619457334945e-8,
           "time": 2.0
         },
         {
           "fd_directional_derivative": -45.46798366469318,
-          "production_directional_derivative": -45.46798809017471,
-          "rel_error": 9.733181837442479e-8,
+          "production_directional_derivative": -45.46798781100418,
+          "rel_error": 9.119188196266498e-8,
           "time": 4.0
         },
         {
           "fd_directional_derivative": -22.102644006238847,
-          "production_directional_derivative": -22.102641217601324,
-          "rel_error": 1.2616759889803883e-7,
+          "production_directional_derivative": -22.102641520499578,
+          "rel_error": 1.1246343509081327e-7,
           "time": 8.0
         },
         {
           "fd_directional_derivative": -5.0814025381518135,
-          "production_directional_derivative": -5.0814030426211385,
-          "rel_error": 9.92775756678261e-8,
+          "production_directional_derivative": -5.08140301018501,
+          "rel_error": 9.289427337947237e-8,
           "time": 12.0
         }
       ],
-      "production_nll_directional_derivative": 0.4222093424633361
+      "production_nll_directional_derivative": 0.4222081590727264
     },
     {
       "direction": [
         0.0,
         1.0,
+        0.0,
         0.0
       ],
       "eta_cross_check_rel_error": null,
       "fd_nll_directional_derivative": -0.32399103976454846,
-      "nll_rel_error": 0.0004727478737585056,
+      "nll_rel_error": 0.000473496439957255,
       "per_time": [
         {
           "fd_directional_derivative": 4.833543721289857,
-          "production_directional_derivative": 4.8335459811053525,
-          "rel_error": 4.6752768277782095e-7,
+          "production_directional_derivative": 4.833545981217859,
+          "rel_error": 4.6755095896090505e-7,
           "time": 0.5
         },
         {
           "fd_directional_derivative": 9.400914918984427,
-          "production_directional_derivative": 9.400918571978755,
-          "rel_error": 3.885785968539703e-7,
+          "production_directional_derivative": 9.400918577640912,
+          "rel_error": 3.891808953551597e-7,
           "time": 1.0
         },
         {
           "fd_directional_derivative": 17.363321305410295,
-          "production_directional_derivative": 17.36331623636004,
-          "rel_error": 2.9194012871828526e-7,
+          "production_directional_derivative": 17.363316337144393,
+          "rel_error": 2.861356888124041e-7,
           "time": 2.0
         },
         {
           "fd_directional_derivative": 26.075660096811504,
-          "production_directional_derivative": 26.07564978699073,
-          "rel_error": 3.953810079907793e-7,
+          "production_directional_derivative": 26.075649774810454,
+          "rel_error": 3.958481208576393e-7,
           "time": 4.0
         },
         {
           "fd_directional_derivative": 15.605546982073726,
-          "production_directional_derivative": 15.605544648445118,
-          "rel_error": 1.495384051816703e-7,
+          "production_directional_derivative": 15.605544790704904,
+          "rel_error": 1.4042242953937195e-7,
           "time": 8.0
         },
         {
           "fd_directional_derivative": 4.0318385153365055,
-          "production_directional_derivative": 4.031838916906676,
-          "rel_error": 9.959976555762179e-8,
+          "production_directional_derivative": 4.03183891041311,
+          "rel_error": 9.798919347031235e-8,
           "time": 12.0
         }
       ],
-      "production_nll_directional_derivative": -0.32351829189078996
+      "production_nll_directional_derivative": -0.3235175433245912
     },
     {
       "direction": [
         0.0,
         0.0,
+        1.0,
+        0.0
+      ],
+      "eta_cross_check_rel_error": null,
+      "fd_nll_directional_derivative": 5.999840940464907,
+      "nll_rel_error": 6.876951683619159e-9,
+      "per_time": [
+        {
+          "fd_directional_derivative": 0.0,
+          "production_directional_derivative": 0.0,
+          "rel_error": 0.0,
+          "time": 0.5
+        },
+        {
+          "fd_directional_derivative": 0.0,
+          "production_directional_derivative": 0.0,
+          "rel_error": 0.0,
+          "time": 1.0
+        },
+        {
+          "fd_directional_derivative": 0.0,
+          "production_directional_derivative": 0.0,
+          "rel_error": 0.0,
+          "time": 2.0
+        },
+        {
+          "fd_directional_derivative": 0.0,
+          "production_directional_derivative": 0.0,
+          "rel_error": 0.0,
+          "time": 4.0
+        },
+        {
+          "fd_directional_derivative": 0.0,
+          "production_directional_derivative": 0.0,
+          "rel_error": 0.0,
+          "time": 8.0
+        },
+        {
+          "fd_directional_derivative": 0.0,
+          "production_directional_derivative": 0.0,
+          "rel_error": 0.0,
+          "time": 12.0
+        }
+      ],
+      "production_nll_directional_derivative": 5.99984089920429
+    },
+    {
+      "direction": [
+        0.0,
+        0.0,
+        0.0,
         1.0
       ],
-      "eta_cross_check_rel_error": 0.000013140226793217913,
+      "eta_cross_check_rel_error": 0.000014323617402889344,
       "fd_nll_directional_derivative": 0.4231399526244406,
-      "nll_rel_error": 0.000930610161104517,
+      "nll_rel_error": 0.0009317935517141884,
       "per_time": [
         {
           "fd_directional_derivative": -10.54206013911596,
-          "production_directional_derivative": -10.542059526203355,
-          "rel_error": 5.8139737196861795e-8,
+          "production_directional_derivative": -10.542059526362218,
+          "rel_error": 5.812466773768922e-8,
           "time": 0.5
         },
         {
           "fd_directional_derivative": -19.86527009350425,
-          "production_directional_derivative": -19.865268115862627,
-          "rel_error": 9.955271760652571e-8,
+          "production_directional_derivative": -19.865268122694246,
+          "rel_error": 9.920881995589122e-8,
           "time": 1.0
         },
         {
           "fd_directional_derivative": -34.40680632532889,
-          "production_directional_derivative": -34.40680362070422,
-          "rel_error": 7.860725707667313e-8,
+          "production_directional_derivative": -34.40680370331711,
+          "rel_error": 7.620619457334945e-8,
           "time": 2.0
         },
         {
           "fd_directional_derivative": -45.46798366469318,
-          "production_directional_derivative": -45.46798809017471,
-          "rel_error": 9.733181837442479e-8,
+          "production_directional_derivative": -45.46798781100418,
+          "rel_error": 9.119188196266498e-8,
           "time": 4.0
         },
         {
           "fd_directional_derivative": -22.102644006238847,
-          "production_directional_derivative": -22.102641217601324,
-          "rel_error": 1.2616759889803883e-7,
+          "production_directional_derivative": -22.102641520499578,
+          "rel_error": 1.1246343509081327e-7,
           "time": 8.0
         },
         {
           "fd_directional_derivative": -5.0814025381518135,
-          "production_directional_derivative": -5.0814030426211385,
-          "rel_error": 9.92775756678261e-8,
+          "production_directional_derivative": -5.08140301018501,
+          "rel_error": 9.289427337947237e-8,
           "time": 12.0
         }
       ],
-      "production_nll_directional_derivative": 0.4222093424633361
+      "production_nll_directional_derivative": 0.4222081590727264
     },
     {
       "direction": [
         1.0,
         -1.0,
+        0.5,
         0.5
       ],
       "eta_cross_check_rel_error": null,
-      "fd_nll_directional_derivative": 0.9586606773048789,
-      "nll_rel_error": 0.0018283717190863413,
+      "fd_nll_directional_derivative": 3.958218751449749,
+      "nll_rel_error": 0.0003710052440597502,
       "per_time": [
         {
           "fd_directional_derivative": -20.646634003185227,
-          "production_directional_derivative": -20.64663527041035,
-          "rel_error": 6.137683861024636e-8,
+          "production_directional_derivative": -20.646635270761188,
+          "rel_error": 6.139383109343537e-8,
           "time": 0.5
         },
         {
           "fd_directional_derivative": -39.19882017903831,
-          "production_directional_derivative": -39.19882074577267,
-          "rel_error": 1.4457944441649588e-8,
+          "production_directional_derivative": -39.19882076168231,
+          "rel_error": 1.4863814861511027e-8,
           "time": 1.0
         },
         {
           "fd_directional_derivative": -68.97353084738711,
-          "production_directional_derivative": -68.97352166741628,
-          "rel_error": 1.3309411188196895e-7,
+          "production_directional_derivative": -68.97352189212002,
+          "rel_error": 1.2983628620161444e-7,
           "time": 2.0
         },
         {
           "fd_directional_derivative": -94.27763472981354,
-          "production_directional_derivative": -94.27763192225267,
-          "rel_error": 2.977971268992701e-8,
+          "production_directional_derivative": -94.27763149131664,
+          "rel_error": 3.4350637996376954e-8,
           "time": 4.0
         },
         {
           "fd_directional_derivative": -48.759512852192266,
-          "production_directional_derivative": -48.759506474847036,
-          "rel_error": 1.3079181592753137e-7,
+          "production_directional_derivative": -48.75950707145429,
+          "rel_error": 1.1855610609749134e-7,
           "time": 8.0
         },
         {
           "fd_directional_derivative": -11.653943581265702,
-          "production_directional_derivative": -11.653943480838365,
-          "rel_error": 8.617455272269327e-9,
+          "production_directional_derivative": -11.65394342569064,
+          "rel_error": 1.3349563697590764e-8,
           "time": 12.0
         }
       ],
-      "production_nll_directional_derivative": 0.9568323055857926
+      "production_nll_directional_derivative": 3.9567502315358256
     }
   ],
   "step_h": 0.0001

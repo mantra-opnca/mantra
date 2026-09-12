@@ -1,0 +1,222 @@
+{
+  "description": "issue #128 round 2: conditional_nll_directional_derivative's residual-parameter-aware output vs. conditional_nll_joint_gradient_hessian's dense gradient dotted with the same direction, on fixtures with a real residual parameter.",
+  "fixtures": [
+    {
+      "fixture": "one_compartment_iv_bolus_michaelis_menten",
+      "joint_gradient": [
+        0.4222201949548581,
+        -0.32352571413899306,
+        5.999840896237829,
+        0.4222201949548581
+      ],
+      "max_rel_error": 0.00004702868358530399,
+      "p": 2,
+      "q": 1,
+      "r": 1,
+      "rows": [
+        {
+          "abs_error": 0.00004702868358530399,
+          "direction": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "expected_gradient_dot_direction": 0.4222201949548581,
+          "production_directional_derivative": 0.42217316627127277,
+          "rel_error": 0.00004702868358530399
+        },
+        {
+          "abs_error": 0.000028075733492227695,
+          "direction": [
+            0.0,
+            1.0,
+            0.0,
+            0.0
+          ],
+          "expected_gradient_dot_direction": -0.32352571413899306,
+          "production_directional_derivative": -0.32349763840550083,
+          "rel_error": 0.000028075733492227695
+        },
+        {
+          "abs_error": 4.149907084638471e-9,
+          "direction": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "expected_gradient_dot_direction": 5.999840896237829,
+          "production_directional_derivative": 5.999840900387736,
+          "rel_error": 6.916695219769328e-10
+        },
+        {
+          "abs_error": 0.00004702868358530399,
+          "direction": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "expected_gradient_dot_direction": 0.4222201949548581,
+          "production_directional_derivative": 0.42217316627127277,
+          "rel_error": 0.00004702868358530399
+        },
+        {
+          "abs_error": 0.00006597748377146218,
+          "direction": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "expected_gradient_dot_direction": 6.520755572008552,
+          "production_directional_derivative": 6.5206895945247805,
+          "rel_error": 0.000010118073441470755
+        },
+        {
+          "abs_error": 8.758955754251119e-6,
+          "direction": [
+            0.3,
+            0.6966659241809874,
+            0.1977835591892675,
+            -0.07032587293109299
+          ],
+          "expected_gradient_dot_direction": 1.0582536010974075,
+          "production_directional_derivative": 1.0582623600531618,
+          "rel_error": 8.276802219400052e-6
+        }
+      ]
+    },
+    {
+      "fixture": "two_compartment_iv_bolus",
+      "joint_gradient": [
+        -8504.384211303386,
+        20974.35552565719,
+        -9692.644098883125,
+        -2777.3272154706565,
+        -39970.6854096566,
+        -8504.384211303386
+      ],
+      "max_rel_error": 1.334330584414148e-8,
+      "p": 4,
+      "q": 1,
+      "r": 1,
+      "rows": [
+        {
+          "abs_error": 0.00003124525028397329,
+          "direction": [
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "expected_gradient_dot_direction": -8504.384211303386,
+          "production_directional_derivative": -8504.384180058136,
+          "rel_error": 3.6740167785980863e-9
+        },
+        {
+          "abs_error": 0.00012500521916081198,
+          "direction": [
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "expected_gradient_dot_direction": 20974.35552565719,
+          "production_directional_derivative": 20974.35540065197,
+          "rel_error": 5.959907516962679e-9
+        },
+        {
+          "abs_error": 0.00012933191464981064,
+          "direction": [
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "expected_gradient_dot_direction": -9692.644098883125,
+          "production_directional_derivative": -9692.64396955121,
+          "rel_error": 1.334330584414148e-8
+        },
+        {
+          "abs_error": 0.00003557198215276003,
+          "direction": [
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0
+          ],
+          "expected_gradient_dot_direction": -2777.3272154706565,
+          "production_directional_derivative": -2777.3272510426386,
+          "rel_error": 1.2807991062274549e-8
+        },
+        {
+          "abs_error": 0.00008083742432063445,
+          "direction": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "expected_gradient_dot_direction": -39970.6854096566,
+          "production_directional_derivative": -39970.68549049403,
+          "rel_error": 2.0224177667242295e-9
+        },
+        {
+          "abs_error": 0.00003124525028397329,
+          "direction": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "expected_gradient_dot_direction": -8504.384211303386,
+          "production_directional_derivative": -8504.384180058136,
+          "rel_error": 3.6740167785980863e-9
+        },
+        {
+          "abs_error": 0.0000495921922265552,
+          "direction": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "expected_gradient_dot_direction": -48475.06962095997,
+          "production_directional_derivative": -48475.06967055216,
+          "rel_error": 1.0230453017258216e-9
+        },
+        {
+          "abs_error": 0.0000705071615811903,
+          "direction": [
+            0.3,
+            0.6966659241809874,
+            0.1977835591892675,
+            -0.07032587293109299,
+            0.4976453404554433,
+            0.6193948450493961
+          ],
+          "expected_gradient_dot_direction": -14819.721263723919,
+          "production_directional_derivative": -14819.72133423108,
+          "rel_error": 4.757657740417796e-9
+        }
+      ]
+    }
+  ],
+  "overall_max_rel_error": 0.00004702868358530399
+}

@@ -1,0 +1,24 @@
+{
+  "schema_version": "mantra.validation.directional-sensitivity-stiffness-event-density-verification/v1alpha1",
+  "all_passed": true,
+  "checks": [
+    {
+      "name": "benchmark measured all four stiff x event-density grid points",
+      "passed": true
+    },
+    {
+      "name": "directional (k=1) wall time beats dense by more than 50% at every grid point",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "name": "both paths report a nonzero step count at every grid point (the solve actually ran, not a degenerate zero-step no-op)",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "name": "dense dosing (20 doses) reports more solver steps than sparse dosing (1 dose) at matched stiffness -- the event-density knob has a real effect",
+      "passed": true
+    }
+  ]
+}

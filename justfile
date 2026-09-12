@@ -206,6 +206,20 @@ directional-sensitivity-spike:
     cargo run --release -p mantra-fit --example directional_sensitivity_benchmark
     python3 validation/scripts/verify_directional_sensitivity_scaling.py
 
+# Round 2 (issue #128): residual-parameter directions, the independent state/parameter-count sweep,
+# batched (k>1) directions, and the stiffness/event-density axis -- round 1's four follow-ups.
+# Exploratory, deliberately not part of `just validation`. See
+# validation/directional_sensitivity_spike/README.md's Round 2 section.
+directional-sensitivity-spike-round2:
+    cargo run --release -p mantra-engine --example ode_directional_residual_coordinate_oracle_validation
+    cargo run --release -p mantra-fit --example synthetic_chain_independent_oracle_validation
+    cargo run --release -p mantra-fit --example directional_sensitivity_dimension_sweep_benchmark
+    cargo run --release -p mantra-fit --example directional_sensitivity_batched_k_benchmark
+    cargo run --release -p mantra-fit --example directional_sensitivity_stiffness_event_density_benchmark
+    python3 validation/scripts/verify_directional_sensitivity_dimension_sweep.py
+    python3 validation/scripts/verify_directional_sensitivity_batched_k_scaling.py
+    python3 validation/scripts/verify_directional_sensitivity_stiffness_event_density.py
+
 optimizer-scaling:
     python3 validation/scripts/generate_optimizer_scaling_study.py .
     cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark

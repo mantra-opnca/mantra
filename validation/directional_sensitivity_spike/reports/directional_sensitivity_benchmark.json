@@ -6,7 +6,7 @@
       "dense": {
         "mean_augmented_state_width": 12.0,
         "mean_steps_per_solve": 290.0,
-        "mean_wall_time_us": 6882.84584,
+        "mean_wall_time_us": 7343.101659999999,
         "method": "dense (bdf_sens)",
         "total_solves": 50
       },
@@ -14,19 +14,19 @@
       "directional_k1": {
         "mean_augmented_state_width": 4.0,
         "mean_steps_per_solve": 238.0,
-        "mean_wall_time_us": 521.7833400000001,
+        "mean_wall_time_us": 566.725,
         "method": "directional (k=1)",
         "total_solves": 50
       },
       "fixture": "two_compartment_iv_bolus",
       "n_states": 2,
-      "wall_time_ratio": 0.07580924404373991
+      "wall_time_ratio": 0.07717787744749813
     },
     {
       "dense": {
         "mean_augmented_state_width": 4.0,
         "mean_steps_per_solve": 171.0,
-        "mean_wall_time_us": 1068.495,
+        "mean_wall_time_us": 1147.6675,
         "method": "dense (bdf_sens)",
         "total_solves": 50
       },
@@ -34,19 +34,19 @@
       "directional_k1": {
         "mean_augmented_state_width": 2.0,
         "mean_steps_per_solve": 168.0,
-        "mean_wall_time_us": 154.38834,
+        "mean_wall_time_us": 173.3275,
         "method": "directional (k=1)",
         "total_solves": 50
       },
       "fixture": "one_compartment_iv_bolus_michaelis_menten",
       "n_states": 1,
-      "wall_time_ratio": 0.1444914014571898
+      "wall_time_ratio": 0.15102588511045228
     },
     {
       "dense": {
         "mean_augmented_state_width": 12.0,
         "mean_steps_per_solve": 493.0,
-        "mean_wall_time_us": 9004.36416,
+        "mean_wall_time_us": 9770.295,
         "method": "dense (bdf_sens)",
         "total_solves": 50
       },
@@ -54,13 +54,13 @@
       "directional_k1": {
         "mean_augmented_state_width": 4.0,
         "mean_steps_per_solve": 383.0,
-        "mean_wall_time_us": 746.31084,
+        "mean_wall_time_us": 824.9141799999999,
         "method": "directional (k=1)",
         "total_solves": 50
       },
       "fixture": "tier6_mm_oral_sparse (calibration ladder)",
       "n_states": 2,
-      "wall_time_ratio": 0.08288323603295938
+      "wall_time_ratio": 0.0844308365305244
     }
   ]
 }

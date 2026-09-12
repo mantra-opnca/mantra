@@ -665,20 +665,29 @@ pub fn simulate_subject_with_directional_sensitivities(
 }
 
 /// Exact directional derivative of the per-subject conditional-mode objective (`conditional_nll`)
-/// along each of `directions` — the matrix-free sibling of `conditional_nll_gradient_hessian`
-/// (issue #128), chaining `simulate_subject_with_directional_sensitivities`'s per-record
-/// `directional_derivatives` through the same closed-form `record_nll_derivatives` this crate's
-/// dense conditional-mode gradient already uses (`conditional_nll_gradient_hessian_internal`'s
-/// `gradient[i] += d1 * sensitivity.eta_gradient[i]`, here contracted along a direction instead of
-/// expanded per basis coordinate), plus the eta prior's own exact directional derivative
-/// (`Omega^-1 eta` dotted with each direction's eta block). `directions` are vectors in the
-/// `[fixed_log_coordinates(); eta_ids]` joint coordinate.
+/// along each of `directions` — the matrix-free sibling of `conditional_nll_joint_gradient_hessian`
+/// (issue #128 round 2; round 1 was eta-prior-only). `directions` are vectors in the joint
+/// `[fixed_log; residual_log; eta]` coordinate `conditional_nll_joint_gradient_hessian` uses
+/// (`n = p + r + q`), not the `[fixed_log; eta]` coordinate `simulate_subject_with_directional_sensitivities`
+/// itself takes — residual parameters never enter the `generic_ode` RHS, so they cannot be seeded
+/// through `ode_derivative_forward` the way fixed/eta directions are, and are instead handled the
+/// same "applied post hoc" way `conditional_nll_joint_gradient_hessian` handles them.
 ///
-/// **Residual/error-model-parameter direction components are out of scope for this round**:
-/// residual parameters never enter the `generic_ode` RHS, so a residual-aware directional
-/// derivative needs the joint `[fixed_log; residual_log; eta]` likelihood chain
-/// (`conditional_nll_joint_gradient_hessian`'s coordinate) instead of this eta-prior-only one — see
-/// `validation/directional_sensitivity_spike/README.md`'s follow-ups.
+/// For a scalar objective `F`, the exact directional derivative along `v` is `gradient(F) . v`; no
+/// cross term is needed here the way `conditional_nll_joint_gradient_hessian`'s Hessian needs one
+/// (that Hessian's fixed/eta-residual cross block only exists because IT differentiates twice — a
+/// first-order directional derivative never needs it). So this chains:
+/// - the structural (fixed+eta) block through `simulate_subject_with_directional_sensitivities`'s
+///   per-record `directional_derivatives`, exactly as round 1 did (`record_nll_joint_derivatives`'s
+///   `local_gradient[0]` is the same `d(nll)/d(pred)` quantity round 1's `record_nll_derivatives`
+///   already returned as `d1`);
+/// - a new residual block, `local_gradient[1 + a] * sigma[a] * direction[p + a]` per residual
+///   parameter `a`, the same post-hoc log-chart multiplier
+///   `conditional_nll_joint_gradient_hessian`'s `gradient[p + a] += local_gradient[1 + a] * sigma[a]`
+///   applies, here dotted with the direction's residual component instead of expanded per basis
+///   coordinate;
+/// - the eta prior's own exact directional derivative (`Omega^-1 eta` dotted with each direction's
+///   eta block, now at offset `p + r` instead of round 1's `p`).
 pub fn conditional_nll_directional_derivative(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -686,16 +695,30 @@ pub fn conditional_nll_directional_derivative(
     directions: &[Vec<f64>],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<f64>> {
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
+    let sigma: Vec<f64> = model
+        .residual_parameter_values()
+        .into_iter()
+        .map(|(_, value)| value)
+        .collect();
+    // The ODE-facing sub-direction drops each direction's residual slice: [fixed_log; eta], the
+    // coordinate `simulate_subject_with_directional_sensitivities` itself takes.
+    let ode_directions: Vec<Vec<f64>> = directions
+        .iter()
+        .map(|v| v[..p].iter().chain(&v[p + r..]).copied().collect())
+        .collect();
     let sensitivities = simulate_subject_with_directional_sensitivities(
         model,
         subject,
         eta,
-        directions,
+        &ode_directions,
         generic_ode_solver,
     )?;
     let mut directional_gradient = vec![0.0; directions.len()];
     for sensitivity in &sensitivities {
-        let Some((_, d1, _)) = record_nll_derivatives(&sensitivity.prediction, &model.residual)?
+        let Some((_, local_gradient, _)) =
+            record_nll_joint_derivatives(&sensitivity.prediction, &model.residual)?
         else {
             continue;
         };
@@ -703,14 +726,18 @@ pub fn conditional_nll_directional_derivative(
             .iter_mut()
             .zip(&sensitivity.directional_derivatives)
         {
-            *g += d1 * dv;
+            *g += local_gradient[0] * dv;
+        }
+        for a in 0..r {
+            for (g, direction) in directional_gradient.iter_mut().zip(directions) {
+                *g += local_gradient[1 + a] * sigma[a] * direction[p + a];
+            }
         }
     }
     let omega_lower = cholesky(&model.omega)?;
     let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
-    let p = model.fixed_parameter_ids.len();
     for (g, direction) in directional_gradient.iter_mut().zip(directions) {
-        let eta_direction = &direction[p..];
+        let eta_direction = &direction[p + r..];
         *g += omega_inv_eta
             .iter()
             .zip(eta_direction)

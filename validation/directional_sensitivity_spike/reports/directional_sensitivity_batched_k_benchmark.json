@@ -1,0 +1,56 @@
+{
+  "dense_anchor": {
+    "mean_augmented_state_width": 42.0,
+    "wall_time_us": 32055.86166
+  },
+  "description": "issue #128 round 2: batched k-direction directional solves vs. k separate k=1 solves, at one fixed (n_states=3, n_fixed=12, n_eta=1) dimension=13 point, with the existing dense path as the k=dimension anchor.",
+  "dimension": 13,
+  "n_eta": 1,
+  "n_fixed": 12,
+  "n_states": 3,
+  "points": [
+    {
+      "batched_wall_time_us": 1348.31582,
+      "k": 1,
+      "k_separate_solves_wall_time_us": 1106.78834,
+      "mean_augmented_state_width": 6.0,
+      "speedup": 0.8208672801895924
+    },
+    {
+      "batched_wall_time_us": 1191.31584,
+      "k": 2,
+      "k_separate_solves_wall_time_us": 2117.92416,
+      "mean_augmented_state_width": 9.0,
+      "speedup": 1.7778024004112964
+    },
+    {
+      "batched_wall_time_us": 1373.92834,
+      "k": 3,
+      "k_separate_solves_wall_time_us": 3255.1491800000003,
+      "mean_augmented_state_width": 12.0,
+      "speedup": 2.369227772097634
+    },
+    {
+      "batched_wall_time_us": 1559.1525,
+      "k": 5,
+      "k_separate_solves_wall_time_us": 5492.65582,
+      "mean_augmented_state_width": 18.0,
+      "speedup": 3.522847072367841
+    },
+    {
+      "batched_wall_time_us": 1739.6525,
+      "k": 8,
+      "k_separate_solves_wall_time_us": 8834.086659999999,
+      "mean_augmented_state_width": 27.0,
+      "speedup": 5.078075454724434
+    },
+    {
+      "batched_wall_time_us": 2164.56582,
+      "k": 13,
+      "k_separate_solves_wall_time_us": 14255.484980000001,
+      "mean_augmented_state_width": 42.0,
+      "speedup": 6.5858403788340345
+    }
+  ],
+  "repeats_per_measurement": 50
+}

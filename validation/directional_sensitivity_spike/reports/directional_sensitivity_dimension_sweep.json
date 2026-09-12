@@ -1,0 +1,188 @@
+{
+  "description": "issue #128 round 2: independent state-count x parameter-count sweep using support::synthetic_generic_ode's chain family, dense (bdf_sens) vs. directional k=1, isolating each axis the other holds fixed.",
+  "dimension_axis_fixed_n_states": [
+    {
+      "dense_mean_augmented_state_width": 12.0,
+      "dense_wall_time_us": 4140.469466666666,
+      "dimension": 3,
+      "directional_k1_wall_time_us": 714.4986333333333,
+      "directional_mean_augmented_state_width": 6.0,
+      "n_fixed": 2,
+      "n_states": 3,
+      "wall_time_ratio": 0.17256464250865464
+    },
+    {
+      "dense_mean_augmented_state_width": 18.0,
+      "dense_wall_time_us": 7623.229166666667,
+      "dimension": 5,
+      "directional_k1_wall_time_us": 810.0083333333333,
+      "directional_mean_augmented_state_width": 6.0,
+      "n_fixed": 4,
+      "n_states": 3,
+      "wall_time_ratio": 0.10625527786507795
+    },
+    {
+      "dense_mean_augmented_state_width": 24.0,
+      "dense_wall_time_us": 12409.4625,
+      "dimension": 7,
+      "directional_k1_wall_time_us": 866.0194666666667,
+      "directional_mean_augmented_state_width": 6.0,
+      "n_fixed": 6,
+      "n_states": 3,
+      "wall_time_ratio": 0.06978702475362383
+    },
+    {
+      "dense_mean_augmented_state_width": 33.0,
+      "dense_wall_time_us": 21924.820833333335,
+      "dimension": 10,
+      "directional_k1_wall_time_us": 1053.9014,
+      "directional_mean_augmented_state_width": 6.0,
+      "n_fixed": 9,
+      "n_states": 3,
+      "wall_time_ratio": 0.04806887171445908
+    },
+    {
+      "dense_mean_augmented_state_width": 42.0,
+      "dense_wall_time_us": 32249.95,
+      "dimension": 13,
+      "directional_k1_wall_time_us": 1178.4555333333333,
+      "directional_mean_augmented_state_width": 6.0,
+      "n_fixed": 12,
+      "n_states": 3,
+      "wall_time_ratio": 0.036541313500744445
+    },
+    {
+      "dense_mean_augmented_state_width": 54.0,
+      "dense_wall_time_us": 54752.751399999994,
+      "dimension": 17,
+      "directional_k1_wall_time_us": 1429.0888666666665,
+      "directional_mean_augmented_state_width": 6.0,
+      "n_fixed": 16,
+      "n_states": 3,
+      "wall_time_ratio": 0.026100768091567843
+    },
+    {
+      "dense_mean_augmented_state_width": 66.0,
+      "dense_wall_time_us": 74470.2375,
+      "dimension": 21,
+      "directional_k1_wall_time_us": 1580.9194666666667,
+      "directional_mean_augmented_state_width": 6.0,
+      "n_fixed": 20,
+      "n_states": 3,
+      "wall_time_ratio": 0.021228876390607276
+    },
+    {
+      "dense_mean_augmented_state_width": 78.0,
+      "dense_wall_time_us": 100028.0014,
+      "dimension": 25,
+      "directional_k1_wall_time_us": 1771.1055333333336,
+      "directional_mean_augmented_state_width": 6.0,
+      "n_fixed": 24,
+      "n_states": 3,
+      "wall_time_ratio": 0.017706097378182083
+    }
+  ],
+  "repeats_per_measurement": 30,
+  "states_axis_fixed_dimension": [
+    {
+      "dense_mean_augmented_state_width": 6.0,
+      "dense_wall_time_us": 2970.5888666666665,
+      "dimension": 5,
+      "directional_k1_wall_time_us": 214.36803333333333,
+      "directional_mean_augmented_state_width": 2.0,
+      "n_fixed": 4,
+      "n_states": 1,
+      "wall_time_ratio": 0.0721634810319202
+    },
+    {
+      "dense_mean_augmented_state_width": 12.0,
+      "dense_wall_time_us": 5485.9375,
+      "dimension": 5,
+      "directional_k1_wall_time_us": 543.3736333333334,
+      "directional_mean_augmented_state_width": 4.0,
+      "n_fixed": 4,
+      "n_states": 2,
+      "wall_time_ratio": 0.09904845495110605
+    },
+    {
+      "dense_mean_augmented_state_width": 18.0,
+      "dense_wall_time_us": 7603.854166666667,
+      "dimension": 5,
+      "directional_k1_wall_time_us": 790.2208333333333,
+      "directional_mean_augmented_state_width": 6.0,
+      "n_fixed": 4,
+      "n_states": 3,
+      "wall_time_ratio": 0.10392372289272162
+    },
+    {
+      "dense_mean_augmented_state_width": 24.0,
+      "dense_wall_time_us": 11068.677766666666,
+      "dimension": 5,
+      "directional_k1_wall_time_us": 1091.4486000000002,
+      "directional_mean_augmented_state_width": 8.0,
+      "n_fixed": 4,
+      "n_states": 4,
+      "wall_time_ratio": 0.0986069540561474
+    },
+    {
+      "dense_mean_augmented_state_width": 30.0,
+      "dense_wall_time_us": 13783.2764,
+      "dimension": 5,
+      "directional_k1_wall_time_us": 1566.2569333333336,
+      "directional_mean_augmented_state_width": 10.0,
+      "n_fixed": 4,
+      "n_states": 5,
+      "wall_time_ratio": 0.11363458787878138
+    },
+    {
+      "dense_mean_augmented_state_width": 36.0,
+      "dense_wall_time_us": 15271.669433333333,
+      "dimension": 5,
+      "directional_k1_wall_time_us": 1913.2597333333333,
+      "directional_mean_augmented_state_width": 12.0,
+      "n_fixed": 4,
+      "n_states": 6,
+      "wall_time_ratio": 0.12528163614891236
+    },
+    {
+      "dense_mean_augmented_state_width": 42.0,
+      "dense_wall_time_us": 19494.4111,
+      "dimension": 5,
+      "directional_k1_wall_time_us": 2368.593033333333,
+      "directional_mean_augmented_state_width": 14.0,
+      "n_fixed": 4,
+      "n_states": 7,
+      "wall_time_ratio": 0.12150113287255612
+    },
+    {
+      "dense_mean_augmented_state_width": 48.0,
+      "dense_wall_time_us": 22312.0875,
+      "dimension": 5,
+      "directional_k1_wall_time_us": 2591.920833333333,
+      "directional_mean_augmented_state_width": 16.0,
+      "n_fixed": 4,
+      "n_states": 8,
+      "wall_time_ratio": 0.11616666676003906
+    },
+    {
+      "dense_mean_augmented_state_width": 54.0,
+      "dense_wall_time_us": 25383.997233333335,
+      "dimension": 5,
+      "directional_k1_wall_time_us": 3179.0653,
+      "directional_mean_augmented_state_width": 18.0,
+      "n_fixed": 4,
+      "n_states": 9,
+      "wall_time_ratio": 0.12523895550324785
+    },
+    {
+      "dense_mean_augmented_state_width": 60.0,
+      "dense_wall_time_us": 28551.452766666665,
+      "dimension": 5,
+      "directional_k1_wall_time_us": 3739.2736,
+      "directional_mean_augmented_state_width": 20.0,
+      "n_fixed": 4,
+      "n_states": 10,
+      "wall_time_ratio": 0.13096614139248067
+    }
+  ]
+}
