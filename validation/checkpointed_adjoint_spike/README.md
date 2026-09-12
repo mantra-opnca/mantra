@@ -1,4 +1,4 @@
-# Checkpointed discrete adjoint for `generic_ode` — issue #129, round 1
+# Checkpointed discrete adjoint for `generic_ode` — issue #129
 
 This is a research spike, not a scientific-invariant gate: it is not wired into `just validation`.
 Per issue #129's own decision gate, "production integration should be a follow-up, not part of
@@ -49,16 +49,18 @@ New production code (all additive, `generic_ode`-only, zero changes to existing 
 - `crates/mantra-engine/src/telemetry.rs`: new `SolveOrder::Adjoint` bucket.
 
 **Scope (round 1): a single continuous integration span only.** After
-`mantra_data::lower_doses_for_execution`, a subject must reduce to at most one `BolusDose` at time
+`mantra_data::lower_doses_for_execution`, a subject had to reduce to at most one `BolusDose` at time
 `0.0` followed only by observation-like records — no infusion start/stop, no extravascular dosing,
-no dose after the first record. Anything else returns `MantraError::Unsupported` rather than
-attempting a partial/approximate checkpoint scheme across event boundaries. This restriction is
-what makes the forward pass's initial state exactly parameter-independent (`dy0/dtheta = 0`, since
-a dose amount is subject data, never a model parameter), which is what lets `init_sens_adjoint` be
+no dose after the first record. Anything else returned `MantraError::Unsupported` rather than
+attempting a partial/approximate checkpoint scheme across event boundaries. This restriction was
+what made the forward pass's initial state exactly parameter-independent (`dy0/dtheta = 0`, since
+a dose amount is subject data, never a model parameter), which is what let `init_sens_adjoint` be
 the zero closure rather than needing to thread `dy0/dtheta` through the way `solve_ode_segment`'s
-native-sensitivity path does. Only the `bdf` `generic_ode` solver method is supported (diffsol's
-adjoint machinery is not available for `esdirk34`/`tsit45`, and `rodas4` is this repo's own
-hand-rolled integrator with no adjoint capability at all).
+native-sensitivity path does. **Round 2 lifts this to multiple boluses and infusions** (see "Round
+2" below) — only the `bdf` `generic_ode` solver method remains restricted (diffsol's adjoint
+machinery is not available for `esdirk34`/`tsit45`, and `rodas4` is this repo's own hand-rolled
+integrator with no adjoint capability at all), along with `ExtravascularDose` (unsupported for
+`generic_ode` regardless of round) and two boundary events at the same timestamp.
 
 Residual parameters and the eta prior are handled exactly like
 `conditional_nll_directional_derivative`: residual parameters never enter the `generic_ode` RHS, so
@@ -72,6 +74,7 @@ added after.
 ```sh
 cargo run --release -p mantra-engine --example ode_adjoint_gradient_oracle_validation
 cargo run --release -p mantra-engine --example ode_adjoint_finite_difference_cross_check
+cargo run --release -p mantra-fit --example checkpointed_adjoint_multisegment_oracle_validation
 cargo run --release -p mantra-fit --example checkpointed_adjoint_benchmark
 ```
 
@@ -125,48 +128,99 @@ comparator's cost at the top of this range makes a larger repeat count prohibiti
 
 **Two honest, opposite-direction findings, not one clean win:**
 
-- **Against the batched forward JVP, the adjoint currently loses in absolute wall time at every
-  point measured** — 17-34x slower, worsening (not improving) as dimension grows (`n_fixed=4`:
-  18.2x; `n_fixed=24`: 34.4x). This is very likely implementation overhead, not a property of the
-  adjoint method itself: `rhs_adjoint`/`rhs_sens_adjoint` rebuild a fresh `BTreeMap` per state/
-  parameter column probe on every single RHS-adjoint callback invocation (i.e. every Newton
-  iteration of every accepted step of both the forward *and* backward passes), where the batched
-  directional path's augmented-state design pays that allocation cost only once per solve. Reusing
-  a preallocated probe structure across columns is the obvious round-2 optimization; until it's
-  done, round 1's claim is limited to correctness and composability, not absolute performance
-  against issue #128's primitive at these fixture scales.
-- **Against the existing dense joint gradient/Hessian path, the adjoint wins decisively, and the
-  gap widens sharply with dimension** — at `n_fixed=2` (`n=4`) the adjoint is ~5x *slower*
-  (14.5ms vs. 2.9ms); by `n_fixed=9` (`n=11`) it is already faster (0.48x); by `n_fixed=24`
-  (`n=26`) the dense path costs **15.5 seconds** per call against the adjoint's 171ms — a 90x
-  win. This is the quartic-ish blowup issue #129's own motivation names (`conditional_nll_joint_gradient_hessian`
-  needs a third-order tensor per subject for the IFT closure) against the adjoint's much
-  shallower growth (12ms to 171ms, a ~14x cost increase over the same ~6.5x dimension range).
+- **Against the batched forward JVP, the adjoint still loses in absolute wall time at every point
+  measured, but the gap has narrowed sharply since round 1** — round 2's `BTreeMap`-elimination fix
+  (see "Round 2" below) turned round 1's 17-34x loss, *worsening* with dimension, into a 4.4-10.4x
+  loss that now *shrinks* as dimension grows (`n_fixed=4`, `n_states=1..8`: 10.4x down to 4.4x;
+  `n_fixed=2..24` at `n_states=3`: 9.1x down to 5.1x). The remaining gap is consistent with real,
+  structural cost the batching fix cannot remove — the adjoint still pays for a full backward
+  diffsol solve (its own Newton iterations, its own checkpointed forward pass) on top of the now
+  O(n) probe cost per callback, where the batched JVP is exactly one augmented forward solve.
+- **Against the existing dense joint gradient/Hessian path, the adjoint's already-decisive win
+  widened further** — at `n_fixed=2` (`n=4`) the adjoint is now only ~2.6x slower (7.7ms vs.
+  3.0ms, down from ~5x); by `n_fixed=6` (`n=8`) it is already faster (0.54x); by `n_fixed=24`
+  (`n=26`) the dense path costs **15.4 seconds** per call against the adjoint's **25.6ms** — a
+  ~600x win (up from round 1's 90x, since the adjoint side alone got ~6-7x faster while the dense
+  comparator is unchanged).
 
-Both are real measurements worth keeping in view for round 2: the crossover-point evidence issue
-#129's decision gate and issue #128's "Benchmark design" section ask for exists and favors the
-adjoint at realistic-to-large parameter counts, but round 1's unoptimized implementation is not
-yet the right baseline for a head-to-head against the already-fast batched JVP.
+Both are real measurements, now against an optimized adjoint baseline: the crossover-point evidence
+issue #129's decision gate and issue #128's "Benchmark design" section ask for exists and favors
+the adjoint even more strongly at realistic-to-large parameter counts than round 1 found, though it
+remains slower than issue #128's own primitive in absolute terms at these fixture scales.
+
+## Round 2: `BTreeMap` elimination + multi-segment dose/infusion generalization
+
+**`BTreeMap` elimination** (`rhs_adjoint`/`rhs_sens_adjoint`, `crates/mantra-engine/src/ode.rs`):
+round 1's per-column loop rebuilt a fresh `BTreeMap<SemanticId, ForwardValue>` and called
+`ExecutableModelPlan::ode_derivative_forward` once per (row, column) pair — O(n²) calls for
+`rhs_adjoint`, O(n·(p+q)) for `rhs_sens_adjoint`, on every Newton iteration of every accepted step
+of both the forward and backward diffsol passes. Both closures now build one `n`-wide (respectively
+`(p+q)`-wide) simultaneous unit-tangent probe per callback — the same batching
+`solve_ode_segment_directional` (issue #128) already uses for the forward JVP — dropping both to
+O(n) calls and one map build each. Zero change to the computed result: both existing oracle
+examples (`ode_adjoint_gradient_oracle_validation`, `ode_adjoint_finite_difference_cross_check`)
+reproduce round 1's exact error numbers unchanged, confirming this is a pure algorithmic
+restructuring. Benchmark numbers above are post-fix.
+
+**Multi-segment dose/infusion generalization** (`simulate_subject_ode_forward_adjoint`,
+`crates/mantra-engine/src/ode.rs`): lifts round 1's single-continuous-segment restriction using
+diffsol's own `root_adjoint_implicit`/`reset_adjoint_implicit` builder API rather than hand-rolled
+segment chaining — confirmed against diffsol 0.16.2's source and its own test suite
+(`exponential_decay_with_single_reset_root_problem_adjoint`) that `solve_dense_with_checkpointing`
+already splits checkpoints at registered reset events and `solve_adjoint_backwards_pass` already
+carries the costate across each boundary via `apply_reset_with_adjoint`. Every boundary this
+codebase executes (`BolusDose`, `InfusionStart`, `InfusionStop`) is an affine jump with identity
+state-Jacobian and zero parameter-Jacobian (`apply_ode_boundary_effect`'s own semantics — a dose
+amount or infusion rate is subject data, never a model parameter), so every boundary strictly after
+`t=0` becomes one time-only root (`y[k] = t - t_event_k`, zero root Jacobian/adjoint/sens-adjoint)
+paired with one shared reset (identity/negated-identity/zero for `reset_jac`/`reset_adjoint`/
+`reset_sens_adjoint`, matching diffsol's own `exponential_decay_reset_y_plus_2r_*` precedent for an
+identity-shaped reset). A boundary at exactly `t=0` is folded directly into the initial condition
+(`y0` for a bolus, `initial_infusion_rate` for an infusion start/stop) instead of becoming a root —
+registering a root exactly at the start of integration was tried and empirically broke diffsol's
+own root detection (both round-1 fixtures' errors jumped from ~1e-6 to O(1)-O(1e4)), so this is a
+genuine restriction on where a root may be placed, not just an optimization. The active infusion
+rate is computed as a piecewise-constant function of `t` inside `rhs`/`jac` (`initial_infusion_rate`
+plus every `InfusionStart`/`InfusionStop` delta at or before `t`) rather than a per-segment captured
+constant, since one diffsol solve now spans every segment; `rhs_adjoint`/`rhs_sens_adjoint` need no
+equivalent change, since an additive state-/parameter-independent term contributes exactly zero to
+any Jacobian-transpose action. Two boundary events within `1e-9` (relative to the subject's own time
+scale) of each other are rejected as `MantraError::Unsupported` — simultaneous root firing is a
+deliberate non-goal, not a silently-approximated case.
+
+Validated in `checkpointed_adjoint_multisegment_oracle_validation`
+(`crates/mantra-fit/examples/`, since the fixtures are built programmatically from issue #128
+round 2's `synthetic_generic_ode` family rather than loaded from a static `fixtures/*.json` file)
+against the same two checks round 1's own oracle validation uses — component-by-component agreement
+with `conditional_nll_joint_gradient_hessian`'s dense gradient, plus the forward/backward
+composability identity against `conditional_nll_directional_derivative`:
+
+| Fixture | Shape | Max rel. error | Max composability rel. error |
+|---|---|---|---|
+| `synthetic_chain_multibolus` | 3 boluses, interleaved observations | 3.3e-6 | 3.3e-6 |
+| `synthetic_chain_infusion` | `InfusionStart`/`InfusionStop` pair at `t=0`/`t=2`, observations during and after | 1.5e-6 | 1.5e-6 |
+
+Both well inside the 1e-4 gate — comparable in magnitude to round 1's own single-segment fixtures.
+Round 1's two existing oracle/FD examples were re-run unmodified after this change and reproduce
+round 1's exact numbers, confirming the `nroots=0` (no boundary after `t=0`) case degenerates
+correctly to round 1's original behavior.
 
 ## Decision: positive, scope- and performance-limited
 
-Round 1's own scope (single continuous segment, `bdf` only) is enough evidence to answer the
-question issue #128 and #129 both needed answered — a concrete, validated, composable adjoint
-API exists, and it decisively beats the existing dense joint gradient/Hessian path as dimension
-grows — without yet answering issue #129's harder research questions 2-5, and without yet being
-competitive with issue #128's own primitive in absolute terms (see Benchmark above). Those, plus
-lifting the single-segment restriction (dose/infusion/reset checkpointing across multiple
-segments) and the transpose-probe allocation overhead, are round 2's job.
+Round 1's own scope (single continuous segment, `bdf` only) was enough evidence to answer the
+question issue #128 and #129 both needed answered — a concrete, validated, composable adjoint API
+exists, and it decisively beats the existing dense joint gradient/Hessian path as dimension grows.
+Round 2 closes most of the gap against issue #128's own primitive (10.4x-4.4x loss, down from
+17-34x), widens the win against the dense path further (~600x at `n_fixed=24`, up from ~90x), and
+lifts the single-segment restriction to arbitrary interleaved boluses/infusions — the actual
+generalization research question 1 asked for — validated to the same 1e-6-level accuracy round 1's
+own fixtures achieved. It does not yet answer issue #129's harder research questions 2-5, and is
+not yet fully competitive with issue #128's primitive in absolute terms (see Benchmark above).
 
-## Follow-ups (round 2)
+## Follow-ups (round 3+)
 
-- **Eliminate the per-column `BTreeMap` reconstruction in `rhs_adjoint`/`rhs_sens_adjoint`** — the
-  measured cause of the adjoint's 17-34x wall-time loss against the batched forward JVP (see
-  Benchmark above); a preallocated, mutated-in-place probe structure should close most or all of
-  that gap without touching correctness.
-- **Multi-segment/dose/infusion/reset checkpointing** — the actual generalization research
-  question 1 asks for; round 1 deliberately narrowed to the case diffsol's adjoint API already
-  handles cleanly (one continuous span).
+- **Close the remaining 4-10x gap against the batched forward JVP**, if further investigation shows
+  it is implementation overhead rather than an intrinsic cost of a full backward diffsol solve.
 - **Conditional-mode directional differentiation** (`Hηη·Dη̂[v] = -Qηθ·v`) — research question 2.
 - **Population-objective Hessian-vector products**, wired into `mantra-fit`'s RTR Steihaug-Toint
   dense matvec (`crates/mantra-fit/src/rtr.rs`'s `steihaug_toint_tcg`) — research question 3.

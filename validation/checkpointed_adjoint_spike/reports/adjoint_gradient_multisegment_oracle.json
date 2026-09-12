@@ -1,0 +1,255 @@
+{
+  "description": "issue #129 round 2: conditional_nll_adjoint_gradient's checkpointed-adjoint full gradient, now generalized past round 1's single-continuous-segment scope, against conditional_nll_joint_gradient_hessian's dense gradient on multi-bolus and infusion subjects, plus the composability identity against issue #128's conditional_nll_directional_derivative.",
+  "fixtures": [
+    {
+      "adjoint_gradient": [
+        132.04764650359448,
+        -1163.5785627867078,
+        -1289.6297671790758,
+        132.04764650359448
+      ],
+      "composability_rows": [
+        {
+          "abs_error": 0.00035536844680450486,
+          "backward_vjp_dot_direction": 132.04764650359448,
+          "direction": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "forward_jvp": 132.04729113514767,
+          "rel_error": 2.691221029599105e-6
+        },
+        {
+          "abs_error": 0.0038843043439555913,
+          "backward_vjp_dot_direction": -1163.5785627867078,
+          "direction": [
+            0.0,
+            1.0,
+            0.0,
+            0.0
+          ],
+          "forward_jvp": -1163.5824470910518,
+          "rel_error": 3.3382287208494128e-6
+        },
+        {
+          "abs_error": 0.00020397701905494614,
+          "backward_vjp_dot_direction": -1289.6297671790758,
+          "direction": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "forward_jvp": -1289.6295632020567,
+          "rel_error": 1.5816713952220975e-7
+        },
+        {
+          "abs_error": 0.00035536844680450486,
+          "backward_vjp_dot_direction": 132.04764650359448,
+          "direction": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "forward_jvp": 132.04729113514767,
+          "rel_error": 2.691221029599105e-6
+        },
+        {
+          "abs_error": 0.004494725093536545,
+          "backward_vjp_dot_direction": -2189.1130369585944,
+          "direction": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "forward_jvp": -2189.117531683688,
+          "rel_error": 2.053213237061591e-6
+        },
+        {
+          "abs_error": 0.002778480586812293,
+          "backward_vjp_dot_direction": -1035.3651722478742,
+          "direction": [
+            0.3,
+            0.6966659241809874,
+            0.1977835591892675,
+            -0.07032587293109299
+          ],
+          "forward_jvp": -1035.367950728461,
+          "rel_error": 2.683568276241715e-6
+        }
+      ],
+      "dense_gradient": [
+        132.04733144147963,
+        -1163.5824314074828,
+        -1289.6297622740535,
+        132.04733144147963
+      ],
+      "fixture": "synthetic_chain_multibolus",
+      "max_composability_rel_error": 3.3382287208494128e-6,
+      "max_rel_error": 3.324750074009241e-6,
+      "p": 2,
+      "per_component": [
+        {
+          "abs_error": 0.0003150621148506616,
+          "adjoint": 132.04764650359448,
+          "coordinate": 0,
+          "dense": 132.04733144147963,
+          "rel_error": 2.385978659404336e-6
+        },
+        {
+          "abs_error": 0.003868620774937881,
+          "adjoint": -1163.5785627867078,
+          "coordinate": 1,
+          "dense": -1163.5824314074828,
+          "rel_error": 3.324750074009241e-6
+        },
+        {
+          "abs_error": 4.905022251477931e-6,
+          "adjoint": -1289.6297671790758,
+          "coordinate": 2,
+          "dense": -1289.6297622740535,
+          "rel_error": 3.8034344390662304e-9
+        },
+        {
+          "abs_error": 0.0003150621148506616,
+          "adjoint": 132.04764650359448,
+          "coordinate": 3,
+          "dense": 132.04733144147963,
+          "rel_error": 2.385978659404336e-6
+        }
+      ],
+      "q": 1,
+      "r": 1
+    },
+    {
+      "adjoint_gradient": [
+        23.98885937609685,
+        -51.99589755976369,
+        -70.98476323981848,
+        23.98885937609685
+      ],
+      "composability_rows": [
+        {
+          "abs_error": 0.00003568637792739082,
+          "backward_vjp_dot_direction": 23.98885937609685,
+          "direction": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "forward_jvp": 23.98889506247478,
+          "rel_error": 1.487620744284055e-6
+        },
+        {
+          "abs_error": 0.000027959316000192302,
+          "backward_vjp_dot_direction": -51.99589755976369,
+          "direction": [
+            0.0,
+            1.0,
+            0.0,
+            0.0
+          ],
+          "forward_jvp": -51.99586960044769,
+          "rel_error": 5.377218655066319e-7
+        },
+        {
+          "abs_error": 1.2046860575765095e-6,
+          "backward_vjp_dot_direction": -70.98476323981848,
+          "direction": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "forward_jvp": -70.98476444450453,
+          "rel_error": 1.697105099951872e-8
+        },
+        {
+          "abs_error": 0.00003568637792739082,
+          "backward_vjp_dot_direction": 23.98885937609685,
+          "direction": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "forward_jvp": 23.98889506247478,
+          "rel_error": 1.487620744284055e-6
+        },
+        {
+          "abs_error": 0.00009991575379331152,
+          "backward_vjp_dot_direction": -75.00294204738846,
+          "direction": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "forward_jvp": -75.00284213163467,
+          "rel_error": 1.3321595682728016e-6
+        },
+        {
+          "abs_error": 0.000027732814167791275,
+          "backward_vjp_dot_direction": -44.75376881228768,
+          "direction": [
+            0.3,
+            0.6966659241809874,
+            0.1977835591892675,
+            -0.07032587293109299
+          ],
+          "forward_jvp": -44.753741079473514,
+          "rel_error": 6.196758862805113e-7
+        }
+      ],
+      "dense_gradient": [
+        23.98889466017324,
+        -51.995868833416836,
+        -70.98476349829687,
+        23.98889466017324
+      ],
+      "fixture": "synthetic_chain_infusion",
+      "max_composability_rel_error": 1.487620744284055e-6,
+      "max_rel_error": 1.4708504451482434e-6,
+      "p": 2,
+      "per_component": [
+        {
+          "abs_error": 0.00003528407638953013,
+          "adjoint": 23.98885937609685,
+          "coordinate": 0,
+          "dense": 23.98889466017324,
+          "rel_error": 1.4708504451482434e-6
+        },
+        {
+          "abs_error": 0.00002872634685502362,
+          "adjoint": -51.99589755976369,
+          "coordinate": 1,
+          "dense": -51.995868833416836,
+          "rel_error": 5.524736387626569e-7
+        },
+        {
+          "abs_error": 2.584783942438662e-7,
+          "adjoint": -70.98476323981848,
+          "coordinate": 2,
+          "dense": -70.98476349829687,
+          "rel_error": 3.641322186698105e-9
+        },
+        {
+          "abs_error": 0.00003528407638953013,
+          "adjoint": 23.98885937609685,
+          "coordinate": 3,
+          "dense": 23.98889466017324,
+          "rel_error": 1.4708504451482434e-6
+        }
+      ],
+      "q": 1,
+      "r": 1
+    }
+  ],
+  "overall_max_composability_rel_error": 3.3382287208494128e-6,
+  "overall_max_rel_error": 3.324750074009241e-6
+}

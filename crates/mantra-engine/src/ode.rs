@@ -2949,48 +2949,84 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
 
     let lowered = mantra_data::lower_doses_for_execution(subject)?;
     let events = &lowered.events;
-    let mut dose_amount = 0.0;
-    let mut obs_start = 0usize;
-    if let Some(first) = events.first() {
-        if !is_observation_like(&first.event) {
-            if first.time != 0.0 {
+
+    // issue #129 round 2: beyond the single bolus-at-t0-then-observations span round 1 supported,
+    // a subject's events may freely interleave observation-like records with `BolusDose`/
+    // `InfusionStart`/`InfusionStop` boundaries. Every such boundary in this codebase is an affine
+    // jump with identity state-Jacobian and zero parameter-Jacobian (`apply_ode_boundary_effect`'s
+    // own semantics: a dose amount or infusion rate is subject data, never a model parameter), so
+    // each strictly-after-t0 boundary becomes one diffsol root (a pure time-crossing trigger)
+    // paired with one shared identity/negated-identity reset — see the `root`/`reset` closures
+    // below. A boundary at exactly `t=0` is folded directly into the initial condition instead
+    // (`y0`/`initial_infusion_rate`): registering a root exactly at the start of integration was
+    // tried and empirically breaks diffsol's own root detection (no prior point to detect a sign
+    // change against), so `t=0` is not just an optimization to skip but a genuine restriction of
+    // where a root may be placed. `ExtravascularDose` remains rejected in any position (unsupported
+    // for `generic_ode` regardless of round, per `apply_ode_boundary_effect`), as does more than
+    // one boundary event at the same timestamp after t=0 (simultaneous root firing is an explicit
+    // non-goal, not a silently-approximated case).
+    let mut y0 = vec![0.0; n];
+    let mut initial_infusion_rate = 0.0;
+    let mut boundary_events: Vec<(f64, EventKind)> = Vec::new();
+    let mut observation_records: Vec<&mantra_data::EventRecord> = Vec::new();
+    for record in events {
+        if is_observation_like(&record.event) {
+            observation_records.push(record);
+            continue;
+        }
+        match &record.event {
+            EventKind::ExtravascularDose { .. } => {
                 return Err(MantraError::Unsupported(
-                    "checkpointed adjoint (issue #129 round 1) requires any dose to occur at \
-time 0"
+                    "checkpointed adjoint (issue #129) does not support extravascular dosing for \
+generic_ode; declare a depot compartment and dose it with bolus/infusion instead"
                         .into(),
                 ));
             }
-            match first.event {
-                EventKind::BolusDose { amount } => dose_amount = amount,
-                _ => {
-                    return Err(MantraError::Unsupported(
-                        "checkpointed adjoint (issue #129 round 1) supports only a single bolus \
-dose at time 0, not infusion/extravascular dosing"
-                            .into(),
-                    ))
-                }
+            EventKind::BolusDose { amount } if record.time == 0.0 => {
+                y0[dose_index] += *amount;
             }
-            obs_start = 1;
+            EventKind::InfusionStart { rate } if record.time == 0.0 => {
+                initial_infusion_rate += rate;
+            }
+            EventKind::InfusionStop { rate } if record.time == 0.0 => {
+                initial_infusion_rate -= rate;
+            }
+            EventKind::BolusDose { .. }
+            | EventKind::InfusionStart { .. }
+            | EventKind::InfusionStop { .. } => {
+                boundary_events.push((record.time, record.event.clone()));
+            }
+            EventKind::Dose { .. } => {
+                unreachable!("unified doses are lowered before execution")
+            }
+            EventKind::Observation { .. }
+            | EventKind::CensoredObservation { .. }
+            | EventKind::MissingObservation
+            | EventKind::ExcludedObservation { .. } => {
+                unreachable!("observation-like records are handled above")
+            }
         }
     }
-    if events[obs_start..]
-        .iter()
-        .any(|record| !is_observation_like(&record.event))
-    {
-        return Err(MantraError::Unsupported(
-            "checkpointed adjoint (issue #129 round 1) requires a single continuous segment: no \
-dose/infusion/reset after the subject's first record"
-                .into(),
-        ));
-    }
-    let observation_records = &events[obs_start..];
     if observation_records.is_empty() {
         return Ok((Vec::new(), vec![0.0; dimension]));
     }
     let times: Vec<f64> = observation_records.iter().map(|r| r.time).collect();
 
-    let mut y0 = vec![0.0; n];
-    y0[dose_index] = dose_amount;
+    let time_scale = times
+        .iter()
+        .chain(boundary_events.iter().map(|(t, _)| t))
+        .fold(1.0_f64, |acc, &t| acc.max(t.abs()));
+    let boundary_epsilon = 1e-9 * time_scale;
+    for pair in boundary_events.windows(2) {
+        if (pair[1].0 - pair[0].0).abs() <= boundary_epsilon {
+            return Err(MantraError::Unsupported(
+                "checkpointed adjoint (issue #129) does not support two boundary events \
+(bolus/infusion) at the same timestamp"
+                    .into(),
+            ));
+        }
+    }
+    let nroots = boundary_events.len();
 
     let param_id_at: Vec<SemanticId> = model
         .fixed_parameter_ids
@@ -3013,11 +3049,38 @@ dose/infusion/reset after the subject's first record"
     let plan = Rc::new(model.clone());
     let compartment_ids = ode.compartments.clone();
 
+    // issue #129 round 2: the active infusion rate is a piecewise-constant function of `t` (the
+    // rate active at `t=0`, plus the sum of every `InfusionStart`/`InfusionStop` rate delta at or
+    // before `t` from `boundary_events`, the same schedule the root/reset closures below use) —
+    // mirroring the non-adjoint solve orders' `y[i] = base + if i == dose_index { infusion_rate }
+    // else { 0.0 }` pattern (e.g. `solve_ode_segment`'s own `rhs`), but as a function of `t` instead
+    // of a per-segment captured constant, since one diffsol solve now spans every segment.
+    fn active_infusion_rate_at(
+        initial_infusion_rate: f64,
+        boundary_events: &[(f64, EventKind)],
+        t: f64,
+        epsilon: f64,
+    ) -> f64 {
+        let mut rate = initial_infusion_rate;
+        for (time, event) in boundary_events {
+            if *time > t + epsilon {
+                break;
+            }
+            match event {
+                EventKind::InfusionStart { rate: delta } => rate += delta,
+                EventKind::InfusionStop { rate: delta } => rate -= delta,
+                _ => {}
+            }
+        }
+        rate
+    }
+
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
     let rhs_fixed = fixed.clone();
     let rhs_random = random.clone();
-    let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+    let rhs_boundary_events = boundary_events.clone();
+    let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
             .iter()
             .enumerate()
@@ -3031,11 +3094,18 @@ dose/infusion/reset after the subject's first record"
             .iter()
             .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
             .collect();
+        let infusion_rate = active_infusion_rate_at(
+            initial_infusion_rate,
+            &rhs_boundary_events,
+            t,
+            boundary_epsilon,
+        );
         for i in 0..n {
-            y[i] = rhs_plan
+            let base = rhs_plan
                 .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
                 .map(|value| value.value)
                 .unwrap_or(f64::NAN);
+            y[i] = base + if i == dose_index { infusion_rate } else { 0.0 };
         }
     };
 
@@ -3074,8 +3144,11 @@ dose/infusion/reset after the subject's first record"
     };
 
     // `(∂f/∂y)^T v`, negated per diffsol's `AdjointRhs` convention (see this function's doc
-    // comment): one unit-tangent probe of `ode_derivative_forward` per state column, assembled
-    // into the transpose product directly rather than materializing then transposing `∂f/∂y`.
+    // comment): **one batched `n`-wide unit-tangent probe per row** (issue #129 round 2 —
+    // round 1's per-column loop rebuilt a fresh `state_map` and called `ode_derivative_forward`
+    // once per (row, column) pair, O(n^2) calls; packing all `n` simultaneous unit directions into
+    // one `ForwardValue::derivatives` vector per row, the same batching `solve_ode_segment_directional`
+    // already uses for the forward JVP, drops this to O(n) calls and one map build).
     let radj_plan = plan.clone();
     let radj_compartments = compartment_ids.clone();
     let radj_fixed = fixed.clone();
@@ -3083,92 +3156,112 @@ dose/infusion/reset after the subject's first record"
     let rhs_adjoint = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         let fixed_map: BTreeMap<SemanticId, ForwardValue> = radj_fixed
             .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, n)))
             .collect();
         let random_map: BTreeMap<SemanticId, ForwardValue> = radj_random
             .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, n)))
             .collect();
-        for col in 0..n {
-            let state_map: BTreeMap<SemanticId, ForwardValue> = radj_compartments
-                .iter()
-                .enumerate()
-                .map(|(i, id)| {
-                    let tangent = if i == col { 1.0 } else { 0.0 };
-                    (
-                        id.clone(),
-                        ForwardValue {
-                            value: x[i],
-                            derivatives: vec![tangent],
-                        },
-                    )
-                })
-                .collect();
-            let mut acc = 0.0;
-            for row in 0..n {
-                acc += radj_plan
-                    .ode_derivative_forward(row, &fixed_map, &random_map, &state_map)
-                    .map(|value| value.derivatives[0])
-                    .unwrap_or(f64::NAN)
-                    * v[row];
+        let state_map: BTreeMap<SemanticId, ForwardValue> = radj_compartments
+            .iter()
+            .enumerate()
+            .map(|(i, id)| {
+                let mut derivatives = vec![0.0; n];
+                derivatives[i] = 1.0;
+                (
+                    id.clone(),
+                    ForwardValue {
+                        value: x[i],
+                        derivatives,
+                    },
+                )
+            })
+            .collect();
+        let mut acc = vec![0.0; n];
+        for row in 0..n {
+            let derivatives = radj_plan
+                .ode_derivative_forward(row, &fixed_map, &random_map, &state_map)
+                .map(|value| value.derivatives)
+                .unwrap_or_else(|_| vec![f64::NAN; n]);
+            let v_row = v[row];
+            for col in 0..n {
+                acc[col] += derivatives[col] * v_row;
             }
-            y[col] = -acc;
+        }
+        for col in 0..n {
+            y[col] = -acc[col];
         }
     };
 
     // `(∂f/∂θ)^T v` in the `[fixed_log_coordinates(); eta_ids]` coordinate, negated per the same
-    // convention: one unit-tangent probe per fixed/eta id, natural-scale transpose product then
-    // rescaled by that id's chart derivative (identity for etas — see this function's doc
-    // comment).
+    // convention: **one batched `(p+q)`-wide unit-tangent probe per row** (issue #129 round 2,
+    // same batching as `rhs_adjoint` above — round 1's per-parameter-column loop is now one probe
+    // per row instead of one probe per (row, parameter) pair), then rescaled by each parameter's
+    // chart derivative (identity for etas — see this function's doc comment).
     let rsadj_plan = plan.clone();
     let rsadj_compartments = compartment_ids.clone();
     let rsadj_fixed = fixed.clone();
     let rsadj_random = random.clone();
     let rsadj_param_at = param_id_at.clone();
     let rsadj_chart = fixed_chart_derivative.clone();
+    let rsadj_param_index: BTreeMap<SemanticId, usize> = param_id_at
+        .iter()
+        .enumerate()
+        .map(|(k, id)| (id.clone(), k))
+        .collect();
     let rhs_sens_adjoint = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        let k_dim = rsadj_param_at.len();
         let state_map: BTreeMap<SemanticId, ForwardValue> = rsadj_compartments
             .iter()
             .enumerate()
-            .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 1)))
+            .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], k_dim)))
             .collect();
-        for (k, id) in rsadj_param_at.iter().enumerate() {
-            let fixed_map: BTreeMap<SemanticId, ForwardValue> = rsadj_fixed
-                .iter()
-                .map(|(pid, value)| {
-                    let tangent = if pid == id { 1.0 } else { 0.0 };
-                    (
-                        pid.clone(),
-                        ForwardValue {
-                            value: *value,
-                            derivatives: vec![tangent],
-                        },
-                    )
-                })
-                .collect();
-            let random_map: BTreeMap<SemanticId, ForwardValue> = rsadj_random
-                .iter()
-                .map(|(rid, value)| {
-                    let tangent = if rid == id { 1.0 } else { 0.0 };
-                    (
-                        rid.clone(),
-                        ForwardValue {
-                            value: *value,
-                            derivatives: vec![tangent],
-                        },
-                    )
-                })
-                .collect();
-            let mut acc = 0.0;
-            for row in 0..n {
-                acc += rsadj_plan
-                    .ode_derivative_forward(row, &fixed_map, &random_map, &state_map)
-                    .map(|value| value.derivatives[0])
-                    .unwrap_or(f64::NAN)
-                    * v[row];
+        let fixed_map: BTreeMap<SemanticId, ForwardValue> = rsadj_fixed
+            .iter()
+            .map(|(id, value)| {
+                let mut derivatives = vec![0.0; k_dim];
+                if let Some(&k) = rsadj_param_index.get(id) {
+                    derivatives[k] = 1.0;
+                }
+                (
+                    id.clone(),
+                    ForwardValue {
+                        value: *value,
+                        derivatives,
+                    },
+                )
+            })
+            .collect();
+        let random_map: BTreeMap<SemanticId, ForwardValue> = rsadj_random
+            .iter()
+            .map(|(id, value)| {
+                let mut derivatives = vec![0.0; k_dim];
+                if let Some(&k) = rsadj_param_index.get(id) {
+                    derivatives[k] = 1.0;
+                }
+                (
+                    id.clone(),
+                    ForwardValue {
+                        value: *value,
+                        derivatives,
+                    },
+                )
+            })
+            .collect();
+        let mut acc = vec![0.0; k_dim];
+        for row in 0..n {
+            let derivatives = rsadj_plan
+                .ode_derivative_forward(row, &fixed_map, &random_map, &state_map)
+                .map(|value| value.derivatives)
+                .unwrap_or_else(|_| vec![f64::NAN; k_dim]);
+            let v_row = v[row];
+            for k in 0..k_dim {
+                acc[k] += derivatives[k] * v_row;
             }
+        }
+        for (k, id) in rsadj_param_at.iter().enumerate() {
             let chart = rsadj_chart.get(id).copied().unwrap_or(1.0);
-            y[k] = -acc * chart;
+            y[k] = -acc[k] * chart;
         }
     };
 
@@ -3201,6 +3294,75 @@ dose/infusion/reset after the subject's first record"
         }
     };
 
+    // issue #129 round 2: one time-only root per boundary event (`y[k] = t - t_event_k`) forces
+    // diffsol to stop exactly at each dose/infusion boundary rather than integrating through the
+    // discontinuity — the same reason the non-adjoint solve orders restart a fresh solve at every
+    // event record. A pure time trigger has zero derivative with respect to state or parameters, so
+    // `root_jac`/`root_adjoint`/`root_sens_adjoint` are all the zero map (`nroots == 0` when the
+    // subject has no boundary events after t=0, degenerating to round 1's single-segment shape).
+    let root_times: Vec<f64> = boundary_events.iter().map(|(t, _)| *t).collect();
+    let root = move |_x: &V, _p: &V, t: f64, y: &mut V| {
+        for (k, event_time) in root_times.iter().enumerate() {
+            y[k] = t - event_time;
+        }
+    };
+    let root_jac = move |_x: &V, _p: &V, _t: f64, _v: &V, y: &mut V| {
+        for k in 0..nroots {
+            y[k] = 0.0;
+        }
+    };
+    let root_adjoint = move |_x: &V, _p: &V, _t: f64, _v: &V, y: &mut V| {
+        for i in 0..n {
+            y[i] = 0.0;
+        }
+    };
+    let root_sens_adjoint = move |_x: &V, _p: &V, _t: f64, _v: &V, y: &mut V| {
+        for k in 0..dimension {
+            y[k] = 0.0;
+        }
+    };
+
+    // A single shared reset applies at every boundary — `BolusDose` adds its (data, never a model
+    // parameter) `amount` to the dose compartment; `InfusionStart`/`InfusionStop` change nothing in
+    // `y` itself (only `active_infusion_rate_at` above, via `t`), and are still registered as roots
+    // solely to force the exact stop. Since diffsol's reset callback receives `t` but not which
+    // root fired, dispatch matches `t` against `boundary_events` within `boundary_epsilon` — safe
+    // and unambiguous because simultaneous boundary events were already rejected above. Every jump
+    // here has identity state-Jacobian and zero parameter-Jacobian (`apply_ode_boundary_effect`'s
+    // own semantics), so `reset_jac`/`reset_adjoint`/`reset_sens_adjoint` are shared, fixed shapes
+    // for every boundary kind — identity, negated identity, and zero respectively — matching
+    // diffsol's own `exponential_decay_reset_y_plus_2r_{jac,adj,sens_adj}` precedent for an
+    // identity-shaped reset.
+    let reset_boundary_events = boundary_events.clone();
+    let reset_dose_index = dose_index;
+    let reset_epsilon = boundary_epsilon;
+    let reset = move |x: &V, _p: &V, t: f64, y: &mut V| {
+        for i in 0..n {
+            y[i] = x[i];
+        }
+        if let Some((_, EventKind::BolusDose { amount })) = reset_boundary_events
+            .iter()
+            .find(|(time, _)| (*time - t).abs() <= reset_epsilon)
+        {
+            y[reset_dose_index] += *amount;
+        }
+    };
+    let reset_jac = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        for i in 0..n {
+            y[i] = v[i];
+        }
+    };
+    let reset_adjoint = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        for i in 0..n {
+            y[i] = -v[i];
+        }
+    };
+    let reset_sens_adjoint = move |_x: &V, _p: &V, _t: f64, _v: &V, y: &mut V| {
+        for k in 0..dimension {
+            y[k] = 0.0;
+        }
+    };
+
     let rtol = 1e-10;
     let atol = 1e-12;
 
@@ -3214,6 +3376,8 @@ dose/infusion/reset after the subject's first record"
         .rhs_adjoint_implicit(rhs, jac, rhs_adjoint, rhs_sens_adjoint)
         .init_adjoint(init, init_sens_adjoint, n)
         .out_adjoint_implicit(out, out_jac_mul, out_adj_mul, out_sens_adj, 1)
+        .root_adjoint_implicit(root, root_jac, root_adjoint, root_sens_adjoint, nroots)
+        .reset_adjoint_implicit(reset, reset_jac, reset_adjoint, reset_sens_adjoint)
         .build()
         .map_err(|e| {
             MantraError::Numerical(format!("generic_ode adjoint solver setup failed: {e}"))
@@ -3236,7 +3400,7 @@ dose/infusion/reset after the subject's first record"
 
     let mut predictions = Vec::with_capacity(observation_records.len());
     let mut dgdu_values = Vec::with_capacity(observation_records.len());
-    for (j, record) in observation_records.iter().enumerate() {
+    for (j, record) in observation_records.iter().copied().enumerate() {
         let pred = forward_soln.get_index(0, j);
         let Some(prediction) = value_only_prediction(subject, record, pred) else {
             continue;

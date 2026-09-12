@@ -412,3 +412,41 @@ pub fn synthetic_chain_multidose_subject(
     }
     observation_records(dose_events, obs_events)
 }
+
+/// An `InfusionStart`/`InfusionStop` pair (`rate` sustained over `[0, duration]`) with sparse
+/// observations both during and after the infusion, for issue #129 round 2's multi-segment adjoint
+/// validation — round 1's scope covered only `synthetic_chain_subject`'s single-bolus-at-t0 shape.
+pub fn synthetic_chain_infusion_subject(
+    rate: f64,
+    duration: f64,
+    obs_times: &[f64],
+) -> SubjectEvents {
+    let dose_events = vec![
+        EventRecord {
+            subject: SubjectId("s1".into()),
+            time: 0.0,
+            order: Some(0),
+            source_row: 0,
+            event: EventKind::InfusionStart { rate },
+        },
+        EventRecord {
+            subject: SubjectId("s1".into()),
+            time: duration,
+            order: Some(0),
+            source_row: 1,
+            event: EventKind::InfusionStop { rate },
+        },
+    ];
+    let obs_events = obs_times
+        .iter()
+        .enumerate()
+        .map(|(index, &t)| EventRecord {
+            subject: SubjectId("s1".into()),
+            time: t,
+            order: None,
+            source_row: index + 2,
+            event: EventKind::Observation { value: 0.0 },
+        })
+        .collect();
+    observation_records(dose_events, obs_events)
+}

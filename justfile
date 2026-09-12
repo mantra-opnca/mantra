@@ -230,6 +230,7 @@ directional-sensitivity-spike-round2:
 checkpointed-adjoint-spike:
     cargo run --release -p mantra-engine --example ode_adjoint_gradient_oracle_validation
     cargo run --release -p mantra-engine --example ode_adjoint_finite_difference_cross_check
+    cargo run --release -p mantra-fit --example checkpointed_adjoint_multisegment_oracle_validation
     cargo run --release -p mantra-fit --example checkpointed_adjoint_benchmark
 
 optimizer-scaling:
