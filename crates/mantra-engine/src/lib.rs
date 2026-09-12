@@ -608,6 +608,118 @@ pub fn simulate_subject_with_sensitivities(
     }
 }
 
+/// A prediction and its exact directional (Jacobian-vector-product) forward sensitivities — the
+/// matrix-free sibling of `PredictionSensitivity` (issue #128). `directional_derivatives[j]` is
+/// `d(prediction)/dv` for the caller-supplied direction `directions[j]` passed to
+/// `simulate_subject_with_directional_sensitivities`, a vector in the same
+/// `[fixed_log_coordinates(); eta_ids]` joint coordinate `PredictionSensitivity` uses — never the
+/// full dense Jacobian, regardless of how many directions are requested.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PredictionDirectionalSensitivity {
+    pub prediction: Prediction,
+    pub directional_derivatives: Vec<f64>,
+}
+
+/// The directional (matrix-free) sibling of `simulate_subject_with_sensitivities` (issue #128):
+/// computes `d(prediction)/dv` for each of `directions` via one augmented diffsol solve carrying
+/// `directions.len()` tangent columns (`ode::solve_ode_segment_directional`/
+/// `solve_ode_run_directional`), instead of diffsol's native dense sensitivity augmentation, which
+/// always integrates `fixed_parameter_ids.len() + eta_ids.len()` columns regardless of how many a
+/// caller actually needs. `GenericOde`-only, matching this primitive's scope (issue #128's title) —
+/// the five analytical kernels' dense sensitivity matrices are already cheap, so a directional
+/// primitive was never the point for them.
+pub fn simulate_subject_with_directional_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    directions: &[Vec<f64>],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<PredictionDirectionalSensitivity>> {
+    match &model.kernel {
+        CompiledComponent::GenericOde(_) => {
+            let (fixed, random) = ode::seed_fixed_and_random_directional(model, eta, directions);
+            Ok(ode::simulate_subject_ode_forward_directional(
+                model,
+                subject,
+                &fixed,
+                &random,
+                generic_ode_solver,
+            )?
+            .into_iter()
+            .map(|(prediction, value)| PredictionDirectionalSensitivity {
+                prediction,
+                directional_derivatives: value.derivatives,
+            })
+            .collect())
+        }
+        CompiledComponent::OneCompartmentLinear(_)
+        | CompiledComponent::MammillaryLinear(_)
+        | CompiledComponent::OneCompartmentMichaelisMenten(_)
+        | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+        | CompiledComponent::TransitAbsorptionLinear(_)
+        | CompiledComponent::MatrixExponential(_) => Err(MantraError::Unsupported(
+            "directional sensitivities are a generic_ode-only research primitive (issue #128)"
+                .into(),
+        )),
+    }
+}
+
+/// Exact directional derivative of the per-subject conditional-mode objective (`conditional_nll`)
+/// along each of `directions` — the matrix-free sibling of `conditional_nll_gradient_hessian`
+/// (issue #128), chaining `simulate_subject_with_directional_sensitivities`'s per-record
+/// `directional_derivatives` through the same closed-form `record_nll_derivatives` this crate's
+/// dense conditional-mode gradient already uses (`conditional_nll_gradient_hessian_internal`'s
+/// `gradient[i] += d1 * sensitivity.eta_gradient[i]`, here contracted along a direction instead of
+/// expanded per basis coordinate), plus the eta prior's own exact directional derivative
+/// (`Omega^-1 eta` dotted with each direction's eta block). `directions` are vectors in the
+/// `[fixed_log_coordinates(); eta_ids]` joint coordinate.
+///
+/// **Residual/error-model-parameter direction components are out of scope for this round**:
+/// residual parameters never enter the `generic_ode` RHS, so a residual-aware directional
+/// derivative needs the joint `[fixed_log; residual_log; eta]` likelihood chain
+/// (`conditional_nll_joint_gradient_hessian`'s coordinate) instead of this eta-prior-only one — see
+/// `validation/directional_sensitivity_spike/README.md`'s follow-ups.
+pub fn conditional_nll_directional_derivative(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    directions: &[Vec<f64>],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<f64>> {
+    let sensitivities = simulate_subject_with_directional_sensitivities(
+        model,
+        subject,
+        eta,
+        directions,
+        generic_ode_solver,
+    )?;
+    let mut directional_gradient = vec![0.0; directions.len()];
+    for sensitivity in &sensitivities {
+        let Some((_, d1, _)) = record_nll_derivatives(&sensitivity.prediction, &model.residual)?
+        else {
+            continue;
+        };
+        for (g, dv) in directional_gradient
+            .iter_mut()
+            .zip(&sensitivity.directional_derivatives)
+        {
+            *g += d1 * dv;
+        }
+    }
+    let omega_lower = cholesky(&model.omega)?;
+    let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    let p = model.fixed_parameter_ids.len();
+    for (g, direction) in directional_gradient.iter_mut().zip(directions) {
+        let eta_direction = &direction[p..];
+        *g += omega_inv_eta
+            .iter()
+            .zip(eta_direction)
+            .map(|(a, b)| a * b)
+            .sum::<f64>();
+    }
+    Ok(directional_gradient)
+}
+
 /// A prediction and its exact eta-gradient/eta-Hessian, from second-order forward-mode AD
 /// through the same event-propagation kernel `simulate_subject_with_sensitivities` uses.
 #[derive(Debug, Clone, PartialEq)]

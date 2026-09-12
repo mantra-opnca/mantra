@@ -46,6 +46,12 @@ pub enum SolveOrder {
     Second,
     /// Forward-over-forward third/fourth order.
     Higher,
+    /// Issue #128: a `k`-direction first-order forward JVP via the plain-diffsol augmented-state
+    /// pattern (`solve_ode_segment_directional`), bypassing diffsol's native `_sens` machinery
+    /// entirely — a different cost profile from `First` even when `k` happens to equal
+    /// `fixed_parameter_ids.len() + eta_ids.len()`, since `First` always pays for the full dense
+    /// sensitivity augmentation.
+    Directional,
 }
 
 impl SolveOrder {
@@ -55,6 +61,7 @@ impl SolveOrder {
             SolveOrder::First => 1,
             SolveOrder::Second => 2,
             SolveOrder::Higher => 3,
+            SolveOrder::Directional => 4,
         }
     }
 
@@ -64,11 +71,12 @@ impl SolveOrder {
             SolveOrder::First => "first",
             SolveOrder::Second => "second",
             SolveOrder::Higher => "higher",
+            SolveOrder::Directional => "directional",
         }
     }
 }
 
-const ORDER_COUNT: usize = 4;
+const ORDER_COUNT: usize = 5;
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
@@ -323,6 +331,7 @@ pub fn snapshot() -> TelemetrySnapshot {
         SolveOrder::First,
         SolveOrder::Second,
         SolveOrder::Higher,
+        SolveOrder::Directional,
     ] {
         let i = order.index();
         let load = |c: &[AtomicU64; ORDER_COUNT]| c[i].load(Ordering::Relaxed);

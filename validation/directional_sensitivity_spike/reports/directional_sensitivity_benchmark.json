@@ -1,0 +1,66 @@
+{
+  "description": "issue #128 round 1: wall time and telemetry for a single-direction (k=1) directional JVP (mantra_engine::simulate_subject_with_directional_sensitivities) vs. the existing dense sensitivity path (simulate_subject_with_sensitivities), at three existing generic_ode fixtures' own fixed joint dimensions. Does NOT independently sweep state/parameter count (see module doc) -- that is Round 2's job.",
+  "repeats_per_measurement": 50,
+  "results": [
+    {
+      "dense": {
+        "mean_augmented_state_width": 12.0,
+        "mean_steps_per_solve": 290.0,
+        "mean_wall_time_us": 6882.84584,
+        "method": "dense (bdf_sens)",
+        "total_solves": 50
+      },
+      "dimension": 5,
+      "directional_k1": {
+        "mean_augmented_state_width": 4.0,
+        "mean_steps_per_solve": 238.0,
+        "mean_wall_time_us": 521.7833400000001,
+        "method": "directional (k=1)",
+        "total_solves": 50
+      },
+      "fixture": "two_compartment_iv_bolus",
+      "n_states": 2,
+      "wall_time_ratio": 0.07580924404373991
+    },
+    {
+      "dense": {
+        "mean_augmented_state_width": 4.0,
+        "mean_steps_per_solve": 171.0,
+        "mean_wall_time_us": 1068.495,
+        "method": "dense (bdf_sens)",
+        "total_solves": 50
+      },
+      "dimension": 3,
+      "directional_k1": {
+        "mean_augmented_state_width": 2.0,
+        "mean_steps_per_solve": 168.0,
+        "mean_wall_time_us": 154.38834,
+        "method": "directional (k=1)",
+        "total_solves": 50
+      },
+      "fixture": "one_compartment_iv_bolus_michaelis_menten",
+      "n_states": 1,
+      "wall_time_ratio": 0.1444914014571898
+    },
+    {
+      "dense": {
+        "mean_augmented_state_width": 12.0,
+        "mean_steps_per_solve": 493.0,
+        "mean_wall_time_us": 9004.36416,
+        "method": "dense (bdf_sens)",
+        "total_solves": 50
+      },
+      "dimension": 5,
+      "directional_k1": {
+        "mean_augmented_state_width": 4.0,
+        "mean_steps_per_solve": 383.0,
+        "mean_wall_time_us": 746.31084,
+        "method": "directional (k=1)",
+        "total_solves": 50
+      },
+      "fixture": "tier6_mm_oral_sparse (calibration ladder)",
+      "n_states": 2,
+      "wall_time_ratio": 0.08288323603295938
+    }
+  ]
+}

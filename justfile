@@ -193,6 +193,19 @@ adjoint-gradient-backend-scaling-round2:
 conditional-mode-hessian-spike:
     cargo run --release -p mantra-fit --example conditional_mode_hessian_spike
 
+# Issue #128 round 1: does a single-direction (k=1) generic_ode forward JVP
+# (mantra_engine::simulate_subject_with_directional_sensitivities, a plain-diffsol augmented-state
+# path bypassing diffsol's native _sens API) agree with the existing dense sensitivity path within
+# tolerance, and does it beat that dense path's wall time at existing fixtures' joint dimensions?
+# Exploratory investigation, not a correctness/scientific-invariant gate — deliberately not part of
+# `just validation`. See validation/directional_sensitivity_spike/README.md.
+directional-sensitivity-spike:
+    cargo run --release -p mantra-engine --example ode_directional_independent_oracle_validation
+    cargo run --release -p mantra-engine --example ode_nonlinear_directional_independent_oracle_validation
+    cargo run --release -p mantra-engine --example ode_directional_finite_difference_cross_check
+    cargo run --release -p mantra-fit --example directional_sensitivity_benchmark
+    python3 validation/scripts/verify_directional_sensitivity_scaling.py
+
 optimizer-scaling:
     python3 validation/scripts/generate_optimizer_scaling_study.py .
     cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark

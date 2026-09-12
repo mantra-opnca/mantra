@@ -428,6 +428,65 @@ pub(crate) fn seed_fixed_and_random(
     (fixed, random)
 }
 
+/// Seeds every declared population parameter and every eta as a `ForwardValue` carrying `k =
+/// directions.len()` caller-chosen tangent columns instead of `seed_fixed_and_random`'s full
+/// `[fixed_log_coordinates(); eta_ids]` standard basis — the directional/JVP primitive's own
+/// seeding (issue #128). Each `directions[j]` is a vector in that same joint coordinate; a given
+/// id's column-`j` tangent is `directions[j][coordinate_index(id)]`, contracted through the same
+/// `ParameterDomain::coordinate_derivatives` chart factor `seed_fixed_and_random` and
+/// `solve_ode_segment`'s own `sens` closure already use for fixed effects (etas have no chart, so
+/// their tangent is the raw `directions[j][idx]`). `k` need not equal
+/// `fixed_parameter_ids.len() + eta_ids.len()` — that is the entire point of this seeding.
+pub(crate) fn seed_fixed_and_random_directional(
+    model: &ExecutableModelPlan,
+    eta: &[f64],
+    directions: &[Vec<f64>],
+) -> (
+    BTreeMap<SemanticId, ForwardValue>,
+    BTreeMap<SemanticId, ForwardValue>,
+) {
+    let k = directions.len();
+    let coordinate_of = coordinate_index(model);
+    let fixed = model
+        .model
+        .parameters
+        .iter()
+        .map(|parameter| {
+            let derivatives = if let Some(&idx) = coordinate_of.get(&parameter.id) {
+                let (d1, _, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
+                directions.iter().map(|v| v[idx] * d1).collect()
+            } else {
+                vec![0.0; k]
+            };
+            (
+                parameter.id.clone(),
+                ForwardValue {
+                    value: parameter.value,
+                    derivatives,
+                },
+            )
+        })
+        .collect();
+    let random = model
+        .eta_ids
+        .iter()
+        .cloned()
+        .enumerate()
+        .map(|(index, id)| {
+            let idx = model.fixed_parameter_ids.len() + index;
+            let derivatives = directions.iter().map(|v| v[idx]).collect();
+            (
+                id,
+                ForwardValue {
+                    value: eta[index],
+                    derivatives,
+                },
+            )
+        })
+        .collect();
+    (fixed, random)
+}
+
 fn generic_ode_kernel(model: &ExecutableModelPlan) -> Result<&CompiledOdeComponent> {
     match &model.kernel {
         CompiledComponent::GenericOde(ode) => Ok(ode),
@@ -2132,6 +2191,636 @@ fn first_order_chunk_len(dimension: usize) -> usize {
 
 fn augmented_first_order_len(n_compartments: usize, dimension: usize) -> usize {
     n_compartments * first_order_chunk_len(dimension)
+}
+
+/// One diffsol solve advancing `state` by `target - state.time`, computing a `k`-direction
+/// first-order forward Jacobian-vector product (issue #128) via the same augmented-state design as
+/// `solve_ode_segment_second_order`, one order lower: each compartment's `ForwardValue` (value plus
+/// `k` caller-chosen directional derivatives, from `seed_fixed_and_random_directional`) is packed
+/// into diffsol's plain (non-`_sens`) state vector via `pack_first_order`/`unpack_first_order`, and
+/// `ExecutableModelPlan::ode_derivative_forward::<ForwardValue>` produces the augmented system's RHS
+/// directly from the pre-seeded `fixed`/`random` — diffsol never probes a parameter direction
+/// itself, unlike `solve_ode_segment`'s diffsol-native `sens` closure. This is what lets `k` be
+/// smaller than `fixed_parameter_ids.len() + eta_ids.len()`: diffsol's own `_sens` API always
+/// integrates one sensitivity vector per parameter (`solve_ode_segment`'s doc comment), with no
+/// evidence it accepts fewer directions than parameters.
+///
+/// The Newton `jac` closure is the identical block-diagonal, order-broadcast state-Jacobian
+/// preconditioner `solve_ode_segment_second_order` uses (see that function's doc comment for the
+/// correctness argument): the residual `rhs` above is always exact, so an approximate Jacobian only
+/// affects Newton's convergence rate, not the root it converges to.
+#[allow(clippy::too_many_arguments)]
+fn solve_ode_segment_directional(
+    ode: &CompiledOdeComponent,
+    plan: &Rc<ExecutableModelPlan>,
+    state: &OdeState,
+    target: f64,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    method: GenericOdeSolverMethod,
+) -> Result<OdeState> {
+    let dt = target - state.time;
+    if dt < 0.0 {
+        return Err(MantraError::Validation(
+            "events are not time ordered".into(),
+        ));
+    }
+    if dt == 0.0 {
+        return Ok(state.clone());
+    }
+
+    let n = ode.compartments.len();
+    let dimension = fixed
+        .values()
+        .next()
+        .map_or(0, |value| value.derivatives.len());
+    let chunk_len = first_order_chunk_len(dimension);
+    let augmented_len = augmented_first_order_len(n, dimension);
+
+    for value in fixed.values().chain(random.values()) {
+        if !value.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite parameter passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+    for compartment in &state.compartments {
+        if !compartment.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite state passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+
+    let dose_index = ode
+        .compartments
+        .iter()
+        .position(|id| *id == ode.dose_compartment)
+        .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
+
+    let y0_packed: Vec<f64> = state
+        .compartments
+        .iter()
+        .flat_map(pack_first_order)
+        .collect();
+
+    let compartment_ids = ode.compartments.clone();
+    let infusion_rate = state.infusion_rate;
+
+    let rhs_plan = plan.clone();
+    let rhs_compartments = compartment_ids.clone();
+    let rhs_fixed = fixed.clone();
+    let rhs_random = random.clone();
+    let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+        let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
+            .iter()
+            .enumerate()
+            .map(|(i, id)| {
+                let base = i * chunk_len;
+                let chunk: Vec<f64> = (0..chunk_len).map(|k| x[base + k]).collect();
+                (id.clone(), unpack_first_order(&chunk, dimension))
+            })
+            .collect();
+        for i in 0..n {
+            let derivative = rhs_plan
+                .ode_derivative_forward(i, &rhs_fixed, &rhs_random, &state_map)
+                .unwrap_or_else(|_| ForwardValue {
+                    value: f64::NAN,
+                    derivatives: vec![f64::NAN; dimension],
+                });
+            let mut packed = pack_first_order(&derivative);
+            if i == dose_index {
+                packed[0] += infusion_rate;
+            }
+            let base = i * chunk_len;
+            for (k, value) in packed.into_iter().enumerate() {
+                y[base + k] = value;
+            }
+        }
+    };
+
+    let jac_plan = plan.clone();
+    let jac_compartments = compartment_ids.clone();
+    let jac_fixed_values: BTreeMap<SemanticId, f64> =
+        fixed.iter().map(|(id, v)| (id.clone(), v.value)).collect();
+    let jac_random_values: BTreeMap<SemanticId, f64> =
+        random.iter().map(|(id, v)| (id.clone(), v.value)).collect();
+    let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed_values
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random_values
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        for slot in 0..chunk_len {
+            if (0..n).all(|i| v[i * chunk_len + slot] == 0.0) {
+                for i in 0..n {
+                    y[i * chunk_len + slot] = 0.0;
+                }
+                continue;
+            }
+            let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
+                .iter()
+                .enumerate()
+                .map(|(i, id)| {
+                    let base = i * chunk_len;
+                    (
+                        id.clone(),
+                        ForwardValue {
+                            value: x[base],
+                            derivatives: vec![v[base + slot]],
+                        },
+                    )
+                })
+                .collect();
+            for i in 0..n {
+                let base = i * chunk_len;
+                y[base + slot] = jac_plan
+                    .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
+                    .map(|value| value.derivatives[0])
+                    .unwrap_or(f64::NAN);
+            }
+        }
+    };
+
+    let y0_packed_for_init = y0_packed.clone();
+    let init = move |_p: &V, _t: f64, y: &mut V| {
+        for (i, value) in y0_packed_for_init.iter().enumerate() {
+            y[i] = *value;
+        }
+    };
+
+    let rtol = 1e-8;
+    let atol = 1e-10;
+
+    let extract = |y: &V| -> Vec<ForwardValue> {
+        (0..n)
+            .map(|i| {
+                let base = i * chunk_len;
+                let chunk: Vec<f64> = (0..chunk_len).map(|k| y[base + k]).collect();
+                unpack_first_order(&chunk, dimension)
+            })
+            .collect()
+    };
+
+    let construction_started = std::time::Instant::now();
+    let problem = OdeBuilder::<M>::new()
+        .rtol(rtol)
+        .atol(vec![atol; augmented_len])
+        .rhs_implicit(rhs, jac)
+        .init(init, augmented_len)
+        .build()
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+
+    let compartments = match method {
+        GenericOdeSolverMethod::Bdf => {
+            let mut solver = problem.bdf::<LS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            drive_generic_ode_segment(&mut solver, dt)?;
+            record_solve_telemetry(
+                telemetry::SolveOrder::Directional,
+                augmented_len,
+                1,
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+            extract(solver.state().y)
+        }
+        GenericOdeSolverMethod::Esdirk34 => {
+            let mut solver = problem.esdirk34::<LS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            drive_generic_ode_segment(&mut solver, dt)?;
+            record_solve_telemetry(
+                telemetry::SolveOrder::Directional,
+                augmented_len,
+                1,
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+            extract(solver.state().y)
+        }
+        GenericOdeSolverMethod::Tsit45 => {
+            let mut solver = problem.tsit45().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            drive_generic_ode_segment(&mut solver, dt)?;
+            record_solve_telemetry(
+                telemetry::SolveOrder::Directional,
+                augmented_len,
+                1,
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+            extract(solver.state().y)
+        }
+        GenericOdeSolverMethod::Rodas4 => {
+            let rhs_op = problem.eqn().rhs();
+            let ctx = *rhs_op.context();
+            let mut y0_v = V::zeros(augmented_len, ctx);
+            for (i, value) in y0_packed.iter().enumerate() {
+                y0_v.set_index(i, *value);
+            }
+            let results = crate::rodas4::drive_rodas4_run::<_, LS>(
+                &rhs_op,
+                augmented_len,
+                y0_v,
+                state.time,
+                &[target],
+                rtol,
+                atol,
+                chunk_len,
+                n,
+                telemetry::SolveOrder::Directional,
+            )?;
+            extract(&results[0])
+        }
+    };
+
+    Ok(OdeState {
+        compartments,
+        infusion_rate,
+        time: target,
+    })
+}
+
+/// Batches every consecutive no-discontinuity target into ONE continuous diffsol integration
+/// instead of one independent `solve_ode_segment_directional` call per target — the directional-JVP
+/// sibling of `solve_ode_run_second_order`, packed via `pack_first_order`/`unpack_first_order`
+/// instead of the second-order symmetric packing.
+#[allow(clippy::too_many_arguments)]
+fn solve_ode_run_directional(
+    ode: &CompiledOdeComponent,
+    plan: &Rc<ExecutableModelPlan>,
+    state: &OdeState,
+    targets: &[f64],
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    method: GenericOdeSolverMethod,
+) -> Result<Vec<OdeState>> {
+    if targets.is_empty() {
+        return Ok(Vec::new());
+    }
+    for &t in targets {
+        if t < state.time {
+            return Err(MantraError::Validation(
+                "events are not time ordered".into(),
+            ));
+        }
+    }
+    let base_time = state.time;
+    let last_dt = targets.last().copied().unwrap_or(base_time) - base_time;
+    if last_dt == 0.0 {
+        return Ok(targets.iter().map(|_| state.clone()).collect());
+    }
+
+    let n = ode.compartments.len();
+    let dimension = fixed
+        .values()
+        .next()
+        .map_or(0, |value| value.derivatives.len());
+    let chunk_len = first_order_chunk_len(dimension);
+    let augmented_len = augmented_first_order_len(n, dimension);
+
+    for value in fixed.values().chain(random.values()) {
+        if !value.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite parameter passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+    for compartment in &state.compartments {
+        if !compartment.value.is_finite() {
+            return Err(MantraError::Numerical(
+                "non-finite state passed to the generic_ode solver".into(),
+            ));
+        }
+    }
+
+    let dose_index = ode
+        .compartments
+        .iter()
+        .position(|id| *id == ode.dose_compartment)
+        .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
+
+    let y0_packed: Vec<f64> = state
+        .compartments
+        .iter()
+        .flat_map(pack_first_order)
+        .collect();
+
+    let compartment_ids = ode.compartments.clone();
+    let infusion_rate = state.infusion_rate;
+
+    let rhs_plan = plan.clone();
+    let rhs_compartments = compartment_ids.clone();
+    let rhs_fixed = fixed.clone();
+    let rhs_random = random.clone();
+    let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+        let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
+            .iter()
+            .enumerate()
+            .map(|(i, id)| {
+                let base = i * chunk_len;
+                let chunk: Vec<f64> = (0..chunk_len).map(|k| x[base + k]).collect();
+                (id.clone(), unpack_first_order(&chunk, dimension))
+            })
+            .collect();
+        for i in 0..n {
+            let derivative = rhs_plan
+                .ode_derivative_forward(i, &rhs_fixed, &rhs_random, &state_map)
+                .unwrap_or_else(|_| ForwardValue {
+                    value: f64::NAN,
+                    derivatives: vec![f64::NAN; dimension],
+                });
+            let mut packed = pack_first_order(&derivative);
+            if i == dose_index {
+                packed[0] += infusion_rate;
+            }
+            let base = i * chunk_len;
+            for (k, value) in packed.into_iter().enumerate() {
+                y[base + k] = value;
+            }
+        }
+    };
+
+    let jac_plan = plan.clone();
+    let jac_compartments = compartment_ids.clone();
+    let jac_fixed_values: BTreeMap<SemanticId, f64> =
+        fixed.iter().map(|(id, v)| (id.clone(), v.value)).collect();
+    let jac_random_values: BTreeMap<SemanticId, f64> =
+        random.iter().map(|(id, v)| (id.clone(), v.value)).collect();
+    let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed_values
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random_values
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        for slot in 0..chunk_len {
+            if (0..n).all(|i| v[i * chunk_len + slot] == 0.0) {
+                for i in 0..n {
+                    y[i * chunk_len + slot] = 0.0;
+                }
+                continue;
+            }
+            let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
+                .iter()
+                .enumerate()
+                .map(|(i, id)| {
+                    let base = i * chunk_len;
+                    (
+                        id.clone(),
+                        ForwardValue {
+                            value: x[base],
+                            derivatives: vec![v[base + slot]],
+                        },
+                    )
+                })
+                .collect();
+            for i in 0..n {
+                let base = i * chunk_len;
+                y[base + slot] = jac_plan
+                    .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
+                    .map(|value| value.derivatives[0])
+                    .unwrap_or(f64::NAN);
+            }
+        }
+    };
+
+    let y0_packed_for_init = y0_packed.clone();
+    let init = move |_p: &V, _t: f64, y: &mut V| {
+        for (i, value) in y0_packed_for_init.iter().enumerate() {
+            y[i] = *value;
+        }
+    };
+
+    let rtol = 1e-8;
+    let atol = 1e-10;
+
+    let extract = |y: &V, time: f64| -> OdeState {
+        let mut compartments = Vec::with_capacity(n);
+        for i in 0..n {
+            let base = i * chunk_len;
+            let chunk: Vec<f64> = (0..chunk_len).map(|k| y[base + k]).collect();
+            compartments.push(unpack_first_order(&chunk, dimension));
+        }
+        OdeState {
+            compartments,
+            infusion_rate,
+            time,
+        }
+    };
+
+    let mut results: Vec<OdeState> = Vec::with_capacity(targets.len());
+    let mut next_idx = 0usize;
+    while next_idx < targets.len() && targets[next_idx] == base_time {
+        results.push(state.clone());
+        next_idx += 1;
+    }
+    if next_idx == targets.len() {
+        return Ok(results);
+    }
+    let remaining_targets = &targets[next_idx..];
+
+    let construction_started = std::time::Instant::now();
+    let problem = OdeBuilder::<M>::new()
+        .rtol(rtol)
+        .atol(vec![atol; augmented_len])
+        .rhs_implicit(rhs, jac)
+        .init(init, augmented_len)
+        .build()
+        .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+
+    match method {
+        GenericOdeSolverMethod::Bdf => {
+            let mut solver = problem.bdf::<LS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            results.extend(drive_generic_ode_run(
+                &mut solver,
+                remaining_targets,
+                base_time,
+                last_dt,
+                extract,
+            )?);
+            record_solve_telemetry(
+                telemetry::SolveOrder::Directional,
+                augmented_len,
+                targets.len(),
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+        }
+        GenericOdeSolverMethod::Esdirk34 => {
+            let mut solver = problem.esdirk34::<LS>().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            results.extend(drive_generic_ode_run(
+                &mut solver,
+                remaining_targets,
+                base_time,
+                last_dt,
+                extract,
+            )?);
+            record_solve_telemetry(
+                telemetry::SolveOrder::Directional,
+                augmented_len,
+                targets.len(),
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+        }
+        GenericOdeSolverMethod::Tsit45 => {
+            let mut solver = problem.tsit45().map_err(|e| {
+                MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
+            })?;
+            let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+            results.extend(drive_generic_ode_run(
+                &mut solver,
+                remaining_targets,
+                base_time,
+                last_dt,
+                extract,
+            )?);
+            record_solve_telemetry(
+                telemetry::SolveOrder::Directional,
+                augmented_len,
+                targets.len(),
+                solver.get_statistics(),
+                construction_wall_time_ns,
+            );
+        }
+        GenericOdeSolverMethod::Rodas4 => {
+            let rhs_op = problem.eqn().rhs();
+            let ctx = *rhs_op.context();
+            let mut y0_v = V::zeros(augmented_len, ctx);
+            for (i, value) in y0_packed.iter().enumerate() {
+                y0_v.set_index(i, *value);
+            }
+            let raw = crate::rodas4::drive_rodas4_run::<_, LS>(
+                &rhs_op,
+                augmented_len,
+                y0_v,
+                base_time,
+                remaining_targets,
+                rtol,
+                atol,
+                chunk_len,
+                n,
+                telemetry::SolveOrder::Directional,
+            )?;
+            results.extend(
+                raw.iter()
+                    .zip(remaining_targets)
+                    .map(|(y, &time)| extract(y, time)),
+            );
+        }
+    }
+
+    Ok(results)
+}
+
+/// The directional-JVP sibling of `simulate_subject_ode_forward` (issue #128): drives
+/// `solve_ode_segment_directional`/`solve_ode_run_directional` instead of `solve_ode_segment`/
+/// `solve_ode_run`, over `fixed`/`random` already seeded with `k` caller-chosen directions by
+/// `seed_fixed_and_random_directional` rather than the full parameter-count standard basis. Event
+/// batching and boundary-effect application are identical to (and reused from) the first-order
+/// path — both are dimension-generic and read `dimension` from the seeded `ForwardValue`s'
+/// `derivatives.len()`, not from `fixed_parameter_ids.len() + eta_ids.len()`.
+pub(crate) fn simulate_subject_ode_forward_directional(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, ForwardValue>,
+    random: &BTreeMap<SemanticId, ForwardValue>,
+    solver: GenericOdeSolverPolicy,
+) -> Result<Vec<(Prediction, ForwardValue)>> {
+    let ode = generic_ode_kernel(model)?;
+    let dimension = fixed
+        .values()
+        .next()
+        .map_or(0, |value| value.derivatives.len());
+    let n = ode.compartments.len();
+    let endpoint_index = match &model.model.endpoints[0].prediction {
+        PredictionSource::Compartment { id } => ode
+            .compartments
+            .iter()
+            .position(|c| c == id)
+            .ok_or_else(|| {
+                MantraError::Validation("endpoint references unresolved compartment".into())
+            })?,
+        PredictionSource::CentralConcentration => {
+            return Err(MantraError::Unsupported(
+                "central_concentration prediction requires a one_compartment_linear component"
+                    .into(),
+            ))
+        }
+    };
+
+    let plan = Rc::new(model.clone());
+    let mut state = OdeState {
+        compartments: vec![ForwardValue::constant(0.0, dimension); n],
+        infusion_rate: 0.0,
+        time: 0.0,
+    };
+    let mut predictions = Vec::new();
+    let lowered = mantra_data::lower_doses_for_execution(subject)?;
+
+    let events = &lowered.events;
+    let mut i = 0usize;
+    while i < events.len() {
+        let run_start = i;
+        while i < events.len() && is_observation_like(&events[i].event) {
+            i += 1;
+        }
+        if i > run_start {
+            let targets: Vec<f64> = events[run_start..i].iter().map(|r| r.time).collect();
+            let run_states = solve_ode_run_directional(
+                ode,
+                &plan,
+                &state,
+                &targets,
+                fixed,
+                random,
+                solver.first_order,
+            )?;
+            for (record, run_state) in events[run_start..i].iter().zip(run_states) {
+                state = run_state;
+                push_forward_value_prediction(
+                    &mut predictions,
+                    subject,
+                    record,
+                    &state,
+                    endpoint_index,
+                )?;
+            }
+            continue;
+        }
+
+        let record = &events[i];
+        state = solve_ode_segment_directional(
+            ode,
+            &plan,
+            &state,
+            record.time,
+            fixed,
+            random,
+            solver.first_order,
+        )?;
+        apply_ode_boundary_effect(ode, dimension, &mut state, record)?;
+        i += 1;
+    }
+    Ok(predictions)
 }
 
 /// Packs a `SecondOrderDual` into a flat `[value, gradient(dimension), hessian(dimension^2,

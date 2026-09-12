@@ -1,0 +1,171 @@
+{
+  "description": "issue #128: mantra_engine::simulate_subject_with_directional_sensitivities' k=1-per-solve JVPs vs. mantra_reference::nonlinear_ode's independent closed-form Lambert-W oracle projected onto the same directions, on the genuinely nonlinear (Michaelis-Menten elimination) fixtures/one_compartment_iv_bolus_michaelis_menten (issue #31's fixture).",
+  "directional_max_abs_error": 2.1031663948178903e-6,
+  "directions": [
+    [
+      1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ],
+    [
+      1.0,
+      1.0,
+      1.0
+    ],
+    [
+      0.4,
+      -1.3,
+      0.8
+    ]
+  ],
+  "fixture": "fixtures/one_compartment_iv_bolus_michaelis_menten.model.json + fixtures/one_compartment_iv_bolus_michaelis_menten.events.json",
+  "parameters": {
+    "Km": 80.0,
+    "Vmax": 40.0,
+    "dose": 100.0
+  },
+  "rows": [
+    {
+      "oracle_dense_sensitivity": [
+        -10.542059524256548,
+        4.833545979747604,
+        -10.542059524256548
+      ],
+      "per_direction_abs_error": [
+        1.8143513358381824e-9,
+        1.2634240320608114e-9,
+        1.8143513358381824e-9,
+        2.3652013680930395e-9,
+        3.819661031911892e-9
+      ],
+      "production_directional_derivatives": [
+        -10.542059526070899,
+        4.833545981011028,
+        -10.542059526070899,
+        -16.25057307113069,
+        -18.934081206599405
+      ],
+      "time": 0.5
+    },
+    {
+      "oracle_dense_sensitivity": [
+        -19.86526799456176,
+        9.400918473130368,
+        -19.86526799456176
+      ],
+      "per_direction_abs_error": [
+        1.1538972088942501e-7,
+        9.384810795154408e-8,
+        1.1538972088942501e-7,
+        1.3693107447920738e-7,
+        2.6047021606245835e-7
+      ],
+      "production_directional_derivatives": [
+        -19.86526810995148,
+        9.400918566978476,
+        -19.86526810995148,
+        -30.329617652924224,
+        -36.05951586901381
+      ],
+      "time": 1.0
+    },
+    {
+      "oracle_dense_sensitivity": [
+        -34.40680326047286,
+        17.36331579400591,
+        -34.40680326047286
+      ],
+      "per_direction_abs_error": [
+        3.282539182691835e-7,
+        4.038281069540517e-7,
+        3.282539182691835e-7,
+        2.5267951997420823e-7,
+        9.188812413185588e-7
+      ],
+      "production_directional_derivatives": [
+        -34.40680358872678,
+        17.363316197834017,
+        -34.40680358872678,
+        -51.45029097961933,
+        -63.86047536365636
+      ],
+      "time": 2.0
+    },
+    {
+      "oracle_dense_sensitivity": [
+        -45.46798932404926,
+        26.075649929339257,
+        -45.46798932404926
+      ],
+      "per_direction_abs_error": [
+        1.1167876223794337e-6,
+        1.304089707332423e-7,
+        1.1167876223794337e-6,
+        2.1031663948178903e-6,
+        1.5096767924660526e-6
+      ],
+      "production_directional_derivatives": [
+        -45.46798820726164,
+        26.075649798930286,
+        -45.46798820726164,
+        -64.86032661559287,
+        -88.45993058732336
+      ],
+      "time": 4.0
+    },
+    {
+      "oracle_dense_sensitivity": [
+        -22.102640048923192,
+        15.605544075755521,
+        -22.102640048923192
+      ],
+      "per_direction_abs_error": [
+        1.0575976325810643e-6,
+        5.202294950379382e-7,
+        1.0575976325810643e-6,
+        1.5949657381497673e-6,
+        1.945415455395505e-6
+      ],
+      "production_directional_derivatives": [
+        -22.102641106520824,
+        15.605544595985016,
+        -22.102641106520824,
+        -28.5997376170566,
+        -46.81037730260547
+      ],
+      "time": 8.0
+    },
+    {
+      "oracle_dense_sensitivity": [
+        -5.081403185094219,
+        4.031838954552763,
+        -5.081403185094219
+      ],
+      "per_direction_abs_error": [
+        1.737473791507682e-7,
+        6.850154044002466e-8,
+        1.737473791507682e-7,
+        2.789932249669391e-7,
+        2.975488531120618e-7
+      ],
+      "production_directional_derivatives": [
+        -5.08140301134684,
+        4.031838886051222,
+        -5.08140301134684,
+        -6.13096713664245,
+        -11.339074165482801
+      ],
+      "time": 12.0
+    }
+  ]
+}
