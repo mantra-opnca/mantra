@@ -1,0 +1,168 @@
+{
+  "description": "issue #129 round 1: wall time for one checkpointed-adjoint backward solve (full gradient) vs. issue #128's forward directional JVP at full-gradient width (k = p+r+q, batched) vs. the existing dense joint gradient/Hessian path, using support::synthetic_generic_ode's chain family restricted to single-bolus-at-t0 subjects (round 1's scope).",
+  "dimension_axis_fixed_n_states": [
+    {
+      "adjoint_vs_dense_ratio": 4.992742155807243,
+      "adjoint_vs_directional_ratio": 16.99931824702683,
+      "adjoint_wall_time_us": 14492.0582,
+      "dense_joint_wall_time_us": 2902.625,
+      "directional_full_gradient_wall_time_us": 852.5082,
+      "n": 4,
+      "n_fixed": 2,
+      "n_states": 3
+    },
+    {
+      "adjoint_vs_dense_ratio": 3.46853063918653,
+      "adjoint_vs_directional_ratio": 18.10128312111046,
+      "adjoint_wall_time_us": 21683.375,
+      "dense_joint_wall_time_us": 6251.4583999999995,
+      "directional_full_gradient_wall_time_us": 1197.8916,
+      "n": 6,
+      "n_fixed": 4,
+      "n_states": 3
+    },
+    {
+      "adjoint_vs_dense_ratio": 1.5644176993113639,
+      "adjoint_vs_directional_ratio": 21.09551296403585,
+      "adjoint_wall_time_us": 29245.941600000002,
+      "dense_joint_wall_time_us": 18694.4584,
+      "directional_full_gradient_wall_time_us": 1386.3584,
+      "n": 8,
+      "n_fixed": 6,
+      "n_states": 3
+    },
+    {
+      "adjoint_vs_dense_ratio": 0.48297683737318337,
+      "adjoint_vs_directional_ratio": 23.508437797829473,
+      "adjoint_wall_time_us": 44108.491599999994,
+      "dense_joint_wall_time_us": 91326.30840000001,
+      "directional_full_gradient_wall_time_us": 1876.2833999999998,
+      "n": 11,
+      "n_fixed": 9,
+      "n_states": 3
+    },
+    {
+      "adjoint_vs_dense_ratio": 0.1983930129935075,
+      "adjoint_vs_directional_ratio": 26.64550352958927,
+      "adjoint_wall_time_us": 61808.90839999999,
+      "dense_joint_wall_time_us": 311547.80840000004,
+      "directional_full_gradient_wall_time_us": 2319.675,
+      "n": 14,
+      "n_fixed": 12,
+      "n_states": 3
+    },
+    {
+      "adjoint_vs_dense_ratio": 0.08180625192407072,
+      "adjoint_vs_directional_ratio": 31.163336762634067,
+      "adjoint_wall_time_us": 95217.5,
+      "dense_joint_wall_time_us": 1163939.1582,
+      "directional_full_gradient_wall_time_us": 3055.4334,
+      "n": 18,
+      "n_fixed": 16,
+      "n_states": 3
+    },
+    {
+      "adjoint_vs_dense_ratio": 0.02740916674898133,
+      "adjoint_vs_directional_ratio": 32.82472579481141,
+      "adjoint_wall_time_us": 129626.4834,
+      "dense_joint_wall_time_us": 4729311.35,
+      "directional_full_gradient_wall_time_us": 3949.05,
+      "n": 22,
+      "n_fixed": 20,
+      "n_states": 3
+    },
+    {
+      "adjoint_vs_dense_ratio": 0.011073948251293445,
+      "adjoint_vs_directional_ratio": 34.350997816160344,
+      "adjoint_wall_time_us": 171478.175,
+      "dense_joint_wall_time_us": 15484827.191599999,
+      "directional_full_gradient_wall_time_us": 4991.9416,
+      "n": 26,
+      "n_fixed": 24,
+      "n_states": 3
+    }
+  ],
+  "repeats_per_measurement": 5,
+  "states_axis_fixed_dimension": [
+    {
+      "adjoint_vs_dense_ratio": 4.586485219582222,
+      "adjoint_vs_directional_ratio": 18.243146868108585,
+      "adjoint_wall_time_us": 7827.525,
+      "dense_joint_wall_time_us": 1706.65,
+      "directional_full_gradient_wall_time_us": 429.0666,
+      "n": 6,
+      "n_fixed": 4,
+      "n_states": 1
+    },
+    {
+      "adjoint_vs_dense_ratio": 3.7599295681993143,
+      "adjoint_vs_directional_ratio": 19.845707895901786,
+      "adjoint_wall_time_us": 13431.4084,
+      "dense_joint_wall_time_us": 3572.25,
+      "directional_full_gradient_wall_time_us": 676.7915999999999,
+      "n": 6,
+      "n_fixed": 4,
+      "n_states": 2
+    },
+    {
+      "adjoint_vs_dense_ratio": 3.4355402667010653,
+      "adjoint_vs_directional_ratio": 19.45305235614326,
+      "adjoint_wall_time_us": 20816.225,
+      "dense_joint_wall_time_us": 6059.0834,
+      "directional_full_gradient_wall_time_us": 1070.075,
+      "n": 6,
+      "n_fixed": 4,
+      "n_states": 3
+    },
+    {
+      "adjoint_vs_dense_ratio": 2.842414149479437,
+      "adjoint_vs_directional_ratio": 19.173696404870416,
+      "adjoint_wall_time_us": 32044.358400000005,
+      "dense_joint_wall_time_us": 11273.6416,
+      "directional_full_gradient_wall_time_us": 1671.2666000000002,
+      "n": 6,
+      "n_fixed": 4,
+      "n_states": 4
+    },
+    {
+      "adjoint_vs_dense_ratio": 2.239383965086452,
+      "adjoint_vs_directional_ratio": 17.953480788348745,
+      "adjoint_wall_time_us": 41731.6668,
+      "dense_joint_wall_time_us": 18635.3334,
+      "directional_full_gradient_wall_time_us": 2324.4332,
+      "n": 6,
+      "n_fixed": 4,
+      "n_states": 5
+    },
+    {
+      "adjoint_vs_dense_ratio": 1.8749752879129669,
+      "adjoint_vs_directional_ratio": 17.20796770175743,
+      "adjoint_wall_time_us": 56020.6834,
+      "dense_joint_wall_time_us": 29878.091600000003,
+      "directional_full_gradient_wall_time_us": 3255.5083999999997,
+      "n": 6,
+      "n_fixed": 4,
+      "n_states": 6
+    },
+    {
+      "adjoint_vs_dense_ratio": 1.835588531335378,
+      "adjoint_vs_directional_ratio": 17.818584586771514,
+      "adjoint_wall_time_us": 72307.075,
+      "dense_joint_wall_time_us": 39391.7666,
+      "directional_full_gradient_wall_time_us": 4057.9584000000004,
+      "n": 6,
+      "n_fixed": 4,
+      "n_states": 7
+    },
+    {
+      "adjoint_vs_dense_ratio": 1.4649566978405415,
+      "adjoint_vs_directional_ratio": 17.743008994866976,
+      "adjoint_wall_time_us": 87448.7832,
+      "dense_joint_wall_time_us": 59693.766599999995,
+      "directional_full_gradient_wall_time_us": 4928.6332,
+      "n": 6,
+      "n_fixed": 4,
+      "n_states": 8
+    }
+  ]
+}

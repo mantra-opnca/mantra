@@ -220,6 +220,18 @@ directional-sensitivity-spike-round2:
     python3 validation/scripts/verify_directional_sensitivity_batched_k_scaling.py
     python3 validation/scripts/verify_directional_sensitivity_stiffness_event_density.py
 
+# Issue #129 round 1: a checkpointed discrete-adjoint (VJP) primitive for generic_ode, wiring
+# diffsol's native rhs_adjoint_implicit/bdf_solver_adjoint machinery into mantra-engine for the
+# first time. Validates the full gradient against the existing dense joint gradient/Hessian and an
+# independent central-FD re-solve, checks the composability identity against issue #128's forward
+# directional JVP, and benchmarks wall time against both. Exploratory, not a correctness/
+# scientific-invariant gate — deliberately not part of `just validation`. See
+# validation/checkpointed_adjoint_spike/README.md.
+checkpointed-adjoint-spike:
+    cargo run --release -p mantra-engine --example ode_adjoint_gradient_oracle_validation
+    cargo run --release -p mantra-engine --example ode_adjoint_finite_difference_cross_check
+    cargo run --release -p mantra-fit --example checkpointed_adjoint_benchmark
+
 optimizer-scaling:
     python3 validation/scripts/generate_optimizer_scaling_study.py .
     cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark

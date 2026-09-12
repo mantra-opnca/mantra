@@ -747,6 +747,91 @@ pub fn conditional_nll_directional_derivative(
     Ok(directional_gradient)
 }
 
+/// Exact gradient of the per-subject conditional-mode objective (`conditional_nll`) with respect
+/// to the joint `[fixed_log; residual_log; eta]` coordinate, via a checkpointed discrete adjoint
+/// (issue #129 round 1) — the transpose/reverse-mode counterpart to
+/// `conditional_nll_directional_derivative`'s forward JVP. Where that function needs one forward
+/// solve per requested direction, this needs exactly **one backward solve total**, regardless of
+/// `p + r + q`, at the cost of the round-1 single-continuous-segment restriction documented on
+/// `ode::simulate_subject_ode_forward_adjoint`.
+///
+/// Composes with issue #128's primitive by construction: for any direction `v` in the same
+/// coordinate, `conditional_nll_adjoint_gradient(..) . v` and
+/// `conditional_nll_directional_derivative(.., &[v], ..)[0]` are the same directional derivative
+/// computed by opposite AD sweeps — this identity is the composability check both issues' round
+/// comments flagged as blocked pending a concrete #129 API (see
+/// `validation/checkpointed_adjoint_spike/`).
+///
+/// Residual parameters and the eta prior are handled exactly like
+/// `conditional_nll_directional_derivative`: residual parameters never enter the `generic_ode`
+/// RHS, so their gradient contribution (`local_gradient[1 + a] * sigma[a]`) is accumulated
+/// post hoc from the same per-record `record_nll_joint_derivatives` call that supplies the
+/// adjoint's own `dgdu` seed (`local_gradient[0]`), rather than routed through the ODE adjoint
+/// itself; the eta prior's exact closed-form gradient (`Omega^-1 eta`) is added after.
+pub fn conditional_nll_adjoint_gradient(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<f64>> {
+    match &model.kernel {
+        CompiledComponent::GenericOde(_) => {}
+        CompiledComponent::OneCompartmentLinear(_)
+        | CompiledComponent::MammillaryLinear(_)
+        | CompiledComponent::OneCompartmentMichaelisMenten(_)
+        | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+        | CompiledComponent::TransitAbsorptionLinear(_)
+        | CompiledComponent::MatrixExponential(_) => {
+            return Err(MantraError::Unsupported(
+                "the checkpointed adjoint is a generic_ode-only research primitive (issue #129)"
+                    .into(),
+            ))
+        }
+    }
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
+    let q = model.eta_ids.len();
+    let sigma: Vec<f64> = model
+        .residual_parameter_values()
+        .into_iter()
+        .map(|(_, value)| value)
+        .collect();
+    let (fixed, random) = ode::plain_fixed_and_random(model, eta);
+    let residual_gradient = std::cell::RefCell::new(vec![0.0; r]);
+    let (_, ode_gradient) = ode::simulate_subject_ode_forward_adjoint(
+        model,
+        subject,
+        &fixed,
+        &random,
+        |prediction| {
+            let Some((_, local_gradient, _)) =
+                record_nll_joint_derivatives(prediction, &model.residual)?
+            else {
+                return Ok(0.0);
+            };
+            let mut residual_gradient = residual_gradient.borrow_mut();
+            for a in 0..r {
+                residual_gradient[a] += local_gradient[1 + a] * sigma[a];
+            }
+            Ok(local_gradient[0])
+        },
+        generic_ode_solver,
+    )?;
+    let residual_gradient = residual_gradient.into_inner();
+
+    let mut gradient = vec![0.0; p + r + q];
+    gradient[..p].copy_from_slice(&ode_gradient[..p]);
+    gradient[p..p + r].copy_from_slice(&residual_gradient);
+    gradient[p + r..].copy_from_slice(&ode_gradient[p..]);
+
+    let omega_lower = cholesky(&model.omega)?;
+    let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    for (g, value) in gradient[p + r..].iter_mut().zip(&omega_inv_eta) {
+        *g += value;
+    }
+    Ok(gradient)
+}
+
 /// A prediction and its exact eta-gradient/eta-Hessian, from second-order forward-mode AD
 /// through the same event-propagation kernel `simulate_subject_with_sensitivities` uses.
 #[derive(Debug, Clone, PartialEq)]

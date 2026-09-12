@@ -52,6 +52,14 @@ pub enum SolveOrder {
     /// `fixed_parameter_ids.len() + eta_ids.len()`, since `First` always pays for the full dense
     /// sensitivity augmentation.
     Directional,
+    /// Issue #129 round 1: a checkpointed discrete-adjoint (vector-Jacobian product) solve via
+    /// diffsol's native `rhs_adjoint_implicit`/`bdf_solver_adjoint` machinery
+    /// (`solve_ode_segment_adjoint`). Unlike every other bucket, the *forward* pass here is plain
+    /// (no augmentation at all — value-only, width `n`), and the cost this bucket measures is
+    /// dominated by the single backward pass, which is independent of parameter count. Recorded
+    /// separately from `Value`/`Directional` because both its forward and backward passes have a
+    /// different cost profile from either.
+    Adjoint,
 }
 
 impl SolveOrder {
@@ -62,6 +70,7 @@ impl SolveOrder {
             SolveOrder::Second => 2,
             SolveOrder::Higher => 3,
             SolveOrder::Directional => 4,
+            SolveOrder::Adjoint => 5,
         }
     }
 
@@ -72,11 +81,12 @@ impl SolveOrder {
             SolveOrder::Second => "second",
             SolveOrder::Higher => "higher",
             SolveOrder::Directional => "directional",
+            SolveOrder::Adjoint => "adjoint",
         }
     }
 }
 
-const ORDER_COUNT: usize = 5;
+const ORDER_COUNT: usize = 6;
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
@@ -332,6 +342,7 @@ pub fn snapshot() -> TelemetrySnapshot {
         SolveOrder::Second,
         SolveOrder::Higher,
         SolveOrder::Directional,
+        SolveOrder::Adjoint,
     ] {
         let i = order.index();
         let load = |c: &[AtomicU64; ORDER_COUNT]| c[i].load(Ordering::Relaxed);

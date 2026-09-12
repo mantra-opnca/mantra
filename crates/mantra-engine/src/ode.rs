@@ -58,8 +58,9 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use diffsol::{
-    DenseMatrix, FaerSparseLU, FaerSparseMat, FaerVec, NalgebraLU, NalgebraMat, NalgebraVec,
-    OdeBuilder, OdeEquations, OdeSolverMethod, Op as _, SensitivitiesOdeSolverMethod, Vector as _,
+    AdjointOdeSolverMethod, Context as _, DenseMatrix, FaerSparseLU, FaerSparseMat, FaerVec,
+    NalgebraLU, NalgebraMat, NalgebraVec, OdeBuilder, OdeEquations, OdeSolverMethod,
+    OdeSolverState as _, Op as _, SensitivitiesOdeSolverMethod, Vector as _,
 };
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
@@ -2821,6 +2822,470 @@ pub(crate) fn simulate_subject_ode_forward_directional(
         i += 1;
     }
     Ok(predictions)
+}
+
+/// Builds a `Prediction` from a plain (non-`ForwardValue`) compartment value — the value-only
+/// sibling of `push_forward_value_prediction`, needed by
+/// `simulate_subject_ode_forward_adjoint` because its forward pass never carries tangents (see
+/// that function's doc comment for why). Unlike `push_forward_value_prediction`, this returns the
+/// built `Prediction` directly instead of pushing a `(Prediction, _)` pair, since there is no
+/// paired dual value here to carry alongside it.
+fn value_only_prediction(
+    subject: &SubjectEvents,
+    record: &mantra_data::EventRecord,
+    prediction: f64,
+) -> Option<Prediction> {
+    let (record_state, observation, lloq, exclusion_reason) = match &record.event {
+        EventKind::Observation { value } => {
+            (PredictionRecordState::Observed, Some(*value), None, None)
+        }
+        EventKind::CensoredObservation { lloq } => {
+            (PredictionRecordState::Censored, None, Some(*lloq), None)
+        }
+        EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None),
+        EventKind::ExcludedObservation { value, reason } => (
+            PredictionRecordState::Excluded,
+            *value,
+            None,
+            Some(reason.clone()),
+        ),
+        EventKind::Dose { .. }
+        | EventKind::BolusDose { .. }
+        | EventKind::ExtravascularDose { .. }
+        | EventKind::InfusionStart { .. }
+        | EventKind::InfusionStop { .. } => return None,
+    };
+    Some(Prediction {
+        subject: subject.subject.clone(),
+        time: record.time,
+        source_row: record.source_row,
+        prediction,
+        record_state,
+        observation,
+        lloq,
+        exclusion_reason,
+    })
+}
+
+/// Checkpointed discrete-adjoint (vector-Jacobian product) primitive for `generic_ode` (issue
+/// #129 round 1, the transpose/reverse-mode counterpart to issue #128's forward directional JVP):
+/// computes the exact gradient of a scalar linear functional of the predictions — here,
+/// `conditional_nll_adjoint_gradient`'s caller supplies `d(conditional_nll)/d(prediction_i)` per
+/// record via `crate::record_nll_joint_derivatives` — with respect to the joint
+/// `[fixed_log_coordinates(); eta_ids]` coordinate in **one backward diffsol solve**, independent
+/// of parameter count, using diffsol's native `rhs_adjoint_implicit`/`bdf_solver_adjoint`
+/// machinery and its own built-in trajectory checkpointing (`solve_dense_with_checkpointing`)
+/// rather than a hand-rolled checkpoint/replay buffer.
+///
+/// **Scope (round 1):** subjects whose event sequence, after `lower_doses_for_execution`, reduces
+/// to a single continuous integration span — at most one `BolusDose` at time `0.0`, followed only
+/// by observation-like records; no `InfusionStart`/`InfusionStop`/`ExtravascularDose`/reset
+/// anywhere. Anything else returns `MantraError::Unsupported` rather than attempting a partial or
+/// approximate checkpoint scheme across event boundaries (round 2's punch list, see issue #129).
+/// This restriction is what makes the forward pass's initial state `y0` exactly
+/// parameter-independent (`dy0/dtheta = 0`, since a dose *amount* is subject data, never a model
+/// parameter) — the reason `init_sens_adjoint` below is the zero closure rather than needing to
+/// thread `dy0/dtheta` through the way `solve_ode_segment`'s native-sensitivity path does.
+///
+/// **The forward pass here is genuinely value-only** (plain `f64` compartments, no
+/// `ForwardValue`/dual augmentation at all) — unlike every other solve order in this module,
+/// because diffsol's adjoint machinery does its own sensitivity bookkeeping in the backward pass.
+/// The transpose actions diffsol's adjoint callbacks need — `(∂f/∂y)^T v` (`rhs_adjoint`) and
+/// `(∂f/∂θ)^T v` (`rhs_sens_adjoint`) — are built the same way this module's other Newton `jac`
+/// preconditioners are: one forward-mode `ForwardValue` unit-tangent probe of
+/// `ExecutableModelPlan::ode_derivative_forward` per state/parameter column, assembled into the
+/// (small, state-count-sized) transpose product directly. No reverse-mode AD infrastructure is
+/// needed, and no dense trajectory-length Jacobian is ever built. `rhs_sens_adjoint` applies each
+/// fixed parameter's chart-derivative factor (`ParameterDomain::coordinate_derivatives`) to its
+/// natural-scale transpose product before diffsol integrates it, mirroring how
+/// `solve_ode_segment`'s own `sens` closure applies the same factor on the forward-seeding side —
+/// so the returned gradient is already in the same `[fixed_log_coordinates(); eta_ids]`
+/// coordinate every other derivative primitive in this crate uses.
+///
+/// `fixed`/`random` are plain natural-scale parameter values (see `plain_fixed_and_random`).
+/// `dgdu` is diffsol's own name for `d(objective)/d(output)` at each observation time, in the same
+/// order as the subject's observation-like records; the caller builds it from
+/// `record_nll_joint_derivatives`'s `local_gradient[0]` (see `conditional_nll_adjoint_gradient`).
+/// Returns `(predictions, gradient)`: `predictions` mirrors `simulate_subject_ode_forward`'s own
+/// four-way record-state handling (`value_only_prediction`), and `gradient` has length
+/// `fixed_parameter_ids.len() + eta_ids.len()`.
+pub(crate) fn simulate_subject_ode_forward_adjoint(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, f64>,
+    random: &BTreeMap<SemanticId, f64>,
+    dgdu: impl Fn(&Prediction) -> Result<f64>,
+    solver: GenericOdeSolverPolicy,
+) -> Result<(Vec<Prediction>, Vec<f64>)> {
+    let ode = generic_ode_kernel(model)?;
+    if solver.first_order != GenericOdeSolverMethod::Bdf {
+        return Err(MantraError::Unsupported(format!(
+            "checkpointed adjoint (issue #129 round 1) supports only the bdf generic_ode solver method, not {:?}",
+            solver.first_order
+        )));
+    }
+    let n = ode.compartments.len();
+    let dimension = model.fixed_parameter_ids.len() + model.eta_ids.len();
+    let endpoint_index = match &model.model.endpoints[0].prediction {
+        PredictionSource::Compartment { id } => ode
+            .compartments
+            .iter()
+            .position(|c| c == id)
+            .ok_or_else(|| {
+                MantraError::Validation("endpoint references unresolved compartment".into())
+            })?,
+        PredictionSource::CentralConcentration => {
+            return Err(MantraError::Unsupported(
+                "central_concentration prediction requires a one_compartment_linear component"
+                    .into(),
+            ))
+        }
+    };
+    let dose_index = ode
+        .compartments
+        .iter()
+        .position(|id| *id == ode.dose_compartment)
+        .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
+
+    let lowered = mantra_data::lower_doses_for_execution(subject)?;
+    let events = &lowered.events;
+    let mut dose_amount = 0.0;
+    let mut obs_start = 0usize;
+    if let Some(first) = events.first() {
+        if !is_observation_like(&first.event) {
+            if first.time != 0.0 {
+                return Err(MantraError::Unsupported(
+                    "checkpointed adjoint (issue #129 round 1) requires any dose to occur at \
+time 0"
+                        .into(),
+                ));
+            }
+            match first.event {
+                EventKind::BolusDose { amount } => dose_amount = amount,
+                _ => {
+                    return Err(MantraError::Unsupported(
+                        "checkpointed adjoint (issue #129 round 1) supports only a single bolus \
+dose at time 0, not infusion/extravascular dosing"
+                            .into(),
+                    ))
+                }
+            }
+            obs_start = 1;
+        }
+    }
+    if events[obs_start..]
+        .iter()
+        .any(|record| !is_observation_like(&record.event))
+    {
+        return Err(MantraError::Unsupported(
+            "checkpointed adjoint (issue #129 round 1) requires a single continuous segment: no \
+dose/infusion/reset after the subject's first record"
+                .into(),
+        ));
+    }
+    let observation_records = &events[obs_start..];
+    if observation_records.is_empty() {
+        return Ok((Vec::new(), vec![0.0; dimension]));
+    }
+    let times: Vec<f64> = observation_records.iter().map(|r| r.time).collect();
+
+    let mut y0 = vec![0.0; n];
+    y0[dose_index] = dose_amount;
+
+    let param_id_at: Vec<SemanticId> = model
+        .fixed_parameter_ids
+        .iter()
+        .chain(model.eta_ids.iter())
+        .cloned()
+        .collect();
+    let fixed_chart_derivative: BTreeMap<SemanticId, f64> = model
+        .model
+        .parameters
+        .iter()
+        .map(|parameter| {
+            (
+                parameter.id.clone(),
+                parameter.domain.coordinate_derivatives(parameter.value).0,
+            )
+        })
+        .collect();
+
+    let plan = Rc::new(model.clone());
+    let compartment_ids = ode.compartments.clone();
+
+    let rhs_plan = plan.clone();
+    let rhs_compartments = compartment_ids.clone();
+    let rhs_fixed = fixed.clone();
+    let rhs_random = random.clone();
+    let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+        let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
+            .iter()
+            .enumerate()
+            .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
+            .collect();
+        let fixed_map: BTreeMap<SemanticId, ForwardValue> = rhs_fixed
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+            .collect();
+        let random_map: BTreeMap<SemanticId, ForwardValue> = rhs_random
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+            .collect();
+        for i in 0..n {
+            y[i] = rhs_plan
+                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
+                .map(|value| value.value)
+                .unwrap_or(f64::NAN);
+        }
+    };
+
+    let jac_plan = plan.clone();
+    let jac_compartments = compartment_ids.clone();
+    let jac_fixed = fixed.clone();
+    let jac_random = random.clone();
+    let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
+            .iter()
+            .enumerate()
+            .map(|(i, id)| {
+                (
+                    id.clone(),
+                    ForwardValue {
+                        value: x[i],
+                        derivatives: vec![v[i]],
+                    },
+                )
+            })
+            .collect();
+        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        for i in 0..n {
+            y[i] = jac_plan
+                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
+                .map(|value| value.derivatives[0])
+                .unwrap_or(f64::NAN);
+        }
+    };
+
+    // `(∂f/∂y)^T v`, negated per diffsol's `AdjointRhs` convention (see this function's doc
+    // comment): one unit-tangent probe of `ode_derivative_forward` per state column, assembled
+    // into the transpose product directly rather than materializing then transposing `∂f/∂y`.
+    let radj_plan = plan.clone();
+    let radj_compartments = compartment_ids.clone();
+    let radj_fixed = fixed.clone();
+    let radj_random = random.clone();
+    let rhs_adjoint = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        let fixed_map: BTreeMap<SemanticId, ForwardValue> = radj_fixed
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        let random_map: BTreeMap<SemanticId, ForwardValue> = radj_random
+            .iter()
+            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+            .collect();
+        for col in 0..n {
+            let state_map: BTreeMap<SemanticId, ForwardValue> = radj_compartments
+                .iter()
+                .enumerate()
+                .map(|(i, id)| {
+                    let tangent = if i == col { 1.0 } else { 0.0 };
+                    (
+                        id.clone(),
+                        ForwardValue {
+                            value: x[i],
+                            derivatives: vec![tangent],
+                        },
+                    )
+                })
+                .collect();
+            let mut acc = 0.0;
+            for row in 0..n {
+                acc += radj_plan
+                    .ode_derivative_forward(row, &fixed_map, &random_map, &state_map)
+                    .map(|value| value.derivatives[0])
+                    .unwrap_or(f64::NAN)
+                    * v[row];
+            }
+            y[col] = -acc;
+        }
+    };
+
+    // `(∂f/∂θ)^T v` in the `[fixed_log_coordinates(); eta_ids]` coordinate, negated per the same
+    // convention: one unit-tangent probe per fixed/eta id, natural-scale transpose product then
+    // rescaled by that id's chart derivative (identity for etas — see this function's doc
+    // comment).
+    let rsadj_plan = plan.clone();
+    let rsadj_compartments = compartment_ids.clone();
+    let rsadj_fixed = fixed.clone();
+    let rsadj_random = random.clone();
+    let rsadj_param_at = param_id_at.clone();
+    let rsadj_chart = fixed_chart_derivative.clone();
+    let rhs_sens_adjoint = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        let state_map: BTreeMap<SemanticId, ForwardValue> = rsadj_compartments
+            .iter()
+            .enumerate()
+            .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 1)))
+            .collect();
+        for (k, id) in rsadj_param_at.iter().enumerate() {
+            let fixed_map: BTreeMap<SemanticId, ForwardValue> = rsadj_fixed
+                .iter()
+                .map(|(pid, value)| {
+                    let tangent = if pid == id { 1.0 } else { 0.0 };
+                    (
+                        pid.clone(),
+                        ForwardValue {
+                            value: *value,
+                            derivatives: vec![tangent],
+                        },
+                    )
+                })
+                .collect();
+            let random_map: BTreeMap<SemanticId, ForwardValue> = rsadj_random
+                .iter()
+                .map(|(rid, value)| {
+                    let tangent = if rid == id { 1.0 } else { 0.0 };
+                    (
+                        rid.clone(),
+                        ForwardValue {
+                            value: *value,
+                            derivatives: vec![tangent],
+                        },
+                    )
+                })
+                .collect();
+            let mut acc = 0.0;
+            for row in 0..n {
+                acc += rsadj_plan
+                    .ode_derivative_forward(row, &fixed_map, &random_map, &state_map)
+                    .map(|value| value.derivatives[0])
+                    .unwrap_or(f64::NAN)
+                    * v[row];
+            }
+            let chart = rsadj_chart.get(id).copied().unwrap_or(1.0);
+            y[k] = -acc * chart;
+        }
+    };
+
+    let y0_for_init = y0.clone();
+    let init = move |_p: &V, _t: f64, y: &mut V| {
+        for (i, value) in y0_for_init.iter().enumerate() {
+            y[i] = *value;
+        }
+    };
+    let init_sens_adjoint = move |_p: &V, _t: f64, _v: &V, y: &mut V| {
+        for k in 0..dimension {
+            y[k] = 0.0;
+        }
+    };
+
+    let out = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+        y[0] = x[endpoint_index];
+    };
+    let out_jac_mul = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        y[0] = v[endpoint_index];
+    };
+    let out_adj_mul = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        for i in 0..n {
+            y[i] = if i == endpoint_index { -v[0] } else { 0.0 };
+        }
+    };
+    let out_sens_adj = move |_x: &V, _p: &V, _t: f64, _v: &V, y: &mut V| {
+        for k in 0..dimension {
+            y[k] = 0.0;
+        }
+    };
+
+    let rtol = 1e-10;
+    let atol = 1e-12;
+
+    let construction_started = std::time::Instant::now();
+    let problem = OdeBuilder::<M>::new()
+        .p(vec![0.0; dimension])
+        .rtol(rtol)
+        .atol(vec![atol; n])
+        .sens_rtol(rtol)
+        .sens_atol(vec![atol; n])
+        .rhs_adjoint_implicit(rhs, jac, rhs_adjoint, rhs_sens_adjoint)
+        .init_adjoint(init, init_sens_adjoint, n)
+        .out_adjoint_implicit(out, out_jac_mul, out_adj_mul, out_sens_adj, 1)
+        .build()
+        .map_err(|e| {
+            MantraError::Numerical(format!("generic_ode adjoint solver setup failed: {e}"))
+        })?;
+
+    let mut s = problem.bdf::<LS>().map_err(|e| {
+        MantraError::Numerical(format!("generic_ode adjoint solver setup failed: {e}"))
+    })?;
+    let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
+    let (checkpointer, forward_soln, _stop) = s
+        .solve_dense_with_checkpointing(&times, None)
+        .map_err(|e| ode_solver_failure("generic_ode adjoint forward solve failed", e))?;
+    record_solve_telemetry(
+        telemetry::SolveOrder::Adjoint,
+        n,
+        times.len(),
+        s.get_statistics(),
+        construction_wall_time_ns,
+    );
+
+    let mut predictions = Vec::with_capacity(observation_records.len());
+    let mut dgdu_values = Vec::with_capacity(observation_records.len());
+    for (j, record) in observation_records.iter().enumerate() {
+        let pred = forward_soln.get_index(0, j);
+        let Some(prediction) = value_only_prediction(subject, record, pred) else {
+            continue;
+        };
+        let contribution = dgdu(&prediction)?;
+        dgdu_values.push(contribution);
+        predictions.push(prediction);
+    }
+
+    let ctx = *problem.context();
+    let mut dgdu_mat = ctx.dense_mat_zeros::<V>(1, times.len());
+    for (j, value) in dgdu_values.iter().enumerate() {
+        dgdu_mat.set_index(0, j, *value);
+    }
+
+    let adjoint_solver = problem
+        .bdf_solver_adjoint::<LS, _>(checkpointer, Some(s), Some(1))
+        .map_err(|e| {
+            MantraError::Numerical(format!("generic_ode adjoint backward solve failed: {e}"))
+        })?;
+    let (state, _) = adjoint_solver
+        .solve_adjoint_backwards_pass(&times, &[&dgdu_mat])
+        .map_err(|e| ode_solver_failure("generic_ode adjoint backward solve failed", e))?;
+    let sg = state.into_common().sg;
+    let gradient: Vec<f64> = (0..dimension).map(|k| sg[0][k]).collect();
+
+    Ok((predictions, gradient))
+}
+
+/// Seeds `fixed`/`random` as plain natural-scale `f64` values (no `ForwardValue`/dual at all) —
+/// `simulate_subject_ode_forward_adjoint`'s own seeding, since its forward pass never carries
+/// tangents (see that function's doc comment).
+pub(crate) fn plain_fixed_and_random(
+    model: &ExecutableModelPlan,
+    eta: &[f64],
+) -> (BTreeMap<SemanticId, f64>, BTreeMap<SemanticId, f64>) {
+    let fixed = model
+        .model
+        .parameters
+        .iter()
+        .map(|parameter| (parameter.id.clone(), parameter.value))
+        .collect();
+    let random = model
+        .eta_ids
+        .iter()
+        .cloned()
+        .zip(eta.iter().copied())
+        .collect();
+    (fixed, random)
 }
 
 /// Packs a `SecondOrderDual` into a flat `[value, gradient(dimension), hessian(dimension^2,
