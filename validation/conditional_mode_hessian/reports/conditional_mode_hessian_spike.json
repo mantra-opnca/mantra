@@ -1,0 +1,312 @@
+{
+  "schema_version": "mantra.conditional-mode-hessian-spike/v1",
+  "description": "Issue #149: exhaustive scalar sweep of mm_stiff's conditional-mode NLL surface (single random effect ETA_VMAX) to classify every stationary point's Hessian sign, cross-checked against an independent finite-difference oracle, plus the actual production eta_hat search's landing behavior from several seeds/optimizers, and a bounded dose/schedule robustness check.",
+  "sweep_range": [
+    -2.0,
+    6.0
+  ],
+  "sweep_step": 0.02,
+  "variants": [
+    {
+      "label": "truth",
+      "dose": 100.0,
+      "times": [
+        0.1,
+        0.25,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        4.0,
+        6.0,
+        8.0,
+        12.0
+      ],
+      "stationary_points": [
+        {
+          "eta": 3.007425312984923,
+          "gradient": 2.5764279598661233e-11,
+          "hessian": 6261.050997201237,
+          "classification": "minimum"
+        }
+      ],
+      "any_positive_hessian_stationary_point": true
+    },
+    {
+      "label": "light_dose",
+      "dose": 20.0,
+      "times": [
+        0.1,
+        0.25,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        4.0,
+        6.0,
+        8.0,
+        12.0
+      ],
+      "stationary_points": [
+        {
+          "eta": 1.3322584005382976,
+          "gradient": 1.8474111129762605e-12,
+          "hessian": 273.0586922176725,
+          "classification": "minimum"
+        }
+      ],
+      "any_positive_hessian_stationary_point": true
+    },
+    {
+      "label": "early_observations_only",
+      "dose": 100.0,
+      "times": [
+        0.1,
+        0.25,
+        0.5,
+        1.0,
+        1.5,
+        2.0
+      ],
+      "stationary_points": [
+        {
+          "eta": 3.007425312984923,
+          "gradient": 2.5764279598661233e-11,
+          "hessian": 6261.050997201237,
+          "classification": "minimum"
+        }
+      ],
+      "any_positive_hessian_stationary_point": true
+    },
+    {
+      "label": "late_observations_only",
+      "dose": 100.0,
+      "times": [
+        2.0,
+        2.5,
+        3.0,
+        4.0,
+        6.0,
+        8.0,
+        12.0
+      ],
+      "stationary_points": [
+        {
+          "eta": 0.035049084009425246,
+          "gradient": 8.40771896548631e-13,
+          "hessian": 323.44299534063157,
+          "classification": "minimum"
+        }
+      ],
+      "any_positive_hessian_stationary_point": true
+    }
+  ],
+  "fd_cross_checks": [
+    {
+      "eta": 0.0,
+      "analytic_gradient": -7965.390219385993,
+      "fd_gradient": -7965.390394174392,
+      "gradient_abs_diff": 0.00017478839890827658,
+      "analytic_hessian": 8494.894057790136,
+      "fd_hessian": 8494.782196066808,
+      "hessian_abs_diff": 0.11186172332782007,
+      "hessian_rel_diff": 0.000013168112817750645
+    },
+    {
+      "eta": 3.007425312984923,
+      "analytic_gradient": 2.5764279598661233e-11,
+      "fd_gradient": -0.0025527984226610275,
+      "gradient_abs_diff": 0.002552798448425307,
+      "analytic_hessian": 6261.050997201237,
+      "fd_hessian": 6260.942732289874,
+      "hessian_abs_diff": 0.10826491136322147,
+      "hessian_rel_diff": 0.000017291811137078607
+    }
+  ],
+  "search_outcomes": [
+    {
+      "optimizer": "damped_newton",
+      "seed": -1.0,
+      "ok": false,
+      "converged": null,
+      "landing_eta": -1.0,
+      "gradient_norm": 14169.064784305301,
+      "error_kind": "NonPositiveDefiniteHessian",
+      "message": "numerical failure: matrix is not numerically positive definite",
+      "nearest_stationary_point": 3.007425312984923,
+      "nearest_stationary_point_distance": 4.007425312984923
+    },
+    {
+      "optimizer": "damped_newton",
+      "seed": -0.5,
+      "ok": false,
+      "converged": null,
+      "landing_eta": 0.9147968940361797,
+      "gradient_norm": 5546.496351188742,
+      "error_kind": "NonPositiveDefiniteHessian",
+      "message": "numerical failure: matrix is not numerically positive definite",
+      "nearest_stationary_point": 3.007425312984923,
+      "nearest_stationary_point_distance": 2.092628418948743
+    },
+    {
+      "optimizer": "damped_newton",
+      "seed": 0.0,
+      "ok": false,
+      "converged": null,
+      "landing_eta": 0.9376679879923934,
+      "gradient_norm": 5557.274129350511,
+      "error_kind": "NonPositiveDefiniteHessian",
+      "message": "numerical failure: matrix is not numerically positive definite",
+      "nearest_stationary_point": 3.007425312984923,
+      "nearest_stationary_point_distance": 2.0697573249925294
+    },
+    {
+      "optimizer": "damped_newton",
+      "seed": 0.5,
+      "ok": true,
+      "converged": true,
+      "landing_eta": 3.0074253129849287,
+      "gradient_norm": 8.530776085535763e-11,
+      "error_kind": null,
+      "message": null,
+      "nearest_stationary_point": 3.007425312984923,
+      "nearest_stationary_point_distance": 5.773159728050814e-15
+    },
+    {
+      "optimizer": "damped_newton",
+      "seed": 1.0,
+      "ok": false,
+      "converged": null,
+      "landing_eta": 18.50421528316009,
+      "gradient_norm": 5559.2568278335475,
+      "error_kind": "OdeSolverFailure(MinimumStepSizeReached)",
+      "message": "ode solver failure (MinimumStepSizeReached): generic_ode solve failed: ODE solver error: Step size is too small at time = 0.00000000000003262631199054451",
+      "nearest_stationary_point": 3.007425312984923,
+      "nearest_stationary_point_distance": 15.496789970175167
+    },
+    {
+      "optimizer": "fisher_scoring",
+      "seed": -1.0,
+      "ok": true,
+      "converged": false,
+      "landing_eta": 3.0074253766049783,
+      "gradient_norm": 0.0003983281879129663,
+      "error_kind": null,
+      "message": null,
+      "nearest_stationary_point": 3.007425312984923,
+      "nearest_stationary_point_distance": 6.362005544602312e-8
+    },
+    {
+      "optimizer": "fisher_scoring",
+      "seed": -0.5,
+      "ok": true,
+      "converged": false,
+      "landing_eta": 3.0074253490836482,
+      "gradient_norm": 0.00022601589702730962,
+      "error_kind": null,
+      "message": null,
+      "nearest_stationary_point": 3.007425312984923,
+      "nearest_stationary_point_distance": 3.6098725342270654e-8
+    },
+    {
+      "optimizer": "fisher_scoring",
+      "seed": 0.0,
+      "ok": true,
+      "converged": false,
+      "landing_eta": 3.007425387237493,
+      "gradient_norm": 0.00046489872285349065,
+      "error_kind": null,
+      "message": null,
+      "nearest_stationary_point": 3.007425312984923,
+      "nearest_stationary_point_distance": 7.425257031457022e-8
+    },
+    {
+      "optimizer": "fisher_scoring",
+      "seed": 0.5,
+      "ok": true,
+      "converged": false,
+      "landing_eta": 3.007425391890603,
+      "gradient_norm": 0.0004940320037718493,
+      "error_kind": null,
+      "message": null,
+      "nearest_stationary_point": 3.007425312984923,
+      "nearest_stationary_point_distance": 7.890568021196032e-8
+    },
+    {
+      "optimizer": "fisher_scoring",
+      "seed": 1.0,
+      "ok": true,
+      "converged": false,
+      "landing_eta": 3.0074253899301775,
+      "gradient_norm": 0.0004817580555567247,
+      "error_kind": null,
+      "message": null,
+      "nearest_stationary_point": 3.007425312984923,
+      "nearest_stationary_point_distance": 7.694525461232615e-8
+    },
+    {
+      "optimizer": "trust_region",
+      "seed": -1.0,
+      "ok": true,
+      "converged": false,
+      "landing_eta": 3.0074202042750335,
+      "gradient_norm": 0.03198810071552316,
+      "error_kind": null,
+      "message": null,
+      "nearest_stationary_point": 3.007425312984923,
+      "nearest_stationary_point_distance": 5.10870988934542e-6
+    },
+    {
+      "optimizer": "trust_region",
+      "seed": -0.5,
+      "ok": true,
+      "converged": false,
+      "landing_eta": 3.0074008424432366,
+      "gradient_norm": 0.1532619036267846,
+      "error_kind": null,
+      "message": null,
+      "nearest_stationary_point": 3.007425312984923,
+      "nearest_stationary_point_distance": 0.00002447054168630558
+    },
+    {
+      "optimizer": "trust_region",
+      "seed": 0.0,
+      "ok": true,
+      "converged": false,
+      "landing_eta": 3.0074202042750335,
+      "gradient_norm": 0.03198810071552316,
+      "error_kind": null,
+      "message": null,
+      "nearest_stationary_point": 3.007425312984923,
+      "nearest_stationary_point_distance": 5.10870988934542e-6
+    },
+    {
+      "optimizer": "trust_region",
+      "seed": 0.5,
+      "ok": true,
+      "converged": false,
+      "landing_eta": 3.0074228961880927,
+      "gradient_norm": 0.015132182524268956,
+      "error_kind": null,
+      "message": null,
+      "nearest_stationary_point": 3.007425312984923,
+      "nearest_stationary_point_distance": 2.4167968302180043e-6
+    },
+    {
+      "optimizer": "trust_region",
+      "seed": 1.0,
+      "ok": true,
+      "converged": false,
+      "landing_eta": 3.007386269887346,
+      "gradient_norm": 0.24457956131537628,
+      "error_kind": null,
+      "message": null,
+      "nearest_stationary_point": 3.007425312984923,
+      "nearest_stationary_point_distance": 0.00003904309757674085
+    }
+  ]
+}

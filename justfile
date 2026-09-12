@@ -184,6 +184,15 @@ adjoint-gradient-backend-scaling-round2:
     cargo run --release -p mantra-fit --features memory-benchmark --example adjoint_gradient_backend_scaling_round2
     python3 validation/scripts/merge_benchmark_memory.py .
 
+# Issue #149: is mm_stiff's conditional-mode Hessian genuinely non-PD everywhere (a real limit on
+# the Laplace/logdet population objective), or does the eta_hat search fail to find a real PD
+# minimum that does exist? Exhaustive scalar sweep (mm_stiff has one random effect) plus an
+# independent FD cross-check and a production-search comparison across all three EtaOptimizerModes.
+# Diagnostic only, no production code changes — deliberately not part of `just validation`. See
+# validation/conditional_mode_hessian/README.md.
+conditional-mode-hessian-spike:
+    cargo run --release -p mantra-fit --example conditional_mode_hessian_spike
+
 optimizer-scaling:
     python3 validation/scripts/generate_optimizer_scaling_study.py .
     cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark
