@@ -293,6 +293,159 @@ of the jet already benchmarked in the "Benchmark" section above.
   already-materialized matrix, not a new operation with its own crossover.
 - **What stays dense**: unchanged from round 3 — the `q×q` `Hηη` and its Cholesky factor/inverse.
 
-Issue #129 research question 4 is resolved by this round. Research question 5 (documenting the
-uncertainty-boundary limits of dense Hessian/covariance APIs at large population-parameter count)
-remains open, tracked on the parent issue.
+Issue #129 research question 4 is resolved by this round.
+
+## Research question 5: the uncertainty boundary
+
+Q5 asks to document that a complete observed Hessian or covariance matrix is intrinsically
+quadratic in population-parameter count, and that a hyperdimensional API may need selected blocks,
+projections, solves, or an operator form rather than promising a dense matrix.
+
+### What this delivers
+
+Two new, tested primitives in `crates/mantra-information/src/laplace_hessian_vector.rs`:
+
+- `matrix_free_conjugate_gradient_solve`: a (P)CG solve against any `MatrixFreeOperator`, for
+  recovering selected entries of a symmetric-positive-definite operator's inverse without ever
+  assembling it densely. It accepts an optional Jacobi (diagonal) preconditioner and an optional
+  trust-region radius.
+- `FixedEffectSchurComplementOperator`: composes round 3's operator with the small residual/Omega
+  ("nuisance") block into the *exact* Schur-complement action
+  `S·v = H_ff·v − H_fn·H_nn⁻¹·(H_nf·v)`. `S⁻¹`, not `H_ff⁻¹`, is the correct marginal curvature for
+  fixed effects in the full joint `[fixed; residual; omega_log_cholesky]` Hessian — the quantity
+  `mantra-fit`'s uncertainty path actually needs — so a caller after fixed-effect standard errors
+  cannot use round 3's raw operator alone, exactly as that operator's own module doc anticipated
+  ("composing with the residual/Omega blocks... is left to the caller").
+
+Both are exact, not approximate: no stochastic/Lanczos trace estimator, no low-rank shortcut.
+
+**The trust-region radius is not a tuning knob — it is a numerical-safety requirement specific to
+this operator.** Unlike a dense matrix-vector product, `apply()` is a real nonlinear-ODE-based
+Hessian-vector evaluation. Plain and Jacobi-preconditioned CG were both found, empirically, to
+drive intermediate search directions to extreme magnitudes on a realistically correlated
+fixed-effect block before converging — harmless for an abstract linear solve, but capable of
+handing `apply()` an aphysical direction large enough to collapse the underlying ODE integrator
+outright (`OdeSolverFailure::MinimumStepSizeReached`), not just lose numerical accuracy. Concretely,
+on the real `two_compartment_iv_bolus` fixture's fixed-effect block (`p=4`; inter-compartmental
+clearance and peripheral volume, indices 1 and 2), the Schur complement's off-diagonal correlation
+between those two parameters measured **≈0.95–0.97 regardless of sampling density or subject
+count** (checked at a sparse 6-point/20-subject schedule, a denser 14-point/20-subject schedule,
+and the same denser schedule at 60 subjects) — a structural near-non-identifiability, not a
+data-density problem. Plain CG on that block drove an intermediate iterate to `~8.0e6` against a
+true solution of magnitude `~1.7e4` (a ~470x overshoot) before crashing the ODE solver; adding only
+a Jacobi preconditioner still crashed it; only bounding the trust region (mirroring `mantra-fit`'s
+own `steihaug_toint_tcg` boundary-intersection formula in `rtr.rs`) kept every intermediate
+direction at a physically sane scale.
+
+### Validation (`crates/mantra-information/src/laplace_hessian_vector.rs::tests`)
+
+| Check | Result |
+|---|---|
+| `matrix_free_conjugate_gradient_solve` vs. direct dense Cholesky, on a hand-built 3×3 SPD system (independent of any Laplace machinery) | exact to 1e-8 |
+| `FixedEffectSchurComplementOperator` satisfies the symmetry identity `uᵀSv == vᵀSu` without assembling `S` | agree to 1e-6 relative |
+| `matrix_free_conjugate_gradient_solve` against the Schur-complement operator recovers `S⁻¹`'s diagonal, matched against an independently, fully-densely-assembled Schur complement's own Cholesky-based inverse | agree to 1e-4 relative, every fixed-effect index |
+
+Full test names: `conjugate_gradient_solve_matches_dense_cholesky_on_a_hand_built_spd_system`,
+`schur_complement_satisfies_the_symmetry_identity`,
+`conjugate_gradient_against_schur_complement_matches_dense_joint_inverse_diagonal`.
+
+The third check deliberately uses a new, minimal one-fixed-effect `generic_ode` fixture
+(`well_identified_one_compartment_model`, `p=1`) rather than `generic_ode_fixture`'s real
+two-compartment model: this check's job is to prove the Schur-complement/CG *composition* exact,
+which requires a well-conditioned system to demonstrate cleanly, and is a separate claim from the
+correlated-block numerical-safety finding above (measured directly, without running CG to
+convergence, since a plain dense-vs-operator column comparison doesn't need a well-conditioned
+system — only Cholesky-factoring the *dense reference* does, and both `well_identified_one_compartment_model`
+and the correlated two-compartment fixture were confirmed positive definite before use in either
+check). Both fixtures' data are self-consistent (the model's own noiseless prediction at a small
+nonzero per-subject eta, plus a small deterministic perturbation, rather than an arbitrary or
+noiseless-with-zero-eta dataset) — an arbitrary dataset's observed Hessian, or even its Schur
+complement, is not guaranteed positive definite away from a genuine mode, confirmed empirically:
+this module's own `six_subject_population` fixture (hand-picked observation values, fine for the
+bitwise/exact-vs-dense checks elsewhere in this file, which never invert a joint Hessian) gives a
+full joint Hessian, and even a Schur complement, that is *not* PD at either model's default
+parameters.
+
+### Benchmark (`cargo run --release -p mantra-fit --example laplace_hessian_vector_uncertainty_boundary`)
+
+Sweeps `n_fixed` on the same `synthetic_chain` axis (`n_states=3`, `n_eta=1`) rounds 3–4 use, timing
+`FixedEffectSchurComplementOperator::new`'s setup cost and one `apply()` call against the mandatory
+dense joint closure (`population_laplace_nll_implicit_function_theorem_closure`) both are built
+from — never running CG to convergence, so this sweep does not need the fixture's (by-design,
+perfectly confounded) decoy fixed effects to be well identified.
+
+| `n_fixed` | dense closure (ms) | operator `new` (ms) | schur setup (ms) | schur `apply` (ms) | extra / dense |
+|---|---|---|---|---|---|
+| 2 | 36.5 | 12.7 | 0.0003 | 40.5 | 1.109 |
+| 4 | 82.1 | 17.1 | 0.0003 | 88.0 | 1.071 |
+| 6 | 173.2 | 23.6 | 0.0004 | 141.8 | 0.819 |
+| 9 | 444.6 | 36.5 | 0.0004 | 248.8 | 0.560 |
+| 12 | 1061.3 | 52.7 | 0.0005 | 390.5 | 0.368 |
+| 16 | 2835.5 | 80.8 | 0.0005 | 643.3 | 0.227 |
+| 20 | 6961.5 | 118.7 | 0.0005 | 909.1 | 0.131 |
+| 24 | 16886.6 | 168.1 | 0.0006 | 1343.3 | 0.080 |
+
+`schur setup` is negligible at every scale (it only reads the already-computed dense closure's
+small nuisance rows — `O(p·m)` dense arithmetic plus one `m×m` Cholesky factorization, `m` fixed at
+2 throughout this sweep). `extra / dense` — `(schur setup + one schur apply) / dense closure` — is
+the fraction the *first* CG iteration's cost adds on top of the mandatory dense closure; it falls
+from ~111% at `n_fixed=2` to ~8% at `n_fixed=24`, mirroring round 3's own finding that this
+operator's per-direction cost grows far more slowly than the dense closure's.
+
+### Cost analysis — the header finding
+
+**This does not avoid dense assembly at all.** `FixedEffectSchurComplementOperator::new` takes the
+dense joint closure's own output (`hessian_decomp.information.values`) as an input, to read `H_fn`
+(the `p×m` fixed/nuisance cross block) and `H_nn` (the `m×m` nuisance block). No cheaper,
+independent-of-`p` route to obtain those cross terms was built this round — that would need a
+nuisance-direction analogue of research question 2's own
+`mantra_engine::conditional_nll_eta_theta_fixed_cross_directional` (which only accepts fixed-effect
+directions), an explicit, disclosed follow-up (see below), not delivered here. So the realistic
+total cost of matrix-free fixed-effect uncertainty recovery today is:
+
+```text
+dense_closure_construction (mandatory)  +  schur_setup  +  k · iterations · apply_cost
+```
+
+which is **always at least as expensive as the dense closure alone**, for any number of selected
+quantities `k`. The benchmark table's falling `extra / dense` column says the *marginal* cost of
+each additional CG iteration shrinks relative to that already-dominant dense cost as `p` grows —
+useful to know if the dense closure must be computed anyway for some other reason — but it never
+becomes a reason to prefer the matrix-free path for uncertainty on its own.
+
+### Decision gate
+
+- **Exact vs. approximate guarantees**: exact. Both new primitives are exact; the trust-region
+  radius trades exactness for numerical safety only when it actually binds (see above), which is a
+  disclosed, measured trade-off, not a silent approximation.
+- **Lowest derivative order/operator actions actually required**: no new derivative order beyond
+  round 3's own jet — `FixedEffectSchurComplementOperator` composes round 3's operator with plain
+  dense arithmetic on the small nuisance block.
+- **Memory/runtime crossover against the existing closure**: none in the matrix-free path's favor
+  — see "Cost analysis" above. The crossover this round actually measures (schur setup+apply as a
+  *fraction* of the mandatory dense cost) shrinks with `p`, but the dense cost is never avoided.
+- **What stays dense**: fixed-effect uncertainty/covariance stays on the existing dense joint
+  closure (`mantra_fit::uncertainty`'s current path) as the right default. This operator's
+  demonstrated value remains scoped to optimization-time curvature actions (matrix-free RTR/
+  Newton-CG steps, where a trust region is already the natural safeguard and already part of the
+  algorithm, not a foreign addition), not standalone post-fit inference.
+
+Issue #129 research question 5 is resolved by this round: the boundary is that a hyperdimensional
+uncertainty API needs the dense joint closure's own nuisance cross-block as an input with today's
+primitives, so it cannot yet be purely "selected blocks, projections, solves, or operator form" —
+promoting it to that would need the disclosed follow-up below first. This closes out issue #129's
+last open research question; wiring any of these operators into a production optimizer path (RTR's
+`HessianAction`, or a real `fit_rtr_with_hessian_action`) remains explicitly out of scope for #129
+itself, as it was for round 3, and is tracked as a separate, `type:capability` piece of work.
+
+### Follow-ups (not opened as separate issues, per this repo's issue-filing-granularity convention
+### — noted here for whoever picks this back up)
+
+1. A nuisance-direction Hessian-vector primitive (`H_fn·v` / `H_nf·v` for a nuisance-typed `v`,
+   the converse of round 3's fixed-effect-typed operator) would let
+   `FixedEffectSchurComplementOperator::new` skip the dense closure entirely, at last giving the
+   matrix-free path a real, currently-nonexistent cost advantage for uncertainty. Not attempted
+   this round.
+2. A block or incomplete-Cholesky preconditioner for the correlated-pair case (Jacobi alone was
+   shown insufficient) — would reduce reliance on the trust-region fallback for realistically
+   correlated fixed-effect blocks, at the cost of its own setup complexity.

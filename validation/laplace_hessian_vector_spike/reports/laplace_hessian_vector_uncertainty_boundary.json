@@ -1,0 +1,86 @@
+{
+  "description": "issue #129 research question 5: wall time for FixedEffectSchurComplementOperator's setup and per-direction apply() against the mandatory dense joint closure (population_laplace_nll_implicit_function_theorem_closure) they are built from, sweeping n_fixed at n_states=3/n_eta=1 -- the same axis laplace_hessian_vector_benchmark.rs uses for research question 3. Unlike that benchmark, there is no crossover in the matrix-free path's favor here: schur setup takes the dense closure's own output as an input, so total matrix-free cost is dense_closure + extra, always >= dense_closure.",
+  "dimension_axis_fixed_n_states": [
+    {
+      "dense_closure_wall_time_us": 36493.4666,
+      "extra_cost_fraction_of_dense": 1.108888444157837,
+      "n_eta": 1,
+      "n_fixed": 2,
+      "n_states": 3,
+      "operator_construction_wall_time_us": 12674.374999999998,
+      "schur_apply_wall_time_us": 40466.891599999995,
+      "schur_setup_wall_time_us": 0.29179999999999995
+    },
+    {
+      "dense_closure_wall_time_us": 82123.01680000001,
+      "extra_cost_fraction_of_dense": 1.0711589957080094,
+      "n_eta": 1,
+      "n_fixed": 4,
+      "n_states": 3,
+      "operator_construction_wall_time_us": 17139.075,
+      "schur_apply_wall_time_us": 87966.525,
+      "schur_setup_wall_time_us": 0.2832
+    },
+    {
+      "dense_closure_wall_time_us": 173159.625,
+      "extra_cost_fraction_of_dense": 0.8189780579624147,
+      "n_eta": 1,
+      "n_fixed": 6,
+      "n_states": 3,
+      "operator_construction_wall_time_us": 23578.433200000003,
+      "schur_apply_wall_time_us": 141813.5584,
+      "schur_setup_wall_time_us": 0.375
+    },
+    {
+      "dense_closure_wall_time_us": 444618.3166,
+      "extra_cost_fraction_of_dense": 0.5595017288138416,
+      "n_eta": 1,
+      "n_fixed": 9,
+      "n_states": 3,
+      "operator_construction_wall_time_us": 36489.1,
+      "schur_apply_wall_time_us": 248764.2834,
+      "schur_setup_wall_time_us": 0.43340000000000006
+    },
+    {
+      "dense_closure_wall_time_us": 1061272.15,
+      "extra_cost_fraction_of_dense": 0.36795692961508514,
+      "n_eta": 1,
+      "n_fixed": 12,
+      "n_states": 3,
+      "operator_construction_wall_time_us": 52664.2084,
+      "schur_apply_wall_time_us": 390501.95,
+      "schur_setup_wall_time_us": 0.4918
+    },
+    {
+      "dense_closure_wall_time_us": 2835514.6584,
+      "extra_cost_fraction_of_dense": 0.2268777461947611,
+      "n_eta": 1,
+      "n_fixed": 16,
+      "n_states": 3,
+      "operator_construction_wall_time_us": 80752.4666,
+      "schur_apply_wall_time_us": 643314.6416,
+      "schur_setup_wall_time_us": 0.5334000000000001
+    },
+    {
+      "dense_closure_wall_time_us": 6961463.325,
+      "extra_cost_fraction_of_dense": 0.13059556937334005,
+      "n_eta": 1,
+      "n_fixed": 20,
+      "n_states": 3,
+      "operator_construction_wall_time_us": 118680.9916,
+      "schur_apply_wall_time_us": 909135.7416,
+      "schur_setup_wall_time_us": 0.525
+    },
+    {
+      "dense_closure_wall_time_us": 16886606.433399998,
+      "extra_cost_fraction_of_dense": 0.07954611821491615,
+      "n_eta": 1,
+      "n_fixed": 24,
+      "n_states": 3,
+      "operator_construction_wall_time_us": 168087.6666,
+      "schur_apply_wall_time_us": 1343263.4331999999,
+      "schur_setup_wall_time_us": 0.5584
+    }
+  ],
+  "repeats_per_measurement": 5
+}

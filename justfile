@@ -244,6 +244,14 @@ laplace-hessian-vector-spike:
     cargo run --release -p mantra-fit --example laplace_hessian_vector_benchmark
     cargo run --release -p mantra-fit --features memory-benchmark --example laplace_hessian_vector_benchmark
 
+# Issue #129 research question 5: regenerates the uncertainty-boundary cost measurements (Schur-
+# complement setup/apply cost against the mandatory dense joint closure they're built from).
+# Correctness/symmetry/trust-region-CG checks are ordinary `cargo test -p mantra-information`
+# unit tests (laplace_hessian_vector module). Exploratory, not part of `just validation`. See
+# validation/laplace_hessian_vector_spike/README.md.
+laplace-hessian-vector-uncertainty-spike:
+    cargo run --release -p mantra-fit --example laplace_hessian_vector_uncertainty_boundary
+
 optimizer-scaling:
     python3 validation/scripts/generate_optimizer_scaling_study.py .
     cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark

@@ -487,12 +487,204 @@ pub struct PopulationLaplaceHessianVectorProductWithLogdetTrace {
     pub log_determinant_directional_trace: f64,
 }
 
+/// Issue #129 research question 5: a conjugate-gradient solve against any [`MatrixFreeOperator`],
+/// for recovering selected entries of a symmetric-positive-definite operator's inverse (e.g. a
+/// handful of parameter variances) without ever assembling it densely.
+///
+/// `inverse_diagonal_preconditioner`, when given, is `1/M_ii` for a Jacobi preconditioner `M =
+/// diag(operator)`. `trust_region_radius`, when given, bounds `‖x‖` exactly the way `mantra-fit`'s
+/// `steihaug_toint_tcg` bounds its own step — truncating to the ball boundary on negative
+/// curvature or on crossing the radius, then stopping. This is not an approximation shortcut:
+/// empirically, plain (and even Jacobi-preconditioned) CG on the correlated fixed-effect curvature
+/// blocks this operator targets (e.g. inter-compartmental clearance/peripheral-volume pairs,
+/// nearly collinear in the observed Hessian at any sampling density — a structural
+/// near-non-identifiability, not a data-density problem) can drive intermediate iterates to
+/// extreme magnitudes before converging. That is harmless for an abstract dense matrix-vector
+/// product, but this operator's `apply()` is a real nonlinear-ODE-based Hessian-vector evaluation,
+/// not pure linear algebra, and can fail outright (ODE step-size collapse) on an aphysical
+/// direction. A trust region keeps every intermediate direction fed to `apply()` at a bounded,
+/// physically sane scale, at the cost of only approximating the true solution when the radius
+/// actually binds — see `validation/laplace_hessian_vector_spike/README.md`'s research question 5
+/// section for the measured before/after and what this implies for "what stays dense."
+///
+/// Returns the solution and the number of `apply()` calls used, since that count is exactly this
+/// primitive's per-column cost for the crossover analysis in that same README section.
+pub fn matrix_free_conjugate_gradient_solve(
+    operator: &impl MatrixFreeOperator,
+    rhs: &[f64],
+    relative_tolerance: f64,
+    max_iterations: usize,
+    inverse_diagonal_preconditioner: Option<&[f64]>,
+    trust_region_radius: Option<f64>,
+) -> Result<(Vec<f64>, usize)> {
+    let n = rhs.len();
+    let precondition = |r: &[f64]| -> Vec<f64> {
+        match inverse_diagonal_preconditioner {
+            Some(inv_diag) => r.iter().zip(inv_diag).map(|(ri, mi)| ri * mi).collect(),
+            None => r.to_vec(),
+        }
+    };
+    let dot = |a: &[f64], b: &[f64]| -> f64 { a.iter().zip(b).map(|(x, y)| x * y).sum() };
+    // Steihaug-Toint boundary intersection: the positive root `tau` of `‖x + tau*p‖ = delta`,
+    // matching `rtr.rs`'s own `solve_boundary_intersection` derivation.
+    let boundary_tau = |x: &[f64], p: &[f64], delta: f64| -> f64 {
+        let pp = dot(p, p);
+        let xp = dot(x, p);
+        let xx = dot(x, x);
+        let discriminant = xp * xp - pp * (xx - delta * delta);
+        (-xp + discriminant.max(0.0).sqrt()) / pp
+    };
+
+    let mut x = vec![0.0; n];
+    let mut residual = rhs.to_vec();
+    let mut z = precondition(&residual);
+    let mut direction = z.clone();
+    let mut residual_dot_z: f64 = dot(&residual, &z);
+    let rhs_norm = rhs.iter().map(|v| v * v).sum::<f64>().sqrt().max(1.0);
+    let mut iterations = 0;
+    if residual.iter().map(|v| v * v).sum::<f64>().sqrt() / rhs_norm < relative_tolerance {
+        return Ok((x, iterations));
+    }
+    for _ in 0..max_iterations {
+        iterations += 1;
+        let a_direction = operator.apply(&direction)?;
+        let direction_dot_a_direction: f64 = dot(&direction, &a_direction);
+        if let Some(delta) = trust_region_radius {
+            if direction_dot_a_direction <= 0.0 {
+                let tau = boundary_tau(&x, &direction, delta);
+                for i in 0..n {
+                    x[i] += tau * direction[i];
+                }
+                break;
+            }
+        }
+        // Near-exact convergence can leave `direction` (and so `direction_dot_a_direction`) at
+        // round-off scale before the residual check below ever fires — dividing through here
+        // would amplify that round-off rather than reflect any real curvature, so stop instead of
+        // taking a numerically meaningless step.
+        if direction_dot_a_direction.abs() < 1e-300 {
+            break;
+        }
+        let step = residual_dot_z / direction_dot_a_direction;
+        if let Some(delta) = trust_region_radius {
+            let mut candidate = x.clone();
+            for i in 0..n {
+                candidate[i] += step * direction[i];
+            }
+            if dot(&candidate, &candidate).sqrt() >= delta {
+                let tau = boundary_tau(&x, &direction, delta);
+                for i in 0..n {
+                    x[i] += tau * direction[i];
+                }
+                break;
+            }
+        }
+        for i in 0..n {
+            x[i] += step * direction[i];
+            residual[i] -= step * a_direction[i];
+        }
+        let residual_norm = residual.iter().map(|v| v * v).sum::<f64>().sqrt();
+        if residual_norm / rhs_norm < relative_tolerance {
+            break;
+        }
+        z = precondition(&residual);
+        let new_residual_dot_z: f64 = dot(&residual, &z);
+        let beta = new_residual_dot_z / residual_dot_z;
+        for i in 0..n {
+            direction[i] = z[i] + beta * direction[i];
+        }
+        residual_dot_z = new_residual_dot_z;
+    }
+    Ok((x, iterations))
+}
+
+/// Issue #129 research question 5: composes [`PopulationLaplaceHessianVectorOperator`]'s
+/// fixed-effect-block action with the small, dense, closed-form-adjacent residual/Omega
+/// ("nuisance") block to form the *exact* Schur-complement action
+/// `S*v = H_ff*v - H_fn * H_nn^-1 * (H_nf * v)`. `S`'s inverse — not `H_ff`'s own inverse — is the
+/// correct marginal curvature for the fixed-effect coordinates of the full joint
+/// `[fixed; residual; omega_log_cholesky]` Hessian (the quantity `mantra-fit`'s uncertainty path
+/// actually needs), so a caller after fixed-effect standard errors cannot use the raw operator
+/// alone. This is exactly the composition the operator's own module doc anticipates ("left to the
+/// caller"): only `O(p * m)` extra dense work for an `m`-sized nuisance block
+/// (`m = r + omega_dimension`, small by construction, never the hyperdimensional axis), on top of
+/// one operator `apply()` per action.
+pub struct FixedEffectSchurComplementOperator<'a> {
+    operator: &'a PopulationLaplaceHessianVectorOperator,
+    /// `H_fn`: `p x m` cross block between fixed effects and the nuisance (residual + omega)
+    /// coordinates, read directly from the dense joint closure's small nuisance columns.
+    fixed_nuisance_cross: Vec<Vec<f64>>,
+    /// Cholesky factor of `H_nn`, the `m x m` nuisance-nuisance block.
+    nuisance_lower: Vec<Vec<f64>>,
+}
+
+impl<'a> FixedEffectSchurComplementOperator<'a> {
+    /// `joint_hessian` is the dense `theta_dim x theta_dim` observed Hessian from
+    /// [`crate::population_laplace_nll_implicit_function_theorem_closure`] (`[fixed; residual;
+    /// omega_log_cholesky]` order) — only its small nuisance rows/columns are read and retained
+    /// here; the `p x p` fixed-fixed block is never used (that block is exactly what `operator`
+    /// replaces).
+    pub fn new(
+        operator: &'a PopulationLaplaceHessianVectorOperator,
+        joint_hessian: &[Vec<f64>],
+    ) -> Result<Self> {
+        let p = operator.dimension();
+        let theta_dim = joint_hessian.len();
+        let m = theta_dim - p;
+        let fixed_nuisance_cross: Vec<Vec<f64>> =
+            (0..p).map(|c| joint_hessian[c][p..].to_vec()).collect();
+        let nuisance_block: Vec<Vec<f64>> =
+            (0..m).map(|i| joint_hessian[p + i][p..].to_vec()).collect();
+        let nuisance_lower = mantra_model::cholesky(&nuisance_block)?;
+        Ok(Self {
+            operator,
+            fixed_nuisance_cross,
+            nuisance_lower,
+        })
+    }
+}
+
+impl MatrixFreeOperator for FixedEffectSchurComplementOperator<'_> {
+    fn dimension(&self) -> usize {
+        self.operator.dimension()
+    }
+
+    fn apply(&self, vector: &[f64]) -> Result<Vec<f64>> {
+        let p = self.dimension();
+        let m = self.nuisance_lower.len();
+        let mut cross_action = vec![0.0; m];
+        for c in 0..p {
+            let vc = vector[c];
+            if vc != 0.0 {
+                for j in 0..m {
+                    cross_action[j] += self.fixed_nuisance_cross[c][j] * vc;
+                }
+            }
+        }
+        let nuisance_solved = solve_cholesky(&self.nuisance_lower, &cross_action)?;
+        let mut result = self.operator.apply(vector)?;
+        for c in 0..p {
+            let mut correction = 0.0;
+            for j in 0..m {
+                correction += self.fixed_nuisance_cross[c][j] * nuisance_solved[j];
+            }
+            result[c] -= correction;
+        }
+        Ok(result)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::subject_laplace_implicit_function_theorem_closure;
     use mantra_data::compile_events;
-    use mantra_model::{load_model_package, EtaOptimizerMode};
+    use mantra_model::{
+        load_model_package, Endpoint, EtaOptimizerMode, Expression, IndividualParameter,
+        ObservationLikelihood, ParameterDomain, ParameterRole, PopulationParameter,
+        PredictionSource, RandomEffectBlock, ScientificModel, StructuralComponent,
+    };
+    use mantra_types::{SemanticId, Unit};
 
     fn generic_ode_fixture() -> (ExecutableModelPlan, SubjectEvents, RuntimePolicy) {
         let model_bytes = include_bytes!("../../../fixtures/two_compartment_iv_bolus.model.json");
@@ -512,6 +704,196 @@ mod tests {
             ..RuntimePolicy::default()
         };
         (model, subject, policy)
+    }
+
+    /// Issue #129 research question 5: a minimal `generic_ode` one-compartment linear-elimination
+    /// model with a *single* fixed effect (`CL`; `V` is fixed/known), one eta, and one residual
+    /// parameter — used specifically so [`self_consistent_population`]'s resulting fixed-effect
+    /// block is 1x1 and therefore trivially well-conditioned. `generic_ode_fixture`'s real
+    /// two-compartment IV-bolus model has 4 fixed effects with a structural near-collinearity
+    /// between its inter-compartmental clearance and peripheral volume (empirically: their
+    /// observed-Hessian correlation stays >0.97 regardless of sampling density or subject count —
+    /// see the round's README), which defeats plain and Jacobi-preconditioned matrix-free CG
+    /// against this operator (its `apply()` is a real ODE-based Hessian-vector evaluation, not
+    /// pure linear algebra, and can fail outright on the wild intermediate iterates that curvature
+    /// induces). That correlation is itself part of research question 5's finding; this fixture
+    /// isolates the *other* claim — that the Schur-complement composition and
+    /// `matrix_free_conjugate_gradient_solve` are exactly correct — from that separate,
+    /// already-disclosed conditioning problem.
+    fn well_identified_one_compartment_model() -> ExecutableModelPlan {
+        let sid = |name: &str| SemanticId(name.to_string());
+        let unit = |symbol: &str| Unit::new(symbol).expect("valid unit symbol");
+        let model = ScientificModel {
+            id: sid("well_identified_one_compartment"),
+            parameters: vec![
+                PopulationParameter {
+                    id: sid("CL"),
+                    value: 5.0,
+                    unit: unit("L/h"),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: sid("SIGMA_ADD"),
+                    value: 0.5,
+                    unit: unit("ng/mL"),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: sid("OMEGA"),
+                effects: vec![sid("ETA_CL")],
+                covariance: vec![vec![0.04]],
+            }],
+            individual_parameters: vec![IndividualParameter {
+                id: sid("CL_i"),
+                unit: unit("L/h"),
+                expression: Expression::Multiply {
+                    args: vec![
+                        Expression::Fixed { id: sid("CL") },
+                        Expression::Exp {
+                            arg: Box::new(Expression::RandomEffect { id: sid("ETA_CL") }),
+                        },
+                    ],
+                },
+            }],
+            components: vec![StructuralComponent::GenericOde {
+                id: sid("PK"),
+                compartments: vec![sid("S1")],
+                // `V` is a fixed known constant (20 L), not a fixed effect — this fixture's whole
+                // point is a single-fixed-effect (`CL`) model, so the elimination rate divides by
+                // a literal rather than a second estimated parameter (which, undivided from the
+                // raw compartment amount observed below, would make `CL` and `V` only jointly
+                // identifiable through their ratio — exactly the kind of collinearity this
+                // fixture exists to avoid).
+                derivatives: vec![Expression::Negate {
+                    arg: Box::new(Expression::Multiply {
+                        args: vec![
+                            Expression::Divide {
+                                numerator: Box::new(Expression::Individual { id: sid("CL_i") }),
+                                denominator: Box::new(Expression::Constant { value: 20.0 }),
+                            },
+                            Expression::State { id: sid("S1") },
+                        ],
+                    }),
+                }],
+                dose_compartment: sid("S1"),
+            }],
+            endpoints: vec![Endpoint {
+                id: sid("DV"),
+                component: sid("PK"),
+                prediction: PredictionSource::Compartment { id: sid("S1") },
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: sid("SIGMA_ADD"),
+                },
+            }],
+        };
+        model
+            .compile()
+            .expect("well-identified one-compartment model compiles")
+    }
+
+    /// Issue #129 research question 5: a population whose observations are the model's own
+    /// noiseless predictions at `eta=0` and the fixture's default fixed effects, across `n`
+    /// subjects distinguished only by dose — i.e. a self-consistent, correctly-specified dataset
+    /// at its own generating parameters. Unlike `generic_ode_fixture`'s single real subject or
+    /// `six_subject_population`'s hand-picked observation values (both fine for the bitwise/
+    /// exact-vs-dense checks elsewhere in this module, which never invert a joint Hessian), a
+    /// mismatched or under-informative dataset's observed Hessian is not guaranteed positive
+    /// definite away from a genuine mode — confirmed empirically here: `six_subject_population`'s
+    /// arbitrary observation values give a full joint Hessian, and even a Schur complement, that
+    /// is not PD at this fixture's default parameters. This helper exists specifically so
+    /// research question 5's correctness check has a fixture where the marginal fixed-effect
+    /// curvature is actually invertible, matching the only regime in which "standard errors" are a
+    /// meaningful quantity to ask for in the first place.
+    fn self_consistent_population(
+        model: &ExecutableModelPlan,
+        n: usize,
+    ) -> mantra_data::SegmentedPopulation {
+        let obs_times = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0];
+        let q = model.eta_dimension();
+        let subjects =
+            (1..=n)
+                .map(|id| {
+                    let subject_id = SubjectId(format!("ID{id:03}"));
+                    let dose = 80.0 + (id % 5) as f64 * 10.0;
+                    // A genuinely nonzero, bounded, deterministic per-subject eta (scaled to each
+                    // random effect's own assumed OMEGA variance) rather than eta=0 for every subject:
+                    // simulating every subject at exactly eta=0 (no between-subject variability at
+                    // all) leaves the OMEGA-direction curvature evaluated at a value inconsistent with
+                    // the data actually showing zero variability, which was found empirically to make
+                    // that block (and so the Schur complement) fail to be positive definite even
+                    // though the structural/fixed-effect directions alone were fine.
+                    let eta: Vec<f64> = (0..q)
+                        .map(|k| {
+                            let omega_kk: f64 = model.omega[k][k];
+                            0.6 * omega_kk.sqrt() * ((id * (k + 3)) as f64).sin()
+                        })
+                        .collect();
+                    let placeholder_records: Vec<mantra_data::EventRecord> =
+                        std::iter::once(mantra_data::EventRecord {
+                            subject: subject_id.clone(),
+                            time: 0.0,
+                            order: Some(0),
+                            source_row: 0,
+                            event: mantra_data::EventKind::BolusDose { amount: dose },
+                        })
+                        .chain(obs_times.iter().enumerate().map(|(k, &t)| {
+                            mantra_data::EventRecord {
+                                subject: subject_id.clone(),
+                                time: t,
+                                order: None,
+                                source_row: k + 1,
+                                event: mantra_data::EventKind::Observation { value: 0.0 },
+                            }
+                        }))
+                        .collect();
+                    let placeholder_subject = compile_events(&placeholder_records)
+                        .unwrap()
+                        .subjects
+                        .remove(0);
+                    let predictions = mantra_engine::simulate_subject(
+                        model,
+                        &placeholder_subject,
+                        &eta,
+                        mantra_model::GenericOdeSolverPolicy::default(),
+                    )
+                    .unwrap();
+                    // Likewise, a small deterministic (not exactly zero) residual perturbation: exactly
+                    // matching the noiseless prediction leaves the residual-variance parameter's own
+                    // curvature evaluated at data inconsistent with any positive residual variance,
+                    // for the same reason as the per-subject eta above.
+                    let records: Vec<mantra_data::EventRecord> =
+                        std::iter::once(mantra_data::EventRecord {
+                            subject: subject_id.clone(),
+                            time: 0.0,
+                            order: Some(0),
+                            source_row: 0,
+                            event: mantra_data::EventKind::BolusDose { amount: dose },
+                        })
+                        .chain(obs_times.iter().zip(&predictions).enumerate().map(
+                            |(k, (&t, prediction))| {
+                                let perturbation = 1.0 + 0.03 * ((id * 7 + k * 13) as f64).sin();
+                                mantra_data::EventRecord {
+                                    subject: subject_id.clone(),
+                                    time: t,
+                                    order: None,
+                                    source_row: k + 1,
+                                    event: mantra_data::EventKind::Observation {
+                                        value: prediction.prediction * perturbation,
+                                    },
+                                }
+                            },
+                        ))
+                        .collect();
+                    compile_events(&records).unwrap().subjects.remove(0)
+                })
+                .collect();
+        mantra_data::SegmentedPopulation {
+            subjects,
+            total_records: 0,
+        }
     }
 
     /// Exact vs. exact: `SubjectLaplaceHessianVectorOperator::apply` must reproduce the dense
@@ -897,6 +1279,192 @@ mod tests {
                     dense.hessian[i][j]
                 );
             }
+        }
+    }
+
+    /// Issue #129 research question 5: `matrix_free_conjugate_gradient_solve`'s own correctness,
+    /// independent of any Laplace machinery — a hand-built 3x3 SPD system solved via a trivial
+    /// in-test `MatrixFreeOperator` wrapper, checked against direct Cholesky back-substitution.
+    #[test]
+    fn conjugate_gradient_solve_matches_dense_cholesky_on_a_hand_built_spd_system() {
+        struct DenseOperator(Vec<Vec<f64>>);
+        impl MatrixFreeOperator for DenseOperator {
+            fn dimension(&self) -> usize {
+                self.0.len()
+            }
+            fn apply(&self, vector: &[f64]) -> Result<Vec<f64>> {
+                Ok(self
+                    .0
+                    .iter()
+                    .map(|row| row.iter().zip(vector).map(|(a, b)| a * b).sum())
+                    .collect())
+            }
+        }
+        let a = vec![
+            vec![4.0, 1.0, 0.0],
+            vec![1.0, 3.0, 1.0],
+            vec![0.0, 1.0, 2.0],
+        ];
+        let b = vec![1.0, 2.0, 3.0];
+        let operator = DenseOperator(a.clone());
+        let (x, iterations) =
+            matrix_free_conjugate_gradient_solve(&operator, &b, 1e-12, 50, None, None).unwrap();
+        assert!(
+            iterations <= 3,
+            "CG should converge within dimension, got {iterations}"
+        );
+        let lower = mantra_model::cholesky(&a).unwrap();
+        let expected = solve_cholesky(&lower, &b).unwrap();
+        for i in 0..3 {
+            assert!(
+                (x[i] - expected[i]).abs() < 1e-8,
+                "i={i}: cg={}, dense={}",
+                x[i],
+                expected[i]
+            );
+        }
+    }
+
+    /// Issue #129 research question 5: the composed Schur-complement action satisfies the
+    /// symmetry identity `u^T S v == v^T S u`, the same check research question 3's raw
+    /// fixed-fixed-block operator satisfies for itself.
+    #[test]
+    fn schur_complement_satisfies_the_symmetry_identity() {
+        let (model, _, policy) = generic_ode_fixture();
+        let p = model.fixed_parameter_ids.len();
+        let population = six_subject_population();
+        let (_, hessian_decomp) = crate::population_laplace_nll_implicit_function_theorem_closure(
+            &model,
+            &population,
+            &policy,
+        )
+        .unwrap();
+        let operator =
+            PopulationLaplaceHessianVectorOperator::new(&model, &population, &policy, None)
+                .unwrap();
+        let schur =
+            FixedEffectSchurComplementOperator::new(&operator, &hessian_decomp.information.values)
+                .unwrap();
+
+        let u: Vec<f64> = (0..p).map(|i| 0.4 + 0.15 * i as f64).collect();
+        let v: Vec<f64> = (0..p).map(|i| -0.2 + 0.35 * i as f64).collect();
+        let s_v = schur.apply(&v).unwrap();
+        let s_u = schur.apply(&u).unwrap();
+        let u_dot_sv: f64 = u.iter().zip(&s_v).map(|(a, b)| a * b).sum();
+        let v_dot_su: f64 = v.iter().zip(&s_u).map(|(a, b)| a * b).sum();
+        assert!(
+            (u_dot_sv - v_dot_su).abs() < 1e-6 * u_dot_sv.abs().max(1.0),
+            "u.Sv={u_dot_sv}, v.Su={v_dot_su}"
+        );
+    }
+
+    /// Issue #129 research question 5, the decision-gate's central correctness check: `S^-1`'s
+    /// diagonal — recovered via `matrix_free_conjugate_gradient_solve` against the
+    /// Schur-complement operator, never assembling `S` or the joint Hessian's inverse — must match
+    /// an independently, fully-densely-assembled Schur complement's own inverse diagonal: the
+    /// exact marginal fixed-effect curvature the production uncertainty path
+    /// (`mantra_fit::uncertainty`) needs. The reference is built from `S = H_ff - H_fn * H_nn^-1 *
+    /// H_nf` directly via ordinary dense linear algebra, not by Cholesky-factoring the full joint
+    /// `theta_dim x theta_dim` Hessian, so this check does not depend on the full joint matrix
+    /// being positive definite (see [`self_consistent_population`]'s doc for why an arbitrary
+    /// dataset's observed Hessian can fail to be PD even in its Schur complement).
+    ///
+    /// Uses [`well_identified_one_compartment_model`] rather than `generic_ode_fixture`'s real
+    /// two-compartment model specifically to isolate this correctness claim from the separate,
+    /// already-disclosed finding that realistic correlated fixed-effect blocks defeat plain and
+    /// Jacobi-preconditioned matrix-free CG against this operator (see that fixture's own doc, and
+    /// the round's README).
+    #[test]
+    fn conjugate_gradient_against_schur_complement_matches_dense_joint_inverse_diagonal() {
+        let model = well_identified_one_compartment_model();
+        let p = model.fixed_parameter_ids.len();
+        let policy = RuntimePolicy {
+            eta_optimizer: EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+        let population = self_consistent_population(&model, 20);
+        let (_, hessian_decomp) = crate::population_laplace_nll_implicit_function_theorem_closure(
+            &model,
+            &population,
+            &policy,
+        )
+        .unwrap();
+        let joint = &hessian_decomp.information.values;
+        let theta_dim = joint.len();
+        let m = theta_dim - p;
+
+        let operator =
+            PopulationLaplaceHessianVectorOperator::new(&model, &population, &policy, None)
+                .unwrap();
+        let schur = FixedEffectSchurComplementOperator::new(&operator, joint).unwrap();
+
+        let h_ff = operator.to_explicit_matrix().unwrap();
+        let h_fn: Vec<Vec<f64>> = (0..p).map(|c| joint[c][p..].to_vec()).collect();
+        let h_nn: Vec<Vec<f64>> = (0..m).map(|i| joint[p + i][p..].to_vec()).collect();
+        let h_nn_lower = mantra_model::cholesky(&h_nn).unwrap();
+        let mut h_nn_inv_h_nf = vec![vec![0.0; p]; m];
+        for c in 0..p {
+            let column: Vec<f64> = (0..m).map(|j| h_fn[c][j]).collect();
+            let solved = solve_cholesky(&h_nn_lower, &column).unwrap();
+            for j in 0..m {
+                h_nn_inv_h_nf[j][c] = solved[j];
+            }
+        }
+        let mut s_dense = h_ff;
+        for c in 0..p {
+            for e in 0..p {
+                let mut correction = 0.0;
+                for j in 0..m {
+                    correction += h_fn[c][j] * h_nn_inv_h_nf[j][e];
+                }
+                s_dense[c][e] -= correction;
+            }
+        }
+        let s_lower = mantra_model::cholesky(&s_dense)
+            .expect("dense Schur complement must be PD at this fixture");
+
+        // Jacobi preconditioner: `p` operator applies against standard-basis directions to read
+        // `S`'s own diagonal — a real, matrix-free-only cost (no dense assembly), but still a
+        // `p`-sized one-time cost shared across however many columns are ultimately solved for.
+        // See the module doc on `matrix_free_conjugate_gradient_solve` for why this is needed at
+        // all: plain CG diverges on this operator's correlated fixed-effect blocks.
+        let inverse_diagonal_preconditioner: Vec<f64> = (0..p)
+            .map(|i| {
+                let mut basis = vec![0.0; p];
+                basis[i] = 1.0;
+                1.0 / schur.apply(&basis).unwrap()[i]
+            })
+            .collect();
+
+        for i in 0..p {
+            let mut basis = vec![0.0; p];
+            basis[i] = 1.0;
+            let dense_column = solve_cholesky(&s_lower, &basis).unwrap();
+            let expected = dense_column[i];
+
+            let mut e_i = vec![0.0; p];
+            e_i[i] = 1.0;
+            let max_iterations = 4 * p + 20;
+            let (x, iterations) = matrix_free_conjugate_gradient_solve(
+                &schur,
+                &e_i,
+                1e-10,
+                max_iterations,
+                Some(&inverse_diagonal_preconditioner),
+                Some(1e6),
+            )
+            .unwrap();
+            assert!(
+                iterations < max_iterations,
+                "CG did not converge within {max_iterations} iterations for i={i}"
+            );
+            let scale = expected.abs().max(1.0);
+            assert!(
+                (x[i] - expected).abs() < 1e-4 * scale,
+                "i={i}: matrix-free={}, dense={}",
+                x[i],
+                expected
+            );
         }
     }
 }
