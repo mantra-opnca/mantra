@@ -213,3 +213,86 @@ structural argument above, now with numbers behind it.
    lighter-weight instrumentation approach than the global-allocator wrapper (e.g. out-of-process
    RSS sampling), following the precedent `adjoint_gradient_backend_scaling_round2.rs` set for the
    same tradeoff.
+
+Issue #129 research questions 4 and 5 were left open by this round — resolved for Q4 below; Q5
+(uncertainty-boundary documentation) remains open.
+
+## Research question 4: exact log-determinant directional trace
+
+Q4 asks, for small eta dimension, to keep the directional trace of the eta-eta Laplace Hessian
+block exact:
+
+```text
+D log det(Hηη)[v] = tr(Hηη⁻¹ · D Hηη[v])
+```
+
+and to only investigate stochastic Lanczos quadrature or trace estimators if eta dimension itself
+becomes large, kept explicitly separate from exact evidence if ever attempted.
+
+### What this delivers
+
+The formula above is a free byproduct of round 3's own operator: `apply_action` (the shared body
+behind `apply`/`apply_with_logdet_directional_trace`) already assembles
+`y = H⁻¹ · D_v[H]` (`laplace_hessian_vector.rs`, formerly an unreturned local, used internally for
+round 3's own adjoint correction terms). `D log det(H)[v]` is exactly `trace(&y)` — one extra O(q)
+diagonal sum on an already-materialized `q×q` matrix, added at zero extra jet cost. No new
+derivative machinery, no stochastic/approximate path — `q` is small by design throughout this
+operator family (`h_inverse` is already a fully materialized dense inverse, never a
+factorization-only representation), so the issue's own escape hatch (Lanczos/trace estimators) is
+out of scope.
+
+New public surface: `SubjectLaplaceHessianVectorOperator::apply_with_logdet_directional_trace` and
+`PopulationLaplaceHessianVectorOperator::apply_with_logdet_directional_trace`, each returning both
+the existing Hessian-vector product (`hvp`, bit-identical to `apply()`'s own output) and the new
+`log_determinant_directional_trace: f64`, computed from one shared jet evaluation so a caller
+wanting both never pays for the augmented ODE solve twice. `apply()`/`MatrixFreeOperator::apply`
+are now thin wrappers over the same shared computation, so there is exactly one place per level
+(subject, population) where the sum is assembled.
+
+### Validation (`crates/mantra-information/src/laplace_hessian_vector.rs::tests`)
+
+Five checks, same `two_compartment_iv_bolus` fixture as round 3:
+
+| Check | Result |
+|---|---|
+| Refactor-safety: `apply_with_logdet_directional_trace(v).hvp` bit-equals `apply(v)`, at every standard-basis direction plus one mixed direction | exact equality |
+| Linearity in the direction (`D_v[H]` is linear in `v` by construction — no `v`-`v` term in its assembly) | agree to 1e-6 relative |
+| **Independent** finite-difference oracle: central-difference `mantra_engine::evaluate_subject_seeded(..).hessian_log_determinant` — a *second-order-only* code path (`conditional_nll_gradient_hessian_internal`/`simulate_subject_with_second_order_sensitivities`) that never touches the third/fourth-order jet family this operator uses, re-solving the conditional mode from scratch (no seed reuse) at each perturbed `theta` | agree to 1e-2 relative (FD-appropriate gate) |
+| Bitwise thread-count invariance (1 vs. 4 threads, 6-subject population), both the `hvp` vector and the scalar | exact equality |
+| Single-subject population's `apply_with_logdet_directional_trace` matches the subject-level operator's own result directly | exact equality |
+
+All five pass. Full test names: `apply_with_logdet_directional_trace_matches_apply_for_the_hvp_component`,
+`logdet_directional_trace_is_linear_in_the_direction`,
+`logdet_directional_trace_matches_an_independent_finite_difference_reoptimization_oracle`,
+`population_logdet_directional_trace_is_bitwise_identical_across_thread_counts`,
+`population_logdet_directional_trace_of_a_single_subject_population_matches_the_subject_level_value`.
+All five pre-existing round-3 tests continue to pass unmodified (`apply`'s numeric output is
+bit-identical before and after this round's refactor).
+
+Notably, the FD oracle here is **strictly more independent** than round 3's own FD test (which
+reuses `subject_laplace_implicit_adjoint_gradient`, itself part of the same third-order-jet family
+the operator uses): `hessian_log_determinant` is a second-order-only quantity from a wholly
+separate code path that assembles the same `Hηη = eta-eta Hessian + Omega⁻¹`, so this is a
+genuinely independent oracle rather than a same-family exact-vs-exact cross-check.
+
+### Cost analysis
+
+No new benchmark was run: the marginal cost is a single O(q) diagonal sum over an
+already-materialized `q×q` matrix (`y`), dwarfed by the O((p+q)²) augmented-ODE jet solve
+`apply_action` already pays as its dominant cost — the *same* cost `apply()` paid before this
+round. There is no new O(1)-vs-O(n) crossover to measure, since nothing here scales independently
+of the jet already benchmarked in the "Benchmark" section above.
+
+### Decision gate
+
+- **Exact vs. approximate guarantees**: exact; no stochastic/Lanczos path attempted or needed,
+  since `q` is small by construction throughout this operator family.
+- **Lowest derivative order/operator actions actually required**: none beyond what round 3 already
+  computes — zero new derivative machinery.
+- **Memory/runtime crossover**: not applicable — the marginal cost is O(q) on an
+  already-materialized matrix, not a new operation with its own crossover.
+- **What stays dense**: unchanged from round 3 — the `q×q` `Hηη` and its Cholesky factor/inverse.
+
+Issue #129 research question 4 is resolved by this round. Research question 5 (documenting the
+uncertainty-boundary limits of dense Hessian/covariance APIs at large population-parameter count)
+remains open, tracked on the parent issue.

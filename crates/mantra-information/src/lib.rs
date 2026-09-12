@@ -35,7 +35,8 @@ pub use matrix_free::{
 
 mod laplace_hessian_vector;
 pub use laplace_hessian_vector::{
-    PopulationLaplaceHessianVectorOperator, SubjectLaplaceHessianVectorOperator,
+    PopulationLaplaceHessianVectorOperator, PopulationLaplaceHessianVectorProductWithLogdetTrace,
+    SubjectLaplaceHessianVectorOperator, SubjectLaplaceHessianVectorProductWithLogdetTrace,
 };
 
 pub mod monte_carlo;

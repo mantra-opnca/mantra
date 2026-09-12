@@ -40,6 +40,9 @@
 //! - `D_v[H][k][l] = jet.d3[[η_k,η_l,t]] + Σ_m u_m * jet.d3[[η_k,η_l,η_m]]` (shared across every `c`)
 //! - `D_v[φ_a]` (needed for `D_v[λ]`) is the same pattern one eta-index over:
 //!   `jet.d4[[η_k,η_l,η_a,t]] + Σ_m u_m * jet.d4[[η_k,η_l,η_a,η_m]]`.
+//! - `D log det(H)[v] = tr(H^-1 * D_v[H])` (issue #129 research question 4) is a free byproduct:
+//!   it is exactly `trace(&y)` where `y = H^-1 * D_v[H]` is already assembled above for the
+//!   adjoint correction terms, exposed via `apply_with_logdet_directional_trace`.
 //!
 //! **Cost.** One augmented jet solve per `apply()` call, at the *same* ODE-augmentation width
 //! (`p + q + 1`, dense at second order) `conditional_nll_joint_third_order_derivatives`'s own base
@@ -233,6 +236,22 @@ impl SubjectLaplaceHessianVectorOperator {
 
     /// This subject's contribution to `(H_theta_fixed * v)`, `v` and the output both length `p`.
     pub fn apply(&self, v: &[f64]) -> Result<Vec<f64>> {
+        Ok(self.apply_action(v)?.hvp)
+    }
+
+    /// Issue #129 research question 4: this subject's Hessian-vector product (identical to
+    /// [`Self::apply`]) plus, as a free byproduct of the same jet evaluation, the eta-eta block's
+    /// log-determinant directional trace `D log det(H)[v] = tr(H^-1 * D_v[H])`, evaluated at the
+    /// conditional mode `eta_hat(theta)` and treating `eta_hat` implicitly through the same
+    /// `u = Dη̂[v]` this operator already computes for its own Hessian-vector product.
+    pub fn apply_with_logdet_directional_trace(
+        &self,
+        v: &[f64],
+    ) -> Result<SubjectLaplaceHessianVectorProductWithLogdetTrace> {
+        self.apply_action(v)
+    }
+
+    fn apply_action(&self, v: &[f64]) -> Result<SubjectLaplaceHessianVectorProductWithLogdetTrace> {
         if v.len() != self.p {
             return Err(MantraError::Validation(format!(
                 "direction dimension mismatch: expected {} fixed effects, got {}",
@@ -278,6 +297,9 @@ impl SubjectLaplaceHessianVectorOperator {
 
         // D_v[phi_a] for a in 0..q, then D_v[lambda] = -(H^-1 D_v[H]) * lambda + H^-1 D_v[phi]
         let y = matmul(&self.h_inverse, &dv_h);
+        // Issue #129 research question 4: D log det(H)[v] = tr(H^-1 * D_v[H]) = tr(y), a free
+        // byproduct of the same jet evaluation `y` above already pays for.
+        let log_determinant_directional_trace = trace(&y);
         let mut dv_phi = vec![0.0; q];
         for a in 0..q {
             let dv_h_eta_a: Vec<Vec<f64>> = (0..q)
@@ -344,12 +366,29 @@ impl SubjectLaplaceHessianVectorOperator {
                 - (0..q).map(|k| self.lambda[k] * w_c[k]).sum::<f64>();
             output[c] = dqc_dv + term_b + term_c;
         }
-        Ok(output)
+        Ok(SubjectLaplaceHessianVectorProductWithLogdetTrace {
+            hvp: output,
+            log_determinant_directional_trace,
+        })
     }
 }
 
 fn trace(m: &[Vec<f64>]) -> f64 {
     (0..m.len()).map(|i| m[i][i]).sum()
+}
+
+/// One subject's Hessian-vector product (identical to
+/// [`SubjectLaplaceHessianVectorOperator::apply`]'s own output) plus, as a free byproduct of the
+/// same jet evaluation, the eta-eta block's log-determinant directional trace (issue #129 research
+/// question 4): `D log det(H_eta_eta)[v] = tr(H_eta_eta^-1 * D H_eta_eta[v])`, evaluated at the
+/// conditional mode `eta_hat(theta)`, treating `eta_hat` implicitly through the same
+/// `u = D eta_hat[v]` this operator already computes for its own Hessian-vector product. Scope:
+/// one subject's own eta-eta block only — not a marginal/population quantity, and not the
+/// population Laplace objective's fixed-effect-block curvature (`hvp` already is that).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SubjectLaplaceHessianVectorProductWithLogdetTrace {
+    pub hvp: Vec<f64>,
+    pub log_determinant_directional_trace: f64,
 }
 
 /// Population-level matrix-free operator: `H_theta_fixed * v = sum_i (subject operator_i) * v`,
@@ -396,12 +435,16 @@ impl PopulationLaplaceHessianVectorOperator {
     }
 }
 
-impl MatrixFreeOperator for PopulationLaplaceHessianVectorOperator {
-    fn dimension(&self) -> usize {
-        self.dimension
-    }
-
-    fn apply(&self, vector: &[f64]) -> Result<Vec<f64>> {
+impl PopulationLaplaceHessianVectorOperator {
+    /// Issue #129 research question 4: this population's Hessian-vector product (identical to
+    /// [`MatrixFreeOperator::apply`]'s own output) plus the eta-eta block's log-determinant
+    /// directional trace, summing each subject's
+    /// [`SubjectLaplaceHessianVectorOperator::apply_with_logdet_directional_trace`] in subject
+    /// order for the same bitwise-thread-count-invariance convention `apply` already relies on.
+    pub fn apply_with_logdet_directional_trace(
+        &self,
+        vector: &[f64],
+    ) -> Result<PopulationLaplaceHessianVectorProductWithLogdetTrace> {
         if vector.len() != self.dimension {
             return Err(MantraError::Validation(format!(
                 "vector dimension mismatch: expected {}, got {}",
@@ -410,14 +453,38 @@ impl MatrixFreeOperator for PopulationLaplaceHessianVectorOperator {
             )));
         }
         let mut total = vec![0.0; self.dimension];
+        let mut log_determinant_directional_trace = 0.0;
         for (_, operator) in &self.subjects {
-            let contribution = operator.apply(vector)?;
-            for (t, c) in total.iter_mut().zip(&contribution) {
+            let contribution = operator.apply_with_logdet_directional_trace(vector)?;
+            for (t, c) in total.iter_mut().zip(&contribution.hvp) {
                 *t += c;
             }
+            log_determinant_directional_trace += contribution.log_determinant_directional_trace;
         }
-        Ok(total)
+        Ok(PopulationLaplaceHessianVectorProductWithLogdetTrace {
+            hvp: total,
+            log_determinant_directional_trace,
+        })
     }
+}
+
+impl MatrixFreeOperator for PopulationLaplaceHessianVectorOperator {
+    fn dimension(&self) -> usize {
+        self.dimension
+    }
+
+    fn apply(&self, vector: &[f64]) -> Result<Vec<f64>> {
+        Ok(self.apply_with_logdet_directional_trace(vector)?.hvp)
+    }
+}
+
+/// Population-level analog of [`SubjectLaplaceHessianVectorProductWithLogdetTrace`]: the
+/// fixed-effect-block Hessian-vector product summed over subjects, plus the sum of each subject's
+/// eta-eta block log-determinant directional trace (issue #129 research question 4).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PopulationLaplaceHessianVectorProductWithLogdetTrace {
+    pub hvp: Vec<f64>,
+    pub log_determinant_directional_trace: f64,
 }
 
 #[cfg(test)]
@@ -552,12 +619,112 @@ mod tests {
         }
     }
 
-    /// Bitwise thread-count invariance: the population operator sums subject contributions in
-    /// subject order regardless of `policy.num_threads`, matching this crate's own
-    /// `closure_is_bitwise_identical_across_thread_counts` convention for every other population
-    /// closure.
+    /// Issue #129 research question 4, refactor-safety check: `apply_action`'s single shared
+    /// computation must not let `apply` and `apply_with_logdet_directional_trace` diverge — the
+    /// `hvp` component of the latter must bit-equal the former for every direction.
     #[test]
-    fn population_operator_is_bitwise_identical_across_thread_counts() {
+    fn apply_with_logdet_directional_trace_matches_apply_for_the_hvp_component() {
+        let (model, subject, policy) = generic_ode_fixture();
+        let p = model.fixed_parameter_ids.len();
+        let operator =
+            SubjectLaplaceHessianVectorOperator::new(&model, &subject, &policy, None).unwrap();
+
+        let mut directions: Vec<Vec<f64>> = (0..p)
+            .map(|i| {
+                let mut e = vec![0.0; p];
+                e[i] = 1.0;
+                e
+            })
+            .collect();
+        directions.push((0..p).map(|i| -0.4 + 0.3 * i as f64).collect());
+
+        for v in &directions {
+            let hvp_only = operator.apply(v).unwrap();
+            let combined = operator.apply_with_logdet_directional_trace(v).unwrap();
+            assert_eq!(hvp_only, combined.hvp, "direction {v:?}");
+        }
+    }
+
+    /// Issue #129 research question 4: `D_v[H]` is exactly linear in `v` by construction (its
+    /// assembly contracts `jet.d3` linearly against `v` via `u`, with no `v`-`v` term anywhere), so
+    /// the resulting log-determinant directional trace is linear in the direction — an
+    /// internal-consistency identity requiring no dense reference.
+    #[test]
+    fn logdet_directional_trace_is_linear_in_the_direction() {
+        let (model, subject, policy) = generic_ode_fixture();
+        let p = model.fixed_parameter_ids.len();
+        let operator =
+            SubjectLaplaceHessianVectorOperator::new(&model, &subject, &policy, None).unwrap();
+
+        let p_dir: Vec<f64> = (0..p).map(|i| 0.3 + 0.1 * i as f64).collect();
+        let q_dir: Vec<f64> = (0..p).map(|i| -0.2 + 0.25 * i as f64).collect();
+        let a = 1.7;
+        let b = -0.6;
+        let combo: Vec<f64> = p_dir
+            .iter()
+            .zip(&q_dir)
+            .map(|(x, y)| a * x + b * y)
+            .collect();
+
+        let ldt_p = operator
+            .apply_with_logdet_directional_trace(&p_dir)
+            .unwrap()
+            .log_determinant_directional_trace;
+        let ldt_q = operator
+            .apply_with_logdet_directional_trace(&q_dir)
+            .unwrap()
+            .log_determinant_directional_trace;
+        let ldt_combo = operator
+            .apply_with_logdet_directional_trace(&combo)
+            .unwrap()
+            .log_determinant_directional_trace;
+        let expected = a * ldt_p + b * ldt_q;
+        assert!(
+            (ldt_combo - expected).abs() < 1e-6 * expected.abs().max(1.0),
+            "combo={ldt_combo}, expected={expected}"
+        );
+    }
+
+    /// Issue #129 research question 4, independent finite-difference oracle: central-difference
+    /// `log(det(H_eta_eta(theta)))` via `mantra_engine::evaluate_subject_seeded(...).hessian_log_determinant`
+    /// — a completely different, second-order-only code path
+    /// (`conditional_nll_gradient_hessian_internal`, built on
+    /// `simulate_subject_with_second_order_sensitivities`) that never touches the third/fourth-order
+    /// jet family this operator uses, and re-solves the conditional mode from scratch at each
+    /// perturbed `theta` (no seed reuse) — strictly more independent than this file's own
+    /// `matches_an_independent_finite_difference_reoptimization_oracle` test above, which reuses the
+    /// same jet family via `subject_laplace_implicit_adjoint_gradient`.
+    #[test]
+    fn logdet_directional_trace_matches_an_independent_finite_difference_reoptimization_oracle() {
+        let (model, subject, policy) = generic_ode_fixture();
+        let p = model.fixed_parameter_ids.len();
+        let operator =
+            SubjectLaplaceHessianVectorOperator::new(&model, &subject, &policy, None).unwrap();
+        let v: Vec<f64> = (0..p).map(|i| 0.3 - 0.15 * i as f64).collect();
+        let got = operator
+            .apply_with_logdet_directional_trace(&v)
+            .unwrap()
+            .log_determinant_directional_trace;
+
+        let h = 1e-4;
+        let fixed_log0 = model.fixed_log_coordinates();
+        let logdet_at = |coords: &[f64]| -> f64 {
+            let perturbed = model.with_fixed_log_coordinates(coords).unwrap();
+            evaluate_subject_seeded(&perturbed, &subject, &policy, None)
+                .unwrap()
+                .hessian_log_determinant
+        };
+        let plus: Vec<f64> = fixed_log0.iter().zip(&v).map(|(c, d)| c + h * d).collect();
+        let minus: Vec<f64> = fixed_log0.iter().zip(&v).map(|(c, d)| c - h * d).collect();
+        let fd = (logdet_at(&plus) - logdet_at(&minus)) / (2.0 * h);
+
+        let scale = fd.abs().max(1.0);
+        assert!((got - fd).abs() < 1e-2 * scale, "exact={got}, fd={fd}");
+    }
+
+    /// Six synthetic subjects sharing the fixture model, for population-level bitwise-thread-count
+    /// invariance checks.
+    fn six_subject_population() -> mantra_data::SegmentedPopulation {
         let mut records = Vec::new();
         for id in 1..=6 {
             let subject = mantra_types::SubjectId(format!("ID{id:03}"));
@@ -589,8 +756,17 @@ mod tests {
                 },
             });
         }
+        compile_events(&records).unwrap()
+    }
+
+    /// Bitwise thread-count invariance: the population operator sums subject contributions in
+    /// subject order regardless of `policy.num_threads`, matching this crate's own
+    /// `closure_is_bitwise_identical_across_thread_counts` convention for every other population
+    /// closure.
+    #[test]
+    fn population_operator_is_bitwise_identical_across_thread_counts() {
         let (model, _, base_policy) = generic_ode_fixture();
-        let population = compile_events(&records).unwrap();
+        let population = six_subject_population();
         let p = model.fixed_parameter_ids.len();
         let v: Vec<f64> = (0..p).map(|i| 0.2 + 0.1 * i as f64).collect();
 
@@ -620,6 +796,79 @@ mod tests {
         .unwrap();
 
         assert_eq!(single_threaded, multi_threaded);
+    }
+
+    /// Issue #129 research question 4: `apply_with_logdet_directional_trace`'s population-level sum
+    /// (both the `hvp` vector and the log-determinant directional trace) is bitwise identical
+    /// regardless of `policy.num_threads`, matching the plain-`hvp` invariance test above.
+    #[test]
+    fn population_logdet_directional_trace_is_bitwise_identical_across_thread_counts() {
+        let (model, _, base_policy) = generic_ode_fixture();
+        let population = six_subject_population();
+        let p = model.fixed_parameter_ids.len();
+        let v: Vec<f64> = (0..p).map(|i| 0.2 + 0.1 * i as f64).collect();
+
+        let single_threaded = PopulationLaplaceHessianVectorOperator::new(
+            &model,
+            &population,
+            &RuntimePolicy {
+                num_threads: Some(1),
+                ..base_policy.clone()
+            },
+            None,
+        )
+        .unwrap()
+        .apply_with_logdet_directional_trace(&v)
+        .unwrap();
+        let multi_threaded = PopulationLaplaceHessianVectorOperator::new(
+            &model,
+            &population,
+            &RuntimePolicy {
+                num_threads: Some(4),
+                ..base_policy
+            },
+            None,
+        )
+        .unwrap()
+        .apply_with_logdet_directional_trace(&v)
+        .unwrap();
+
+        assert_eq!(single_threaded, multi_threaded);
+    }
+
+    /// Issue #129 research question 4: a single-subject population's
+    /// `apply_with_logdet_directional_trace` must match the subject-level operator's own result
+    /// directly — the natural wiring check in place of `to_explicit_matrix` (below), which doesn't
+    /// apply to a scalar-valued quantity.
+    #[test]
+    fn population_logdet_directional_trace_of_a_single_subject_population_matches_the_subject_level_value(
+    ) {
+        let (model, subject, policy) = generic_ode_fixture();
+        let p = model.fixed_parameter_ids.len();
+        let v: Vec<f64> = (0..p).map(|i| 0.1 + 0.2 * i as f64).collect();
+
+        let subject_operator =
+            SubjectLaplaceHessianVectorOperator::new(&model, &subject, &policy, None).unwrap();
+        let expected = subject_operator
+            .apply_with_logdet_directional_trace(&v)
+            .unwrap();
+
+        let population = mantra_data::SegmentedPopulation {
+            subjects: vec![subject],
+            total_records: 0,
+        };
+        let population_operator =
+            PopulationLaplaceHessianVectorOperator::new(&model, &population, &policy, None)
+                .unwrap();
+        let got = population_operator
+            .apply_with_logdet_directional_trace(&v)
+            .unwrap();
+
+        assert_eq!(got.hvp, expected.hvp);
+        assert_eq!(
+            got.log_determinant_directional_trace,
+            expected.log_determinant_directional_trace
+        );
     }
 
     /// `to_explicit_matrix` (the `MatrixFreeOperator` trait's own default) reassembled from a
