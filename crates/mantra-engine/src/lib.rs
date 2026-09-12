@@ -2325,12 +2325,20 @@ fn eta_fisher_information(
 /// The Cholesky-damped Newton direction for a curvature matrix that may not be positive
 /// definite (e.g. an observed Hessian away from the mode): shrinks toward the identity by the
 /// smallest damping that restores a successful Cholesky factorization (Gershgorin lower bound as
-/// the starting guess, geometric backoff up to 16 attempts). Shared by `evaluate_subject`'s
-/// `DampedNewton`/`FisherScoring` loop for every kernel, including `GenericOde` (issue #35 removed
-/// the `ode` module's own near-duplicate conditional-mode loop).
+/// a *floor*, geometric backoff up to 16 attempts). `damping` is caller-owned and persists across
+/// outer Newton iterations (classical Levenberg-Marquardt state, Nocedal & Wright §10.2): the
+/// Gershgorin bound only raises `*damping` up to the floor it requires this call, it never resets
+/// a larger inherited value back down — the caller (`damped_newton_eta_search`) shrinks it after
+/// well-accepted steps and grows it after rejected/stalled ones. Whenever this returns `Ok`, the
+/// regularized matrix `curvature + damping*I` is PD by construction, so the returned direction is
+/// always a genuine descent direction (`gradient · direction = gradient^T H_d^-1 gradient > 0` for
+/// nonzero `gradient`). Shared by `evaluate_subject`'s `DampedNewton`/`FisherScoring` loop for
+/// every kernel, including `GenericOde` (issue #35 removed the `ode` module's own near-duplicate
+/// conditional-mode loop).
 pub(crate) fn damped_newton_direction(
     gradient: &[f64],
     curvature: &[Vec<f64>],
+    damping: &mut f64,
 ) -> Result<Vec<f64>> {
     let lower_bound = curvature
         .iter()
@@ -2345,18 +2353,21 @@ pub(crate) fn damped_newton_direction(
                     .sum::<f64>()
         })
         .fold(f64::INFINITY, f64::min);
+    let floor = (-lower_bound).max(0.0) + 1e-8;
+    if *damping < floor {
+        *damping = floor;
+    }
     let mut lower = None;
-    let mut damping = (-lower_bound).max(0.0) + 1e-8;
     for _ in 0..16 {
         let mut regularized = curvature.to_vec();
         for (i, row) in regularized.iter_mut().enumerate() {
-            row[i] += damping;
+            row[i] += *damping;
         }
         if let Ok(candidate) = cholesky(&regularized) {
             lower = Some(candidate);
             break;
         }
-        damping = (damping * 10.0).max(1e-8);
+        *damping = (*damping * 10.0).max(1e-8);
     }
     solve_cholesky(
         &lower.ok_or_else(|| {
@@ -2366,15 +2377,31 @@ pub(crate) fn damped_newton_direction(
     )
 }
 
-/// Backtracking line search along `direction` from `eta`, halving the step until the objective
-/// strictly decreases or 20 attempts are exhausted (`None`). Shared by `evaluate_subject` for
+/// Outcome of an accepted [`backtracking_line_search`] step: the new point, plus the objective
+/// values at the starting and accepted points — exposed (rather than requiring the caller to
+/// recompute them) so `damped_newton_eta_search` can form an actual/predicted reduction ratio for
+/// its trust-radius/damping bookkeeping without an extra objective evaluation.
+pub(crate) struct LineSearchOutcome {
+    pub point: Vec<f64>,
+    pub starting_objective: f64,
+    pub accepted_objective: f64,
+}
+
+/// Backtracking line search along `direction` from `eta`, halving the step until an Armijo
+/// sufficient-decrease condition is satisfied or 20 attempts are exhausted (`None`). Requires
+/// `gradient · direction > 0` (guaranteed whenever `direction` came from
+/// [`damped_newton_direction`], which only ever returns genuine descent directions) so the Armijo
+/// condition is always satisfiable for small enough `alpha`. Shared by `evaluate_subject` for
 /// every kernel.
 pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>>(
     objective: F,
     eta: &[f64],
     direction: &[f64],
-) -> Result<Option<Vec<f64>>> {
+    gradient: &[f64],
+    armijo_c1: f64,
+) -> Result<Option<LineSearchOutcome>> {
     let current = objective(eta)?;
+    let directional_derivative: f64 = gradient.iter().zip(direction).map(|(g, d)| g * d).sum();
     let mut alpha = 1.0;
     for _ in 0..20 {
         let candidate: Vec<f64> = eta
@@ -2383,8 +2410,14 @@ pub(crate) fn backtracking_line_search<F: Fn(&[f64]) -> Result<f64>>(
             .map(|(x, d)| x - alpha * d)
             .collect();
         if let Ok(cand_obj) = objective(&candidate) {
-            if cand_obj.is_finite() && cand_obj < current {
-                return Ok(Some(candidate));
+            if cand_obj.is_finite()
+                && cand_obj <= current - armijo_c1 * alpha * directional_derivative
+            {
+                return Ok(Some(LineSearchOutcome {
+                    point: candidate,
+                    starting_objective: current,
+                    accepted_objective: cand_obj,
+                }));
             }
         }
         alpha *= 0.5;
@@ -2584,6 +2617,221 @@ fn trust_region_eta_search<
         iterations,
         converged,
         gradient_norm: last_gradient_norm,
+    })
+}
+
+/// Per-iteration gradient/curvature result shared by [`damped_newton_eta_search`]'s
+/// `GradCurv` closures and their call sites: the exact gradient and curvature at a point, plus
+/// the exact-Hessian [`SubjectModeCarrier`] when available (`Some` for `DampedNewton`, always
+/// `None` for `FisherScoring`), or the classified error on failure.
+type GradientCurvatureResult = std::result::Result<
+    (Vec<f64>, Vec<Vec<f64>>, Option<SubjectModeCarrier>),
+    (MantraError, SubjectErrorKind),
+>;
+
+struct DampedNewtonSearchOutcome {
+    point: Vec<f64>,
+    iterations: usize,
+    converged: bool,
+    gradient_norm: Option<f64>,
+    last_eval: Option<SubjectModeCarrier>,
+}
+
+struct DampedNewtonSearchFailure {
+    error: MantraError,
+    error_kind: SubjectErrorKind,
+    iterations: usize,
+    point: Vec<f64>,
+    gradient_norm: Option<f64>,
+}
+
+/// Standard Armijo sufficient-decrease constant (Nocedal & Wright §3.1) for
+/// [`backtracking_line_search`]'s accept condition.
+const DAMPED_NEWTON_ARMIJO_C1: f64 = 1e-4;
+
+/// Ceiling on the Levenberg-Marquardt damping [`damped_newton_eta_search`] carries across
+/// iterations: once damping this large still can't produce an accepted step, further escalation
+/// is not going to help, so the search bails out early rather than burning the remaining
+/// iterations — the same early-exit role `trust_region_eta_search`'s `delta <= DELTA_MIN` plays.
+const DAMPED_NEWTON_DAMPING_CEILING: f64 = 1e12;
+
+/// Initial/min/max step-length cap `damped_newton_eta_search` carries across iterations,
+/// reusing `trust_region_eta_search`'s exact already-validated constants for this same flat,
+/// unweighted per-subject eta coordinate (see [`eta_boundary_intersection`]'s doc comment: no
+/// metric weighting is needed at this scale). Armijo sufficient-decrease alone bounds *how much
+/// the objective must improve*, not *how far a single step may travel* — on a stiff surface a
+/// full, undamped-enough Newton direction can still satisfy Armijo while jumping many units past
+/// the true mode into a region where the *next* iteration's second-order-sensitivity evaluation
+/// numerically fails (issue #150's seed-`1.0` divergence to `eta=18.5`), even though the cheaper
+/// 0th-order objective the line search itself checks stayed finite there. Capping step length
+/// directly, independent of the damping/Armijo bookkeeping above, closes that gap.
+const DAMPED_NEWTON_INITIAL_RADIUS: f64 = 1.0;
+const DAMPED_NEWTON_RADIUS_MIN: f64 = 1e-12;
+const DAMPED_NEWTON_RADIUS_MAX: f64 = 100.0;
+
+/// Per-subject conditional-mode search under `EtaOptimizerMode::DampedNewton` or
+/// `::FisherScoring`: Cholesky-damped Newton steps, length-capped to a persistent trust radius,
+/// with an Armijo-backtracking line search. Both the Levenberg-Marquardt damping and the step
+/// radius are caller-owned and persist across outer iterations, driven by one quality signal —
+/// the actual/predicted-reduction ratio `rho` for the step actually taken against the raw
+/// (undamped) curvature, exactly as `trust_region_eta_search` computes it: `rho<0.25` shrinks
+/// both (the local quadratic model was a poor predictor), `rho>0.75` combined with the step
+/// having used most/all of the radius grows both (the model was accurate and the radius was the
+/// binding constraint). Fixes issue #150: the previous per-call-fresh Gershgorin damping (see
+/// [`damped_newton_direction`]) combined with a bare `objective decreased at all` line-search
+/// accept rule (see [`backtracking_line_search`]) let `DampedNewton` accept a long run of
+/// negligible-progress steps on stiff `generic_ode` surfaces, exhausting `eta_max_iterations`
+/// without ever reaching a stationary point on some seeds, while an unbounded full Newton step
+/// from other seeds could satisfy Armijo yet still travel far enough to break the next
+/// iteration's numerical evaluation. An earlier version of this function grew/shrunk purely from
+/// whether the accepted step was uncapped and full-length (`alpha>=1`); that proxy was wrong in
+/// exactly the case that matters here — it never grows the radius on a *capped* step, even one
+/// that matched the quadratic model well, so on a stiff surface where most raw Newton steps are
+/// oversized it perpetually shrinks the radius to its floor and exits early. Generic over
+/// `objective`/`gradient_curvature` closures the same way [`trust_region_eta_search`] is, so both
+/// the identifiability-subspace loop and the full-dimension loop in
+/// [`evaluate_subject_detailed_inner`] share one implementation. `gradient_curvature` also
+/// returns the exact-Hessian [`SubjectModeCarrier`] when available (`DampedNewton`; always `None`
+/// under `FisherScoring`, whose curvature is the Fisher information instead) so the caller can
+/// reuse the last iteration's exact Hessian at convergence instead of recomputing it, matching
+/// prior behavior.
+fn damped_newton_eta_search<
+    Obj: Fn(&[f64]) -> Result<f64>,
+    GradCurv: FnMut(&[f64]) -> GradientCurvatureResult,
+>(
+    objective: Obj,
+    mut gradient_curvature: GradCurv,
+    initial: &[f64],
+    tolerance: f64,
+    max_iterations: usize,
+) -> std::result::Result<DampedNewtonSearchOutcome, DampedNewtonSearchFailure> {
+    let mut point = initial.to_vec();
+    let mut damping = 0.0_f64;
+    let mut radius = DAMPED_NEWTON_INITIAL_RADIUS;
+    let mut converged = false;
+    let mut iterations = 0;
+    let mut last_gradient_norm = None;
+    let mut last_eval: Option<SubjectModeCarrier> = None;
+
+    for iteration in 0..max_iterations {
+        iterations = iteration + 1;
+        let (gradient, curvature, eval) = match gradient_curvature(&point) {
+            Ok(res) => res,
+            Err((error, error_kind)) => {
+                return Err(DampedNewtonSearchFailure {
+                    error,
+                    error_kind,
+                    iterations,
+                    point,
+                    gradient_norm: last_gradient_norm,
+                });
+            }
+        };
+        if eval.is_some() {
+            last_eval = eval;
+        }
+
+        let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
+        last_gradient_norm = Some(gradient_norm);
+        if gradient_norm <= tolerance {
+            converged = true;
+            break;
+        }
+        if damping > DAMPED_NEWTON_DAMPING_CEILING || radius <= DAMPED_NEWTON_RADIUS_MIN {
+            break;
+        }
+
+        let mut direction = match damped_newton_direction(&gradient, &curvature, &mut damping) {
+            Ok(dir) => dir,
+            Err(err) => {
+                return Err(DampedNewtonSearchFailure {
+                    error: err,
+                    error_kind: SubjectErrorKind::CurvatureSolveFailed,
+                    iterations,
+                    point,
+                    gradient_norm: Some(gradient_norm),
+                });
+            }
+        };
+        let direction_norm = direction.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let capped = direction_norm > radius;
+        if capped && direction_norm > 0.0 {
+            let scale = radius / direction_norm;
+            for component in &mut direction {
+                *component *= scale;
+            }
+        }
+
+        match backtracking_line_search(
+            &objective,
+            &point,
+            &direction,
+            &gradient,
+            DAMPED_NEWTON_ARMIJO_C1,
+        ) {
+            Ok(Some(outcome)) => {
+                // Actual/predicted-reduction ratio for the step actually taken, against the raw
+                // (undamped) curvature — same quality signal `trust_region_eta_search` uses to
+                // grow/shrink its own radius, reused here to drive both the step-length radius
+                // and the Levenberg-Marquardt damping from one principled source instead of the
+                // coarser "was alpha==1" proxy (which grows the radius even when a capped step
+                // made excellent progress, and shrinks it even when an uncapped step made none).
+                let step: Vec<f64> = outcome
+                    .point
+                    .iter()
+                    .zip(&point)
+                    .map(|(new, old)| new - old)
+                    .collect();
+                let step_norm = step.iter().map(|v| v * v).sum::<f64>().sqrt();
+                let dim = step.len();
+                let mut h_step = vec![0.0; dim];
+                for i in 0..dim {
+                    for j in 0..dim {
+                        h_step[i] += curvature[i][j] * step[j];
+                    }
+                }
+                let g_dot_step: f64 = gradient.iter().zip(&step).map(|(g, s)| g * s).sum();
+                let step_h_step: f64 = step.iter().zip(&h_step).map(|(s, hs)| s * hs).sum();
+                let pred_reduction = -g_dot_step - 0.5 * step_h_step;
+                let rho = if pred_reduction.abs() > 1e-14 {
+                    (outcome.starting_objective - outcome.accepted_objective) / pred_reduction
+                } else if outcome.accepted_objective < outcome.starting_objective {
+                    1.0
+                } else {
+                    0.0
+                };
+
+                if rho < 0.25 {
+                    radius = (radius * 0.25).max(DAMPED_NEWTON_RADIUS_MIN);
+                    damping *= 10.0;
+                } else if rho > 0.75 && (capped || step_norm >= 0.8 * radius) {
+                    radius = (radius * 2.0).min(DAMPED_NEWTON_RADIUS_MAX);
+                    damping *= 0.1;
+                }
+                point = outcome.point;
+            }
+            Ok(None) => {
+                radius = (radius * 0.25).max(DAMPED_NEWTON_RADIUS_MIN);
+                damping *= 10.0;
+            }
+            Err(err) => {
+                return Err(DampedNewtonSearchFailure {
+                    error: err,
+                    error_kind: SubjectErrorKind::LineSearchFailed,
+                    iterations,
+                    point,
+                    gradient_norm: Some(gradient_norm),
+                });
+            }
+        }
+    }
+
+    Ok(DampedNewtonSearchOutcome {
+        point,
+        iterations,
+        converged,
+        gradient_norm: last_gradient_norm,
+        last_eval,
     })
 }
 
@@ -2966,15 +3214,17 @@ fn evaluate_subject_detailed_inner(
                     }
                 }
             } else {
-                let mut eta_a = vec![0.0; q_a];
-                let mut converged = false;
-                let mut iterations = 0;
-                let mut last_gradient_norm = None;
-
-                for iteration in 0..policy.eta_max_iterations {
-                    iterations = iteration + 1;
-                    let current_eta = subspace.lift(&eta_a);
-                    let (gradient, curvature) = match policy.eta_optimizer {
+                let objective = |val_a: &[f64]| {
+                    conditional_nll(
+                        model,
+                        subject,
+                        &subspace.lift(val_a),
+                        policy.generic_ode_solver,
+                    )
+                };
+                let gradient_curvature = |val_a: &[f64]| -> GradientCurvatureResult {
+                    let current_eta = subspace.lift(val_a);
+                    match policy.eta_optimizer {
                         EtaOptimizerMode::DampedNewton => {
                             match conditional_nll_gradient_hessian_internal(
                                 model,
@@ -2983,23 +3233,13 @@ fn evaluate_subject_detailed_inner(
                                 policy.generic_ode_solver,
                             ) {
                                 Ok(eval) => {
-                                    let grad = eval.gradient.clone();
-                                    let hess = eval.hessian.clone();
-                                    last_eval = Some(eval);
-                                    (grad, hess)
+                                    let g_a = subspace.project_gradient(&eval.gradient);
+                                    let c_a = subspace.project_curvature(&eval.hessian);
+                                    Ok((g_a, c_a, Some(eval)))
                                 }
                                 Err(err) => {
-                                    return Err(SubjectFailure {
-                                        subject: subject.subject.clone(),
-                                        stage: EvaluationStage::ConditionalModeSearch,
-                                        error_kind: classify_subject_error(&err),
-                                        message: err.to_string(),
-                                        partial_state: Some(SubjectPartialState {
-                                            iteration: iterations,
-                                            eta: current_eta,
-                                            gradient_norm: last_gradient_norm,
-                                        }),
-                                    });
+                                    let kind = classify_subject_error(&err);
+                                    Err((err, kind))
                                 }
                             }
                         }
@@ -3012,17 +3252,8 @@ fn evaluate_subject_detailed_inner(
                             ) {
                                 Ok((_, grad)) => grad,
                                 Err(err) => {
-                                    return Err(SubjectFailure {
-                                        subject: subject.subject.clone(),
-                                        stage: EvaluationStage::ConditionalModeSearch,
-                                        error_kind: classify_subject_error(&err),
-                                        message: err.to_string(),
-                                        partial_state: Some(SubjectPartialState {
-                                            iteration: iterations,
-                                            eta: current_eta,
-                                            gradient_norm: last_gradient_norm,
-                                        }),
-                                    });
+                                    let kind = classify_subject_error(&err);
+                                    return Err((err, kind));
                                 }
                             };
                             let information = match eta_fisher_information(
@@ -3033,77 +3264,47 @@ fn evaluate_subject_detailed_inner(
                             ) {
                                 Ok(info) => info,
                                 Err(err) => {
-                                    return Err(SubjectFailure {
-                                        subject: subject.subject.clone(),
-                                        stage: EvaluationStage::ConditionalModeSearch,
-                                        error_kind: classify_subject_error(&err),
-                                        message: err.to_string(),
-                                        partial_state: Some(SubjectPartialState {
-                                            iteration: iterations,
-                                            eta: current_eta,
-                                            gradient_norm: last_gradient_norm,
-                                        }),
-                                    });
+                                    let kind = classify_subject_error(&err);
+                                    return Err((err, kind));
                                 }
                             };
-                            (gradient, information)
+                            let g_a = subspace.project_gradient(&gradient);
+                            let c_a = subspace.project_curvature(&information);
+                            Ok((g_a, c_a, None))
                         }
                         EtaOptimizerMode::TrustRegion => unreachable!("handled above"),
-                    };
-
-                    let g_a = subspace.project_gradient(&gradient);
-                    let c_a = subspace.project_curvature(&curvature);
-                    let g_a_norm = g_a.iter().map(|v| v * v).sum::<f64>().sqrt();
-                    last_gradient_norm = Some(g_a_norm);
-                    if g_a_norm <= policy.eta_tolerance {
-                        converged = true;
-                        break;
                     }
-
-                    let direction_a = match damped_newton_direction(&g_a, &c_a) {
-                        Ok(dir) => dir,
-                        Err(err) => {
-                            return Err(SubjectFailure {
-                                subject: subject.subject.clone(),
-                                stage: EvaluationStage::ConditionalModeSearch,
-                                error_kind: SubjectErrorKind::CurvatureSolveFailed,
-                                message: err.to_string(),
-                                partial_state: Some(SubjectPartialState {
-                                    iteration: iterations,
-                                    eta: current_eta,
-                                    gradient_norm: Some(g_a_norm),
-                                }),
-                            });
-                        }
-                    };
-
-                    let obj_a = |val_a: &[f64]| {
-                        conditional_nll(
-                            model,
-                            subject,
-                            &subspace.lift(val_a),
-                            policy.generic_ode_solver,
+                };
+                match damped_newton_eta_search(
+                    objective,
+                    gradient_curvature,
+                    &vec![0.0; q_a],
+                    policy.eta_tolerance,
+                    policy.eta_max_iterations,
+                ) {
+                    Ok(outcome) => {
+                        last_eval = outcome.last_eval;
+                        (
+                            outcome.point,
+                            outcome.iterations,
+                            outcome.converged,
+                            outcome.gradient_norm,
                         )
-                    };
-                    match backtracking_line_search(obj_a, &eta_a, &direction_a) {
-                        Ok(Some(candidate)) => eta_a = candidate,
-                        Ok(None) => break,
-                        Err(err) => {
-                            return Err(SubjectFailure {
-                                subject: subject.subject.clone(),
-                                stage: EvaluationStage::ConditionalModeSearch,
-                                error_kind: SubjectErrorKind::LineSearchFailed,
-                                message: err.to_string(),
-                                partial_state: Some(SubjectPartialState {
-                                    iteration: iterations,
-                                    eta: current_eta,
-                                    gradient_norm: Some(g_a_norm),
-                                }),
-                            });
-                        }
+                    }
+                    Err(failure) => {
+                        return Err(SubjectFailure {
+                            subject: subject.subject.clone(),
+                            stage: EvaluationStage::ConditionalModeSearch,
+                            error_kind: failure.error_kind,
+                            message: failure.error.to_string(),
+                            partial_state: Some(SubjectPartialState {
+                                iteration: failure.iterations,
+                                eta: subspace.lift(&failure.point),
+                                gradient_norm: failure.gradient_norm,
+                            }),
+                        });
                     }
                 }
-                (eta_a, iterations, converged, last_gradient_norm)
             };
 
         eta = subspace.lift(&eta_a);
@@ -3185,12 +3386,10 @@ fn evaluate_subject_detailed_inner(
 
     let objective =
         |value: &[f64]| conditional_nll(model, subject, value, policy.generic_ode_solver);
-    let mut converged = false;
-    let mut iterations = 0;
-    let mut last_gradient_norm = None;
-    let mut last_eval: Option<SubjectModeCarrier> = None;
 
-    if policy.eta_optimizer == EtaOptimizerMode::TrustRegion {
+    let (eta, iterations, converged, last_gradient_norm, last_eval) = if policy.eta_optimizer
+        == EtaOptimizerMode::TrustRegion
+    {
         let gradient_hessian = |value: &[f64]| {
             conditional_nll_gradient_hessian(model, subject, value, policy.generic_ode_solver)
         };
@@ -3201,12 +3400,13 @@ fn evaluate_subject_detailed_inner(
             policy.eta_tolerance,
             policy.eta_max_iterations,
         ) {
-            Ok(outcome) => {
-                eta = outcome.point;
-                iterations = outcome.iterations;
-                converged = outcome.converged;
-                last_gradient_norm = outcome.gradient_norm;
-            }
+            Ok(outcome) => (
+                outcome.point,
+                outcome.iterations,
+                outcome.converged,
+                outcome.gradient_norm,
+                None,
+            ),
             Err(failure) => {
                 return Err(SubjectFailure {
                     subject: subject.subject.clone(),
@@ -3222,34 +3422,19 @@ fn evaluate_subject_detailed_inner(
             }
         }
     } else {
-        for iteration in 0..policy.eta_max_iterations {
-            iterations = iteration + 1;
-            let (gradient, curvature) = match policy.eta_optimizer {
+        let gradient_curvature = |value: &[f64]| -> GradientCurvatureResult {
+            match policy.eta_optimizer {
                 EtaOptimizerMode::DampedNewton => {
                     match conditional_nll_gradient_hessian_internal(
                         model,
                         subject,
-                        &eta,
+                        value,
                         policy.generic_ode_solver,
                     ) {
-                        Ok(eval) => {
-                            let grad = eval.gradient.clone();
-                            let hess = eval.hessian.clone();
-                            last_eval = Some(eval);
-                            (grad, hess)
-                        }
+                        Ok(eval) => Ok((eval.gradient.clone(), eval.hessian.clone(), Some(eval))),
                         Err(err) => {
-                            return Err(SubjectFailure {
-                                subject: subject.subject.clone(),
-                                stage: EvaluationStage::ConditionalModeSearch,
-                                error_kind: classify_subject_error(&err),
-                                message: err.to_string(),
-                                partial_state: Some(SubjectPartialState {
-                                    iteration: iterations,
-                                    eta,
-                                    gradient_norm: last_gradient_norm,
-                                }),
-                            });
+                            let kind = classify_subject_error(&err);
+                            Err((err, kind))
                         }
                     }
                 }
@@ -3257,93 +3442,61 @@ fn evaluate_subject_detailed_inner(
                     let gradient = match conditional_nll_gradient(
                         model,
                         subject,
-                        &eta,
+                        value,
                         policy.generic_ode_solver,
                     ) {
                         Ok((_, grad)) => grad,
                         Err(err) => {
-                            return Err(SubjectFailure {
-                                subject: subject.subject.clone(),
-                                stage: EvaluationStage::ConditionalModeSearch,
-                                error_kind: classify_subject_error(&err),
-                                message: err.to_string(),
-                                partial_state: Some(SubjectPartialState {
-                                    iteration: iterations,
-                                    eta,
-                                    gradient_norm: last_gradient_norm,
-                                }),
-                            });
+                            let kind = classify_subject_error(&err);
+                            return Err((err, kind));
                         }
                     };
                     let information = match eta_fisher_information(
                         model,
                         subject,
-                        &eta,
+                        value,
                         policy.generic_ode_solver,
                     ) {
                         Ok(info) => info,
                         Err(err) => {
-                            return Err(SubjectFailure {
-                                subject: subject.subject.clone(),
-                                stage: EvaluationStage::ConditionalModeSearch,
-                                error_kind: classify_subject_error(&err),
-                                message: err.to_string(),
-                                partial_state: Some(SubjectPartialState {
-                                    iteration: iterations,
-                                    eta,
-                                    gradient_norm: last_gradient_norm,
-                                }),
-                            });
+                            let kind = classify_subject_error(&err);
+                            return Err((err, kind));
                         }
                     };
-                    (gradient, information)
+                    Ok((gradient, information, None))
                 }
                 EtaOptimizerMode::TrustRegion => unreachable!("handled above"),
-            };
-
-            let gradient_norm = gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
-            last_gradient_norm = Some(gradient_norm);
-            if gradient_norm <= policy.eta_tolerance {
-                converged = true;
-                break;
             }
-
-            let direction = match damped_newton_direction(&gradient, &curvature) {
-                Ok(dir) => dir,
-                Err(err) => {
-                    return Err(SubjectFailure {
-                        subject: subject.subject.clone(),
-                        stage: EvaluationStage::ConditionalModeSearch,
-                        error_kind: SubjectErrorKind::CurvatureSolveFailed,
-                        message: err.to_string(),
-                        partial_state: Some(SubjectPartialState {
-                            iteration: iterations,
-                            eta,
-                            gradient_norm: Some(gradient_norm),
-                        }),
-                    });
-                }
-            };
-
-            match backtracking_line_search(objective, &eta, &direction) {
-                Ok(Some(candidate)) => eta = candidate,
-                Ok(None) => break,
-                Err(err) => {
-                    return Err(SubjectFailure {
-                        subject: subject.subject.clone(),
-                        stage: EvaluationStage::ConditionalModeSearch,
-                        error_kind: SubjectErrorKind::LineSearchFailed,
-                        message: err.to_string(),
-                        partial_state: Some(SubjectPartialState {
-                            iteration: iterations,
-                            eta,
-                            gradient_norm: Some(gradient_norm),
-                        }),
-                    });
-                }
+        };
+        match damped_newton_eta_search(
+            objective,
+            gradient_curvature,
+            &eta,
+            policy.eta_tolerance,
+            policy.eta_max_iterations,
+        ) {
+            Ok(outcome) => (
+                outcome.point,
+                outcome.iterations,
+                outcome.converged,
+                outcome.gradient_norm,
+                outcome.last_eval,
+            ),
+            Err(failure) => {
+                return Err(SubjectFailure {
+                    subject: subject.subject.clone(),
+                    stage: EvaluationStage::ConditionalModeSearch,
+                    error_kind: failure.error_kind,
+                    message: failure.error.to_string(),
+                    partial_state: Some(SubjectPartialState {
+                        iteration: failure.iterations,
+                        eta: failure.point,
+                        gradient_norm: failure.gradient_norm,
+                    }),
+                });
             }
         }
-    }
+    };
 
     let carrier = match last_eval {
         Some(eval) if converged => eval,

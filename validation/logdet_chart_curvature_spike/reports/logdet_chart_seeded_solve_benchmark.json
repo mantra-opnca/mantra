@@ -6,37 +6,37 @@
       "fixture": "wide_carrier",
       "point": "truth",
       "raw_diagonal_curvature": [
-        10.508696909880962,
-        10.508696909880962,
-        10.508696909880962,
-        10.508696909880962,
-        10.508696909880962,
-        10.508696909880962,
-        -2.2640398497385155
+        10.50869692448798,
+        10.50869692448798,
+        10.50869692448798,
+        10.50869692448798,
+        10.50869692448798,
+        10.50869692448798,
+        -2.264039905239135
       ],
       "negative_curvature_coordinates": [
         6
       ],
       "chart_scale": [
-        0.30847897332738333,
-        0.30847897332738333,
-        0.30847897332738333,
-        0.30847897332738333,
-        0.30847897332738333,
-        0.30847897332738333,
+        0.3084789731129915,
+        0.3084789731129915,
+        0.3084789731129915,
+        0.3084789731129915,
+        0.3084789731129915,
+        0.3084789731129915,
         1.0
       ],
       "check": {
         "description": "seeded (with_chart_scale) vs. round-1 post-hoc-scaled, and seeded vs. an independent central-FD oracle, at raw entry d3[[eta,eta,0]]",
         "entry_index": 0,
-        "baseline_raw_entry": -980.908461426731,
-        "post_hoc_scaled_entry": -302.5896351090612,
-        "seeded_entry": -302.58963531168297,
-        "seeded_vs_post_hoc_abs_diff": 2.0262177713448182e-7,
-        "seeded_vs_post_hoc_rel_diff": 6.69625636917311e-10,
+        "baseline_raw_entry": -980.9084764553774,
+        "post_hoc_scaled_entry": -302.5896395347838,
+        "seeded_entry": -302.5896402075657,
+        "seeded_vs_post_hoc_abs_diff": 6.727818799845409e-7,
+        "seeded_vs_post_hoc_rel_diff": 2.223413468547399e-9,
         "finite_difference_step": 0.0001,
-        "finite_difference_value": -302.58963325422883,
-        "seeded_vs_finite_difference_abs_diff": 2.057454139503534e-6,
+        "finite_difference_value": -302.58865810807833,
+        "seeded_vs_finite_difference_abs_diff": 0.000982099487373489,
         "passed": true
       }
     },
@@ -82,29 +82,29 @@
       "fixture": "mm_stiff",
       "point": "perturbed",
       "raw_diagonal_curvature": [
-        24.81506113589405,
-        1.6974081010711046,
-        -1.9553183616578251
+        24.815060304818545,
+        1.6973986813853268,
+        -1.955299546630467
       ],
       "negative_curvature_coordinates": [
         2
       ],
       "chart_scale": [
-        0.20074388520870864,
-        0.7675503334807962,
+        0.2007438885702424,
+        0.7675524632317524,
         1.0
       ],
       "check": {
         "description": "seeded (with_chart_scale) vs. round-1 post-hoc-scaled, and seeded vs. an independent central-FD oracle, at raw entry d3[[eta,eta,0]]",
         "entry_index": 0,
-        "baseline_raw_entry": -81774.33814060008,
-        "post_hoc_scaled_entry": -16415.698348714748,
-        "seeded_entry": -16415.698203938548,
-        "seeded_vs_post_hoc_abs_diff": 0.00014477620061370544,
-        "seeded_vs_post_hoc_rel_diff": 8.819375060278234e-9,
+        "baseline_raw_entry": -81774.88051362215,
+        "post_hoc_scaled_entry": -16415.80750167145,
+        "seeded_entry": -16415.807558770975,
+        "seeded_vs_post_hoc_abs_diff": 0.00005709952529286966,
+        "seeded_vs_post_hoc_rel_diff": 3.478325710572313e-9,
         "finite_difference_step": 0.0001,
-        "finite_difference_value": -16415.6987091701,
-        "seeded_vs_finite_difference_abs_diff": 0.0005052315536886454,
+        "finite_difference_value": -16415.80798825089,
+        "seeded_vs_finite_difference_abs_diff": 0.0004294799146009609,
         "passed": true
       }
     }
@@ -117,7 +117,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 229.77841600000002,
+      "wall_time_ms_median": 240.383792,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -134,8 +134,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 1.1942446043165467,
         "error_test_failure_rate": 0.008633093525179856,
-        "construction_wall_time_ns": 1303458,
-        "mean_construction_wall_time_ns": 1303458.0
+        "construction_wall_time_ns": 1331417,
+        "mean_construction_wall_time_ns": 1331417.0
       }
     },
     {
@@ -145,7 +145,7 @@
       "method": "tsit45",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 447.765167,
+      "wall_time_ms_median": 471.72587500000003,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -162,8 +162,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.04,
-        "construction_wall_time_ns": 1059834,
-        "mean_construction_wall_time_ns": 1059834.0
+        "construction_wall_time_ns": 1076250,
+        "mean_construction_wall_time_ns": 1076250.0
       }
     },
     {
@@ -173,25 +173,25 @@
       "method": "esdirk34",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 3627.8608750000003,
+      "wall_time_ms_median": 3863.197625,
       "telemetry": {
         "order": "higher",
         "solves": 1,
         "segment_targets": 5,
-        "steps": 1766,
-        "error_test_failures": 9,
-        "newton_iterations": 13362,
+        "steps": 1753,
+        "error_test_failures": 7,
+        "newton_iterations": 13382,
         "newton_failures": 0,
-        "linear_solver_setups": 136,
+        "linear_solver_setups": 133,
         "linear_solver_setups_from_convergence_fail": 0,
-        "linear_solver_setups_from_error_test_fail": 9,
+        "linear_solver_setups_from_error_test_fail": 7,
         "mean_augmented_state_width": 330.0,
-        "mean_steps_per_solve": 1766.0,
+        "mean_steps_per_solve": 1753.0,
         "mean_targets_per_solve": 5.0,
-        "mean_newton_iterations_per_step": 7.527887323943662,
-        "error_test_failure_rate": 0.0050704225352112674,
-        "construction_wall_time_ns": 1195791,
-        "mean_construction_wall_time_ns": 1195791.0
+        "mean_newton_iterations_per_step": 7.603409090909091,
+        "error_test_failure_rate": 0.003977272727272727,
+        "construction_wall_time_ns": 1034750,
+        "mean_construction_wall_time_ns": 1034750.0
       }
     },
     {
@@ -201,7 +201,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 35955.326540999995,
+      "wall_time_ms_median": 39470.358,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -218,8 +218,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.010498687664041995,
-        "construction_wall_time_ns": 36211827584,
-        "mean_construction_wall_time_ns": 36211827584.0
+        "construction_wall_time_ns": 38002023500,
+        "mean_construction_wall_time_ns": 38002023500.0
       }
     },
     {
@@ -229,25 +229,25 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 200.152667,
+      "wall_time_ms_median": 229.763542,
       "telemetry": {
         "order": "higher",
         "solves": 1,
         "segment_targets": 5,
-        "steps": 653,
-        "error_test_failures": 2,
-        "newton_iterations": 743,
+        "steps": 646,
+        "error_test_failures": 4,
+        "newton_iterations": 751,
         "newton_failures": 0,
-        "linear_solver_setups": 29,
+        "linear_solver_setups": 33,
         "linear_solver_setups_from_convergence_fail": 0,
-        "linear_solver_setups_from_error_test_fail": 2,
+        "linear_solver_setups_from_error_test_fail": 4,
         "mean_augmented_state_width": 330.0,
-        "mean_steps_per_solve": 653.0,
+        "mean_steps_per_solve": 646.0,
         "mean_targets_per_solve": 5.0,
-        "mean_newton_iterations_per_step": 1.134351145038168,
-        "error_test_failure_rate": 0.0030534351145038168,
-        "construction_wall_time_ns": 1154334,
-        "mean_construction_wall_time_ns": 1154334.0
+        "mean_newton_iterations_per_step": 1.1553846153846155,
+        "error_test_failure_rate": 0.006153846153846154,
+        "construction_wall_time_ns": 1316541,
+        "mean_construction_wall_time_ns": 1316541.0
       }
     },
     {
@@ -257,7 +257,7 @@
       "method": "tsit45",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 382.58237499999996,
+      "wall_time_ms_median": 437.729875,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -274,8 +274,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.04132231404958678,
-        "construction_wall_time_ns": 974625,
-        "mean_construction_wall_time_ns": 974625.0
+        "construction_wall_time_ns": 1091917,
+        "mean_construction_wall_time_ns": 1091917.0
       }
     },
     {
@@ -285,14 +285,14 @@
       "method": "esdirk34",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 3262.137542,
+      "wall_time_ms_median": 3651.405958,
       "telemetry": {
         "order": "higher",
         "solves": 1,
         "segment_targets": 5,
         "steps": 1622,
         "error_test_failures": 1,
-        "newton_iterations": 12299,
+        "newton_iterations": 12294,
         "newton_failures": 0,
         "linear_solver_setups": 115,
         "linear_solver_setups_from_convergence_fail": 0,
@@ -300,10 +300,10 @@
         "mean_augmented_state_width": 330.0,
         "mean_steps_per_solve": 1622.0,
         "mean_targets_per_solve": 5.0,
-        "mean_newton_iterations_per_step": 7.577942082563155,
+        "mean_newton_iterations_per_step": 7.574861367837339,
         "error_test_failure_rate": 0.0006161429451632779,
-        "construction_wall_time_ns": 1213209,
-        "mean_construction_wall_time_ns": 1213209.0
+        "construction_wall_time_ns": 1343958,
+        "mean_construction_wall_time_ns": 1343958.0
       }
     },
     {
@@ -313,7 +313,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 35122.266042,
+      "wall_time_ms_median": 37832.071584,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -330,8 +330,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.010498687664041995,
-        "construction_wall_time_ns": 35130454750,
-        "mean_construction_wall_time_ns": 35130454750.0
+        "construction_wall_time_ns": 38805152000,
+        "mean_construction_wall_time_ns": 38805152000.0
       }
     },
     {
@@ -341,7 +341,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 222.960083,
+      "wall_time_ms_median": 236.99204200000003,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -358,8 +358,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 1.1939655172413792,
         "error_test_failure_rate": 0.008620689655172414,
-        "construction_wall_time_ns": 1357125,
-        "mean_construction_wall_time_ns": 1357125.0
+        "construction_wall_time_ns": 1271583,
+        "mean_construction_wall_time_ns": 1271583.0
       }
     },
     {
@@ -369,7 +369,7 @@
       "method": "tsit45",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 439.276792,
+      "wall_time_ms_median": 465.656334,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -386,8 +386,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.04332129963898917,
-        "construction_wall_time_ns": 1005458,
-        "mean_construction_wall_time_ns": 1005458.0
+        "construction_wall_time_ns": 1016750,
+        "mean_construction_wall_time_ns": 1016750.0
       }
     },
     {
@@ -397,7 +397,7 @@
       "method": "esdirk34",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 3606.7225,
+      "wall_time_ms_median": 3746.610292,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -414,8 +414,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 7.650172612197928,
         "error_test_failure_rate": 0.004602991944764097,
-        "construction_wall_time_ns": 1163166,
-        "mean_construction_wall_time_ns": 1163166.0
+        "construction_wall_time_ns": 1270958,
+        "mean_construction_wall_time_ns": 1270958.0
       }
     },
     {
@@ -425,7 +425,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 35733.584959,
+      "wall_time_ms_median": 38122.678291,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -442,8 +442,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.010498687664041995,
-        "construction_wall_time_ns": 36661738083,
-        "mean_construction_wall_time_ns": 36661738083.0
+        "construction_wall_time_ns": 37070584791,
+        "mean_construction_wall_time_ns": 37070584791.0
       }
     },
     {
@@ -453,7 +453,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 204.038959,
+      "wall_time_ms_median": 217.64049999999997,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -470,8 +470,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 1.137878787878788,
         "error_test_failure_rate": 0.0030303030303030303,
-        "construction_wall_time_ns": 1243583,
-        "mean_construction_wall_time_ns": 1243583.0
+        "construction_wall_time_ns": 1201708,
+        "mean_construction_wall_time_ns": 1201708.0
       }
     },
     {
@@ -481,7 +481,7 @@
       "method": "tsit45",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 391.476834,
+      "wall_time_ms_median": 412.54075,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -498,8 +498,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.0411522633744856,
-        "construction_wall_time_ns": 1033042,
-        "mean_construction_wall_time_ns": 1033042.0
+        "construction_wall_time_ns": 1022250,
+        "mean_construction_wall_time_ns": 1022250.0
       }
     },
     {
@@ -509,7 +509,7 @@
       "method": "esdirk34",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 3279.189042,
+      "wall_time_ms_median": 3515.3542079999997,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -526,8 +526,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 8.181270903010033,
         "error_test_failure_rate": 0.0033444816053511705,
-        "construction_wall_time_ns": 1196625,
-        "mean_construction_wall_time_ns": 1196625.0
+        "construction_wall_time_ns": 1228667,
+        "mean_construction_wall_time_ns": 1228667.0
       }
     },
     {
@@ -537,7 +537,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 35583.678458,
+      "wall_time_ms_median": 37559.50575,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -554,8 +554,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.010498687664041995,
-        "construction_wall_time_ns": 35591743292,
-        "mean_construction_wall_time_ns": 35591743292.0
+        "construction_wall_time_ns": 37493618709,
+        "mean_construction_wall_time_ns": 37493618709.0
       }
     },
     {
@@ -565,25 +565,25 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 37.135,
+      "wall_time_ms_median": 41.321458,
       "telemetry": {
         "order": "higher",
         "solves": 1,
         "segment_targets": 12,
-        "steps": 1379,
-        "error_test_failures": 35,
-        "newton_iterations": 1654,
+        "steps": 1506,
+        "error_test_failures": 27,
+        "newton_iterations": 1720,
         "newton_failures": 0,
-        "linear_solver_setups": 83,
+        "linear_solver_setups": 70,
         "linear_solver_setups_from_convergence_fail": 0,
-        "linear_solver_setups_from_error_test_fail": 35,
+        "linear_solver_setups_from_error_test_fail": 27,
         "mean_augmented_state_width": 35.0,
-        "mean_steps_per_solve": 1379.0,
+        "mean_steps_per_solve": 1506.0,
         "mean_targets_per_solve": 12.0,
-        "mean_newton_iterations_per_step": 1.1697312588401698,
-        "error_test_failure_rate": 0.024752475247524754,
-        "construction_wall_time_ns": 145375,
-        "mean_construction_wall_time_ns": 145375.0
+        "mean_newton_iterations_per_step": 1.121983039791259,
+        "error_test_failure_rate": 0.01761252446183953,
+        "construction_wall_time_ns": 113750,
+        "mean_construction_wall_time_ns": 113750.0
       }
     },
     {
@@ -603,25 +603,25 @@
       "method": "esdirk34",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 409.287833,
+      "wall_time_ms_median": 462.330417,
       "telemetry": {
         "order": "higher",
         "solves": 1,
         "segment_targets": 12,
-        "steps": 2784,
-        "error_test_failures": 41,
-        "newton_iterations": 18400,
+        "steps": 2942,
+        "error_test_failures": 33,
+        "newton_iterations": 19268,
         "newton_failures": 0,
-        "linear_solver_setups": 246,
+        "linear_solver_setups": 245,
         "linear_solver_setups_from_convergence_fail": 0,
-        "linear_solver_setups_from_error_test_fail": 41,
+        "linear_solver_setups_from_error_test_fail": 33,
         "mean_augmented_state_width": 35.0,
-        "mean_steps_per_solve": 2784.0,
+        "mean_steps_per_solve": 2942.0,
         "mean_targets_per_solve": 12.0,
-        "mean_newton_iterations_per_step": 6.513274336283186,
-        "error_test_failure_rate": 0.014513274336283187,
-        "construction_wall_time_ns": 102042,
-        "mean_construction_wall_time_ns": 102042.0
+        "mean_newton_iterations_per_step": 6.476638655462185,
+        "error_test_failure_rate": 0.011092436974789916,
+        "construction_wall_time_ns": 100750,
+        "mean_construction_wall_time_ns": 100750.0
       }
     },
     {
@@ -631,7 +631,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 373.27691699999997,
+      "wall_time_ms_median": 403.841875,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -648,8 +648,8 @@
         "mean_targets_per_solve": 12.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.015584415584415584,
-        "construction_wall_time_ns": 369463875,
-        "mean_construction_wall_time_ns": 369463875.0
+        "construction_wall_time_ns": 400107167,
+        "mean_construction_wall_time_ns": 400107167.0
       }
     },
     {
@@ -659,25 +659,25 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 36.501958,
+      "wall_time_ms_median": 39.18375,
       "telemetry": {
         "order": "higher",
         "solves": 1,
         "segment_targets": 12,
-        "steps": 1367,
-        "error_test_failures": 31,
-        "newton_iterations": 1613,
+        "steps": 1345,
+        "error_test_failures": 26,
+        "newton_iterations": 1587,
         "newton_failures": 0,
-        "linear_solver_setups": 76,
+        "linear_solver_setups": 68,
         "linear_solver_setups_from_convergence_fail": 0,
-        "linear_solver_setups_from_error_test_fail": 31,
+        "linear_solver_setups_from_error_test_fail": 26,
         "mean_augmented_state_width": 35.0,
-        "mean_steps_per_solve": 1367.0,
+        "mean_steps_per_solve": 1345.0,
         "mean_targets_per_solve": 12.0,
-        "mean_newton_iterations_per_step": 1.15379113018598,
-        "error_test_failure_rate": 0.022174535050071532,
-        "construction_wall_time_ns": 113375,
-        "mean_construction_wall_time_ns": 113375.0
+        "mean_newton_iterations_per_step": 1.1575492341356675,
+        "error_test_failure_rate": 0.018964259664478483,
+        "construction_wall_time_ns": 109500,
+        "mean_construction_wall_time_ns": 109500.0
       }
     },
     {
@@ -697,25 +697,25 @@
       "method": "esdirk34",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 381.3755,
+      "wall_time_ms_median": 415.929875,
       "telemetry": {
         "order": "higher",
         "solves": 1,
         "segment_targets": 12,
-        "steps": 2581,
+        "steps": 2577,
         "error_test_failures": 32,
-        "newton_iterations": 17157,
+        "newton_iterations": 17195,
         "newton_failures": 0,
         "linear_solver_setups": 219,
         "linear_solver_setups_from_convergence_fail": 0,
         "linear_solver_setups_from_error_test_fail": 32,
         "mean_augmented_state_width": 35.0,
-        "mean_steps_per_solve": 2581.0,
+        "mean_steps_per_solve": 2577.0,
         "mean_targets_per_solve": 12.0,
-        "mean_newton_iterations_per_step": 6.56601607347876,
-        "error_test_failure_rate": 0.012246460007654038,
-        "construction_wall_time_ns": 94083,
-        "mean_construction_wall_time_ns": 94083.0
+        "mean_newton_iterations_per_step": 6.5906477577615945,
+        "error_test_failure_rate": 0.012265235722499043,
+        "construction_wall_time_ns": 104833,
+        "mean_construction_wall_time_ns": 104833.0
       }
     },
     {
@@ -725,7 +725,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 369.281416,
+      "wall_time_ms_median": 395.90608399999996,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -742,8 +742,8 @@
         "mean_targets_per_solve": 12.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.015584415584415584,
-        "construction_wall_time_ns": 371572667,
-        "mean_construction_wall_time_ns": 371572667.0
+        "construction_wall_time_ns": 398235166,
+        "mean_construction_wall_time_ns": 398235166.0
       }
     }
   ],
@@ -751,7 +751,7 @@
     {
       "fixture": "mm_stiff",
       "point": "truth",
-      "error": "numerical failure: subject s1 failed during LaplaceLogDeterminant: numerical failure: matrix is not numerically positive definite (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)"
+      "error": "correctness check failed for fixture mm_stiff point truth: seeded=-3.390135632151346e4 post_hoc=-3.3901356686576546e4 rel_diff=1.0768391536712023e-8 fd=-3.390136795004764e4 abs_diff_vs_fd=1.162853417918086e-2 passed=false — refusing to report benchmark numbers built on an unvalidated seeding mechanism"
     }
   ]
 }

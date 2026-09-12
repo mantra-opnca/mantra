@@ -280,8 +280,10 @@ is correct across the broader model space `mantra-fit` supports.
 2. A memory-footprint axis (peak RSS, matching `optimizer_scaling_benchmark.rs`'s
    `memory-benchmark` feature, deliberately not built in round 1) — fourth-order tensor avoidance
    should show up there even where wall time doesn't move much (tier 4).
-3. Whether any win compounds at `GenericOde`/`mm_stiff` fixture scale once #149 (the non-PD
-   conditional-mode Hessian blocking that fixture's Laplace-objective truth point) is fixed.
+3. Whether any win compounds at `GenericOde`/`mm_stiff` fixture scale — #150 (`DampedNewton`'s
+   non-convergence on this stiff surface, the actual defect blocking that fixture's
+   Laplace-objective truth point; #149 asked whether the conditional-mode Hessian was genuinely
+   non-PD there and found no) is now fixed, so this is unblocked but not yet run.
 4. Whether `fit_natural_gradient`'s Omega/residual curvature could be made backend-aware (e.g. an
    expected-information alternative to the observed diagonal it uses today) so it, too, benefits
    from `ImplicitAdjoint` — a genuine follow-up capability, not scoped into round 1.
@@ -412,9 +414,11 @@ absolute wall-time difference at `D <= 11`) is also smallest in absolute terms.
 convention, carried forward here rather than filed as new issues since they are this issue's own
 next steps, not independent problems):**
 
-1. Whether any win compounds at `GenericOde`/`mm_stiff` fixture scale once #149 (the non-PD
-   conditional-mode Hessian blocking that fixture's Laplace-objective truth point) is fixed —
-   unresolved by rounds 1-2, which stayed on closed-form analytical/mammillary fixtures throughout.
+1. Whether any win compounds at `GenericOde`/`mm_stiff` fixture scale — #150 (`DampedNewton`'s
+   non-convergence on this stiff surface; #149 asked the separate, now-resolved question of
+   whether the conditional-mode Hessian was genuinely non-PD there) is now fixed, unblocking that
+   fixture's Laplace-objective truth point, but unresolved by rounds 1-2, which stayed on
+   closed-form analytical/mammillary fixtures throughout.
 2. Whether `fit_natural_gradient`'s Omega/residual curvature could be made backend-aware — round 2
    makes this look like a smaller payoff than round 1 suggested, since the underlying win it would
    unlock shrinks with dimension anyway, but the mechanism (a redundant full-closure call) is

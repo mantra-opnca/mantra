@@ -4618,6 +4618,239 @@ mod tests {
         assert!((newton_fit.laplace_nll - scoring_fit.laplace_nll).abs() < 1e-5);
     }
 
+    /// Issue #149's `mm_stiff` fixture (`VMAX=50`, `KM=0.5`, single random effect `ETA_VMAX`,
+    /// `Omega=[[0.04]]`, Michaelis-Menten elimination `dCentral/dt = -VMAX_i*Central/(KM_i+Central)`),
+    /// duplicated from `crates/mantra-fit/examples/conditional_mode_hessian_spike.rs`'s
+    /// `mm_stiff_model()` (this repo's convention: Cargo examples/tests can't share symbols, so
+    /// fixtures are duplicated rather than factored out). Its truth-point conditional-NLL surface
+    /// was independently confirmed (exhaustive scalar sweep + finite-difference cross-check,
+    /// `validation/conditional_mode_hessian/README.md`) to have exactly one well-behaved,
+    /// PD-Hessian global minimum at `eta ~= 3.007425` — +15 prior SDs from zero.
+    fn mm_stiff_model() -> ExecutableModelPlan {
+        let model = ScientificModel {
+            id: SemanticId("mm_stiff".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("VMAX".into()),
+                    value: 50.0,
+                    unit: Unit::new("ng/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("KM".into()),
+                    value: 0.5,
+                    unit: Unit::new("ng/mL").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: 1.0,
+                    unit: Unit::new("ng/mL").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_VMAX".into())],
+                covariance: vec![vec![0.04]],
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("VMAX_i".into()),
+                    unit: Unit::new("ng/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("VMAX".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_VMAX".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("KM_i".into()),
+                    unit: Unit::new("ng/mL").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("KM".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::GenericOde {
+                id: SemanticId("PK".into()),
+                compartments: vec![SemanticId("Central".into())],
+                derivatives: vec![Expression::Negate {
+                    arg: Box::new(Expression::Divide {
+                        numerator: Box::new(Expression::Multiply {
+                            args: vec![
+                                Expression::Individual {
+                                    id: SemanticId("VMAX_i".into()),
+                                },
+                                Expression::State {
+                                    id: SemanticId("Central".into()),
+                                },
+                            ],
+                        }),
+                        denominator: Box::new(Expression::Add {
+                            args: vec![
+                                Expression::Individual {
+                                    id: SemanticId("KM_i".into()),
+                                },
+                                Expression::State {
+                                    id: SemanticId("Central".into()),
+                                },
+                            ],
+                        }),
+                    }),
+                }],
+                dose_compartment: SemanticId("Central".into()),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::Compartment {
+                    id: SemanticId("Central".into()),
+                },
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        model.compile().unwrap()
+    }
+
+    /// `mm_stiff` subject for a given dose/observation schedule (placeholder `value: 0.0`
+    /// observations, matching `conditional_mode_hessian_spike.rs`'s schedule variants exactly —
+    /// each variant's independently-confirmed stationary point, per #149's exhaustive sweep +
+    /// finite-difference cross-check, is specific to its own schedule).
+    fn mm_stiff_subject(dose: f64, times: &[f64]) -> mantra_data::SubjectEvents {
+        let mut records = vec![EventRecord {
+            subject: SubjectId("s1".into()),
+            time: 0.0,
+            order: Some(0),
+            source_row: 0,
+            event: EventKind::BolusDose { amount: dose },
+        }];
+        for (index, &t) in times.iter().enumerate() {
+            records.push(EventRecord {
+                subject: SubjectId("s1".into()),
+                time: t,
+                order: None,
+                source_row: index + 1,
+                event: EventKind::Observation { value: 0.0 },
+            });
+        }
+        compile_events(&records).unwrap().subjects.remove(0)
+    }
+
+    /// `mm_stiff`'s truth-point schedule from #149/#150's diagnostic: single bolus dose `100` at
+    /// `t=0`, observations at `[0.1, 0.25, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 6.0, 8.0, 12.0]`.
+    fn mm_stiff_truth_subject() -> mantra_data::SubjectEvents {
+        mm_stiff_subject(
+            100.0,
+            &[0.1, 0.25, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 6.0, 8.0, 12.0],
+        )
+    }
+
+    #[test]
+    fn damped_newton_converges_on_genuinely_stiff_conditional_mode() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        // Issue #150: `DampedNewton` used to stall (3/5 seeds) or diverge (1/5 seeds) on this
+        // fixture, exhausting `eta_max_iterations` far from the true, independently-confirmed
+        // conditional mode `eta~=3.007425` (only seed `0.5` converged before the fix, per
+        // `validation/conditional_mode_hessian/reports/conditional_mode_hessian_spike.json`) —
+        // this must fail under that plausible-wrong (pre-fix) implementation, not just avoid a
+        // panic, matching `validation/README.md`'s testing bar.
+        let plan = mm_stiff_model();
+        let subject = mm_stiff_truth_subject();
+        let policy = RuntimePolicy {
+            eta_optimizer: EtaOptimizerMode::DampedNewton,
+            ..RuntimePolicy::default()
+        };
+        let true_minimum = 3.007425;
+
+        for &seed in &[-1.0, -0.5, 0.0, 0.5, 1.0] {
+            let evaluation =
+                crate::evaluate_subject_detailed_seeded(&plan, &subject, &policy, Some(&[seed]))
+                    .unwrap_or_else(|failure| {
+                        panic!("seed {seed} failed to evaluate: {failure:?}")
+                    });
+            assert!(
+                evaluation.converged,
+                "seed {seed} did not converge: eta={:?} gradient_norm={}",
+                evaluation.eta, evaluation.gradient_norm
+            );
+            assert!(
+                (evaluation.eta[0] - true_minimum).abs() < 1e-3,
+                "seed {seed} landed at eta={:?}, expected ~{true_minimum}",
+                evaluation.eta
+            );
+        }
+    }
+
+    #[test]
+    fn damped_newton_converges_across_stiff_schedule_variants() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        // Folds in #149's deferred "question 3" (does DampedNewton's stall generalize beyond the
+        // exact `mm_stiff` truth schedule?) at effectively zero extra investigation cost: these
+        // three variants and their stationary points were already independently confirmed PD by
+        // #149's own sweep + finite-difference cross-check (Step E,
+        // `validation/conditional_mode_hessian/README.md`) — this just sweeps the same 5 seeds
+        // against each.
+        let policy = RuntimePolicy {
+            eta_optimizer: EtaOptimizerMode::DampedNewton,
+            ..RuntimePolicy::default()
+        };
+        let truth_times = [0.1, 0.25, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 6.0, 8.0, 12.0];
+        let variants: [(&str, f64, &[f64], f64); 3] = [
+            ("light_dose", 20.0, &truth_times, 1.332258),
+            (
+                "early_observations_only",
+                100.0,
+                &[0.1, 0.25, 0.5, 1.0, 1.5, 2.0],
+                3.007425,
+            ),
+            (
+                "late_observations_only",
+                100.0,
+                &[2.0, 2.5, 3.0, 4.0, 6.0, 8.0, 12.0],
+                0.035049,
+            ),
+        ];
+
+        for (label, dose, times, true_minimum) in variants {
+            let plan = mm_stiff_model();
+            let subject = mm_stiff_subject(dose, times);
+            for &seed in &[-1.0, -0.5, 0.0, 0.5, 1.0] {
+                let evaluation = crate::evaluate_subject_detailed_seeded(
+                    &plan,
+                    &subject,
+                    &policy,
+                    Some(&[seed]),
+                )
+                .unwrap_or_else(|failure| {
+                    panic!("variant {label} seed {seed} failed to evaluate: {failure:?}")
+                });
+                assert!(
+                    evaluation.converged,
+                    "variant {label} seed {seed} did not converge: eta={:?} gradient_norm={}",
+                    evaluation.eta, evaluation.gradient_norm
+                );
+                assert!(
+                    (evaluation.eta[0] - true_minimum).abs() < 1e-3,
+                    "variant {label} seed {seed} landed at eta={:?}, expected ~{true_minimum}",
+                    evaluation.eta
+                );
+            }
+        }
+    }
+
     #[test]
     fn generic_ode_eta_hessian_matches_analytical_kernel_at_fixed_eta() {
         let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
