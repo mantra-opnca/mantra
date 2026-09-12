@@ -302,8 +302,81 @@ Still **positive**, with the previously-open decision-gate items now measured:
 
 - *Approximately direction-count rather than parameter-count scaling*: **confirmed**, not just
   suggested — the dimension-axis sweep is the direct measurement round 1 lacked.
-- *Composes cleanly with #129*: still not assessed (#129 has no concrete API as of 2026-09-12) —
-  deferred to a future round.
+- *Composes cleanly with #129*: **resolved** in a later comment on this issue — #129 round 1's
+  checkpointed discrete adjoint (`conditional_nll_adjoint_gradient`) agrees with this issue's
+  `conditional_nll_directional_derivative` to 8.1e-5/9.4e-7 rel. across a battery of directions,
+  the same directional derivative from opposite AD sweeps. See `validation/checkpointed_adjoint_spike/`
+  for detail.
 
-Round 3 (if pursued) should revisit the batched-directional-vs-dense secondary finding above, and
-the #129 composability check once that issue has a concrete design.
+## Round 3: decomposing the batched-k=dimension speedup
+
+Round 2 flagged, but did not measure, why batched directional at `k=dimension` beats the existing
+dense path by ~15x even at matched augmented width. This round decomposes that gap.
+
+### Method
+
+`telemetry::OrderTelemetry` already carried `mean_newton_iterations_per_step`/
+`mean_steps_per_solve` split by `SolveOrder::First` vs `SolveOrder::Directional` (from issues
+#112/#116) — the batched-k benchmark just wasn't reading them at every `k`. The one genuinely
+missing measurement was a per-direction closure-call count: diffsol's own `OdeSolverStatistics` has
+no RHS/Jacobian/sens call-count field, so two narrow counters
+(`telemetry::record_native_sens_closure_call`/`record_directional_jac_closure_call`) were added,
+called from exactly the two closures the round-2 hypothesis named — diffsol's native per-direction
+`sens` closure inside `solve_ode_segment`/`solve_ode_run`, and the block-diagonal Newton
+preconditioner's `jac` closure inside `solve_ode_segment_directional`/`solve_ode_run_directional`.
+Diagnostic-only, off by default, no production-path behavior change.
+
+`directional_sensitivity_batched_k_benchmark` widened its sweep from round 2's 6-point
+`{1,2,3,5,8,13}` set to every `k` in `1..=13`, reporting the new telemetry fields at each point:
+
+```sh
+cargo run --release -p mantra-fit --example directional_sensitivity_batched_k_benchmark
+python3 validation/scripts/verify_directional_sensitivity_batched_k_scaling.py
+```
+
+### Results
+
+| k | directional Newton iter/step | directional steps/solve | directional jac closure calls/solve |
+|---:|---:|---:|---:|
+| 1 | 1.126 | 299 | 24 |
+| 5 | 1.112 | 304 | 72 |
+| 8 | 1.111 | 306 | 108 |
+| 13 (= dimension) | 1.126 | 307 | 168 |
+| dense anchor | 14.573 | 331 | 4394 (native `sens` calls) |
+
+The directional path's Newton iteration count is flat across every swept `k` (1.11-1.14 iter/step),
+consistent with round 2's own `k=1` stiffness/dosing measurement (≈1.0-1.4) and with issues
+#112/#116's original finding for the hand-rolled augmented solves generally. The dense path's
+native `bdf_sens` corrector needs ~14.6 iter/step at this same dimension — an
+**iteration_ratio of 12.94x**.
+
+Decomposing the k=dimension batched-vs-dense wall-time speedup (14.5-14.8x across repeated runs):
+
+```
+batched_vs_dense_speedup ≈ 14.7x = iteration_ratio (12.94x) x overhead_ratio (~1.1-1.15x)
+```
+
+**The gap is almost entirely explained by Newton iteration count**, not by a separate per-call
+closure-rebuild overhead: the closure_call_ratio (dense's native `sens` closure called ~26x more
+often per solve than directional's `jac` closure) does not translate into an independent
+multiplicative surcharge once the iteration-count factor is removed — the residual overhead_ratio
+is small (~1.1-1.15x), and mostly attributable to more Newton iterations naturally invoking each
+closure more often, not to the closures individually being more expensive per call. Full report:
+`validation/directional_sensitivity_spike/reports/directional_sensitivity_batched_k_benchmark.json`.
+
+Widening the sweep also surfaced a small, reproducible (stable across a 6x `REPEATS` increase, and
+tied to a genuine step-count change in the same report) local dip in speedup at a couple of
+adjacent `k` values — not evidence of a bug (it doesn't resemble the "batching secretly re-solves
+`k` times" failure mode the verification script targets), just a minor real solver-adaptivity
+effect invisible at round 2's coarser 6-point sampling.
+`verify_directional_sensitivity_batched_k_scaling.py`'s non-decreasing-speedup check was widened
+with a small tolerance to accommodate it, documented in the script itself.
+
+### Decision
+
+This round is a measurement/decomposition report, not a new correctness gate — it does not change
+`solve_ode_segment`/`solve_ode_segment_directional`'s production logic. Whether the plain-`bdf` +
+block-diagonal-preconditioner construction the directional path uses is worth porting back into the
+dense sensitivity path (since the ~13x of the ~15x gap is Newton-iteration-count, a property of
+*how* the corrector is preconditioned, not of the directional primitive's own math) is future,
+out-of-scope-here production-hardening work, not part of this research spike.

@@ -1,56 +1,154 @@
 {
+  "decomposition": {
+    "batched_vs_dense_speedup": 14.84053390702066,
+    "closure_call_ratio": 26.154761904761905,
+    "description": "at k=dimension: batched_vs_dense_speedup (batched directional wall time vs. the dense sensitivity path, round 2's original ~15x finding) = iteration_ratio (Newton iterations/step, dense/directional) x overhead_ratio (whatever the iteration count doesn't explain); closure_call_ratio is the analogous ratio for per-direction closure calls per solve (dense's native `sens` closure vs. directional's block-diagonal `jac` closure). Not to be confused with each KPoint's own `speedup` field, which compares batched-at-k vs. k separate k=1 solves (round 2's original question).",
+    "iteration_ratio": 12.94423235526685,
+    "overhead_ratio": 1.146497799151622
+  },
   "dense_anchor": {
     "mean_augmented_state_width": 42.0,
-    "wall_time_us": 32055.86166
+    "mean_native_sens_closure_calls_per_solve": 4394.0,
+    "mean_newton_iterations_per_step": 14.572700296735905,
+    "mean_steps_per_solve": 331.0,
+    "wall_time_us": 32197.47
   },
-  "description": "issue #128 round 2: batched k-direction directional solves vs. k separate k=1 solves, at one fixed (n_states=3, n_fixed=12, n_eta=1) dimension=13 point, with the existing dense path as the k=dimension anchor.",
+  "description": "issue #128 round 2/3: batched k-direction directional solves vs. k separate k=1 solves, at one fixed (n_states=3, n_fixed=12, n_eta=1) dimension=13 point, with the existing dense path as the k=dimension anchor. Round 3 adds Newton-iteration and closure-call telemetry at every k to decompose the k=dimension speedup.",
   "dimension": 13,
   "n_eta": 1,
   "n_fixed": 12,
   "n_states": 3,
   "points": [
     {
-      "batched_wall_time_us": 1348.31582,
+      "batched_wall_time_us": 1183.6556933333334,
       "k": 1,
-      "k_separate_solves_wall_time_us": 1106.78834,
+      "k_separate_solves_wall_time_us": 1126.79639,
       "mean_augmented_state_width": 6.0,
-      "speedup": 0.8208672801895924
+      "mean_directional_jac_closure_calls_per_solve": 24.0,
+      "mean_newton_iterations_per_step": 1.1258278145695364,
+      "mean_steps_per_solve": 299.0,
+      "speedup": 0.9519629706057426
     },
     {
-      "batched_wall_time_us": 1191.31584,
+      "batched_wall_time_us": 1175.3034733333334,
       "k": 2,
-      "k_separate_solves_wall_time_us": 2117.92416,
+      "k_separate_solves_wall_time_us": 2169.2066633333334,
       "mean_augmented_state_width": 9.0,
-      "speedup": 1.7778024004112964
+      "mean_directional_jac_closure_calls_per_solve": 36.0,
+      "mean_newton_iterations_per_step": 1.1245791245791246,
+      "mean_steps_per_solve": 296.0,
+      "speedup": 1.8456566431996875
     },
     {
-      "batched_wall_time_us": 1373.92834,
+      "batched_wall_time_us": 1369.5845833333333,
       "k": 3,
-      "k_separate_solves_wall_time_us": 3255.1491800000003,
+      "k_separate_solves_wall_time_us": 3287.331253333333,
       "mean_augmented_state_width": 12.0,
-      "speedup": 2.369227772097634
+      "mean_directional_jac_closure_calls_per_solve": 48.0,
+      "mean_newton_iterations_per_step": 1.1067961165048543,
+      "mean_steps_per_solve": 309.0,
+      "speedup": 2.4002396736480005
     },
     {
-      "batched_wall_time_us": 1559.1525,
+      "batched_wall_time_us": 1453.0934733333333,
+      "k": 4,
+      "k_separate_solves_wall_time_us": 4431.65847,
+      "mean_augmented_state_width": 15.0,
+      "mean_directional_jac_closure_calls_per_solve": 60.0,
+      "mean_newton_iterations_per_step": 1.1155115511551155,
+      "mean_steps_per_solve": 303.0,
+      "speedup": 3.0498096311959673
+    },
+    {
+      "batched_wall_time_us": 1561.96028,
       "k": 5,
-      "k_separate_solves_wall_time_us": 5492.65582,
+      "k_separate_solves_wall_time_us": 5540.944716666667,
       "mean_augmented_state_width": 18.0,
-      "speedup": 3.522847072367841
+      "mean_directional_jac_closure_calls_per_solve": 72.0,
+      "mean_newton_iterations_per_step": 1.111842105263158,
+      "mean_steps_per_solve": 304.0,
+      "speedup": 3.547429974766495
     },
     {
-      "batched_wall_time_us": 1739.6525,
+      "batched_wall_time_us": 1664.7345833333334,
+      "k": 6,
+      "k_separate_solves_wall_time_us": 6682.0582,
+      "mean_augmented_state_width": 21.0,
+      "mean_directional_jac_closure_calls_per_solve": 84.0,
+      "mean_newton_iterations_per_step": 1.1151315789473684,
+      "mean_steps_per_solve": 304.0,
+      "speedup": 4.0138880196868225
+    },
+    {
+      "batched_wall_time_us": 1638.24361,
+      "k": 7,
+      "k_separate_solves_wall_time_us": 7812.792776666667,
+      "mean_augmented_state_width": 24.0,
+      "mean_directional_jac_closure_calls_per_solve": 96.0,
+      "mean_newton_iterations_per_step": 1.1143790849673203,
+      "mean_steps_per_solve": 305.0,
+      "speedup": 4.769005494040454
+    },
+    {
+      "batched_wall_time_us": 1651.8838866666667,
       "k": 8,
-      "k_separate_solves_wall_time_us": 8834.086659999999,
+      "k_separate_solves_wall_time_us": 8955.310973333333,
       "mean_augmented_state_width": 27.0,
-      "speedup": 5.078075454724434
+      "mean_directional_jac_closure_calls_per_solve": 108.0,
+      "mean_newton_iterations_per_step": 1.1111111111111112,
+      "mean_steps_per_solve": 306.0,
+      "speedup": 5.421271462005866
     },
     {
-      "batched_wall_time_us": 2164.56582,
+      "batched_wall_time_us": 1995.2736100000004,
+      "k": 9,
+      "k_separate_solves_wall_time_us": 10099.84986,
+      "mean_augmented_state_width": 30.0,
+      "mean_directional_jac_closure_calls_per_solve": 180.0,
+      "mean_newton_iterations_per_step": 1.1305732484076434,
+      "mean_steps_per_solve": 313.0,
+      "speedup": 5.061887156418612
+    },
+    {
+      "batched_wall_time_us": 1818.7047233333333,
+      "k": 10,
+      "k_separate_solves_wall_time_us": 11272.38,
+      "mean_augmented_state_width": 33.0,
+      "mean_directional_jac_closure_calls_per_solve": 132.0,
+      "mean_newton_iterations_per_step": 1.141914191419142,
+      "mean_steps_per_solve": 300.0,
+      "speedup": 6.198026461018868
+    },
+    {
+      "batched_wall_time_us": 2050.6790266666667,
+      "k": 11,
+      "k_separate_solves_wall_time_us": 12329.132496666667,
+      "mean_augmented_state_width": 36.0,
+      "mean_directional_jac_closure_calls_per_solve": 180.0,
+      "mean_newton_iterations_per_step": 1.125,
+      "mean_steps_per_solve": 309.0,
+      "speedup": 6.012219531355621
+    },
+    {
+      "batched_wall_time_us": 2003.9930566666667,
+      "k": 12,
+      "k_separate_solves_wall_time_us": 13486.054856666666,
+      "mean_augmented_state_width": 39.0,
+      "mean_directional_jac_closure_calls_per_solve": 156.0,
+      "mean_newton_iterations_per_step": 1.1153846153846154,
+      "mean_steps_per_solve": 310.0,
+      "speedup": 6.729591608016166
+    },
+    {
+      "batched_wall_time_us": 2169.5627799999997,
       "k": 13,
-      "k_separate_solves_wall_time_us": 14255.484980000001,
+      "k_separate_solves_wall_time_us": 14590.134580000002,
       "mean_augmented_state_width": 42.0,
-      "speedup": 6.5858403788340345
+      "mean_directional_jac_closure_calls_per_solve": 168.0,
+      "mean_newton_iterations_per_step": 1.1258064516129032,
+      "mean_steps_per_solve": 307.0,
+      "speedup": 6.724919285350205
     }
   ],
-  "repeats_per_measurement": 50
+  "repeats_per_measurement": 300
 }

@@ -222,6 +222,7 @@ not yet fully competitive with issue #128's primitive in absolute terms (see Ben
 - **Close the remaining 4-10x gap against the batched forward JVP**, if further investigation shows
   it is implementation overhead rather than an intrinsic cost of a full backward diffsol solve.
 - **Conditional-mode directional differentiation** (`Hηη·Dη̂[v] = -Qηθ·v`) — research question 2.
+  **Done** — see `validation/conditional_mode_directional_spike/`.
 - **Population-objective Hessian-vector products**, wired into `mantra-fit`'s RTR Steihaug-Toint
   dense matvec (`crates/mantra-fit/src/rtr.rs`'s `steihaug_toint_tcg`) — research question 3.
 - **Log-determinant directional trace** — research question 4.

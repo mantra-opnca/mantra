@@ -832,6 +832,174 @@ pub fn conditional_nll_adjoint_gradient(
     Ok(gradient)
 }
 
+/// A prediction plus the exact eta-gradient and the mixed second-order cross term against one
+/// caller-chosen fixed-effect directional tangent (issue #129 research question 2).
+/// `eta_theta_directional_cross[k] = d^2(pred)/d(eta_k)/d(theta_fixed direction v)`;
+/// `theta_directional_derivative = d(pred)/d(theta_fixed direction v)` (the same first-order
+/// quantity `conditional_nll_directional_derivative` computes, exposed here because the single
+/// augmented `(q+1)`-width solve produces both at no extra cost).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PredictionConditionalModeDirectionalSensitivity {
+    pub prediction: Prediction,
+    pub eta_gradient: Vec<f64>,
+    pub eta_theta_directional_cross: Vec<f64>,
+    pub theta_directional_derivative: f64,
+}
+
+/// The `(q+1)`-wide forward-over-forward solve underlying `conditional_nll_eta_theta_fixed_cross_directional`
+/// (issue #129 research question 2): `q` dense eta-basis columns (as `simulate_subject_with_second_order_sensitivities`
+/// already seeds) plus exactly one extra column carrying a caller-chosen fixed-effect directional
+/// tangent `theta_fixed_direction` (length `p`, in the fixed-effect optimization coordinate) — see
+/// `ode::seed_eta_second_order_theta_directional`'s doc comment for the seeding and why it needs no
+/// new ODE-solving code beyond the existing `simulate_subject_ode_forward_second_order` machinery.
+/// `GenericOde`-only, mirroring `conditional_nll_adjoint_gradient`'s dispatch and rejection — this
+/// is a research primitive, not a general one.
+pub fn simulate_subject_with_conditional_mode_directional_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    theta_fixed_direction: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<PredictionConditionalModeDirectionalSensitivity>> {
+    match &model.kernel {
+        CompiledComponent::GenericOde(_) => {}
+        CompiledComponent::OneCompartmentLinear(_)
+        | CompiledComponent::MammillaryLinear(_)
+        | CompiledComponent::OneCompartmentMichaelisMenten(_)
+        | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+        | CompiledComponent::TransitAbsorptionLinear(_)
+        | CompiledComponent::MatrixExponential(_) => {
+            return Err(MantraError::Unsupported(
+                "the conditional-mode directional cross term is a generic_ode-only research \
+primitive (issue #129)"
+                    .into(),
+            ))
+        }
+    }
+    let q = model.eta_ids.len();
+    let (fixed, random) =
+        ode::seed_eta_second_order_theta_directional(model, eta, theta_fixed_direction);
+    Ok(ode::simulate_subject_ode_forward_second_order(
+        model,
+        subject,
+        &fixed,
+        &random,
+        generic_ode_solver,
+        telemetry::SolveOrder::ConditionalModeDirectional,
+    )?
+    .into_iter()
+    .map(
+        |(prediction, value)| PredictionConditionalModeDirectionalSensitivity {
+            prediction,
+            eta_gradient: value.gradient[..q].to_vec(),
+            eta_theta_directional_cross: (0..q).map(|k| value.hessian[k][q]).collect(),
+            theta_directional_derivative: value.gradient[q],
+        },
+    )
+    .collect())
+}
+
+/// Issue #129 research question 2: `Qηθ_fixed . v` for a caller-chosen fixed-effect
+/// optimization-coordinate direction `v` (length `p`) — i.e.
+/// `d/d(theta direction v)[grad_eta conditional_nll(theta, eta)]`, held at fixed `eta`, without
+/// ever forming the `p x q` (or full joint) Hessian block. One augmented `(q+1)`-wide solve,
+/// independent of `p`'s magnitude — the second-order generalization of issue #128's "seed k
+/// directions instead of the full parameter basis" trick (`k = q + 1` here, not tied to `p`).
+///
+/// **Scope: only the fixed-effect sub-block of theta.** `mantra-information`'s
+/// `subject_implicit_function_theorem_closure_with_precomputed_cached` (the production consumer
+/// this composes with, not replaces — see that function's own doc) needs three different
+/// `Qηθ` sub-blocks: fixed effects (the one computed here, since predictions genuinely depend on
+/// fixed effects through the nonlinear ODE), residual parameters (cheap: only the first-order
+/// eta-gradient of `pred` is needed, already available from `simulate_subject_with_second_order_sensitivities`),
+/// and Omega log-Cholesky parameters (closed-form, via the eta prior's chain rule — predictions
+/// never depend on Omega at all). This function covers none of the residual/Omega sub-blocks; a
+/// caller composes this with those existing cheap terms rather than expecting one function to
+/// cover all of `theta_dim`. No eta-prior term either: the prior's `0.5 eta^T Omega^-1 eta` term
+/// never depends on the fixed-effect direction `v`, so its contribution to this specific cross
+/// block is exactly zero (unlike `conditional_nll_gradient_hessian`'s full `Hηη`, which does need
+/// the prior).
+pub fn conditional_nll_eta_theta_fixed_cross_directional(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    theta_fixed_direction: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<f64>> {
+    let q = eta.len();
+    let sensitivities = simulate_subject_with_conditional_mode_directional_sensitivities(
+        model,
+        subject,
+        eta,
+        theta_fixed_direction,
+        generic_ode_solver,
+    )?;
+    let mut cross = vec![0.0; q];
+    for sensitivity in &sensitivities {
+        let Some((_, local_gradient, local_hessian)) =
+            record_nll_joint_derivatives(&sensitivity.prediction, &model.residual)?
+        else {
+            continue;
+        };
+        for ((c, eta_gradient), eta_theta_cross) in cross
+            .iter_mut()
+            .zip(&sensitivity.eta_gradient)
+            .zip(&sensitivity.eta_theta_directional_cross)
+        {
+            *c += local_hessian[0][0] * eta_gradient * sensitivity.theta_directional_derivative
+                + local_gradient[0] * eta_theta_cross;
+        }
+    }
+    Ok(cross)
+}
+
+/// Solves `Hηη . Dη̂[v] = -Qηθ_fixed . v` (issue #129 research question 2) given a caller-supplied
+/// Cholesky factor of `Hηη` — reusable across many directions `v` at the same `eta_hat`. Follows
+/// the `_with_precomputed_cached` naming convention `mantra-information`'s
+/// `population_conditional_nll_closure.rs` already uses for exactly this kind of reuse.
+pub fn conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    theta_fixed_direction: &[f64],
+    eta_eta_cholesky_lower: &[Vec<f64>],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<f64>> {
+    let cross = conditional_nll_eta_theta_fixed_cross_directional(
+        model,
+        subject,
+        eta,
+        theta_fixed_direction,
+        generic_ode_solver,
+    )?;
+    let rhs: Vec<f64> = cross.iter().map(|c| -c).collect();
+    solve_cholesky(eta_eta_cholesky_lower, &rhs)
+}
+
+/// Convenience entry point for `conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky`:
+/// computes `Hηη`'s Cholesky factor itself via the already-existing `conditional_nll_gradient_hessian`
+/// (no reuse across calls — for reuse across many directions at the same `eta_hat`, compute the
+/// factor once and call the `_with_precomputed_cholesky` variant directly).
+pub fn conditional_mode_eta_theta_directional_sensitivity(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    theta_fixed_direction: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<f64>> {
+    let (_, _, hessian) =
+        conditional_nll_gradient_hessian(model, subject, eta, generic_ode_solver)?;
+    let lower = cholesky(&hessian)?;
+    conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky(
+        model,
+        subject,
+        eta,
+        theta_fixed_direction,
+        &lower,
+        generic_ode_solver,
+    )
+}
+
 /// A prediction and its exact eta-gradient/eta-Hessian, from second-order forward-mode AD
 /// through the same event-propagation kernel `simulate_subject_with_sensitivities` uses.
 #[derive(Debug, Clone, PartialEq)]
@@ -881,6 +1049,7 @@ pub fn simulate_subject_with_second_order_sensitivities(
                 &fixed,
                 &random,
                 generic_ode_solver,
+                telemetry::SolveOrder::Second,
             )?
             .into_iter()
             .map(|(prediction, value)| PredictionSecondOrderSensitivity {
@@ -1061,6 +1230,7 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
                 &fixed,
                 &random,
                 generic_ode_solver,
+                telemetry::SolveOrder::Second,
             )?
             .into_iter()
             .map(

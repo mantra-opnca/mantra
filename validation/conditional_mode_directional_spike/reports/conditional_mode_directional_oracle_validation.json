@@ -1,0 +1,229 @@
+{
+  "check_1_algebraic_identity_vs_dense_joint_hessian": {
+    "max_rel_error": 3.531764383815998e-8,
+    "rows": [
+      {
+        "dense_slice_dot_v": [
+          106.55418028184646
+        ],
+        "direction": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "matrix_free": [
+          106.55417651860387
+        ]
+      },
+      {
+        "dense_slice_dot_v": [
+          -105.64324792511721
+        ],
+        "direction": [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        "matrix_free": [
+          -105.64324798382398
+        ]
+      },
+      {
+        "dense_slice_dot_v": [
+          106.55418028184646
+        ],
+        "direction": [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        "matrix_free": [
+          106.55417651860387
+        ]
+      },
+      {
+        "dense_slice_dot_v": [
+          106.55418028184646
+        ],
+        "direction": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "matrix_free": [
+          106.55417651860387
+        ]
+      },
+      {
+        "dense_slice_dot_v": [
+          214.01929292042217
+        ],
+        "direction": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "matrix_free": [
+          214.01928758138243
+        ]
+      },
+      {
+        "dense_slice_dot_v": [
+          -28.05064758481847
+        ],
+        "direction": [
+          0.3,
+          0.6966659241809874,
+          0.1977835591892675,
+          -0.07032587293109299
+        ],
+        "matrix_free": [
+          -28.050647589006132
+        ]
+      }
+    ]
+  },
+  "check_2_vs_production_ift_closure": {
+    "max_rel_error": 2.600765869331667e-8,
+    "rows": [
+      {
+        "fixed_coordinate": 0,
+        "matrix_free": [
+          -0.8099642267697107
+        ],
+        "production": [
+          -0.8099642295939277
+        ]
+      },
+      {
+        "fixed_coordinate": 1,
+        "matrix_free": [
+          0.8030398663136319
+        ],
+        "production": [
+          0.8030398403059732
+        ]
+      },
+      {
+        "fixed_coordinate": 2,
+        "matrix_free": [
+          -0.8099642267697107
+        ],
+        "production": [
+          -0.8099642295939277
+        ]
+      },
+      {
+        "fixed_coordinate": 3,
+        "matrix_free": [
+          -0.8099642267697107
+        ],
+        "production": [
+          -0.8099642295939277
+        ]
+      }
+    ]
+  },
+  "check_3_finite_difference_oracle": {
+    "best_max_rel_error": 5.334732433581735e-9,
+    "direction": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "sweep": [
+      {
+        "exact": [
+          -0.8099642267697107
+        ],
+        "fd": [
+          -0.8099642321044431
+        ],
+        "h": 0.001,
+        "max_rel_error": 5.334732433581735e-9
+      },
+      {
+        "exact": [
+          -0.8099642267697107
+        ],
+        "fd": [
+          -0.8099642835257548
+        ],
+        "h": 0.0001,
+        "max_rel_error": 5.675604408672541e-8
+      },
+      {
+        "exact": [
+          -0.8099642267697107
+        ],
+        "fd": [
+          -0.809964284109732
+        ],
+        "h": 0.00001,
+        "max_rel_error": 5.734002128665594e-8
+      }
+    ]
+  },
+  "description": "issue #129 research question 2: matrix-free Hηη . Dη̂[v] = -Qηθ_fixed . v, validated against a dense-joint-Hessian algebraic identity, the production IFT closure, and an independent finite-difference oracle, plus a dimension-sweep benchmark.",
+  "dimension_sweep_benchmark": {
+    "description": "issue #129 research question 2: cost of one conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky call (flat in p, one augmented (q+1)-wide solve) vs. one conditional_nll_joint_gradient_hessian call (grows with p, the dominant cost inside the production IFT closure) at fixed small q. crossover_directions is how many directions would need to be requested before the dense joint Hessian's amortized cost beats calling the directional primitive that many times. The dense measurement is time-budgeted (see per-point dense_repeats) rather than a fixed repeat count, since its cost grows steeply enough with p that a fixed count would make the largest swept p take tens of minutes.",
+    "directional_repeats": 30,
+    "points": [
+      {
+        "crossover_directions": 2.63002721223921,
+        "dense_joint_hessian_us": 2987.9263999999994,
+        "dense_repeats": 30,
+        "directional_repeats": 30,
+        "directional_us_per_direction": 1136.0819333333336,
+        "n_eta": 1,
+        "n_states": 2,
+        "p": 4
+      },
+      {
+        "crossover_directions": 12.521938284167783,
+        "dense_joint_hessian_us": 17952.876555555555,
+        "dense_repeats": 27,
+        "directional_repeats": 30,
+        "directional_us_per_direction": 1433.7138666666665,
+        "n_eta": 1,
+        "n_states": 2,
+        "p": 8
+      },
+      {
+        "crossover_directions": 155.29655966032945,
+        "dense_joint_hessian_us": 328893.3125,
+        "dense_repeats": 2,
+        "directional_repeats": 30,
+        "directional_us_per_direction": 2117.8403,
+        "n_eta": 1,
+        "n_states": 2,
+        "p": 16
+      },
+      {
+        "crossover_directions": 1282.1263938467964,
+        "dense_joint_hessian_us": 3529742.042,
+        "dense_repeats": 1,
+        "directional_repeats": 30,
+        "directional_us_per_direction": 2753.0375,
+        "n_eta": 1,
+        "n_states": 2,
+        "p": 24
+      }
+    ]
+  },
+  "eta_hat": [
+    -2.797473372607682
+  ],
+  "fixture": {
+    "n_eta": 1,
+    "n_fixed": 4,
+    "n_states": 2,
+    "stiff": false
+  }
+}

@@ -60,6 +60,13 @@ pub enum SolveOrder {
     /// separately from `Value`/`Directional` because both its forward and backward passes have a
     /// different cost profile from either.
     Adjoint,
+    /// Issue #129 research question 2: a `(q+1)`-wide forward-over-forward second-order solve
+    /// seeded with `q` dense eta-basis directions plus exactly one extra fixed-effect directional
+    /// tangent (`seed_eta_second_order_theta_directional`), read off as `Qηθ_fixed · v` without
+    /// ever forming the full joint Hessian. Distinct from `Second` because its augmented width is
+    /// `q+1` regardless of `p`, not `q` (eta-only) or `p+q` (joint) — lumping it into `Second`
+    /// would hide exactly the kind of shape difference that bucket already exists to separate out.
+    ConditionalModeDirectional,
 }
 
 impl SolveOrder {
@@ -71,6 +78,7 @@ impl SolveOrder {
             SolveOrder::Higher => 3,
             SolveOrder::Directional => 4,
             SolveOrder::Adjoint => 5,
+            SolveOrder::ConditionalModeDirectional => 6,
         }
     }
 
@@ -82,11 +90,12 @@ impl SolveOrder {
             SolveOrder::Higher => "higher",
             SolveOrder::Directional => "directional",
             SolveOrder::Adjoint => "adjoint",
+            SolveOrder::ConditionalModeDirectional => "conditional_mode_directional",
         }
     }
 }
 
-const ORDER_COUNT: usize = 6;
+const ORDER_COUNT: usize = 7;
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
@@ -123,6 +132,17 @@ static PREDICTOR_SEED_ATTEMPTS: AtomicU64 = AtomicU64::new(0);
 static PREDICTOR_SEED_USED: AtomicU64 = AtomicU64::new(0);
 static PREDICTOR_SEED_FALLBACK_NONFINITE: AtomicU64 = AtomicU64::new(0);
 static PREDICTOR_SEED_FALLBACK_UNAVAILABLE: AtomicU64 = AtomicU64::new(0);
+
+// Issue #128 round 3: per-direction closure-call counters for the two closures round 2's
+// batched-vs-dense investigation named as the likely source of *additional* (beyond Newton
+// iteration count) overhead in diffsol's native sensitivity path — diffsol's own
+// `OdeSolverStatistics` has no RHS/Jacobian/sens call-count field at all, so this can only be
+// counted at the call site. Deliberately flat (not per-`SolveOrder`): each counter only ever fires
+// from exactly one closure in exactly one solve path (`First`'s native `sens` closure,
+// `Directional`'s block-diagonal `jac` closure), so a full `ORDER_COUNT`-wide array would be
+// mostly unused.
+static NATIVE_SENS_CLOSURE_CALLS: AtomicU64 = AtomicU64::new(0);
+static DIRECTIONAL_JAC_CLOSURE_CALLS: AtomicU64 = AtomicU64::new(0);
 
 /// Turns recording on. Off by default; call [`reset`] first if a previous phase already recorded.
 pub fn enable() {
@@ -165,6 +185,24 @@ pub fn reset() {
     PREDICTOR_SEED_USED.store(0, Ordering::Relaxed);
     PREDICTOR_SEED_FALLBACK_NONFINITE.store(0, Ordering::Relaxed);
     PREDICTOR_SEED_FALLBACK_UNAVAILABLE.store(0, Ordering::Relaxed);
+    NATIVE_SENS_CLOSURE_CALLS.store(0, Ordering::Relaxed);
+    DIRECTIONAL_JAC_CLOSURE_CALLS.store(0, Ordering::Relaxed);
+}
+
+/// Records one call of diffsol's native per-direction `sens` closure inside `solve_ode_segment`
+/// (issue #128 round 3). A no-op when recording is disabled.
+pub fn record_native_sens_closure_call() {
+    if is_enabled() {
+        NATIVE_SENS_CLOSURE_CALLS.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// Records one call of the block-diagonal Newton preconditioner's `jac` closure inside
+/// `solve_ode_segment_directional` (issue #128 round 3). A no-op when recording is disabled.
+pub fn record_directional_jac_closure_call() {
+    if is_enabled() {
+        DIRECTIONAL_JAC_CLOSURE_CALLS.fetch_add(1, Ordering::Relaxed);
+    }
 }
 
 /// Which outcome a predictor-corrector seed attempt (issue #138) had for one subject evaluation.
@@ -318,6 +356,16 @@ pub struct TelemetrySnapshot {
     pub predictor_seed_fallback_nonfinite: u64,
     pub predictor_seed_fallback_unavailable: u64,
     pub predictor_seed_fallback_rate: f64,
+    /// Issue #128 round 3: total calls to diffsol's native per-direction `sens` closure across
+    /// every `First`-order solve in the snapshot window.
+    pub native_sens_closure_calls: u64,
+    /// Issue #128 round 3: total calls to the block-diagonal `jac` closure across every
+    /// `Directional`-order solve in the snapshot window.
+    pub directional_jac_closure_calls: u64,
+    /// `native_sens_closure_calls / by_order[First].solves`.
+    pub mean_native_sens_closure_calls_per_solve: f64,
+    /// `directional_jac_closure_calls / by_order[Directional].solves`.
+    pub mean_directional_jac_closure_calls_per_solve: f64,
 }
 
 pub const TELEMETRY_SNAPSHOT_SCHEMA: &str = "mantra.solver-telemetry/v1alpha1";
@@ -343,6 +391,7 @@ pub fn snapshot() -> TelemetrySnapshot {
         SolveOrder::Higher,
         SolveOrder::Directional,
         SolveOrder::Adjoint,
+        SolveOrder::ConditionalModeDirectional,
     ] {
         let i = order.index();
         let load = |c: &[AtomicU64; ORDER_COUNT]| c[i].load(Ordering::Relaxed);
@@ -382,6 +431,10 @@ pub fn snapshot() -> TelemetrySnapshot {
         PREDICTOR_SEED_FALLBACK_NONFINITE.load(Ordering::Relaxed);
     let predictor_seed_fallback_unavailable =
         PREDICTOR_SEED_FALLBACK_UNAVAILABLE.load(Ordering::Relaxed);
+    let native_sens_closure_calls = NATIVE_SENS_CLOSURE_CALLS.load(Ordering::Relaxed);
+    let directional_jac_closure_calls = DIRECTIONAL_JAC_CLOSURE_CALLS.load(Ordering::Relaxed);
+    let first_solves = by_order[SolveOrder::First.index()].solves;
+    let directional_solves = by_order[SolveOrder::Directional.index()].solves;
     TelemetrySnapshot {
         schema_version: TELEMETRY_SNAPSHOT_SCHEMA.to_string(),
         by_order,
@@ -398,6 +451,13 @@ pub fn snapshot() -> TelemetrySnapshot {
         predictor_seed_fallback_rate: ratio(
             predictor_seed_fallback_nonfinite + predictor_seed_fallback_unavailable,
             predictor_seed_attempts,
+        ),
+        native_sens_closure_calls,
+        directional_jac_closure_calls,
+        mean_native_sens_closure_calls_per_solve: ratio(native_sens_closure_calls, first_solves),
+        mean_directional_jac_closure_calls_per_solve: ratio(
+            directional_jac_closure_calls,
+            directional_solves,
         ),
     }
 }

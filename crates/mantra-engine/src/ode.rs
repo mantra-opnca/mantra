@@ -670,6 +670,7 @@ fn solve_ode_segment(
     let sens_coordinate_of = coordinate_of.clone();
     let sens_chart_derivative = fixed_chart_derivative.clone();
     let sens = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        telemetry::record_native_sens_closure_call();
         let state_map: BTreeMap<SemanticId, ForwardValue> = sens_compartments
             .iter()
             .enumerate()
@@ -1101,6 +1102,7 @@ fn solve_ode_run(
     let sens_coordinate_of = coordinate_of.clone();
     let sens_chart_derivative = fixed_chart_derivative.clone();
     let sens = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        telemetry::record_native_sens_closure_call();
         let state_map: BTreeMap<SemanticId, ForwardValue> = sens_compartments
             .iter()
             .enumerate()
@@ -2307,6 +2309,7 @@ fn solve_ode_segment_directional(
     let jac_random_values: BTreeMap<SemanticId, f64> =
         random.iter().map(|(id, v)| (id.clone(), v.value)).collect();
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        telemetry::record_directional_jac_closure_call();
         let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed_values
             .iter()
             .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
@@ -2558,6 +2561,7 @@ fn solve_ode_run_directional(
     let jac_random_values: BTreeMap<SemanticId, f64> =
         random.iter().map(|(id, v)| (id.clone(), v.value)).collect();
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        telemetry::record_directional_jac_closure_call();
         let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed_values
             .iter()
             .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
@@ -3532,6 +3536,7 @@ struct OdeStateSecondOrder {
 ///
 /// Diffsol never sees the whole-trajectory state; this integrates one segment at a time from an
 /// already-known `(value, gradient, Hessian)` boundary, exactly like `solve_ode_segment`.
+#[allow(clippy::too_many_arguments)]
 fn solve_ode_segment_second_order(
     ode: &CompiledOdeComponent,
     plan: &Rc<ExecutableModelPlan>,
@@ -3540,6 +3545,7 @@ fn solve_ode_segment_second_order(
     fixed: &BTreeMap<SemanticId, SecondOrderDual>,
     random: &BTreeMap<SemanticId, SecondOrderDual>,
     method: GenericOdeSolverMethod,
+    order: telemetry::SolveOrder,
 ) -> Result<OdeStateSecondOrder> {
     let dt = target - state.time;
     if dt < 0.0 {
@@ -3707,7 +3713,7 @@ fn solve_ode_segment_second_order(
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             drive_generic_ode_segment(&mut solver, dt)?;
             record_solve_telemetry(
-                telemetry::SolveOrder::Second,
+                order,
                 augmented_len,
                 1,
                 solver.get_statistics(),
@@ -3722,7 +3728,7 @@ fn solve_ode_segment_second_order(
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             drive_generic_ode_segment(&mut solver, dt)?;
             record_solve_telemetry(
-                telemetry::SolveOrder::Second,
+                order,
                 augmented_len,
                 1,
                 solver.get_statistics(),
@@ -3737,7 +3743,7 @@ fn solve_ode_segment_second_order(
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
             drive_generic_ode_segment(&mut solver, dt)?;
             record_solve_telemetry(
-                telemetry::SolveOrder::Second,
+                order,
                 augmented_len,
                 1,
                 solver.get_statistics(),
@@ -3762,7 +3768,7 @@ fn solve_ode_segment_second_order(
                 atol,
                 chunk_len,
                 n,
-                telemetry::SolveOrder::Second,
+                order,
             )?;
             extract(&results[0])
         }
@@ -3785,6 +3791,7 @@ fn solve_ode_segment_second_order(
 /// `solve_ode_segment_second_order` already uses, packed/unpacked via `pack_second_order`/
 /// `unpack_second_order` instead of the higher-order path's `SymmetricIndex` (there is no
 /// theta-graded-jet concept at second order — issue #119 is `HigherOrderDual`-only).
+#[allow(clippy::too_many_arguments)]
 fn solve_ode_run_second_order(
     ode: &CompiledOdeComponent,
     plan: &Rc<ExecutableModelPlan>,
@@ -3793,6 +3800,7 @@ fn solve_ode_run_second_order(
     fixed: &BTreeMap<SemanticId, SecondOrderDual>,
     random: &BTreeMap<SemanticId, SecondOrderDual>,
     method: GenericOdeSolverMethod,
+    order: telemetry::SolveOrder,
 ) -> Result<Vec<OdeStateSecondOrder>> {
     if targets.is_empty() {
         return Ok(Vec::new());
@@ -3982,7 +3990,7 @@ fn solve_ode_run_second_order(
                 extract,
             )?);
             record_solve_telemetry(
-                telemetry::SolveOrder::Second,
+                order,
                 augmented_len,
                 targets.len(),
                 solver.get_statistics(),
@@ -4002,7 +4010,7 @@ fn solve_ode_run_second_order(
                 extract,
             )?);
             record_solve_telemetry(
-                telemetry::SolveOrder::Second,
+                order,
                 augmented_len,
                 targets.len(),
                 solver.get_statistics(),
@@ -4022,7 +4030,7 @@ fn solve_ode_run_second_order(
                 extract,
             )?);
             record_solve_telemetry(
-                telemetry::SolveOrder::Second,
+                order,
                 augmented_len,
                 targets.len(),
                 solver.get_statistics(),
@@ -4046,7 +4054,7 @@ fn solve_ode_run_second_order(
                 atol,
                 chunk_len,
                 n,
-                telemetry::SolveOrder::Second,
+                order,
             )?;
             results.extend(
                 raw.iter()
@@ -4169,6 +4177,86 @@ pub(crate) fn seed_joint_second_order(
     (fixed, random)
 }
 
+/// Seeds fixed effects and every eta as `SecondOrderDual` at dimension `q + 1`: the first `q`
+/// columns are the dense eta standard basis (identical to `seed_eta_second_order`), and column `q`
+/// carries exactly one caller-chosen fixed-effect optimization-coordinate directional tangent
+/// `theta_fixed_direction` (length `p`), contracted through each fixed parameter's
+/// `ParameterDomain::coordinate_derivatives` chart factor exactly like `seed_joint_second_order`
+/// does for the full standard basis. Eta's own tangent along column `q` is held at exactly 0 --
+/// this seeding is for `d/d(theta direction)[grad_eta NLL]` at *fixed* eta (a mixed second-order
+/// cross term), not a joint eta+theta directional derivative.
+///
+/// Every off-diagonal `hessian[i][q]`/`hessian[q][i]` entry is correctly left at 0 in the seed
+/// itself for every input (fixed effects and eta alike): a fixed effect's dependence on the seed
+/// directions is *linear* in column `q` (only `gradient[q]` is nonzero), so its own second
+/// derivative cross-term is exactly 0 -- the nonzero mixed partial a caller wants only emerges from
+/// the ODE's own nonlinear composition during `ode_derivative_forward`, not from the seed.
+///
+/// Issue #129 research question 2: generalizes issue #128's directional-JVP seeding trick
+/// (`seed_fixed_and_random_directional`) to a second-order mixed partial, so that
+/// `Qηθ_fixed · v = ∂/∂(theta direction v)[∇_η NLL(θ,η)]` can be read off as
+/// `hessian[k][q]` for `k in 0..q` after one `(q+1)`-wide solve, without ever forming the full
+/// `p x q` (or joint) Hessian block. Scope: only the fixed-effect sub-block of theta -- residual
+/// parameters never enter the ODE, and the eta-prior's cross term with theta is exactly zero (see
+/// `conditional_nll_eta_theta_fixed_cross_directional`'s own doc comment).
+pub(crate) fn seed_eta_second_order_theta_directional(
+    model: &ExecutableModelPlan,
+    eta: &[f64],
+    theta_fixed_direction: &[f64],
+) -> (
+    BTreeMap<SemanticId, SecondOrderDual>,
+    BTreeMap<SemanticId, SecondOrderDual>,
+) {
+    let q = model.eta_ids.len();
+    let dimension = q + 1;
+    let fixed = model
+        .model
+        .parameters
+        .iter()
+        .map(|parameter| {
+            let mut gradient = vec![0.0; dimension];
+            let mut hessian = vec![vec![0.0; dimension]; dimension];
+            if let Some(index) = model
+                .fixed_parameter_ids
+                .iter()
+                .position(|id| *id == parameter.id)
+            {
+                let (d1, d2, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
+                let v = theta_fixed_direction[index];
+                gradient[q] = v * d1;
+                hessian[q][q] = v * v * d2;
+            }
+            (
+                parameter.id.clone(),
+                SecondOrderDual {
+                    value: parameter.value,
+                    gradient,
+                    hessian,
+                },
+            )
+        })
+        .collect();
+    let random = model
+        .eta_ids
+        .iter()
+        .cloned()
+        .enumerate()
+        .map(|(index, id)| {
+            let mut gradient = vec![0.0; dimension];
+            gradient[index] = 1.0;
+            (
+                id,
+                SecondOrderDual {
+                    value: eta[index],
+                    gradient,
+                    hessian: vec![vec![0.0; dimension]; dimension],
+                },
+            )
+        })
+        .collect();
+    (fixed, random)
+}
+
 /// The `SecondOrderDual` sibling of `simulate_subject_ode_forward`, needed for `DampedNewton`
 /// eta-optimization and the `LaplaceContinuous` objective's Laplace log-determinant term (issue
 /// #30). `fixed`/`random` must already be seeded as `SecondOrderDual`s (`seed_eta_second_order`
@@ -4181,6 +4269,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
     fixed: &BTreeMap<SemanticId, SecondOrderDual>,
     random: &BTreeMap<SemanticId, SecondOrderDual>,
     solver: GenericOdeSolverPolicy,
+    order: telemetry::SolveOrder,
 ) -> Result<Vec<(Prediction, SecondOrderDual)>> {
     let ode = generic_ode_kernel(model)?;
     let dimension = fixed
@@ -4235,6 +4324,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
                 fixed,
                 random,
                 solver.second_order,
+                order,
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
@@ -4258,6 +4348,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
             fixed,
             random,
             solver.second_order,
+            order,
         )?;
         match record.event {
             EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),

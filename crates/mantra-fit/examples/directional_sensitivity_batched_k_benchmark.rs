@@ -20,6 +20,15 @@
 //! Run with `cargo run --release -p mantra-fit --example directional_sensitivity_batched_k_benchmark`
 //! and commit the regenerated
 //! `validation/directional_sensitivity_spike/reports/directional_sensitivity_batched_k_benchmark.json`.
+//!
+//! Issue #128 round 3: round 2 flagged, but did not measure, *why* the batched directional solve
+//! at `k=dimension` beats the dense path by ~15x even at matched augmented width. This round
+//! widens the `k` sweep to every point from 1 to `dimension` (round 2 only sampled 6 points, with
+//! a gap from 8 to `dimension=13` covering exactly where the finding lives) and, at each point,
+//! reads `telemetry::OrderTelemetry`'s existing `mean_newton_iterations_per_step`/
+//! `mean_steps_per_solve` fields plus the new (round 3) per-direction closure-call counters
+//! (`telemetry::TelemetrySnapshot::{native_sens_closure_calls,directional_jac_closure_calls}`) to
+//! decompose the wall-time speedup into an iteration-count ratio and a residual overhead ratio.
 
 use std::fs;
 use std::time::Instant;
@@ -34,7 +43,11 @@ use serde::Serialize;
 mod synthetic_generic_ode;
 use synthetic_generic_ode::{synthetic_chain_model, synthetic_chain_subject, SyntheticChainSpec};
 
-const REPEATS: usize = 50;
+// Issue #128 round 3: bumped from 50 (round 2) since widening the sweep to every k in
+// 1..=dimension (round 2 only sampled 6 points) exposed measurement noise between adjacent k
+// values large enough to flip `verify_directional_sensitivity_batched_k_scaling.py`'s
+// non-decreasing-speedup check at a few points.
+const REPEATS: usize = 300;
 
 #[derive(Serialize)]
 struct KPoint {
@@ -43,6 +56,9 @@ struct KPoint {
     k_separate_solves_wall_time_us: f64,
     speedup: f64,
     mean_augmented_state_width: f64,
+    mean_newton_iterations_per_step: f64,
+    mean_steps_per_solve: f64,
+    mean_directional_jac_closure_calls_per_solve: f64,
 }
 
 fn time_repeated<F: Fn()>(f: F, repeats: usize) -> f64 {
@@ -90,22 +106,28 @@ fn main() {
     }
 
     let mut points = Vec::new();
-    for k in [1, 2, 3, 5, 8, dimension] {
+    for k in 1..=dimension {
         let directions = &basis[..k];
 
         // Telemetry's own recording overhead must not leak into the wall-time comparison below --
-        // measure augmented width in a separate, unmeasured pass first, then time both series with
-        // telemetry off throughout, so `batched` and `k_separate_solves` face identical conditions.
+        // measure augmented width/iteration telemetry in a separate, unmeasured pass first, then
+        // time both series with telemetry off throughout, so `batched` and `k_separate_solves`
+        // face identical conditions.
         telemetry::reset();
         telemetry::enable();
         simulate_subject_with_directional_sensitivities(&plan, &subject, &eta, directions, policy)
             .expect("telemetry-only directional solve");
-        let mean_augmented_state_width = telemetry::snapshot()
+        let directional_telemetry = telemetry::snapshot();
+        let directional_order = directional_telemetry
             .by_order
             .iter()
             .find(|o| o.order == "directional")
-            .expect("telemetry always reports the directional bucket")
-            .mean_augmented_state_width;
+            .expect("telemetry always reports the directional bucket");
+        let mean_augmented_state_width = directional_order.mean_augmented_state_width;
+        let mean_newton_iterations_per_step = directional_order.mean_newton_iterations_per_step;
+        let mean_steps_per_solve = directional_order.mean_steps_per_solve;
+        let mean_directional_jac_closure_calls_per_solve =
+            directional_telemetry.mean_directional_jac_closure_calls_per_solve;
         telemetry::disable();
 
         let batched_wall_time_us = time_repeated(
@@ -147,6 +169,9 @@ fn main() {
             k_separate_solves_wall_time_us,
             speedup,
             mean_augmented_state_width,
+            mean_newton_iterations_per_step,
+            mean_steps_per_solve,
+            mean_directional_jac_closure_calls_per_solve,
         });
     }
 
@@ -154,12 +179,17 @@ fn main() {
     telemetry::enable();
     simulate_subject_with_sensitivities(&plan, &subject, &eta, policy)
         .expect("telemetry-only dense solve");
-    let dense_augmented_state_width = telemetry::snapshot()
+    let dense_telemetry = telemetry::snapshot();
+    let dense_order = dense_telemetry
         .by_order
         .iter()
         .find(|o| o.order == "first")
-        .expect("telemetry always reports the first-order bucket")
-        .mean_augmented_state_width;
+        .expect("telemetry always reports the first-order bucket");
+    let dense_augmented_state_width = dense_order.mean_augmented_state_width;
+    let dense_mean_newton_iterations_per_step = dense_order.mean_newton_iterations_per_step;
+    let dense_mean_steps_per_solve = dense_order.mean_steps_per_solve;
+    let dense_mean_native_sens_closure_calls_per_solve =
+        dense_telemetry.mean_native_sens_closure_calls_per_solve;
     telemetry::disable();
     let dense_wall_time_us = time_repeated(
         || {
@@ -172,8 +202,28 @@ fn main() {
         "dense (k=dimension anchor) wall_time={dense_wall_time_us:.1}us augmented_width={dense_augmented_state_width}"
     );
 
+    // Issue #128 round 3's actual deliverable: decompose round 2's batched-vs-*dense* speedup at
+    // k=dimension (NOT the `k_separate_solves`-vs-batched `speedup` field above, which is an
+    // unrelated internal comparison round 2 already reported) into how much is explained by
+    // Newton iteration count alone vs. a residual attributable to per-direction closure-call
+    // overhead (diffsol's native `sens` closure vs. the directional path's `jac`).
+    let k_dimension_point = points
+        .iter()
+        .find(|p| p.k == dimension)
+        .expect("k=dimension is always included in a 1..=dimension sweep");
+    let batched_vs_dense_speedup = dense_wall_time_us / k_dimension_point.batched_wall_time_us;
+    let iteration_ratio =
+        dense_mean_newton_iterations_per_step / k_dimension_point.mean_newton_iterations_per_step;
+    let closure_call_ratio = dense_mean_native_sens_closure_calls_per_solve
+        / k_dimension_point.mean_directional_jac_closure_calls_per_solve;
+    let overhead_ratio = batched_vs_dense_speedup / iteration_ratio;
+    println!(
+        "decomposition at k=dimension: batched_vs_dense_speedup={:.2} = iteration_ratio={:.2} x overhead_ratio={:.2} (closure_call_ratio={:.2})",
+        batched_vs_dense_speedup, iteration_ratio, overhead_ratio, closure_call_ratio
+    );
+
     let report = serde_json::json!({
-        "description": "issue #128 round 2: batched k-direction directional solves vs. k separate k=1 solves, at one fixed (n_states=3, n_fixed=12, n_eta=1) dimension=13 point, with the existing dense path as the k=dimension anchor.",
+        "description": "issue #128 round 2/3: batched k-direction directional solves vs. k separate k=1 solves, at one fixed (n_states=3, n_fixed=12, n_eta=1) dimension=13 point, with the existing dense path as the k=dimension anchor. Round 3 adds Newton-iteration and closure-call telemetry at every k to decompose the k=dimension speedup.",
         "n_states": spec.n_states,
         "n_fixed": spec.n_fixed,
         "n_eta": spec.n_eta,
@@ -183,6 +233,16 @@ fn main() {
         "dense_anchor": {
             "wall_time_us": dense_wall_time_us,
             "mean_augmented_state_width": dense_augmented_state_width,
+            "mean_newton_iterations_per_step": dense_mean_newton_iterations_per_step,
+            "mean_steps_per_solve": dense_mean_steps_per_solve,
+            "mean_native_sens_closure_calls_per_solve": dense_mean_native_sens_closure_calls_per_solve,
+        },
+        "decomposition": {
+            "description": "at k=dimension: batched_vs_dense_speedup (batched directional wall time vs. the dense sensitivity path, round 2's original ~15x finding) = iteration_ratio (Newton iterations/step, dense/directional) x overhead_ratio (whatever the iteration count doesn't explain); closure_call_ratio is the analogous ratio for per-direction closure calls per solve (dense's native `sens` closure vs. directional's block-diagonal `jac` closure). Not to be confused with each KPoint's own `speedup` field, which compares batched-at-k vs. k separate k=1 solves (round 2's original question).",
+            "batched_vs_dense_speedup": batched_vs_dense_speedup,
+            "iteration_ratio": iteration_ratio,
+            "overhead_ratio": overhead_ratio,
+            "closure_call_ratio": closure_call_ratio,
         },
     });
     let path = "validation/directional_sensitivity_spike/reports/directional_sensitivity_batched_k_benchmark.json";

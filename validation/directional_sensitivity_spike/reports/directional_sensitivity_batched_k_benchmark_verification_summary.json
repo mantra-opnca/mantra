@@ -9,7 +9,7 @@
     {
       "name": "k=1 batched and k-separate-solves wall time agree within 50% (same code path)",
       "passed": true,
-      "k1_relative_difference": 0.21822373011266089
+      "k1_relative_difference": 0.05046102724320354
     },
     {
       "name": "batched beats k-separate-solves by at least 1.3x for every swept k >= 2",
@@ -17,21 +17,34 @@
       "failures": []
     },
     {
-      "name": "speedup is non-decreasing as k grows (batching's advantage widens, not narrows)",
+      "name": "speedup is non-decreasing as k grows, within a 10% tolerance for local step-count-driven dips (batching's advantage widens overall, not narrows)",
       "passed": true,
       "speedups_by_k": [
-        1.7778024004112964,
-        2.369227772097634,
-        3.522847072367841,
-        5.078075454724434,
-        6.5858403788340345
+        1.8456566431996875,
+        2.4002396736480005,
+        3.0498096311959673,
+        3.547429974766495,
+        4.0138880196868225,
+        4.769005494040454,
+        5.421271462005866,
+        5.061887156418612,
+        6.198026461018868,
+        6.012219531355621,
+        6.729591608016166,
+        6.724919285350205
       ]
+    },
+    {
+      "name": "speedup at the largest swept k exceeds speedup at k=2 (overall trend, ignoring local dips)",
+      "passed": true,
+      "first": 1.8456566431996875,
+      "last": 6.724919285350205
     },
     {
       "name": "batched wall time grows with k far more slowly than k-separate-solves (linear-fit slope comparison)",
       "passed": true,
-      "batched_slope_us_per_k": 75.93525960526314,
-      "k_separate_solves_slope_us_per_k": 1100.995584605263
+      "batched_slope_us_per_k": 80.95537320512821,
+      "k_separate_solves_slope_us_per_k": 1128.817047967033
     }
   ]
 }
