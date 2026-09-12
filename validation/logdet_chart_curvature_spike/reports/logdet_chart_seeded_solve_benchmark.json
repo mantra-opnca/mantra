@@ -37,6 +37,7 @@
         "finite_difference_step": 0.0001,
         "finite_difference_value": -302.58865810807833,
         "seeded_vs_finite_difference_abs_diff": 0.000982099487373489,
+        "seeded_vs_finite_difference_rel_diff": 3.245648088612035e-6,
         "passed": true
       }
     },
@@ -75,6 +76,38 @@
         "finite_difference_step": 0.0001,
         "finite_difference_value": -165.58113884904913,
         "seeded_vs_finite_difference_abs_diff": 0.0007609762590448099,
+        "seeded_vs_finite_difference_rel_diff": 4.595811827591327e-6,
+        "passed": true
+      }
+    },
+    {
+      "fixture": "mm_stiff",
+      "point": "truth",
+      "raw_diagonal_curvature": [
+        24.870812339955393,
+        1.4933310635327355,
+        -1.6713593215645968
+      ],
+      "negative_curvature_coordinates": [
+        2
+      ],
+      "chart_scale": [
+        0.20051876203782162,
+        0.8183177102885654,
+        1.0
+      ],
+      "check": {
+        "description": "seeded (with_chart_scale) vs. round-1 post-hoc-scaled, and seeded vs. an independent central-FD oracle, at raw entry d3[[eta,eta,0]]",
+        "entry_index": 0,
+        "baseline_raw_entry": -169068.25247695332,
+        "post_hoc_scaled_entry": -33901.356686576546,
+        "seeded_entry": -33901.35632151346,
+        "seeded_vs_post_hoc_abs_diff": 0.0003650630824267864,
+        "seeded_vs_post_hoc_rel_diff": 1.0768391536712023e-8,
+        "finite_difference_step": 0.0001,
+        "finite_difference_value": -33901.36795004764,
+        "seeded_vs_finite_difference_abs_diff": 0.01162853417918086,
+        "seeded_vs_finite_difference_rel_diff": 3.430108833669734e-7,
         "passed": true
       }
     },
@@ -105,6 +138,7 @@
         "finite_difference_step": 0.0001,
         "finite_difference_value": -16415.80798825089,
         "seeded_vs_finite_difference_abs_diff": 0.0004294799146009609,
+        "seeded_vs_finite_difference_rel_diff": 2.616258219788216e-8,
         "passed": true
       }
     }
@@ -117,7 +151,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 240.383792,
+      "wall_time_ms_median": 221.78275,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -134,8 +168,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 1.1942446043165467,
         "error_test_failure_rate": 0.008633093525179856,
-        "construction_wall_time_ns": 1331417,
-        "mean_construction_wall_time_ns": 1331417.0
+        "construction_wall_time_ns": 1217583,
+        "mean_construction_wall_time_ns": 1217583.0
       }
     },
     {
@@ -145,7 +179,7 @@
       "method": "tsit45",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 471.72587500000003,
+      "wall_time_ms_median": 422.01349999999996,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -162,8 +196,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.04,
-        "construction_wall_time_ns": 1076250,
-        "mean_construction_wall_time_ns": 1076250.0
+        "construction_wall_time_ns": 1029875,
+        "mean_construction_wall_time_ns": 1029875.0
       }
     },
     {
@@ -173,7 +207,7 @@
       "method": "esdirk34",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 3863.197625,
+      "wall_time_ms_median": 3422.642458,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -190,8 +224,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 7.603409090909091,
         "error_test_failure_rate": 0.003977272727272727,
-        "construction_wall_time_ns": 1034750,
-        "mean_construction_wall_time_ns": 1034750.0
+        "construction_wall_time_ns": 1164583,
+        "mean_construction_wall_time_ns": 1164583.0
       }
     },
     {
@@ -201,7 +235,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 39470.358,
+      "wall_time_ms_median": 35371.3085,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -218,8 +252,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.010498687664041995,
-        "construction_wall_time_ns": 38002023500,
-        "mean_construction_wall_time_ns": 38002023500.0
+        "construction_wall_time_ns": 34438968083,
+        "mean_construction_wall_time_ns": 34438968083.0
       }
     },
     {
@@ -229,7 +263,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 229.763542,
+      "wall_time_ms_median": 201.93662500000002,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -246,8 +280,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 1.1553846153846155,
         "error_test_failure_rate": 0.006153846153846154,
-        "construction_wall_time_ns": 1316541,
-        "mean_construction_wall_time_ns": 1316541.0
+        "construction_wall_time_ns": 1263791,
+        "mean_construction_wall_time_ns": 1263791.0
       }
     },
     {
@@ -257,7 +291,7 @@
       "method": "tsit45",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 437.729875,
+      "wall_time_ms_median": 385.407833,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -274,8 +308,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.04132231404958678,
-        "construction_wall_time_ns": 1091917,
-        "mean_construction_wall_time_ns": 1091917.0
+        "construction_wall_time_ns": 1020334,
+        "mean_construction_wall_time_ns": 1020334.0
       }
     },
     {
@@ -285,7 +319,7 @@
       "method": "esdirk34",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 3651.405958,
+      "wall_time_ms_median": 3258.0397080000002,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -302,8 +336,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 7.574861367837339,
         "error_test_failure_rate": 0.0006161429451632779,
-        "construction_wall_time_ns": 1343958,
-        "mean_construction_wall_time_ns": 1343958.0
+        "construction_wall_time_ns": 1054750,
+        "mean_construction_wall_time_ns": 1054750.0
       }
     },
     {
@@ -313,7 +347,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 37832.071584,
+      "wall_time_ms_median": 35491.676374999995,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -330,8 +364,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.010498687664041995,
-        "construction_wall_time_ns": 38805152000,
-        "mean_construction_wall_time_ns": 38805152000.0
+        "construction_wall_time_ns": 35225938041,
+        "mean_construction_wall_time_ns": 35225938041.0
       }
     },
     {
@@ -341,7 +375,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 236.99204200000003,
+      "wall_time_ms_median": 223.366875,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -358,8 +392,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 1.1939655172413792,
         "error_test_failure_rate": 0.008620689655172414,
-        "construction_wall_time_ns": 1271583,
-        "mean_construction_wall_time_ns": 1271583.0
+        "construction_wall_time_ns": 1234917,
+        "mean_construction_wall_time_ns": 1234917.0
       }
     },
     {
@@ -369,7 +403,7 @@
       "method": "tsit45",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 465.656334,
+      "wall_time_ms_median": 430.36445899999995,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -386,8 +420,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.04332129963898917,
-        "construction_wall_time_ns": 1016750,
-        "mean_construction_wall_time_ns": 1016750.0
+        "construction_wall_time_ns": 977625,
+        "mean_construction_wall_time_ns": 977625.0
       }
     },
     {
@@ -397,7 +431,7 @@
       "method": "esdirk34",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 3746.610292,
+      "wall_time_ms_median": 3483.345625,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -414,8 +448,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 7.650172612197928,
         "error_test_failure_rate": 0.004602991944764097,
-        "construction_wall_time_ns": 1270958,
-        "mean_construction_wall_time_ns": 1270958.0
+        "construction_wall_time_ns": 1106750,
+        "mean_construction_wall_time_ns": 1106750.0
       }
     },
     {
@@ -425,7 +459,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 38122.678291,
+      "wall_time_ms_median": 33778.300082999995,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -442,8 +476,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.010498687664041995,
-        "construction_wall_time_ns": 37070584791,
-        "mean_construction_wall_time_ns": 37070584791.0
+        "construction_wall_time_ns": 34192676209,
+        "mean_construction_wall_time_ns": 34192676209.0
       }
     },
     {
@@ -453,7 +487,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 217.64049999999997,
+      "wall_time_ms_median": 193.332333,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -470,8 +504,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 1.137878787878788,
         "error_test_failure_rate": 0.0030303030303030303,
-        "construction_wall_time_ns": 1201708,
-        "mean_construction_wall_time_ns": 1201708.0
+        "construction_wall_time_ns": 1140750,
+        "mean_construction_wall_time_ns": 1140750.0
       }
     },
     {
@@ -481,7 +515,7 @@
       "method": "tsit45",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 412.54075,
+      "wall_time_ms_median": 369.317,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -498,8 +532,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.0411522633744856,
-        "construction_wall_time_ns": 1022250,
-        "mean_construction_wall_time_ns": 1022250.0
+        "construction_wall_time_ns": 964334,
+        "mean_construction_wall_time_ns": 964334.0
       }
     },
     {
@@ -509,7 +543,7 @@
       "method": "esdirk34",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 3515.3542079999997,
+      "wall_time_ms_median": 3118.5460420000004,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -526,8 +560,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 8.181270903010033,
         "error_test_failure_rate": 0.0033444816053511705,
-        "construction_wall_time_ns": 1228667,
-        "mean_construction_wall_time_ns": 1228667.0
+        "construction_wall_time_ns": 1139708,
+        "mean_construction_wall_time_ns": 1139708.0
       }
     },
     {
@@ -537,7 +571,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 37559.50575,
+      "wall_time_ms_median": 34167.090416,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -554,8 +588,196 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.010498687664041995,
-        "construction_wall_time_ns": 37493618709,
-        "mean_construction_wall_time_ns": 37493618709.0
+        "construction_wall_time_ns": 33702620083,
+        "mean_construction_wall_time_ns": 33702620083.0
+      }
+    },
+    {
+      "fixture": "mm_stiff",
+      "point": "truth",
+      "chart": "native",
+      "method": "bdf",
+      "ok": true,
+      "error": null,
+      "wall_time_ms_median": 35.562666,
+      "telemetry": {
+        "order": "higher",
+        "solves": 1,
+        "segment_targets": 12,
+        "steps": 1390,
+        "error_test_failures": 29,
+        "newton_iterations": 1659,
+        "newton_failures": 0,
+        "linear_solver_setups": 71,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 29,
+        "mean_augmented_state_width": 35.0,
+        "mean_steps_per_solve": 1390.0,
+        "mean_targets_per_solve": 12.0,
+        "mean_newton_iterations_per_step": 1.1691331923890063,
+        "error_test_failure_rate": 0.0204369274136716,
+        "construction_wall_time_ns": 115625,
+        "mean_construction_wall_time_ns": 115625.0
+      }
+    },
+    {
+      "fixture": "mm_stiff",
+      "point": "truth",
+      "chart": "native",
+      "method": "tsit45",
+      "ok": false,
+      "error": "ode solver failure (StepBudgetExceeded): generic_ode solve exceeded the 5000-step budget without reaching the target time",
+      "wall_time_ms_median": null,
+      "telemetry": null
+    },
+    {
+      "fixture": "mm_stiff",
+      "point": "truth",
+      "chart": "native",
+      "method": "esdirk34",
+      "ok": true,
+      "error": null,
+      "wall_time_ms_median": 413.440708,
+      "telemetry": {
+        "order": "higher",
+        "solves": 1,
+        "segment_targets": 12,
+        "steps": 2933,
+        "error_test_failures": 41,
+        "newton_iterations": 19390,
+        "newton_failures": 0,
+        "linear_solver_setups": 259,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 41,
+        "mean_augmented_state_width": 35.0,
+        "mean_steps_per_solve": 2933.0,
+        "mean_targets_per_solve": 12.0,
+        "mean_newton_iterations_per_step": 6.519838601210491,
+        "error_test_failure_rate": 0.01378614660390047,
+        "construction_wall_time_ns": 90500,
+        "mean_construction_wall_time_ns": 90500.0
+      }
+    },
+    {
+      "fixture": "mm_stiff",
+      "point": "truth",
+      "chart": "native",
+      "method": "rodas4",
+      "ok": true,
+      "error": null,
+      "wall_time_ms_median": 353.300417,
+      "telemetry": {
+        "order": "higher",
+        "solves": 1,
+        "segment_targets": 12,
+        "steps": 375,
+        "error_test_failures": 6,
+        "newton_iterations": 0,
+        "newton_failures": 0,
+        "linear_solver_setups": 381,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 6,
+        "mean_augmented_state_width": 35.0,
+        "mean_steps_per_solve": 375.0,
+        "mean_targets_per_solve": 12.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "error_test_failure_rate": 0.015748031496062992,
+        "construction_wall_time_ns": 357324166,
+        "mean_construction_wall_time_ns": 357324166.0
+      }
+    },
+    {
+      "fixture": "mm_stiff",
+      "point": "truth",
+      "chart": "charted",
+      "method": "bdf",
+      "ok": true,
+      "error": null,
+      "wall_time_ms_median": 34.474416,
+      "telemetry": {
+        "order": "higher",
+        "solves": 1,
+        "segment_targets": 12,
+        "steps": 1343,
+        "error_test_failures": 35,
+        "newton_iterations": 1619,
+        "newton_failures": 0,
+        "linear_solver_setups": 81,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 35,
+        "mean_augmented_state_width": 35.0,
+        "mean_steps_per_solve": 1343.0,
+        "mean_targets_per_solve": 12.0,
+        "mean_newton_iterations_per_step": 1.1748911465892597,
+        "error_test_failure_rate": 0.02539912917271408,
+        "construction_wall_time_ns": 100417,
+        "mean_construction_wall_time_ns": 100417.0
+      }
+    },
+    {
+      "fixture": "mm_stiff",
+      "point": "truth",
+      "chart": "charted",
+      "method": "tsit45",
+      "ok": false,
+      "error": "ode solver failure (StepBudgetExceeded): generic_ode solve exceeded the 5000-step budget without reaching the target time",
+      "wall_time_ms_median": null,
+      "telemetry": null
+    },
+    {
+      "fixture": "mm_stiff",
+      "point": "truth",
+      "chart": "charted",
+      "method": "esdirk34",
+      "ok": true,
+      "error": null,
+      "wall_time_ms_median": 401.295542,
+      "telemetry": {
+        "order": "higher",
+        "solves": 1,
+        "segment_targets": 12,
+        "steps": 2846,
+        "error_test_failures": 36,
+        "newton_iterations": 18800,
+        "newton_failures": 0,
+        "linear_solver_setups": 240,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 36,
+        "mean_augmented_state_width": 35.0,
+        "mean_steps_per_solve": 2846.0,
+        "mean_targets_per_solve": 12.0,
+        "mean_newton_iterations_per_step": 6.5232477446217905,
+        "error_test_failure_rate": 0.012491325468424705,
+        "construction_wall_time_ns": 82833,
+        "mean_construction_wall_time_ns": 82833.0
+      }
+    },
+    {
+      "fixture": "mm_stiff",
+      "point": "truth",
+      "chart": "charted",
+      "method": "rodas4",
+      "ok": true,
+      "error": null,
+      "wall_time_ms_median": 354.878875,
+      "telemetry": {
+        "order": "higher",
+        "solves": 1,
+        "segment_targets": 12,
+        "steps": 375,
+        "error_test_failures": 6,
+        "newton_iterations": 0,
+        "newton_failures": 0,
+        "linear_solver_setups": 381,
+        "linear_solver_setups_from_convergence_fail": 0,
+        "linear_solver_setups_from_error_test_fail": 6,
+        "mean_augmented_state_width": 35.0,
+        "mean_steps_per_solve": 375.0,
+        "mean_targets_per_solve": 12.0,
+        "mean_newton_iterations_per_step": 0.0,
+        "error_test_failure_rate": 0.015748031496062992,
+        "construction_wall_time_ns": 353176625,
+        "mean_construction_wall_time_ns": 353176625.0
       }
     },
     {
@@ -565,7 +787,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 41.321458,
+      "wall_time_ms_median": 37.2725,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -582,8 +804,8 @@
         "mean_targets_per_solve": 12.0,
         "mean_newton_iterations_per_step": 1.121983039791259,
         "error_test_failure_rate": 0.01761252446183953,
-        "construction_wall_time_ns": 113750,
-        "mean_construction_wall_time_ns": 113750.0
+        "construction_wall_time_ns": 105000,
+        "mean_construction_wall_time_ns": 105000.0
       }
     },
     {
@@ -603,7 +825,7 @@
       "method": "esdirk34",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 462.330417,
+      "wall_time_ms_median": 410.209042,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -620,8 +842,8 @@
         "mean_targets_per_solve": 12.0,
         "mean_newton_iterations_per_step": 6.476638655462185,
         "error_test_failure_rate": 0.011092436974789916,
-        "construction_wall_time_ns": 100750,
-        "mean_construction_wall_time_ns": 100750.0
+        "construction_wall_time_ns": 94584,
+        "mean_construction_wall_time_ns": 94584.0
       }
     },
     {
@@ -631,7 +853,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 403.841875,
+      "wall_time_ms_median": 358.099917,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -648,8 +870,8 @@
         "mean_targets_per_solve": 12.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.015584415584415584,
-        "construction_wall_time_ns": 400107167,
-        "mean_construction_wall_time_ns": 400107167.0
+        "construction_wall_time_ns": 355730583,
+        "mean_construction_wall_time_ns": 355730583.0
       }
     },
     {
@@ -659,7 +881,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 39.18375,
+      "wall_time_ms_median": 34.135,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -676,8 +898,8 @@
         "mean_targets_per_solve": 12.0,
         "mean_newton_iterations_per_step": 1.1575492341356675,
         "error_test_failure_rate": 0.018964259664478483,
-        "construction_wall_time_ns": 109500,
-        "mean_construction_wall_time_ns": 109500.0
+        "construction_wall_time_ns": 106875,
+        "mean_construction_wall_time_ns": 106875.0
       }
     },
     {
@@ -697,7 +919,7 @@
       "method": "esdirk34",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 415.929875,
+      "wall_time_ms_median": 366.85,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -714,8 +936,8 @@
         "mean_targets_per_solve": 12.0,
         "mean_newton_iterations_per_step": 6.5906477577615945,
         "error_test_failure_rate": 0.012265235722499043,
-        "construction_wall_time_ns": 104833,
-        "mean_construction_wall_time_ns": 104833.0
+        "construction_wall_time_ns": 85791,
+        "mean_construction_wall_time_ns": 85791.0
       }
     },
     {
@@ -725,7 +947,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 395.90608399999996,
+      "wall_time_ms_median": 354.037,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -742,16 +964,10 @@
         "mean_targets_per_solve": 12.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.015584415584415584,
-        "construction_wall_time_ns": 398235166,
-        "mean_construction_wall_time_ns": 398235166.0
+        "construction_wall_time_ns": 356879333,
+        "mean_construction_wall_time_ns": 356879333.0
       }
     }
   ],
-  "failures": [
-    {
-      "fixture": "mm_stiff",
-      "point": "truth",
-      "error": "correctness check failed for fixture mm_stiff point truth: seeded=-3.390135632151346e4 post_hoc=-3.3901356686576546e4 rel_diff=1.0768391536712023e-8 fd=-3.390136795004764e4 abs_diff_vs_fd=1.162853417918086e-2 passed=false — refusing to report benchmark numbers built on an unvalidated seeding mechanism"
-    }
-  ]
+  "failures": []
 }

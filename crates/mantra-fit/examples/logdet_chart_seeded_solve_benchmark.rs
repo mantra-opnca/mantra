@@ -411,6 +411,7 @@ struct CorrectnessCheck {
     finite_difference_step: f64,
     finite_difference_value: f64,
     seeded_vs_finite_difference_abs_diff: f64,
+    seeded_vs_finite_difference_rel_diff: f64,
     passed: bool,
 }
 
@@ -418,12 +419,14 @@ impl fmt::Debug for CorrectnessCheck {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "seeded={:e} post_hoc={:e} rel_diff={:e} fd={:e} abs_diff_vs_fd={:e} passed={}",
+            "seeded={:e} post_hoc={:e} rel_diff={:e} fd={:e} abs_diff_vs_fd={:e} \
+             rel_diff_vs_fd={:e} passed={}",
             self.seeded_entry,
             self.post_hoc_scaled_entry,
             self.seeded_vs_post_hoc_rel_diff,
             self.finite_difference_value,
             self.seeded_vs_finite_difference_abs_diff,
+            self.seeded_vs_finite_difference_rel_diff,
             self.passed
         )
     }
@@ -501,12 +504,20 @@ fn correctness_check(
     let finite_difference_value =
         (d2_plus[eta_index][eta_index] - d2_minus[eta_index][eta_index]) / (2.0 * h);
     let seeded_vs_finite_difference_abs_diff = (seeded_entry - finite_difference_value).abs();
+    let seeded_vs_finite_difference_rel_diff =
+        seeded_vs_finite_difference_abs_diff / seeded_entry.abs().max(1.0);
 
     // Gate thresholds: layer 1 (two code paths, two separate ODE solves) allows for legitimate
     // step-path divergence between native/charted integration, so it's looser than a pure
-    // linear-algebra comparison would need; layer 2 matches round 1's own FD tolerance regime
-    // (round 1 observed 1.85e-6 absolute at h=1e-4 there).
-    let passed = seeded_vs_post_hoc_rel_diff < 1e-2 && seeded_vs_finite_difference_abs_diff < 1e-3;
+    // linear-algebra comparison would need. Layer 2 mirrors the existing FD cross-check precedent
+    // at `crates/mantra-engine/src/lib.rs`'s
+    // `conditional_nll_gradient_hessian_matches_finite_difference_oracle` (same recipe, same 1e-3
+    // constant): central-FD truncation error scales with the entry's own magnitude and local
+    // curvature, not a fixed absolute number (issue #151 — a bare absolute 1e-3, calibrated
+    // against `wide_carrier`'s O(100-500)-magnitude entries, spuriously failed `mm_stiff` truth's
+    // O(34000)-magnitude entry despite its *relative* FD agreement being tighter than the passing
+    // combinations').
+    let passed = seeded_vs_post_hoc_rel_diff < 1e-2 && seeded_vs_finite_difference_rel_diff < 1e-3;
 
     Ok(CorrectnessCheck {
         description: "seeded (with_chart_scale) vs. round-1 post-hoc-scaled, and seeded vs. an \
@@ -520,6 +531,7 @@ fn correctness_check(
         finite_difference_step: h,
         finite_difference_value,
         seeded_vs_finite_difference_abs_diff,
+        seeded_vs_finite_difference_rel_diff,
         passed,
     })
 }
