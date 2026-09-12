@@ -1,0 +1,97 @@
+{
+  "description": "issue #129 research question 3: wall time (and, under the memory-benchmark feature, peak live heap) for SubjectLaplaceHessianVectorOperator's construction and per-direction apply(), against the dense closure (subject_laplace_implicit_function_theorem_closure) and the plain adjoint gradient (subject_laplace_implicit_adjoint_gradient), sweeping n_fixed at n_states=3/n_eta=1 -- the same axis checkpointed_adjoint_benchmark.rs uses.",
+  "dimension_axis_fixed_n_states": [
+    {
+      "adjoint_gradient_wall_time_us": 15350.707999999999,
+      "crossover_directions": 0.7697575043028742,
+      "dense_closure_peak_bytes": {
+        "baseline_live_bytes": 4894,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 3595439,
+        "peak_live_bytes": 3600333
+      },
+      "dense_closure_wall_time_us": 50563.375,
+      "dense_vs_adjoint_gradient_ratio": 3.293879018479148,
+      "n_eta": 1,
+      "n_fixed": 4,
+      "n_states": 3,
+      "operator_apply_peak_bytes": {
+        "baseline_live_bytes": 3476023,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 163252,
+        "peak_live_bytes": 3639275
+      },
+      "operator_apply_wall_time_us": 45434.166999999994,
+      "operator_construction_peak_bytes": {
+        "baseline_live_bytes": 3470767,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 80064,
+        "peak_live_bytes": 3550831
+      },
+      "operator_construction_vs_adjoint_gradient_ratio": 1.01559380844193,
+      "operator_construction_wall_time_us": 15590.084
+    },
+    {
+      "adjoint_gradient_wall_time_us": 26206.583,
+      "crossover_directions": 1.5114120663939177,
+      "dense_closure_peak_bytes": {
+        "baseline_live_bytes": 3475379,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 3092964,
+        "peak_live_bytes": 6568343
+      },
+      "dense_closure_wall_time_us": 191870.041,
+      "dense_vs_adjoint_gradient_ratio": 7.321444424860731,
+      "n_eta": 1,
+      "n_fixed": 8,
+      "n_states": 3,
+      "operator_apply_peak_bytes": {
+        "baseline_live_bytes": 3482985,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 323712,
+        "peak_live_bytes": 3806697
+      },
+      "operator_apply_wall_time_us": 110124.666,
+      "operator_construction_peak_bytes": {
+        "baseline_live_bytes": 3476681,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 172076,
+        "peak_live_bytes": 3648757
+      },
+      "operator_construction_vs_adjoint_gradient_ratio": 0.9702253819202603,
+      "operator_construction_wall_time_us": 25426.292
+    },
+    {
+      "adjoint_gradient_wall_time_us": 38301.708,
+      "crossover_directions": 2.750285070978531,
+      "dense_closure_peak_bytes": {
+        "baseline_live_bytes": 3478832,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 12277974,
+        "peak_live_bytes": 15756806
+      },
+      "dense_closure_wall_time_us": 615600.917,
+      "dense_vs_adjoint_gradient_ratio": 16.072414238028237,
+      "n_eta": 1,
+      "n_fixed": 12,
+      "n_states": 3,
+      "operator_apply_peak_bytes": {
+        "baseline_live_bytes": 3488577,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 564306,
+        "peak_live_bytes": 4052883
+      },
+      "operator_apply_wall_time_us": 210259.916,
+      "operator_construction_peak_bytes": {
+        "baseline_live_bytes": 3481222,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 353264,
+        "peak_live_bytes": 3834486
+      },
+      "operator_construction_vs_adjoint_gradient_ratio": 0.9745311880086392,
+      "operator_construction_wall_time_us": 37326.209
+    }
+  ],
+  "memory_instrumented": true,
+  "repeats_per_measurement": 1
+}

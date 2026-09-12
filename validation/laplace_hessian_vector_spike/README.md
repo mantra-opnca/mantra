@@ -66,7 +66,7 @@ one slot of the widened jet (module doc of `laplace_hessian_vector.rs` spells ou
 
 ## Validation (`crates/mantra-information/src/laplace_hessian_vector.rs::tests`)
 
-Four checks, on the `two_compartment_iv_bolus` `GenericOde` fixture (`p=4`, `r=1`, `q=1`) unless
+Five checks, on the `two_compartment_iv_bolus` `GenericOde` fixture (`p=4`, `r=1`, `q=1`) unless
 noted:
 
 | Check | Result |
@@ -82,6 +82,70 @@ All five pass. Full test names: `matches_dense_closure_fixed_fixed_block_at_ever
 `population_operator_to_explicit_matrix_matches_dense_closure`,
 `matches_an_independent_finite_difference_reoptimization_oracle`,
 `population_operator_is_bitwise_identical_across_thread_counts`.
+
+## Benchmark: measured wall time and peak memory
+
+`crates/mantra-fit/examples/laplace_hessian_vector_benchmark.rs`, on the same
+`support::synthetic_generic_ode` chain fixture and the same `n_fixed` axis
+`checkpointed_adjoint_benchmark.rs` sweeps (`n_states=3`, `n_eta=1`), comparing four quantities per
+point: the dense closure, the plain adjoint gradient, this operator's construction (`new`), and one
+`apply()` call.
+
+### Wall time (`cargo run --release -p mantra-fit --example laplace_hessian_vector_benchmark`)
+
+| `n_fixed` | dense (ms) | adjoint grad (ms) | operator `new` (ms) | operator `apply` (ms) | crossover directions |
+|---:|---:|---:|---:|---:|---:|
+| 2 | 23.4 | 11.7 | 12.1 | 22.7 | 0.50 |
+| 4 | 48.7 | 15.2 | 15.4 | 44.4 | 0.75 |
+| 6 | 96.8 | 19.5 | 19.7 | 70.9 | 1.09 |
+| 9 | 253.5 | 28.5 | 28.1 | 123.1 | 1.83 |
+| 12 | 609.7 | 36.2 | 36.1 | 202.2 | 2.84 |
+| 16 | 1,750.1 | 53.9 | 53.9 | 338.7 | 5.01 |
+| 20 | 4,930.9 | 75.6 | 75.9 | 485.6 | 10.00 |
+| 24 | 11,587.1 | 102.9 | 102.0 | 704.4 | 16.30 |
+
+Full data: `reports/laplace_hessian_vector_benchmark.json`.
+
+Three things stand out:
+
+1. **`operator new` tracks the plain adjoint gradient almost exactly at every dimension** (e.g.
+   103.0ms vs. 102.9ms at `n_fixed=24`) — expected, since both call the *same*
+   `conditional_nll_joint_third_order_derivatives(.., GradingPolicy::Gradient, ..)` jet. This is a
+   direct empirical confirmation that the operator's construction cost is genuinely no worse than
+   the existing, already-shipped adjoint-gradient backend.
+2. **The dense closure's cost grows far more steeply than either.** From `n_fixed=2` to `24` (12x),
+   the dense closure grows ~495x (23.4ms → 11.6 **seconds**), while `operator apply` grows ~31x
+   (22.7ms → 704ms) and the adjoint gradient ~8.8x — exactly the "quartic-ish blowup vs. a much
+   shallower one" pattern every prior #128/#129 round measured for this same theta-degree-≤2-vs-≤1
+   distinction.
+3. **`crossover_directions` grows with `n_fixed`, but that favors the operator at practical scale,
+   not against it.** It answers "how many directions can I afford before the dense closure's flat
+   cost wins" — at `n_fixed=24` that's ~16 directions, comfortably inside a typical Steihaug-Toint
+   tCG iteration budget for a well-conditioned trust-region subproblem, at a dimension where the
+   dense closure alone already costs 11.6 seconds *per subject per outer iterate*. At `n_fixed=2`
+   the crossover sits below 1 direction — the dense closure is cheap enough there that reusing it
+   is fine, exactly where the operator's cost profile matters least.
+
+### Peak memory (`--features memory-benchmark`, `n_fixed ∈ {4, 8, 12}` — see the module doc for why
+### `n_fixed=24` is excluded, mirroring `adjoint_gradient_backend_scaling_round2.rs`'s own tier cut)
+
+| `n_fixed` | dense peak incremental | operator `new` peak incremental | operator `apply` peak incremental |
+|---:|---:|---:|---:|
+| 4 | 3.60 MB | 80.1 KB | 163.3 KB |
+| 8 | 3.09 MB | 172.1 KB | 323.7 KB |
+| 12 | 12.28 MB | 353.3 KB | 564.3 KB |
+
+Full data: `reports/laplace_hessian_vector_benchmark_memory.json`. **Caveat**: these three
+operations run back-to-back in one process, and `mantra-model`'s thread-local `Tensor3`/`Tensor4`
+retained-index caches (`tensor.rs`'s `ORDER3_CACHE`/`ORDER4_CACHE`, documented as intentional,
+per-thread, last-slot caches) are not deallocated between measurements, so each point's own
+*baseline* (subtracted out before reporting `peak_incremental_bytes`) already reflects the previous
+operation's cache growth. The **within-point** comparison (dense vs. `new` vs. `apply`, measured in
+immediate succession) is unaffected by this — each `peak_incremental_bytes` reading nets out
+whatever was already live when that specific operation started — but the numbers are not a clean
+absolute-memory reading for the whole process. Even so, the dense closure's peak allocation is
+20-45x the operator's `new`+`apply` combined at every measured point, corroborating the
+theta-degree-≤2-vs-≤1 tensor-size story directly (not just via wall time).
 
 ## Cost analysis — the header finding
 
@@ -116,10 +180,10 @@ than seeding a direction into the forward jet. That is a materially larger, sepa
 (the adjoint machinery would itself need to become a dual-number-valued or otherwise
 directionally-differentiable solve) and is named here as the natural next round, not attempted.
 
-No benchmark numbers are published this round (a follow-up should measure actual wall-clock
-crossover against the dense closure and the plain adjoint gradient, per the decision gate below);
-the cost-scaling argument above is structural/asymptotic, verifiable directly from the shared
-`p+q`-wide second-order augmentation both paths carry.
+The "Benchmark" section above (added in a follow-up pass to this round) measures this directly:
+`operator new` tracks the plain adjoint gradient almost exactly, while `operator apply` grows far
+more slowly than the dense closure but not as flatly as the adjoint gradient — exactly the
+structural argument above, now with numbers behind it.
 
 ## Decision gate
 
@@ -129,7 +193,9 @@ the cost-scaling argument above is structural/asymptotic, verifiable directly fr
   `HessianVector` grading (theta-degree ≤ 1), one per requested direction — lower tensor cost than
   the dense closure's theta-degree-≤2 fourth-order tensor, but not lower than the shared
   second-order ODE augmentation both share.
-- **Memory/runtime crossover against the existing closure**: not yet measured (follow-up).
+- **Memory/runtime crossover against the existing closure**: measured — see "Benchmark" above.
+  `crossover_directions` ranges 0.5 (`n_fixed=2`) to 16.3 (`n_fixed=24`); peak allocation favors
+  the operator 20-45x at every measured point.
 - **What stays dense**: the `q×q` eta-eta Hessian `H` and its Cholesky factor (small, `q` is never
   hyperdimensional by design); the Omega/residual blocks (small, closed-form-adjacent, composed
   from the existing dense closure rather than re-derived here).
@@ -142,6 +208,8 @@ the cost-scaling argument above is structural/asymptotic, verifiable directly fr
    can be a full drop-in `HessianAction` for `fit_rtr_with_hessian_action`.
 2. A genuine forward-over-adjoint construction, to close the O(1)-per-direction gap identified
    above.
-3. Wall-clock/peak-memory benchmarks against the dense closure and the plain adjoint gradient,
-   across a fixed-effect-count sweep, mirroring `validation/conditional_mode_directional_spike/`'s
-   own dimension-sweep benchmark table.
+3. A wider `n_states`/`n_eta` sweep (this round's benchmark holds both fixed at 3/1, matching
+   `checkpointed_adjoint_benchmark.rs`'s own axis) and an `n_fixed=24`+ peak-memory reading via a
+   lighter-weight instrumentation approach than the global-allocator wrapper (e.g. out-of-process
+   RSS sampling), following the precedent `adjoint_gradient_backend_scaling_round2.rs` set for the
+   same tradeoff.

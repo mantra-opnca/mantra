@@ -1,0 +1,103 @@
+{
+  "description": "issue #129 research question 3: wall time (and, under the memory-benchmark feature, peak live heap) for SubjectLaplaceHessianVectorOperator's construction and per-direction apply(), against the dense closure (subject_laplace_implicit_function_theorem_closure) and the plain adjoint gradient (subject_laplace_implicit_adjoint_gradient), sweeping n_fixed at n_states=3/n_eta=1 -- the same axis checkpointed_adjoint_benchmark.rs uses.",
+  "dimension_axis_fixed_n_states": [
+    {
+      "adjoint_gradient_wall_time_us": 11650.816799999999,
+      "crossover_directions": 0.4965871228556804,
+      "dense_closure_wall_time_us": 23378.975,
+      "dense_vs_adjoint_gradient_ratio": 2.0066382813606682,
+      "n_eta": 1,
+      "n_fixed": 2,
+      "n_states": 3,
+      "operator_apply_wall_time_us": 22743.5084,
+      "operator_construction_vs_adjoint_gradient_ratio": 1.037252735791022,
+      "operator_construction_wall_time_us": 12084.8416
+    },
+    {
+      "adjoint_gradient_wall_time_us": 15154.1916,
+      "crossover_directions": 0.7519215908636153,
+      "dense_closure_wall_time_us": 48732.1,
+      "dense_vs_adjoint_gradient_ratio": 3.2157505518143243,
+      "n_eta": 1,
+      "n_fixed": 4,
+      "n_states": 3,
+      "operator_apply_wall_time_us": 44354.525,
+      "operator_construction_vs_adjoint_gradient_ratio": 1.0149650608878404,
+      "operator_construction_wall_time_us": 15380.975
+    },
+    {
+      "adjoint_gradient_wall_time_us": 19534.0668,
+      "crossover_directions": 1.08666534125246,
+      "dense_closure_wall_time_us": 96762.78339999999,
+      "dense_vs_adjoint_gradient_ratio": 4.953540109732807,
+      "n_eta": 1,
+      "n_fixed": 6,
+      "n_states": 3,
+      "operator_apply_wall_time_us": 70946.375,
+      "operator_construction_vs_adjoint_gradient_ratio": 1.0068470022842348,
+      "operator_construction_wall_time_us": 19667.8166
+    },
+    {
+      "adjoint_gradient_wall_time_us": 28509.9416,
+      "crossover_directions": 1.830437081372766,
+      "dense_closure_wall_time_us": 253493.35839999997,
+      "dense_vs_adjoint_gradient_ratio": 8.89140223282674,
+      "n_eta": 1,
+      "n_fixed": 9,
+      "n_states": 3,
+      "operator_apply_wall_time_us": 123125.14180000001,
+      "operator_construction_vs_adjoint_gradient_ratio": 0.9863413119022313,
+      "operator_construction_wall_time_us": 28120.533199999998
+    },
+    {
+      "adjoint_gradient_wall_time_us": 36223.2166,
+      "crossover_directions": 2.836498106126531,
+      "dense_closure_wall_time_us": 609658.4416,
+      "dense_vs_adjoint_gradient_ratio": 16.83059923507732,
+      "n_eta": 1,
+      "n_fixed": 12,
+      "n_states": 3,
+      "operator_apply_wall_time_us": 202212.08339999997,
+      "operator_construction_vs_adjoint_gradient_ratio": 0.9961636040903116,
+      "operator_construction_wall_time_us": 36084.25
+    },
+    {
+      "adjoint_gradient_wall_time_us": 53898.71680000001,
+      "crossover_directions": 5.008530951823113,
+      "dense_closure_wall_time_us": 1750130.425,
+      "dense_vs_adjoint_gradient_ratio": 32.47072525852786,
+      "n_eta": 1,
+      "n_fixed": 16,
+      "n_states": 3,
+      "operator_apply_wall_time_us": 338666.7584,
+      "operator_construction_vs_adjoint_gradient_ratio": 1.0001626458016155,
+      "operator_construction_wall_time_us": 53907.483199999995
+    },
+    {
+      "adjoint_gradient_wall_time_us": 75601.525,
+      "crossover_directions": 9.998734555680311,
+      "dense_closure_wall_time_us": 4930905.133400001,
+      "dense_vs_adjoint_gradient_ratio": 65.22229721424272,
+      "n_eta": 1,
+      "n_fixed": 20,
+      "n_states": 3,
+      "operator_apply_wall_time_us": 485566.20820000005,
+      "operator_construction_vs_adjoint_gradient_ratio": 1.0033859555081726,
+      "operator_construction_wall_time_us": 75857.50839999999
+    },
+    {
+      "adjoint_gradient_wall_time_us": 102945.825,
+      "crossover_directions": 16.30394536438395,
+      "dense_closure_wall_time_us": 11587073.975,
+      "dense_vs_adjoint_gradient_ratio": 112.55506452058644,
+      "n_eta": 1,
+      "n_fixed": 24,
+      "n_states": 3,
+      "operator_apply_wall_time_us": 704437.925,
+      "operator_construction_vs_adjoint_gradient_ratio": 0.9903901707524321,
+      "operator_construction_wall_time_us": 101956.53319999999
+    }
+  ],
+  "memory_instrumented": false,
+  "repeats_per_measurement": 5
+}

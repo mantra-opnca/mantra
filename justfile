@@ -233,6 +233,17 @@ checkpointed-adjoint-spike:
     cargo run --release -p mantra-fit --example checkpointed_adjoint_multisegment_oracle_validation
     cargo run --release -p mantra-fit --example checkpointed_adjoint_benchmark
 
+# Issue #129 research question 3: the exact fixed-effect-block Laplace Hessian-vector-product
+# operator (SubjectLaplaceHessianVectorOperator/PopulationLaplaceHessianVectorOperator). Its own
+# oracle/symmetry/finite-difference/thread-invariance checks are ordinary `cargo test -p
+# mantra-information` unit tests (laplace_hessian_vector module); this recipe only regenerates the
+# wall-time and peak-memory benchmark against the dense closure and the plain adjoint gradient.
+# Exploratory, not a correctness/scientific-invariant gate — deliberately not part of
+# `just validation`. See validation/laplace_hessian_vector_spike/README.md.
+laplace-hessian-vector-spike:
+    cargo run --release -p mantra-fit --example laplace_hessian_vector_benchmark
+    cargo run --release -p mantra-fit --features memory-benchmark --example laplace_hessian_vector_benchmark
+
 optimizer-scaling:
     python3 validation/scripts/generate_optimizer_scaling_study.py .
     cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark
