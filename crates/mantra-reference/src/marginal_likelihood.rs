@@ -5,12 +5,102 @@
 //! dimension are issue #53 / G3 scope, not this module's.
 //!
 //! Per this crate's "types, not algorithms" contract: the 1D/2D oracles below reuse
-//! [`crate::variability::reference_simpson_normal_expectation`] (composite Simpson's rule) as
-//! their numerical primitive — a different algorithm from both production's Laplace closure and
-//! `mantra-engine::variability::GaussHermiteRule`'s Golub-Welsch adaptive Gauss-Hermite
+//! [`crate::variability::reference_simpson_normal_expectation_on_interval`] (composite Simpson's
+//! rule) as their numerical primitive — a different algorithm from both production's Laplace
+//! closure and `mantra-engine::variability::GaussHermiteRule`'s Golub-Welsch adaptive Gauss-Hermite
 //! quadrature.
+//!
+//! **Windowing (issue #133 follow-up).** A fixed grid spanning the full `[-truncation,
+//! truncation]` *prior*-scale domain (this module's original design) silently fails whenever the
+//! data likelihood is much more informative than the prior: a tight residual scale can put nearly
+//! all of a subject's posterior mass into a `z`-window a few hundredths of a prior standard
+//! deviation wide, which a handful of evenly spaced panels over the full domain simply never
+//! samples — the integral silently evaluates to (close to) zero instead of erroring, so this
+//! failure mode is invisible without an independent check like
+//! `marginal_loglik_1d_stays_finite_when_the_mode_is_far_from_zero`'s narrow-posterior regression
+//! test. `golden_section_minimize`/`adaptive_window` below locate each subject's own conditional
+//! mode (via the alternating 1D golden-section search this crate's module doc already commits to
+//! for the SHASH fit, `reference_fit_shash_golden_section`) and size a quadrature window from a
+//! finite-difference curvature estimate there, falling back to the full prior-scale domain when
+//! curvature is not usable (a flat/ridge-like direction, where a wide window is the conservative
+//! choice) — so the window degrades gracefully rather than needing the caller to already know how
+//! informative the data is relative to the prior.
 
-use crate::variability::reference_simpson_normal_expectation;
+use crate::variability::reference_simpson_normal_expectation_on_interval;
+
+/// Golden-section search (this crate's established alternative to production's trust-region
+/// Newton fit — see `reference_fit_shash_golden_section`) for an approximate minimizer of `g` on
+/// `[lo, hi]`. Returns `(z*, g(z*))`.
+fn golden_section_minimize<F: Fn(f64) -> f64>(
+    g: &F,
+    mut lo: f64,
+    mut hi: f64,
+    iterations: usize,
+) -> (f64, f64) {
+    let golden_ratio = 0.618033988749895;
+    let mut c = hi - golden_ratio * (hi - lo);
+    let mut d = lo + golden_ratio * (hi - lo);
+    let mut g_c = g(c);
+    let mut g_d = g(d);
+    for _ in 0..iterations {
+        if g_c < g_d {
+            hi = d;
+            d = c;
+            g_d = g_c;
+            c = hi - golden_ratio * (hi - lo);
+            g_c = g(c);
+        } else {
+            lo = c;
+            c = d;
+            g_c = g_d;
+            d = lo + golden_ratio * (hi - lo);
+            g_d = g(d);
+        }
+    }
+    let z = 0.5 * (lo + hi);
+    let g_z = g(z);
+    if g_z <= g_c && g_z <= g_d {
+        (z, g_z)
+    } else if g_c <= g_d {
+        (c, g_c)
+    } else {
+        (d, g_d)
+    }
+}
+
+/// Sizes a quadrature window `[lo, hi]` around `mode` from a finite-difference curvature estimate
+/// of `g` there: `half_width = clamp(spread / sqrt(curvature), min_half_width, truncation)`, wide
+/// enough to hold the effective support of `exp(-(g(z) - g(mode)))` under a standard-normal
+/// weight for any curvature this module's callers exercise. Falls back to the full `[-truncation,
+/// truncation]` domain — centered at zero, **not** at `mode` — whenever the curvature estimate
+/// isn't usable (non-finite or non-positive: a flat or ridge-like direction, or one where `mode`
+/// itself is not meaningfully determined, e.g. a degenerate random-effect dimension the caller's
+/// data does not actually depend on). Centering the fallback at zero rather than at `mode` matters
+/// precisely because `mode` is not meaningful in that case — golden-section search on a flat
+/// function can drift to either bracket endpoint with no relation to where the standard-normal
+/// weight's mass actually is.
+fn adaptive_window<F: Fn(f64) -> f64>(
+    g: &F,
+    mode: f64,
+    g_mode: f64,
+    truncation: f64,
+) -> (f64, f64) {
+    let h = (truncation * 1e-4).max(1e-2);
+    let curvature = (g(mode + h) - 2.0 * g_mode + g(mode - h)) / (h * h);
+
+    if !(curvature.is_finite() && curvature > 0.0) {
+        return (-truncation, truncation);
+    }
+
+    // 12 posterior standard deviations comfortably covers the mass a double-precision exponential
+    // can register (the shifted integrand is <= 1 at the mode and decays like a squared-exponential
+    // tail); never narrower than a fixed floor in case the curvature estimate undershoots the
+    // window a genuinely peaked subject needs, and never wider than the caller's own truncation.
+    let half_width = (12.0 / curvature.sqrt()).clamp(0.25, truncation);
+    let lo = (mode - half_width).max(-truncation);
+    let hi = (mode + half_width).min(truncation);
+    (lo, hi)
+}
 
 /// Tier 0's exact closed form for the normal-normal random-intercept model
 /// $y_{ij} = \theta + \eta_i + \varepsilon_{ij}$, $\eta_i \sim \mathcal{N}(0, \omega^2)$,
@@ -44,33 +134,19 @@ pub fn reference_normal_intercept_marginal_loglik(
 }
 
 /// Numerically stable `log(E_z[exp(-g(z))])` for `z ~ N(0, 1)`, via Simpson's rule under a
-/// standard-normal weight with a max-subtraction shift for stability (`g` is a negative
-/// log-likelihood, so `exp(-g)` can otherwise under/overflow before the expectation is taken).
-///
-/// The shift must be an (approximate) minimum of `g` over the integration domain, not `g(0.0)`:
-/// when the subject's true conditional mode is far from `z = 0` (e.g. auditing an under-converged
-/// population fit, where the population-level eta prior mean is a poor predictor of any one
-/// subject's individual optimum), `g` at that mode can be many orders of magnitude below `g(0.0)`,
-/// and `exp(-(g(z) - g(0.0)))` then overflows to `f64::INFINITY` right where the integrand's mass
-/// actually is. A coarse pre-scan over the same evenly spaced nodes `reference_simpson_normal_
-/// expectation` will evaluate finds a safe shift at the cost of one extra pass over `g` — a
-/// deliberate cost/robustness tradeoff for this audit-level oracle, not a production hot path.
+/// standard-normal weight, windowed around `g`'s own located minimizer for both numerical
+/// stability (the shift) and actual quadrature accuracy (the window) — see this module's doc for
+/// why a fixed full-domain grid at the prior's own scale silently under-samples whenever the data
+/// likelihood is much tighter than the prior.
 fn log_expectation_of_negated<F: Fn(f64) -> f64>(g: F, truncation: f64, intervals: usize) -> f64 {
-    let n = if intervals % 2 != 0 {
-        intervals + 1
-    } else {
-        intervals
-    };
-    let mut baseline = g(0.0);
-    for i in 0..=n {
-        let z = -truncation + (2.0 * truncation) * (i as f64) / (n as f64);
-        let value = g(z);
-        if value.is_finite() && value < baseline {
-            baseline = value;
-        }
-    }
-    let shifted_expectation =
-        reference_simpson_normal_expectation(|z| (-(g(z) - baseline)).exp(), truncation, intervals);
+    let (mode, baseline) = golden_section_minimize(&g, -truncation, truncation, 60);
+    let (lo, hi) = adaptive_window(&g, mode, baseline, truncation);
+    let shifted_expectation = reference_simpson_normal_expectation_on_interval(
+        |z| (-(g(z) - baseline)).exp(),
+        lo,
+        hi,
+        intervals,
+    );
     -baseline + shifted_expectation.ln()
 }
 
@@ -116,42 +192,42 @@ pub fn reference_marginal_loglik_2d<F: Fn(f64, f64) -> f64>(
         let eta2 = omega_chol[1][0] * z1 + omega_chol[1][1] * z2;
         (eta1, eta2)
     };
-
-    // Baseline shift for numerical stability, mirroring `log_expectation_of_negated`'s 1D
-    // approach but nested over both coordinates: an approximate minimum of `data_conditional_nll`
-    // over the evaluation grid, not the value at (z1=0, z2=0) — see that function's doc for why
-    // the latter can overflow the shifted exponential right where the integrand's mass is.
-    let n = if intervals % 2 != 0 {
-        intervals + 1
-    } else {
-        intervals
+    let g = |z1: f64, z2: f64| {
+        let (eta1, eta2) = eta(z1, z2);
+        data_conditional_nll(eta1, eta2)
     };
-    let (eta1_zero, eta2_zero) = eta(0.0, 0.0);
-    let mut baseline = data_conditional_nll(eta1_zero, eta2_zero);
-    for i in 0..=n {
-        let z1 = -truncation + (2.0 * truncation) * (i as f64) / (n as f64);
-        for j in 0..=n {
-            let z2 = -truncation + (2.0 * truncation) * (j as f64) / (n as f64);
-            let (eta1, eta2) = eta(z1, z2);
-            let value = data_conditional_nll(eta1, eta2);
-            if value.is_finite() && value < baseline {
-                baseline = value;
-            }
-        }
+
+    // Joint-mode location by alternating 1D golden-section search (this crate's established
+    // pattern — see `reference_fit_shash_golden_section`): a diagonal, not jointly optimal,
+    // approximation to the true 2D minimizer, but enough to center and size each axis's own
+    // quadrature window — see this module's doc for why a fixed full-domain grid silently
+    // under-samples a tight posterior instead of erroring.
+    let mut z1 = 0.0;
+    let mut z2 = 0.0;
+    let mut baseline = g(z1, z2);
+    for _ in 0..6 {
+        let (new_z1, _) = golden_section_minimize(&|z| g(z, z2), -truncation, truncation, 40);
+        z1 = new_z1;
+        let (new_z2, new_baseline) =
+            golden_section_minimize(&|z| g(z1, z), -truncation, truncation, 40);
+        z2 = new_z2;
+        baseline = new_baseline;
     }
 
-    let shifted_expectation = reference_simpson_normal_expectation(
+    let (z1_lo, z1_hi) = adaptive_window(&|z| g(z, z2), z1, baseline, truncation);
+    let (z2_lo, z2_hi) = adaptive_window(&|z| g(z1, z), z2, baseline, truncation);
+
+    let shifted_expectation = reference_simpson_normal_expectation_on_interval(
         |z1| {
-            reference_simpson_normal_expectation(
-                |z2| {
-                    let (eta1, eta2) = eta(z1, z2);
-                    (-(data_conditional_nll(eta1, eta2) - baseline)).exp()
-                },
-                truncation,
+            reference_simpson_normal_expectation_on_interval(
+                |z2| (-(g(z1, z2) - baseline)).exp(),
+                z2_lo,
+                z2_hi,
                 intervals,
             )
         },
-        truncation,
+        z1_lo,
+        z1_hi,
         intervals,
     );
 
@@ -249,6 +325,45 @@ mod tests {
     }
 
     #[test]
+    fn marginal_loglik_1d_resolves_a_narrow_off_center_posterior_at_production_interval_count() {
+        // Regression test for issue #133's follow-up: this module's original grid evenly spaced
+        // `intervals` panels across the *full* `[-truncation, truncation]` prior-scale domain, so
+        // at the calibration-ladder harness's own production settings (`truncation = 6.0,
+        // intervals = 16`, panel width 0.75 prior standard deviations) a posterior narrower than
+        // that spacing was essentially invisible — not merely imprecise, but silently wrong by
+        // orders of magnitude, with no error raised. theta=0, sigma=0.02 puts the posterior width
+        // in z-units at sigma/omega = 0.01 (75x narrower than the old panel spacing); omega=2.0
+        // places the mode at z=2.5, comfortably off both zero and any old fixed grid node.
+        let theta = 0.0;
+        let omega = 2.0;
+        let sigma = 0.02;
+        let y0 = 5.0;
+
+        let data_conditional_nll = |eta: f64| {
+            let resid = y0 - (theta + eta);
+            0.5 * (resid * resid) / (sigma * sigma)
+                + 0.5 * (2.0 * std::f64::consts::PI * sigma * sigma).ln()
+        };
+
+        // The exact production call signature (`subject_marginal_loglik_1d` in
+        // `crates/mantra-fit/examples/calibration_ladder.rs`), not a specially generous grid. At
+        // only 16 panels this audit-level oracle is not expected to match the closed form to high
+        // precision (a few tenths of a nat of residual Simpson error is normal at this panel
+        // count) — the point of this test is that it lands within a fraction of a nat instead of
+        // the old fixed (unwindowed) full-`[-6, 6]`-domain grid's answer on this exact
+        // construction: -312.96 against a true -4.74, a >308-nat error (reproduced by hand while
+        // writing this test), because 16 evenly spaced panels 0.75 prior-SD apart almost entirely
+        // miss a posterior only 0.01 prior-SD wide.
+        let quadrature = reference_marginal_loglik_1d(data_conditional_nll, omega, 6.0, 16);
+        let closed_form = reference_normal_intercept_marginal_loglik(&[y0], theta, omega, sigma);
+
+        assert!(
+            (quadrature - closed_form).abs() < 0.5,
+            "quadrature={quadrature}, closed_form={closed_form}"
+        );
+    }
+
+    #[test]
     fn marginal_loglik_2d_matches_1d_when_second_dimension_is_degenerate() {
         // omega_chol with a zero second row collapses eta2 to 0 deterministically, so the 2D
         // oracle should reduce to the 1D oracle applied to eta1 alone.
@@ -272,5 +387,42 @@ mod tests {
         );
 
         assert!((one_d - two_d).abs() < 1e-6, "one_d={one_d}, two_d={two_d}");
+    }
+
+    #[test]
+    fn marginal_loglik_2d_resolves_a_narrow_off_center_posterior_at_production_interval_count() {
+        // 2D counterpart of `marginal_loglik_1d_resolves_a_narrow_off_center_posterior_...`, at
+        // the exact production call signature (`subject_marginal_loglik_2d`, `truncation = 6.0,
+        // intervals = 16`) Tier 1/2 use. A diagonal `omega_chol` (uncorrelated eta1/eta2) makes
+        // the true marginal factor exactly into the sum of two independent 1D log-expectations
+        // (Fubini), so a high-resolution pair of `reference_marginal_loglik_1d` calls is an exact
+        // ground truth to compare the 2D oracle's production-scale answer against — not a
+        // reimplementation of the 2D oracle itself.
+        let omega1 = 2.0;
+        let omega2 = 1.5;
+        let sigma1 = 0.02;
+        let sigma2 = 0.03;
+        let y1 = 5.0;
+        let y2 = -3.0;
+
+        let nll1 = |eta1: f64| 0.5 * (y1 - eta1).powi(2) / (sigma1 * sigma1);
+        let nll2 = |eta2: f64| 0.5 * (y2 - eta2).powi(2) / (sigma2 * sigma2);
+        let data_conditional_nll_2d = |eta1: f64, eta2: f64| nll1(eta1) + nll2(eta2);
+
+        let two_d = reference_marginal_loglik_2d(
+            data_conditional_nll_2d,
+            [[omega1, 0.0], [0.0, omega2]],
+            6.0,
+            16,
+        );
+        let expected = reference_marginal_loglik_1d(nll1, omega1, 6.0, 4096)
+            + reference_marginal_loglik_1d(nll2, omega2, 6.0, 4096);
+
+        // Same audit-level precision expectation as the 1D test above (residual Simpson error at
+        // 16 panels, not a claim of near-machine-precision agreement).
+        assert!(
+            (two_d - expected).abs() < 1.0,
+            "two_d={two_d}, expected={expected}"
+        );
     }
 }

@@ -15,10 +15,24 @@ pub fn reference_normal_pdf(z: f64) -> f64 {
     INV_SQRT_2PI * (-0.5 * z * z).exp()
 }
 
-/// Composite Simpson's rule numerical integration of $f(z) \phi(z)$ over $[-A, A]$.
+/// Composite Simpson's rule numerical integration of $f(z) \phi(z)$ over $[-A, A]$. A thin
+/// symmetric-domain wrapper over [`reference_simpson_normal_expectation_on_interval`].
 pub fn reference_simpson_normal_expectation<F: Fn(f64) -> f64>(
     f: F,
     a: f64,
+    intervals: usize,
+) -> f64 {
+    reference_simpson_normal_expectation_on_interval(f, -a, a, intervals)
+}
+
+/// Composite Simpson's rule numerical integration of $f(z) \phi(z)$ over an arbitrary `[lo, hi]`
+/// (not necessarily centered at zero) — the general-interval primitive
+/// [`marginal_likelihood`](crate::marginal_likelihood) needs to window its quadrature around a
+/// located conditional mode rather than always spanning the full prior-scale domain.
+pub fn reference_simpson_normal_expectation_on_interval<F: Fn(f64) -> f64>(
+    f: F,
+    lo: f64,
+    hi: f64,
     intervals: usize,
 ) -> f64 {
     let n = if intervals % 2 != 0 {
@@ -26,11 +40,11 @@ pub fn reference_simpson_normal_expectation<F: Fn(f64) -> f64>(
     } else {
         intervals
     };
-    let h = (2.0 * a) / (n as f64);
+    let h = (hi - lo) / (n as f64);
 
-    let mut sum = f(-a) * reference_normal_pdf(-a) + f(a) * reference_normal_pdf(a);
+    let mut sum = f(lo) * reference_normal_pdf(lo) + f(hi) * reference_normal_pdf(hi);
     for i in 1..n {
-        let z = -a + (i as f64) * h;
+        let z = lo + (i as f64) * h;
         let weight = if i % 2 == 1 { 4.0 } else { 2.0 };
         sum += weight * f(z) * reference_normal_pdf(z);
     }
