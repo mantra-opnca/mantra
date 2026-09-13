@@ -428,6 +428,19 @@ thread_local! {
     /// regularized approximation instead of the exact factor (issue #143).
     static DAMPED_CLOSURE_SUBJECTS: RefCell<BTreeSet<SubjectId>> = const { RefCell::new(BTreeSet::new()) };
 
+    /// The #157 analog of `UNCONVERGED_CLOSURE_SUBJECTS`/`DAMPED_CLOSURE_SUBJECTS`: subjects whose
+    /// per-subject evaluation returned a hard error (`InformationDecomposition.failed_subjects` /
+    /// `PopulationLaplaceAdjointGradient.failed_subjects`) in *any* IFT closure/implicit-adjoint
+    /// evaluation performed during the current `fit_*` call, across every outer iteration.
+    /// Gradients/Hessians computed at a step where a subject hard-errored still proceed using the
+    /// remaining subjects (nothing here blocks that — that's `capture_subject_failures`'s whole
+    /// point), but callers of `finalize_result` need to know it happened, per AGENTS.md's
+    /// "failures stay in reports, not silently dropped." Distinct from `UNCONVERGED_CLOSURE_SUBJECTS`:
+    /// this is failure accounting only, not a soft non-convergence in an otherwise-successful
+    /// evaluation. Cleared alongside the others at the start of every `fit_*` entry point; read
+    /// once by `finalize_result`.
+    static FAILED_CLOSURE_SUBJECTS: RefCell<BTreeSet<SubjectId>> = const { RefCell::new(BTreeSet::new()) };
+
     /// The #155 analog of `DAMPED_CLOSURE_SUBJECTS`, one level up the stack: not a per-subject
     /// closure evaluation, but the per-outer-iteration Omega/residual expected-information metric
     /// (`variance_component_information_contribution`, called via `assemble_metric`'s Riemannian
@@ -442,6 +455,7 @@ pub(crate) fn clear_closure_cache() {
     CLOSURE_CACHE.with(|c| *c.borrow_mut() = None);
     UNCONVERGED_CLOSURE_SUBJECTS.with(|c| c.borrow_mut().clear());
     DAMPED_CLOSURE_SUBJECTS.with(|c| c.borrow_mut().clear());
+    FAILED_CLOSURE_SUBJECTS.with(|c| c.borrow_mut().clear());
     DAMPED_METRIC_BLOCKS.with(|c| c.borrow_mut().clear());
 }
 
@@ -469,6 +483,19 @@ pub(crate) fn record_damped_closure_subjects(subjects: &[SubjectId]) {
 
 pub(crate) fn closure_damped_subjects() -> Vec<SubjectId> {
     DAMPED_CLOSURE_SUBJECTS.with(|c| c.borrow().iter().cloned().collect())
+}
+
+pub(crate) fn record_failed_closure_subjects(subjects: &[SubjectId]) {
+    if subjects.is_empty() {
+        return;
+    }
+    FAILED_CLOSURE_SUBJECTS.with(|c| {
+        c.borrow_mut().extend(subjects.iter().cloned());
+    });
+}
+
+pub(crate) fn closure_failed_subjects() -> Vec<SubjectId> {
+    FAILED_CLOSURE_SUBJECTS.with(|c| c.borrow().iter().cloned().collect())
 }
 
 pub(crate) fn record_damped_metric_block(block: &'static str, regularization: f64) {
@@ -544,6 +571,7 @@ fn evaluate_cached_closure(
         )?;
     record_unconverged_closure_subjects(&unconverged_subjects);
     record_damped_closure_subjects(&damped_subjects);
+    record_failed_closure_subjects(&hessian.failed_subjects);
     CLOSURE_CACHE.with(|c| {
         *c.borrow_mut() = Some((flat, gradient.clone(), hessian.clone()));
     });
@@ -579,6 +607,7 @@ pub(crate) fn full_gradient(
             )?;
             record_unconverged_closure_subjects(&adjoint.unconverged_subjects);
             record_damped_closure_subjects(&adjoint.damped_subjects);
+            record_failed_closure_subjects(&adjoint.failed_subjects);
             adjoint.gradient.gradient.values
         }
     };
@@ -619,6 +648,7 @@ fn full_gradient_with_sensitivities(
     )?;
     record_unconverged_closure_subjects(&unconverged_subjects);
     record_damped_closure_subjects(&damped_subjects);
+    record_failed_closure_subjects(&hessian_decomposition.failed_subjects);
     CLOSURE_CACHE.with(|c| {
         *c.borrow_mut() = Some((
             flat,
@@ -1103,6 +1133,21 @@ pub(crate) fn finalize_result(
              subject's curvature contribution to that step was regularized rather than exact",
             closure_damped.len(),
             closure_damped
+                .iter()
+                .map(|s| s.0.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    let closure_failed = closure_failed_subjects();
+    if !closure_failed.is_empty() {
+        boundary_diagnostics.push(format!(
+            "{} subject(s) failed evaluation entirely (not merely non-convergence) during an \
+             intermediate gradient/Hessian evaluation while fitting ({}); that subject's \
+             contribution was dropped from that step's gradient/Hessian, though the final \
+             reported point above is checked independently",
+            closure_failed.len(),
+            closure_failed
                 .iter()
                 .map(|s| s.0.as_str())
                 .collect::<Vec<_>>()
@@ -3238,5 +3283,163 @@ mod tests {
             6
         );
         assert_eq!(res_bfgs_no_retry.population_evaluation.failures.len(), 1);
+    }
+
+    /// Same low-Fisher-info-subject recipe as [`test_dynamic_subject_retry_and_recovery`]'s
+    /// `no_retry_policy` case, but built to exercise a different code path: that test asserts on
+    /// `PopulationEvaluation`/`finalize_result`'s `permanently_excluded` accounting, while this one
+    /// asserts that the same hard per-subject failure, encountered inside an *intermediate*
+    /// `full_gradient`/closure evaluation (`FullImplicitClosure` is the default backend), is also
+    /// surfaced into `FitResult.boundary_diagnostics` via `InformationDecomposition.failed_subjects`
+    /// (issue #157) — not just silently dropped once at least one subject still succeeds.
+    fn low_fisher_info_population() -> mantra_data::SegmentedPopulation {
+        use mantra_data::{compile_events, EventKind, EventRecord};
+
+        let mut records = Vec::new();
+        let mut source_row = 0;
+        let times = [0.5, 1.0, 2.0, 4.0, 8.0];
+        let noise_units = NOISE_UNITS;
+
+        for (subject_index, (eta_cl, eta_v)) in ETAS.iter().enumerate() {
+            let subject = SubjectId(format!("subject-{subject_index:02}"));
+            records.push(EventRecord {
+                subject: subject.clone(),
+                time: 0.0,
+                order: Some(0),
+                source_row,
+                event: EventKind::BolusDose { amount: 100.0 },
+            });
+            source_row += 1;
+            let cl_i = TRUTH_CL * eta_cl.exp();
+            let v_i = TRUTH_V * eta_v.exp();
+            let k = cl_i / v_i;
+            for (time_index, time) in times.iter().enumerate() {
+                let prediction = 100.0 / v_i * (-k * time).exp();
+                let noise =
+                    noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
+                records.push(EventRecord {
+                    subject: subject.clone(),
+                    time: *time,
+                    order: None,
+                    source_row,
+                    event: EventKind::Observation {
+                        value: prediction + TRUTH_SIGMA_ADD * noise,
+                    },
+                });
+                source_row += 1;
+            }
+        }
+
+        let s6 = SubjectId("subject-06".into());
+        records.push(EventRecord {
+            subject: s6.clone(),
+            time: 0.0,
+            order: Some(0),
+            source_row,
+            event: EventKind::BolusDose { amount: 60.0 },
+        });
+        source_row += 1;
+        let cl_6 = TRUTH_CL;
+        let v_6 = TRUTH_V;
+        let k_6 = cl_6 / v_6;
+        for (time_index, time) in times.iter().enumerate() {
+            let prediction = 60.0 / v_6 * (-k_6 * time).exp();
+            let noise = noise_units[time_index % noise_units.len()];
+            records.push(EventRecord {
+                subject: s6.clone(),
+                time: *time,
+                order: None,
+                source_row,
+                event: EventKind::Observation {
+                    value: prediction + TRUTH_SIGMA_ADD * noise,
+                },
+            });
+            source_row += 1;
+        }
+
+        compile_events(&records).unwrap()
+    }
+
+    #[test]
+    fn fit_result_flags_failed_closure_subjects_seen_during_optimization() {
+        use mantra_model::UnidentifiableEtaPolicy;
+
+        let population = low_fisher_info_population();
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy {
+            capture_subject_failures: true,
+            retry_captured_subjects: false,
+            unidentifiable_eta_policy: UnidentifiableEtaPolicy::StrictError,
+            identifiability_threshold: 20.0,
+            ..RuntimePolicy::default()
+        };
+        let config = FitConfig {
+            max_iterations: 5,
+            ..FitConfig::default()
+        };
+        let result = fit_fisher(&initial, &population, &policy, &config).unwrap();
+        assert!(
+            result
+                .boundary_diagnostics
+                .iter()
+                .any(|line| line.contains("failed evaluation entirely")),
+            "expected a failed-closure-subject diagnostic, got {:?}",
+            result.boundary_diagnostics
+        );
+    }
+
+    #[test]
+    fn fit_result_omits_failed_closure_diagnostic_on_a_normal_run() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy {
+            eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+        let config = FitConfig {
+            max_iterations: 3,
+            ..FitConfig::default()
+        };
+        let result = fit_fisher(&initial, &population, &policy, &config).unwrap();
+        assert!(
+            !result
+                .boundary_diagnostics
+                .iter()
+                .any(|line| line.contains("failed evaluation entirely")),
+            "did not expect a failed-closure diagnostic on a well-conditioned run, got {:?}",
+            result.boundary_diagnostics
+        );
+    }
+
+    /// Consumption-gap half of issue #157: `PopulationLaplaceAdjointGradient.failed_subjects` was
+    /// already computed (issue #154's own scaffolding) but never read by the `ImplicitAdjoint`
+    /// backend branch of `full_gradient` until now.
+    #[test]
+    fn fit_result_flags_failed_closure_subjects_via_implicit_adjoint_backend() {
+        use mantra_model::{LaplaceGradientBackend, UnidentifiableEtaPolicy};
+
+        let population = low_fisher_info_population();
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy {
+            capture_subject_failures: true,
+            retry_captured_subjects: false,
+            unidentifiable_eta_policy: UnidentifiableEtaPolicy::StrictError,
+            identifiability_threshold: 20.0,
+            laplace_gradient_backend: LaplaceGradientBackend::ImplicitAdjoint,
+            ..RuntimePolicy::default()
+        };
+        let config = FitConfig {
+            max_iterations: 5,
+            ..FitConfig::default()
+        };
+        let result = fit_fisher(&initial, &population, &policy, &config).unwrap();
+        assert!(
+            result
+                .boundary_diagnostics
+                .iter()
+                .any(|line| line.contains("failed evaluation entirely")),
+            "expected a failed-closure-subject diagnostic via the ImplicitAdjoint backend, got {:?}",
+            result.boundary_diagnostics
+        );
     }
 }

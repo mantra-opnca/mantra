@@ -734,6 +734,7 @@ pub fn analyze_geometry(
         information,
         subjects,
         records,
+        failed_subjects,
     } = information_decomposition(
         request.information_kind,
         &model,
@@ -810,6 +811,31 @@ pub fn analyze_geometry(
             status: Status::Warning,
             message: "censored sampling times use the uncensored continuous-outcome expected-information approximation; LLOQ values are ignored".into(),
             context: Default::default(),
+        });
+    }
+    if !failed_subjects.is_empty() {
+        if status == Status::Ok {
+            status = Status::Warning;
+        }
+        diagnostics.push(Diagnostic {
+            code: "information_subjects_failed_evaluation".into(),
+            status: Status::Warning,
+            message: format!(
+                "{} of {} subject(s) failed numerical evaluation while building this information \
+                 decomposition; the reported information/spectrum reflect only the accepted subset",
+                failed_subjects.len(),
+                failed_subjects.len() + subjects.len()
+            ),
+            context: [(
+                "failed_subjects".to_string(),
+                failed_subjects
+                    .iter()
+                    .map(|s| s.0.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            )]
+            .into_iter()
+            .collect(),
         });
     }
     let baseline_coordinates = fixed_log_coordinates(&model);

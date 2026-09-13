@@ -107,7 +107,12 @@ organization reproduces that already independently validated result.
 | STOP decomposition identity | yes | yes | structural equality |
 
 Captured subject failures are retained explicitly as `total_subjects`, `evaluated_subjects`, and
-`failed_subjects`; failed subjects are not silently removed from the reported denominator.
+`failed_subjects`; failed subjects are not silently removed from the reported denominator. As of
+issue #157, `failed_subjects` (here, and the analogous field now on every `mantra-information`
+population-decomposition function) is also consumed downstream: `mantra-fit`'s `FullImplicitClosure`
+and `ImplicitAdjoint` gradient backends both record it into `FitResult.boundary_diagnostics` when an
+intermediate outer-iteration evaluation hard-fails a strict subset of subjects, rather than it being
+computed but left unread.
 
 ## 4. Validation-only unrolling experiment
 

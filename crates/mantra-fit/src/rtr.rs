@@ -55,9 +55,10 @@ use mantra_types::{MantraError, Result};
 use crate::rbfgs::{assemble_metric, riemannian_inner_product};
 use crate::{
     apply_coordinates, block_offsets, clear_closure_cache, finalize_result, read_coordinates,
-    record_damped_closure_subjects, record_unconverged_closure_subjects,
-    validate_eta_predictor_policy, validate_laplace_gradient_backend_optimizer_compatibility,
-    FitConfig, FitIteration, FitResult, IterationRejectionReason, JointCoordinates, OptimizerKind,
+    record_damped_closure_subjects, record_failed_closure_subjects,
+    record_unconverged_closure_subjects, validate_eta_predictor_policy,
+    validate_laplace_gradient_backend_optimizer_compatibility, FitConfig, FitIteration, FitResult,
+    IterationRejectionReason, JointCoordinates, OptimizerKind,
 };
 
 /// Computes the exact population Laplace NLL gradient and Hessian in coordinate order
@@ -80,6 +81,7 @@ fn full_gradient_and_hessian(
         )?;
     record_unconverged_closure_subjects(&unconverged_subjects);
     record_damped_closure_subjects(&damped_subjects);
+    record_failed_closure_subjects(&hessian_decomp.failed_subjects);
 
     let theta = &gradient_decomp.gradient.values;
     let h_raw = &hessian_decomp.information.values;

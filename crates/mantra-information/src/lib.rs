@@ -145,6 +145,20 @@ pub struct InformationDecomposition {
     pub information: InformationMatrix,
     pub subjects: Vec<SubjectInformationContribution>,
     pub records: Vec<RecordInformationContribution>,
+    /// Subjects whose per-subject evaluation returned a hard error while this decomposition was
+    /// being assembled (only possible when `RuntimePolicy.capture_subject_failures` is set —
+    /// otherwise a hard error aborts the whole call with `Err` instead of a partial
+    /// `InformationDecomposition`). Distinct from any closure-internal convergence/damping
+    /// diagnostic (e.g. `population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged`'s
+    /// `unconverged_subjects`/`damped_subjects`, or this struct's own
+    /// `SubjectInformationContribution.damping`): this is failure accounting only — the subject
+    /// contributed nothing at all to `information`/`subjects`/`records`, rather than a soft
+    /// non-convergence or numerical regularization in an otherwise-successful evaluation (issue
+    /// #157, mirroring #154/#143's `PopulationLaplaceAdjointGradient.failed_subjects`). Always
+    /// empty for decompositions built via `weighted_jacobian_decomposition`
+    /// (`IndividualExpectedFimAtEtaZero`, `ConditionalGaussNewton`), which has no partial-failure
+    /// capture support at all, and for `MonteCarloExpectedFim`.
+    pub failed_subjects: Vec<SubjectId>,
 }
 
 pub fn fixed_log_coordinates(model: &ExecutableModelPlan) -> Vec<f64> {
@@ -365,6 +379,7 @@ where
         },
         subjects: subject_contributions,
         records: record_contributions,
+        failed_subjects: Vec::new(),
     })
 }
 
@@ -520,6 +535,7 @@ pub fn population_observed_hessian_decomposition(
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
 
+    let mut failed_subjects: Vec<SubjectId> = Vec::new();
     let subject_results: Vec<(mantra_data::SubjectEvents, Vec<Vec<f64>>)> =
         if !policy.capture_subject_failures {
             let evaluate_all = || -> Result<Vec<(mantra_data::SubjectEvents, Vec<Vec<f64>>)>> {
@@ -583,6 +599,7 @@ pub fn population_observed_hessian_decomposition(
                     failures,
                 ));
             }
+            failed_subjects = failed.into_iter().map(|(id, _)| id).collect();
             successful.into_iter().map(|(_, r)| r.unwrap()).collect()
         };
 
@@ -618,6 +635,7 @@ pub fn population_observed_hessian_decomposition(
         },
         subjects: subject_contributions,
         records: record_contributions,
+        failed_subjects,
     })
 }
 
@@ -671,6 +689,7 @@ pub fn subject_score_outer_product_decomposition(
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
 
+    let mut failed_subjects: Vec<SubjectId> = Vec::new();
     let subject_scores: Vec<(mantra_data::SubjectEvents, Vec<f64>)> =
         if !policy.capture_subject_failures {
             let evaluate_all = || -> Result<Vec<(mantra_data::SubjectEvents, Vec<f64>)>> {
@@ -734,6 +753,7 @@ pub fn subject_score_outer_product_decomposition(
                     failures,
                 ));
             }
+            failed_subjects = failed.into_iter().map(|(id, _)| id).collect();
             let successful: Vec<_> = successful.into_iter().map(|(_, r)| r.unwrap()).collect();
             successful
         };
@@ -776,6 +796,7 @@ pub fn subject_score_outer_product_decomposition(
         },
         subjects: subject_contributions,
         records: record_contributions,
+        failed_subjects,
     })
 }
 
@@ -988,6 +1009,7 @@ pub fn expected_information_omega_log_cholesky_decomposition_cached(
         omega_derivatives.push(derivative);
     }
     let mut values = zero_matrix(dimension);
+    let mut failed_subjects: Vec<SubjectId> = Vec::new();
     let subject_results: Vec<(
         SubjectInformationContribution,
         Vec<RecordInformationContribution>,
@@ -1125,6 +1147,7 @@ pub fn expected_information_omega_log_cholesky_decomposition_cached(
                 failures,
             ));
         }
+        failed_subjects = failed.into_iter().map(|(id, _)| id).collect();
         let successful: Vec<_> = successful.into_iter().map(|(_, r)| r.unwrap()).collect();
         successful
     };
@@ -1158,6 +1181,7 @@ pub fn expected_information_omega_log_cholesky_decomposition_cached(
         },
         subjects: subject_contributions,
         records: record_contributions,
+        failed_subjects,
     })
 }
 
@@ -1225,6 +1249,7 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
     let coordinates = model.residual_log_coordinates();
     let dimension = coordinates.len();
     let mut values = zero_matrix(dimension);
+    let mut failed_subjects: Vec<SubjectId> = Vec::new();
     let subject_results: Vec<(
         SubjectInformationContribution,
         Vec<RecordInformationContribution>,
@@ -1358,6 +1383,7 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
                 failures,
             ));
         }
+        failed_subjects = failed.into_iter().map(|(id, _)| id).collect();
         successful.into_iter().map(|(_, r)| r.unwrap()).collect()
     };
 
@@ -1394,6 +1420,7 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
         },
         subjects: subject_contributions,
         records: record_contributions,
+        failed_subjects,
     })
 }
 
@@ -1487,6 +1514,7 @@ pub fn information_decomposition(
                 information: res.information,
                 subjects: Vec::new(),
                 records: Vec::new(),
+                failed_subjects: Vec::new(),
             })
         }
     }
@@ -2880,6 +2908,83 @@ mod tests {
         for val in &grad.gradient.values {
             assert!(val.is_finite());
         }
+
+        // 3. The hard-failed subject is not silently dropped (issue #157): it's named in the
+        // returned `InformationDecomposition.failed_subjects`, distinct from the accepted subset
+        // above.
+        assert_eq!(hess.failed_subjects, vec![SubjectId("subject-2".into())]);
+
+        // 4. Negative control: a population with no adversarial subject reports no failures.
+        let valid_only_records: Vec<_> = event_doc
+            .records
+            .iter()
+            .filter(|record| record.subject.0 != "subject-2")
+            .cloned()
+            .collect();
+        let valid_only_population = compile_events(&valid_only_records).unwrap();
+        let (_, hess_valid_only) = population_laplace_nll_implicit_function_theorem_closure(
+            &plan,
+            &valid_only_population,
+            &capture_policy,
+        )
+        .unwrap();
+        assert!(hess_valid_only.failed_subjects.is_empty());
+    }
+
+    #[test]
+    fn sibling_decompositions_report_forced_failed_subject() {
+        use mantra_data::compile_events;
+        use mantra_model::load_model_package;
+
+        let model_bytes =
+            include_bytes!("../../../validation/error-handling/fixtures/oral_lognormal.model.json");
+        let package = load_model_package(model_bytes).unwrap().package;
+        let plan = package.compile().unwrap();
+
+        let events_bytes = include_bytes!(
+            "../../../validation/error-handling/fixtures/mixed_population.events.json"
+        );
+        let event_doc: mantra_data::CanonicalEventDocument =
+            serde_json::from_slice(events_bytes).unwrap();
+        let population = compile_events(&event_doc.records).unwrap();
+
+        let capture_policy = RuntimePolicy {
+            capture_subject_failures: true,
+            ..RuntimePolicy::default()
+        };
+        let expected_failed = vec![SubjectId("subject-2".to_string())];
+
+        let observed_hessian =
+            population_observed_hessian_decomposition(&plan, &population, &capture_policy, 1e-4)
+                .unwrap();
+        assert_eq!(observed_hessian.failed_subjects, expected_failed);
+
+        let score_outer_product =
+            subject_score_outer_product_decomposition(&plan, &population, &capture_policy, 1e-4)
+                .unwrap();
+        assert_eq!(score_outer_product.failed_subjects, expected_failed);
+
+        let omega_expected_information = expected_information_omega_log_cholesky_decomposition(
+            &plan,
+            &population,
+            &capture_policy,
+            1e-4,
+        )
+        .unwrap();
+        assert_eq!(omega_expected_information.failed_subjects, expected_failed);
+
+        let residual_expected_information =
+            expected_information_residual_log_positive_decomposition(
+                &plan,
+                &population,
+                &capture_policy,
+                1e-4,
+            )
+            .unwrap();
+        assert_eq!(
+            residual_expected_information.failed_subjects,
+            expected_failed
+        );
     }
 
     #[test]

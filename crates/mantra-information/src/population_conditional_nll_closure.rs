@@ -1077,6 +1077,7 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
 
     let omega_precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
 
+    let mut failed_subjects: Vec<SubjectId> = Vec::new();
     let subject_closures: Vec<(
         mantra_data::SubjectEvents,
         SubjectImplicitFunctionTheoremClosure,
@@ -1154,6 +1155,7 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
                 failures,
             ));
         }
+        failed_subjects = failed.into_iter().map(|(id, _)| id).collect();
         successful.into_iter().map(|(_, r)| r.unwrap()).collect()
     };
 
@@ -1238,6 +1240,7 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
         },
         subjects: hessian_subjects,
         records: record_contributions,
+        failed_subjects,
     };
     Ok((gradient, hessian))
 }
@@ -1345,6 +1348,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
         SubjectLaplaceImplicitFunctionTheoremClosure,
         Vec<crate::RecordInformationContribution>,
     );
+    let mut failed_subjects: Vec<SubjectId> = Vec::new();
     let subject_closures: Vec<SubjectClosureWithRecords> = if !policy.capture_subject_failures {
         let evaluate_all = || -> Result<Vec<SubjectClosureWithRecords>> {
             population
@@ -1423,6 +1427,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
                 failures,
             ));
         }
+        failed_subjects = failed.into_iter().map(|(id, _)| id).collect();
         successful.into_iter().map(|(_, r)| r.unwrap()).collect()
     };
 
@@ -1513,6 +1518,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
         },
         subjects: hessian_subjects,
         records: record_contributions,
+        failed_subjects,
     };
     Ok((
         gradient,
@@ -1885,5 +1891,71 @@ mod tests {
             result.unconverged_subjects,
             vec![population.subjects[0].subject.clone()]
         );
+    }
+
+    /// Same adversarial fixture as `lib.rs`'s `population_closure_captures_subject_failures_when_enabled`
+    /// (one hard-failing subject, `subject-2`, mixed with two valid subjects) — reused here to
+    /// exercise `population_conditional_nll_implicit_function_theorem_closure`'s `failed_subjects`
+    /// accounting directly (issue #157).
+    fn adversarial_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let model_bytes =
+            include_bytes!("../../../validation/error-handling/fixtures/oral_lognormal.model.json");
+        let package = load_model_package(model_bytes).unwrap().package;
+        let plan = package.compile().unwrap();
+
+        let events_bytes = include_bytes!(
+            "../../../validation/error-handling/fixtures/mixed_population.events.json"
+        );
+        let event_doc: mantra_data::CanonicalEventDocument =
+            serde_json::from_slice(events_bytes).unwrap();
+        let population = compile_events(&event_doc.records).unwrap();
+        (plan, population)
+    }
+
+    #[test]
+    fn population_conditional_nll_closure_reports_forced_failed_subject() {
+        let (model, population) = adversarial_fixture();
+        let capture_policy = RuntimePolicy {
+            capture_subject_failures: true,
+            ..RuntimePolicy::default()
+        };
+        let (_, hessian) = population_conditional_nll_implicit_function_theorem_closure(
+            &model,
+            &population,
+            &capture_policy,
+        )
+        .unwrap();
+        assert_eq!(
+            hessian.failed_subjects,
+            vec![SubjectId("subject-2".to_string())]
+        );
+    }
+
+    #[test]
+    fn population_conditional_nll_closure_failed_subjects_empty_on_a_normal_run() {
+        let (model, _) = adversarial_fixture();
+        let events_bytes = include_bytes!(
+            "../../../validation/error-handling/fixtures/mixed_population.events.json"
+        );
+        let event_doc: mantra_data::CanonicalEventDocument =
+            serde_json::from_slice(events_bytes).unwrap();
+        let filtered: Vec<_> = event_doc
+            .records
+            .iter()
+            .filter(|record| record.subject.0 != "subject-2")
+            .cloned()
+            .collect();
+        let valid_only_population = compile_events(&filtered).unwrap();
+        let capture_policy = RuntimePolicy {
+            capture_subject_failures: true,
+            ..RuntimePolicy::default()
+        };
+        let (_, hessian) = population_conditional_nll_implicit_function_theorem_closure(
+            &model,
+            &valid_only_population,
+            &capture_policy,
+        )
+        .unwrap();
+        assert!(hessian.failed_subjects.is_empty());
     }
 }
