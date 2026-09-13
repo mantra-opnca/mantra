@@ -129,9 +129,11 @@ For each tier, `crates/mantra-fit/examples/calibration_ladder.rs`:
    and exports them to `reports/datasets/<tier>.csv` (see "External validation" above).
 2. Refits each replicate from a deliberately displaced **initial** model via
    `fit_with_optimizer(NaturalGradient, ...)`, then computes parameter uncertainty via
-   `estimate_parameter_uncertainty`. Tiers 0/1/2 use a tightened `objective_tolerance` (1e-9,
-   `max_iterations = 250`) to avoid the premature-stopping failure mode in point 3 above; Tier 6
-   keeps the cheaper default tolerance/budget because of its own cost problem (issue #112).
+   `estimate_parameter_uncertainty`. All four tiers use a tightened `objective_tolerance` (1e-9,
+   `max_iterations = 250`) to avoid the premature-stopping failure mode in point 3 above — Tier 6
+   used to keep a cheaper default tolerance/budget purely because of its own cost problem (issue
+   #112), but that budget is shared across all tiers now that #112 is fixed (see the Cost note
+   below).
 3. Compares each fitted parameter against its known truth value: bias, relative bias, 95%
    interval coverage (`|estimate - truth| <= 1.96 * SE`), convergence, and boundary diagnostics.
 4. Audits the fitted `LaplaceContinuous` objective against an independent marginal-likelihood
@@ -229,6 +231,42 @@ Tier 6's only real gate: mean 596.9, range 33.2-1790.5 across 28 replicates — 
 spread from a now-correct oracle, confirming the audit is sensitive to real curvature rather than
 silently degenerate.
 
+**Re-investigated post-#154/#143/#155/#157, still not resolved.** Five commits landed after the
+numbers above were measured, all touching the exact `NaturalGradient`/`DampedNewton` machinery
+Tier 6's fits rely on: a fix for `damped_newton_eta_search` stalling/diverging on stiff
+`generic_ode` surfaces (`d121881`, against `mm_stiff`/#150), a fix for `damped_newton_direction`'s
+overly pessimistic Gershgorin damping floor stalling conditional-mode search (#154), a
+damped-Cholesky fallback plus real per-subject error surfacing for the joint eta-eta Hessian
+(#143), and Cholesky damping for the population-level information contribution plus
+hard-failed-subject accounting (#155, #157). A fresh 5-replicate smoke-scale re-run (same seed,
+current `main`) shows these fixes changed *how* Tier 6 fails without fixing *that* it fails: the
+one replicate that previously hard-crashed (`fit_error`, all-subjects IFT-closure failure) now
+completes instead of crashing, but lands on a badly degenerate `VMAX`/`KM` → 0 solution rather than
+a correct fit; the other four replicates are essentially unchanged (still 250-iteration-cap-bound,
+`converged: false`, comparable bias). Two of the issue's own three suggested directions were then
+tested directly and ruled out: quadrupling the budget (`max_iterations` 250 → 1000, tested via a
+temporary local edit, not committed) left every replicate's estimates within ~1% of its
+250-iteration result while costing 2-7x the runtime (one replicate: 493s → 1931s) — this is a
+plateaued/stuck optimizer, not a slowly-converging one; `--eta-optimizer fisher-scoring` on the
+same 5 replicates took over 55 minutes without finishing what `damped-newton` completes in ~12
+(consistent with #125's prior finding on the old 2-random-effect design). `TrustRegion` and
+natural-gradient step/`metric_ridge` tuning remain untested — see issue #133's own discussion for
+why this repo prefers not to guess at new tunable defaults without evidence. Tier 6's gates in
+`verify_calibration_ladder.py` are unchanged by this finding (still a loose regression guard, not
+an accuracy claim).
+
+**Side discovery: Tier 0 improved dramatically.** The same smoke re-run shows Tier 0 (unrelated to
+Tier 6's Michaelis-Menten ridge) went from 25-40 of 40 subjects' conditional modes failing to
+converge on *every* replicate (`converged: false`, iteration counts in the single digits — a
+symptom matching [issue #132](https://github.com/jprybylski/mantra/issues/132)'s "domain: real
+fits stop after ~7 iterations" finding) to 0 failed subjects on every replicate, `converged: true`,
+iteration counts in a plausible 70-185 range, THETA mean absolute bias 12.7% → 2.0%, and the
+Laplace-vs-quadrature error (which should be ~0 for Tier 0's exact closed-form case) dropping from
+a mean of 40.3 (far above the 1e-6 full-mode gate) to 3.1e-14. This strongly suggests #132 is
+fixed by the same commits, but this was only checked at smoke scale (n=20) as a side effect of
+investigating #133, not confirmed via #132's own full-scale (n=500) methodology — see the comment
+left on #132 with this evidence.
+
 **RTR on Tier 6, post-redesign — [issue #115](https://github.com/jprybylski/mantra/issues/115).**
 `OptimizerKind::Rtr`'s original stall report (fast initial progress, then a permanent
 `step: 0.0` flatline) was measured against the *pre-#113* fixture, so it was never confirmed
@@ -271,8 +309,8 @@ full-scale run since this fix landed surfaces a different, unexplained problem s
 | [#112](https://github.com/jprybylski/mantra/issues/112) | Tier 6 `generic_ode` fitting is disproportionately slow (23+ CPU-min for 8 subjects) | Fixed (#117, #118, #119, #124 — a 30-iteration fit is now ~17-45s) |
 | [#113](https://github.com/jprybylski/mantra/issues/113) | Tier 6 fixture under-identified (2.7 subjects/Omega-term, KA/Km/Vmax ridge) | **Fixed** — single random effect + repositioned sampling windows; `KA` mean absolute bias 42-61% → 8.9% |
 | [#114](https://github.com/jprybylski/mantra/issues/114) | `converged` flag unreliable in both directions | Worked around in verification methodology, not fixed |
-| [#132](https://github.com/jprybylski/mantra/issues/132) | Tier 0 (`domain: "real"`) fails every full-scale gate; optimizer stops after ~7 iterations (mean) of a 250 budget | Filed (side-discovery while implementing #113), not fixed — unrelated to Tier 6 |
-| [#133](https://github.com/jprybylski/mantra/issues/133) | Tier 6 fits still don't converge in 250 iterations; coverage below nominal even for `KA`/`V` | Filed (side-discovery while implementing #113), not fixed |
+| [#132](https://github.com/jprybylski/mantra/issues/132) | Tier 0 (`domain: "real"`) fails every full-scale gate; optimizer stops after ~7 iterations (mean) of a 250 budget | Filed (side-discovery while implementing #113); a smoke-scale re-run post-#143/#154/#155/#157 shows this likely fixed (see Tier 6 section above), pending a full-scale re-confirmation |
+| [#133](https://github.com/jprybylski/mantra/issues/133) | Tier 6 fits still don't converge in 250 iterations; coverage below nominal even for `KA`/`V` | Filed (side-discovery while implementing #113); re-investigated post-#143/#154/#155/#157 — unlike Tier 0, not fixed by those commits, and larger `max_iterations`/`FisherScoring` both ruled out (see Tier 6 section above) |
 | [#134](https://github.com/jprybylski/mantra/issues/134) | Tier 1/2 full-scale (500-replicate) gates have never been validated; some fail (omega/residual coverage, mean-absolute bias) | Filed (side-discovery while implementing #113), not fixed — likely a threshold-calibration gap, not a scientific defect |
 | a latent bug in `mantra-reference::marginal_likelihood` | `log_expectation_of_negated`'s numerical-stability shift overflowed `exp()` when a subject's true mode is far from `z=0` | **Fixed** while implementing #113 (both the 1D and 2D oracles), with a regression test |
 

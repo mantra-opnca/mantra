@@ -56,10 +56,13 @@ THRESHOLDS = {
     "smoke": {
         "convergence_floor": {0: 0.5, 1: 0.5, 2: 0.4, 6: 0.0},
         # Tier 6's bound is a loose regression guard, not an accuracy claim — see module doc and
-        # issue #133. A measured smoke run (post-#113) showed mean absolute relative bias of
-        # KA 0.5-11.8%, V -0.2-7.4%, VMAX/KM/SIGMA_ADD/omega up to ~430% on individual replicates
-        # at this tiny n=4; 500% is comfortably above that, tight enough to catch a genuine future
-        # blowup without pretending this is a calibration claim.
+        # issue #133 (re-investigated post-#143/#154/#155/#157, still not resolved by those
+        # fixes — see `validation/calibration_ladder/README.md`'s Tier 6 section). A measured
+        # smoke run on current `main` (n=5) showed relative bias ranging KA -10.4-18.1%,
+        # V -0.2-13.5%, VMAX -91.5--9.3%, KM -100-14.3%, SIGMA_ADD -18.7-288.6%,
+        # omega_variance[ETA_VMAX] -63.2-76.6%; 500% is comfortably above the worst of these,
+        # tight enough to catch a genuine future blowup without pretending this is a calibration
+        # claim.
         "relative_bias_bound_percent": {0: 60.0, 1: 60.0, 2: 80.0, 6: 500.0},
         "empirical_sd_vs_se_ratio_bounds": (0.2, 5.0),
         "false_convergence_max_fraction": 0.5,
@@ -77,9 +80,13 @@ THRESHOLDS = {
     "full": {
         "convergence_floor": {0: 0.98, 1: 0.95, 2: 0.90, 6: 0.0},
         # Tier 6: same loose-regression-guard rationale as smoke, calibrated against a measured
-        # 30-replicate full run (post-#113) showing mean absolute relative bias of KA 8.9%, V 6.0%,
-        # VMAX 29.1%, KM 30.9%, SIGMA_ADD 65.0%, omega_variance[ETA_VMAX] 101.2% — 300% leaves
-        # comfortable headroom above all of these without being toothless.
+        # 30-replicate full run (post-#113, pre-#143/#154/#155/#157) showing mean absolute
+        # relative bias of KA 8.9%, V 6.0%, VMAX 29.1%, KM 30.9%, SIGMA_ADD 65.0%,
+        # omega_variance[ETA_VMAX] 101.2% — 300% leaves comfortable headroom above all of these
+        # without being toothless. A smoke-scale (n=5) re-check post-#143/#154/#155/#157 found
+        # comparable bias magnitudes (see the smoke threshold comment above and issue #133) —
+        # this full-scale bound has not been re-measured at n=30 since those fixes, since they
+        # were found not to change Tier 6's outcome.
         "relative_bias_bound_percent": {0: 5.0, 1: 5.0, 2: 15.0, 6: 300.0},
         "empirical_sd_vs_se_ratio_bounds": (0.7, 1.4),
         "false_convergence_max_fraction": 0.05,
