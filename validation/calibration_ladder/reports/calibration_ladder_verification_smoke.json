@@ -220,33 +220,33 @@
     },
     {
       "test": "tier1_coverage_wilson_ci_contains_nominal_omega_variance[ETA_CL]",
-      "observed_coverage": 0.85,
+      "observed_coverage": 0.95,
       "n": 20,
       "wilson_95_ci": [
-        0.6395811333571357,
-        0.9476312545132735
+        0.7638688045357189,
+        0.9911185512976646
       ],
       "gated": false,
       "passed": true
     },
     {
       "test": "tier1_coverage_wilson_ci_contains_nominal_omega_covariance[ETA_V,ETA_CL]",
-      "observed_coverage": 0.9,
+      "observed_coverage": 0.85,
       "n": 20,
       "wilson_95_ci": [
-        0.6989663528135878,
-        0.9721335190383086
+        0.6395811333571357,
+        0.9476312545132735
       ],
       "gated": false,
       "passed": true
     },
     {
       "test": "tier1_coverage_wilson_ci_contains_nominal_omega_variance[ETA_V]",
-      "observed_coverage": 0.85,
+      "observed_coverage": 0.95,
       "n": 20,
       "wilson_95_ci": [
-        0.6395811333571357,
-        0.9476312545132735
+        0.7638688045357189,
+        0.9911185512976646
       ],
       "gated": false,
       "passed": true
@@ -433,17 +433,28 @@
     },
     {
       "test": "tier2_coverage_wilson_ci_contains_nominal_Ka",
-      "observed_coverage": 0.95,
+      "observed_coverage": 1.0,
       "n": 20,
       "wilson_95_ci": [
-        0.7638688045357189,
-        0.9911185512976646
+        0.8388748398148704,
+        1.0000000000000002
       ],
       "gated": true,
       "passed": true
     },
     {
       "test": "tier2_coverage_wilson_ci_contains_nominal_SIGMA_ADD",
+      "observed_coverage": 1.0,
+      "n": 20,
+      "wilson_95_ci": [
+        0.8388748398148704,
+        1.0000000000000002
+      ],
+      "gated": false,
+      "passed": true
+    },
+    {
+      "test": "tier2_coverage_wilson_ci_contains_nominal_SIGMA_PROP",
       "observed_coverage": 0.95,
       "n": 20,
       "wilson_95_ci": [
@@ -454,23 +465,12 @@
       "passed": true
     },
     {
-      "test": "tier2_coverage_wilson_ci_contains_nominal_SIGMA_PROP",
-      "observed_coverage": 0.85,
-      "n": 20,
-      "wilson_95_ci": [
-        0.6395811333571357,
-        0.9476312545132735
-      ],
-      "gated": false,
-      "passed": true
-    },
-    {
       "test": "tier2_coverage_wilson_ci_contains_nominal_omega_variance[ETA_CL]",
-      "observed_coverage": 0.85,
+      "observed_coverage": 0.9,
       "n": 20,
       "wilson_95_ci": [
-        0.6395811333571357,
-        0.9476312545132735
+        0.6989663528135878,
+        0.9721335190383086
       ],
       "gated": false,
       "passed": true
@@ -620,11 +620,11 @@
     },
     {
       "test": "tier6_coverage_wilson_ci_contains_nominal_SIGMA_ADD",
-      "observed_coverage": 0.8,
+      "observed_coverage": 1.0,
       "n": 5,
       "wilson_95_ci": [
-        0.375534627029995,
-        0.9637758917743693
+        0.5655175313406071,
+        1.0
       ],
       "gated": false,
       "passed": true

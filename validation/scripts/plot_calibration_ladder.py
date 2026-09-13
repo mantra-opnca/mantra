@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""Renders the G1 calibration ladder dashboard (Issue #10): one panel per tier showing
+"""Renders the G1 calibration ladder dashboard (Issue #10): one forest-plot panel per tier showing
 per-parameter relative bias (mean +/- Monte Carlo SE across replicates) and observed 95%
-coverage, plus a dedicated Tier 6 panel plotting the Laplace-vs-quadrature error against
-replicate index (the "Laplace-approximation failure map" from spec section 7.10).
+coverage, plus a second, dedicated panel for Tier 6 plotting the Laplace-vs-quadrature error
+against replicate index (the "Laplace-approximation failure map" from spec section 7.10). Tier 6
+gets both panels: the same bias/coverage forest plot every other tier gets (its per-parameter
+numbers are real since issue #133's `Rtr` switch and #161's quadrature-oracle fix, even though
+they're a reported regression guard rather than a hard-gated accuracy claim — see
+`validation/calibration_ladder/README.md`), plus the failure-map panel no other tier has, since
+that diagnostic is Tier 6's own dedicated gate (`tier6_laplace_failure_map_nondegenerate`).
 
 Reads only the checked-in `calibration_ladder_<mode>.json` report; hand-rolls SVG (no
 matplotlib dependency) following `plot_simple_diagnostics.py`'s dark-theme convention.
@@ -39,8 +44,14 @@ def bias_summary(tier: dict) -> list[dict]:
         for entry in record.get("per_parameter", []):
             if entry["relative_bias_percent"] is not None:
                 by_parameter.setdefault(entry["parameter"], []).append(entry["relative_bias_percent"])
-            if entry.get("covered_95") is not None:
-                coverage_by_parameter.setdefault(entry["parameter"], []).append(entry["covered_95"])
+            # Prefer the empirical draw-based coverage (issues #132/#134's fix for Wald-normal
+            # under-coverage on boundary-constrained parameters); fall back to the Wald-based field
+            # for older reports that predate it.
+            covered = entry.get("covered_95_empirical")
+            if covered is None:
+                covered = entry.get("covered_95")
+            if covered is not None:
+                coverage_by_parameter.setdefault(entry["parameter"], []).append(covered)
     rows = []
     for parameter, values in sorted(by_parameter.items()):
         if not values:
@@ -158,17 +169,19 @@ def main() -> None:
     panel_width = 900
     panel_height = 220
     tiers = report["tiers"]
-    total_height = panel_height * len(tiers) + 20
+    # Tier 6 gets two stacked panels (bias/coverage forest plot + failure map); every other tier
+    # gets one.
+    total_height = panel_height * (len(tiers) + sum(1 for t in tiers if t["tier"] == 6)) + 20
 
     svg = [svg_header(panel_width + 20, total_height)]
     y = 10
     for tier in tiers:
+        rows = bias_summary(tier)
+        svg.append(bias_panel(10, y, panel_width, panel_height, tier, rows))
+        y += panel_height
         if tier["tier"] == 6:
             svg.append(tier6_failure_map_panel(10, y, panel_width, panel_height, tier))
-        else:
-            rows = bias_summary(tier)
-            svg.append(bias_panel(10, y, panel_width, panel_height, tier, rows))
-        y += panel_height
+            y += panel_height
     svg.append("</svg>")
 
     output_path = assets_dir / f"calibration_ladder_{mode}.svg"

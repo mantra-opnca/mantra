@@ -26,7 +26,7 @@ use mantra_engine::{
 };
 use mantra_fit::{
     estimate_parameter_uncertainty, fit_with_optimizer, FitConfig, FitResult, OptimizerKind,
-    ParameterUncertaintyRequest,
+    ParameterUncertaintyRequest, UncertaintyDrawRequest,
 };
 use mantra_model::{
     load_model_package, EtaOptimizerMode, ExecutableModelPlan, GenericOdeSolverPolicy,
@@ -264,6 +264,7 @@ fn run_tier(
         let outcome = run_replicate(
             tier,
             replicate,
+            seed,
             &population,
             &simulation_report,
             &initial_pkg,
@@ -305,6 +306,7 @@ fn run_tier(
 fn run_replicate(
     tier: &TierSpec,
     replicate: usize,
+    seed: u64,
     population: &SegmentedPopulation,
     simulation_report: &SimulationReport,
     initial_pkg: &ModelPackage,
@@ -359,12 +361,32 @@ fn run_replicate(
     )
     .map_err(|error| error.to_string())?;
 
+    // Issues #132/#134: a naive symmetric Wald interval (`estimate +/- 1.96 * standard_error`) on
+    // the natural (constrained) scale under-covers `omega_*`/`SIGMA_*` parameters near their
+    // positive/PSD boundary — confirmed at full scale (n=500) to be a persistent property, not a
+    // sample-size artifact. Requesting draws here reuses the already-supported, already-validated
+    // geometric-uncertainty draw mechanism (`validation/geometric_uncertainty/`): each draw is a
+    // Gaussian tangent vector in the (unconstrained) coordinate chart, pushed through the *exact*
+    // nonlinear chart-to-natural map, so the resulting empirical quantiles are asymmetric exactly
+    // where the boundary skews the true sampling distribution. Cost is negligible — the population
+    // Hessian is evaluated once per replicate regardless of `draws`, and each draw afterward is
+    // just a cached-Cholesky whiten plus a cheap analytic forward map (no ODE solve, no per-subject
+    // conditional-mode search). The draw seed is derived from this replicate's own index so the
+    // 1,000 tangent draws vary across Monte Carlo replicates instead of repeating identical noise.
+    // `d_ofv` stays unset: it would add a full population objective evaluation per draw, which this
+    // fix doesn't need.
     let uncertainty = estimate_parameter_uncertainty(
         initial_pkg,
         &fit_result,
         &replicate_population,
         policy,
-        &ParameterUncertaintyRequest::default(),
+        &ParameterUncertaintyRequest {
+            draws: Some(UncertaintyDrawRequest {
+                seed: seed.wrapping_add(replicate as u64),
+                ..UncertaintyDrawRequest::default()
+            }),
+            ..ParameterUncertaintyRequest::default()
+        },
     )
     .map_err(|error| error.to_string())?;
 
@@ -377,6 +399,12 @@ fn run_replicate(
         let standard_error = summary.natural.standard_deviation;
         let relative_bias_percent = 100.0 * (estimate - truth) / truth;
         let covered_95 = standard_error.map(|se| (estimate - truth).abs() <= 1.959964 * se);
+        // Empirical draw-based coverage: the two `natural` quantiles nearest 0.025/0.975 (the
+        // default `quantile_probabilities`), asymmetric and boundary-respecting by construction —
+        // see the comment above `estimate_parameter_uncertainty` for why. `None` when draws failed
+        // to produce enough of the requested quantiles for this parameter (e.g. every draw
+        // rejected), so the verifier can fall back to `covered_95`.
+        let covered_95_empirical = empirical_95_coverage(&summary.natural.quantiles, truth);
         per_parameter.push(serde_json::json!({
             "parameter": summary.descriptor.parameter,
             "truth": truth,
@@ -384,6 +412,7 @@ fn run_replicate(
             "standard_error": standard_error,
             "relative_bias_percent": relative_bias_percent,
             "covered_95": covered_95,
+            "covered_95_empirical": covered_95_empirical,
         }));
     }
 
@@ -403,6 +432,34 @@ fn run_replicate(
         "per_parameter": per_parameter,
         "laplace_vs_quadrature_abs_error": laplace_vs_quadrature_abs_error,
     }))
+}
+
+/// Finds the two `quantiles` entries nearest probability 0.025 and 0.975 (the default
+/// `quantile_probabilities`, but matched by value rather than a hardcoded index so this stays
+/// correct if a caller ever requests a different set) and reports whether `truth` falls between
+/// them. Returns `None` when `quantiles` is empty (draws not requested, or every draw failed to
+/// produce a valid point for this parameter), so callers can fall back to the Wald-based check.
+fn empirical_95_coverage(quantiles: &[mantra_fit::QuantileValue], truth: f64) -> Option<bool> {
+    if quantiles.is_empty() {
+        return None;
+    }
+    let lower = quantiles
+        .iter()
+        .min_by(|a, b| {
+            (a.probability - 0.025)
+                .abs()
+                .total_cmp(&(b.probability - 0.025).abs())
+        })?
+        .value;
+    let upper = quantiles
+        .iter()
+        .min_by(|a, b| {
+            (a.probability - 0.975)
+                .abs()
+                .total_cmp(&(b.probability - 0.975).abs())
+        })?
+        .value;
+    Some(lower <= truth && truth <= upper)
 }
 
 /// Rebuilds a `SegmentedPopulation` with this replicate's simulated observation values
