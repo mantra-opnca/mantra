@@ -18,17 +18,15 @@ use mantra_engine::{
     evaluate_population_with_cache, solve_cholesky, solve_cholesky_transpose_back_substitution,
     SubjectModeCache,
 };
-use mantra_information::{
-    expected_fim_eta_zero, expected_information_omega_log_cholesky_cached,
-    expected_information_residual_log_positive_cached,
-};
+use mantra_information::expected_fim_eta_zero;
 use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
 use crate::{
     apply_coordinates, clear_closure_cache, finalize_result, full_gradient,
-    is_step_acceptable_armijo, read_coordinates, validate_eta_predictor_policy, FitConfig,
-    FitIteration, FitResult, OptimizerKind,
+    is_step_acceptable_armijo, omega_expected_information_metric, read_coordinates,
+    residual_expected_information_metric, validate_eta_predictor_policy, FitConfig, FitIteration,
+    FitResult, OptimizerKind,
 };
 
 /// Fits the population model using Riemannian BFGS (R-BFGS) on the product manifold.
@@ -400,12 +398,9 @@ pub(crate) fn assemble_metric(
     let step = config.finite_difference_step;
     let fixed_metric =
         expected_fim_eta_zero(model, population, step, policy.generic_ode_solver)?.values;
-    let omega_metric =
-        expected_information_omega_log_cholesky_cached(model, population, policy, step, cache)?
-            .values;
+    let omega_metric = omega_expected_information_metric(model, population, policy, step, cache)?;
     let residual_metric =
-        expected_information_residual_log_positive_cached(model, population, policy, step, cache)?
-            .values;
+        residual_expected_information_metric(model, population, policy, step, cache)?;
 
     let p = fixed_metric.len();
     let o = omega_metric.len();

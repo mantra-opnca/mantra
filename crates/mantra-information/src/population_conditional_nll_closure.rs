@@ -1169,6 +1169,7 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
         hessian_subjects.push(SubjectInformationContribution {
             subject: subject.subject.clone(),
             values: closure.hessian.clone(),
+            damping: closure.eta_hessian_damping,
         });
         record_contributions.extend(subject_only_record_contributions(
             subject,
@@ -1215,6 +1216,10 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
         },
         subjects: gradient_subjects,
     };
+    let regularization = hessian_subjects
+        .iter()
+        .map(|s| s.damping)
+        .fold(0.0_f64, f64::max);
     let hessian = InformationDecomposition {
         information: InformationMatrix {
             kind: InformationKind::PopulationConditionalNllObservedHessian,
@@ -1227,7 +1232,7 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
             observation_model: observation_model_name(&model.residual).into(),
             censoring_treatment,
             missing_treatment,
-            regularization: 0.0,
+            regularization,
             factorization_status: factorization_status(&hessian_values),
             values: hessian_values,
         },
@@ -1442,6 +1447,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
         hessian_subjects.push(SubjectInformationContribution {
             subject: subject.clone(),
             values: closure.hessian.clone(),
+            damping: closure.eta_hessian_damping,
         });
         sensitivities.insert(subject, closure.eta_theta_sensitivity);
         record_contributions.extend(records);
@@ -1485,6 +1491,10 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
         },
         subjects: gradient_subjects,
     };
+    let regularization = hessian_subjects
+        .iter()
+        .map(|s| s.damping)
+        .fold(0.0_f64, f64::max);
     let hessian = InformationDecomposition {
         information: InformationMatrix {
             kind: InformationKind::PopulationLaplaceNllObservedHessian,
@@ -1497,7 +1507,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
             observation_model: observation_model_name(&model.residual).into(),
             censoring_treatment,
             missing_treatment,
-            regularization: 0.0,
+            regularization,
             factorization_status: factorization_status(&hessian_values),
             values: hessian_values,
         },

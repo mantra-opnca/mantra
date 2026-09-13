@@ -100,6 +100,12 @@ pub struct InformationMatrix {
     pub observation_model: String,
     pub censoring_treatment: String,
     pub missing_treatment: String,
+    /// Largest per-subject `cholesky_with_damping_floor` damping applied while assembling this
+    /// matrix (issue #155), or `0.0` for a kind that never needed it. Nonzero means at least one
+    /// subject's mathematically-guaranteed-PD covariance lost that property to floating-point
+    /// error at some extreme scaling and was regularized rather than exact — reported here per
+    /// the scientific-development spec's requirement that a FIM-shaped report always state
+    /// "regularization applied", not silently apply it.
     pub regularization: f64,
     pub factorization_status: String,
     pub values: Vec<Vec<f64>>,
@@ -110,6 +116,15 @@ pub struct InformationMatrix {
 pub struct SubjectInformationContribution {
     pub subject: SubjectId,
     pub values: Vec<Vec<f64>>,
+    /// Nonzero when this subject's contribution required
+    /// `mantra_model::cholesky_with_damping_floor` regularization to keep its marginal
+    /// covariance `V = J*Omega*J^T + R` numerically positive definite (issue #155, the
+    /// `variance_component_information_contribution` analog of #143's
+    /// `eta_hessian_damping`). `V` is mathematically guaranteed PD; a nonzero value here
+    /// means floating-point error at extreme scaling forced a regularized approximation,
+    /// not genuine indefiniteness. Always `0.0` for contributions that never call
+    /// `variance_component_information_contribution`.
+    pub damping: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -328,6 +343,7 @@ where
         subject_contributions.push(SubjectInformationContribution {
             subject: subject.subject.clone(),
             values: subject_values,
+            damping: 0.0,
         });
         record_contributions.extend(sub_records);
     }
@@ -575,6 +591,7 @@ pub fn population_observed_hessian_decomposition(
         subject_contributions.push(SubjectInformationContribution {
             subject: subject.subject.clone(),
             values: subject_values.clone(),
+            damping: 0.0,
         });
         record_contributions.extend(subject_only_record_contributions(
             subject,
@@ -732,6 +749,7 @@ pub fn subject_score_outer_product_decomposition(
         subject_contributions.push(SubjectInformationContribution {
             subject: subject.subject.clone(),
             values: subject_values,
+            damping: 0.0,
         });
         record_contributions.extend(subject_only_record_contributions(
             subject,
@@ -872,15 +890,22 @@ fn subject_linearization_at_conditional_mode(
 /// with respect to a block's coordinates, returns that subject's contribution to the block's
 /// expected (Fisher) information: the standard linearized/REML-style formula
 /// `0.5 * tr(V^-1 dV/da * V^-1 dV/db)`, the same construction used for variance-component
-/// information in linear/linearized mixed models.
+/// information in linear/linearized mixed models. `covariance` (`V = J*Omega*J^T + R`) is a PSD
+/// term plus a strictly-PD diagonal, so it is mathematically guaranteed positive definite; the
+/// Cholesky factorization uses `mantra_model::cholesky_with_damping_floor` (one-shot, no
+/// persistent state across calls) rather than a bare `cholesky` to survive floating-point loss
+/// of that property at extreme scaling, mirroring #143's `eta_hessian_damping` fix for the joint
+/// `eta`-`eta` Hessian block (issue #155). The returned `f64` is the damping actually applied
+/// (`0.0` when the undamped factorization already succeeded).
 #[allow(clippy::needless_range_loop)]
 fn variance_component_information_contribution(
     covariance: &[Vec<f64>],
     derivatives: &[Vec<Vec<f64>>],
-) -> Result<Vec<Vec<f64>>> {
+) -> Result<(Vec<Vec<f64>>, f64)> {
     let m = covariance.len();
     let dimension = derivatives.len();
-    let lower = cholesky(covariance)?;
+    let mut damping = 0.0_f64;
+    let lower = mantra_model::cholesky_with_damping_floor(covariance, &mut damping)?;
     let mut scored_derivatives = Vec::with_capacity(dimension);
     for derivative in derivatives {
         let mut scored = vec![vec![0.0; m]; m];
@@ -905,7 +930,7 @@ fn variance_component_information_contribution(
             information[a][b] = 0.5 * trace;
         }
     }
-    Ok(information)
+    Ok((information, damping))
 }
 
 /// The standard linearized (REML-style) expected Fisher information for Omega's log-Cholesky
@@ -992,11 +1017,12 @@ pub fn expected_information_omega_log_cholesky_decomposition_cached(
                             }
                             derivatives.push(derivative);
                         }
-                        let subject_values =
+                        let (subject_values, damping) =
                             variance_component_information_contribution(&linearization.covariance, &derivatives)?;
                         let contrib = SubjectInformationContribution {
                             subject: subject.subject.clone(),
                             values: subject_values,
+                            damping,
                         };
                         let recs = subject_only_record_contributions(
                             subject,
@@ -1054,11 +1080,12 @@ pub fn expected_information_omega_log_cholesky_decomposition_cached(
                             }
                             derivatives.push(derivative);
                         }
-                        let subject_values =
+                        let (subject_values, damping) =
                             variance_component_information_contribution(&linearization.covariance, &derivatives)?;
                         let contrib = SubjectInformationContribution {
                             subject: subject.subject.clone(),
                             values: subject_values,
+                            damping,
                         };
                         let recs = subject_only_record_contributions(
                             subject,
@@ -1109,6 +1136,10 @@ pub fn expected_information_omega_log_cholesky_decomposition_cached(
         subject_contributions.push(subject_contrib);
         record_contributions.extend(recs);
     }
+    let regularization = subject_contributions
+        .iter()
+        .map(|s| s.damping)
+        .fold(0.0_f64, f64::max);
     Ok(InformationDecomposition {
         information: InformationMatrix {
             kind: InformationKind::OmegaExpectedInformationLogCholesky,
@@ -1121,7 +1152,7 @@ pub fn expected_information_omega_log_cholesky_decomposition_cached(
                 "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation"
                     .into(),
             missing_treatment: "excluded with explicit zero contribution".into(),
-            regularization: 0.0,
+            regularization,
             factorization_status: factorization_status(&values),
             values,
         },
@@ -1221,11 +1252,12 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
                             }
                             derivatives.push(derivative);
                         }
-                        let subject_values =
+                        let (subject_values, damping) =
                             variance_component_information_contribution(&linearization.covariance, &derivatives)?;
                         let contrib = SubjectInformationContribution {
                             subject: subject.subject.clone(),
                             values: subject_values,
+                            damping,
                         };
                         let recs = subject_only_record_contributions(
                             subject,
@@ -1281,11 +1313,12 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
                             }
                             derivatives.push(derivative);
                         }
-                        let subject_values =
+                        let (subject_values, damping) =
                             variance_component_information_contribution(&linearization.covariance, &derivatives)?;
                         let contrib = SubjectInformationContribution {
                             subject: subject.subject.clone(),
                             values: subject_values,
+                            damping,
                         };
                         let recs = subject_only_record_contributions(
                             subject,
@@ -1335,6 +1368,10 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
         subject_contributions.push(subject_contrib);
         record_contributions.extend(recs);
     }
+    let regularization = subject_contributions
+        .iter()
+        .map(|s| s.damping)
+        .fold(0.0_f64, f64::max);
     Ok(InformationDecomposition {
         information: InformationMatrix {
             kind: InformationKind::ResidualExpectedInformationLogPositive,
@@ -1351,7 +1388,7 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
                 "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation"
                     .into(),
             missing_treatment: "excluded with explicit zero contribution".into(),
-            regularization: 0.0,
+            regularization,
             factorization_status: factorization_status(&values),
             values,
         },
@@ -1464,6 +1501,37 @@ mod tests {
         StructuralComponent,
     };
     use mantra_types::{SemanticId, SubjectId};
+
+    #[test]
+    fn variance_component_information_contribution_damping_is_zero_when_well_conditioned() {
+        let covariance = vec![vec![2.0, 0.0], vec![0.0, 2.0]];
+        let derivatives = vec![vec![vec![1.0, 0.0], vec![0.0, 1.0]]];
+        assert!(
+            cholesky(&covariance).is_ok(),
+            "control: matrix is already PD"
+        );
+        let (_, damping) =
+            variance_component_information_contribution(&covariance, &derivatives).unwrap();
+        assert_eq!(damping, 0.0);
+    }
+
+    #[test]
+    fn variance_component_information_contribution_falls_back_to_damping_when_undamped_cholesky_fails(
+    ) {
+        // Stands in for issue #155's extreme-scaling loss of positive-definiteness (this
+        // function's `covariance` is always mathematically PD in production, since it is
+        // `V = J*Omega*J^T + R`; a non-PD matrix here just exercises the same failure mode
+        // without needing to reconstruct the fixture's extreme Jacobian scaling). The bare
+        // `cholesky(covariance)?` this function used to call would fail outright here; the
+        // damped fallback instead succeeds and reports the damping it needed.
+        let covariance = vec![vec![1.0, 2.0], vec![2.0, 1.0]];
+        assert!(cholesky(&covariance).is_err(), "control: matrix is not PD");
+        let derivatives = vec![vec![vec![1.0, 0.0], vec![0.0, 1.0]]];
+        let (information, damping) =
+            variance_component_information_contribution(&covariance, &derivatives).unwrap();
+        assert!(damping > 0.0, "fallback should have engaged damping");
+        assert!(information[0][0].is_finite());
+    }
 
     fn iv_model(sigma_add: f64) -> ExecutableModelPlan {
         let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json");
@@ -2097,6 +2165,7 @@ mod tests {
                 }
                 variance_component_information_contribution(&linearization.covariance, &derivatives)
                     .unwrap()
+                    .0
             })
             .collect();
         let mut values = zero_matrix(dimension);
@@ -2147,6 +2216,7 @@ mod tests {
                 }
                 variance_component_information_contribution(&linearization.covariance, &derivatives)
                     .unwrap()
+                    .0
             })
             .collect();
         let mut values = zero_matrix(dimension);

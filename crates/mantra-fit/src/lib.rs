@@ -427,12 +427,22 @@ thread_local! {
     /// nonzero damping means floating-point error, not a genuinely indefinite curvature, forced a
     /// regularized approximation instead of the exact factor (issue #143).
     static DAMPED_CLOSURE_SUBJECTS: RefCell<BTreeSet<SubjectId>> = const { RefCell::new(BTreeSet::new()) };
+
+    /// The #155 analog of `DAMPED_CLOSURE_SUBJECTS`, one level up the stack: not a per-subject
+    /// closure evaluation, but the per-outer-iteration Omega/residual expected-information metric
+    /// (`variance_component_information_contribution`, called via `assemble_metric`'s Riemannian
+    /// preconditioner and `fit_fisher`'s natural-gradient metric) needing
+    /// `cholesky_with_damping_floor` regularization to stay numerically positive definite.
+    /// Records `(block name, regularization magnitude)` pairs; cleared alongside the others at
+    /// the start of every `fit_*` entry point.
+    static DAMPED_METRIC_BLOCKS: RefCell<Vec<(&'static str, f64)>> = const { RefCell::new(Vec::new()) };
 }
 
 pub(crate) fn clear_closure_cache() {
     CLOSURE_CACHE.with(|c| *c.borrow_mut() = None);
     UNCONVERGED_CLOSURE_SUBJECTS.with(|c| c.borrow_mut().clear());
     DAMPED_CLOSURE_SUBJECTS.with(|c| c.borrow_mut().clear());
+    DAMPED_METRIC_BLOCKS.with(|c| c.borrow_mut().clear());
 }
 
 pub(crate) fn record_unconverged_closure_subjects(subjects: &[SubjectId]) {
@@ -459,6 +469,51 @@ pub(crate) fn record_damped_closure_subjects(subjects: &[SubjectId]) {
 
 pub(crate) fn closure_damped_subjects() -> Vec<SubjectId> {
     DAMPED_CLOSURE_SUBJECTS.with(|c| c.borrow().iter().cloned().collect())
+}
+
+pub(crate) fn record_damped_metric_block(block: &'static str, regularization: f64) {
+    if regularization <= 0.0 {
+        return;
+    }
+    DAMPED_METRIC_BLOCKS.with(|c| c.borrow_mut().push((block, regularization)));
+}
+
+pub(crate) fn damped_metric_blocks() -> Vec<(&'static str, f64)> {
+    DAMPED_METRIC_BLOCKS.with(|c| c.borrow().clone())
+}
+
+/// `expected_information_omega_log_cholesky_cached`'s `.values`, plus recording any damping
+/// (issue #155) `InformationMatrix.regularization` reports into `DAMPED_METRIC_BLOCKS` before it
+/// is discarded — shared by `assemble_metric` (R-BFGS/RTR's Riemannian metric) and `fit_fisher`'s
+/// natural-gradient metric, the two independent per-outer-iteration call sites for this block.
+pub(crate) fn omega_expected_information_metric(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+    cache: Option<&SubjectModeCache>,
+) -> Result<Vec<Vec<f64>>> {
+    let info =
+        expected_information_omega_log_cholesky_cached(model, population, policy, step, cache)?;
+    record_damped_metric_block("Omega expected-information metric", info.regularization);
+    Ok(info.values)
+}
+
+/// Residual analog of [`omega_expected_information_metric`].
+pub(crate) fn residual_expected_information_metric(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+    cache: Option<&SubjectModeCache>,
+) -> Result<Vec<Vec<f64>>> {
+    let info =
+        expected_information_residual_log_positive_cached(model, population, policy, step, cache)?;
+    record_damped_metric_block(
+        "residual-error expected-information metric",
+        info.regularization,
+    );
+    Ok(info.values)
 }
 
 fn evaluate_cached_closure(
@@ -1054,6 +1109,23 @@ pub(crate) fn finalize_result(
                 .join(", ")
         ));
     }
+    let metric_damped = damped_metric_blocks();
+    if !metric_damped.is_empty() {
+        let max_regularization = metric_damped
+            .iter()
+            .map(|(_, r)| *r)
+            .fold(0.0_f64, f64::max);
+        let blocks: std::collections::BTreeSet<&str> =
+            metric_damped.iter().map(|(b, _)| *b).collect();
+        boundary_diagnostics.push(format!(
+            "{} required damping to keep numerically positive definite while assembling the \
+             expected-information metric during fitting (max regularization {:.3e}); the \
+             affected block's metric contribution to the preconditioner was regularized rather \
+             than exact",
+            blocks.into_iter().collect::<Vec<_>>().join(", "),
+            max_regularization
+        ));
+    }
     let diag_config = DiagnosticsConfig::default();
     let model_id = model.model.id.0.clone();
     let diagnostics = compute_population_diagnostics(
@@ -1502,24 +1574,17 @@ pub fn fit_fisher(
             .values;
             let fixed_direction =
                 dense_natural_gradient_direction(fixed_metric, &gradient.fixed, config.metric_ridge)?;
-            let omega_metric = expected_information_omega_log_cholesky_cached(
-                model,
-                active_population,
-                policy,
-                step,
-                Some(cache),
-            )?
-            .values;
+            let omega_metric =
+                omega_expected_information_metric(model, active_population, policy, step, Some(cache))?;
             let omega_direction =
                 dense_natural_gradient_direction(omega_metric, &gradient.omega, config.metric_ridge)?;
-            let residual_metric = expected_information_residual_log_positive_cached(
+            let residual_metric = residual_expected_information_metric(
                 model,
                 active_population,
                 policy,
                 step,
                 Some(cache),
-            )?
-            .values;
+            )?;
             let residual_direction = dense_natural_gradient_direction(
                 residual_metric,
                 &gradient.residual,
@@ -2225,6 +2290,34 @@ mod tests {
                 .iter()
                 .any(|line| line.contains("required damping to keep the joint eta-Hessian")),
             "did not expect a damped-closure diagnostic on a well-conditioned run, got {:?}",
+            result.boundary_diagnostics
+        );
+    }
+
+    /// Issue #155's damped Cholesky fallback for `variance_component_information_contribution`
+    /// (exercised via `omega_expected_information_metric`/`residual_expected_information_metric`,
+    /// which `fit_fisher`'s and `assemble_metric`'s per-outer-iteration metric assembly both call)
+    /// must not spuriously report damping on a normal, well-conditioned run — mirrors the
+    /// closure-level control test above.
+    #[test]
+    fn fit_result_omits_damped_metric_diagnostic_on_a_normal_run() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy {
+            eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+        let config = FitConfig {
+            max_iterations: 3,
+            ..FitConfig::default()
+        };
+        let result = fit_fisher(&initial, &population, &policy, &config).unwrap();
+        assert!(
+            !result
+                .boundary_diagnostics
+                .iter()
+                .any(|line| line.contains("expected-information metric")),
+            "did not expect a damped-metric diagnostic on a well-conditioned run, got {:?}",
             result.boundary_diagnostics
         );
     }
