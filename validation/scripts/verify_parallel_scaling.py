@@ -150,35 +150,24 @@ def main():
         sys.exit(1)
 
     # 4. Check optimizer parallel scaling
-    #
-    # Issue #160: PopulationLaplaceHessianVectorOperator::apply()'s per-subject sum is a serial
-    # `for` loop (not `par_iter`-based like every other population aggregation in this codebase),
-    # so the rtr-matrix-free row's end-to-end speedup is capped around ~2.2-2.5x regardless of
-    # thread count until that's fixed -- a disclosed, deliberately lower floor for this row only.
-    # Remove this carve-out (folding rtr-matrix-free back under the universal floor) once #160
-    # lands and its speedup approaches the ~9.7-10.35x every other row already achieves.
-    DEFAULT_OPTIMIZER_SPEEDUP_MIN = 5.0
-    OPTIMIZER_SPEEDUP_MIN_OVERRIDES = {
-        "rtr-matrix-free": 2.0,
-    }
+    OPTIMIZER_SPEEDUP_MIN = 5.0
 
     opt_scaling = data.get("optimizer_scaling", [])
     for opt in opt_scaling:
         name = opt["optimizer"]
         spd = opt["parallel_speedup"]
         diff = opt.get("objective_absolute_diff", 0.0)
-        min_speedup = OPTIMIZER_SPEEDUP_MIN_OVERRIDES.get(name, DEFAULT_OPTIMIZER_SPEEDUP_MIN)
-        passes = (spd >= min_speedup) and (diff == 0.0 or abs(diff) < 1e-12)
+        passes = (spd >= OPTIMIZER_SPEEDUP_MIN) and (diff == 0.0 or abs(diff) < 1e-12)
         checks.append({
             "test": f"optimizer_parallel_{name}",
             "optimizer": name,
             "speedup": spd,
-            "minimum_required_speedup": min_speedup,
+            "minimum_required_speedup": OPTIMIZER_SPEEDUP_MIN,
             "diff": diff,
             "passed": passes,
         })
         if not passes:
-            print(f"FAILED: Optimizer {name} check failed: speedup={spd} (min {min_speedup}), diff={diff}", file=sys.stderr)
+            print(f"FAILED: Optimizer {name} check failed: speedup={spd} (min {OPTIMIZER_SPEEDUP_MIN}), diff={diff}", file=sys.stderr)
             sys.exit(1)
 
     summary = {

@@ -631,6 +631,10 @@ pub struct PopulationLaplaceHessianVectorOperator {
     /// (like the dense closure's own `failed_subjects`), but reported via [`Self::failed_subjects`]
     /// rather than silently dropped.
     failed_subjects: Vec<SubjectId>,
+    /// `policy.num_threads` at construction time, retained so `apply()`'s own per-subject sum
+    /// (issue #160) can self-scope a rayon pool exactly like [`Self::new_with_scope`] already
+    /// does, rather than depending on a caller having already installed an ambient pool.
+    num_threads: Option<usize>,
 }
 
 impl PopulationLaplaceHessianVectorOperator {
@@ -749,7 +753,26 @@ impl PopulationLaplaceHessianVectorOperator {
             m: precomputed.m,
             subjects,
             failed_subjects,
+            num_threads: policy.num_threads,
         })
+    }
+
+    /// Runs `build` under a `self.num_threads`-scoped rayon pool when set, matching every other
+    /// population-level entry point's own self-scoping convention ([`Self::new_with_scope`]
+    /// itself, `population_laplace_nll_implicit_adjoint_gradient_cached`) rather than depending on
+    /// an ambient pool a caller may or may not have already installed (issue #160).
+    fn run_scoped<T: Send>(&self, build: impl FnOnce() -> Result<T> + Send) -> Result<T> {
+        if let Some(threads) = self.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                })?;
+            pool.install(build)
+        } else {
+            build()
+        }
     }
 
     pub fn scope(&self) -> HessianVectorScope {
@@ -827,13 +850,23 @@ impl PopulationLaplaceHessianVectorOperator {
                 Some(w)
             }
         };
+        // Issue #160: each contribution is a real per-subject augmented-ODE jet solve (comparable
+        // cost to a chunk of construction's own third-order pass), called up to ~13x per outer RTR
+        // iterate — parallelize the map, then reduce serially in subject order (rayon preserves
+        // input order for `Vec`-backed `par_iter`) to keep the sum bitwise thread-count invariant.
+        let contributions: Vec<SubjectLaplaceHessianVectorProductWithLogdetTrace> = self
+            .run_scoped(|| {
+                self.subjects
+                    .par_iter()
+                    .map(|(_, operator)| match &joint_direction {
+                        None => operator.apply_with_logdet_directional_trace(vector),
+                        Some(w) => operator.apply_joint_with_logdet_directional_trace(w),
+                    })
+                    .collect()
+            })?;
         let mut total = vec![0.0; dimension];
         let mut log_determinant_directional_trace = 0.0;
-        for (_, operator) in &self.subjects {
-            let contribution = match &joint_direction {
-                None => operator.apply_with_logdet_directional_trace(vector)?,
-                Some(w) => operator.apply_joint_with_logdet_directional_trace(w)?,
-            };
+        for contribution in &contributions {
             for (i, t) in total.iter_mut().enumerate() {
                 *t += contribution.hvp[self.to_closure_index(i)];
             }
@@ -848,10 +881,17 @@ impl PopulationLaplaceHessianVectorOperator {
     /// Joint `H * w` in closure order regardless of this operator's own scope — used to read the
     /// small nuisance columns matrix-free (see [`FixedEffectSchurComplementOperator::new_matrix_free`]).
     fn apply_joint_closure_order(&self, w: &[f64]) -> Result<Vec<f64>> {
+        // Issue #160: same parallel-map/ordered-serial-reduce pattern as
+        // `apply_with_logdet_directional_trace` above.
+        let contributions: Vec<Vec<f64>> = self.run_scoped(|| {
+            self.subjects
+                .par_iter()
+                .map(|(_, operator)| operator.apply_joint(w))
+                .collect()
+        })?;
         let mut total = vec![0.0; self.p + self.r + self.m];
-        for (_, operator) in &self.subjects {
-            let contribution = operator.apply_joint(w)?;
-            for (t, c) in total.iter_mut().zip(&contribution) {
+        for contribution in &contributions {
+            for (t, c) in total.iter_mut().zip(contribution) {
                 *t += c;
             }
         }

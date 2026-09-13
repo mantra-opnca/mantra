@@ -1,33 +1,33 @@
 {
   "status": "PASSED",
-  "total_checks": 23,
-  "passed_checks": 23,
+  "total_checks": 24,
+  "passed_checks": 24,
   "failed_checks": 0,
-  "amdahl_parallel_fraction": 0.9615253443950016,
+  "amdahl_parallel_fraction": 0.9621113510733637,
   "amdahl_fit": {
     "model": "T(n) = T_serial + T_parallel / n",
-    "serial_time_s": 0.811173616706891,
-    "parallel_time_s": 20.272150040165783,
-    "parallel_fraction": 0.9615253443950016,
-    "serial_fraction": 0.03847465560499841,
-    "r_squared": 0.9669078583707061,
+    "serial_time_s": 0.9589001880224952,
+    "parallel_time_s": 24.349476204052305,
+    "parallel_fraction": 0.9621113510733637,
+    "serial_fraction": 0.03788864892663635,
+    "r_squared": 0.9926164979749308,
     "predicted_times_s": [
-      21.083323656872675,
-      10.947248636789784,
-      5.879211126748337,
-      3.345192371727614,
-      2.25918433386159
+      25.3083763920748,
+      13.133638290048648,
+      7.0462692390355715,
+      4.002584713529034,
+      2.6981484883119453
     ],
     "residuals_s": [
-      -1.010496739872675,
-      2.5052581972102157,
-      -0.5761205017483366,
-      -0.6063870807276137,
-      -0.31225387486158995
+      -0.5929735590747995,
+      1.3119460009513517,
+      0.12602821896442862,
+      -0.6374537135290339,
+      -0.20754694731194512
     ]
   },
   "max_threads_evaluated": 14,
-  "max_speedup": 10.309986586428971,
+  "max_speedup": 9.923467253246992,
   "checks": [
     {
       "test": "bitwise_agreement_threads_1",
@@ -105,89 +105,104 @@
     {
       "test": "scaling_efficiency_threads_2",
       "threads": 2,
-      "speedup": 1.4921253833722454,
-      "efficiency_pct": 74.60626916861227,
+      "speedup": 1.7109313361868224,
+      "efficiency_pct": 85.54656680934112,
       "min_required_efficiency": 70.0,
       "passed": true
     },
     {
       "test": "scaling_efficiency_threads_4",
       "threads": 4,
-      "speedup": 3.7851185914817362,
-      "efficiency_pct": 94.62796478704341,
+      "speedup": 3.4459534030385717,
+      "efficiency_pct": 86.14883507596429,
       "min_required_efficiency": 70.0,
       "passed": true
     },
     {
       "test": "scaling_efficiency_threads_8",
       "threads": 8,
-      "speedup": 7.329044887915692,
-      "efficiency_pct": 91.61306109894615,
+      "speedup": 7.344558899192929,
+      "efficiency_pct": 91.80698623991161,
       "min_required_efficiency": 70.0,
       "passed": true
     },
     {
       "test": "scaling_efficiency_threads_14",
       "threads": 14,
-      "speedup": 10.309986586428971,
-      "efficiency_pct": 73.64276133163551,
+      "speedup": 9.923467253246992,
+      "efficiency_pct": 70.88190895176423,
       "min_required_efficiency": 55.0,
       "passed": true
     },
     {
       "test": "amdahl_parallel_fraction",
       "description": "Least-squares fitted Amdahl parallel fraction p >= 0.95",
-      "estimated_p": 0.9615253443950016,
+      "estimated_p": 0.9621113510733637,
       "minimum_required_p": 0.95,
-      "fit_r_squared": 0.9669078583707061,
+      "fit_r_squared": 0.9926164979749308,
       "passed": true
     },
     {
       "test": "optimizer_parallel_natural-gradient",
       "optimizer": "natural-gradient",
-      "speedup": 10.204415831061667,
+      "speedup": 9.676902986264553,
+      "minimum_required_speedup": 5.0,
       "diff": 0.0,
       "passed": true
     },
     {
       "test": "optimizer_parallel_fisher",
       "optimizer": "fisher",
-      "speedup": 9.726567033512628,
+      "speedup": 9.928552178145832,
+      "minimum_required_speedup": 5.0,
       "diff": 0.0,
       "passed": true
     },
     {
       "test": "optimizer_parallel_bfgs",
       "optimizer": "bfgs",
-      "speedup": 10.028305454381838,
+      "speedup": 10.071429860610655,
+      "minimum_required_speedup": 5.0,
       "diff": 0.0,
       "passed": true
     },
     {
       "test": "optimizer_parallel_lbfgs",
       "optimizer": "lbfgs",
-      "speedup": 10.027580718197935,
+      "speedup": 10.07721028998246,
+      "minimum_required_speedup": 5.0,
       "diff": 0.0,
       "passed": true
     },
     {
       "test": "optimizer_parallel_rbfgs",
       "optimizer": "rbfgs",
-      "speedup": 10.223110375567689,
+      "speedup": 9.877042968177031,
+      "minimum_required_speedup": 5.0,
       "diff": 0.0,
       "passed": true
     },
     {
       "test": "optimizer_parallel_rtr",
       "optimizer": "rtr",
-      "speedup": 10.198174091130872,
+      "speedup": 9.866750103620145,
+      "minimum_required_speedup": 5.0,
+      "diff": 0.0,
+      "passed": true
+    },
+    {
+      "test": "optimizer_parallel_rtr-matrix-free",
+      "optimizer": "rtr-matrix-free",
+      "speedup": 9.849253535923213,
+      "minimum_required_speedup": 5.0,
       "diff": 0.0,
       "passed": true
     },
     {
       "test": "optimizer_parallel_euclidean",
       "optimizer": "euclidean",
-      "speedup": 10.352119942321016,
+      "speedup": 9.757120649462573,
+      "minimum_required_speedup": 5.0,
       "diff": 0.0,
       "passed": true
     }

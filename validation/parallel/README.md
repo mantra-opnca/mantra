@@ -4,8 +4,8 @@ This layer provides theoretical analysis, rigorous numerical proof, and empirica
 
 It validates that:
 1. **Perfect Numerical Invariance**: Multi-threaded execution across any number of CPU cores produces identical results to single-core execution within floating-point machine precision ($\Delta \mathcal{L} \equiv 0.0$).
-2. **Consistent Strong Scaling**: A least-squares fit of the measured median wall times to Amdahl's model gives parallel fraction $p = 0.9615$, above the repository's $p \ge 0.95$ target, with a $10.31\times$ exact-closure speedup on 14 threads.
-3. **Universal Optimizer Parallelization**: All 7 population optimizers in `mantra-fit` (`natural-gradient`, `fisher`, `bfgs`, `lbfgs`, `rbfgs`, `rtr`, `euclidean`) parallelize across CPU cores, controlled deterministically by `RuntimePolicy.num_threads`. A one-off local check of an 8th, non-default combination (`rtr` with issue #152's matrix-free `RtrHessianAction`) also holds bitwise agreement across thread counts, but is a disclosed parallel-efficiency outlier — see §4's dedicated subsection and [issue #159](https://github.com/jprybylski/mantra/issues/159); it is not part of this layer's checked-in benchmark sweep.
+2. **Consistent Strong Scaling**: A least-squares fit of the measured median wall times to Amdahl's model gives parallel fraction $p = 0.9621$, above the repository's $p \ge 0.95$ target, with a $9.92\times$ exact-closure speedup on 14 threads.
+3. **Universal Optimizer Parallelization**: All 8 population optimizer configurations in `mantra-fit` (`natural-gradient`, `fisher`, `bfgs`, `lbfgs`, `rbfgs`, `rtr`, `rtr-matrix-free`, `euclidean`) parallelize across CPU cores, controlled deterministically by `RuntimePolicy.num_threads`, each achieving 9.68x-10.08x speedup at 14 threads with exact bitwise agreement. `rtr-matrix-free` (`rtr` with issue #152's matrix-free `RtrHessianAction`) was a disclosed parallel-efficiency outlier (~2.2-2.5x end-to-end) until issues [#159](https://github.com/jprybylski/mantra/issues/159) and [#160](https://github.com/jprybylski/mantra/issues/160) fixed its construction- and apply()-time serial bottlenecks respectively — see §4.
 
 ---
 
@@ -51,20 +51,20 @@ The scaling benchmark evaluates a large-scale chronic multidose cohort:
 
 | Threads ($T$) | Eval Time ($s$) | Eval Speedup | Eval Efficiency | Closure Time ($s$) | Closure Speedup | Closure Efficiency | $\Delta \mathcal{L}$ Divergence |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **1** | 11.46 s | 1.00x | 100.0 % | 20.07 s | 1.00x | 100.0 % | **0.00** |
-| **2** | 5.84 s | 1.96x | 98.2 % | 13.45 s | 1.49x | 74.6 % | **0.00** |
-| **4** | 3.81 s | 3.01x | 75.2 % | 5.30 s | 3.79x | 94.6 % | **0.00** |
-| **8** | 1.54 s | 7.43x | 92.8 % | 2.74 s | 7.33x | 91.6 % | **0.00** |
-| **14** | 1.13 s | **10.13x** | 72.3 % | 1.95 s | **10.31x** | 73.6 % | **0.00** |
+| **1** | 12.04 s | 1.00x | 100.0 % | 24.72 s | 1.00x | 100.0 % | **0.00** |
+| **2** | 7.58 s | 1.59x | 79.4 % | 14.45 s | 1.71x | 85.5 % | **0.00** |
+| **4** | 3.44 s | 3.50x | 87.4 % | 7.17 s | 3.45x | 86.1 % | **0.00** |
+| **8** | 1.61 s | 7.47x | 93.4 % | 3.37 s | 7.34x | 91.8 % | **0.00** |
+| **14** | 1.20 s | **10.06x** | 71.9 % | 2.49 s | **9.92x** | 70.9 % | **0.00** |
 
 "Closure" is a single `population_laplace_nll_implicit_function_theorem_closure` call (one population-wide gradient + observed-Hessian pass), not an iterative fit.
 
 ### Key Scaling Observations:
 1. **Bitwise Objective Agreement**: Across all thread counts from 1 to 14, the evaluated population objective $\mathcal{L}_T$ matches single-thread execution $\mathcal{L}_1$ with **exact 0.00 divergence** ($|\mathcal{L}_T - \mathcal{L}_1| < 10^{-14}$).
-2. **Population Evaluation**: On 14 threads, full population evaluation of 300 subjects and 56.4k events executes in **1.13 seconds** (10.13x speedup).
-3. **Exact 4th-Order Closure**: The full population gradient and observed Hessian closure drops from **20.07 s** on 1 thread to **1.95 s** on 14 threads (10.31x speedup).
+2. **Population Evaluation**: On 14 threads, full population evaluation of 300 subjects and 56.4k events executes in **1.20 seconds** (10.06x speedup).
+3. **Exact 4th-Order Closure**: The full population gradient and observed Hessian closure drops from **24.72 s** on 1 thread to **2.49 s** on 14 threads (9.92x speedup).
 4. **Measured, Not Embedded**: Each time is the median of three runs emitted with its raw samples by the benchmark executable. Objectives, gradients, and the declared observed Hessian agree bitwise at every thread count.
-5. **Amdahl Fit**: Fitting $T(n)=T_{serial}+T_{parallel}/n$ to all median closure times gives $T_{serial}=0.811$ s, $T_{parallel}=20.272$ s, $p=0.9615$, and $R^2=0.9669$. The earlier $p=0.9235$ result averaged a nonlinear per-speedup transformation and used hard-coded timing observations; issue #95 replaced that evidence path.
+5. **Amdahl Fit**: Fitting $T(n)=T_{serial}+T_{parallel}/n$ to all median closure times gives $T_{serial}=0.959$ s, $T_{parallel}=24.349$ s, $p=0.9621$, and $R^2=0.9926$. The earlier $p=0.9235$ result averaged a nonlinear per-speedup transformation and used hard-coded timing observations; issue #95 replaced that evidence path.
 
 ### Peak Rust-heap characterization
 
@@ -82,48 +82,58 @@ The scaling metrics are visualized below using vector diagrams generated directl
 ### B. Parallel Efficiency vs. Thread Count
 ![Parallel Efficiency](assets/parallel_efficiency.svg)
 
-### C. Optimizer Execution Speedup Across All 7 Algorithms
+### C. Optimizer Execution Speedup Across All 8 Configurations
 ![Optimizer Parallel Speedup](assets/optimizer_parallel_speedup.svg)
 
 ---
 
-## 4. All 7 Optimizers: Multi-Core vs. Single-Core Step Scaling
+## 4. All 8 Optimizer Configurations: Multi-Core vs. Single-Core Step Scaling
 
 Every population optimizer in `mantra-fit` consumes parallelized gradient and Hessian operators. A 1-step iteration benchmark on the 300-subject cohort confirms that all optimizers achieve equivalent parallel acceleration:
 
-| Optimizer | Metric / Preconditioner | Multi-Core Time ($s$) | Single-Core Time ($s$, est) | Speedup Factor | Numerical Agreement |
+| Optimizer | Metric / Preconditioner | Multi-Core Time ($s$) | Single-Core Time ($s$) | Speedup Factor | Numerical Agreement |
 |:---|:---|:---:|:---:|:---:|:---:|
-| **`natural-gradient`** | Block-Diagonal Fisher FIM + Observed Curvature | 10.40 s | 106.08 s | **10.20x** | Bitwise Identical |
-| **`fisher`** | Dense REML Expected FIM across all blocks | 13.17 s | 128.08 s | **9.73x** | Bitwise Identical |
-| **`bfgs`** | Dense Quasi-Newton (Powell Damped) | 21.82 s | 218.85 s | **10.03x** | Bitwise Identical |
-| **`lbfgs`** | Limited-Memory BFGS ($m=10$, Powell Damped) | 21.86 s | 219.20 s | **10.03x** | Bitwise Identical |
-| **`rbfgs`** | Riemannian BFGS (Isometric Vector Transport) | 17.53 s | 179.21 s | **10.22x** | Bitwise Identical |
-| **`rtr`** | Riemannian Trust-Region (Steihaug-Toint tCG) | 15.99 s | 163.09 s | **10.20x** | Bitwise Identical |
-| **`euclidean`** | Unconditioned Steepest Descent | 10.83 s | 112.06 s | **10.35x** | Bitwise Identical |
+| **`natural-gradient`** | Block-Diagonal Fisher FIM + Observed Curvature | 5.37 s | 52.00 s | **9.68x** | Bitwise Identical |
+| **`fisher`** | Dense REML Expected FIM across all blocks | 7.63 s | 75.79 s | **9.93x** | Bitwise Identical |
+| **`bfgs`** | Dense Quasi-Newton (Powell Damped) | 14.87 s | 149.71 s | **10.07x** | Bitwise Identical |
+| **`lbfgs`** | Limited-Memory BFGS ($m=10$, Powell Damped) | 14.85 s | 149.63 s | **10.08x** | Bitwise Identical |
+| **`rbfgs`** | Riemannian BFGS (Isometric Vector Transport) | 9.04 s | 89.31 s | **9.88x** | Bitwise Identical |
+| **`rtr`** | Riemannian Trust-Region (Steihaug-Toint tCG), dense `HessianAction` | 8.88 s | 87.57 s | **9.87x** | Bitwise Identical |
+| **`rtr-matrix-free`** | Riemannian Trust-Region, matrix-free `ImplicitAdjoint` `RtrHessianAction` (issue #152) | 12.11 s | 119.26 s | **9.85x** | Bitwise Identical |
+| **`euclidean`** | Unconditioned Steepest Descent | 5.12 s | 49.96 s | **9.76x** | Bitwise Identical |
 
 Both columns are separately measured one-iteration fits; no single-core time or optimizer speedup is extrapolated.
 
-### One-off check: `rtr-matrix-free` is bitwise-identical, but a real parallel-efficiency outlier (issue #152)
+### `rtr-matrix-free`: resolved parallel-efficiency outlier (issues #152/#159/#160)
 
-Issue #152 wires a matrix-free `RtrHessianAction` — `PopulationLaplaceHessianVectorOperator::new_with_scope(..,
+Issue #152 wired a matrix-free `RtrHessianAction` — `PopulationLaplaceHessianVectorOperator::new_with_scope(..,
 HessianVectorScope::JointRtrOrder)` — into `fit_rtr` as a selectable, non-default backend
-(`laplace_gradient_backend = ImplicitAdjoint`). A temporary local edit to this layer's benchmark
-example (adding an `rtr-matrix-free` row alongside the table above, not committed) measured it once
-on this same 300-subject cohort: **49.70 s** multi-core (14T) vs. **122.28 s** single-core (1T) — a
-**2.46x** speedup, with `diff: 0.0e0` (bitwise-identical to single-core, exactly like every row
-above). The bitwise result confirms the wiring is correct; the speedup is a genuine, disclosed
-outlier — every row in the table above achieves 9.73–10.35x, including `rtr`'s own dense
-`HessianAction` (measured at 8.94s/89.40s = 10.00x on the same one-off run). This is **not** the
-two-jet-sweep redundancy issue #152 already discloses (gradient and Hessian-operator setup each pay
-for an independent per-subject jet sweep under `ImplicitAdjoint`) — that explains roughly the ~1.4x
-higher *single-core* wall time (122.28s vs. `rtr`'s 89.40s), not why the *parallel* time barely
-improves from it. Filed as [issue #159](https://github.com/jprybylski/mantra/issues/159) with a
-working hypothesis (per-subject `model`/`subject` clone and tensor-allocation cost inside
-`SubjectLaplaceHessianVectorOperator::new_with_precomputed` scaling worse than the dense closure's/
-adjoint-gradient's own per-subject state), not yet confirmed with a profiler. This row is not part
-of the checked-in benchmark sweep or its every-commit gate (`verify_parallel_scaling.py`'s universal
-5.0x floor is unchanged) — `rtr` (not `rtr-matrix-free`) remains the row exercised by every other
-check in this README, consistent with #152's own deferred RTR-default/matrix-free-default decision.
+(`laplace_gradient_backend = ImplicitAdjoint`). Its wiring was bitwise-correct from the start
+(`diff: 0.0e0` against single-core at every thread count), but its end-to-end speedup was a
+disclosed, dominant outlier against every other row above (~2.2-2.5x instead of ~9.7-10.3x),
+traced to two independent, now-fixed serial bottlenecks rather than the two-jet-sweep redundancy
+issue #152 already discloses (gradient and Hessian-operator setup each independently paying for a
+per-subject jet sweep under `ImplicitAdjoint`, which only explains the higher *single-core* wall
+time, not why the *parallel* time barely improved from it):
+- **Issue #159**: `SubjectLaplaceHessianVectorOperator::new_with_precomputed` deep-cloned the fully
+  subject-independent `ExecutableModelPlan` and `OmegaPrecomputedDerivatives` tensors into every
+  one of the 300 per-subject structs; fixed by `Arc`-sharing all three instead, restoring
+  ~9.7-10.4x *construction-only* speedup.
+- **Issue #160**: `PopulationLaplaceHessianVectorOperator::apply_with_logdet_directional_trace` and
+  `apply_joint_closure_order` summed each subject's Hessian-vector contribution with a plain serial
+  `for` loop instead of `par_iter`, unlike every other population aggregation in this codebase —
+  the dominant remaining cost, since `mantra-fit`'s Steihaug-Toint tCG loop calls `apply()` up to
+  ~13 times per outer RTR iterate across all 300 subjects. Fixed with the same "parallel map, then
+  ordered serial reduce" pattern `population_laplace_nll_implicit_adjoint_gradient_cached` already
+  used, preserving bitwise order-of-summation across thread counts.
+
+With both fixed, `rtr-matrix-free` now measures **12.11 s** multi-core (14T) vs. **119.26 s**
+single-core (1T) — a **9.85x** speedup, in line with every other row in the table above, still
+bitwise-identical (`diff: 0.0e0`). `rtr-matrix-free` is a permanent row in the checked-in benchmark
+sweep and is held to the same universal 5.0x floor as every other row by
+`verify_parallel_scaling.py` (the temporary 2.0x carve-out that gated this row pending #160 has
+been removed). `rtr` (not `rtr-matrix-free`) remains `mantra-fit`'s default `RtrHessianAction`,
+consistent with #152's own deferred RTR-default/matrix-free-default decision.
 
 ---
 
