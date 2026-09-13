@@ -57,10 +57,12 @@ struct TierSpec {
     /// `NaturalGradient` never actually reaching Tier 6's optimum on its stiff `generic_ode`
     /// Michaelis-Menten surface within the shared 250-iteration budget — most replicates plateau
     /// far from the truth, and roughly a fifth land in a degenerate `KM -> 0` basin `Rtr`'s exact
-    /// implicit-function-theorem Hessian never does (see `validation/calibration_ladder/README.md`'s
-    /// Tier 6 section for the full replicate-level evidence). Tiers 0/1/2's closed-form kernels
-    /// show no such gap, so they keep the original `NaturalGradient` default rather than adopting
-    /// `Rtr` as a side effect of this decision.
+    /// implicit-function-theorem Hessian never does. Issue #152's own full-scale (n=500) rerun of
+    /// Tiers 0/1/2 under `Rtr` then found the same pattern there too — most sharply on Tier 1,
+    /// where `NaturalGradient`'s `converged` flag was true on only 52/500 replicates against
+    /// `Rtr`'s 500/500, with bias/coverage numbers matching to within Monte Carlo noise and
+    /// 3-7x faster wall time on every tier (see `validation/calibration_ladder/README.md`'s
+    /// "Decision: `Rtr` becomes every tier's optimizer" section) — so all four tiers use `Rtr`.
     optimizer: OptimizerKind,
 }
 
@@ -69,19 +71,19 @@ const TIERS: &[TierSpec] = &[
         index: 0,
         name: "tier0_normal_intercept",
         eta_dimension: 1,
-        optimizer: OptimizerKind::NaturalGradient,
+        optimizer: OptimizerKind::Rtr,
     },
     TierSpec {
         index: 1,
         name: "tier1_1cmt_iv_rich",
         eta_dimension: 2,
-        optimizer: OptimizerKind::NaturalGradient,
+        optimizer: OptimizerKind::Rtr,
     },
     TierSpec {
         index: 2,
         name: "tier2_1cmt_oral_sparse",
         eta_dimension: 2,
-        optimizer: OptimizerKind::NaturalGradient,
+        optimizer: OptimizerKind::Rtr,
     },
     TierSpec {
         index: 6,

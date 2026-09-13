@@ -128,7 +128,8 @@ For each tier, `crates/mantra-fit/examples/calibration_ladder.rs`:
    replicate datasets from a known **truth** model (`mantra_engine::simulate_population_stochastic`),
    and exports them to `reports/datasets/<tier>.csv` (see "External validation" above).
 2. Refits each replicate from a deliberately displaced **initial** model via
-   `fit_with_optimizer(NaturalGradient, ...)`, then computes parameter uncertainty via
+   `fit_with_optimizer(Rtr, ...)` (all four tiers — see "Decision: `Rtr` becomes every tier's
+   optimizer" below), then computes parameter uncertainty via
    `estimate_parameter_uncertainty`. All four tiers use a tightened `objective_tolerance` (1e-9,
    `max_iterations = 250`) to avoid the premature-stopping failure mode in point 3 above — Tier 6
    used to keep a cheaper default tolerance/budget purely because of its own cost problem (issue
@@ -359,8 +360,10 @@ checked-in default, gates, or replicate count** — same rationale as the dense-
 
 The dense-`Rtr` evidence above was deliberately left un-adopted pending a scientific-policy
 decision. That decision is now made: `crates/mantra-fit/examples/calibration_ladder.rs`'s
-`TierSpec::optimizer` gives Tier 6 `OptimizerKind::Rtr` (Tiers 0/1/2 keep `NaturalGradient`,
-unaffected — their closed-form kernels show no comparable gap). Tier 6's `FitConfig.initial_step`
+`TierSpec::optimizer` gives Tier 6 `OptimizerKind::Rtr` (Tiers 0/1/2 kept `NaturalGradient` at the
+time — their closed-form kernels showed no comparable *bias* gap; issue #152 later found a
+convergence-flag reliability gap there too and switched all four tiers to `Rtr`, see "Decision:
+`Rtr` becomes every tier's optimizer" below). Tier 6's `FitConfig.initial_step`
 reduction to 0.1 is also dropped: that was specifically to protect `NaturalGradient`'s line search
 from an early natural-gradient trial point pushing `Vmax_i`/`Ka_i` into a numerically pathological
 region; `Rtr`'s own trust-region radius already starts from `initial_step.max(1.0)` regardless.
@@ -411,6 +414,43 @@ there came from large absolute objective drops that already satisfy a lenient Ar
 0/1 show no change either (bit-identical at both smoke and full scale); Tier 2 shows a small,
 direction-neutral shift (see below) from the handful of full-scale replicates where a marginal
 trial step's acceptance actually flips.
+
+## Decision: `Rtr` becomes every tier's optimizer, and the CLI's default (#152)
+
+Issue #152's own scope included deciding whether `Rtr` should become the repository's default
+`--optimizer` (independent of, and not implied by, its matrix-free `HessianAction` being fast in
+isolation — see the matrix-free note below). Tier 6's switch above only tested the hardest tier;
+Tiers 0/1/2 had never been run under `Rtr` at all. They now have, full-scale (n=500, same seed
+20260910, checked-in `NaturalGradient` numbers as baseline):
+
+| metric | Tier 0 NG | Tier 0 Rtr | Tier 1 NG | Tier 1 Rtr | Tier 2 NG | Tier 2 Rtr |
+|---|---|---|---|---|---|---|
+| converged | 498/500 | 500/500 | **52/500** | **500/500** | 478/500 | 489/500 |
+| mean runtime/replicate | 2546 ms | 374 ms (6.8x) | 1004 ms | 186 ms (5.4x) | 780 ms | 243 ms (3.2x) |
+| mean iterations | 135.7 | 8.8 | 246.4 (near the 250 cap) | 10.8 | 130.6 | 14.6 |
+| every bias/coverage metric | — | matches to within ~1 point or less, every parameter, both tiers — see the full per-parameter table in the #152 issue thread | | | | |
+
+Bias and coverage are essentially unchanged tier-for-tier (both optimizers converge to the same
+optimum on these closed-form kernels) — the finding is entirely about the `converged` diagnostic
+and cost. Tier 1 is the sharpest case: `NaturalGradient`'s 250-iteration budget leaves it pinned
+at the cap on 90% of replicates (`converged: false`) even though the fitted point itself is fine;
+`Rtr`'s trust region reaches the same point in ~11 iterations essentially every time. This is the
+same shape of gap Tier 6 showed, just milder — closed-form kernels don't produce Tier 6's
+degenerate collapses, but they still expose `NaturalGradient`'s line search as a slow, unreliable
+way to report *whether* a fit is done, independent of *where* it lands.
+
+**Decided:** all four `TierSpec` entries now use `OptimizerKind::Rtr` (Tiers 0/1/2 switched
+alongside Tier 6), and `mantra-cli`'s `fit` subcommand's `--optimizer` default changed from
+`natural-gradient` to `rtr` (`crates/mantra-cli/src/main.rs`). `NaturalGradient` remains fully
+supported and unchanged for callers who select it explicitly; nothing about its algorithm changed
+here. This resolves item 4(b) of #152's own decision gate.
+
+**Not decided the same way — item 4(a), the matrix-free `HessianAction`, stays non-default.**
+`Rtr`'s *dense* `HessianAction` is what's now default; the matrix-free joint operator
+(`laplace_gradient_backend = ImplicitAdjoint`) is unaffected by this change and remains opt-in.
+`validation/optimizer_scaling/README.md`'s crossover analysis (dense wins for `p_fixed <= 9`, and
+these ladder tiers' `p_fixed` is 1/3/3) already covers every tier here — no tier in this ladder is
+anywhere near the crossover region, so no new evidence was needed to leave that default alone.
 
 ## Side finding: #132's Tier 0 anomaly is confirmed fixed at full scale, but a narrower gap remains
 
