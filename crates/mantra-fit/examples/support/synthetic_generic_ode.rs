@@ -69,6 +69,27 @@ fn unit(symbol: &str) -> Unit {
 }
 
 pub fn synthetic_chain_model(spec: SyntheticChainSpec) -> ExecutableModelPlan {
+    synthetic_chain_model_with_residual(spec, SyntheticResidual::Additive)
+}
+
+/// Residual-error family for [`synthetic_chain_model_with_residual`] (issue #153's residual-count
+/// axis). `synthetic_chain_model` itself always uses `Additive`.
+#[derive(Debug, Clone, Copy)]
+pub enum SyntheticResidual {
+    /// The built-in `AdditiveNormal` likelihood with one `SIGMA_ADD` (`r = 1`).
+    Additive,
+    /// A typed custom normal likelihood with `r` residual scales `SIGMA_0..SIGMA_{r-1}` and
+    /// variance `V = sum_i SIGMA_i^2 * f^i` (`f` the prediction): `nll = 0.5 (y - f)^2 / V +
+    /// 0.5 log V`. A power-sum family chosen only because it expresses any `r` with every scale
+    /// entering the likelihood distinctly — a benchmark-design choice, like the decoy fixed
+    /// effects/etas, not a claim about realistic residual models.
+    PowerSumVariance(usize),
+}
+
+pub fn synthetic_chain_model_with_residual(
+    spec: SyntheticChainSpec,
+    residual: SyntheticResidual,
+) -> ExecutableModelPlan {
     assert!(
         spec.n_states >= 1,
         "synthetic chain needs at least one state"
@@ -121,13 +142,22 @@ pub fn synthetic_chain_model(spec: SyntheticChainSpec) -> ExecutableModelPlan {
             role: ParameterRole::Structural,
         });
     }
-    parameters.push(PopulationParameter {
-        id: sid("SIGMA_ADD"),
-        value: 1.0,
-        unit: unit("ng/mL"),
-        domain: ParameterDomain::Positive,
-        role: ParameterRole::Residual,
-    });
+    let residual_ids: Vec<SemanticId> = match residual {
+        SyntheticResidual::Additive => vec![sid("SIGMA_ADD")],
+        SyntheticResidual::PowerSumVariance(r) => {
+            assert!(r >= 1, "power-sum residual family needs at least one scale");
+            (0..r).map(|i| sid(format!("SIGMA_{i}"))).collect()
+        }
+    };
+    for (i, id) in residual_ids.iter().enumerate() {
+        parameters.push(PopulationParameter {
+            id: id.clone(),
+            value: 1.0 / (i + 1) as f64,
+            unit: unit("ng/mL"),
+            domain: ParameterDomain::Positive,
+            role: ParameterRole::Residual,
+        });
+    }
 
     let decoy_fixed_ids: Vec<SemanticId> = (0..n_decoy_fixed)
         .map(|i| sid(format!("SCALE_{}", i + 1)))
@@ -331,12 +361,72 @@ pub fn synthetic_chain_model(spec: SyntheticChainSpec) -> ExecutableModelPlan {
                     .expect("at least one compartment")
                     .clone(),
             },
-            likelihood: ObservationLikelihood::AdditiveNormal {
-                sigma_add: sid("SIGMA_ADD"),
+            likelihood: match residual {
+                SyntheticResidual::Additive => ObservationLikelihood::AdditiveNormal {
+                    sigma_add: sid("SIGMA_ADD"),
+                },
+                SyntheticResidual::PowerSumVariance(_) => {
+                    power_sum_variance_likelihood(&residual_ids)
+                }
             },
         }],
     };
     model.compile().expect("synthetic chain model compiles")
+}
+
+fn power_sum_variance_likelihood(residual_ids: &[SemanticId]) -> ObservationLikelihood {
+    let mut terms: Vec<Expression> = residual_ids
+        .iter()
+        .enumerate()
+        .map(|(i, id)| {
+            let mut factors = vec![
+                Expression::Fixed { id: id.clone() },
+                Expression::Fixed { id: id.clone() },
+            ];
+            factors.extend((0..i).map(|_| Expression::Prediction));
+            Expression::Multiply { args: factors }
+        })
+        .collect();
+    // Variadic `add` needs at least two arguments, so `r = 1` is the bare `SIGMA_0^2` term.
+    let variance = if terms.len() == 1 {
+        terms.remove(0)
+    } else {
+        Expression::Add { args: terms }
+    };
+    let residual = Expression::Subtract {
+        left: Box::new(Expression::Observation),
+        right: Box::new(Expression::Prediction),
+    };
+    let observed_nll = Expression::Add {
+        args: vec![
+            Expression::Multiply {
+                args: vec![
+                    Expression::Constant { value: 0.5 },
+                    Expression::Divide {
+                        numerator: Box::new(Expression::Multiply {
+                            args: vec![residual.clone(), residual],
+                        }),
+                        denominator: Box::new(variance.clone()),
+                    },
+                ],
+            },
+            Expression::Multiply {
+                args: vec![
+                    Expression::Constant { value: 0.5 },
+                    Expression::Log {
+                        arg: Box::new(variance),
+                    },
+                ],
+            },
+        ],
+    };
+    ObservationLikelihood::Custom {
+        parameters: residual_ids.to_vec(),
+        observed_nll,
+        censored_nll: None,
+        fisher_weight: None,
+        expected_observation: None,
+    }
 }
 
 fn observation_records(

@@ -1,0 +1,310 @@
+{
+  "corner": [],
+  "description": "issue #153 research question 4: wall time (and, under the memory-benchmark feature, peak live heap) for SubjectLaplaceHessianVectorOperator's construction and joint-coordinate apply_joint(), against the dense closure (subject_laplace_implicit_function_theorem_closure) and the plain adjoint gradient, sweeping n_fixed (n_eta=1, additive residual), n_eta (n_fixed=8, additive residual), and n_residual (n_fixed=8, n_eta=1, custom power-sum-variance likelihood) independently at n_states=3, plus one combined corner.",
+  "eta_axis": [
+    {
+      "adjoint_gradient_wall_time_us": 25932.208000000002,
+      "apply_fixed_block_wall_time_us": 112894.209,
+      "apply_joint_mixed_peak_bytes": {
+        "baseline_live_bytes": 3495288,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 323704,
+        "peak_live_bytes": 3818992
+      },
+      "apply_joint_mixed_wall_time_us": 112942.375,
+      "apply_joint_omega_only_wall_time_us": 93837.333,
+      "apply_joint_residual_only_wall_time_us": 93262.292,
+      "crossover_directions": 1.4899548730049286,
+      "dense_closure_peak_bytes": {
+        "baseline_live_bytes": 3487258,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 3092964,
+        "peak_live_bytes": 6580222
+      },
+      "dense_closure_wall_time_us": 194366.0,
+      "dense_reconstruction_vs_dense_ratio": 5.945024891184673,
+      "joint_dimension": 10,
+      "n_eta": 1,
+      "n_fixed": 8,
+      "n_residual": 1,
+      "n_states": 3,
+      "omega_coordinates": 1,
+      "operator_construction_peak_bytes": {
+        "baseline_live_bytes": 3488000,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 172364,
+        "peak_live_bytes": 3660364
+      },
+      "operator_construction_wall_time_us": 26086.958,
+      "residual_family": "additive_normal",
+      "rtr_tcg_iterations_before_dense_wins": -0.5100451269950714
+    },
+    {
+      "adjoint_gradient_wall_time_us": 47114.834,
+      "apply_fixed_block_wall_time_us": 292948.0,
+      "apply_joint_mixed_peak_bytes": {
+        "baseline_live_bytes": 3503679,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 561758,
+        "peak_live_bytes": 4065437
+      },
+      "apply_joint_mixed_wall_time_us": 296628.0,
+      "apply_joint_omega_only_wall_time_us": 245069.875,
+      "apply_joint_residual_only_wall_time_us": 247274.458,
+      "crossover_directions": 1.672862703453484,
+      "dense_closure_peak_bytes": {
+        "baseline_live_bytes": 3488394,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 4572690,
+        "peak_live_bytes": 8061084
+      },
+      "dense_closure_wall_time_us": 541892.459,
+      "dense_reconstruction_vs_dense_ratio": 6.65300002080302,
+      "joint_dimension": 12,
+      "n_eta": 2,
+      "n_fixed": 8,
+      "n_residual": 1,
+      "n_states": 3,
+      "omega_coordinates": 3,
+      "operator_construction_peak_bytes": {
+        "baseline_live_bytes": 3495232,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 244922,
+        "peak_live_bytes": 3740154
+      },
+      "operator_construction_wall_time_us": 45674.541,
+      "residual_family": "additive_normal",
+      "rtr_tcg_iterations_before_dense_wins": -0.327137296546516
+    },
+    {
+      "adjoint_gradient_wall_time_us": 486394.541,
+      "apply_fixed_block_wall_time_us": 615531.75,
+      "apply_joint_mixed_peak_bytes": {
+        "baseline_live_bytes": 3520454,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 893540,
+        "peak_live_bytes": 4413994
+      },
+      "apply_joint_mixed_wall_time_us": 614067.5410000001,
+      "apply_joint_omega_only_wall_time_us": 518110.54199999996,
+      "apply_joint_residual_only_wall_time_us": 515797.791,
+      "crossover_directions": 1.6255620926884322,
+      "dense_closure_peak_bytes": {
+        "baseline_live_bytes": 3493658,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 6540032,
+        "peak_live_bytes": 10033690
+      },
+      "dense_closure_wall_time_us": 1482062.5839999998,
+      "dense_reconstruction_vs_dense_ratio": 6.541471923428574,
+      "joint_dimension": 15,
+      "n_eta": 3,
+      "n_fixed": 8,
+      "n_residual": 1,
+      "n_states": 3,
+      "omega_coordinates": 6,
+      "operator_construction_peak_bytes": {
+        "baseline_live_bytes": 3505760,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 353184,
+        "peak_live_bytes": 3858944
+      },
+      "operator_construction_wall_time_us": 483857.667,
+      "residual_family": "additive_normal",
+      "rtr_tcg_iterations_before_dense_wins": -0.3744379073115678
+    }
+  ],
+  "eta_axis_n_fixed": 8,
+  "fixed_axis": [
+    {
+      "adjoint_gradient_wall_time_us": 15653.875000000002,
+      "apply_fixed_block_wall_time_us": 46072.791000000005,
+      "apply_joint_mixed_peak_bytes": {
+        "baseline_live_bytes": 3484749,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 162508,
+        "peak_live_bytes": 3647257
+      },
+      "apply_joint_mixed_wall_time_us": 47233.333,
+      "apply_joint_omega_only_wall_time_us": 36312.792,
+      "apply_joint_residual_only_wall_time_us": 37297.542,
+      "crossover_directions": 0.7569672036483219,
+      "dense_closure_peak_bytes": {
+        "baseline_live_bytes": 3479143,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 390296,
+        "peak_live_bytes": 3869439
+      },
+      "dense_closure_wall_time_us": 51292.167,
+      "dense_reconstruction_vs_dense_ratio": 5.828142940422072,
+      "joint_dimension": 6,
+      "n_eta": 1,
+      "n_fixed": 4,
+      "n_residual": 1,
+      "n_states": 3,
+      "omega_coordinates": 1,
+      "operator_construction_peak_bytes": {
+        "baseline_live_bytes": 3478061,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 80352,
+        "peak_live_bytes": 3558413
+      },
+      "operator_construction_wall_time_us": 15538.082999999999,
+      "residual_family": "additive_normal",
+      "rtr_tcg_iterations_before_dense_wins": -1.243032796351678
+    },
+    {
+      "adjoint_gradient_wall_time_us": 26206.541999999998,
+      "apply_fixed_block_wall_time_us": 114226.291,
+      "apply_joint_mixed_peak_bytes": {
+        "baseline_live_bytes": 3490158,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 323704,
+        "peak_live_bytes": 3813862
+      },
+      "apply_joint_mixed_wall_time_us": 112634.209,
+      "apply_joint_omega_only_wall_time_us": 91892.584,
+      "apply_joint_residual_only_wall_time_us": 92809.209,
+      "crossover_directions": 1.4835542281830203,
+      "dense_closure_peak_bytes": {
+        "baseline_live_bytes": 3480336,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 3092964,
+        "peak_live_bytes": 6573300
+      },
+      "dense_closure_wall_time_us": 194206.041,
+      "dense_reconstruction_vs_dense_ratio": 5.939306357622522,
+      "joint_dimension": 10,
+      "n_eta": 1,
+      "n_fixed": 8,
+      "n_residual": 1,
+      "n_states": 3,
+      "omega_coordinates": 1,
+      "operator_construction_peak_bytes": {
+        "baseline_live_bytes": 3482870,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 172364,
+        "peak_live_bytes": 3655234
+      },
+      "operator_construction_wall_time_us": 27107.084,
+      "residual_family": "additive_normal",
+      "rtr_tcg_iterations_before_dense_wins": -0.5164457718169797
+    },
+    {
+      "adjoint_gradient_wall_time_us": 38999.917,
+      "apply_fixed_block_wall_time_us": 212011.666,
+      "apply_joint_mixed_peak_bytes": {
+        "baseline_live_bytes": 3496693,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 564586,
+        "peak_live_bytes": 4061279
+      },
+      "apply_joint_mixed_wall_time_us": 215955.25,
+      "apply_joint_omega_only_wall_time_us": 172736.75,
+      "apply_joint_residual_only_wall_time_us": 173712.917,
+      "crossover_directions": 2.7845097537568546,
+      "dense_closure_peak_bytes": {
+        "baseline_live_bytes": 3483804,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 12277974,
+        "peak_live_bytes": 15761778
+      },
+      "dense_closure_wall_time_us": 639604.25,
+      "dense_reconstruction_vs_dense_ratio": 4.7867853442187105,
+      "joint_dimension": 14,
+      "n_eta": 1,
+      "n_fixed": 12,
+      "n_residual": 1,
+      "n_states": 3,
+      "omega_coordinates": 1,
+      "operator_construction_peak_bytes": {
+        "baseline_live_bytes": 3488354,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 353552,
+        "peak_live_bytes": 3841906
+      },
+      "operator_construction_wall_time_us": 38274.75,
+      "residual_family": "additive_normal",
+      "rtr_tcg_iterations_before_dense_wins": 0.7845097537568546
+    }
+  ],
+  "memory_instrumented": true,
+  "repeats_per_measurement": 1,
+  "residual_axis": [
+    {
+      "adjoint_gradient_wall_time_us": 29149.25,
+      "apply_fixed_block_wall_time_us": 117472.541,
+      "apply_joint_mixed_peak_bytes": {
+        "baseline_live_bytes": 3484401,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 325035,
+        "peak_live_bytes": 3809436
+      },
+      "apply_joint_mixed_wall_time_us": 119666.5,
+      "apply_joint_omega_only_wall_time_us": 100226.375,
+      "apply_joint_residual_only_wall_time_us": 98432.458,
+      "crossover_directions": 1.4718004537610776,
+      "dense_closure_peak_bytes": {
+        "baseline_live_bytes": 7391,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 3816782,
+        "peak_live_bytes": 3824173
+      },
+      "dense_closure_wall_time_us": 204859.334,
+      "dense_reconstruction_vs_dense_ratio": 5.981661177322777,
+      "joint_dimension": 10,
+      "n_eta": 1,
+      "n_fixed": 8,
+      "n_residual": 1,
+      "n_states": 3,
+      "omega_coordinates": 1,
+      "operator_construction_peak_bytes": {
+        "baseline_live_bytes": 3496896,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 173695,
+        "peak_live_bytes": 3670591
+      },
+      "operator_construction_wall_time_us": 28734.125,
+      "residual_family": "custom_power_sum_variance",
+      "rtr_tcg_iterations_before_dense_wins": -0.5281995462389224
+    },
+    {
+      "adjoint_gradient_wall_time_us": 33441.709,
+      "apply_fixed_block_wall_time_us": 211370.791,
+      "apply_joint_mixed_peak_bytes": {
+        "baseline_live_bytes": 3495472,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 412590,
+        "peak_live_bytes": 3908062
+      },
+      "apply_joint_mixed_wall_time_us": 214711.0,
+      "apply_joint_omega_only_wall_time_us": 186326.708,
+      "apply_joint_residual_only_wall_time_us": 185288.79200000002,
+      "crossover_directions": 1.4576591697677346,
+      "dense_closure_peak_bytes": {
+        "baseline_live_bytes": 3479771,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 3107404,
+        "peak_live_bytes": 6587175
+      },
+      "dense_closure_wall_time_us": 345983.666,
+      "dense_reconstruction_vs_dense_ratio": 8.162961103487469,
+      "joint_dimension": 13,
+      "n_eta": 1,
+      "n_fixed": 8,
+      "n_residual": 4,
+      "n_states": 3,
+      "omega_coordinates": 1,
+      "operator_construction_peak_bytes": {
+        "baseline_live_bytes": 3538945,
+        "metric": "rust_global_allocator_live_bytes",
+        "peak_incremental_bytes": 190868,
+        "peak_live_bytes": 3729813
+      },
+      "operator_construction_wall_time_us": 33008.208,
+      "residual_family": "custom_power_sum_variance",
+      "rtr_tcg_iterations_before_dense_wins": -0.5423408302322654
+    }
+  ],
+  "residual_axis_n_fixed": 8
+}

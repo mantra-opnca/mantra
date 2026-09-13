@@ -35,7 +35,7 @@ pub use matrix_free::{
 
 mod laplace_hessian_vector;
 pub use laplace_hessian_vector::{
-    matrix_free_conjugate_gradient_solve, FixedEffectSchurComplementOperator,
+    matrix_free_conjugate_gradient_solve, FixedEffectSchurComplementOperator, HessianVectorScope,
     PopulationLaplaceHessianVectorOperator, PopulationLaplaceHessianVectorProductWithLogdetTrace,
     SubjectLaplaceHessianVectorOperator, SubjectLaplaceHessianVectorProductWithLogdetTrace,
 };

@@ -5,67 +5,80 @@
 // same lint crate-wide for the same reason).
 #![allow(clippy::needless_range_loop)]
 
-//! Exact matrix-free Hessian-vector product for the fixed-effect block of the observed
-//! `laplace_nll` population Hessian (issue #129 research question 3).
+//! Exact matrix-free Hessian-vector product for the observed `laplace_nll` population Hessian —
+//! the fixed-effect block (issue #129 research question 3) and, since issue #153, the full joint
+//! `theta = [fixed_log; residual_log; omega_log_cholesky]` coordinate, including every cross block.
 //!
-//! **Scope.** This operator's direction and output are restricted to the `p` estimated fixed
-//! effects — the same restriction `MatrixFreeObservedHessian`/`subject_laplace_hessian`
-//! (`matrix_free.rs`) already draw for this exact family of curvature operators, and the same
-//! restriction issue #129 research question 2's own primitive
-//! (`mantra_engine::conditional_nll_eta_theta_fixed_cross_directional`) chose, for the same
-//! reason stated there: residual parameters and Omega are small, closed-form-adjacent blocks by
-//! design (never the hyperdimensional axis), while the fixed-effect block is the one whose
-//! dimension can grow arbitrarily. Composing this operator's action with the residual/Omega
-//! blocks (both cheap and already available from the existing dense closure at small
-//! `r + omega_dimension`) is left to the caller, exactly as research question 2's own doc comment
-//! describes for its cross term.
+//! **Scope.** [`SubjectLaplaceHessianVectorOperator::apply`] keeps research question 3's original
+//! `p`-dimensional fixed-effect-block contract; [`SubjectLaplaceHessianVectorOperator::apply_joint`]
+//! acts on the full `p + r + m` joint coordinate (`m = q(q+1)/2` Omega log-Cholesky coordinates),
+//! in this crate's native closure order `[fixed_log; residual_log; omega_log_cholesky]` — the same
+//! order [`crate::subject_laplace_implicit_function_theorem_closure`] returns. The population operator
+//! additionally offers `mantra-fit`'s RTR order `[fixed; omega; residual]` via
+//! [`HessianVectorScope::JointRtrOrder`].
 //!
 //! **Derivation.** Write the per-subject adjoint gradient (`SubjectLaplaceAdjointGradient`,
 //! `population_conditional_nll_closure.rs`) as `g_c = Q_c + 0.5*tr(H^-1 * Hθ_c) - λ · Qηc`, where
 //! `H` is the eta-eta block of the joint Hessian at `eta_hat`, `Hθ_c = ∂H/∂θ_c`, `Qηc = ∂²Q/∂η∂θ_c`,
 //! and `λ = H^-1 · φ` solves the adjoint equation against `φ_a = 0.5*tr(H^-1 * ∂H/∂η_a)`. This
-//! operator computes `(H_theta_fixed · v)_c = D_v[g_c]` — the total directional derivative of `g_c`
-//! along a fixed-effect direction `v`, treating `eta_hat` implicitly through
-//! `u = Dη̂[v] = -H^-1 * (Qηθ_fixed · v)` (issue #129 research question 2's own quantity, recovered
+//! operator computes `(H_theta · w)_c = D_w[g_c]` — the total directional derivative of `g_c`
+//! along a joint direction `w = (w_f, w_r, w_ω)`, treating `eta_hat` implicitly through
+//! `u = Dη̂[w] = -H^-1 * (Qηθ · w)` (issue #129 research question 2's own quantity, recovered
 //! here as a byproduct rather than a separate call).
 //!
-//! Every second-order-and-above quantity `D_v[X]` this needs is exactly a slot of
-//! [`mantra_engine::conditional_nll_joint_hessian_vector_jet`]'s widened jet, retained under
-//! `GradingPolicy::HessianVector` (at most one *theta*-typed index — the trailing direction column
-//! `t` is deliberately eta-typed, so `D_v` never raises a slot's theta-degree past 1). Concretely,
-//! for each fixed effect `c`:
-//! - `D_v[Q_c] = jet.d2[c][t] + Σ_m u_m * jet.d2[c][η_m]`
-//! - `D_v[Hθ_c][k][l] = jet.d4[[η_k,η_l,c,t]] + Σ_m u_m * jet.d4[[η_k,η_l,c,η_m]]`
-//! - `D_v[Qηc][k] = jet.d3[[η_k,c,t]] + Σ_m u_m * jet.d3[[η_k,c,η_m]]`
-//! - `D_v[H][k][l] = jet.d3[[η_k,η_l,t]] + Σ_m u_m * jet.d3[[η_k,η_l,η_m]]` (shared across every `c`)
-//! - `D_v[φ_a]` (needed for `D_v[λ]`) is the same pattern one eta-index over:
-//!   `jet.d4[[η_k,η_l,η_a,t]] + Σ_m u_m * jet.d4[[η_k,η_l,η_a,η_m]]`.
-//! - `D log det(H)[v] = tr(H^-1 * D_v[H])` (issue #129 research question 4) is a free byproduct:
-//!   it is exactly `trace(&y)` where `y = H^-1 * D_v[H]` is already assembled above for the
-//!   adjoint correction terms, exposed via `apply_with_logdet_directional_trace`.
+//! The per-subject objective splits as `Q = D(η, θ_f, θ_r) + P(η, Ω)`, with the eta prior
+//! `P = 0.5 ηᵀΩ⁻¹η + 0.5 log det Ω` the only place Omega enters. The data term never depends on
+//! Omega and the prior never depends on fixed/residual parameters, so every mixed
+//! fixed/residual–Omega *partial* derivative is exactly zero; the blocks couple only through `u`.
+//! Every data-term second-order-and-above quantity is exactly a slot of
+//! [`mantra_engine::conditional_nll_joint_hessian_vector_jet`]'s widened jet, whose trailing
+//! direction column `t` carries `(w_f, w_r)` — the residual part is seeded there exactly like the
+//! fixed part, so residual directions and rows need no new engine primitive — retained under
+//! `GradingPolicy::HessianVector` (at most one *theta*-typed index; `t` is eta-typed). Every Omega
+//! quantity is closed form (`OmegaPrecomputedDerivatives`' `d(Ω⁻¹)/dω` and `d²(Ω⁻¹)/dω dω`, and the
+//! eta prior's own log-Cholesky-chart Hessian `P_ωω`). Concretely:
+//! - `D_w[H][k][l] = jet.d3[[η_k,η_l,t]] + Σ_m u_m * jet.d3[[η_k,η_l,η_m]] + Σ_e w_ω,e * dΩ⁻¹_e[k][l]`
+//!   (shared across every row).
+//! - `D_w[φ_a]` (needed for `D_w[λ]`): `jet.d4[[η_k,η_l,η_a,t]] + Σ_m u_m * jet.d4[[η_k,η_l,η_a,η_m]]`
+//!   (the prior has no third eta derivative, so no Omega term).
+//! - Rows `c` in `[fixed; residual]`:
+//!   `D_w[Q_c] = jet.d2[c][t] + Σ_m u_m * jet.d2[c][η_m]`,
+//!   `D_w[Hθ_c][k][l] = jet.d4[[η_k,η_l,c,t]] + Σ_m u_m * jet.d4[[η_k,η_l,c,η_m]]`,
+//!   `D_w[Qηc][k] = jet.d3[[η_k,c,t]] + Σ_m u_m * jet.d3[[η_k,c,η_m]]`.
+//! - Rows `j` in Omega (`Hθ_j = dΩ⁻¹_j`, `Qηj = dΩ⁻¹_j η̂`):
+//!   `D_w[Q_j] = Σ_e w_ω,e * P_ωω[j][e] + u · Qηj`,
+//!   `D_w[Hθ_j] = Σ_e w_ω,e * d²Ω⁻¹_je`,
+//!   `D_w[Qηj] = dΩ⁻¹_j u + Σ_e w_ω,e * d²Ω⁻¹_je η̂`.
+//! - `D log det(H)[w] = tr(H^-1 * D_w[H])` (issue #129 research question 4, extended to every
+//!   joint direction by issue #153) is a free byproduct: it is exactly `trace(&y)` where
+//!   `y = H^-1 * D_w[H]` is already assembled above for the adjoint correction terms, exposed via
+//!   the `*_with_logdet_directional_trace` methods.
 //!
-//! **Cost.** One augmented jet solve per `apply()` call, at the *same* ODE-augmentation width
-//! (`p + q + 1`, dense at second order) `conditional_nll_joint_third_order_derivatives`'s own base
-//! assembly already pays — this primitive does **not** achieve the O(1)-in-`p` cost issue #129
+//! **Cost.** One augmented jet solve per `apply()`/`apply_joint()` call, at the *same*
+//! ODE-augmentation width (`p + q + 1`, dense at second order)
+//! `conditional_nll_joint_third_order_derivatives`'s own base assembly already pays — the
+//! residual and Omega extensions add no ODE work at all, only `O((p + r) q³ + m² q²)` dense
+//! algebra per call. This primitive does **not** achieve the O(1)-in-`p` cost issue #129
 //! research question 2's `(q+1)`-wide trick achieves for a first-order cross term, because a
 //! Hessian-vector product's *output* is itself `p`-indexed (one entry per fixed effect), which a
 //! collapsed single-direction jet cannot recover. What it *does* avoid is the dense closure's
 //! `Hessian`-graded (theta-degree <= 2) third/fourth-order tensor, replacing it with a
-//! `HessianVector`-graded (theta-degree <= 1) one — asymptotically cheaper in the derivative-tensor
-//! dimension, though not in the shared second-order ODE augmentation. See
-//! `validation/laplace_hessian_vector_spike/README.md` for measured crossover points against both
-//! the dense closure and the plain adjoint gradient.
+//! `HessianVector`-graded (theta-degree <= 1) one. See
+//! `validation/laplace_hessian_vector_spike/README.md` (fixed block) and
+//! `validation/laplace_joint_hessian_vector_spike/README.md` (joint coordinate) for measured
+//! crossover points against the dense closure.
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
     conditional_nll_joint_hessian_vector_jet, conditional_nll_joint_third_order_derivatives,
-    evaluate_subject_seeded, solve_cholesky, SubjectModeCache,
+    eta_prior_omega_natural_derivatives, eta_prior_omega_natural_hessian, evaluate_subject_seeded,
+    solve_cholesky, SubjectModeCache,
 };
 use mantra_model::{cholesky, ExecutableModelPlan, GradingPolicy, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
 
-use crate::MatrixFreeOperator;
+use crate::{MatrixFreeOperator, OmegaPrecomputedDerivatives};
 
 fn zero_matrix(n: usize) -> Vec<Vec<f64>> {
     vec![vec![0.0; n]; n]
@@ -99,7 +112,7 @@ fn trace_product(a: &[Vec<f64>], b: &[Vec<f64>]) -> f64 {
     total
 }
 
-/// Exact fixed-effect-block Hessian-vector-product operator for one subject's contribution to the
+/// Exact joint-coordinate Hessian-vector-product operator for one subject's contribution to the
 /// observed `laplace_nll` population Hessian. See the module doc for the derivation and scope.
 pub struct SubjectLaplaceHessianVectorOperator {
     model: ExecutableModelPlan,
@@ -108,29 +121,53 @@ pub struct SubjectLaplaceHessianVectorOperator {
     p: usize,
     r: usize,
     q: usize,
+    /// Omega log-Cholesky coordinate count, `q(q+1)/2`.
+    m: usize,
     eta_hat: Vec<f64>,
     h_lower: Vec<Vec<f64>>,
     h_inverse: Vec<Vec<f64>>,
     lambda: Vec<f64>,
-    /// `Qηc = ∂²Q/∂η∂θ_c` for `c` in `0..p` (fixed effects only), `q`-vectors.
-    q_eta_fixed: Vec<Vec<f64>>,
-    /// `X_c = H^-1 * Hθ_c` for `c` in `0..p`, precomputed once (independent of any direction `v`).
-    x_theta_fixed: Vec<Vec<Vec<f64>>>,
+    /// `Qηc = ∂²Q/∂η∂θ_c` for every joint coordinate `c` in `0..p+r+m` (closure order), `q`-vectors.
+    q_eta_theta: Vec<Vec<f64>>,
+    /// `X_c = H^-1 * Hθ_c` for every joint coordinate `c`, precomputed once (direction-independent).
+    x_theta: Vec<Vec<Vec<f64>>>,
     /// `X'_a = H^-1 * Hη_a` for `a` in `0..q`, precomputed once.
     x_eta: Vec<Vec<Vec<f64>>>,
+    /// `d(Ω⁻¹)/dω_e`, `m` symmetric `q x q` matrices.
+    d1_omega_inv: Vec<Vec<Vec<f64>>>,
+    /// `d²(Ω⁻¹)/dω_j dω_e`, `m x m` symmetric `q x q` matrices.
+    d2_omega_inv: Vec<Vec<Vec<Vec<f64>>>>,
+    /// `P_ωω[j][e] = ∂²P/∂ω_j∂ω_e` at `eta_hat`: the eta prior's own `m x m` Hessian in the
+    /// log-Cholesky chart (identical to the dense closure's Omega-Omega partial block).
+    omega_prior_hessian: Vec<Vec<f64>>,
 }
 
 impl SubjectLaplaceHessianVectorOperator {
-    /// Builds the direction-independent base for one subject: solves the conditional mode, then
-    /// assembles `H`, its Cholesky factor and inverse, the adjoint `λ`, and every quantity that
-    /// does not depend on the eventual direction `v` (`Qηc`, `Hθ_c`, `Hη_a`, and their `H^-1`
-    /// products) — all from a *single* `Gradient`-graded (theta-degree <= 1) third-order jet, the
-    /// same one `subject_laplace_implicit_adjoint_gradient_with_precomputed_cached` already pays
-    /// for its own gradient.
+    /// Builds the direction-independent base for one subject. Convenience wrapper over
+    /// [`Self::new_with_precomputed`] that builds the subject-independent Omega derivatives itself.
     pub fn new(
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         policy: &RuntimePolicy,
+        cache: Option<&SubjectModeCache>,
+    ) -> Result<Self> {
+        let precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+        Self::new_with_precomputed(model, subject, policy, &precomputed, cache)
+    }
+
+    /// Builds the direction-independent base for one subject: solves the conditional mode, then
+    /// assembles `H`, its Cholesky factor and inverse, the adjoint `λ`, and every quantity that
+    /// does not depend on the eventual direction `w` (`Qηc`, `Hθ_c`, `Hη_a`, and their `H^-1`
+    /// products for every joint coordinate, plus the closed-form Omega-prior pieces) — all from a
+    /// *single* `Gradient`-graded (theta-degree <= 1) third-order jet, the same one
+    /// `subject_laplace_implicit_adjoint_gradient_with_precomputed_cached` already pays for its own
+    /// gradient. `precomputed` must be built from `model.omega` (subject-independent; the
+    /// population operator builds it once).
+    pub fn new_with_precomputed(
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        policy: &RuntimePolicy,
+        precomputed: &OmegaPrecomputedDerivatives,
         cache: Option<&SubjectModeCache>,
     ) -> Result<Self> {
         let p = model.fixed_parameter_ids.len();
@@ -139,6 +176,7 @@ impl SubjectLaplaceHessianVectorOperator {
         let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
         let eta_hat = evaluation.eta;
         let q = eta_hat.len();
+        let m = precomputed.m;
         let eta_pos = |k: usize| p + r + k;
 
         let higher = conditional_nll_joint_third_order_derivatives(
@@ -148,20 +186,11 @@ impl SubjectLaplaceHessianVectorOperator {
             GradingPolicy::Gradient,
             policy.generic_ode_solver,
         )?;
-        let omega_lower = cholesky(&model.omega)?;
 
         // The eta-prior's Hessian contribution to the eta-eta block is exactly `Omega^-1`
         // (constant in eta) — the same fact `subject_laplace_implicit_adjoint_gradient_with_precomputed_cached`
         // uses to assemble its own `h`.
-        let mut omega_inverse = vec![vec![0.0; q]; q];
-        for a in 0..q {
-            let mut basis = vec![0.0; q];
-            basis[a] = 1.0;
-            let column = solve_cholesky(&omega_lower, &basis)?;
-            for (row, value) in column.into_iter().enumerate() {
-                omega_inverse[row][a] = value;
-            }
-        }
+        let omega_inverse = &precomputed.omega_inverse;
         let h: Vec<Vec<f64>> = (0..q)
             .map(|k| {
                 (0..q)
@@ -196,25 +225,68 @@ impl SubjectLaplaceHessianVectorOperator {
         let phi: Vec<f64> = x_eta.iter().map(|xa| 0.5 * trace(xa)).collect();
         let lambda = solve_cholesky(&h_lower, &phi)?;
 
-        // Hθ_c[k][l] = higher.d3[[eta_k, eta_l, c]] for c in 0..p (fixed effects only).
-        let h_theta_fixed: Vec<Vec<Vec<f64>>> = (0..p)
+        // Data-term rows: Hθ_c[k][l] = higher.d3[[eta_k, eta_l, c]], Qηc[k] = higher.d2[c][eta_k]
+        // for c in 0..p+r. Omega rows: Hθ_j = dΩ⁻¹_j (constant in eta and in every data-term
+        // coordinate), Qηj = ∂(Ω⁻¹η)/∂ω_j chained through the log-Cholesky chart exactly as
+        // `subject_laplace_implicit_adjoint_gradient_with_precomputed_cached` chains it.
+        let mut x_theta: Vec<Vec<Vec<f64>>> = (0..p + r)
             .map(|c| {
-                (0..q)
+                let hc: Vec<Vec<f64>> = (0..q)
                     .map(|k| {
                         (0..q)
                             .map(|l| higher.d3[[eta_pos(k), eta_pos(l), c]])
                             .collect()
                     })
-                    .collect()
+                    .collect();
+                matmul(&h_inverse, &hc)
             })
             .collect();
-        let x_theta_fixed: Vec<Vec<Vec<f64>>> = h_theta_fixed
-            .iter()
-            .map(|hc| matmul(&h_inverse, hc))
-            .collect();
+        x_theta.extend(
+            precomputed
+                .d1_omega_inv
+                .iter()
+                .map(|d1| matmul(&h_inverse, d1)),
+        );
 
-        let q_eta_fixed: Vec<Vec<f64>> = (0..p)
+        let mut q_eta_theta: Vec<Vec<f64>> = (0..p + r)
             .map(|c| (0..q).map(|k| higher.d2[c][eta_pos(k)]).collect())
+            .collect();
+        let (omega_gradient, omega_eta_cross) =
+            eta_prior_omega_natural_derivatives(&eta_hat, &model.omega)?;
+        let omega_hessian = eta_prior_omega_natural_hessian(&eta_hat, &model.omega)?;
+        let omega_jacobian = &precomputed.omega_jacobian;
+        let omega_second = &precomputed.omega_second;
+        let omega_rows = precomputed.omega_rows;
+        for c in 0..m {
+            q_eta_theta.push(
+                (0..q)
+                    .map(|k| {
+                        (0..omega_rows)
+                            .map(|row| omega_eta_cross[row][k] * omega_jacobian[row][c])
+                            .sum()
+                    })
+                    .collect(),
+            );
+        }
+        // Same expression as the dense closure's Omega-Omega partial block
+        // (`subject_implicit_function_theorem_closure_with_precomputed_cached`).
+        let omega_prior_hessian: Vec<Vec<f64>> = (0..m)
+            .map(|c| {
+                (0..m)
+                    .map(|e| {
+                        let mut value = 0.0;
+                        for row_a in 0..omega_rows {
+                            for row_b in 0..omega_rows {
+                                value += omega_hessian[row_a][row_b]
+                                    * omega_jacobian[row_a][c]
+                                    * omega_jacobian[row_b][e];
+                            }
+                            value += omega_gradient[row_a] * omega_second[row_a][c][e];
+                        }
+                        value
+                    })
+                    .collect()
+            })
             .collect();
 
         Ok(Self {
@@ -224,19 +296,28 @@ impl SubjectLaplaceHessianVectorOperator {
             p,
             r,
             q,
+            m,
             eta_hat,
             h_lower,
             h_inverse,
             lambda,
-            q_eta_fixed,
-            x_theta_fixed,
+            q_eta_theta,
+            x_theta,
             x_eta,
+            d1_omega_inv: precomputed.d1_omega_inv.clone(),
+            d2_omega_inv: precomputed.d2_omega_inv.clone(),
+            omega_prior_hessian,
         })
+    }
+
+    /// Joint coordinate dimension `p + r + m`.
+    pub fn joint_dimension(&self) -> usize {
+        self.p + self.r + self.m
     }
 
     /// This subject's contribution to `(H_theta_fixed * v)`, `v` and the output both length `p`.
     pub fn apply(&self, v: &[f64]) -> Result<Vec<f64>> {
-        Ok(self.apply_action(v)?.hvp)
+        Ok(self.apply_with_logdet_directional_trace(v)?.hvp)
     }
 
     /// Issue #129 research question 4: this subject's Hessian-vector product (identical to
@@ -248,10 +329,6 @@ impl SubjectLaplaceHessianVectorOperator {
         &self,
         v: &[f64],
     ) -> Result<SubjectLaplaceHessianVectorProductWithLogdetTrace> {
-        self.apply_action(v)
-    }
-
-    fn apply_action(&self, v: &[f64]) -> Result<SubjectLaplaceHessianVectorProductWithLogdetTrace> {
         if v.len() != self.p {
             return Err(MantraError::Validation(format!(
                 "direction dimension mismatch: expected {} fixed effects, got {}",
@@ -259,28 +336,65 @@ impl SubjectLaplaceHessianVectorOperator {
                 v.len()
             )));
         }
-        let q = self.q;
-        let eta_pos = |k: usize| self.p + self.r + k;
-        let t = self.p + self.r + q;
+        let mut joint = vec![0.0; self.joint_dimension()];
+        joint[..self.p].copy_from_slice(v);
+        self.apply_action(&joint, self.p)
+    }
 
-        // u = Dη̂[v] = -H^-1 * (Qηθ_fixed . v)
+    /// Issue #153: this subject's contribution to the full joint `H_theta * w`, `w` and the output
+    /// both length `p + r + m` in closure order `[fixed_log; residual_log; omega_log_cholesky]`.
+    pub fn apply_joint(&self, w: &[f64]) -> Result<Vec<f64>> {
+        Ok(self.apply_joint_with_logdet_directional_trace(w)?.hvp)
+    }
+
+    /// Issue #153: [`Self::apply_joint`] plus the eta-eta block's log-determinant directional
+    /// trace along the joint direction `w` (fixed, residual, and Omega components alike).
+    pub fn apply_joint_with_logdet_directional_trace(
+        &self,
+        w: &[f64],
+    ) -> Result<SubjectLaplaceHessianVectorProductWithLogdetTrace> {
+        let d = self.joint_dimension();
+        if w.len() != d {
+            return Err(MantraError::Validation(format!(
+                "joint direction dimension mismatch: expected {d} ([fixed; residual; omega] = {} + {} + {}), got {}",
+                self.p,
+                self.r,
+                self.m,
+                w.len()
+            )));
+        }
+        self.apply_action(w, d)
+    }
+
+    /// Joint direction `w` (closure order, length `p + r + m`); computes the leading `rows` output
+    /// rows (`p` for the fixed-effect-block contract, `p + r + m` for the joint one).
+    fn apply_action(
+        &self,
+        w: &[f64],
+        rows: usize,
+    ) -> Result<SubjectLaplaceHessianVectorProductWithLogdetTrace> {
+        let q = self.q;
+        let n_data = self.p + self.r;
+        let eta_pos = |k: usize| n_data + k;
+        let t = n_data + q;
+        let w_omega = &w[n_data..];
+
+        // u = Dη̂[w] = -H^-1 * (Qηθ . w)
         let cross: Vec<f64> = (0..q)
-            .map(|k| (0..self.p).map(|c| self.q_eta_fixed[c][k] * v[c]).sum())
+            .map(|k| (0..w.len()).map(|c| self.q_eta_theta[c][k] * w[c]).sum())
             .collect();
         let u_raw = solve_cholesky(&self.h_lower, &cross)?;
         let u: Vec<f64> = u_raw.iter().map(|value| -value).collect();
 
-        let mut fixed_residual_direction = vec![0.0; self.p + self.r];
-        fixed_residual_direction[..self.p].copy_from_slice(v);
         let jet = conditional_nll_joint_hessian_vector_jet(
             &self.model,
             &self.subject,
             &self.eta_hat,
-            &fixed_residual_direction,
+            &w[..n_data],
             self.generic_ode_solver,
         )?;
 
-        // D_v[H][k][l] = jet.d3[[k,l,t]] + sum_m u_m * jet.d3[[k,l,eta_m]]
+        // D_w[H][k][l] = jet.d3[[k,l,t]] + sum_m u_m * jet.d3[[k,l,eta_m]] + sum_e w_ω,e dΩ⁻¹_e[k][l]
         let dv_h: Vec<Vec<f64>> = (0..q)
             .map(|k| {
                 (0..q)
@@ -289,15 +403,20 @@ impl SubjectLaplaceHessianVectorOperator {
                         for m in 0..q {
                             value += u[m] * jet.d3[[eta_pos(k), eta_pos(l), eta_pos(m)]];
                         }
+                        for (e, &we) in w_omega.iter().enumerate() {
+                            if we != 0.0 {
+                                value += we * self.d1_omega_inv[e][k][l];
+                            }
+                        }
                         value
                     })
                     .collect()
             })
             .collect();
 
-        // D_v[phi_a] for a in 0..q, then D_v[lambda] = -(H^-1 D_v[H]) * lambda + H^-1 D_v[phi]
+        // D_w[phi_a] for a in 0..q, then D_w[lambda] = -(H^-1 D_w[H]) * lambda + H^-1 D_w[phi]
         let y = matmul(&self.h_inverse, &dv_h);
-        // Issue #129 research question 4: D log det(H)[v] = tr(H^-1 * D_v[H]) = tr(y), a free
+        // Issue #129 research question 4: D log det(H)[w] = tr(H^-1 * D_w[H]) = tr(y), a free
         // byproduct of the same jet evaluation `y` above already pays for.
         let log_determinant_directional_trace = trace(&y);
         let mut dv_phi = vec![0.0; q];
@@ -326,8 +445,9 @@ impl SubjectLaplaceHessianVectorOperator {
         let h_inv_dv_phi = solve_cholesky(&self.h_lower, &dv_phi)?;
         let dv_lambda: Vec<f64> = (0..q).map(|k| -y_lambda[k] + h_inv_dv_phi[k]).collect();
 
-        let mut output = vec![0.0; self.p];
-        for c in 0..self.p {
+        let mut output = vec![0.0; rows];
+        // Data-term (fixed + residual) rows.
+        for c in 0..rows.min(n_data) {
             let dqc_dv = {
                 let mut value = jet.d2[c][t];
                 for m in 0..q {
@@ -349,7 +469,7 @@ impl SubjectLaplaceHessianVectorOperator {
                 })
                 .collect();
             let term_b = 0.5
-                * (-trace_product(&y, &self.x_theta_fixed[c])
+                * (-trace_product(&y, &self.x_theta[c])
                     + trace_product(&self.h_inverse, &dv_h_theta_c));
             let w_c: Vec<f64> = (0..q)
                 .map(|k| {
@@ -361,10 +481,41 @@ impl SubjectLaplaceHessianVectorOperator {
                 })
                 .collect();
             let term_c = -(0..q)
-                .map(|k| dv_lambda[k] * self.q_eta_fixed[c][k])
+                .map(|k| dv_lambda[k] * self.q_eta_theta[c][k])
                 .sum::<f64>()
                 - (0..q).map(|k| self.lambda[k] * w_c[k]).sum::<f64>();
             output[c] = dqc_dv + term_b + term_c;
+        }
+        // Omega rows (issue #153): every piece closed form; no jet slot is read.
+        for row in n_data..rows {
+            let j = row - n_data;
+            let q_eta_j = &self.q_eta_theta[row];
+            let mut dq_j: f64 = (0..q).map(|k| u[k] * q_eta_j[k]).sum();
+            let mut dv_h_theta_j = zero_matrix(q);
+            let mut w_j: Vec<f64> = (0..q)
+                .map(|k| (0..q).map(|l| self.d1_omega_inv[j][k][l] * u[l]).sum())
+                .collect();
+            for (e, &we) in w_omega.iter().enumerate() {
+                if we == 0.0 {
+                    continue;
+                }
+                dq_j += we * self.omega_prior_hessian[j][e];
+                let d2 = &self.d2_omega_inv[j][e];
+                for k in 0..q {
+                    let mut d2_eta = 0.0;
+                    for l in 0..q {
+                        dv_h_theta_j[k][l] += we * d2[k][l];
+                        d2_eta += d2[k][l] * self.eta_hat[l];
+                    }
+                    w_j[k] += we * d2_eta;
+                }
+            }
+            let term_b = 0.5
+                * (-trace_product(&y, &self.x_theta[row])
+                    + trace_product(&self.h_inverse, &dv_h_theta_j));
+            let term_c = -(0..q).map(|k| dv_lambda[k] * q_eta_j[k]).sum::<f64>()
+                - (0..q).map(|k| self.lambda[k] * w_j[k]).sum::<f64>();
+            output[row] = dq_j + term_b + term_c;
         }
         Ok(SubjectLaplaceHessianVectorProductWithLogdetTrace {
             hvp: output,
@@ -378,41 +529,81 @@ fn trace(m: &[Vec<f64>]) -> f64 {
 }
 
 /// One subject's Hessian-vector product (identical to
-/// [`SubjectLaplaceHessianVectorOperator::apply`]'s own output) plus, as a free byproduct of the
-/// same jet evaluation, the eta-eta block's log-determinant directional trace (issue #129 research
-/// question 4): `D log det(H_eta_eta)[v] = tr(H_eta_eta^-1 * D H_eta_eta[v])`, evaluated at the
-/// conditional mode `eta_hat(theta)`, treating `eta_hat` implicitly through the same
-/// `u = D eta_hat[v]` this operator already computes for its own Hessian-vector product. Scope:
+/// [`SubjectLaplaceHessianVectorOperator::apply`]'s or
+/// [`SubjectLaplaceHessianVectorOperator::apply_joint`]'s own output) plus, as a free byproduct of
+/// the same jet evaluation, the eta-eta block's log-determinant directional trace (issue #129
+/// research question 4): `D log det(H_eta_eta)[w] = tr(H_eta_eta^-1 * D H_eta_eta[w])`, evaluated
+/// at the conditional mode `eta_hat(theta)`, treating `eta_hat` implicitly through the same
+/// `u = D eta_hat[w]` this operator already computes for its own Hessian-vector product. Scope:
 /// one subject's own eta-eta block only — not a marginal/population quantity, and not the
-/// population Laplace objective's fixed-effect-block curvature (`hvp` already is that).
+/// population Laplace objective's curvature (`hvp` already is that).
 #[derive(Debug, Clone, PartialEq)]
 pub struct SubjectLaplaceHessianVectorProductWithLogdetTrace {
     pub hvp: Vec<f64>,
     pub log_determinant_directional_trace: f64,
 }
 
-/// Population-level matrix-free operator: `H_theta_fixed * v = sum_i (subject operator_i) * v`,
-/// summed in subject order for bitwise thread-count invariance. See the module doc for scope.
+/// Which coordinate a [`PopulationLaplaceHessianVectorOperator`] acts on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HessianVectorScope {
+    /// Issue #129 research question 3's original contract: the `p x p` fixed-effect block.
+    FixedEffects,
+    /// Issue #153: the full joint coordinate in this crate's closure order
+    /// `[fixed_log; residual_log; omega_log_cholesky]`.
+    JointClosureOrder,
+    /// Issue #153: the full joint coordinate in `mantra-fit`'s RTR trust-region order
+    /// `[fixed; omega; residual]` (the same permutation `rtr.rs`'s `full_gradient_and_hessian`
+    /// applies to the dense closure).
+    JointRtrOrder,
+}
+
+/// Population-level matrix-free operator: `H * v = sum_i (subject operator_i) * v`, summed in
+/// subject order for bitwise thread-count invariance. See the module doc for scope.
 pub struct PopulationLaplaceHessianVectorOperator {
-    dimension: usize,
+    scope: HessianVectorScope,
+    p: usize,
+    r: usize,
+    m: usize,
     subjects: Vec<(SubjectId, SubjectLaplaceHessianVectorOperator)>,
 }
 
 impl PopulationLaplaceHessianVectorOperator {
+    /// Fixed-effect-block operator ([`HessianVectorScope::FixedEffects`]).
     pub fn new(
         model: &ExecutableModelPlan,
         population: &SegmentedPopulation,
         policy: &RuntimePolicy,
         cache: Option<&SubjectModeCache>,
     ) -> Result<Self> {
-        let dimension = model.fixed_parameter_ids.len();
+        Self::new_with_scope(
+            model,
+            population,
+            policy,
+            cache,
+            HessianVectorScope::FixedEffects,
+        )
+    }
+
+    pub fn new_with_scope(
+        model: &ExecutableModelPlan,
+        population: &SegmentedPopulation,
+        policy: &RuntimePolicy,
+        cache: Option<&SubjectModeCache>,
+        scope: HessianVectorScope,
+    ) -> Result<Self> {
+        let precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
         let build_all = || -> Result<Vec<(SubjectId, SubjectLaplaceHessianVectorOperator)>> {
             population
                 .subjects
                 .par_iter()
                 .map(|subject| {
-                    let operator =
-                        SubjectLaplaceHessianVectorOperator::new(model, subject, policy, cache)?;
+                    let operator = SubjectLaplaceHessianVectorOperator::new_with_precomputed(
+                        model,
+                        subject,
+                        policy,
+                        &precomputed,
+                        cache,
+                    )?;
                     Ok((subject.subject.clone(), operator))
                 })
                 .collect()
@@ -429,35 +620,69 @@ impl PopulationLaplaceHessianVectorOperator {
             build_all()?
         };
         Ok(Self {
-            dimension,
+            scope,
+            p: model.fixed_parameter_ids.len(),
+            r: model.residual_parameter_ids().len(),
+            m: precomputed.m,
             subjects,
         })
     }
-}
 
-impl PopulationLaplaceHessianVectorOperator {
-    /// Issue #129 research question 4: this population's Hessian-vector product (identical to
-    /// [`MatrixFreeOperator::apply`]'s own output) plus the eta-eta block's log-determinant
-    /// directional trace, summing each subject's
-    /// [`SubjectLaplaceHessianVectorOperator::apply_with_logdet_directional_trace`] in subject
-    /// order for the same bitwise-thread-count-invariance convention `apply` already relies on.
+    pub fn scope(&self) -> HessianVectorScope {
+        self.scope
+    }
+
+    /// Scope-order index `i` -> closure-order index.
+    fn to_closure_index(&self, i: usize) -> usize {
+        match self.scope {
+            HessianVectorScope::FixedEffects | HessianVectorScope::JointClosureOrder => i,
+            HessianVectorScope::JointRtrOrder => {
+                let (p, r, m) = (self.p, self.r, self.m);
+                if i < p {
+                    i
+                } else if i < p + m {
+                    p + r + (i - p)
+                } else {
+                    p + (i - p - m)
+                }
+            }
+        }
+    }
+
+    /// Issue #129 research question 4 (extended to every scope by issue #153): this population's
+    /// Hessian-vector product (identical to [`MatrixFreeOperator::apply`]'s own output) plus the
+    /// eta-eta block's log-determinant directional trace, summing each subject's contribution in
+    /// subject order for the same bitwise-thread-count-invariance convention `apply` relies on.
     pub fn apply_with_logdet_directional_trace(
         &self,
         vector: &[f64],
     ) -> Result<PopulationLaplaceHessianVectorProductWithLogdetTrace> {
-        if vector.len() != self.dimension {
+        let dimension = self.dimension();
+        if vector.len() != dimension {
             return Err(MantraError::Validation(format!(
-                "vector dimension mismatch: expected {}, got {}",
-                self.dimension,
+                "vector dimension mismatch: expected {dimension}, got {}",
                 vector.len()
             )));
         }
-        let mut total = vec![0.0; self.dimension];
+        let joint_direction = match self.scope {
+            HessianVectorScope::FixedEffects => None,
+            _ => {
+                let mut w = vec![0.0; dimension];
+                for (i, &value) in vector.iter().enumerate() {
+                    w[self.to_closure_index(i)] = value;
+                }
+                Some(w)
+            }
+        };
+        let mut total = vec![0.0; dimension];
         let mut log_determinant_directional_trace = 0.0;
         for (_, operator) in &self.subjects {
-            let contribution = operator.apply_with_logdet_directional_trace(vector)?;
-            for (t, c) in total.iter_mut().zip(&contribution.hvp) {
-                *t += c;
+            let contribution = match &joint_direction {
+                None => operator.apply_with_logdet_directional_trace(vector)?,
+                Some(w) => operator.apply_joint_with_logdet_directional_trace(w)?,
+            };
+            for (i, t) in total.iter_mut().enumerate() {
+                *t += contribution.hvp[self.to_closure_index(i)];
             }
             log_determinant_directional_trace += contribution.log_determinant_directional_trace;
         }
@@ -466,11 +691,27 @@ impl PopulationLaplaceHessianVectorOperator {
             log_determinant_directional_trace,
         })
     }
+
+    /// Joint `H * w` in closure order regardless of this operator's own scope — used to read the
+    /// small nuisance columns matrix-free (see [`FixedEffectSchurComplementOperator::new_matrix_free`]).
+    fn apply_joint_closure_order(&self, w: &[f64]) -> Result<Vec<f64>> {
+        let mut total = vec![0.0; self.p + self.r + self.m];
+        for (_, operator) in &self.subjects {
+            let contribution = operator.apply_joint(w)?;
+            for (t, c) in total.iter_mut().zip(&contribution) {
+                *t += c;
+            }
+        }
+        Ok(total)
+    }
 }
 
 impl MatrixFreeOperator for PopulationLaplaceHessianVectorOperator {
     fn dimension(&self) -> usize {
-        self.dimension
+        match self.scope {
+            HessianVectorScope::FixedEffects => self.p,
+            _ => self.p + self.r + self.m,
+        }
     }
 
     fn apply(&self, vector: &[f64]) -> Result<Vec<f64>> {
@@ -479,8 +720,8 @@ impl MatrixFreeOperator for PopulationLaplaceHessianVectorOperator {
 }
 
 /// Population-level analog of [`SubjectLaplaceHessianVectorProductWithLogdetTrace`]: the
-/// fixed-effect-block Hessian-vector product summed over subjects, plus the sum of each subject's
-/// eta-eta block log-determinant directional trace (issue #129 research question 4).
+/// Hessian-vector product summed over subjects, plus the sum of each subject's eta-eta block
+/// log-determinant directional trace (issue #129 research question 4).
 #[derive(Debug, Clone, PartialEq)]
 pub struct PopulationLaplaceHessianVectorProductWithLogdetTrace {
     pub hvp: Vec<f64>,
@@ -605,10 +846,11 @@ pub fn matrix_free_conjugate_gradient_solve(
 /// correct marginal curvature for the fixed-effect coordinates of the full joint
 /// `[fixed; residual; omega_log_cholesky]` Hessian (the quantity `mantra-fit`'s uncertainty path
 /// actually needs), so a caller after fixed-effect standard errors cannot use the raw operator
-/// alone. This is exactly the composition the operator's own module doc anticipates ("left to the
-/// caller"): only `O(p * m)` extra dense work for an `m`-sized nuisance block
+/// alone. Only `O(p * m)` extra dense work for an `m`-sized nuisance block
 /// (`m = r + omega_dimension`, small by construction, never the hyperdimensional axis), on top of
-/// one operator `apply()` per action.
+/// one operator `apply()` per action. The nuisance blocks come either from the dense joint closure
+/// ([`Self::new`]) or, since issue #153, matrix-free from `m` joint Hessian-vector products
+/// ([`Self::new_matrix_free`]).
 pub struct FixedEffectSchurComplementOperator<'a> {
     operator: &'a PopulationLaplaceHessianVectorOperator,
     /// `H_fn`: `p x m` cross block between fixed effects and the nuisance (residual + omega)
@@ -628,6 +870,7 @@ impl<'a> FixedEffectSchurComplementOperator<'a> {
         operator: &'a PopulationLaplaceHessianVectorOperator,
         joint_hessian: &[Vec<f64>],
     ) -> Result<Self> {
+        require_fixed_effect_scope(operator)?;
         let p = operator.dimension();
         let theta_dim = joint_hessian.len();
         let m = theta_dim - p;
@@ -642,6 +885,55 @@ impl<'a> FixedEffectSchurComplementOperator<'a> {
             nuisance_lower,
         })
     }
+
+    /// Issue #153: the same Schur-complement operator with its `H_fn`/`H_nn` nuisance blocks read
+    /// from `m = r + omega_dimension` joint Hessian-vector products (one per nuisance coordinate,
+    /// through the operator's own cached per-subject setup) instead of the dense joint closure —
+    /// no `Hessian`-graded assembly anywhere.
+    pub fn new_matrix_free(operator: &'a PopulationLaplaceHessianVectorOperator) -> Result<Self> {
+        require_fixed_effect_scope(operator)?;
+        let p = operator.p;
+        let theta_dim = operator.p + operator.r + operator.m;
+        let m = theta_dim - p;
+        let mut fixed_nuisance_cross = vec![vec![0.0; m]; p];
+        let mut nuisance_block = vec![vec![0.0; m]; m];
+        for j in 0..m {
+            let mut basis = vec![0.0; theta_dim];
+            basis[p + j] = 1.0;
+            let column = operator.apply_joint_closure_order(&basis)?;
+            for c in 0..p {
+                fixed_nuisance_cross[c][j] = column[c];
+            }
+            for i in 0..m {
+                nuisance_block[i][j] = column[p + i];
+            }
+        }
+        // The exact block is symmetric; average out round-off so the Cholesky factor sees a
+        // symmetric input (the same convention the dense closure applies to its own assembly).
+        for i in 0..m {
+            for j in (i + 1)..m {
+                let averaged = 0.5 * (nuisance_block[i][j] + nuisance_block[j][i]);
+                nuisance_block[i][j] = averaged;
+                nuisance_block[j][i] = averaged;
+            }
+        }
+        let nuisance_lower = mantra_model::cholesky(&nuisance_block)?;
+        Ok(Self {
+            operator,
+            fixed_nuisance_cross,
+            nuisance_lower,
+        })
+    }
+}
+
+fn require_fixed_effect_scope(operator: &PopulationLaplaceHessianVectorOperator) -> Result<()> {
+    if operator.scope() != HessianVectorScope::FixedEffects {
+        return Err(MantraError::Validation(format!(
+            "FixedEffectSchurComplementOperator needs a HessianVectorScope::FixedEffects operator, got {:?}",
+            operator.scope()
+        )));
+    }
+    Ok(())
 }
 
 impl MatrixFreeOperator for FixedEffectSchurComplementOperator<'_> {
@@ -1466,5 +1758,425 @@ mod tests {
                 expected
             );
         }
+    }
+
+    /// Issue #153: a `q = 3` fixture with a correlated (non-diagonal) Omega block and a combined
+    /// (`r = 2`) residual model — `one_compartment_oral` (`p = 3`, `r = 2`, `m = 6`), so the
+    /// off-diagonal log-Cholesky coordinates, the Omega×Omega `d²Ω⁻¹` path, and more than one
+    /// residual direction are all exercised (`generic_ode_fixture` has `q = 1`, `r = 1`).
+    fn correlated_omega_combined_residual_fixture(
+    ) -> (ExecutableModelPlan, SubjectEvents, RuntimePolicy) {
+        let model_bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.json");
+        let model = load_model_package(model_bytes)
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let events_bytes = include_bytes!("../../../fixtures/one_compartment_oral.events.json");
+        let document = mantra_data::load_event_document(events_bytes)
+            .unwrap()
+            .document;
+        let population = compile_events(&document.records).unwrap();
+        let subject = population.subjects[0].clone();
+        let policy = RuntimePolicy {
+            eta_optimizer: EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+        (model, subject, policy)
+    }
+
+    /// Each fixture carries its exact-vs-exact relative tolerance: the adaptive `generic_ode`
+    /// solver integrates the directional jet and the dense closure's augmentation on different
+    /// step sequences, so their agreement (and the operator's own `H[i][j]` vs. `H[j][i]`) is
+    /// bounded by solver tolerance — measured ~4e-6 relative on this fixture's fixed×residual
+    /// cross entries, the same 1e-5 gate research question 3's fixed-block test already uses. The
+    /// analytical one-compartment kernel has no such error source and is held to 1e-10 (measured
+    /// ~1e-14), which is the check that actually pins the derivation.
+    fn joint_fixtures() -> Vec<(
+        &'static str,
+        f64,
+        (ExecutableModelPlan, SubjectEvents, RuntimePolicy),
+    )> {
+        vec![
+            ("two_compartment_iv_bolus", 1e-5, generic_ode_fixture()),
+            (
+                "one_compartment_oral",
+                1e-10,
+                correlated_omega_combined_residual_fixture(),
+            ),
+        ]
+    }
+
+    fn mixed_direction(d: usize, offset: f64, slope: f64) -> Vec<f64> {
+        (0..d)
+            .map(|i| offset + slope * i as f64 + 0.1 * ((i * 7) as f64).sin())
+            .collect()
+    }
+
+    /// Issue #153, exact vs. exact: `apply_joint` must reproduce the *whole* dense
+    /// `subject_laplace_implicit_function_theorem_closure` Hessian — fixed, residual, and Omega
+    /// blocks and every cross block — at every standard-basis direction plus one direction mixing
+    /// all three blocks.
+    #[test]
+    fn apply_joint_matches_every_block_of_the_dense_closure() {
+        for (name, tolerance, (model, subject, policy)) in joint_fixtures() {
+            let dense =
+                subject_laplace_implicit_function_theorem_closure(&model, &subject, &policy)
+                    .unwrap();
+            let operator =
+                SubjectLaplaceHessianVectorOperator::new(&model, &subject, &policy, None).unwrap();
+            let d = operator.joint_dimension();
+            assert_eq!(d, dense.hessian.len(), "{name}: joint dimension");
+
+            let mut directions: Vec<Vec<f64>> = (0..d)
+                .map(|i| {
+                    let mut e = vec![0.0; d];
+                    e[i] = 1.0;
+                    e
+                })
+                .collect();
+            directions.push(mixed_direction(d, 0.3, -0.07));
+
+            for w in &directions {
+                let got = operator.apply_joint(w).unwrap();
+                for c in 0..d {
+                    let expected: f64 = (0..d).map(|e| dense.hessian[c][e] * w[e]).sum();
+                    let scale = expected.abs().max(1.0);
+                    assert!(
+                        (got[c] - expected).abs() < tolerance * scale,
+                        "{name}: direction {w:?}, row {c}: got={}, expected={expected}",
+                        got[c]
+                    );
+                }
+            }
+        }
+    }
+
+    /// Issue #153: symmetry `u^T H w == w^T H u` for directions mixing fixed, residual, and Omega
+    /// components, without assembling `H`.
+    #[test]
+    fn apply_joint_satisfies_the_symmetry_identity_across_blocks() {
+        for (name, tolerance, (model, subject, policy)) in joint_fixtures() {
+            let operator =
+                SubjectLaplaceHessianVectorOperator::new(&model, &subject, &policy, None).unwrap();
+            let d = operator.joint_dimension();
+            let u = mixed_direction(d, 0.4, 0.05);
+            let w = mixed_direction(d, -0.2, 0.11);
+            let hw = operator.apply_joint(&w).unwrap();
+            let hu = operator.apply_joint(&u).unwrap();
+            let u_dot_hw: f64 = u.iter().zip(&hw).map(|(a, b)| a * b).sum();
+            let w_dot_hu: f64 = w.iter().zip(&hu).map(|(a, b)| a * b).sum();
+            assert!(
+                (u_dot_hw - w_dot_hu).abs() < tolerance * u_dot_hw.abs().max(1.0),
+                "{name}: u.Hw={u_dot_hw}, w.Hu={w_dot_hu}"
+            );
+        }
+    }
+
+    /// Issue #153 refactor safety: the fixed-effect-block `apply` must bit-equal the leading `p`
+    /// rows of `apply_joint` on the same direction embedded with zero residual/Omega components,
+    /// and the log-determinant trace must agree bitwise too.
+    #[test]
+    fn apply_bit_equals_the_fixed_rows_of_apply_joint() {
+        for (name, _, (model, subject, policy)) in joint_fixtures() {
+            let p = model.fixed_parameter_ids.len();
+            let operator =
+                SubjectLaplaceHessianVectorOperator::new(&model, &subject, &policy, None).unwrap();
+            let v = mixed_direction(p, 0.25, -0.1);
+            let mut joint = vec![0.0; operator.joint_dimension()];
+            joint[..p].copy_from_slice(&v);
+            let fixed = operator.apply_with_logdet_directional_trace(&v).unwrap();
+            let full = operator
+                .apply_joint_with_logdet_directional_trace(&joint)
+                .unwrap();
+            assert_eq!(fixed.hvp, full.hvp[..p].to_vec(), "{name}");
+            assert_eq!(
+                fixed.log_determinant_directional_trace, full.log_determinant_directional_trace,
+                "{name}"
+            );
+        }
+    }
+
+    /// Rebuilds `model` at joint closure-order coordinates `theta = [fixed_log; residual_log;
+    /// omega_log_cholesky]` through the plan's own public mutators.
+    fn model_at_joint_coordinates(
+        model: &ExecutableModelPlan,
+        theta: &[f64],
+    ) -> ExecutableModelPlan {
+        let p = model.fixed_parameter_ids.len();
+        let r = model.residual_parameter_ids().len();
+        let q = model.eta_dimension();
+        let omega = mantra_manifolds::SpdPoint::from_coordinates(q, &theta[p + r..])
+            .unwrap()
+            .matrix;
+        model
+            .with_fixed_log_coordinates(&theta[..p])
+            .unwrap()
+            .with_residual_log_coordinates(&theta[p..p + r])
+            .unwrap()
+            .with_omega(&omega)
+            .unwrap()
+    }
+
+    fn joint_coordinates(model: &ExecutableModelPlan) -> Vec<f64> {
+        let mut theta = model.fixed_log_coordinates();
+        theta.extend(model.residual_log_coordinates());
+        theta.extend(
+            mantra_manifolds::SpdPoint::new(model.omega.clone())
+                .unwrap()
+                .coordinates()
+                .unwrap(),
+        );
+        theta
+    }
+
+    /// Issue #153, independent finite-difference oracle along pure-residual, pure-Omega, and
+    /// all-blocks-mixed directions: central-difference the full adjoint gradient, rebuilding the
+    /// model (`with_residual_log_coordinates`/`with_omega`) and **re-solving the conditional mode**
+    /// at each perturbed point — never reusing `eta_hat`, `OmegaPrecomputedDerivatives`' second
+    /// derivatives, or any fourth-order jet slot.
+    #[test]
+    fn apply_joint_matches_an_independent_finite_difference_reoptimization_oracle() {
+        for (name, _, (model, subject, policy)) in joint_fixtures() {
+            let p = model.fixed_parameter_ids.len();
+            let r = model.residual_parameter_ids().len();
+            let operator =
+                SubjectLaplaceHessianVectorOperator::new(&model, &subject, &policy, None).unwrap();
+            let d = operator.joint_dimension();
+            let theta0 = joint_coordinates(&model);
+            // Chart round trip must be exact enough not to pollute the FD quotient.
+            let round_trip = joint_coordinates(&model_at_joint_coordinates(&model, &theta0));
+            for (a, b) in theta0.iter().zip(&round_trip) {
+                assert!((a - b).abs() < 1e-12, "{name}: chart round trip {a} vs {b}");
+            }
+
+            let mut residual_only = vec![0.0; d];
+            residual_only[p..p + r].copy_from_slice(&mixed_direction(r, 0.6, -0.3));
+            let mut omega_only = vec![0.0; d];
+            omega_only[p + r..].copy_from_slice(&mixed_direction(d - p - r, 0.5, -0.08));
+            let mixed = mixed_direction(d, 0.3, -0.05);
+
+            let h = 1e-4;
+            let gradient_at = |theta: &[f64]| -> Vec<f64> {
+                crate::subject_laplace_implicit_adjoint_gradient(
+                    &model_at_joint_coordinates(&model, theta),
+                    &subject,
+                    &policy,
+                )
+                .unwrap()
+                .gradient
+            };
+            for (label, w) in [
+                ("residual", &residual_only),
+                ("omega", &omega_only),
+                ("mixed", &mixed),
+            ] {
+                let got = operator.apply_joint(w).unwrap();
+                let plus: Vec<f64> = theta0.iter().zip(w).map(|(c, e)| c + h * e).collect();
+                let minus: Vec<f64> = theta0.iter().zip(w).map(|(c, e)| c - h * e).collect();
+                let g_plus = gradient_at(&plus);
+                let g_minus = gradient_at(&minus);
+                for c in 0..d {
+                    let fd = (g_plus[c] - g_minus[c]) / (2.0 * h);
+                    let scale = fd.abs().max(1.0);
+                    assert!(
+                        (got[c] - fd).abs() < 1e-2 * scale,
+                        "{name}/{label}, row {c}: exact={}, fd={fd}",
+                        got[c]
+                    );
+                }
+            }
+        }
+    }
+
+    /// Issue #153 research question 5: the log-determinant directional trace along residual and
+    /// Omega directions against an independent central difference of
+    /// `evaluate_subject_seeded(..).hessian_log_determinant` — a second-order-only code path that
+    /// re-solves the conditional mode at each perturbed point.
+    #[test]
+    fn joint_logdet_directional_trace_matches_an_independent_finite_difference_oracle() {
+        for (name, _, (model, subject, policy)) in joint_fixtures() {
+            let p = model.fixed_parameter_ids.len();
+            let r = model.residual_parameter_ids().len();
+            let operator =
+                SubjectLaplaceHessianVectorOperator::new(&model, &subject, &policy, None).unwrap();
+            let d = operator.joint_dimension();
+            let theta0 = joint_coordinates(&model);
+            let mut residual_only = vec![0.0; d];
+            residual_only[p..p + r].copy_from_slice(&mixed_direction(r, 0.6, -0.3));
+            let mut omega_only = vec![0.0; d];
+            omega_only[p + r..].copy_from_slice(&mixed_direction(d - p - r, 0.5, -0.08));
+            let mixed = mixed_direction(d, 0.3, -0.05);
+
+            let h = 1e-4;
+            let logdet_at = |theta: &[f64]| -> f64 {
+                evaluate_subject_seeded(
+                    &model_at_joint_coordinates(&model, theta),
+                    &subject,
+                    &policy,
+                    None,
+                )
+                .unwrap()
+                .hessian_log_determinant
+            };
+            for (label, w) in [
+                ("residual", &residual_only),
+                ("omega", &omega_only),
+                ("mixed", &mixed),
+            ] {
+                let got = operator
+                    .apply_joint_with_logdet_directional_trace(w)
+                    .unwrap()
+                    .log_determinant_directional_trace;
+                let plus: Vec<f64> = theta0.iter().zip(w).map(|(c, e)| c + h * e).collect();
+                let minus: Vec<f64> = theta0.iter().zip(w).map(|(c, e)| c - h * e).collect();
+                let fd = (logdet_at(&plus) - logdet_at(&minus)) / (2.0 * h);
+                let scale = fd.abs().max(1.0);
+                assert!(
+                    (got - fd).abs() < 1e-2 * scale,
+                    "{name}/{label}: exact={got}, fd={fd}"
+                );
+            }
+        }
+    }
+
+    /// Issue #153: the population operator in `JointRtrOrder` reassembled via `to_explicit_matrix`
+    /// must equal the dense population closure permuted exactly as `mantra-fit`'s
+    /// `rtr.rs::full_gradient_and_hessian` permutes it (`[fixed; omega; residual]`), and
+    /// `JointClosureOrder` must equal it unpermuted.
+    #[test]
+    fn joint_population_operator_matches_the_dense_closure_in_rtr_and_closure_order() {
+        let (model, _, policy) = generic_ode_fixture();
+        let population = six_subject_population();
+        let (_, hessian_decomp) = crate::population_laplace_nll_implicit_function_theorem_closure(
+            &model,
+            &population,
+            &policy,
+        )
+        .unwrap();
+        let dense = &hessian_decomp.information.values;
+        let p = model.fixed_parameter_ids.len();
+        let r = model.residual_parameter_ids().len();
+        let d = dense.len();
+        let o = d - p - r;
+        let coord_to_closure = |i: usize| -> usize {
+            if i < p {
+                i
+            } else if i < p + o {
+                p + r + (i - p)
+            } else {
+                p + (i - p - o)
+            }
+        };
+
+        for (scope, permute) in [
+            (HessianVectorScope::JointRtrOrder, true),
+            (HessianVectorScope::JointClosureOrder, false),
+        ] {
+            let operator = PopulationLaplaceHessianVectorOperator::new_with_scope(
+                &model,
+                &population,
+                &policy,
+                None,
+                scope,
+            )
+            .unwrap();
+            assert_eq!(operator.dimension(), d);
+            let explicit = operator.to_explicit_matrix().unwrap();
+            for i in 0..d {
+                for j in 0..d {
+                    let (ci, cj) = if permute {
+                        (coord_to_closure(i), coord_to_closure(j))
+                    } else {
+                        (i, j)
+                    };
+                    let expected = dense[ci][cj];
+                    let scale = expected.abs().max(1.0);
+                    // `generic_ode` solver tolerance; see `joint_fixtures`.
+                    assert!(
+                        (explicit[i][j] - expected).abs() < 1e-5 * scale,
+                        "{scope:?} [{i}][{j}]: explicit={}, dense={expected}",
+                        explicit[i][j]
+                    );
+                }
+            }
+        }
+    }
+
+    /// Issue #153: bitwise thread-count invariance for the joint scope (both the `hvp` and the
+    /// log-determinant trace).
+    #[test]
+    fn joint_population_operator_is_bitwise_identical_across_thread_counts() {
+        let (model, _, base_policy) = generic_ode_fixture();
+        let population = six_subject_population();
+        let build = |threads: usize| {
+            PopulationLaplaceHessianVectorOperator::new_with_scope(
+                &model,
+                &population,
+                &RuntimePolicy {
+                    num_threads: Some(threads),
+                    ..base_policy.clone()
+                },
+                None,
+                HessianVectorScope::JointRtrOrder,
+            )
+            .unwrap()
+        };
+        let single = build(1);
+        let multi = build(4);
+        let w = mixed_direction(single.dimension(), 0.2, 0.1);
+        assert_eq!(
+            single.apply_with_logdet_directional_trace(&w).unwrap(),
+            multi.apply_with_logdet_directional_trace(&w).unwrap()
+        );
+    }
+
+    /// Issue #153: the matrix-free Schur-complement constructor (nuisance blocks from `m` joint
+    /// Hessian-vector products) must match the dense-closure-built one's action, and the scope
+    /// guard must reject a joint-scoped operator.
+    #[test]
+    fn matrix_free_schur_complement_matches_the_dense_closure_built_one() {
+        let model = well_identified_one_compartment_model();
+        let p = model.fixed_parameter_ids.len();
+        let policy = RuntimePolicy {
+            eta_optimizer: EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+        let population = self_consistent_population(&model, 20);
+        let (_, hessian_decomp) = crate::population_laplace_nll_implicit_function_theorem_closure(
+            &model,
+            &population,
+            &policy,
+        )
+        .unwrap();
+        let operator =
+            PopulationLaplaceHessianVectorOperator::new(&model, &population, &policy, None)
+                .unwrap();
+        let dense_built =
+            FixedEffectSchurComplementOperator::new(&operator, &hessian_decomp.information.values)
+                .unwrap();
+        let matrix_free = FixedEffectSchurComplementOperator::new_matrix_free(&operator).unwrap();
+        let v = mixed_direction(p, 0.7, 0.2);
+        let expected = dense_built.apply(&v).unwrap();
+        let got = matrix_free.apply(&v).unwrap();
+        for c in 0..p {
+            let scale = expected[c].abs().max(1.0);
+            assert!(
+                (got[c] - expected[c]).abs() < 1e-6 * scale,
+                "row {c}: matrix-free={}, dense={}",
+                got[c],
+                expected[c]
+            );
+        }
+
+        let joint = PopulationLaplaceHessianVectorOperator::new_with_scope(
+            &model,
+            &population,
+            &policy,
+            None,
+            HessianVectorScope::JointRtrOrder,
+        )
+        .unwrap();
+        assert!(FixedEffectSchurComplementOperator::new_matrix_free(&joint).is_err());
     }
 }

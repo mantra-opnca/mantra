@@ -37,6 +37,11 @@ matches the existing derivative semantics.
 
 ## Scope: fixed-effect block only
 
+> **Superseded by issue #153.** The operator now also acts on the full joint
+> `[fixed; residual; omega]` coordinate (`apply_joint`, `HessianVectorScope::JointRtrOrder`) at no
+> extra ODE cost; the fixed-effect-only `apply` below is unchanged. See
+> `validation/laplace_joint_hessian_vector_spike/README.md`.
+
 `SubjectLaplaceHessianVectorOperator::apply` takes and returns a vector of length `p` (estimated
 fixed effects only) — the same restriction `mantra-information`'s pre-existing
 `MatrixFreeObservedHessian`/`subject_laplace_hessian` (`matrix_free.rs`) already draw for this

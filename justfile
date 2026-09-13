@@ -252,6 +252,17 @@ laplace-hessian-vector-spike:
 laplace-hessian-vector-uncertainty-spike:
     cargo run --release -p mantra-fit --example laplace_hessian_vector_uncertainty_boundary
 
+# Issue #153: the joint-coordinate ([fixed; residual; omega]) extension of the Laplace
+# Hessian-vector-product operator. Correctness checks (every dense block, symmetry, independent
+# finite-difference re-solve oracles along residual/Omega directions, RTR-order permutation,
+# thread invariance, matrix-free Schur complement) are ordinary `cargo test -p mantra-information`
+# unit tests; this recipe regenerates the independent p/q/r sweep against the dense closure.
+# Exploratory, not part of `just validation`. See
+# validation/laplace_joint_hessian_vector_spike/README.md.
+laplace-joint-hessian-vector-spike:
+    cargo run --release -p mantra-fit --example laplace_joint_hessian_vector_benchmark
+    cargo run --release -p mantra-fit --features memory-benchmark --example laplace_joint_hessian_vector_benchmark
+
 optimizer-scaling:
     python3 validation/scripts/generate_optimizer_scaling_study.py .
     cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark
