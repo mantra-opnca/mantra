@@ -44,7 +44,7 @@
             }
           ],
           "replicate": 0,
-          "runtime_ms": 2208.7724999999996,
+          "runtime_ms": 2136.3925830000003,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -83,7 +83,7 @@
             }
           ],
           "replicate": 1,
-          "runtime_ms": 2041.604375,
+          "runtime_ms": 1969.912125,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -122,7 +122,7 @@
             }
           ],
           "replicate": 2,
-          "runtime_ms": 1387.51125,
+          "runtime_ms": 1308.8787499999999,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -161,7 +161,7 @@
             }
           ],
           "replicate": 3,
-          "runtime_ms": 1818.273458,
+          "runtime_ms": 1734.417709,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -200,7 +200,7 @@
             }
           ],
           "replicate": 4,
-          "runtime_ms": 1848.673667,
+          "runtime_ms": 1757.571958,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -239,7 +239,7 @@
             }
           ],
           "replicate": 5,
-          "runtime_ms": 2580.1866250000003,
+          "runtime_ms": 2401.328791,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -278,7 +278,7 @@
             }
           ],
           "replicate": 6,
-          "runtime_ms": 2959.841375,
+          "runtime_ms": 2603.567459,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -317,7 +317,7 @@
             }
           ],
           "replicate": 7,
-          "runtime_ms": 2666.03075,
+          "runtime_ms": 2490.76525,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -356,7 +356,7 @@
             }
           ],
           "replicate": 8,
-          "runtime_ms": 2577.0336660000003,
+          "runtime_ms": 2372.6796249999998,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -395,7 +395,7 @@
             }
           ],
           "replicate": 9,
-          "runtime_ms": 2720.764541,
+          "runtime_ms": 2626.2911249999997,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -434,7 +434,7 @@
             }
           ],
           "replicate": 10,
-          "runtime_ms": 2283.9452499999998,
+          "runtime_ms": 2205.504375,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -473,7 +473,7 @@
             }
           ],
           "replicate": 11,
-          "runtime_ms": 2115.649167,
+          "runtime_ms": 1861.190583,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -512,7 +512,7 @@
             }
           ],
           "replicate": 12,
-          "runtime_ms": 3231.493709,
+          "runtime_ms": 3024.0204999999996,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -551,7 +551,7 @@
             }
           ],
           "replicate": 13,
-          "runtime_ms": 2489.010042,
+          "runtime_ms": 2345.15025,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -590,7 +590,7 @@
             }
           ],
           "replicate": 14,
-          "runtime_ms": 2167.7507079999996,
+          "runtime_ms": 2040.692291,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -629,7 +629,7 @@
             }
           ],
           "replicate": 15,
-          "runtime_ms": 2308.468666,
+          "runtime_ms": 2230.3532920000002,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -668,7 +668,7 @@
             }
           ],
           "replicate": 16,
-          "runtime_ms": 2490.816792,
+          "runtime_ms": 2375.5103750000003,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -707,7 +707,7 @@
             }
           ],
           "replicate": 17,
-          "runtime_ms": 2185.030292,
+          "runtime_ms": 2034.925458,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -746,7 +746,7 @@
             }
           ],
           "replicate": 18,
-          "runtime_ms": 3419.385625,
+          "runtime_ms": 3299.71625,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -785,7 +785,7 @@
             }
           ],
           "replicate": 19,
-          "runtime_ms": 2579.236917,
+          "runtime_ms": 2518.678667,
           "status": "success",
           "uncertainty_qualified": true
         }
@@ -807,7 +807,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 6.6898789889032315,
+          "laplace_vs_quadrature_abs_error": 0.0897248360523406,
           "objective": 125.52660033264921,
           "per_parameter": [
             {
@@ -860,7 +860,7 @@
             }
           ],
           "replicate": 0,
-          "runtime_ms": 969.078375,
+          "runtime_ms": 939.979834,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -870,7 +870,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 14.47324451218455,
+          "laplace_vs_quadrature_abs_error": 0.09533574263076616,
           "objective": 142.8912627487569,
           "per_parameter": [
             {
@@ -923,7 +923,7 @@
             }
           ],
           "replicate": 1,
-          "runtime_ms": 947.297041,
+          "runtime_ms": 1006.6147080000001,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -933,7 +933,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 8.731364849691943,
+          "laplace_vs_quadrature_abs_error": 0.08088449786106366,
           "objective": 131.2629800262489,
           "per_parameter": [
             {
@@ -986,7 +986,7 @@
             }
           ],
           "replicate": 2,
-          "runtime_ms": 932.998042,
+          "runtime_ms": 961.4384580000001,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -996,7 +996,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 8.54205924016722,
+          "laplace_vs_quadrature_abs_error": 0.11458226150895712,
           "objective": 153.0331364849704,
           "per_parameter": [
             {
@@ -1049,7 +1049,7 @@
             }
           ],
           "replicate": 3,
-          "runtime_ms": 917.7545419999999,
+          "runtime_ms": 980.8797500000001,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -1059,7 +1059,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 12.249975506572639,
+          "laplace_vs_quadrature_abs_error": 0.08618378695001638,
           "objective": 136.97444891249236,
           "per_parameter": [
             {
@@ -1112,7 +1112,7 @@
             }
           ],
           "replicate": 4,
-          "runtime_ms": 929.7775419999999,
+          "runtime_ms": 940.929625,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -1122,7 +1122,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 2.706075659505217,
+          "laplace_vs_quadrature_abs_error": 0.08527135625661231,
           "objective": 151.30185519032707,
           "per_parameter": [
             {
@@ -1175,7 +1175,7 @@
             }
           ],
           "replicate": 5,
-          "runtime_ms": 909.066375,
+          "runtime_ms": 988.076583,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -1185,7 +1185,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 17.69125583529663,
+          "laplace_vs_quadrature_abs_error": 0.11160718078457421,
           "objective": 156.85719063664612,
           "per_parameter": [
             {
@@ -1238,7 +1238,7 @@
             }
           ],
           "replicate": 6,
-          "runtime_ms": 937.231625,
+          "runtime_ms": 935.866667,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -1248,7 +1248,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 17.45259836354782,
+          "laplace_vs_quadrature_abs_error": 0.07537094419289758,
           "objective": 127.87535825884314,
           "per_parameter": [
             {
@@ -1301,7 +1301,7 @@
             }
           ],
           "replicate": 7,
-          "runtime_ms": 955.4164579999999,
+          "runtime_ms": 953.305375,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -1311,7 +1311,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 3.770434541501146,
+          "laplace_vs_quadrature_abs_error": 0.08886135158527964,
           "objective": 130.97329778992216,
           "per_parameter": [
             {
@@ -1364,7 +1364,7 @@
             }
           ],
           "replicate": 8,
-          "runtime_ms": 1015.0403329999999,
+          "runtime_ms": 932.608708,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -1374,7 +1374,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 16.78429871302029,
+          "laplace_vs_quadrature_abs_error": 0.11503129678061441,
           "objective": 160.86887343933557,
           "per_parameter": [
             {
@@ -1427,7 +1427,7 @@
             }
           ],
           "replicate": 9,
-          "runtime_ms": 1096.6536250000001,
+          "runtime_ms": 959.4525,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -1437,7 +1437,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 1.7365998037457473,
+          "laplace_vs_quadrature_abs_error": 0.08167486455738526,
           "objective": 144.34174908533205,
           "per_parameter": [
             {
@@ -1490,7 +1490,7 @@
             }
           ],
           "replicate": 10,
-          "runtime_ms": 1053.425,
+          "runtime_ms": 968.236584,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -1500,7 +1500,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 3.497091394549983,
+          "laplace_vs_quadrature_abs_error": 0.08270807062442032,
           "objective": 131.784647310165,
           "per_parameter": [
             {
@@ -1553,7 +1553,7 @@
             }
           ],
           "replicate": 11,
-          "runtime_ms": 1010.2048749999999,
+          "runtime_ms": 941.441416,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -1563,7 +1563,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 10.543667782322728,
+          "laplace_vs_quadrature_abs_error": 0.07961457795877891,
           "objective": 128.2379453138577,
           "per_parameter": [
             {
@@ -1616,7 +1616,7 @@
             }
           ],
           "replicate": 12,
-          "runtime_ms": 1019.4013749999999,
+          "runtime_ms": 928.1442079999999,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -1626,7 +1626,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 8.999957104941473,
+          "laplace_vs_quadrature_abs_error": 0.08500543463856047,
           "objective": 131.01790871890523,
           "per_parameter": [
             {
@@ -1679,7 +1679,7 @@
             }
           ],
           "replicate": 13,
-          "runtime_ms": 1029.354208,
+          "runtime_ms": 946.1270000000001,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -1689,7 +1689,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 7.70768400927939,
+          "laplace_vs_quadrature_abs_error": 0.08610735674329817,
           "objective": 123.75887699056157,
           "per_parameter": [
             {
@@ -1742,7 +1742,7 @@
             }
           ],
           "replicate": 14,
-          "runtime_ms": 1071.5876250000001,
+          "runtime_ms": 938.9534170000001,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -1752,7 +1752,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 17.783848513226218,
+          "laplace_vs_quadrature_abs_error": 0.08692706777407011,
           "objective": 129.40606771116938,
           "per_parameter": [
             {
@@ -1805,7 +1805,7 @@
             }
           ],
           "replicate": 15,
-          "runtime_ms": 1013.775292,
+          "runtime_ms": 942.425542,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -1815,7 +1815,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 18.533973578101254,
+          "laplace_vs_quadrature_abs_error": 0.0712356724364156,
           "objective": 122.09110762737673,
           "per_parameter": [
             {
@@ -1868,7 +1868,7 @@
             }
           ],
           "replicate": 16,
-          "runtime_ms": 1049.9425410000001,
+          "runtime_ms": 946.345417,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -1878,7 +1878,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 223,
-          "laplace_vs_quadrature_abs_error": 9.492211646377427,
+          "laplace_vs_quadrature_abs_error": 0.10014614592736848,
           "objective": 132.91590521980382,
           "per_parameter": [
             {
@@ -1931,7 +1931,7 @@
             }
           ],
           "replicate": 17,
-          "runtime_ms": 894.08925,
+          "runtime_ms": 843.003625,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -1941,7 +1941,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 9.881718320854162,
+          "laplace_vs_quadrature_abs_error": 0.08055665885225949,
           "objective": 130.75233567230492,
           "per_parameter": [
             {
@@ -1994,7 +1994,7 @@
             }
           ],
           "replicate": 18,
-          "runtime_ms": 964.2375840000001,
+          "runtime_ms": 945.064625,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -2004,7 +2004,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 9.871239868153197,
+          "laplace_vs_quadrature_abs_error": 0.10664267168610309,
           "objective": 153.6474692522208,
           "per_parameter": [
             {
@@ -2057,7 +2057,7 @@
             }
           ],
           "replicate": 19,
-          "runtime_ms": 1010.8537500000001,
+          "runtime_ms": 932.877875,
           "status": "success",
           "uncertainty_qualified": false
         }
@@ -2082,7 +2082,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 81,
-          "laplace_vs_quadrature_abs_error": 2.5082651952922674,
+          "laplace_vs_quadrature_abs_error": 0.16572498941540914,
           "objective": 81.30236783254368,
           "per_parameter": [
             {
@@ -2151,7 +2151,7 @@
             }
           ],
           "replicate": 0,
-          "runtime_ms": 430.555959,
+          "runtime_ms": 537.661667,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2161,7 +2161,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 105,
-          "laplace_vs_quadrature_abs_error": 0.2152243137870613,
+          "laplace_vs_quadrature_abs_error": 0.2504538176279354,
           "objective": 51.79363196086185,
           "per_parameter": [
             {
@@ -2230,7 +2230,7 @@
             }
           ],
           "replicate": 1,
-          "runtime_ms": 564.5365409999999,
+          "runtime_ms": 629.734542,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2240,7 +2240,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 66,
-          "laplace_vs_quadrature_abs_error": 0.48529549722390186,
+          "laplace_vs_quadrature_abs_error": 0.5324891957387337,
           "objective": 76.57974347973436,
           "per_parameter": [
             {
@@ -2309,7 +2309,7 @@
             }
           ],
           "replicate": 2,
-          "runtime_ms": 360.082667,
+          "runtime_ms": 456.295625,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2319,7 +2319,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 120,
-          "laplace_vs_quadrature_abs_error": 0.7495373405174632,
+          "laplace_vs_quadrature_abs_error": 0.38190987364873763,
           "objective": 66.6003972715159,
           "per_parameter": [
             {
@@ -2388,7 +2388,7 @@
             }
           ],
           "replicate": 3,
-          "runtime_ms": 600.5863340000001,
+          "runtime_ms": 690.951416,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2398,7 +2398,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 70,
-          "laplace_vs_quadrature_abs_error": 0.5637473647960363,
+          "laplace_vs_quadrature_abs_error": 0.42430064264989653,
           "objective": 51.82758375444715,
           "per_parameter": [
             {
@@ -2467,7 +2467,7 @@
             }
           ],
           "replicate": 4,
-          "runtime_ms": 382.213417,
+          "runtime_ms": 502.36375,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2477,7 +2477,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 161,
-          "laplace_vs_quadrature_abs_error": 1.1094867937914188,
+          "laplace_vs_quadrature_abs_error": 1.1190969734511356,
           "objective": 67.31455036876642,
           "per_parameter": [
             {
@@ -2546,7 +2546,7 @@
             }
           ],
           "replicate": 5,
-          "runtime_ms": 811.4315829999999,
+          "runtime_ms": 885.250291,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2556,7 +2556,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 117,
-          "laplace_vs_quadrature_abs_error": 0.242530486132722,
+          "laplace_vs_quadrature_abs_error": 0.7372849329751858,
           "objective": 71.0447319820266,
           "per_parameter": [
             {
@@ -2625,7 +2625,7 @@
             }
           ],
           "replicate": 6,
-          "runtime_ms": 592.4763330000001,
+          "runtime_ms": 693.9198749999999,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2635,7 +2635,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 197,
-          "laplace_vs_quadrature_abs_error": 0.30701804152138124,
+          "laplace_vs_quadrature_abs_error": 0.015680850410788594,
           "objective": 46.07684926157941,
           "per_parameter": [
             {
@@ -2704,7 +2704,7 @@
             }
           ],
           "replicate": 7,
-          "runtime_ms": 981.3668749999999,
+          "runtime_ms": 1054.417375,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2714,7 +2714,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 101,
-          "laplace_vs_quadrature_abs_error": 2.451047048850768,
+          "laplace_vs_quadrature_abs_error": 0.2168600974659114,
           "objective": 67.50995857034542,
           "per_parameter": [
             {
@@ -2783,7 +2783,7 @@
             }
           ],
           "replicate": 8,
-          "runtime_ms": 523.878292,
+          "runtime_ms": 617.5130829999999,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2793,7 +2793,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 135,
-          "laplace_vs_quadrature_abs_error": 5.602123489475986,
+          "laplace_vs_quadrature_abs_error": 0.40481299605691845,
           "objective": 74.79750976701986,
           "per_parameter": [
             {
@@ -2862,7 +2862,7 @@
             }
           ],
           "replicate": 9,
-          "runtime_ms": 667.646708,
+          "runtime_ms": 773.399458,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2872,7 +2872,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 118,
-          "laplace_vs_quadrature_abs_error": 1.8877312219999283,
+          "laplace_vs_quadrature_abs_error": 0.4129849227809643,
           "objective": 64.32802367076992,
           "per_parameter": [
             {
@@ -2941,7 +2941,7 @@
             }
           ],
           "replicate": 10,
-          "runtime_ms": 602.384291,
+          "runtime_ms": 692.427125,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2951,7 +2951,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 97,
-          "laplace_vs_quadrature_abs_error": 2.811113846167949,
+          "laplace_vs_quadrature_abs_error": 0.2518296734017511,
           "objective": 53.467862435203315,
           "per_parameter": [
             {
@@ -3020,7 +3020,7 @@
             }
           ],
           "replicate": 11,
-          "runtime_ms": 494.533917,
+          "runtime_ms": 598.331416,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3030,7 +3030,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 118,
-          "laplace_vs_quadrature_abs_error": 0.6850016322483441,
+          "laplace_vs_quadrature_abs_error": 0.32336874199727106,
           "objective": 67.16823709306465,
           "per_parameter": [
             {
@@ -3099,7 +3099,7 @@
             }
           ],
           "replicate": 12,
-          "runtime_ms": 583.93425,
+          "runtime_ms": 696.6362499999999,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3109,7 +3109,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 86,
-          "laplace_vs_quadrature_abs_error": 0.6542300443980764,
+          "laplace_vs_quadrature_abs_error": 0.38696316906128914,
           "objective": 64.60912467812607,
           "per_parameter": [
             {
@@ -3178,7 +3178,7 @@
             }
           ],
           "replicate": 13,
-          "runtime_ms": 573.648875,
+          "runtime_ms": 673.733875,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3188,7 +3188,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 140,
-          "laplace_vs_quadrature_abs_error": 2.6519400369111423,
+          "laplace_vs_quadrature_abs_error": 0.11220195563978308,
           "objective": 57.08457773921906,
           "per_parameter": [
             {
@@ -3257,7 +3257,7 @@
             }
           ],
           "replicate": 14,
-          "runtime_ms": 713.008792,
+          "runtime_ms": 798.696709,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3267,7 +3267,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 125,
-          "laplace_vs_quadrature_abs_error": 1.395782937205361,
+          "laplace_vs_quadrature_abs_error": 0.2703518471841946,
           "objective": 55.55627656000869,
           "per_parameter": [
             {
@@ -3336,7 +3336,7 @@
             }
           ],
           "replicate": 15,
-          "runtime_ms": 675.9098749999999,
+          "runtime_ms": 726.793583,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3346,7 +3346,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 75,
-          "laplace_vs_quadrature_abs_error": 0.12595723387016022,
+          "laplace_vs_quadrature_abs_error": 0.5556837494422524,
           "objective": 52.696693061370496,
           "per_parameter": [
             {
@@ -3415,7 +3415,7 @@
             }
           ],
           "replicate": 16,
-          "runtime_ms": 387.353041,
+          "runtime_ms": 498.908542,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3425,7 +3425,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 130,
-          "laplace_vs_quadrature_abs_error": 2.012067231449336,
+          "laplace_vs_quadrature_abs_error": 0.22195115131380305,
           "objective": 66.71846684763318,
           "per_parameter": [
             {
@@ -3494,7 +3494,7 @@
             }
           ],
           "replicate": 17,
-          "runtime_ms": 656.249167,
+          "runtime_ms": 742.432334,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3504,7 +3504,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 84,
-          "laplace_vs_quadrature_abs_error": 1.7788256607940482,
+          "laplace_vs_quadrature_abs_error": 0.33824174729819134,
           "objective": 44.275250542423535,
           "per_parameter": [
             {
@@ -3573,7 +3573,7 @@
             }
           ],
           "replicate": 18,
-          "runtime_ms": 444.10662499999995,
+          "runtime_ms": 540.917917,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3583,7 +3583,7 @@
           "converged": false,
           "failed_subjects": 0,
           "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 3.206214064668842,
+          "laplace_vs_quadrature_abs_error": 0.041918788592056444,
           "objective": 42.233851322620815,
           "per_parameter": [
             {
@@ -3652,7 +3652,7 @@
             }
           ],
           "replicate": 19,
-          "runtime_ms": 1232.454333,
+          "runtime_ms": 1276.9675,
           "status": "success",
           "uncertainty_qualified": false
         }
@@ -3680,63 +3680,63 @@
           "boundary_diagnostics": [
             "7 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (tier6-subject-01, tier6-subject-03, tier6-subject-04, tier6-subject-05, tier6-subject-06, tier6-subject-07, tier6-subject-08); step directions computed from those evaluations may be inexact even where the final point above converged"
           ],
-          "converged": false,
+          "converged": true,
           "failed_subjects": 0,
-          "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 711.9116261048518,
-          "objective": 9.805470693956075,
+          "iterations": 30,
+          "laplace_vs_quadrature_abs_error": 0.0015405247494051366,
+          "objective": 8.590093586245416,
           "per_parameter": [
             {
               "covered_95": true,
-              "estimate": 1.0053568659111516,
+              "estimate": 1.0054049965939467,
               "parameter": "KA",
-              "relative_bias_percent": 0.5356865911151587,
-              "standard_error": 0.01960501407477795,
+              "relative_bias_percent": 0.5404996593946665,
+              "standard_error": 0.019652682933353982,
               "truth": 1.0
             },
             {
               "covered_95": true,
-              "estimate": 4.990445925514673,
+              "estimate": 4.990607453606741,
               "parameter": "V",
-              "relative_bias_percent": -0.19108148970653716,
-              "standard_error": 0.06450177786736015,
+              "relative_bias_percent": -0.1878509278651741,
+              "standard_error": 0.06468267452173544,
               "truth": 5.0
             },
             {
               "covered_95": true,
-              "estimate": 4.053013799506817,
+              "estimate": 5.3207629049482135,
               "parameter": "VMAX",
-              "relative_bias_percent": -18.939724009863657,
-              "standard_error": 1.115520545472182,
+              "relative_bias_percent": 6.41525809896427,
+              "standard_error": 0.8862773002445589,
               "truth": 5.0
             },
             {
               "covered_95": true,
-              "estimate": 2.2036276132818156,
+              "estimate": 2.2040330412388722,
               "parameter": "KM",
-              "relative_bias_percent": 10.181380664090778,
-              "standard_error": 0.26107622120380497,
+              "relative_bias_percent": 10.201652061943612,
+              "standard_error": 0.2632892507405557,
               "truth": 2.0
             },
             {
               "covered_95": true,
-              "estimate": 0.09221614541143447,
+              "estimate": 0.09221473641478828,
               "parameter": "SIGMA_ADD",
-              "relative_bias_percent": -7.783854588565536,
-              "standard_error": 0.016304120036528463,
+              "relative_bias_percent": -7.785263585211727,
+              "standard_error": 0.016303374354365668,
               "truth": 0.1
             },
             {
               "covered_95": true,
-              "estimate": 0.28256420194433274,
+              "estimate": 0.2085173307579555,
               "parameter": "omega_variance[ETA_VMAX]",
-              "relative_bias_percent": 76.60262621520796,
-              "standard_error": 0.2050422025810177,
+              "relative_bias_percent": 30.32333172372219,
+              "standard_error": 0.1043767914885735,
               "truth": 0.16
             }
           ],
           "replicate": 0,
-          "runtime_ms": 42204.554458,
+          "runtime_ms": 14852.672333999999,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -3747,200 +3747,199 @@
           "boundary_diagnostics": [
             "7 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (tier6-subject-01, tier6-subject-02, tier6-subject-03, tier6-subject-04, tier6-subject-06, tier6-subject-07, tier6-subject-08); step directions computed from those evaluations may be inexact even where the final point above converged"
           ],
-          "converged": false,
+          "converged": true,
           "failed_subjects": 0,
-          "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 523.0398085294979,
-          "objective": 11.473903546289925,
+          "iterations": 32,
+          "laplace_vs_quadrature_abs_error": 0.0019360416846119222,
+          "objective": 10.70314103418475,
           "per_parameter": [
             {
               "covered_95": true,
-              "estimate": 1.0144031642120939,
+              "estimate": 1.0142919520450446,
               "parameter": "KA",
-              "relative_bias_percent": 1.4403164212093866,
-              "standard_error": 0.02691792260260316,
+              "relative_bias_percent": 1.4291952045044631,
+              "standard_error": 0.027097756470172922,
               "truth": 1.0
             },
             {
               "covered_95": true,
-              "estimate": 5.046091108876093,
+              "estimate": 5.045674710032831,
               "parameter": "V",
-              "relative_bias_percent": 0.9218221775218538,
-              "standard_error": 0.09435269610767849,
+              "relative_bias_percent": 0.9134942006566149,
+              "standard_error": 0.09505592284209564,
               "truth": 5.0
             },
             {
               "covered_95": true,
-              "estimate": 4.5338325365261625,
+              "estimate": 5.633216769886065,
               "parameter": "VMAX",
-              "relative_bias_percent": -9.32334926947675,
-              "standard_error": 1.06391245032298,
+              "relative_bias_percent": 12.664335397721302,
+              "standard_error": 1.0041812301491073,
               "truth": 5.0
             },
             {
               "covered_95": true,
-              "estimate": 2.2853365543114905,
+              "estimate": 2.289589031830111,
               "parameter": "KM",
-              "relative_bias_percent": 14.266827715574525,
-              "standard_error": 0.39983816773418224,
+              "relative_bias_percent": 14.479451591505544,
+              "standard_error": 0.40637885078248553,
               "truth": 2.0
             },
             {
               "covered_95": true,
-              "estimate": 0.10454451036362168,
+              "estimate": 0.1045485988409214,
               "parameter": "SIGMA_ADD",
-              "relative_bias_percent": 4.544510363621676,
-              "standard_error": 0.018482207973651587,
+              "relative_bias_percent": 4.548598840921389,
+              "standard_error": 0.018484404910012256,
               "truth": 0.1
             },
             {
               "covered_95": true,
-              "estimate": 0.26731179961706586,
+              "estimate": 0.2204993844178885,
               "parameter": "omega_variance[ETA_VMAX]",
-              "relative_bias_percent": 67.06987476066615,
-              "standard_error": 0.16617389176884487,
+              "relative_bias_percent": 37.8121152611803,
+              "standard_error": 0.11046512962370178,
               "truth": 0.16
             }
           ],
           "replicate": 1,
-          "runtime_ms": 42746.545,
+          "runtime_ms": 14046.32,
           "status": "success",
           "uncertainty_qualified": false
         },
         {
           "boundary_categories": {
-            "other": 2,
-            "unconverged_subject_modes": 1
+            "other": 1
           },
           "boundary_diagnostics": [
-            "1 of 8 subjects' conditional mode did not converge at the fitted point; Omega, residual, and their uncertainty may reflect an unstable region rather than a stable optimum",
-            "8 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (tier6-subject-01, tier6-subject-02, tier6-subject-03, tier6-subject-04, tier6-subject-05, tier6-subject-06, tier6-subject-07, tier6-subject-08); step directions computed from those evaluations may be inexact even where the final point above converged",
-            "3 subject(s) failed evaluation entirely (not merely non-convergence) during an intermediate gradient/Hessian evaluation while fitting (tier6-subject-02, tier6-subject-03, tier6-subject-08); that subject's contribution was dropped from that step's gradient/Hessian, though the final reported point above is checked independently"
+            "6 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (tier6-subject-01, tier6-subject-03, tier6-subject-04, tier6-subject-05, tier6-subject-06, tier6-subject-08); step directions computed from those evaluations may be inexact even where the final point above converged"
           ],
-          "converged": false,
-          "failed_subjects": 1,
-          "iterations": 63,
-          "laplace_vs_quadrature_abs_error": 282.2618717370601,
-          "objective": 39.98777794276435,
+          "converged": true,
+          "failed_subjects": 0,
+          "iterations": 23,
+          "laplace_vs_quadrature_abs_error": 0.0012118671007064208,
+          "objective": 6.314921927781644,
           "per_parameter": [
             {
-              "covered_95": false,
-              "estimate": 1.1809093710333676,
+              "covered_95": true,
+              "estimate": 0.998075852485957,
               "parameter": "KA",
-              "relative_bias_percent": 18.090937103336756,
-              "standard_error": 0.025699282231066354,
+              "relative_bias_percent": -0.19241475140430175,
+              "standard_error": 0.014930227005874559,
               "truth": 1.0
             },
             {
-              "covered_95": false,
-              "estimate": 5.575101034866904,
+              "covered_95": true,
+              "estimate": 4.985682566974182,
               "parameter": "V",
-              "relative_bias_percent": 11.502020697338082,
-              "standard_error": 0.05964360444220227,
+              "relative_bias_percent": -0.2863486605163601,
+              "standard_error": 0.04662540303843161,
               "truth": 5.0
             },
             {
-              "covered_95": false,
-              "estimate": 1.2850776030465818,
+              "covered_95": true,
+              "estimate": 3.860951202983903,
               "parameter": "VMAX",
-              "relative_bias_percent": -74.29844793906837,
-              "standard_error": 0.24527443465961446,
+              "relative_bias_percent": -22.78097594032194,
+              "standard_error": 0.6092166961438915,
               "truth": 5.0
             },
             {
-              "covered_95": false,
-              "estimate": 2.00899108833214e-11,
+              "covered_95": true,
+              "estimate": 2.0013739211685713,
               "parameter": "KM",
-              "relative_bias_percent": -99.9999999989955,
-              "standard_error": 2.008991086212319e-11,
+              "relative_bias_percent": 0.06869605842856341,
+              "standard_error": 0.20596545132315913,
               "truth": 2.0
             },
             {
-              "covered_95": false,
-              "estimate": 0.3885495699325839,
+              "covered_95": true,
+              "estimate": 0.08036259033439781,
               "parameter": "SIGMA_ADD",
-              "relative_bias_percent": 288.54956993258384,
-              "standard_error": 0.0713901813578969,
+              "relative_bias_percent": -19.637409665602192,
+              "standard_error": 0.014207405099354269,
               "truth": 0.1
             },
             {
               "covered_95": true,
-              "estimate": 0.22719656289125223,
+              "estimate": 0.1912887682795321,
               "parameter": "omega_variance[ETA_VMAX]",
-              "relative_bias_percent": 41.997851807032646,
-              "standard_error": 0.13779945043283084,
+              "relative_bias_percent": 19.555480174707554,
+              "standard_error": 0.09573661448888396,
               "truth": 0.16
             }
           ],
           "replicate": 2,
-          "runtime_ms": 63995.798416,
+          "runtime_ms": 8576.753666,
           "status": "success",
           "uncertainty_qualified": false
         },
         {
           "boundary_categories": {
-            "other": 1
+            "other": 1,
+            "unconverged_subject_modes": 1
           },
           "boundary_diagnostics": [
+            "1 of 8 subjects' conditional mode did not converge at the fitted point; Omega, residual, and their uncertainty may reflect an unstable region rather than a stable optimum",
             "8 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (tier6-subject-01, tier6-subject-02, tier6-subject-03, tier6-subject-04, tier6-subject-05, tier6-subject-06, tier6-subject-07, tier6-subject-08); step directions computed from those evaluations may be inexact even where the final point above converged"
           ],
-          "converged": false,
-          "failed_subjects": 0,
-          "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 2618.143421287401,
-          "objective": 465.47602775595317,
+          "converged": true,
+          "failed_subjects": 1,
+          "iterations": 28,
+          "laplace_vs_quadrature_abs_error": 0.00042340659896389354,
+          "objective": 4.319902926456187,
           "per_parameter": [
             {
-              "covered_95": false,
-              "estimate": 0.8959459146672022,
+              "covered_95": true,
+              "estimate": 0.9893753770501503,
               "parameter": "KA",
-              "relative_bias_percent": -10.40540853327978,
-              "standard_error": 0.011926673239276247,
+              "relative_bias_percent": -1.0624622949849671,
+              "standard_error": 0.012575555984718519,
               "truth": 1.0
             },
             {
-              "covered_95": false,
-              "estimate": 5.6757843036115645,
+              "covered_95": true,
+              "estimate": 4.9786312811079165,
               "parameter": "V",
-              "relative_bias_percent": 13.51568607223129,
-              "standard_error": 0.0543121110134226,
+              "relative_bias_percent": -0.42737437784166943,
+              "standard_error": 0.04051908258988676,
               "truth": 5.0
             },
             {
-              "covered_95": false,
-              "estimate": 0.4250227775165699,
+              "covered_95": true,
+              "estimate": 4.235639012681909,
               "parameter": "VMAX",
-              "relative_bias_percent": -91.4995444496686,
-              "standard_error": 0.03603795224918617,
+              "relative_bias_percent": -15.287219746361824,
+              "standard_error": 0.5850601027813509,
               "truth": 5.0
             },
             {
-              "covered_95": false,
-              "estimate": 0.2662739134902283,
+              "covered_95": true,
+              "estimate": 1.8070425292004129,
               "parameter": "KM",
-              "relative_bias_percent": -86.68630432548858,
-              "standard_error": 0.07332240932247297,
+              "relative_bias_percent": -9.647873539979358,
+              "standard_error": 0.16750449986407812,
               "truth": 2.0
             },
             {
               "covered_95": false,
-              "estimate": 0.2451316619572849,
+              "estimate": 0.07280818641650821,
               "parameter": "SIGMA_ADD",
-              "relative_bias_percent": 145.13166195728488,
-              "standard_error": 0.009610759563226537,
+              "relative_bias_percent": -27.19181358349179,
+              "standard_error": 0.012868975225546529,
               "truth": 0.1
             },
             {
-              "covered_95": false,
-              "estimate": 0.05892847568142719,
+              "covered_95": true,
+              "estimate": 0.14737242287497215,
               "parameter": "omega_variance[ETA_VMAX]",
-              "relative_bias_percent": -63.169702699108,
-              "standard_error": 0.003825680539093379,
+              "relative_bias_percent": -7.892235703142405,
+              "standard_error": 0.07374449527845968,
               "truth": 0.16
             }
           ],
           "replicate": 3,
-          "runtime_ms": 492772.923875,
+          "runtime_ms": 18744.147875,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -3949,65 +3948,65 @@
             "other": 1
           },
           "boundary_diagnostics": [
-            "8 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (tier6-subject-01, tier6-subject-02, tier6-subject-03, tier6-subject-04, tier6-subject-05, tier6-subject-06, tier6-subject-07, tier6-subject-08); step directions computed from those evaluations may be inexact even where the final point above converged"
+            "6 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (tier6-subject-01, tier6-subject-03, tier6-subject-04, tier6-subject-05, tier6-subject-06, tier6-subject-08); step directions computed from those evaluations may be inexact even where the final point above converged"
           ],
-          "converged": false,
+          "converged": true,
           "failed_subjects": 0,
-          "iterations": 250,
-          "laplace_vs_quadrature_abs_error": 97.58319090069084,
-          "objective": 4.7460489687100615,
+          "iterations": 27,
+          "laplace_vs_quadrature_abs_error": 0.0023676388507798407,
+          "objective": 4.380611197163683,
           "per_parameter": [
             {
               "covered_95": false,
-              "estimate": 1.0575964779096316,
+              "estimate": 1.057590625766417,
               "parameter": "KA",
-              "relative_bias_percent": 5.759647790963163,
-              "standard_error": 0.019242539234472555,
+              "relative_bias_percent": 5.759062576641694,
+              "standard_error": 0.019293729675307104,
               "truth": 1.0
             },
             {
               "covered_95": false,
-              "estimate": 5.20640309478022,
+              "estimate": 5.20639842804282,
               "parameter": "V",
-              "relative_bias_percent": 4.1280618956044,
-              "standard_error": 0.06353558076552131,
+              "relative_bias_percent": 4.127968560856399,
+              "standard_error": 0.06372262318291982,
               "truth": 5.0
             },
             {
               "covered_95": true,
-              "estimate": 3.9968152988148953,
+              "estimate": 4.41473455686216,
               "parameter": "VMAX",
-              "relative_bias_percent": -20.063694023702094,
-              "standard_error": 0.5442739522434227,
+              "relative_bias_percent": -11.705308862756798,
+              "standard_error": 0.531228443836735,
               "truth": 5.0
             },
             {
               "covered_95": true,
-              "estimate": 1.5926887464657407,
+              "estimate": 1.593919853751139,
               "parameter": "KM",
-              "relative_bias_percent": -20.36556267671297,
-              "standard_error": 0.23318535656990128,
+              "relative_bias_percent": -20.30400731244305,
+              "standard_error": 0.23560352952302036,
               "truth": 2.0
             },
             {
               "covered_95": true,
-              "estimate": 0.08126701333884545,
+              "estimate": 0.0812683910803085,
               "parameter": "SIGMA_ADD",
-              "relative_bias_percent": -18.732986661154552,
-              "standard_error": 0.014362424787077022,
+              "relative_bias_percent": -18.7316089196915,
+              "standard_error": 0.014363161629120241,
               "truth": 0.1
             },
             {
               "covered_95": true,
-              "estimate": 0.11279745746473653,
+              "estimate": 0.10295769442445955,
               "parameter": "omega_variance[ETA_VMAX]",
-              "relative_bias_percent": -29.50158908453967,
-              "standard_error": 0.0621827034645574,
+              "relative_bias_percent": -35.65144098471278,
+              "standard_error": 0.05156545673142247,
               "truth": 0.16
             }
           ],
           "replicate": 4,
-          "runtime_ms": 86228.780125,
+          "runtime_ms": 14427.122416,
           "status": "success",
           "uncertainty_qualified": false
         }

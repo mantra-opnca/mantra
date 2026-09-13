@@ -47,6 +47,15 @@ struct TierSpec {
     /// did would need the AGQ oracle extended or the Laplace-vs-quadrature check skipped for it
     /// (see `marginal_likelihood.rs`'s module doc — the general case is issue #53 / G3 scope).
     eta_dimension: usize,
+    /// Population-level optimizer this tier's harness fit uses. Issue #133's investigation found
+    /// `NaturalGradient` never actually reaching Tier 6's optimum on its stiff `generic_ode`
+    /// Michaelis-Menten surface within the shared 250-iteration budget — most replicates plateau
+    /// far from the truth, and roughly a fifth land in a degenerate `KM -> 0` basin `Rtr`'s exact
+    /// implicit-function-theorem Hessian never does (see `validation/calibration_ladder/README.md`'s
+    /// Tier 6 section for the full replicate-level evidence). Tiers 0/1/2's closed-form kernels
+    /// show no such gap, so they keep the original `NaturalGradient` default rather than adopting
+    /// `Rtr` as a side effect of this decision.
+    optimizer: OptimizerKind,
 }
 
 const TIERS: &[TierSpec] = &[
@@ -54,21 +63,25 @@ const TIERS: &[TierSpec] = &[
         index: 0,
         name: "tier0_normal_intercept",
         eta_dimension: 1,
+        optimizer: OptimizerKind::NaturalGradient,
     },
     TierSpec {
         index: 1,
         name: "tier1_1cmt_iv_rich",
         eta_dimension: 2,
+        optimizer: OptimizerKind::NaturalGradient,
     },
     TierSpec {
         index: 2,
         name: "tier2_1cmt_oral_sparse",
         eta_dimension: 2,
+        optimizer: OptimizerKind::NaturalGradient,
     },
     TierSpec {
         index: 6,
         name: "tier6_mm_oral_sparse",
         eta_dimension: 1,
+        optimizer: OptimizerKind::Rtr,
     },
 ];
 
@@ -324,19 +337,21 @@ fn run_replicate(
     // and `SIGMA_ADD` substantially inflated purely from stopping too early, not from any
     // remaining identifiability problem.
     //
-    // Tier 6 still uses a smaller-than-default initial step, keeping the very first
-    // natural-gradient trial point closer to the perturbed initial model: its stiff kinetics can
-    // otherwise push `Vmax_i`/`Ka_i` into a numerically pathological region before the metric has
-    // adapted, and diffsol's nonlinear solver then fails outright rather than converging slowly.
-    // Tiers 0/1/2's closed-form analytical kernels have no such pathology.
+    // Tier 6 used to reduce its initial step below the other tiers' default 1.0, keeping the
+    // very first natural-gradient trial point closer to the perturbed initial model (its stiff
+    // kinetics could otherwise push `Vmax_i`/`Ka_i` into a numerically pathological region before
+    // the metric had adapted, and diffsol's nonlinear solver would fail outright rather than
+    // converge slowly). That concern was specific to `NaturalGradient`'s line search; `Rtr`'s own
+    // trust-region radius already starts from `initial_step.max(1.0)` regardless (`rtr.rs`), so
+    // Tier 6 no longer needs a reduced value now that it uses `Rtr` (see `TierSpec::optimizer`).
     let config = FitConfig {
         max_iterations: 250,
-        initial_step: if tier.index == 6 { 0.1 } else { 1.0 },
+        initial_step: 1.0,
         objective_tolerance: 1e-9,
         ..FitConfig::default()
     };
     let fit_result = fit_with_optimizer(
-        OptimizerKind::NaturalGradient,
+        tier.optimizer,
         initial_plan,
         &replicate_population,
         policy,
@@ -586,9 +601,17 @@ fn subject_marginal_loglik_1d(
             .and_then(|predictions| observation_nll(&predictions, &plan.residual))
             .unwrap_or(f64::INFINITY)
     };
-    // Same truncation/interval convention as `subject_marginal_loglik_2d` below — an audit-level
-    // check, not a high-precision scientific claim.
-    reference_marginal_loglik_1d(data_conditional_nll, omega, 6.0, 16)
+    // Issue #133 follow-up: `reference_marginal_loglik_1d` now windows its Simpson quadrature
+    // around the located conditional mode instead of spreading `intervals` panels across the
+    // full `[-6, 6]` prior-scale domain (see `mantra-reference`'s `marginal_likelihood` module
+    // doc), so 64 panels is now a matter of tightening residual Simpson error, not a matter of
+    // whether the posterior gets sampled at all. Measured against a 32768-panel truth on this
+    // harness's own Tier 6 fixture at a converged RTR fit: 16 panels left a 1.25-nat total error
+    // across 8 subjects, 64 panels left 0.0015 — for a 4x, not order-of-magnitude, extra cost
+    // (each panel here is a full `generic_ode` solve). Same truncation/interval convention as
+    // `subject_marginal_loglik_2d` below — an audit-level check, not a high-precision scientific
+    // claim.
+    reference_marginal_loglik_1d(data_conditional_nll, omega, 6.0, 64)
 }
 
 fn subject_marginal_loglik_2d(
@@ -606,9 +629,10 @@ fn subject_marginal_loglik_2d(
         .and_then(|predictions| observation_nll(&predictions, &plan.residual))
         .unwrap_or(f64::INFINITY)
     };
-    // A modest interval count keeps this audit-level check affordable for `generic_ode` tiers
-    // (each node is a full ODE solve): 17x17 = 289 evaluations/subject is ample for a smooth
-    // Gaussian-weighted integrand at the precision this check needs (a bias/regression-level
-    // audit, not a high-precision scientific claim).
-    reference_marginal_loglik_2d(data_conditional_nll, omega_chol, 6.0, 16)
+    // Issue #133 follow-up: as in `subject_marginal_loglik_1d` above, `reference_marginal_loglik_2d`
+    // now windows its nested Simpson quadrature around a located joint mode rather than spreading
+    // `intervals`^2 panels across the full `[-6, 6]^2` prior-scale domain, so 65x65 = 4225
+    // evaluations/subject is a residual-error safety margin, not the difference between sampling
+    // the posterior at all and missing it entirely.
+    reference_marginal_loglik_2d(data_conditional_nll, omega_chol, 6.0, 64)
 }

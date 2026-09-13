@@ -349,6 +349,92 @@ residual parameter `SIGMA_ADD`) is well under the `p <= 9` crossover threshold e
 is a confirming result, not a case for preferring matrix-free here. **Not folded into this tier's
 checked-in default, gates, or replicate count** — same rationale as the dense-RTR update above.
 
+## Decision: Tier 6's checked-in harness now uses `Rtr` (resolves #133's core symptom)
+
+The dense-`Rtr` evidence above was deliberately left un-adopted pending a scientific-policy
+decision. That decision is now made: `crates/mantra-fit/examples/calibration_ladder.rs`'s
+`TierSpec::optimizer` gives Tier 6 `OptimizerKind::Rtr` (Tiers 0/1/2 keep `NaturalGradient`,
+unaffected — their closed-form kernels show no comparable gap). Tier 6's `FitConfig.initial_step`
+reduction to 0.1 is also dropped: that was specifically to protect `NaturalGradient`'s line search
+from an early natural-gradient trial point pushing `Vmax_i`/`Ka_i` into a numerically pathological
+region; `Rtr`'s own trust-region radius already starts from `initial_step.max(1.0)` regardless.
+
+A second, independent bug was found and fixed in the same pass: `mantra-reference`'s
+Laplace-vs-quadrature audit oracle (`marginal_likelihood.rs`) was not actually adaptive — it
+spread `intervals` Simpson panels evenly across the full `[-6, 6]` **prior**-scale domain
+regardless of how informative the data is, so a subject with a tight residual scale relative to
+its Omega prior could have virtually its entire posterior mass sit in a `z`-window a few
+hundredths of a prior standard deviation wide, which 16 evenly spaced panels never sampled. This
+directly explains the "mean 596.9, range 33.2-1790.5 nats" Laplace-vs-quadrature error reported
+above: the audit itself was broken, not the fit. Filed and fixed as
+[issue #161](https://github.com/jprybylski/mantra/issues/161) — the oracle now locates each
+subject's conditional mode via golden-section search (this crate's already-established pattern,
+`reference_fit_shash_golden_section`) and windows its quadrature around a finite-difference
+curvature estimate there.
+
+**Re-measured full study (n=30, `Rtr`, same seed 20260910, both fixes applied):**
+
+| metric | `NaturalGradient` (old, n=28) | `Rtr` (checked-in now, n=30) |
+|---|---|---|
+| converged | 0/28 | 29/30 |
+| iterations (mean) | 215.9 (near the 250 cap) | 32.5 (range 22-89) |
+| runtime/replicate | tens of sec to ~32 min | 8.4-41.0s |
+| `KA` / `V` mean absolute bias | 8.9% / 6.0% | 2.4% / 1.9% |
+| `VMAX` / `KM` mean absolute bias | 29.1% / 30.9% | 11.1% / 15.3% |
+| `SIGMA_ADD` / omega mean absolute bias | 65.0% / 101.2% | 17.2% / 35.5% |
+| `KA` / `V` / `VMAX` / `KM` 95% coverage | 64.3% / 64.3% / n/a / n/a | 90.0% / 86.7% / 90.0% / 90.0% |
+| Laplace-vs-quadrature error (mean, was broken above) | 596.9 (broken oracle) | 0.0009 |
+
+No replicate lands on the old degenerate `VMAX`/`KM` -> 0 collapse. Remaining coverage shortfall
+(76.7-90.0% observed vs. 95% nominal across all six parameters) and the false-convergence rate
+(2/30, both `omega_variance[ETA_VMAX]` landing near the positive-definite boundary with an under-scaled
+delta-method SE) are the same Wald-normal near-boundary under-coverage pattern already documented
+for Tiers 0-2's own Omega/SIGMA terms (see #132/#134 below) — not a new failure mode, and not
+specific to `Rtr`. `verify_calibration_ladder.py`'s Tier 6 thresholds are re-baselined against
+these numbers: still a loose regression guard on relative bias and a real (new, since #161)
+Laplace-vs-quadrature ceiling, not the hard per-parameter accuracy gate Tiers 0/1/2 have — whether
+Tier 6 (and, per #134, Tiers 1/2) eventually earns that is a separate, still-open question.
+
+**A third, general (all-tier) change made alongside the above:** `crates/mantra-fit/src/lib.rs`'s
+`run_descent` (backing `fit_natural_gradient`/`fit_euclidean`/`fit_fisher`) accepted any decrease
+at all, unlike `bfgs.rs`/`rbfgs.rs`'s Armijo-gated line searches. Brought in line for its own sake
+(a large, badly-scaled trial step could otherwise claim credit for a decrease far smaller than its
+step size predicts) — this is *not* what fixes Tier 6: measured directly against this tier's own
+replicates, every outcome was unchanged, since the accepted-but-barely-decreasing steps observed
+there came from large absolute objective drops that already satisfy a lenient Armijo bound. Tiers
+0/1 show no change either (bit-identical at both smoke and full scale); Tier 2 shows a small,
+direction-neutral shift (see below) from the handful of full-scale replicates where a marginal
+trial step's acceptance actually flips.
+
+## Side finding: #132's Tier 0 anomaly is confirmed fixed at full scale, but a narrower gap remains
+
+While re-running the full study above, Tiers 0-2 were regenerated too (same harness invocation
+fits all four tiers together). This is the first full-scale (n=500) confirmation of #132's own
+"recommend re-running... to confirm before closing this out" ask — previously only checked at
+smoke scale (n=20). Comparing against the stale checked-in full report (predating the
+`d121881`/#154/#143/#155/#157 fixes #132's own comment thread identifies):
+
+| Tier 0 metric | stale full report (n=500) | re-measured now (n=500) | full-mode gate |
+|---|---|---|---|
+| converged | 0/500 | 498/500 | not gated (#114) |
+| `THETA` mean absolute bias | 12.8% | 2.75% | <=5% (passes) |
+| `SIGMA_ADD` mean absolute bias | 31.7% | 5.06% | <=5% (barely fails) |
+| `omega_variance[ETA_THETA]` mean absolute bias | 40.1% | 19.9% | <=5% (fails) |
+| `THETA` 95% coverage | 32.8% | 92.0% | Wilson CI contains 0.95 (fails, narrowly) |
+| `omega_variance[ETA_THETA]` 95% coverage | 99.0% | 89.8% | Wilson CI contains 0.95 (fails) |
+
+#132's original symptom (suspiciously early stopping, `THETA` mean absolute bias 12.8%, gross gate
+failure across the board) is confirmed resolved by those already-landed commits. What remains —
+`SIGMA_ADD`/`omega_variance` bias and coverage falling narrowly short of their full-mode gates — is
+a materially smaller, different-looking gap: the same boundary-constrained-parameter Wald-normal
+under-coverage pattern #134 already tracks for Tiers 1/2, not #132's original "fits stop after ~7
+iterations" defect. Commented on #132 with this evidence; left open with narrowed scope rather than
+closed, since the tier's own full-mode gate still fails. Tier 1's numbers are bit-identical to
+#134's own measurements (unaffected by anything in this session); Tier 2's are within ~0.5
+percentage points on every parameter (convergence 475/500 -> 478/500) — this session's `run_descent`
+Armijo hardening (see below) does very occasionally change which trial step a natural-gradient
+iteration accepts, but not enough to alter #134's own conclusion. See the comment left on #134.
+
 ## A finding: natural-gradient defect for `domain: "real"` fixed effects in `generic_ode`
 
 Building Tier 0 surfaced a real production defect, filed as
