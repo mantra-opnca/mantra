@@ -104,3 +104,37 @@ To ensure fair benchmarks where optimizers converge rather than stalling in unid
    - Memory is collected in a separate allocator-instrumented pass, so its overhead does not affect timing evidence. Incremental peak live Rust heap across all seven optimizers was **0.26–0.54 MiB** at $D=5$, **0.46–0.67 MiB** at $D=8$, **0.45–0.92 MiB** at $D=11$, and **1.23–2.68 MiB** at $D=13$.
    - At $D=13$, the measurements were 1.72 MiB (Natural Gradient), 2.53 MiB (Fisher), 1.54 MiB (BFGS), 1.31 MiB (L-BFGS), 2.68 MiB (R-BFGS), 2.41 MiB (RTR), and 1.23 MiB (Euclidean). These are whole-fit heap peaks above the loaded-fixture baseline, not just optimizer state size.
    - The metric excludes thread stacks, native-library allocations, allocator bookkeeping, and process RSS. Raw byte counts are stored per optimizer/tier in `reports/optimizer_scaling_benchmark.json`.
+
+## 5. Issue #152: RTR's matrix-free `HessianAction` row (`rtr-matrix-free`)
+
+Added an 8th row, `rtr-matrix-free` (`OptimizerKind::Rtr` with `laplace_gradient_backend =
+ImplicitAdjoint`), alongside the existing dense `rtr` row, to confirm the matrix-free joint
+Hessian-vector operator wired into `fit_rtr` (issue #152, building on #153's
+`HessianVectorScope::JointRtrOrder`) produces the same optimization trajectory as the dense
+`HessianAction` at every tier here — all of which have `p_fixed` in `{3, 3, 3, 5}`, well under the
+measured `p <= 9` crossover threshold (`validation/laplace_joint_hessian_vector_spike/README.md`'s
+decision gate), so dense is expected to win on wall time and does:
+
+| Tier | $D$ | `rtr` wall time | `rtr-matrix-free` wall time | slowdown | max abs `ΔNLL` diff across 4 iterations |
+|---|---:|---:|---:|---:|---:|
+| 1 | 5 | 34.1 ms | 209.5 ms | 6.1x | 0.0 (exact) |
+| 2 | 8 | 61.5 ms | 754.1 ms | 12.3x | 2.9e-13 |
+| 3 | 11 | 85.2 ms | 1,479.8 ms | 17.4x | 5.0e-14 |
+| 4 | 13 | 889.2 ms | 14,388.1 ms | 16.2x | 4.0e-12 |
+
+Every per-iteration `gradient_norm`/`objective`/`step` value in the raw report
+(`reports/optimizer_scaling_benchmark.json`) agrees between the two rows to floating-point noise
+(1e-9–1e-14 relative), not just the final `ΔNLL` shown above — confirming the wiring is exact, not
+merely close. The slowdown itself is expected and has two compounding causes, both disclosed in
+the implementation: (1) the crossover analysis's own header finding (matrix-free assembly is
+asymptotically cheaper in `p` than the dense closure, but only pays off past `p ~ 12-16`, never at
+these tiers' `p <= 5`), and (2) issue #152's own known, deliberate scope boundary — the
+`ImplicitAdjoint` branch pays for two independent per-subject third-order-jet sweeps per outer
+iterate (one for the gradient via the existing adjoint path, one for the Hessian-vector operator's
+setup) where every other optimizer's `ImplicitAdjoint` path pays for only one, so this row's
+slowdown is not a clean read of the operator's own crossover in isolation. **This does not change
+this validation layer's checked-in defaults**: `RuntimePolicy::default()`'s
+`laplace_gradient_backend` remains `FullImplicitClosure`, and `rtr` (not `rtr-matrix-free`) is
+still the row exercised by every other check in this README. The `rtr-matrix-free` row was not run
+through the separate `--features memory-benchmark` pass this round, so it has no peak-heap entry in
+§4.6 above; a follow-up regenerating `just optimizer-scaling` in full would fill that in.

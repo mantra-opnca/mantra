@@ -56,9 +56,8 @@ use crate::rbfgs::{assemble_metric, riemannian_inner_product};
 use crate::{
     apply_coordinates, block_offsets, clear_closure_cache, finalize_result, read_coordinates,
     record_damped_closure_subjects, record_failed_closure_subjects,
-    record_unconverged_closure_subjects, validate_eta_predictor_policy,
-    validate_laplace_gradient_backend_optimizer_compatibility, FitConfig, FitIteration, FitResult,
-    IterationRejectionReason, JointCoordinates, OptimizerKind,
+    record_unconverged_closure_subjects, validate_eta_predictor_policy, FitConfig, FitIteration,
+    FitResult, IterationRejectionReason, JointCoordinates, OptimizerKind,
 };
 
 /// Computes the exact population Laplace NLL gradient and Hessian in coordinate order
@@ -136,16 +135,18 @@ const CURVATURE_DISAGREEMENT_CEILING: f64 = 1e6;
 /// over whether $H_{\text{euc}}$ is held as a dense matrix or evaluated matrix-free per requested
 /// direction (issue #129 research question 3). `steihaug_toint_tcg`, `curvature_disagreement_ratio`,
 /// and `fit_rtr`'s own predicted-reduction matvec all go through this trait so the same tCG
-/// machinery serves both backends without duplicating it.
+/// machinery serves both backends without duplicating it. Two implementations exist:
+/// `DenseHessianAction` (below) and `RtrHessianAction` (issue #152), which wraps either this same
+/// dense matrix or the matrix-free joint Hessian-vector operator.
 trait HessianAction {
     fn apply(&self, v: &[f64]) -> Result<Vec<f64>>;
 }
 
 /// The historical dense action: $H_{\text{euc}} v$ via ordinary matrix-vector multiplication, in
-/// the exact loop order every prior release used — `DenseHessianAction` is the only action
-/// `fit_rtr` itself constructs, so wrapping `h_euc` in it changes nothing about `fit_rtr`'s
-/// behavior; it only lets `steihaug_toint_tcg`/`curvature_disagreement_ratio` stay agnostic to
-/// where a Hessian action comes from.
+/// the exact loop order every prior release used. Wrapping `h_euc` in it (via `RtrHessianAction::Dense`,
+/// below) changes nothing about `fit_rtr`'s default (`FullImplicitClosure`) behavior; it only lets
+/// `steihaug_toint_tcg`/`curvature_disagreement_ratio` stay agnostic to where a Hessian action
+/// comes from.
 struct DenseHessianAction<'a> {
     h_euc: &'a [Vec<f64>],
 }
@@ -162,6 +163,77 @@ impl HessianAction for DenseHessianAction<'_> {
             out[i] = sum;
         }
         Ok(out)
+    }
+}
+
+/// The second `HessianAction` implementation (issue #152): either the historical dense action, or
+/// the matrix-free joint Hessian-vector operator (issue #153's
+/// `HessianVectorScope::JointRtrOrder`), selected once per outer iterate by
+/// [`full_gradient_and_hessian_action`] from `policy.laplace_gradient_backend`. Owned rather than
+/// borrowed — `PopulationLaplaceHessianVectorOperator` is already fully owned (its subject entries
+/// clone `model`/`subject`), so there is no lifetime parameter to thread through
+/// `steihaug_toint_tcg`/`curvature_disagreement_ratio`; the `Dense` variant's `Vec<Vec<f64>>` move
+/// costs nothing extra over today's borrow, and is dwarfed by the ODE solves that built it.
+enum RtrHessianAction {
+    Dense(Vec<Vec<f64>>),
+    MatrixFree(mantra_information::PopulationLaplaceHessianVectorOperator),
+}
+
+impl HessianAction for RtrHessianAction {
+    fn apply(&self, v: &[f64]) -> Result<Vec<f64>> {
+        match self {
+            RtrHessianAction::Dense(h_euc) => DenseHessianAction { h_euc }.apply(v),
+            RtrHessianAction::MatrixFree(op) => {
+                <mantra_information::PopulationLaplaceHessianVectorOperator
+                    as mantra_information::MatrixFreeOperator>::apply(op, v)
+            }
+        }
+    }
+}
+
+/// Computes the exact population Laplace NLL gradient and a [`HessianAction`] for RTR's trust-region
+/// subproblem, branching on `policy.laplace_gradient_backend` (issue #152). `FullImplicitClosure`
+/// (the default) is byte-for-byte today's behavior: [`full_gradient_and_hessian`]'s dense closure
+/// call, wrapped in `RtrHessianAction::Dense`. `ImplicitAdjoint` instead computes the gradient via
+/// [`crate::full_gradient`] (one per-subject adjoint solve, no population Hessian — the same
+/// gradient backend every other optimizer's `ImplicitAdjoint` path already uses) and builds
+/// `PopulationLaplaceHessianVectorOperator::new_with_scope(.., HessianVectorScope::JointRtrOrder)`
+/// as the matrix-free Hessian-vector action, in the same `[fixed; omega; residual]` order
+/// `full_gradient_and_hessian`'s own `coord_to_closure` permutation produces.
+///
+/// Known, deliberate scope boundary: the `ImplicitAdjoint` branch pays for two independent
+/// per-subject third-order-jet sweeps per call (one inside `full_gradient`'s adjoint path, one
+/// inside `PopulationLaplaceHessianVectorOperator::new_with_scope`) where every other optimizer's
+/// `ImplicitAdjoint` path pays for only one — see issue #152's PR description/validation notes for
+/// why this was not eliminated in this pass.
+fn full_gradient_and_hessian_action(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    base: &JointCoordinates,
+    cache: Option<&SubjectModeCache>,
+) -> Result<(Vec<f64>, RtrHessianAction)> {
+    match policy.laplace_gradient_backend {
+        mantra_model::LaplaceGradientBackend::FullImplicitClosure => {
+            let (grad, hess) = full_gradient_and_hessian(model, population, policy, base, cache)?;
+            Ok((grad, RtrHessianAction::Dense(hess)))
+        }
+        mantra_model::LaplaceGradientBackend::ImplicitAdjoint => {
+            let candidate = apply_coordinates(model, base)?;
+            let grad = crate::full_gradient(model, population, policy, base, cache)?.to_vec();
+            let operator =
+                mantra_information::PopulationLaplaceHessianVectorOperator::new_with_scope(
+                    &candidate,
+                    population,
+                    policy,
+                    cache,
+                    mantra_information::HessianVectorScope::JointRtrOrder,
+                )?;
+            record_unconverged_closure_subjects(&operator.unconverged_subjects());
+            record_damped_closure_subjects(&operator.damped_subjects());
+            record_failed_closure_subjects(&operator.failed_subjects());
+            Ok((grad, RtrHessianAction::MatrixFree(operator)))
+        }
     }
 }
 
@@ -394,15 +466,33 @@ fn update_trust_region_radius(
     }
 }
 
-/// Fits the population model using Riemannian Trust-Region (RTR) on the product manifold.
+/// Fits the population model using Riemannian Trust-Region (RTR) on the product manifold. Public
+/// entry point, dispatched from [`crate::fit_with_optimizer`]. Thin wrapper over
+/// [`fit_rtr_with_hessian_action`] (issue #152's own named follow-up entry point, see
+/// `validation/laplace_hessian_vector_spike/README.md`'s "not delivered" section), which does the
+/// actual work; kept separate so that name exists in the codebase without changing this function's
+/// public signature.
 pub fn fit_rtr(
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
+    fit_rtr_with_hessian_action(initial, population, policy, config)
+}
+
+/// Fits the population model using Riemannian Trust-Region (RTR) on the product manifold. Selects
+/// its `HessianAction` backend from `policy.laplace_gradient_backend` (issue #152): the default
+/// `FullImplicitClosure` reproduces every prior release's dense behavior exactly;
+/// `ImplicitAdjoint` uses the matrix-free joint Hessian-vector operator instead (see
+/// [`full_gradient_and_hessian_action`]).
+fn fit_rtr_with_hessian_action(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<FitResult> {
     validate_eta_predictor_policy(OptimizerKind::Rtr, policy)?;
-    validate_laplace_gradient_backend_optimizer_compatibility(OptimizerKind::Rtr, policy)?;
     clear_closure_cache();
     let mut cache = SubjectModeCache::new();
 
@@ -451,7 +541,7 @@ pub fn fit_rtr(
     let mut x_k = coordinates.to_vec();
     let d = x_k.len();
 
-    let (mut grad_coords, mut hess_coords) = full_gradient_and_hessian(
+    let (mut grad_coords, mut hessian_action) = full_gradient_and_hessian_action(
         &model,
         &active_population,
         policy,
@@ -496,9 +586,6 @@ pub fn fit_rtr(
 
         // Curvature-disagreement check (issue #144): decide whether G^{-1} H_euc can be trusted
         // as this iteration's Newton model before solving the tCG subproblem.
-        let hessian_action = DenseHessianAction {
-            h_euc: &hess_coords,
-        };
         let grad_norm_sq = grad_norm * grad_norm;
         let chi = curvature_disagreement_ratio(&grad_riemann, grad_norm_sq, &hessian_action)?;
         let used_curvature_fallback = chi >= CURVATURE_DISAGREEMENT_CEILING;
@@ -601,7 +688,7 @@ pub fn fit_rtr(
                         };
 
                         // Re-evaluate derivatives at new iterate
-                        let (next_grad, next_hess) = full_gradient_and_hessian(
+                        let (next_grad, next_hessian_action) = full_gradient_and_hessian_action(
                             &model,
                             &active_population,
                             policy,
@@ -622,7 +709,7 @@ pub fn fit_rtr(
                                 .sqrt();
 
                         grad_coords = next_grad;
-                        hess_coords = next_hess;
+                        hessian_action = next_hessian_action;
                         g_k = next_g;
                         lower_k = next_lower;
                         grad_riemann = next_grad_riem;
@@ -712,6 +799,108 @@ mod tests {
     use super::*;
     use mantra_model::cholesky;
     use mantra_reference::optimizers::reference_steihaug_toint_tcg;
+
+    /// Same `two_compartment_iv_bolus` fixture `mantra-information`'s own
+    /// `laplace_hessian_vector.rs` tests use, loaded independently here so this test exercises
+    /// [`full_gradient_and_hessian_action`]'s own branching/permutation wiring end to end, not just
+    /// the underlying matrix-free operator (already exhaustively validated against the dense
+    /// closure in `mantra-information`, including in this exact RTR coordinate order — see
+    /// `joint_population_operator_matches_the_dense_closure_in_rtr_and_closure_order`).
+    fn two_compartment_iv_bolus_fixture(
+    ) -> (ExecutableModelPlan, SegmentedPopulation, JointCoordinates) {
+        let model_bytes = include_bytes!("../../../fixtures/two_compartment_iv_bolus.model.json");
+        let model = mantra_model::load_model_package(model_bytes)
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let events_bytes = include_bytes!("../../../fixtures/two_compartment_iv_bolus.events.json");
+        let document = mantra_data::load_event_document(events_bytes)
+            .unwrap()
+            .document;
+        let population = mantra_data::compile_events(&document.records).unwrap();
+        let coordinates = read_coordinates(&model).unwrap();
+        (model, population, coordinates)
+    }
+
+    /// Issue #152: `full_gradient_and_hessian_action`'s `ImplicitAdjoint` branch must produce a
+    /// `RtrHessianAction::MatrixFree` whose `apply()` agrees with the `FullImplicitClosure` branch's
+    /// `RtrHessianAction::Dense` — same exact math (issue #153), different assembly route — at the
+    /// same model/population/coordinates.
+    #[test]
+    fn matrix_free_hessian_action_matches_dense_hessian_action() {
+        let (model, population, coordinates) = two_compartment_iv_bolus_fixture();
+        let dense_policy = RuntimePolicy {
+            eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+        let adjoint_policy = RuntimePolicy {
+            eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+            laplace_gradient_backend: mantra_model::LaplaceGradientBackend::ImplicitAdjoint,
+            ..RuntimePolicy::default()
+        };
+
+        let (dense_grad, dense_action) = full_gradient_and_hessian_action(
+            &model,
+            &population,
+            &dense_policy,
+            &coordinates,
+            None,
+        )
+        .unwrap();
+        let (adjoint_grad, matrix_free_action) = full_gradient_and_hessian_action(
+            &model,
+            &population,
+            &adjoint_policy,
+            &coordinates,
+            None,
+        )
+        .unwrap();
+
+        assert!(matches!(dense_action, RtrHessianAction::Dense(_)));
+        assert!(matches!(
+            matrix_free_action,
+            RtrHessianAction::MatrixFree(_)
+        ));
+
+        let d = dense_grad.len();
+        assert_eq!(adjoint_grad.len(), d);
+        for i in 0..d {
+            let relative_diff =
+                (dense_grad[i] - adjoint_grad[i]).abs() / dense_grad[i].abs().max(1.0);
+            assert!(
+                relative_diff < 1e-4,
+                "gradient[{i}] disagreement: dense {}, adjoint {} (relative diff {relative_diff})",
+                dense_grad[i],
+                adjoint_grad[i]
+            );
+        }
+
+        let mut basis_and_mixed: Vec<Vec<f64>> = (0..d)
+            .map(|i| {
+                let mut v = vec![0.0; d];
+                v[i] = 1.0;
+                v
+            })
+            .collect();
+        basis_and_mixed.push((0..d).map(|i| 0.3 + 0.1 * i as f64).collect());
+
+        for v in &basis_and_mixed {
+            let dense_hv = dense_action.apply(v).unwrap();
+            let matrix_free_hv = matrix_free_action.apply(v).unwrap();
+            for i in 0..d {
+                let relative_diff =
+                    (dense_hv[i] - matrix_free_hv[i]).abs() / dense_hv[i].abs().max(1.0);
+                assert!(
+                    relative_diff < 1e-4,
+                    "Hv[{i}] disagreement for direction {v:?}: dense {}, matrix-free {} \
+                     (relative diff {relative_diff})",
+                    dense_hv[i],
+                    matrix_free_hv[i]
+                );
+            }
+        }
+    }
 
     /// Asserts production's private `steihaug_toint_tcg` agrees with
     /// `mantra_reference::optimizers::reference_steihaug_toint_tcg` to machine precision on one

@@ -247,3 +247,49 @@ fn fit_cli_writes_atomic_run_bundle_with_rtr_optimizer() {
 
     let _ = fs::remove_dir_all(&bundle_dir);
 }
+
+/// Issue #152: `--optimizer riemannian-trust-region` combined with
+/// `--laplace-gradient-backend implicit-adjoint` must succeed (this combination was previously
+/// rejected — issue #89 — before RTR's matrix-free `RtrHessianAction` was wired in) and the bundle
+/// must record which backend the run used.
+#[test]
+fn fit_cli_writes_atomic_run_bundle_with_rtr_optimizer_and_implicit_adjoint_backend() {
+    let bundle_dir = temporary_bundle_dir("fit-rtr-implicit-adjoint-test");
+    let _ = fs::remove_dir_all(&bundle_dir);
+
+    let status = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args([
+            "fit",
+            "validation/basic/fixtures/simple_initial.model.json",
+            "validation/basic/fixtures/simple_population.events.json",
+            "--max-iterations",
+            "2",
+            "--optimizer",
+            "riemannian-trust-region",
+            "--laplace-gradient-backend",
+            "implicit-adjoint",
+            "--bundle",
+        ])
+        .arg(&bundle_dir)
+        .status()
+        .unwrap();
+    assert!(status.success());
+
+    assert!(bundle_dir.join("manifest.json").exists());
+    assert!(bundle_dir.join("estimates.json").exists());
+    assert!(bundle_dir.join("runtime-policy.json").exists());
+
+    let estimates: Value =
+        serde_json::from_slice(&fs::read(bundle_dir.join("estimates.json")).unwrap()).unwrap();
+    assert_eq!(
+        estimates["optimizer"],
+        "riemannian_trust_region_product_manifold"
+    );
+
+    let policy: Value =
+        serde_json::from_slice(&fs::read(bundle_dir.join("runtime-policy.json")).unwrap()).unwrap();
+    assert_eq!(policy["laplace_gradient_backend"], "implicit_adjoint");
+
+    let _ = fs::remove_dir_all(&bundle_dir);
+}

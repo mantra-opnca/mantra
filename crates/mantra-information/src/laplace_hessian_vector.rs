@@ -74,10 +74,13 @@ use mantra_engine::{
     eta_prior_omega_natural_derivatives, eta_prior_omega_natural_hessian, evaluate_subject_seeded,
     solve_cholesky, SubjectModeCache,
 };
-use mantra_model::{cholesky, ExecutableModelPlan, GradingPolicy, RuntimePolicy};
+use mantra_model::{
+    cholesky_with_damping_floor, ExecutableModelPlan, GradingPolicy, RuntimePolicy,
+};
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
 
+use crate::population_conditional_nll_closure::all_subjects_failed_error;
 use crate::{MatrixFreeOperator, OmegaPrecomputedDerivatives};
 
 fn zero_matrix(n: usize) -> Vec<Vec<f64>> {
@@ -145,6 +148,11 @@ pub struct SubjectLaplaceHessianVectorOperator {
     /// `eta_hat` under the envelope/implicit-function-theorem assumption; check
     /// [`Self::converged`] before trusting them exactly when this is `false`.
     converged: bool,
+    /// See [`SubjectImplicitFunctionTheoremClosure::eta_hessian_damping`]'s doc (issue #143) — the
+    /// analogous one-shot Levenberg-style damping applied when factoring this operator's own eta-eta
+    /// Hessian block `h`, distinct from the damped-Newton search that already produced `eta_hat`
+    /// inside `evaluate_subject_seeded`. Zero when `h` was already positive definite.
+    eta_hessian_damping: f64,
 }
 
 impl SubjectLaplaceHessianVectorOperator {
@@ -204,7 +212,8 @@ impl SubjectLaplaceHessianVectorOperator {
                     .collect()
             })
             .collect();
-        let h_lower = cholesky(&h)?;
+        let mut eta_hessian_damping = 0.0_f64;
+        let h_lower = cholesky_with_damping_floor(&h, &mut eta_hessian_damping)?;
         let mut h_inverse = vec![vec![0.0; q]; q];
         for a in 0..q {
             let mut basis = vec![0.0; q];
@@ -314,6 +323,7 @@ impl SubjectLaplaceHessianVectorOperator {
             d2_omega_inv: precomputed.d2_omega_inv.clone(),
             omega_prior_hessian,
             converged,
+            eta_hessian_damping,
         })
     }
 
@@ -322,6 +332,12 @@ impl SubjectLaplaceHessianVectorOperator {
     /// envelope/implicit-function-theorem assumption that does not exactly hold here.
     pub fn converged(&self) -> bool {
         self.converged
+    }
+
+    /// Damping applied when factoring this subject's eta-eta Hessian block `h`; see the field's
+    /// own doc (issue #143/#152). `0.0` means `h` was already positive definite.
+    pub fn eta_hessian_damping(&self) -> f64 {
+        self.eta_hessian_damping
     }
 
     /// Joint coordinate dimension `p + r + m`.
@@ -579,6 +595,12 @@ pub struct PopulationLaplaceHessianVectorOperator {
     r: usize,
     m: usize,
     subjects: Vec<(SubjectId, SubjectLaplaceHessianVectorOperator)>,
+    /// Subjects whose operator construction returned a hard error, captured instead of propagated
+    /// when `policy.capture_subject_failures` is set (issue #152) — mirrors every population-level
+    /// constructor in `population_conditional_nll_closure.rs`. Excluded from every `apply*` sum
+    /// (like the dense closure's own `failed_subjects`), but reported via [`Self::failed_subjects`]
+    /// rather than silently dropped.
+    failed_subjects: Vec<SubjectId>,
 }
 
 impl PopulationLaplaceHessianVectorOperator {
@@ -606,32 +628,81 @@ impl PopulationLaplaceHessianVectorOperator {
         scope: HessianVectorScope,
     ) -> Result<Self> {
         let precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
-        let build_all = || -> Result<Vec<(SubjectId, SubjectLaplaceHessianVectorOperator)>> {
-            population
-                .subjects
-                .par_iter()
-                .map(|subject| {
-                    let operator = SubjectLaplaceHessianVectorOperator::new_with_precomputed(
-                        model,
-                        subject,
-                        policy,
-                        &precomputed,
-                        cache,
-                    )?;
-                    Ok((subject.subject.clone(), operator))
-                })
-                .collect()
-        };
-        let subjects = if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(build_all)?
+        let (subjects, failed_subjects) = if !policy.capture_subject_failures {
+            let build_all = || -> Result<Vec<(SubjectId, SubjectLaplaceHessianVectorOperator)>> {
+                population
+                    .subjects
+                    .par_iter()
+                    .map(|subject| {
+                        let operator = SubjectLaplaceHessianVectorOperator::new_with_precomputed(
+                            model,
+                            subject,
+                            policy,
+                            &precomputed,
+                            cache,
+                        )?;
+                        Ok((subject.subject.clone(), operator))
+                    })
+                    .collect()
+            };
+            let subjects = if let Some(threads) = policy.num_threads {
+                let pool = rayon::ThreadPoolBuilder::new()
+                    .num_threads(threads)
+                    .build()
+                    .map_err(|e| {
+                        MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                    })?;
+                pool.install(build_all)?
+            } else {
+                build_all()?
+            };
+            (subjects, Vec::new())
         } else {
-            build_all()?
+            let attempt_all =
+                || -> Vec<(SubjectId, Result<SubjectLaplaceHessianVectorOperator>)> {
+                    population
+                        .subjects
+                        .par_iter()
+                        .map(|subject| {
+                            let id = subject.subject.clone();
+                            let result = SubjectLaplaceHessianVectorOperator::new_with_precomputed(
+                                model,
+                                subject,
+                                policy,
+                                &precomputed,
+                                cache,
+                            );
+                            (id, result)
+                        })
+                        .collect()
+                };
+            let attempted = if let Some(threads) = policy.num_threads {
+                let pool = rayon::ThreadPoolBuilder::new()
+                    .num_threads(threads)
+                    .build()
+                    .map_err(|e| {
+                        MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                    })?;
+                pool.install(attempt_all)
+            } else {
+                attempt_all()
+            };
+            let (ok, failed): (Vec<_>, Vec<_>) =
+                attempted.into_iter().partition(|(_, r)| r.is_ok());
+            if ok.is_empty() {
+                let failures = failed
+                    .into_iter()
+                    .filter_map(|(id, r)| r.err().map(|e| (id, e)))
+                    .collect();
+                return Err(all_subjects_failed_error(
+                    "matrix-free Hessian-vector operator construction",
+                    population.subjects.len(),
+                    failures,
+                ));
+            }
+            let failed_subjects = failed.into_iter().map(|(id, _)| id).collect();
+            let subjects = ok.into_iter().map(|(id, r)| (id, r.unwrap())).collect();
+            (subjects, failed_subjects)
         };
         Ok(Self {
             scope,
@@ -639,6 +710,7 @@ impl PopulationLaplaceHessianVectorOperator {
             r: model.residual_parameter_ids().len(),
             m: precomputed.m,
             subjects,
+            failed_subjects,
         })
     }
 
@@ -655,6 +727,24 @@ impl PopulationLaplaceHessianVectorOperator {
             .filter(|(_, operator)| !operator.converged())
             .map(|(subject, _)| subject.clone())
             .collect()
+    }
+
+    /// Subjects whose eta-eta Hessian block needed damping to stay positive definite (issue
+    /// #143/#152) — computed on demand from each subject operator's own
+    /// [`SubjectLaplaceHessianVectorOperator::eta_hessian_damping`], mirroring
+    /// [`Self::unconverged_subjects`]'s style.
+    pub fn damped_subjects(&self) -> Vec<SubjectId> {
+        self.subjects
+            .iter()
+            .filter(|(_, operator)| operator.eta_hessian_damping() > 0.0)
+            .map(|(subject, _)| subject.clone())
+            .collect()
+    }
+
+    /// Subjects whose operator construction returned a hard error, captured instead of propagated
+    /// when `policy.capture_subject_failures` was set at construction time (issue #152).
+    pub fn failed_subjects(&self) -> Vec<SubjectId> {
+        self.failed_subjects.clone()
     }
 
     /// Scope-order index `i` -> closure-order index.
@@ -2277,5 +2367,107 @@ mod tests {
             operator.unconverged_subjects(),
             vec![population.subjects[0].subject.clone()]
         );
+    }
+
+    #[test]
+    fn subject_operator_eta_hessian_damping_is_zero_when_well_conditioned() {
+        let (model, subject, _) = generic_ode_fixture();
+        let policy = RuntimePolicy {
+            eta_optimizer: EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+        let operator =
+            SubjectLaplaceHessianVectorOperator::new(&model, &subject, &policy, None).unwrap();
+        assert_eq!(operator.eta_hessian_damping(), 0.0);
+    }
+
+    #[test]
+    fn population_operator_damped_subjects_empty_when_well_conditioned() {
+        let (model, population) = population_fixture();
+        let policy = RuntimePolicy {
+            eta_optimizer: EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+        let operator =
+            PopulationLaplaceHessianVectorOperator::new(&model, &population, &policy, None)
+                .unwrap();
+        assert!(operator.damped_subjects().is_empty());
+    }
+
+    /// Same adversarial fixture as `population_conditional_nll_closure.rs`'s own
+    /// `adversarial_fixture` (one hard-failing subject, `subject-2`, mixed with two valid
+    /// subjects) — reused here to exercise this operator's `failed_subjects` accounting (issue
+    /// #152).
+    fn adversarial_fixture() -> (ExecutableModelPlan, mantra_data::SegmentedPopulation) {
+        let model_bytes =
+            include_bytes!("../../../validation/error-handling/fixtures/oral_lognormal.model.json");
+        let package = load_model_package(model_bytes).unwrap().package;
+        let plan = package.compile().unwrap();
+
+        let events_bytes = include_bytes!(
+            "../../../validation/error-handling/fixtures/mixed_population.events.json"
+        );
+        let event_doc: mantra_data::CanonicalEventDocument =
+            serde_json::from_slice(events_bytes).unwrap();
+        let population = compile_events(&event_doc.records).unwrap();
+        (plan, population)
+    }
+
+    #[test]
+    fn population_operator_reports_forced_failed_subject() {
+        let (model, population) = adversarial_fixture();
+        let capture_policy = RuntimePolicy {
+            capture_subject_failures: true,
+            ..RuntimePolicy::default()
+        };
+        let operator =
+            PopulationLaplaceHessianVectorOperator::new(&model, &population, &capture_policy, None)
+                .unwrap();
+        assert_eq!(
+            operator.failed_subjects(),
+            vec![SubjectId("subject-2".to_string())]
+        );
+    }
+
+    #[test]
+    fn population_operator_without_capture_flag_hard_fails_on_the_same_adversarial_population() {
+        let (model, population) = adversarial_fixture();
+        let no_capture_policy = RuntimePolicy::default();
+        let result = PopulationLaplaceHessianVectorOperator::new(
+            &model,
+            &population,
+            &no_capture_policy,
+            None,
+        );
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn population_operator_failed_subjects_empty_on_a_normal_run() {
+        let (model, _) = adversarial_fixture();
+        let events_bytes = include_bytes!(
+            "../../../validation/error-handling/fixtures/mixed_population.events.json"
+        );
+        let event_doc: mantra_data::CanonicalEventDocument =
+            serde_json::from_slice(events_bytes).unwrap();
+        let filtered: Vec<_> = event_doc
+            .records
+            .iter()
+            .filter(|record| record.subject.0 != "subject-2")
+            .cloned()
+            .collect();
+        let valid_only_population = compile_events(&filtered).unwrap();
+        let capture_policy = RuntimePolicy {
+            capture_subject_failures: true,
+            ..RuntimePolicy::default()
+        };
+        let operator = PopulationLaplaceHessianVectorOperator::new(
+            &model,
+            &valid_only_population,
+            &capture_policy,
+            None,
+        )
+        .unwrap();
+        assert!(operator.failed_subjects().is_empty());
     }
 }

@@ -113,7 +113,6 @@ pub fn fit_with_optimizer(
     config: &FitConfig,
 ) -> Result<FitResult> {
     validate_eta_predictor_policy(optimizer, policy)?;
-    validate_laplace_gradient_backend_optimizer_compatibility(optimizer, policy)?;
     let run = || match optimizer {
         OptimizerKind::NaturalGradient => fit_natural_gradient(initial, population, policy, config),
         OptimizerKind::Fisher => fit_fisher(initial, population, policy, config),
@@ -707,34 +706,6 @@ pub(crate) fn validate_eta_predictor_policy(
              eta_predictor = Off or choose a different optimizer"
         ))),
     }
-}
-
-/// Issue #89's "no silent shortcuts" safeguard: `fit_rtr` (unlike `run_descent`/`run_quasi_newton`/
-/// `fit_rbfgs`, which all route through `full_gradient`'s backend branch) calls
-/// `population_laplace_nll_implicit_function_theorem_closure_cached` directly and never consults
-/// `policy.laplace_gradient_backend` — RTR's trust-region model needs the full observed Hessian.
-/// Requesting `ImplicitAdjoint` with `Rtr` today would silently still use the full closure, which is
-/// indistinguishable from the policy being honored. Reject it explicitly instead (CLAUDE.md's "no
-/// silent shortcuts" convention; mirrors `validate_eta_predictor_policy`'s existing Rbfgs/Rtr
-/// rejection for issue #138). `Rbfgs` is deliberately not rejected here: its gradient does route
-/// through `full_gradient` (`rbfgs.rs`'s `fit_rbfgs`), so it is genuinely backend-switchable.
-pub(crate) fn validate_laplace_gradient_backend_optimizer_compatibility(
-    optimizer: OptimizerKind,
-    policy: &RuntimePolicy,
-) -> Result<()> {
-    if policy.laplace_gradient_backend != LaplaceGradientBackend::ImplicitAdjoint {
-        return Ok(());
-    }
-    if optimizer == OptimizerKind::Rtr {
-        return Err(MantraError::Validation(
-            "laplace_gradient_backend = implicit_adjoint is not wired for the Rtr optimizer (it \
-             calls the full IFT closure directly for its trust-region Hessian and never consults \
-             this policy field — issue #89); set laplace_gradient_backend = full_implicit_closure \
-             or choose a different optimizer"
-                .into(),
-        ));
-    }
-    Ok(())
 }
 
 /// Diagonal (cross-coordinate terms within the block ignored) of the exact population `laplace_nll`
@@ -2010,12 +1981,14 @@ mod tests {
         assert!(error.to_string().contains("not yet wired"));
     }
 
-    /// Issue #89's "no silent shortcuts" safeguard: `Rtr` calls the full IFT closure directly and
-    /// never consults `laplace_gradient_backend`, so requesting `ImplicitAdjoint` with it must be
-    /// an explicit error rather than a quiet no-op. `Rbfgs` is genuinely backend-switchable (its
-    /// gradient routes through `full_gradient`), so the same combination must be accepted there.
+    /// Issue #152: `Rtr` now wires `ImplicitAdjoint` into a matrix-free `RtrHessianAction`
+    /// (`rtr.rs`'s `full_gradient_and_hessian_action`), so it is genuinely backend-switchable like
+    /// every other optimizer — `Rbfgs` already routed through `full_gradient`. Both must accept
+    /// `ImplicitAdjoint` without error (this replaces the former
+    /// `laplace_gradient_backend_implicit_adjoint_is_rejected_only_for_rtr`, which asserted the
+    /// opposite under issue #89's now-obsolete rejection).
     #[test]
-    fn laplace_gradient_backend_implicit_adjoint_is_rejected_only_for_rtr() {
+    fn laplace_gradient_backend_implicit_adjoint_is_accepted_by_rtr_and_rbfgs() {
         let population = truth_population();
         let initial = perturbed_initial_model();
         let policy = RuntimePolicy {
@@ -2027,9 +2000,8 @@ mod tests {
             ..FitConfig::default()
         };
 
-        let error = fit_with_optimizer(OptimizerKind::Rtr, &initial, &population, &policy, &config)
-            .unwrap_err();
-        assert!(error.to_string().contains("not wired"));
+        fit_with_optimizer(OptimizerKind::Rtr, &initial, &population, &policy, &config)
+            .expect("Rtr is backend-switchable and must accept implicit_adjoint (issue #152)");
 
         fit_with_optimizer(
             OptimizerKind::Rbfgs,
@@ -3076,6 +3048,65 @@ mod tests {
             "the curvature-disagreement fallback (issue #144) must not fire on a well-conditioned \
              fixture: {:?}",
             result.iterations
+        );
+    }
+
+    /// Issue #152: `Rtr`'s `ImplicitAdjoint` backend (matrix-free `RtrHessianAction`) must reach
+    /// the same fit as its `FullImplicitClosure` default (dense `RtrHessianAction`) on the same
+    /// fixture `riemannian_trust_region_optimizer_converges_on_synthetic_population` uses. Compares
+    /// only the final `objective`/`converged` outcome, not the iteration trace: the two backends
+    /// take different floating-point paths (dense matvec vs. per-subject jet contraction), so
+    /// individual trust-region accept/reject decisions could in principle diverge at
+    /// floating-point-noise boundaries even though the underlying math is exact either way.
+    #[test]
+    fn riemannian_trust_region_matrix_free_backend_matches_dense_backend() {
+        let true_cl = 4.0;
+        let true_v = 20.0;
+        let true_sigma = 0.5;
+
+        let etas = [
+            (-0.1, 0.05),
+            (0.12, -0.08),
+            (-0.05, -0.1),
+            (0.08, 0.15),
+            (-0.15, -0.02),
+            (0.02, 0.09),
+        ];
+        let noise = [0.1, -0.2, 0.3, -0.1, 0.2];
+        let population = synthetic_population(true_cl, true_v, &etas, true_sigma, &noise);
+        let initial_model = iv_model(3.0, 25.0, [[0.09, 0.0], [0.0, 0.09]], 0.8);
+
+        let config = FitConfig {
+            max_iterations: 30,
+            gradient_tolerance: 1e-3,
+            objective_tolerance: 1e-4,
+            initial_step: 1.0,
+            ..FitConfig::default()
+        };
+
+        let dense_result = fit_rtr(
+            &initial_model,
+            &population,
+            &RuntimePolicy::default(),
+            &config,
+        )
+        .unwrap();
+
+        let adjoint_policy = RuntimePolicy {
+            laplace_gradient_backend: mantra_model::LaplaceGradientBackend::ImplicitAdjoint,
+            ..RuntimePolicy::default()
+        };
+        let matrix_free_result =
+            fit_rtr(&initial_model, &population, &adjoint_policy, &config).unwrap();
+
+        assert_eq!(dense_result.converged, matrix_free_result.converged);
+        let relative_diff = (dense_result.objective - matrix_free_result.objective).abs()
+            / dense_result.objective.abs().max(1.0);
+        assert!(
+            relative_diff < 1e-6,
+            "dense objective {} vs. matrix-free objective {} (relative diff {relative_diff})",
+            dense_result.objective,
+            matrix_free_result.objective
         );
     }
 

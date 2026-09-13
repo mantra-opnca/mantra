@@ -317,6 +317,38 @@ independent default-policy question, not implied by the primitive being fast in 
 for a dedicated follow-up rather than a side effect of this investigation. See the comments on
 #133 and #152 for the same evidence.
 
+**Update: #152's matrix-free `RtrHessianAction` reaches the same Tier 6 result as the dense one,
+slower.** Now that #152 wires `PopulationLaplaceHessianVectorOperator::new_with_scope(..,
+HessianVectorScope::JointRtrOrder)` into `fit_rtr` as a selectable `HessianAction`
+(`laplace_gradient_backend = ImplicitAdjoint`), Tier 6 was re-run with it via the same kind of
+temporary local edit as the dense-RTR check above (`calibration_ladder.rs`'s Tier 6 branch
+selecting `OptimizerKind::Rtr` + `ImplicitAdjoint`, not committed), at the smoke replicate count
+(n=5, same seed 20260910) rather than the full n=30 study, given the added per-iteration cost
+below:
+
+| metric | `OptimizerKind::Rtr` dense (above, n=30) | `OptimizerKind::Rtr` matrix-free (this check, n=5) |
+|---|---|---|
+| converged | 29/30 | 5/5 |
+| iterations (mean) | 32.5 (range 22-89) | 29.8 (range 23-39) |
+| runtime/replicate | 8-42s | 42-95s |
+| `KA` / `V` mean absolute bias | 2.4% / 1.9% | 1.8% / 1.2% |
+| `VMAX` / `KM` mean absolute bias | 11.1% / 15.3% | 13.8% / 10.9% |
+| `SIGMA_ADD` / omega mean absolute bias | 17.2% / 35.5% | 15.6% / 26.2% |
+| `KA` / `V` 95% coverage | 90.0% / 86.7% | 80.0% / 80.0% |
+
+Every column but runtime is well within the Monte Carlo noise expected between n=5 and n=30 —
+iteration counts, convergence, and bias/coverage all land in the same regime as the dense run,
+consistent with both backends solving the exact same trust-region subproblem. Runtime is 2-5x
+slower here (vs. 6-17x in `validation/optimizer_scaling/README.md`'s closed-form, ODE-free tiers),
+because Tier 6's per-outer-iteration cost is dominated by real `generic_ode` Michaelis-Menten
+integration shared by both backends, diluting the matrix-free path's own overhead — chiefly issue
+#152's disclosed two-jet-sweep redundancy (gradient and Hessian-vector-operator setup each pay for
+an independent per-subject jet sweep here, unlike every other optimizer's `ImplicitAdjoint` path).
+Tier 6's fixed-effect count (`p=4`: `KA`, `V`, `VMAX`, `KM`, plus one random effect `q=1` and one
+residual parameter `SIGMA_ADD`) is well under the `p <= 9` crossover threshold either way, so this
+is a confirming result, not a case for preferring matrix-free here. **Not folded into this tier's
+checked-in default, gates, or replicate count** — same rationale as the dense-RTR update above.
+
 ## A finding: natural-gradient defect for `domain: "real"` fixed effects in `generic_ode`
 
 Building Tier 0 surfaced a real production defect, filed as

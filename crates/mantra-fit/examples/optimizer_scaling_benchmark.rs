@@ -133,19 +133,55 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
     ];
 
+    // Issue #152: generalized from a `use_fisher_policy: bool` marker to this small enum so a
+    // third policy variant (`RtrMatrixFree`) could be added alongside `Default`/`FisherScoring`
+    // without inventing a second bool.
+    #[derive(Clone, Copy)]
+    enum PolicyVariant {
+        Default,
+        FisherScoring,
+        RtrMatrixFree,
+    }
+
     let optimizers = [
-        (OptimizerKind::NaturalGradient, "natural-gradient", false),
-        (OptimizerKind::Fisher, "fisher", true),
-        (OptimizerKind::Bfgs, "bfgs", false),
-        (OptimizerKind::Lbfgs, "lbfgs", false),
-        (OptimizerKind::Rbfgs, "rbfgs", false),
-        (OptimizerKind::Rtr, "rtr", false),
-        (OptimizerKind::Euclidean, "euclidean", false),
+        (
+            OptimizerKind::NaturalGradient,
+            "natural-gradient",
+            PolicyVariant::Default,
+        ),
+        (
+            OptimizerKind::Fisher,
+            "fisher",
+            PolicyVariant::FisherScoring,
+        ),
+        (OptimizerKind::Bfgs, "bfgs", PolicyVariant::Default),
+        (OptimizerKind::Lbfgs, "lbfgs", PolicyVariant::Default),
+        (OptimizerKind::Rbfgs, "rbfgs", PolicyVariant::Default),
+        (OptimizerKind::Rtr, "rtr", PolicyVariant::Default),
+        (
+            OptimizerKind::Rtr,
+            "rtr-matrix-free",
+            PolicyVariant::RtrMatrixFree,
+        ),
+        (
+            OptimizerKind::Euclidean,
+            "euclidean",
+            PolicyVariant::Default,
+        ),
     ];
 
     let default_policy = RuntimePolicy::default();
     let fisher_policy = RuntimePolicy {
         eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+        ..RuntimePolicy::default()
+    };
+    // Issue #152: exercises RTR's matrix-free `RtrHessianAction` (the joint
+    // `HessianVectorScope::JointRtrOrder` operator) instead of the dense closure. Every tier here
+    // has `p_fixed <= 5`, well under the measured `p <= 9` crossover threshold
+    // (`validation/laplace_joint_hessian_vector_spike/README.md`), so this row is expected to match
+    // `rtr`'s numerics closely but run slower — a confirming result, not a regression.
+    let rtr_matrix_free_policy = RuntimePolicy {
+        laplace_gradient_backend: mantra_model::LaplaceGradientBackend::ImplicitAdjoint,
         ..RuntimePolicy::default()
     };
 
@@ -203,14 +239,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         let mut optimizer_results = Vec::new();
 
-        for (kind, label, use_fisher_policy) in optimizers {
+        for (kind, label, policy_variant) in optimizers {
             print!("  Running {label:<18} ... ");
             io::stdout().flush().unwrap();
 
-            let pol = if use_fisher_policy {
-                &fisher_policy
-            } else {
-                &default_policy
+            let pol = match policy_variant {
+                PolicyVariant::Default => &default_policy,
+                PolicyVariant::FisherScoring => &fisher_policy,
+                PolicyVariant::RtrMatrixFree => &rtr_matrix_free_policy,
             };
 
             let start = Instant::now();
