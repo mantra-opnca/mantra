@@ -5,7 +5,8 @@
 //! - 180 days (4,320 h) of QD dosing (~56,400 events)
 //! - Correlated clearance and volume IIV (Pearson r = 0.3)
 //! - Parallel scaling sweep across thread counts (1, 2, 4, 8, 14 cores)
-//! - Multi-core vs Single-core speedup benchmark across all 7 optimizers
+//! - Multi-core vs Single-core speedup benchmark across all 8 optimizers (including issue #159's
+//!   `rtr-matrix-free` row, RTR's matrix-free `ImplicitAdjoint` `RtrHessianAction`)
 //! - Convergence and robustness from 5 wrong initial parameter regimes
 
 use std::collections::BTreeMap;
@@ -18,7 +19,10 @@ use mantra_data::compile_events;
 use mantra_engine::evaluate_population;
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_information::population_laplace_nll_implicit_function_theorem_closure;
-use mantra_model::{load_model_package, EtaOptimizerMode, ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{
+    load_model_package, EtaOptimizerMode, ExecutableModelPlan, LaplaceGradientBackend,
+    RuntimePolicy,
+};
 
 const BENCHMARK_REPETITIONS: usize = 3;
 
@@ -269,10 +273,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // -------------------------------------------------------------------------
-    // Phase 2: Optimizer Parallel Benchmark across All 7 Optimizers
+    // Phase 2: Optimizer Parallel Benchmark across All 8 Optimizers
     // -------------------------------------------------------------------------
     println!("\n--------------------------------------------------------------------------------");
-    println!("Phase 2: All 7 Optimizers - Multi-Core vs Single-Core Step Scaling Benchmark");
+    println!("Phase 2: All 8 Optimizers - Multi-Core vs Single-Core Step Scaling Benchmark");
     println!("--------------------------------------------------------------------------------");
 
     let max_benchmark_threads = available_cpus.min(14);
@@ -289,38 +293,79 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         capture_subject_failures: true,
         ..RuntimePolicy::default()
     };
+    // Issue #159's matrix-free `RtrHessianAction` row exercises `laplace_gradient_backend =
+    // ImplicitAdjoint`, which `full_gradient` also reads for five other optimizers
+    // (NaturalGradient/Fisher/Euclidean/Bfgs/Lbfgs) — kept on separate policy values rather than
+    // applied to `parallel_policy`/`single_policy` directly, so only the `rtr-matrix-free` row's
+    // measurement changes.
+    let rtr_matrix_free_parallel_policy = RuntimePolicy {
+        laplace_gradient_backend: LaplaceGradientBackend::ImplicitAdjoint,
+        ..parallel_policy.clone()
+    };
+    let rtr_matrix_free_single_policy = RuntimePolicy {
+        laplace_gradient_backend: LaplaceGradientBackend::ImplicitAdjoint,
+        ..single_policy.clone()
+    };
     let optimizer_config = FitConfig {
         max_iterations: 1,
         ..FitConfig::default()
     };
+
+    #[derive(Clone, Copy)]
+    enum PolicyVariant {
+        Default,
+        RtrMatrixFree,
+    }
+
     let optimizers = [
-        (OptimizerKind::NaturalGradient, "natural-gradient"),
-        (OptimizerKind::Fisher, "fisher"),
-        (OptimizerKind::Bfgs, "bfgs"),
-        (OptimizerKind::Lbfgs, "lbfgs"),
-        (OptimizerKind::Rbfgs, "rbfgs"),
-        (OptimizerKind::Rtr, "rtr"),
-        (OptimizerKind::Euclidean, "euclidean"),
+        (
+            OptimizerKind::NaturalGradient,
+            "natural-gradient",
+            PolicyVariant::Default,
+        ),
+        (OptimizerKind::Fisher, "fisher", PolicyVariant::Default),
+        (OptimizerKind::Bfgs, "bfgs", PolicyVariant::Default),
+        (OptimizerKind::Lbfgs, "lbfgs", PolicyVariant::Default),
+        (OptimizerKind::Rbfgs, "rbfgs", PolicyVariant::Default),
+        (OptimizerKind::Rtr, "rtr", PolicyVariant::Default),
+        (
+            OptimizerKind::Rtr,
+            "rtr-matrix-free",
+            PolicyVariant::RtrMatrixFree,
+        ),
+        (
+            OptimizerKind::Euclidean,
+            "euclidean",
+            PolicyVariant::Default,
+        ),
     ];
 
     let mut optimizer_scaling_results = Vec::new();
 
-    for (kind, label) in optimizers
-        .iter()
-        .copied()
-        .take(if cfg!(feature = "memory-benchmark") {
-            0
-        } else {
-            optimizers.len()
-        })
+    for (kind, label, policy_variant) in
+        optimizers
+            .iter()
+            .copied()
+            .take(if cfg!(feature = "memory-benchmark") {
+                0
+            } else {
+                optimizers.len()
+            })
     {
+        let (row_single_policy, row_parallel_policy) = match policy_variant {
+            PolicyVariant::Default => (&single_policy, &parallel_policy),
+            PolicyVariant::RtrMatrixFree => (
+                &rtr_matrix_free_single_policy,
+                &rtr_matrix_free_parallel_policy,
+            ),
+        };
         let start = Instant::now();
         let (sequential, sequential_memory) = run_benchmark(|| {
             fit_with_optimizer(
                 kind,
                 &initial_plan,
                 &population,
-                &single_policy,
+                row_single_policy,
                 &optimizer_config,
             )
         });
@@ -332,7 +377,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 kind,
                 &initial_plan,
                 &population,
-                &parallel_policy,
+                row_parallel_policy,
                 &optimizer_config,
             )
         });

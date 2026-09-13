@@ -27,6 +27,8 @@
 //! - `mantra_manifolds::SpdPoint`'s log-Cholesky chart Jacobian and its second-derivative
 //!   extension to chain the Omega block through to log-Cholesky coordinates exactly.
 
+use std::sync::Arc;
+
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
     conditional_nll_joint_gradient_hessian, conditional_nll_joint_higher_order_derivatives,
@@ -176,9 +178,12 @@ pub struct OmegaPrecomputedDerivatives {
     pub omega: Vec<Vec<f64>>,
     pub omega_inverse: Vec<Vec<f64>>,
     /// `d(Omega^-1)/d(theta_c)` for each log-Cholesky coordinate c in 0..m (symmetric q x q matrix).
-    pub d1_omega_inv: Vec<Vec<Vec<f64>>>,
+    /// Subject-independent; `Arc`-shared so per-subject consumers (e.g.
+    /// `SubjectLaplaceHessianVectorOperator`) can retain a reference without deep-cloning it.
+    pub d1_omega_inv: Arc<Vec<Vec<Vec<f64>>>>,
     /// `d²(Omega^-1)/d(theta_a)/d(theta_b)` for each coordinate pair (a, b) in 0..m (symmetric q x q matrix).
-    pub d2_omega_inv: Vec<Vec<Vec<Vec<f64>>>>,
+    /// Subject-independent; `Arc`-shared for the same reason as [`Self::d1_omega_inv`].
+    pub d2_omega_inv: Arc<Vec<Vec<Vec<Vec<f64>>>>>,
     /// `SpdPoint` chart Jacobian: `J[row][c] = d(Omega[a][b])/d(theta_c)`.
     pub omega_jacobian: Vec<Vec<f64>>,
     /// `SpdPoint` chart Hessian: `S[row][c][e] = d²(Omega[a][b])/d(theta_c)/d(theta_e)`.
@@ -316,8 +321,8 @@ impl OmegaPrecomputedDerivatives {
         Ok(Self {
             omega: omega.to_vec(),
             omega_inverse,
-            d1_omega_inv,
-            d2_omega_inv,
+            d1_omega_inv: Arc::new(d1_omega_inv),
+            d2_omega_inv: Arc::new(d2_omega_inv),
             omega_jacobian,
             omega_second,
             omega_rows,

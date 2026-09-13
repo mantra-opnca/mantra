@@ -68,6 +68,8 @@
 //! `validation/laplace_joint_hessian_vector_spike/README.md` (joint coordinate) for measured
 //! crossover points against the dense closure.
 
+use std::sync::Arc;
+
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
     conditional_nll_joint_hessian_vector_jet, conditional_nll_joint_third_order_derivatives,
@@ -118,7 +120,7 @@ fn trace_product(a: &[Vec<f64>], b: &[Vec<f64>]) -> f64 {
 /// Exact joint-coordinate Hessian-vector-product operator for one subject's contribution to the
 /// observed `laplace_nll` population Hessian. See the module doc for the derivation and scope.
 pub struct SubjectLaplaceHessianVectorOperator {
-    model: ExecutableModelPlan,
+    model: Arc<ExecutableModelPlan>,
     subject: SubjectEvents,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
     p: usize,
@@ -136,10 +138,12 @@ pub struct SubjectLaplaceHessianVectorOperator {
     x_theta: Vec<Vec<Vec<f64>>>,
     /// `X'_a = H^-1 * Hη_a` for `a` in `0..q`, precomputed once.
     x_eta: Vec<Vec<Vec<f64>>>,
-    /// `d(Ω⁻¹)/dω_e`, `m` symmetric `q x q` matrices.
-    d1_omega_inv: Vec<Vec<Vec<f64>>>,
-    /// `d²(Ω⁻¹)/dω_j dω_e`, `m x m` symmetric `q x q` matrices.
-    d2_omega_inv: Vec<Vec<Vec<Vec<f64>>>>,
+    /// `d(Ω⁻¹)/dω_e`, `m` symmetric `q x q` matrices. Subject-independent (shared with every other
+    /// subject's operator via `Arc` — see [`OmegaPrecomputedDerivatives::d1_omega_inv`]).
+    d1_omega_inv: Arc<Vec<Vec<Vec<f64>>>>,
+    /// `d²(Ω⁻¹)/dω_j dω_e`, `m x m` symmetric `q x q` matrices. Subject-independent, `Arc`-shared
+    /// like [`Self::d1_omega_inv`].
+    d2_omega_inv: Arc<Vec<Vec<Vec<Vec<f64>>>>>,
     /// `P_ωω[j][e] = ∂²P/∂ω_j∂ω_e` at `eta_hat`: the eta prior's own `m x m` Hessian in the
     /// log-Cholesky chart (identical to the dense closure's Omega-Omega partial block).
     omega_prior_hessian: Vec<Vec<f64>>,
@@ -178,6 +182,32 @@ impl SubjectLaplaceHessianVectorOperator {
     /// population operator builds it once).
     pub fn new_with_precomputed(
         model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        policy: &RuntimePolicy,
+        precomputed: &OmegaPrecomputedDerivatives,
+        cache: Option<&SubjectModeCache>,
+    ) -> Result<Self> {
+        Self::new_with_precomputed_and_shared_model(
+            model,
+            Arc::new(model.clone()),
+            subject,
+            policy,
+            precomputed,
+            cache,
+        )
+    }
+
+    /// Same as [`Self::new_with_precomputed`], but stores `model_shared` (rather than cloning
+    /// `model`) as this operator's own retained model plan. `model` and `model_shared` must refer
+    /// to the same plan — `model` is still taken separately (rather than derived from
+    /// `model_shared`) because every computation below only ever needs to borrow it, and callers
+    /// that already hold both (e.g. [`PopulationLaplaceHessianVectorOperator::new_with_scope`],
+    /// which builds one `Arc<ExecutableModelPlan>` and cheaply `Arc::clone`s it per subject instead
+    /// of deep-cloning the model 300 times, issue #159) can pass the existing `&ExecutableModelPlan`
+    /// through without an extra deref.
+    fn new_with_precomputed_and_shared_model(
+        model: &ExecutableModelPlan,
+        model_shared: Arc<ExecutableModelPlan>,
         subject: &SubjectEvents,
         policy: &RuntimePolicy,
         precomputed: &OmegaPrecomputedDerivatives,
@@ -305,7 +335,7 @@ impl SubjectLaplaceHessianVectorOperator {
             .collect();
 
         Ok(Self {
-            model: model.clone(),
+            model: model_shared,
             subject: subject.clone(),
             generic_ode_solver: policy.generic_ode_solver,
             p,
@@ -628,19 +658,25 @@ impl PopulationLaplaceHessianVectorOperator {
         scope: HessianVectorScope,
     ) -> Result<Self> {
         let precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+        // Built once and `Arc::clone`d per subject below, rather than each of the (up to hundreds
+        // of) per-subject operators deep-cloning the full model plan independently (issue #159) —
+        // `model` is the same candidate plan for every subject in this call.
+        let model_shared = Arc::new(model.clone());
         let (subjects, failed_subjects) = if !policy.capture_subject_failures {
             let build_all = || -> Result<Vec<(SubjectId, SubjectLaplaceHessianVectorOperator)>> {
                 population
                     .subjects
                     .par_iter()
                     .map(|subject| {
-                        let operator = SubjectLaplaceHessianVectorOperator::new_with_precomputed(
-                            model,
-                            subject,
-                            policy,
-                            &precomputed,
-                            cache,
-                        )?;
+                        let operator =
+                            SubjectLaplaceHessianVectorOperator::new_with_precomputed_and_shared_model(
+                                model,
+                                Arc::clone(&model_shared),
+                                subject,
+                                policy,
+                                &precomputed,
+                                cache,
+                            )?;
                         Ok((subject.subject.clone(), operator))
                     })
                     .collect()
@@ -665,13 +701,15 @@ impl PopulationLaplaceHessianVectorOperator {
                         .par_iter()
                         .map(|subject| {
                             let id = subject.subject.clone();
-                            let result = SubjectLaplaceHessianVectorOperator::new_with_precomputed(
-                                model,
-                                subject,
-                                policy,
-                                &precomputed,
-                                cache,
-                            );
+                            let result =
+                                SubjectLaplaceHessianVectorOperator::new_with_precomputed_and_shared_model(
+                                    model,
+                                    Arc::clone(&model_shared),
+                                    subject,
+                                    policy,
+                                    &precomputed,
+                                    cache,
+                                );
                             (id, result)
                         })
                         .collect()
