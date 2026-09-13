@@ -376,6 +376,20 @@ fn joint_norm(coordinates: &JointCoordinates) -> f64 {
         .sqrt()
 }
 
+/// Euclidean inner product of two `JointCoordinates` in the identical `[fixed; omega; residual]`
+/// chart — used by `run_descent`'s Armijo check to evaluate the raw-gradient directional
+/// derivative `g^T p` along a (possibly metric-preconditioned) direction `p`, the same role
+/// `bfgs.rs`/`rbfgs.rs` compute inline for their own (flat-vector) coordinate representation.
+fn joint_dot(a: &JointCoordinates, b: &JointCoordinates) -> f64 {
+    a.fixed
+        .iter()
+        .chain(&a.omega)
+        .chain(&a.residual)
+        .zip(b.fixed.iter().chain(&b.omega).chain(&b.residual))
+        .map(|(x, y)| x * y)
+        .sum()
+}
+
 /// `(p, r)`: the fixed-effect and residual-parameter block sizes, needed to slice
 /// `theta = [fixed_log; residual_log; omega_log_cholesky]`-ordered exact closure output into this
 /// module's `[fixed; omega; residual]`-ordered `JointCoordinates` blocks.
@@ -1167,40 +1181,6 @@ pub(crate) fn finalize_result(
     })
 }
 
-pub(crate) fn is_step_acceptable(
-    current_eval: &PopulationEvaluation,
-    candidate_eval: &PopulationEvaluation,
-    current_obj: f64,
-    candidate_obj: f64,
-) -> bool {
-    if !candidate_obj.is_finite() {
-        return false;
-    }
-
-    if current_eval.failures.is_empty() && candidate_eval.failures.is_empty() {
-        return candidate_obj < current_obj;
-    }
-
-    let current_set: std::collections::BTreeSet<_> =
-        current_eval.subjects.iter().map(|s| &s.subject).collect();
-    let cand_map: std::collections::BTreeMap<_, _> = candidate_eval
-        .subjects
-        .iter()
-        .map(|s| (&s.subject, s.laplace_nll))
-        .collect();
-
-    for curr_subj in &current_set {
-        if !cand_map.contains_key(curr_subj) {
-            return false;
-        }
-    }
-
-    let curr_common_obj: f64 = current_eval.subjects.iter().map(|s| s.laplace_nll).sum();
-    let cand_common_obj: f64 = current_set.iter().map(|s| cand_map.get(s).unwrap()).sum();
-
-    cand_common_obj < curr_common_obj
-}
-
 pub(crate) fn is_step_acceptable_armijo(
     current_eval: &PopulationEvaluation,
     candidate_eval: &PopulationEvaluation,
@@ -1345,6 +1325,35 @@ fn run_descent(
         }
 
         let direction = direction_of(&model, &coordinates, &gradient, &active_population, &cache)?;
+        // Found while investigating issue #133: `run_descent` was the one production line search
+        // still accepting any decrease at all, unlike `bfgs.rs`/`rbfgs.rs`'s Armijo-gated search.
+        // Bringing it in line is a correct, theoretically-motivated hardening on its own (a large,
+        // badly-scaled trial step can otherwise claim credit for a decrease far smaller than its
+        // step size predicts) — measured against #133's own Tier 6 replicates, it left every
+        // outcome unchanged (the accepted-but-barely-decreasing steps observed there came from
+        // truly large absolute objective drops that already satisfy a c1=1e-4 Armijo bound, not
+        // from marginal ones this guards against), so it is not itself a #133 fix; kept as a
+        // correctness improvement in its own right, independent of that issue's resolution below.
+        // Does not touch #114 (the `converged` flag's own false-positive/false-negative
+        // criteria), which this change leaves exactly as before.
+        //
+        // `step_joint` computes `coordinates - alpha * direction` (an implicit-Newton-style
+        // convention: `direction = M^{-1} gradient` from an SPD `M`, not the actual move applied),
+        // so the move actually taken is `p = -direction` and the directional derivative to check
+        // is `g^T p = -(g^T direction)`.
+        let g_dot_p = -joint_dot(&gradient, &direction);
+        let (direction, g_dot_p) = if g_dot_p >= 0.0 {
+            // `direction_of` should always return a descent direction for an SPD-regularized
+            // metric (`g^T M^{-1} g > 0`); this fallback is the same safety net `bfgs.rs` uses for
+            // its own quasi-Newton direction, not an expected steady-state path here. The
+            // fallback direction is `gradient` itself (not `-gradient`): `step_joint` will negate
+            // it, giving the standard steepest-descent move `coordinates - alpha * gradient`.
+            let fallback_dot = -joint_dot(&gradient, &gradient);
+            (gradient.clone(), fallback_dot)
+        } else {
+            (direction, g_dot_p)
+        };
+        let c1 = 1e-4;
         let mut alpha = config.initial_step;
         let mut accepted = None;
 
@@ -1373,11 +1382,13 @@ fn run_descent(
                     target_theta.as_deref(),
                 ) {
                     if let Ok(candidate_objective) = candidate_eval.objective_value() {
-                        if is_step_acceptable(
+                        let arm_threshold = current + c1 * alpha * g_dot_p;
+                        if is_step_acceptable_armijo(
                             &current_eval,
                             &candidate_eval,
                             current,
                             candidate_objective,
+                            arm_threshold,
                         ) {
                             accepted = Some((candidate, candidate_objective, candidate_eval));
                             break;
