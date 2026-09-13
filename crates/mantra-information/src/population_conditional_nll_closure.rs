@@ -127,6 +127,11 @@ pub struct SubjectImplicitFunctionTheoremClosure {
     pub joint_hessian: Vec<Vec<f64>>,
     /// Cholesky factor `L` of the `eta-eta` Hessian block `H_i = L L^T`, retained for Laplace closures (issue #135).
     pub h_lower: Vec<Vec<f64>>,
+    /// `evaluate_subject_seeded`'s own convergence flag for `eta_hat`'s conditional-mode search.
+    /// `false` means the envelope/implicit-function-theorem assumption this closure's gradient and
+    /// Hessian both rely on (`grad_eta Q = 0` at `eta_hat`) does not exactly hold here — callers
+    /// must check this rather than trusting the closure unconditionally (issue #154).
+    pub converged: bool,
 }
 
 /// Subject-independent Omega chart and matrix-inverse derivatives, hoisted out of the
@@ -317,6 +322,7 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
     let seed = cache.and_then(|c| c.seed_for(&subject.subject));
     let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
     let eta_hat = evaluation.eta;
+    let converged = evaluation.converged;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta_hat.len();
@@ -422,6 +428,7 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
         hessian: total_hessian,
         joint_hessian,
         h_lower: eta_eta_lower,
+        converged,
     })
 }
 
@@ -491,6 +498,9 @@ pub struct SubjectLaplaceImplicitFunctionTheoremClosure {
     /// #138's IFT predictor-corrector warm start. Internal-only (this struct has no
     /// `Serialize`/`JsonSchema` derive): never surfaced in a run bundle or report schema.
     pub eta_theta_sensitivity: Vec<Vec<f64>>,
+    /// Carried through from the inner `SubjectImplicitFunctionTheoremClosure`; see its own doc
+    /// (issue #154).
+    pub converged: bool,
 }
 
 /// Exact subject-level gradient-only adjoint result. `stop_gradient` holds the mode fixed during
@@ -507,6 +517,9 @@ pub struct SubjectLaplaceAdjointGradient {
     pub ebe_sensitivity_correction: Vec<f64>,
     pub adjoint: Vec<f64>,
     pub adjoint_solve_relative_residual: f64,
+    /// `evaluate_subject_seeded`'s own convergence flag for `eta_hat`'s conditional-mode search;
+    /// see [`SubjectImplicitFunctionTheoremClosure::converged`]'s doc (issue #154).
+    pub converged: bool,
 }
 
 /// Population aggregation of exact subject adjoint gradients, retaining the diagnostic STOP
@@ -516,11 +529,18 @@ pub struct SubjectLaplaceAdjointGradient {
 pub struct PopulationLaplaceAdjointGradient {
     pub total_subjects: usize,
     pub evaluated_subjects: usize,
+    /// Subjects whose adjoint gradient evaluation returned a hard error. Distinct from
+    /// [`Self::unconverged_subjects`]: this is failure accounting only, unrelated to a soft
+    /// non-convergence in an otherwise-successful evaluation (issue #154).
     pub failed_subjects: Vec<SubjectId>,
     pub gradient: PopulationGradientDecomposition,
     pub stop_values: Vec<f64>,
     pub ebe_sensitivity_correction: Vec<f64>,
     pub max_adjoint_solve_relative_residual: f64,
+    /// Subjects whose conditional-mode search did not converge (`!subjects[i].converged`) even
+    /// though the evaluation itself succeeded — the envelope/implicit-function-theorem assumption
+    /// this gradient relies on may not exactly hold for these subjects (issue #154).
+    pub unconverged_subjects: Vec<SubjectId>,
     pub subjects: Vec<SubjectLaplaceAdjointGradient>,
 }
 
@@ -553,6 +573,7 @@ pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
     let seed = cache.and_then(|c| c.seed_for(&subject.subject));
     let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
     let eta_hat = evaluation.eta;
+    let converged = evaluation.converged;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta_hat.len();
@@ -672,6 +693,7 @@ pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
         ebe_sensitivity_correction,
         adjoint,
         adjoint_solve_relative_residual,
+        converged,
     })
 }
 
@@ -957,6 +979,7 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
         eta_hat,
         gradient,
         hessian: total_hessian,
+        converged: base.converged,
         eta_theta_sensitivity: base.eta_theta_sensitivity,
     })
 }
@@ -1160,11 +1183,35 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_cached(
     policy: &RuntimePolicy,
     cache: Option<&SubjectModeCache>,
 ) -> Result<(PopulationGradientDecomposition, InformationDecomposition)> {
-    let (gradient, hessian, _sensitivities) =
+    let (gradient, hessian, _sensitivities, _unconverged_subjects) =
         population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
             model, population, policy, cache,
         )?;
     Ok((gradient, hessian))
+}
+
+/// Same as [`population_laplace_nll_implicit_function_theorem_closure_cached`], but also returns
+/// the subjects whose conditional-mode search did not converge
+/// (`SubjectLaplaceImplicitFunctionTheoremClosure::converged == false`) even though the evaluation
+/// itself succeeded — the envelope/implicit-function-theorem assumption this gradient/Hessian
+/// relies on may not exactly hold for these subjects. `mantra-fit`'s optimizer entry points are
+/// the intended caller, so they can surface this in `FitResult` instead of trusting it silently
+/// (issue #154).
+pub fn population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
+) -> Result<(
+    PopulationGradientDecomposition,
+    InformationDecomposition,
+    Vec<SubjectId>,
+)> {
+    let (gradient, hessian, _sensitivities, unconverged_subjects) =
+        population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
+            model, population, policy, cache,
+        )?;
+    Ok((gradient, hessian, unconverged_subjects))
 }
 
 /// Per-subject `d(eta_hat)/d(theta)` sensitivity (`q x theta_dim`, `[fixed_log; residual_log;
@@ -1188,6 +1235,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
     PopulationGradientDecomposition,
     InformationDecomposition,
     SubjectSensitivityMap,
+    Vec<SubjectId>,
 )> {
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
@@ -1280,11 +1328,15 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
     };
 
     let mut sensitivities = std::collections::BTreeMap::new();
+    let mut unconverged_subjects = Vec::new();
     for (subject, closure, records) in subject_closures {
         for (total, value) in gradient_values.iter_mut().zip(&closure.gradient) {
             *total += value;
         }
         add_matrix(&mut hessian_values, &closure.hessian);
+        if !closure.converged {
+            unconverged_subjects.push(subject.clone());
+        }
         gradient_subjects.push(SubjectGradientContribution {
             subject: subject.clone(),
             values: closure.gradient.clone(),
@@ -1354,7 +1406,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
         subjects: hessian_subjects,
         records: record_contributions,
     };
-    Ok((gradient, hessian, sensitivities))
+    Ok((gradient, hessian, sensitivities, unconverged_subjects))
 }
 
 /// Exact population `LaplaceContinuous` gradient using one conditional-mode adjoint solve per
@@ -1431,6 +1483,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached(
     let mut correction = vec![0.0; theta_dim];
     let mut contributions = Vec::with_capacity(accepted.len());
     let mut subjects = Vec::with_capacity(accepted.len());
+    let mut unconverged_subjects = Vec::new();
     let mut max_residual = 0.0_f64;
     for result in accepted {
         for i in 0..theta_dim {
@@ -1439,6 +1492,9 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached(
             correction[i] += result.ebe_sensitivity_correction[i];
         }
         max_residual = max_residual.max(result.adjoint_solve_relative_residual);
+        if !result.converged {
+            unconverged_subjects.push(result.subject.clone());
+        }
         contributions.push(SubjectGradientContribution {
             subject: result.subject.clone(),
             values: result.gradient.clone(),
@@ -1467,6 +1523,173 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached(
         stop_values,
         ebe_sensitivity_correction: correction,
         max_adjoint_solve_relative_residual: max_residual,
+        unconverged_subjects,
         subjects,
     })
+}
+
+/// Issue #154: `evaluate_subject_seeded`'s `converged` flag must not be silently discarded by
+/// these closures — everything below forces genuine non-convergence via a `eta_max_iterations: 1`
+/// policy (verified empirically to leave the mode search's gradient norm well above tolerance on
+/// this fixture, not assumed) and checks it is flagged rather than trusted.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_data::compile_events;
+    use mantra_model::{load_model_package, EtaOptimizerMode};
+
+    fn generic_ode_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let model_bytes = include_bytes!("../../../fixtures/two_compartment_iv_bolus.model.json");
+        let model = load_model_package(model_bytes)
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let events_bytes = include_bytes!("../../../fixtures/two_compartment_iv_bolus.events.json");
+        let document = mantra_data::load_event_document(events_bytes)
+            .unwrap()
+            .document;
+        let population = compile_events(&document.records).unwrap();
+        (model, population)
+    }
+
+    /// `EtaOptimizerMode::FisherScoring`, not `RuntimePolicy::default()`'s `DampedNewton`: this
+    /// fixture's own conditional mode does not converge under `DampedNewton` even with a normal
+    /// iteration budget (the same reason `laplace_hessian_vector.rs`'s own fixture helper picks
+    /// `FisherScoring`) — using it here isolates "unconverged because the iteration budget was
+    /// cut to 1" as the only variable between this baseline and [`unconverged_policy`].
+    fn converged_policy() -> RuntimePolicy {
+        RuntimePolicy {
+            eta_optimizer: EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        }
+    }
+
+    fn unconverged_policy() -> RuntimePolicy {
+        RuntimePolicy {
+            eta_max_iterations: 1,
+            ..converged_policy()
+        }
+    }
+
+    #[test]
+    fn subject_ift_closure_reports_converged_true_when_it_converges() {
+        let (model, population) = generic_ode_fixture();
+        let subject = &population.subjects[0];
+        let precomputed = OmegaPrecomputedDerivatives::new(&model.omega).unwrap();
+        let closure = subject_implicit_function_theorem_closure_with_precomputed(
+            &model,
+            subject,
+            &converged_policy(),
+            &precomputed,
+        )
+        .unwrap();
+        assert!(closure.converged);
+    }
+
+    #[test]
+    fn subject_ift_closure_flags_forced_nonconvergence() {
+        let (model, population) = generic_ode_fixture();
+        let subject = &population.subjects[0];
+        let precomputed = OmegaPrecomputedDerivatives::new(&model.omega).unwrap();
+        let closure = subject_implicit_function_theorem_closure_with_precomputed(
+            &model,
+            subject,
+            &unconverged_policy(),
+            &precomputed,
+        )
+        .unwrap();
+        assert!(
+            !closure.converged,
+            "eta_max_iterations: 1 should leave the mode search unconverged on this fixture"
+        );
+    }
+
+    #[test]
+    fn population_laplace_ift_closure_unconverged_subjects_empty_when_it_converges() {
+        let (model, population) = generic_ode_fixture();
+        let (_, _, unconverged_subjects) =
+            population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
+                &model,
+                &population,
+                &converged_policy(),
+                None,
+            )
+            .unwrap();
+        assert!(unconverged_subjects.is_empty());
+    }
+
+    #[test]
+    fn population_laplace_ift_closure_reports_forced_unconverged_subject() {
+        let (model, population) = generic_ode_fixture();
+        let (_, _, unconverged_subjects) =
+            population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
+                &model,
+                &population,
+                &unconverged_policy(),
+                None,
+            )
+            .unwrap();
+        assert_eq!(
+            unconverged_subjects,
+            vec![population.subjects[0].subject.clone()]
+        );
+    }
+
+    #[test]
+    fn subject_laplace_adjoint_gradient_reports_converged_true_when_it_converges() {
+        let (model, population) = generic_ode_fixture();
+        let subject = &population.subjects[0];
+        let precomputed = OmegaPrecomputedDerivatives::new(&model.omega).unwrap();
+        let result = subject_laplace_implicit_adjoint_gradient_with_precomputed(
+            &model,
+            subject,
+            &converged_policy(),
+            &precomputed,
+        )
+        .unwrap();
+        assert!(result.converged);
+    }
+
+    #[test]
+    fn subject_laplace_adjoint_gradient_flags_forced_nonconvergence() {
+        let (model, population) = generic_ode_fixture();
+        let subject = &population.subjects[0];
+        let precomputed = OmegaPrecomputedDerivatives::new(&model.omega).unwrap();
+        let result = subject_laplace_implicit_adjoint_gradient_with_precomputed(
+            &model,
+            subject,
+            &unconverged_policy(),
+            &precomputed,
+        )
+        .unwrap();
+        assert!(!result.converged);
+    }
+
+    #[test]
+    fn population_laplace_adjoint_gradient_unconverged_subjects_empty_when_it_converges() {
+        let (model, population) = generic_ode_fixture();
+        let result = population_laplace_nll_implicit_adjoint_gradient(
+            &model,
+            &population,
+            &converged_policy(),
+        )
+        .unwrap();
+        assert!(result.unconverged_subjects.is_empty());
+    }
+
+    #[test]
+    fn population_laplace_adjoint_gradient_reports_forced_unconverged_subject() {
+        let (model, population) = generic_ode_fixture();
+        let result = population_laplace_nll_implicit_adjoint_gradient(
+            &model,
+            &population,
+            &unconverged_policy(),
+        )
+        .unwrap();
+        assert_eq!(
+            result.unconverged_subjects,
+            vec![population.subjects[0].subject.clone()]
+        );
+    }
 }

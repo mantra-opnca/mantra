@@ -2901,10 +2901,15 @@ fn eta_fisher_information(
 }
 
 /// The Cholesky-damped Newton direction for a curvature matrix that may not be positive
-/// definite (e.g. an observed Hessian away from the mode): shrinks toward the identity by the
-/// smallest damping that restores a successful Cholesky factorization (Gershgorin lower bound as
-/// a *floor*, geometric backoff up to 16 attempts). `damping` is caller-owned and persists across
-/// outer Newton iterations (classical Levenberg-Marquardt state, Nocedal & Wright §10.2): the
+/// definite (e.g. an observed Hessian away from the mode): first tries the caller's current
+/// (persistent) damping as-is, and only when that fails to produce a PD matrix does it shrink
+/// toward the identity by the smallest additional damping that restores a successful Cholesky
+/// factorization (Gershgorin lower bound as a *floor*, geometric backoff up to 16 attempts) —
+/// issue #154 found that computing the Gershgorin floor unconditionally, every call, forced
+/// `damping` up to a wildly pessimistic value on dense (non-diagonally-dominant) curvature the
+/// current damping already handled fine, turning Newton steps into near-steepest-descent ones on
+/// a perfectly well-conditioned surface. `damping` is caller-owned and persists across outer
+/// Newton iterations (classical Levenberg-Marquardt state, Nocedal & Wright §10.2): the
 /// Gershgorin bound only raises `*damping` up to the floor it requires this call, it never resets
 /// a larger inherited value back down — the caller (`damped_newton_eta_search`) shrinks it after
 /// well-accepted steps and grows it after rejected/stalled ones. Whenever this returns `Ok`, the
@@ -2918,34 +2923,52 @@ pub(crate) fn damped_newton_direction(
     curvature: &[Vec<f64>],
     damping: &mut f64,
 ) -> Result<Vec<f64>> {
-    let lower_bound = curvature
-        .iter()
-        .enumerate()
-        .map(|(i, row)| {
-            row[i]
-                - row
-                    .iter()
-                    .enumerate()
-                    .filter(|(j, _)| *j != i)
-                    .map(|(_, value)| value.abs())
-                    .sum::<f64>()
-        })
-        .fold(f64::INFINITY, f64::min);
-    let floor = (-lower_bound).max(0.0) + 1e-8;
-    if *damping < floor {
-        *damping = floor;
-    }
-    let mut lower = None;
-    for _ in 0..16 {
+    // Try the caller's current (persistent) damping first, before ever computing a Gershgorin
+    // floor. On a dense, non-diagonally-dominant curvature — e.g. a rank-one data term plus a
+    // diagonal prior, the exact shape exchangeable random effects produce (issue #154) — the
+    // Gershgorin bound below can be wildly more pessimistic than the matrix's true minimum
+    // eigenvalue (off-diagonal magnitudes scale with `q`, not with how negative any eigenvalue
+    // actually is), so unconditionally forcing `damping` up to that floor every call, as this
+    // function used to, turns an already-adequately-damped or already-PD Newton step into a
+    // near-steepest-descent one on every single outer iteration, not just the ones that need it.
+    // Only fall back to the Gershgorin-informed floor and geometric backoff when the current
+    // damping genuinely fails to produce a PD matrix.
+    let mut lower = {
         let mut regularized = curvature.to_vec();
         for (i, row) in regularized.iter_mut().enumerate() {
             row[i] += *damping;
         }
-        if let Ok(candidate) = cholesky(&regularized) {
-            lower = Some(candidate);
-            break;
+        cholesky(&regularized).ok()
+    };
+    if lower.is_none() {
+        let lower_bound = curvature
+            .iter()
+            .enumerate()
+            .map(|(i, row)| {
+                row[i]
+                    - row
+                        .iter()
+                        .enumerate()
+                        .filter(|(j, _)| *j != i)
+                        .map(|(_, value)| value.abs())
+                        .sum::<f64>()
+            })
+            .fold(f64::INFINITY, f64::min);
+        let floor = (-lower_bound).max(0.0) + 1e-8;
+        if *damping < floor {
+            *damping = floor;
         }
-        *damping = (*damping * 10.0).max(1e-8);
+        for _ in 0..16 {
+            let mut regularized = curvature.to_vec();
+            for (i, row) in regularized.iter_mut().enumerate() {
+                row[i] += *damping;
+            }
+            if let Ok(candidate) = cholesky(&regularized) {
+                lower = Some(candidate);
+                break;
+            }
+            *damping = (*damping * 10.0).max(1e-8);
+        }
     }
     solve_cholesky(
         &lower.ok_or_else(|| {

@@ -37,7 +37,7 @@ use mantra_information::{
     expected_fim_eta_zero, expected_information_omega_log_cholesky_cached,
     expected_information_residual_log_positive_cached, fixed_log_coordinates,
     population_laplace_nll_implicit_adjoint_gradient_cached,
-    population_laplace_nll_implicit_function_theorem_closure_cached,
+    population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
     population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
     population_observed_hessian_decomposition, SubjectSensitivityMap,
 };
@@ -46,7 +46,7 @@ use mantra_model::{
     cholesky, EtaPredictorMode, ExecutableModelPlan, LaplaceGradientBackend, RuntimePolicy,
     ScientificModel,
 };
-use mantra_types::{MantraError, Result, SemanticId};
+use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -393,6 +393,7 @@ fn block_offsets(model: &ExecutableModelPlan) -> (usize, usize) {
 /// (which separately central-differenced each block). `base` is applied to `model` first since the
 /// closure evaluates at a single point, not perturbations of it.
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 
 thread_local! {
     /// Exact-coordinate memo for `population_laplace_nll_implicit_function_theorem_closure`'s
@@ -407,10 +408,34 @@ thread_local! {
     /// the redundant call entirely on a hit; `SubjectModeCache` warm-starts the miss path (a
     /// genuinely new coordinate) instead of restarting the eta search from zero.
     static CLOSURE_CACHE: RefCell<Option<(Vec<f64>, mantra_information::PopulationGradientDecomposition, mantra_information::InformationDecomposition)>> = const { RefCell::new(None) };
+
+    /// Subjects whose conditional-mode search did not converge in *any* IFT closure/implicit-adjoint
+    /// evaluation performed during the current `fit_*` call, across every outer iteration — not
+    /// just the final reported point (which `evaluate_population_with_cache`/`boundary_diagnostics`
+    /// already re-checks independently in `finalize_result`). Gradients/Hessians computed from an
+    /// unconverged `eta_hat` are still used as step directions (nothing here excludes them, per
+    /// AGENTS.md's "failures stay in reports, not silently dropped"), but callers of `finalize_result`
+    /// need to know it happened. Cleared alongside `CLOSURE_CACHE` at the start of every optimizer
+    /// entry point; read once by `finalize_result` (issue #154).
+    static UNCONVERGED_CLOSURE_SUBJECTS: RefCell<BTreeSet<SubjectId>> = const { RefCell::new(BTreeSet::new()) };
 }
 
 pub(crate) fn clear_closure_cache() {
     CLOSURE_CACHE.with(|c| *c.borrow_mut() = None);
+    UNCONVERGED_CLOSURE_SUBJECTS.with(|c| c.borrow_mut().clear());
+}
+
+pub(crate) fn record_unconverged_closure_subjects(subjects: &[SubjectId]) {
+    if subjects.is_empty() {
+        return;
+    }
+    UNCONVERGED_CLOSURE_SUBJECTS.with(|c| {
+        c.borrow_mut().extend(subjects.iter().cloned());
+    });
+}
+
+pub(crate) fn closure_unconverged_subjects() -> Vec<SubjectId> {
+    UNCONVERGED_CLOSURE_SUBJECTS.with(|c| c.borrow().iter().cloned().collect())
 }
 
 fn evaluate_cached_closure(
@@ -435,13 +460,15 @@ fn evaluate_cached_closure(
     if let Some((grad, hess)) = cached {
         return Ok((grad, hess));
     }
-    let res = population_laplace_nll_implicit_function_theorem_closure_cached(
-        candidate, population, policy, cache,
-    )?;
+    let (gradient, hessian, unconverged_subjects) =
+        population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
+            candidate, population, policy, cache,
+        )?;
+    record_unconverged_closure_subjects(&unconverged_subjects);
     CLOSURE_CACHE.with(|c| {
-        *c.borrow_mut() = Some((flat, res.0.clone(), res.1.clone()));
+        *c.borrow_mut() = Some((flat, gradient.clone(), hessian.clone()));
     });
-    Ok(res)
+    Ok((gradient, hessian))
 }
 
 /// Exact gradient of the population `laplace_nll` objective, split into `JointCoordinates`'s three
@@ -471,6 +498,7 @@ pub(crate) fn full_gradient(
             let adjoint = population_laplace_nll_implicit_adjoint_gradient_cached(
                 &candidate, population, policy, cache,
             )?;
+            record_unconverged_closure_subjects(&adjoint.unconverged_subjects);
             adjoint.gradient.gradient.values
         }
     };
@@ -500,10 +528,11 @@ fn full_gradient_with_sensitivities(
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
     let flat = base.to_vec();
-    let (gradient_decomposition, hessian_decomposition, sensitivities) =
+    let (gradient_decomposition, hessian_decomposition, sensitivities, unconverged_subjects) =
         population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
             &candidate, population, policy, cache,
         )?;
+    record_unconverged_closure_subjects(&unconverged_subjects);
     CLOSURE_CACHE.with(|c| {
         *c.borrow_mut() = Some((
             flat,
@@ -964,8 +993,22 @@ pub(crate) fn finalize_result(
         (active, eval)
     };
 
-    let boundary_diagnostics = boundary_diagnostics(&model, &population_evaluation)
+    let mut boundary_diagnostics = boundary_diagnostics(&model, &population_evaluation)
         .unwrap_or_else(|error| vec![format!("boundary diagnostics unavailable: {error}")]);
+    let closure_unconverged = closure_unconverged_subjects();
+    if !closure_unconverged.is_empty() {
+        boundary_diagnostics.push(format!(
+            "{} subject(s) had at least one unconverged conditional-mode solve during an \
+             intermediate gradient/Hessian evaluation while fitting ({}); step directions computed \
+             from those evaluations may be inexact even where the final point above converged",
+            closure_unconverged.len(),
+            closure_unconverged
+                .iter()
+                .map(|s| s.0.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
     let diag_config = DiagnosticsConfig::default();
     let model_id = model.model.id.0.clone();
     let diagnostics = compute_population_diagnostics(
@@ -2060,6 +2103,59 @@ mod tests {
         assert!(diagnostics
             .iter()
             .any(|line| line.contains("did not converge at the fitted point")));
+    }
+
+    /// Issue #154: an unconverged conditional-mode solve inside an *intermediate* outer-iteration
+    /// gradient/Hessian evaluation (as opposed to the final reported point, which
+    /// `boundary_diagnostics_flag_unconverged_conditional_modes` above already covers) must also
+    /// surface in `FitResult.boundary_diagnostics`, not be silently absorbed into the step
+    /// direction with no trace. `eta_max_iterations: 1` forces genuine non-convergence throughout
+    /// the run.
+    #[test]
+    fn fit_result_flags_unconverged_closure_subjects_seen_during_optimization() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy {
+            eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+            eta_max_iterations: 1,
+            ..RuntimePolicy::default()
+        };
+        let config = FitConfig {
+            max_iterations: 3,
+            ..FitConfig::default()
+        };
+        let result = fit_fisher(&initial, &population, &policy, &config).unwrap();
+        assert!(
+            result.boundary_diagnostics.iter().any(|line| line.contains(
+                "unconverged conditional-mode solve during an \
+                     intermediate gradient/Hessian evaluation"
+            )),
+            "expected an intermediate-evaluation unconverged-closure diagnostic, got {:?}",
+            result.boundary_diagnostics
+        );
+    }
+
+    #[test]
+    fn fit_result_omits_unconverged_closure_diagnostic_on_a_normal_run() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy {
+            eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+        let config = FitConfig {
+            max_iterations: 3,
+            ..FitConfig::default()
+        };
+        let result = fit_fisher(&initial, &population, &policy, &config).unwrap();
+        assert!(
+            !result
+                .boundary_diagnostics
+                .iter()
+                .any(|line| line.contains("intermediate gradient/Hessian evaluation")),
+            "did not expect an intermediate-evaluation unconverged-closure diagnostic, got {:?}",
+            result.boundary_diagnostics
+        );
     }
 
     #[test]

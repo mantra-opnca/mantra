@@ -6327,6 +6327,141 @@ mod tests {
         }
     }
 
+    /// A one-compartment linear-elimination model whose `q` random effects are all exchangeable:
+    /// every one of them multiplies into the same elimination-rate individual parameter
+    /// (`KE_i = KE * exp(eta_0) * ... * exp(eta_{q-1})`), so the data term's eta-eta Hessian is
+    /// exactly rank-one (curvature only along the all-ones direction), regularized only by the
+    /// diagonal, equal-variance prior. Issue #154 found `DampedNewton` stalling on exactly this
+    /// geometry at `q >= 3` (found via `synthetic_generic_ode.rs`'s decoy-eta chain fixture,
+    /// reproduced here in miniature so the regression lives in `mantra-engine` itself rather than
+    /// depending on `mantra-fit`'s example-support module across a crate boundary).
+    fn exchangeable_decoys_model(q: usize) -> ExecutableModelPlan {
+        let eta_ids: Vec<SemanticId> = (0..q).map(|i| SemanticId(format!("ETA_{i}"))).collect();
+        let mut ke_args = vec![Expression::Fixed {
+            id: SemanticId("KE".into()),
+        }];
+        for eta_id in &eta_ids {
+            ke_args.push(Expression::Exp {
+                arg: Box::new(Expression::RandomEffect { id: eta_id.clone() }),
+            });
+        }
+        let mut covariance = vec![vec![0.0; q]; q];
+        for (i, row) in covariance.iter_mut().enumerate() {
+            row[i] = 0.04;
+        }
+        let model = ScientificModel {
+            id: SemanticId("exchangeable_decoys".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("KE".into()),
+                    value: 0.2,
+                    unit: Unit::new("1/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: 1.0,
+                    unit: Unit::new("ng/mL").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: eta_ids,
+                covariance,
+            }],
+            individual_parameters: vec![IndividualParameter {
+                id: SemanticId("KE_i".into()),
+                unit: Unit::new("1/h").unwrap(),
+                expression: Expression::Multiply { args: ke_args },
+            }],
+            components: vec![StructuralComponent::GenericOde {
+                id: SemanticId("PK".into()),
+                compartments: vec![SemanticId("Central".into())],
+                derivatives: vec![Expression::Negate {
+                    arg: Box::new(Expression::Multiply {
+                        args: vec![
+                            Expression::Individual {
+                                id: SemanticId("KE_i".into()),
+                            },
+                            Expression::State {
+                                id: SemanticId("Central".into()),
+                            },
+                        ],
+                    }),
+                }],
+                dose_compartment: SemanticId("Central".into()),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::Compartment {
+                    id: SemanticId("Central".into()),
+                },
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        model.compile().unwrap()
+    }
+
+    fn exchangeable_decoys_subject() -> mantra_data::SubjectEvents {
+        let mut records = vec![EventRecord {
+            subject: SubjectId("s1".into()),
+            time: 0.0,
+            order: Some(0),
+            source_row: 0,
+            event: EventKind::BolusDose { amount: 100.0 },
+        }];
+        for (index, &t) in [0.5, 1.0, 2.0, 4.0, 8.0].iter().enumerate() {
+            records.push(EventRecord {
+                subject: SubjectId("s1".into()),
+                time: t,
+                order: None,
+                source_row: index + 1,
+                event: EventKind::Observation { value: 0.0 },
+            });
+        }
+        compile_events(&records).unwrap().subjects.remove(0)
+    }
+
+    #[test]
+    fn damped_newton_converges_on_exchangeable_decoy_etas() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        // Issue #154: before the `damped_newton_direction` fix (only compute the Gershgorin
+        // damping floor as a fallback when the current damping actually fails, instead of
+        // unconditionally forcing damping up to it every call), this stalled at `q=3` and `q=4`
+        // — 108 and 164 iterations respectively, `converged=false`, gradient norm ~1e-5/3.8e-5,
+        // just above the `1e-5` default tolerance. The tight iteration ceiling below (`q=1,2`
+        // converge in 7-8 iterations both before and after the fix) is what makes this fail under
+        // that plausible pre-fix implementation rather than merely asserting eventual convergence.
+        let policy = RuntimePolicy {
+            eta_optimizer: EtaOptimizerMode::DampedNewton,
+            ..RuntimePolicy::default()
+        };
+        for q in [1usize, 2, 3, 4, 6] {
+            let plan = exchangeable_decoys_model(q);
+            let subject = exchangeable_decoys_subject();
+            let evaluation =
+                crate::evaluate_subject_detailed_seeded(&plan, &subject, &policy, None)
+                    .unwrap_or_else(|failure| panic!("q={q} failed to evaluate: {failure:?}"));
+            assert!(
+                evaluation.converged,
+                "q={q} did not converge: eta={:?} gradient_norm={} iterations={}",
+                evaluation.eta, evaluation.gradient_norm, evaluation.iterations
+            );
+            assert!(
+                evaluation.iterations <= 20,
+                "q={q} converged but took {} iterations (expected <= 20, matching q=1,2's 7-8); \
+                 pre-fix this stalled at 108-164 iterations without converging at all",
+                evaluation.iterations
+            );
+        }
+    }
+
     #[test]
     fn generic_ode_eta_hessian_matches_analytical_kernel_at_fixed_eta() {
         let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();

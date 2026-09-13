@@ -141,19 +141,37 @@ This axis reproduces RQ3's `laplace_hessian_vector_benchmark.json` to within run
 
 | `p` | `q` (`m`) | `r` | `d` | dense (ms) | `new` (ms) | `apply` fixed (ms) | `apply_joint` mixed (ms) | Ω-only (ms) | resid-only (ms) | crossover k | joint/fixed | MF Schur / dense |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 8 | 1 (1) | 1 | 10 | 187.0 | 25.5 | 107.4 | 109.0 | 89.5 | 89.8 | 1.48 | 1.01 | 1.30 |
-| 8 | 2 (3) | 1 | 12 | 522.3 | 44.5 | 279.4 | 282.8 | 235.3 | 235.8 | 1.69 | 1.01 | 2.25 |
-| 8 | 3 (6) | 1 | 15 | 1,424.3 | 471.0† | 617.1 | 587.1 | 499.8 | 524.8 | 1.62 | 0.95 | 3.22 |
-| 8 | 4 (10) | 1 | 19 | 2,771.1 | 880.0† | 1,128.9 | 1,103.2 | 937.1 | 938.6 | 1.71 | 0.98 | 4.70 |
-| 8 | 6 (21) | 1 | 30 | 6,583.8 | 2,019.6† | 2,881.4 | 2,824.7 | 2,480.1 | 2,482.0 | 1.62 | 0.98 | 9.75 |
+| 8 | 1 (1) | 1 | 10 | 191.6 | 24.8 | 112.0 | 113.5 | 93.5 | 93.9 | 1.47 | 1.01 | 1.31 |
+| 8 | 2 (3) | 1 | 12 | 539.4 | 44.7 | 292.6 | 294.1 | 247.6 | 246.6 | 1.68 | 1.01 | 2.27 |
+| 8 | 3 (6) | 1 | 15 | 1,070.6 | 77.3 | 605.5 | 604.7 | 511.2 | 508.1 | 1.64 | 1.00 | 4.03 |
+| 8 | 4 (10) | 1 | 19 | 2,001.6 | 125.3 | 1,125.9 | 1,120.4 | 947.6 | 944.2 | 1.67 | 1.00 | 6.22 |
+| 8 | 6 (21) | 1 | 30 | 4,961.7 | 294.8 | 2,896.5 | 2,882.2 | 2,536.7 | 2,541.2 | 1.62 | 0.99 | 12.84 |
 
-† **Fixture artifact, not operator cost.** From `q=3` on, `new` and the plain adjoint gradient
-jump about 10x together, while the jet itself grows smoothly: 25 → 47 → 84 ms for `q` = 2 → 3 → 4,
-measured separately. The jump is in `evaluate_subject_seeded`'s conditional-mode search. The
-synthetic chain's decoy etas are exchangeable (all multiplied into one carrier), and `DampedNewton`
-goes from 8 iterations at `q=2` to 108 and 164 at `q=3` and `q=4`, returning **`converged=false`**
-with gradient norm ~1e-5. The dense closure pays the same mode solve, so crossover readings stay
-comparable, but neither path checks `converged`. Filed as #154.
+**Resolved (#154).** An earlier run of this table showed `new` and the plain adjoint gradient
+jumping ~10x at `q>=3` (471.0/880.0/2,019.6 ms, marked `†`) while the jet itself grew smoothly —
+traced to `evaluate_subject_seeded`'s conditional-mode search: the synthetic chain's decoy etas
+are exchangeable (all multiplied, `ETA_0` included, into one carrier), making the data term's
+eta-eta Hessian exactly rank-one, regularized only by the diagonal `Omega^-1` prior.
+`damped_newton_direction`'s Gershgorin-bound damping floor was being applied *unconditionally*
+every outer iteration, before ever checking whether the caller's current (already-adequate)
+damping already gave a PD matrix — on this dense, non-diagonally-dominant curvature the
+Gershgorin bound is far more pessimistic than the true minimum eigenvalue (confirmed
+independently: `validation/damped_newton_exchangeable_decoys_spike/reports/spike.json` shows the
+eta-eta Hessian at the true mode has `q-1` eigenvalues at exactly `1/0.04 = 25` — the prior alone —
+and one larger eigenvalue from the data term, a condition number under 8 at every `q` tested, not
+remotely singular). Forcing damping up to that floor regardless turned every Newton step into a
+near-steepest-descent one, stalling `DampedNewton` at 108/164 iterations with `converged=false`
+just above the `1e-5` tolerance instead of the 7-8 iterations `q=1,2` take. Fixed by trying the
+persistent damping first and only computing/applying the Gershgorin floor as a fallback when that
+fails; `q=3,4,6` now converge in 8 iterations too (regression test:
+`damped_newton_converges_on_exchangeable_decoy_etas` in `crates/mantra-engine/src/ode.rs`). The
+table above is the post-fix rerun — no more `†` marks, and `new`/`apply_joint`/`crossover k` now
+track `q` smoothly, matching the growth this section originally expected. Separately, neither the
+dense closure nor the matrix-free operator checked `evaluation.converged` before this fix's
+companion change: both now carry a `converged` field (or `unconverged_subjects` at the population
+level) so an unconverged mode is flagged rather than silently trusted — see the closure/operator
+types in `crates/mantra-information/src/population_conditional_nll_closure.rs` and
+`laplace_hessian_vector.rs`.
 
 ### `r` axis (`p=8`, `q=1`, custom power-sum-variance likelihood)
 

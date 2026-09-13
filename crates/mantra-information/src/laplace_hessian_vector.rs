@@ -140,6 +140,11 @@ pub struct SubjectLaplaceHessianVectorOperator {
     /// `P_ωω[j][e] = ∂²P/∂ω_j∂ω_e` at `eta_hat`: the eta prior's own `m x m` Hessian in the
     /// log-Cholesky chart (identical to the dense closure's Omega-Omega partial block).
     omega_prior_hessian: Vec<Vec<f64>>,
+    /// `evaluate_subject_seeded`'s own convergence flag for `eta_hat`'s conditional-mode search
+    /// (issue #154). Every quantity this operator's `apply*` methods return is built from
+    /// `eta_hat` under the envelope/implicit-function-theorem assumption; check
+    /// [`Self::converged`] before trusting them exactly when this is `false`.
+    converged: bool,
 }
 
 impl SubjectLaplaceHessianVectorOperator {
@@ -175,6 +180,7 @@ impl SubjectLaplaceHessianVectorOperator {
         let seed = cache.and_then(|c| c.seed_for(&subject.subject));
         let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
         let eta_hat = evaluation.eta;
+        let converged = evaluation.converged;
         let q = eta_hat.len();
         let m = precomputed.m;
         let eta_pos = |k: usize| p + r + k;
@@ -307,7 +313,15 @@ impl SubjectLaplaceHessianVectorOperator {
             d1_omega_inv: precomputed.d1_omega_inv.clone(),
             d2_omega_inv: precomputed.d2_omega_inv.clone(),
             omega_prior_hessian,
+            converged,
         })
+    }
+
+    /// Whether `eta_hat`'s conditional-mode search converged; see the field's own doc (issue
+    /// #154). `false` means every quantity this operator computes relies on an
+    /// envelope/implicit-function-theorem assumption that does not exactly hold here.
+    pub fn converged(&self) -> bool {
+        self.converged
     }
 
     /// Joint coordinate dimension `p + r + m`.
@@ -630,6 +644,17 @@ impl PopulationLaplaceHessianVectorOperator {
 
     pub fn scope(&self) -> HessianVectorScope {
         self.scope
+    }
+
+    /// Subjects whose conditional-mode search did not converge (issue #154) — computed on demand
+    /// from each subject operator's own [`SubjectLaplaceHessianVectorOperator::converged`] rather
+    /// than duplicating that state here.
+    pub fn unconverged_subjects(&self) -> Vec<SubjectId> {
+        self.subjects
+            .iter()
+            .filter(|(_, operator)| !operator.converged())
+            .map(|(subject, _)| subject.clone())
+            .collect()
     }
 
     /// Scope-order index `i` -> closure-order index.
@@ -2178,5 +2203,79 @@ mod tests {
         )
         .unwrap();
         assert!(FixedEffectSchurComplementOperator::new_matrix_free(&joint).is_err());
+    }
+
+    /// Issue #154: `SubjectLaplaceHessianVectorOperator`/`PopulationLaplaceHessianVectorOperator`
+    /// must not silently trust an unconverged `eta_hat` either — same discipline as
+    /// `population_conditional_nll_closure`'s own tests, forcing genuine non-convergence via
+    /// `eta_max_iterations: 1` rather than assuming it.
+    fn population_fixture() -> (ExecutableModelPlan, mantra_data::SegmentedPopulation) {
+        let model_bytes = include_bytes!("../../../fixtures/two_compartment_iv_bolus.model.json");
+        let model = load_model_package(model_bytes)
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let events_bytes = include_bytes!("../../../fixtures/two_compartment_iv_bolus.events.json");
+        let document = mantra_data::load_event_document(events_bytes)
+            .unwrap()
+            .document;
+        let population = compile_events(&document.records).unwrap();
+        (model, population)
+    }
+
+    #[test]
+    fn subject_operator_converged_true_when_it_converges() {
+        let (model, subject, _) = generic_ode_fixture();
+        let policy = RuntimePolicy {
+            eta_optimizer: EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+        let operator =
+            SubjectLaplaceHessianVectorOperator::new(&model, &subject, &policy, None).unwrap();
+        assert!(operator.converged());
+    }
+
+    #[test]
+    fn subject_operator_flags_forced_nonconvergence() {
+        let (model, subject, _) = generic_ode_fixture();
+        let policy = RuntimePolicy {
+            eta_optimizer: EtaOptimizerMode::FisherScoring,
+            eta_max_iterations: 1,
+            ..RuntimePolicy::default()
+        };
+        let operator =
+            SubjectLaplaceHessianVectorOperator::new(&model, &subject, &policy, None).unwrap();
+        assert!(!operator.converged());
+    }
+
+    #[test]
+    fn population_operator_unconverged_subjects_empty_when_it_converges() {
+        let (model, population) = population_fixture();
+        let policy = RuntimePolicy {
+            eta_optimizer: EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+        let operator =
+            PopulationLaplaceHessianVectorOperator::new(&model, &population, &policy, None)
+                .unwrap();
+        assert!(operator.unconverged_subjects().is_empty());
+    }
+
+    #[test]
+    fn population_operator_reports_forced_unconverged_subject() {
+        let (model, population) = population_fixture();
+        let policy = RuntimePolicy {
+            eta_optimizer: EtaOptimizerMode::FisherScoring,
+            eta_max_iterations: 1,
+            ..RuntimePolicy::default()
+        };
+        let operator =
+            PopulationLaplaceHessianVectorOperator::new(&model, &population, &policy, None)
+                .unwrap();
+        assert_eq!(
+            operator.unconverged_subjects(),
+            vec![population.subjects[0].subject.clone()]
+        );
     }
 }

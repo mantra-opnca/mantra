@@ -263,6 +263,12 @@ laplace-joint-hessian-vector-spike:
     cargo run --release -p mantra-fit --example laplace_joint_hessian_vector_benchmark
     cargo run --release -p mantra-fit --features memory-benchmark --example laplace_joint_hessian_vector_benchmark
 
+# Issue #154: DampedNewton conditional-mode-search diagnostic on exchangeable-decoy-eta surfaces.
+# Exploratory, not part of `just validation`. See
+# validation/damped_newton_exchangeable_decoys_spike/README.md.
+damped-newton-exchangeable-decoys-spike:
+    cargo run --release -p mantra-fit --example damped_newton_exchangeable_decoys_spike
+
 optimizer-scaling:
     python3 validation/scripts/generate_optimizer_scaling_study.py .
     cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark
