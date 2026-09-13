@@ -418,11 +418,21 @@ thread_local! {
     /// need to know it happened. Cleared alongside `CLOSURE_CACHE` at the start of every optimizer
     /// entry point; read once by `finalize_result` (issue #154).
     static UNCONVERGED_CLOSURE_SUBJECTS: RefCell<BTreeSet<SubjectId>> = const { RefCell::new(BTreeSet::new()) };
+
+    /// Subjects whose joint `eta`-`eta` Hessian block needed damping to stay positive definite in
+    /// *any* IFT closure/implicit-adjoint evaluation performed during the current `fit_*` call,
+    /// across every outer iteration — mirrors `UNCONVERGED_CLOSURE_SUBJECTS` exactly, but for an
+    /// orthogonal fact (a subject can be damped, unconverged, both, or neither). This block is
+    /// mathematically guaranteed positive definite at a genuine conditional-mode minimum; a
+    /// nonzero damping means floating-point error, not a genuinely indefinite curvature, forced a
+    /// regularized approximation instead of the exact factor (issue #143).
+    static DAMPED_CLOSURE_SUBJECTS: RefCell<BTreeSet<SubjectId>> = const { RefCell::new(BTreeSet::new()) };
 }
 
 pub(crate) fn clear_closure_cache() {
     CLOSURE_CACHE.with(|c| *c.borrow_mut() = None);
     UNCONVERGED_CLOSURE_SUBJECTS.with(|c| c.borrow_mut().clear());
+    DAMPED_CLOSURE_SUBJECTS.with(|c| c.borrow_mut().clear());
 }
 
 pub(crate) fn record_unconverged_closure_subjects(subjects: &[SubjectId]) {
@@ -436,6 +446,19 @@ pub(crate) fn record_unconverged_closure_subjects(subjects: &[SubjectId]) {
 
 pub(crate) fn closure_unconverged_subjects() -> Vec<SubjectId> {
     UNCONVERGED_CLOSURE_SUBJECTS.with(|c| c.borrow().iter().cloned().collect())
+}
+
+pub(crate) fn record_damped_closure_subjects(subjects: &[SubjectId]) {
+    if subjects.is_empty() {
+        return;
+    }
+    DAMPED_CLOSURE_SUBJECTS.with(|c| {
+        c.borrow_mut().extend(subjects.iter().cloned());
+    });
+}
+
+pub(crate) fn closure_damped_subjects() -> Vec<SubjectId> {
+    DAMPED_CLOSURE_SUBJECTS.with(|c| c.borrow().iter().cloned().collect())
 }
 
 fn evaluate_cached_closure(
@@ -460,11 +483,12 @@ fn evaluate_cached_closure(
     if let Some((grad, hess)) = cached {
         return Ok((grad, hess));
     }
-    let (gradient, hessian, unconverged_subjects) =
+    let (gradient, hessian, unconverged_subjects, damped_subjects) =
         population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
             candidate, population, policy, cache,
         )?;
     record_unconverged_closure_subjects(&unconverged_subjects);
+    record_damped_closure_subjects(&damped_subjects);
     CLOSURE_CACHE.with(|c| {
         *c.borrow_mut() = Some((flat, gradient.clone(), hessian.clone()));
     });
@@ -499,6 +523,7 @@ pub(crate) fn full_gradient(
                 &candidate, population, policy, cache,
             )?;
             record_unconverged_closure_subjects(&adjoint.unconverged_subjects);
+            record_damped_closure_subjects(&adjoint.damped_subjects);
             adjoint.gradient.gradient.values
         }
     };
@@ -528,11 +553,17 @@ fn full_gradient_with_sensitivities(
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
     let flat = base.to_vec();
-    let (gradient_decomposition, hessian_decomposition, sensitivities, unconverged_subjects) =
-        population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
-            &candidate, population, policy, cache,
-        )?;
+    let (
+        gradient_decomposition,
+        hessian_decomposition,
+        sensitivities,
+        unconverged_subjects,
+        damped_subjects,
+    ) = population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
+        &candidate, population, policy, cache,
+    )?;
     record_unconverged_closure_subjects(&unconverged_subjects);
+    record_damped_closure_subjects(&damped_subjects);
     CLOSURE_CACHE.with(|c| {
         *c.borrow_mut() = Some((
             flat,
@@ -1003,6 +1034,20 @@ pub(crate) fn finalize_result(
              from those evaluations may be inexact even where the final point above converged",
             closure_unconverged.len(),
             closure_unconverged
+                .iter()
+                .map(|s| s.0.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    let closure_damped = closure_damped_subjects();
+    if !closure_damped.is_empty() {
+        boundary_diagnostics.push(format!(
+            "{} subject(s) required damping to keep the joint eta-Hessian numerically positive \
+             definite during an intermediate gradient/Hessian evaluation while fitting ({}); this \
+             subject's curvature contribution to that step was regularized rather than exact",
+            closure_damped.len(),
+            closure_damped
                 .iter()
                 .map(|s| s.0.as_str())
                 .collect::<Vec<_>>()
@@ -2154,6 +2199,32 @@ mod tests {
                 .iter()
                 .any(|line| line.contains("intermediate gradient/Hessian evaluation")),
             "did not expect an intermediate-evaluation unconverged-closure diagnostic, got {:?}",
+            result.boundary_diagnostics
+        );
+    }
+
+    /// Issue #143's damped Cholesky fallback (`crates/mantra-model`'s `cholesky_with_damping_floor`,
+    /// exercised directly by `mantra-model`'s own unit tests) must not spuriously report damping
+    /// on a normal, well-conditioned run — mirrors the unconverged-closure control test above.
+    #[test]
+    fn fit_result_omits_damped_closure_diagnostic_on_a_normal_run() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy {
+            eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+        let config = FitConfig {
+            max_iterations: 3,
+            ..FitConfig::default()
+        };
+        let result = fit_fisher(&initial, &population, &policy, &config).unwrap();
+        assert!(
+            !result
+                .boundary_diagnostics
+                .iter()
+                .any(|line| line.contains("required damping to keep the joint eta-Hessian")),
+            "did not expect a damped-closure diagnostic on a well-conditioned run, got {:?}",
             result.boundary_diagnostics
         );
     }

@@ -2932,50 +2932,13 @@ pub(crate) fn damped_newton_direction(
     // function used to, turns an already-adequately-damped or already-PD Newton step into a
     // near-steepest-descent one on every single outer iteration, not just the ones that need it.
     // Only fall back to the Gershgorin-informed floor and geometric backoff when the current
-    // damping genuinely fails to produce a PD matrix.
-    let mut lower = {
-        let mut regularized = curvature.to_vec();
-        for (i, row) in regularized.iter_mut().enumerate() {
-            row[i] += *damping;
-        }
-        cholesky(&regularized).ok()
-    };
-    if lower.is_none() {
-        let lower_bound = curvature
-            .iter()
-            .enumerate()
-            .map(|(i, row)| {
-                row[i]
-                    - row
-                        .iter()
-                        .enumerate()
-                        .filter(|(j, _)| *j != i)
-                        .map(|(_, value)| value.abs())
-                        .sum::<f64>()
-            })
-            .fold(f64::INFINITY, f64::min);
-        let floor = (-lower_bound).max(0.0) + 1e-8;
-        if *damping < floor {
-            *damping = floor;
-        }
-        for _ in 0..16 {
-            let mut regularized = curvature.to_vec();
-            for (i, row) in regularized.iter_mut().enumerate() {
-                row[i] += *damping;
-            }
-            if let Ok(candidate) = cholesky(&regularized) {
-                lower = Some(candidate);
-                break;
-            }
-            *damping = (*damping * 10.0).max(1e-8);
-        }
-    }
-    solve_cholesky(
-        &lower.ok_or_else(|| {
-            MantraError::Numerical("eta Hessian is not positive definite after damping".into())
-        })?,
-        gradient,
-    )
+    // damping genuinely fails to produce a PD matrix. Delegates the actual try-then-fall-back
+    // logic to `mantra_model::cholesky_with_damping_floor` (issue #143), which generalizes this
+    // exact pattern to any curvature matrix, not just an eta-hat Newton step.
+    let lower = mantra_model::cholesky_with_damping_floor(curvature, damping).map_err(|_| {
+        MantraError::Numerical("eta Hessian is not positive definite after damping".into())
+    })?;
+    solve_cholesky(&lower, gradient)
 }
 
 /// Outcome of an accepted [`backtracking_line_search`] step: the new point, plus the objective

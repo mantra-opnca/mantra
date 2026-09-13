@@ -46,6 +46,32 @@ use crate::{
     SubjectInformationContribution,
 };
 
+/// Builds the "all subjects failed" error for a population-level closure, from each failed
+/// subject's own real error (issue #143: the previous version of every one of this module's
+/// all-failed branches discarded every per-subject `Err`'s message via `.flatten()`, leaving only
+/// this generic wrapper with no way to diagnose the actual numerical cause). Subjects sharing an
+/// identical message are grouped, since a systematic failure (e.g. every subject hitting the same
+/// ODE stiffness at an initial point) would otherwise repeat the same line once per subject.
+pub(crate) fn all_subjects_failed_error(
+    stage: &str,
+    total: usize,
+    failures: Vec<(SubjectId, MantraError)>,
+) -> MantraError {
+    let mut by_message: std::collections::BTreeMap<String, Vec<String>> =
+        std::collections::BTreeMap::new();
+    for (id, error) in failures {
+        by_message.entry(error.to_string()).or_default().push(id.0);
+    }
+    let detail = by_message
+        .into_iter()
+        .map(|(message, ids)| format!("{} subject(s) ({}): {message}", ids.len(), ids.join(", ")))
+        .collect::<Vec<_>>()
+        .join("; ");
+    MantraError::Numerical(format!(
+        "all {total} subjects in the population failed numerical evaluation during {stage}: {detail}"
+    ))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PopulationGradientKind {
@@ -132,6 +158,15 @@ pub struct SubjectImplicitFunctionTheoremClosure {
     /// Hessian both rely on (`grad_eta Q = 0` at `eta_hat`) does not exactly hold here — callers
     /// must check this rather than trusting the closure unconditionally (issue #154).
     pub converged: bool,
+    /// Damping added to the joint `eta`-`eta` Hessian block before its Cholesky factorization,
+    /// `0.0` if none was needed. This block is mathematically guaranteed positive definite at a
+    /// genuine conditional-mode minimum, but the higher-order joint AD/ODE sensitivity computation
+    /// that produces it can lose that property to floating-point error at an extreme/near-
+    /// degenerate mode (issue #143); a nonzero value here means `h_lower` (and everything derived
+    /// from it, including `eta_theta_sensitivity`) is a regularized approximation, not the exact
+    /// factor — callers must check this rather than trusting it unconditionally, the same way
+    /// `converged` already must be checked (issue #154).
+    pub eta_hessian_damping: f64,
 }
 
 /// Subject-independent Omega chart and matrix-inverse derivatives, hoisted out of the
@@ -391,7 +426,15 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
     let eta_eta: Vec<Vec<f64>> = (0..q)
         .map(|i| joint_hessian[p + r + i][p + r..p + r + q].to_vec())
         .collect();
-    let eta_eta_lower = cholesky(&eta_eta)?;
+    // One-shot damping (issue #143): this Cholesky runs once per closure evaluation at an
+    // already-fixed `eta_hat`, not across iterations of a search, so there is no persistent
+    // damping state to carry forward the way `damped_newton_direction` does — start at 0.0 every
+    // call and let `cholesky_with_damping_floor` fall back only if the exact block (which is
+    // mathematically guaranteed PD at a genuine conditional-mode minimum) loses that property to
+    // floating-point error.
+    let mut eta_hessian_damping = 0.0_f64;
+    let eta_eta_lower =
+        mantra_model::cholesky_with_damping_floor(&eta_eta, &mut eta_hessian_damping)?;
     let mut eta_theta_sensitivity = vec![vec![0.0; theta_dim]; q];
     for c in 0..theta_dim {
         let solved = solve_cholesky(&eta_eta_lower, &cross[c])?;
@@ -429,6 +472,7 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
         joint_hessian,
         h_lower: eta_eta_lower,
         converged,
+        eta_hessian_damping,
     })
 }
 
@@ -501,6 +545,9 @@ pub struct SubjectLaplaceImplicitFunctionTheoremClosure {
     /// Carried through from the inner `SubjectImplicitFunctionTheoremClosure`; see its own doc
     /// (issue #154).
     pub converged: bool,
+    /// Carried through from the inner `SubjectImplicitFunctionTheoremClosure`; see its own doc
+    /// (issue #143).
+    pub eta_hessian_damping: f64,
 }
 
 /// Exact subject-level gradient-only adjoint result. `stop_gradient` holds the mode fixed during
@@ -520,6 +567,9 @@ pub struct SubjectLaplaceAdjointGradient {
     /// `evaluate_subject_seeded`'s own convergence flag for `eta_hat`'s conditional-mode search;
     /// see [`SubjectImplicitFunctionTheoremClosure::converged`]'s doc (issue #154).
     pub converged: bool,
+    /// See [`SubjectImplicitFunctionTheoremClosure::eta_hessian_damping`]'s doc (issue #143) —
+    /// this is the analogous damping applied to this backend's own joint `eta`-`eta` block `h`.
+    pub eta_hessian_damping: f64,
 }
 
 /// Population aggregation of exact subject adjoint gradients, retaining the diagnostic STOP
@@ -541,6 +591,10 @@ pub struct PopulationLaplaceAdjointGradient {
     /// though the evaluation itself succeeded — the envelope/implicit-function-theorem assumption
     /// this gradient relies on may not exactly hold for these subjects (issue #154).
     pub unconverged_subjects: Vec<SubjectId>,
+    /// Subjects whose joint `eta`-`eta` Hessian block `h` needed damping to stay positive
+    /// definite (`subjects[i].eta_hessian_damping > 0.0`); orthogonal to
+    /// [`Self::unconverged_subjects`] (issue #143).
+    pub damped_subjects: Vec<SubjectId>,
     pub subjects: Vec<SubjectLaplaceAdjointGradient>,
 }
 
@@ -606,7 +660,10 @@ pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
     let h: Vec<Vec<f64>> = (0..q)
         .map(|i| joint_hessian[eta_pos(i)][eta_pos(0)..eta_pos(0) + q].to_vec())
         .collect();
-    let h_lower = cholesky(&h)?;
+    // One-shot damping (issue #143); see the identical rationale on the plain IFT closure's own
+    // `eta_eta` Cholesky above.
+    let mut eta_hessian_damping = 0.0_f64;
+    let h_lower = mantra_model::cholesky_with_damping_floor(&h, &mut eta_hessian_damping)?;
     let mut h_inverse = vec![vec![0.0; q]; q];
     for col in 0..q {
         let mut basis = vec![0.0; q];
@@ -694,6 +751,7 @@ pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
         adjoint,
         adjoint_solve_relative_residual,
         converged,
+        eta_hessian_damping,
     })
 }
 
@@ -981,6 +1039,7 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
         hessian: total_hessian,
         converged: base.converged,
         eta_theta_sensitivity: base.eta_theta_sensitivity,
+        eta_hessian_damping: base.eta_hessian_damping,
     })
 }
 
@@ -1045,16 +1104,29 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
             evaluate_all()?
         }
     } else {
-        let evaluate_all = || -> Vec<std::result::Result<(mantra_data::SubjectEvents, SubjectImplicitFunctionTheoremClosure), MantraError>> {
-                population
-                    .subjects
-                    .par_iter()
-                    .map(|subject| {
-                        subject_implicit_function_theorem_closure_with_precomputed(model, subject, policy, &omega_precomputed)
-                            .map(|closure| (subject.clone(), closure))
-                    })
-                    .collect()
-            };
+        let evaluate_all = || -> Vec<(
+            SubjectId,
+            std::result::Result<
+                (mantra_data::SubjectEvents, SubjectImplicitFunctionTheoremClosure),
+                MantraError,
+            >,
+        )> {
+            population
+                .subjects
+                .par_iter()
+                .map(|subject| {
+                    let id = subject.subject.clone();
+                    let result = subject_implicit_function_theorem_closure_with_precomputed(
+                        model,
+                        subject,
+                        policy,
+                        &omega_precomputed,
+                    )
+                    .map(|closure| (subject.clone(), closure));
+                    (id, result)
+                })
+                .collect()
+        };
 
         let results = if let Some(threads) = policy.num_threads {
             let pool = rayon::ThreadPoolBuilder::new()
@@ -1068,15 +1140,21 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
             evaluate_all()
         };
 
-        let successful: Vec<_> = results.into_iter().flatten().collect();
+        let (successful, failed): (Vec<_>, Vec<_>) =
+            results.into_iter().partition(|(_, r)| r.is_ok());
 
         if successful.is_empty() {
-            return Err(MantraError::Numerical(format!(
-                    "all {} subjects in the population failed numerical evaluation during implicit-function-theorem closure",
-                    population.subjects.len()
-                )));
+            let failures = failed
+                .into_iter()
+                .filter_map(|(id, r)| r.err().map(|e| (id, e)))
+                .collect();
+            return Err(all_subjects_failed_error(
+                "implicit-function-theorem closure",
+                population.subjects.len(),
+                failures,
+            ));
         }
-        successful
+        successful.into_iter().map(|(_, r)| r.unwrap()).collect()
     };
 
     for (subject, closure) in &subject_closures {
@@ -1183,7 +1261,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_cached(
     policy: &RuntimePolicy,
     cache: Option<&SubjectModeCache>,
 ) -> Result<(PopulationGradientDecomposition, InformationDecomposition)> {
-    let (gradient, hessian, _sensitivities, _unconverged_subjects) =
+    let (gradient, hessian, _sensitivities, _unconverged_subjects, _damped_subjects) =
         population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
             model, population, policy, cache,
         )?;
@@ -1194,9 +1272,10 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_cached(
 /// the subjects whose conditional-mode search did not converge
 /// (`SubjectLaplaceImplicitFunctionTheoremClosure::converged == false`) even though the evaluation
 /// itself succeeded — the envelope/implicit-function-theorem assumption this gradient/Hessian
-/// relies on may not exactly hold for these subjects. `mantra-fit`'s optimizer entry points are
-/// the intended caller, so they can surface this in `FitResult` instead of trusting it silently
-/// (issue #154).
+/// relies on may not exactly hold for these subjects — and the subjects whose joint `eta`-`eta`
+/// Hessian needed damping to stay positive definite (issue #143; orthogonal to the convergence
+/// flag). `mantra-fit`'s optimizer entry points are the intended caller, so they can surface both
+/// in `FitResult` instead of trusting them silently (issue #154).
 pub fn population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -1206,12 +1285,13 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_cached_with_unco
     PopulationGradientDecomposition,
     InformationDecomposition,
     Vec<SubjectId>,
+    Vec<SubjectId>,
 )> {
-    let (gradient, hessian, _sensitivities, unconverged_subjects) =
+    let (gradient, hessian, _sensitivities, unconverged_subjects, damped_subjects) =
         population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
             model, population, policy, cache,
         )?;
-    Ok((gradient, hessian, unconverged_subjects))
+    Ok((gradient, hessian, unconverged_subjects, damped_subjects))
 }
 
 /// Per-subject `d(eta_hat)/d(theta)` sensitivity (`q x theta_dim`, `[fixed_log; residual_log;
@@ -1225,7 +1305,10 @@ pub type SubjectSensitivityMap = std::collections::BTreeMap<SubjectId, Vec<Vec<f
 /// start) — collected from the *same* per-subject closure evaluations the gradient/Hessian
 /// aggregation already performs below, not a second pass. `mantra-fit`'s predictor plumbing is
 /// the only intended caller; the sensitivity map is internal-only (not part of any serialized
-/// `PopulationGradientDecomposition`/`InformationDecomposition` report schema).
+/// `PopulationGradientDecomposition`/`InformationDecomposition` report schema). The final two
+/// `Vec<SubjectId>` elements are subjects whose conditional-mode search did not converge, and
+/// subjects whose joint `eta`-`eta` Hessian needed damping to stay positive definite (issue #143)
+/// — orthogonal facts, either or both may be nonempty for the same subject.
 pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -1235,6 +1318,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
     PopulationGradientDecomposition,
     InformationDecomposition,
     SubjectSensitivityMap,
+    Vec<SubjectId>,
     Vec<SubjectId>,
 )> {
     let names = theta_parameter_names(model);
@@ -1285,24 +1369,28 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
             evaluate_all()?
         }
     } else {
-        let evaluate_all =
-            || -> Vec<std::result::Result<SubjectClosureWithRecords, MantraError>> {
-                population
-                    .subjects
-                    .par_iter()
-                    .map(|subject| {
-                        subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(model, subject, policy, &omega_precomputed, cache)
-                            .map(|closure| {
-                                let records = subject_only_record_contributions(
-                                    subject,
-                                    theta_dim,
-                                    "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
-                                );
-                                (subject.subject.clone(), closure, records)
-                            })
-                    })
-                    .collect()
-            };
+        let evaluate_all = || -> Vec<(
+            SubjectId,
+            std::result::Result<SubjectClosureWithRecords, MantraError>,
+        )> {
+            population
+                .subjects
+                .par_iter()
+                .map(|subject| {
+                    let id = subject.subject.clone();
+                    let result = subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(model, subject, policy, &omega_precomputed, cache)
+                        .map(|closure| {
+                            let records = subject_only_record_contributions(
+                                subject,
+                                theta_dim,
+                                "implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
+                            );
+                            (subject.subject.clone(), closure, records)
+                        });
+                    (id, result)
+                })
+                .collect()
+        };
 
         let results = if let Some(threads) = policy.num_threads {
             let pool = rayon::ThreadPoolBuilder::new()
@@ -1316,19 +1404,26 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
             evaluate_all()
         };
 
-        let successful: Vec<_> = results.into_iter().flatten().collect();
+        let (successful, failed): (Vec<_>, Vec<_>) =
+            results.into_iter().partition(|(_, r)| r.is_ok());
 
         if successful.is_empty() {
-            return Err(MantraError::Numerical(format!(
-                    "all {} subjects in the population failed numerical evaluation during implicit-function-theorem closure",
-                    population.subjects.len()
-                )));
+            let failures = failed
+                .into_iter()
+                .filter_map(|(id, r)| r.err().map(|e| (id, e)))
+                .collect();
+            return Err(all_subjects_failed_error(
+                "implicit-function-theorem closure",
+                population.subjects.len(),
+                failures,
+            ));
         }
-        successful
+        successful.into_iter().map(|(_, r)| r.unwrap()).collect()
     };
 
     let mut sensitivities = std::collections::BTreeMap::new();
     let mut unconverged_subjects = Vec::new();
+    let mut damped_subjects = Vec::new();
     for (subject, closure, records) in subject_closures {
         for (total, value) in gradient_values.iter_mut().zip(&closure.gradient) {
             *total += value;
@@ -1336,6 +1431,9 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
         add_matrix(&mut hessian_values, &closure.hessian);
         if !closure.converged {
             unconverged_subjects.push(subject.clone());
+        }
+        if closure.eta_hessian_damping > 0.0 {
+            damped_subjects.push(subject.clone());
         }
         gradient_subjects.push(SubjectGradientContribution {
             subject: subject.clone(),
@@ -1406,7 +1504,13 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
         subjects: hessian_subjects,
         records: record_contributions,
     };
-    Ok((gradient, hessian, sensitivities, unconverged_subjects))
+    Ok((
+        gradient,
+        hessian,
+        sensitivities,
+        unconverged_subjects,
+        damped_subjects,
+    ))
 }
 
 /// Exact population `LaplaceContinuous` gradient using one conditional-mode adjoint solve per
@@ -1461,21 +1565,23 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached(
 
     let mut accepted = Vec::new();
     let mut failed_subjects = Vec::new();
+    let mut failures = Vec::new();
     for (subject_id, result) in results {
         match result {
             Ok(value) => accepted.push(value),
             Err(error) if policy.capture_subject_failures => {
-                let _ = error;
-                failed_subjects.push(subject_id);
+                failed_subjects.push(subject_id.clone());
+                failures.push((subject_id, error));
             }
             Err(error) => return Err(error),
         }
     }
     if accepted.is_empty() {
-        return Err(MantraError::Numerical(format!(
-            "all {} subjects in the population failed numerical evaluation during implicit-adjoint gradient evaluation",
-            population.subjects.len()
-        )));
+        return Err(all_subjects_failed_error(
+            "implicit-adjoint gradient evaluation",
+            population.subjects.len(),
+            failures,
+        ));
     }
 
     let mut values = vec![0.0; theta_dim];
@@ -1484,6 +1590,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached(
     let mut contributions = Vec::with_capacity(accepted.len());
     let mut subjects = Vec::with_capacity(accepted.len());
     let mut unconverged_subjects = Vec::new();
+    let mut damped_subjects = Vec::new();
     let mut max_residual = 0.0_f64;
     for result in accepted {
         for i in 0..theta_dim {
@@ -1494,6 +1601,9 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached(
         max_residual = max_residual.max(result.adjoint_solve_relative_residual);
         if !result.converged {
             unconverged_subjects.push(result.subject.clone());
+        }
+        if result.eta_hessian_damping > 0.0 {
+            damped_subjects.push(result.subject.clone());
         }
         contributions.push(SubjectGradientContribution {
             subject: result.subject.clone(),
@@ -1524,6 +1634,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached(
         ebe_sensitivity_correction: correction,
         max_adjoint_solve_relative_residual: max_residual,
         unconverged_subjects,
+        damped_subjects,
         subjects,
     })
 }
@@ -1606,9 +1717,82 @@ mod tests {
     }
 
     #[test]
+    fn subject_ift_closure_eta_hessian_damping_is_zero_when_well_conditioned() {
+        // Control for issue #143's damped Cholesky fallback: a normal, well-conditioned subject
+        // must not spuriously report damping.
+        let (model, population) = generic_ode_fixture();
+        let subject = &population.subjects[0];
+        let precomputed = OmegaPrecomputedDerivatives::new(&model.omega).unwrap();
+        let closure = subject_implicit_function_theorem_closure_with_precomputed(
+            &model,
+            subject,
+            &converged_policy(),
+            &precomputed,
+        )
+        .unwrap();
+        assert_eq!(closure.eta_hessian_damping, 0.0);
+    }
+
+    #[test]
+    fn all_subjects_failed_error_preserves_real_per_subject_messages() {
+        // Issue #143: before this fix, every one of this module's all-failed branches discarded
+        // every per-subject `Err`'s real message via `.into_iter().flatten()`, leaving only a
+        // generic "all N subjects failed" wrapper with no diagnosable cause.
+        let failures = vec![
+            (
+                SubjectId("s1".into()),
+                MantraError::Numerical("boom-one".into()),
+            ),
+            (
+                SubjectId("s2".into()),
+                MantraError::Numerical("boom-two".into()),
+            ),
+        ];
+        let error = all_subjects_failed_error("test stage", 2, failures).to_string();
+        assert!(
+            error.contains("boom-one"),
+            "real message for s1 missing from: {error}"
+        );
+        assert!(
+            error.contains("boom-two"),
+            "real message for s2 missing from: {error}"
+        );
+        assert!(error.contains("s1") && error.contains("s2"));
+        assert!(error.contains("test stage"));
+    }
+
+    #[test]
+    fn all_subjects_failed_error_groups_identical_messages_across_subjects() {
+        // A systematic failure (e.g. every subject hitting the same ODE stiffness at an initial
+        // point) should report the shared cause once with a subject count, not repeat the
+        // identical line once per subject.
+        let failures = vec![
+            (
+                SubjectId("s1".into()),
+                MantraError::Numerical("shared cause".into()),
+            ),
+            (
+                SubjectId("s2".into()),
+                MantraError::Numerical("shared cause".into()),
+            ),
+            (
+                SubjectId("s3".into()),
+                MantraError::Numerical("shared cause".into()),
+            ),
+        ];
+        let error = all_subjects_failed_error("test stage", 3, failures).to_string();
+        assert_eq!(
+            error.matches("shared cause").count(),
+            1,
+            "identical messages should be grouped, not repeated: {error}"
+        );
+        assert!(error.contains("3 subject(s)"));
+    }
+
+    #[test]
     fn population_laplace_ift_closure_unconverged_subjects_empty_when_it_converges() {
         let (model, population) = generic_ode_fixture();
-        let (_, _, unconverged_subjects) =
+        let (_, _, unconverged_subjects, _damped_subjects) =
             population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
                 &model,
                 &population,
@@ -1622,7 +1806,7 @@ mod tests {
     #[test]
     fn population_laplace_ift_closure_reports_forced_unconverged_subject() {
         let (model, population) = generic_ode_fixture();
-        let (_, _, unconverged_subjects) =
+        let (_, _, unconverged_subjects, _damped_subjects) =
             population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
                 &model,
                 &population,

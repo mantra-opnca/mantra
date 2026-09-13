@@ -6925,6 +6925,62 @@ pub fn cholesky(matrix: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
     Ok(lower)
 }
 
+/// Cholesky factorization with a Gershgorin-floor damping fallback (issue #143, generalizing
+/// #150/#154's `damped_newton_direction` pattern in `mantra-engine` to any curvature matrix that
+/// is mathematically guaranteed positive definite but can lose that property to floating-point
+/// error, not just an eta-hat Newton step). Tries `cholesky(matrix + *damping * I)` with the
+/// caller-supplied `damping` first — computing a Gershgorin bound unconditionally on every call
+/// is "notoriously pessimistic for dense, non-diagonally-dominant curvature" (#154) — and only on
+/// failure raises `damping` to the smallest Gershgorin-derived floor that could restore positive-
+/// definiteness, retrying with geometric x10 backoff up to 16 attempts. `damping` is caller-owned:
+/// pass `&mut 0.0` for a one-shot call with no persistent state, or a persistent field for an
+/// iterative search. Leaves `*damping` at whatever value succeeded.
+pub fn cholesky_with_damping_floor(
+    matrix: &[Vec<f64>],
+    damping: &mut f64,
+) -> Result<Vec<Vec<f64>>> {
+    let mut lower = {
+        let mut regularized = matrix.to_vec();
+        for (i, row) in regularized.iter_mut().enumerate() {
+            row[i] += *damping;
+        }
+        cholesky(&regularized).ok()
+    };
+    if lower.is_none() {
+        let lower_bound = matrix
+            .iter()
+            .enumerate()
+            .map(|(i, row)| {
+                row[i]
+                    - row
+                        .iter()
+                        .enumerate()
+                        .filter(|(j, _)| *j != i)
+                        .map(|(_, value)| value.abs())
+                        .sum::<f64>()
+            })
+            .fold(f64::INFINITY, f64::min);
+        let floor = (-lower_bound).max(0.0) + 1e-8;
+        if *damping < floor {
+            *damping = floor;
+        }
+        for _ in 0..16 {
+            let mut regularized = matrix.to_vec();
+            for (i, row) in regularized.iter_mut().enumerate() {
+                row[i] += *damping;
+            }
+            if let Ok(candidate) = cholesky(&regularized) {
+                lower = Some(candidate);
+                break;
+            }
+            *damping = (*damping * 10.0).max(1e-8);
+        }
+    }
+    lower.ok_or_else(|| {
+        MantraError::Numerical("matrix is not positive definite after damping".into())
+    })
+}
+
 fn validate_covariance(matrix: &[Vec<f64>], dimension: usize) -> Result<()> {
     if matrix.len() != dimension || matrix.iter().any(|row| row.len() != dimension) {
         return Err(MantraError::Validation(format!(
@@ -7487,6 +7543,49 @@ mod tests {
 
     fn legacy_fixture() -> &'static [u8] {
         include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json")
+    }
+
+    #[test]
+    fn cholesky_with_damping_floor_leaves_damping_at_zero_for_an_already_pd_matrix() {
+        let matrix = vec![vec![2.0, 0.0], vec![0.0, 2.0]];
+        let mut damping = 0.0;
+        let lower = cholesky_with_damping_floor(&matrix, &mut damping).unwrap();
+        assert_eq!(damping, 0.0);
+        assert!(cholesky(&matrix).is_ok(), "control: matrix is already PD");
+        assert_eq!(lower, cholesky(&matrix).unwrap());
+    }
+
+    #[test]
+    fn cholesky_with_damping_floor_tries_persistent_damping_before_gershgorin_floor() {
+        // Not PD as-is (control, asserted below), but PD once the caller's own damping=5.0 is
+        // added — issue #143/#154's point: the Gershgorin floor is not even computed when the
+        // caller's current damping already works, so damping must come back unchanged at 5.0,
+        // not raised to whatever floor the Gershgorin bound would separately compute.
+        let matrix = vec![vec![1.0, 2.0], vec![2.0, 1.0]];
+        assert!(cholesky(&matrix).is_err(), "control: matrix is not PD");
+        let mut damping = 5.0;
+        cholesky_with_damping_floor(&matrix, &mut damping).unwrap();
+        assert_eq!(
+            damping, 5.0,
+            "persistent damping already sufficed; should not be raised"
+        );
+    }
+
+    #[test]
+    fn cholesky_with_damping_floor_falls_back_to_gershgorin_floor_when_undamped_fails() {
+        let matrix = vec![vec![1.0, 2.0], vec![2.0, 1.0]];
+        assert!(cholesky(&matrix).is_err(), "control: matrix is not PD");
+        let mut damping = 0.0;
+        let lower = cholesky_with_damping_floor(&matrix, &mut damping).unwrap();
+        assert!(
+            damping > 0.0,
+            "fallback should have raised damping off its 0.0 starting point"
+        );
+        let mut regularized = matrix.clone();
+        for (i, row) in regularized.iter_mut().enumerate() {
+            row[i] += damping;
+        }
+        assert_eq!(lower, cholesky(&regularized).unwrap());
     }
 
     /// Local central-difference gradient/Hessian oracle, mirroring

@@ -3,6 +3,7 @@
 #![allow(clippy::type_complexity)]
 
 mod population_conditional_nll_closure;
+use population_conditional_nll_closure::all_subjects_failed_error;
 pub use population_conditional_nll_closure::{
     population_conditional_nll_implicit_function_theorem_closure,
     population_laplace_nll_implicit_adjoint_gradient,
@@ -503,60 +504,71 @@ pub fn population_observed_hessian_decomposition(
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
 
-    let subject_results: Vec<(mantra_data::SubjectEvents, Vec<Vec<f64>>)> = if !policy
-        .capture_subject_failures
-    {
-        let evaluate_all = || -> Result<Vec<(mantra_data::SubjectEvents, Vec<Vec<f64>>)>> {
-            population
-                .subjects
-                .par_iter()
-                .map(|subject| {
-                    let h = subject_laplace_hessian(model, subject, policy, step)?;
-                    Ok((subject.clone(), h))
-                })
-                .collect()
-        };
-        if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(evaluate_all)?
-        } else {
-            evaluate_all()?
-        }
-    } else {
-        let evaluate_all = || -> Vec<std::result::Result<(mantra_data::SubjectEvents, Vec<Vec<f64>>), MantraError>> {
+    let subject_results: Vec<(mantra_data::SubjectEvents, Vec<Vec<f64>>)> =
+        if !policy.capture_subject_failures {
+            let evaluate_all = || -> Result<Vec<(mantra_data::SubjectEvents, Vec<Vec<f64>>)>> {
                 population
                     .subjects
                     .par_iter()
                     .map(|subject| {
-                        subject_laplace_hessian(model, subject, policy, step).map(|h| (subject.clone(), h))
+                        let h = subject_laplace_hessian(model, subject, policy, step)?;
+                        Ok((subject.clone(), h))
                     })
                     .collect()
             };
-        let results = if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(evaluate_all)
+            if let Some(threads) = policy.num_threads {
+                let pool = rayon::ThreadPoolBuilder::new()
+                    .num_threads(threads)
+                    .build()
+                    .map_err(|e| {
+                        MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                    })?;
+                pool.install(evaluate_all)?
+            } else {
+                evaluate_all()?
+            }
         } else {
-            evaluate_all()
+            let evaluate_all = || -> Vec<(
+            SubjectId,
+            std::result::Result<(mantra_data::SubjectEvents, Vec<Vec<f64>>), MantraError>,
+        )> {
+            population
+                .subjects
+                .par_iter()
+                .map(|subject| {
+                    let id = subject.subject.clone();
+                    let result = subject_laplace_hessian(model, subject, policy, step)
+                        .map(|h| (subject.clone(), h));
+                    (id, result)
+                })
+                .collect()
         };
-        let successful: Vec<_> = results.into_iter().flatten().collect();
-        if successful.is_empty() {
-            return Err(MantraError::Numerical(format!(
-                    "all {} subjects in the population failed numerical evaluation during observed Hessian",
-                    population.subjects.len()
-                )));
-        }
-        successful
-    };
+            let results = if let Some(threads) = policy.num_threads {
+                let pool = rayon::ThreadPoolBuilder::new()
+                    .num_threads(threads)
+                    .build()
+                    .map_err(|e| {
+                        MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                    })?;
+                pool.install(evaluate_all)
+            } else {
+                evaluate_all()
+            };
+            let (successful, failed): (Vec<_>, Vec<_>) =
+                results.into_iter().partition(|(_, r)| r.is_ok());
+            if successful.is_empty() {
+                let failures = failed
+                    .into_iter()
+                    .filter_map(|(id, r)| r.err().map(|e| (id, e)))
+                    .collect();
+                return Err(all_subjects_failed_error(
+                    "observed Hessian",
+                    population.subjects.len(),
+                    failures,
+                ));
+            }
+            successful.into_iter().map(|(_, r)| r.unwrap()).collect()
+        };
 
     for (subject, subject_values) in &subject_results {
         add_matrix(&mut values, subject_values);
@@ -642,62 +654,72 @@ pub fn subject_score_outer_product_decomposition(
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
 
-    let subject_scores: Vec<(mantra_data::SubjectEvents, Vec<f64>)> = if !policy
-        .capture_subject_failures
-    {
-        let evaluate_all = || -> Result<Vec<(mantra_data::SubjectEvents, Vec<f64>)>> {
-            population
-                .subjects
-                .par_iter()
-                .map(|subject| {
-                    let score = subject_laplace_score(model, subject, policy, step)?;
-                    Ok((subject.clone(), score))
-                })
-                .collect()
-        };
-        if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(evaluate_all)?
-        } else {
-            evaluate_all()?
-        }
-    } else {
-        let evaluate_all =
-            || -> Vec<std::result::Result<(mantra_data::SubjectEvents, Vec<f64>), MantraError>> {
+    let subject_scores: Vec<(mantra_data::SubjectEvents, Vec<f64>)> =
+        if !policy.capture_subject_failures {
+            let evaluate_all = || -> Result<Vec<(mantra_data::SubjectEvents, Vec<f64>)>> {
                 population
                     .subjects
                     .par_iter()
                     .map(|subject| {
-                        subject_laplace_score(model, subject, policy, step)
-                            .map(|score| (subject.clone(), score))
+                        let score = subject_laplace_score(model, subject, policy, step)?;
+                        Ok((subject.clone(), score))
                     })
                     .collect()
             };
-        let results = if let Some(threads) = policy.num_threads {
-            let pool = rayon::ThreadPoolBuilder::new()
-                .num_threads(threads)
-                .build()
-                .map_err(|e| {
-                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
-                })?;
-            pool.install(evaluate_all)
+            if let Some(threads) = policy.num_threads {
+                let pool = rayon::ThreadPoolBuilder::new()
+                    .num_threads(threads)
+                    .build()
+                    .map_err(|e| {
+                        MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                    })?;
+                pool.install(evaluate_all)?
+            } else {
+                evaluate_all()?
+            }
         } else {
-            evaluate_all()
+            let evaluate_all = || -> Vec<(
+            SubjectId,
+            std::result::Result<(mantra_data::SubjectEvents, Vec<f64>), MantraError>,
+        )> {
+            population
+                .subjects
+                .par_iter()
+                .map(|subject| {
+                    let id = subject.subject.clone();
+                    let result = subject_laplace_score(model, subject, policy, step)
+                        .map(|score| (subject.clone(), score));
+                    (id, result)
+                })
+                .collect()
         };
-        let successful: Vec<_> = results.into_iter().flatten().collect();
-        if successful.is_empty() {
-            return Err(MantraError::Numerical(format!(
-                    "all {} subjects in the population failed numerical evaluation during score outer product",
-                    population.subjects.len()
-                )));
-        }
-        successful
-    };
+            let results = if let Some(threads) = policy.num_threads {
+                let pool = rayon::ThreadPoolBuilder::new()
+                    .num_threads(threads)
+                    .build()
+                    .map_err(|e| {
+                        MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                    })?;
+                pool.install(evaluate_all)
+            } else {
+                evaluate_all()
+            };
+            let (successful, failed): (Vec<_>, Vec<_>) =
+                results.into_iter().partition(|(_, r)| r.is_ok());
+            if successful.is_empty() {
+                let failures = failed
+                    .into_iter()
+                    .filter_map(|(id, r)| r.err().map(|e| (id, e)))
+                    .collect();
+                return Err(all_subjects_failed_error(
+                    "score outer product",
+                    population.subjects.len(),
+                    failures,
+                ));
+            }
+            let successful: Vec<_> = successful.into_iter().map(|(_, r)| r.unwrap()).collect();
+            successful
+        };
 
     for (subject, score) in &subject_scores {
         let mut subject_values = zero_matrix(p);
@@ -999,11 +1021,19 @@ pub fn expected_information_omega_log_cholesky_decomposition_cached(
             evaluate_all()?
         }
     } else {
-        let evaluate_all = || -> Vec<std::result::Result<(SubjectInformationContribution, Vec<RecordInformationContribution>), MantraError>> {
-                population
-                    .subjects
-                    .par_iter()
-                    .map(|subject| {
+        let evaluate_all = || -> Vec<(
+            SubjectId,
+            std::result::Result<
+                (SubjectInformationContribution, Vec<RecordInformationContribution>),
+                MantraError,
+            >,
+        )> {
+            population
+                .subjects
+                .par_iter()
+                .map(|subject| {
+                    let id = subject.subject.clone();
+                    let result = (|| {
                         let linearization = subject_linearization_at_conditional_mode(model, subject, policy, cache)?;
                         let m = linearization.jacobian.len();
                         let mut derivatives = Vec::with_capacity(dimension);
@@ -1037,9 +1067,11 @@ pub fn expected_information_omega_log_cholesky_decomposition_cached(
                              attribution is not defined for a linearized-covariance trace quantity",
                         );
                         Ok((contrib, recs))
-                    })
-                    .collect()
-            };
+                    })();
+                    (id, result)
+                })
+                .collect()
+        };
 
         let results = if let Some(threads) = policy.num_threads {
             let pool = rayon::ThreadPoolBuilder::new()
@@ -1053,13 +1085,20 @@ pub fn expected_information_omega_log_cholesky_decomposition_cached(
             evaluate_all()
         };
 
-        let successful: Vec<_> = results.into_iter().flatten().collect();
+        let (successful, failed): (Vec<_>, Vec<_>) =
+            results.into_iter().partition(|(_, r)| r.is_ok());
         if successful.is_empty() {
-            return Err(MantraError::Numerical(format!(
-                    "all {} subjects in the population failed numerical evaluation during Omega expected information",
-                    population.subjects.len()
-                )));
+            let failures = failed
+                .into_iter()
+                .filter_map(|(id, r)| r.err().map(|e| (id, e)))
+                .collect();
+            return Err(all_subjects_failed_error(
+                "Omega expected information",
+                population.subjects.len(),
+                failures,
+            ));
         }
+        let successful: Vec<_> = successful.into_iter().map(|(_, r)| r.unwrap()).collect();
         successful
     };
 
@@ -1211,11 +1250,19 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
             evaluate_all()?
         }
     } else {
-        let evaluate_all = || -> Vec<std::result::Result<(SubjectInformationContribution, Vec<RecordInformationContribution>), MantraError>> {
-                population
-                    .subjects
-                    .par_iter()
-                    .map(|subject| {
+        let evaluate_all = || -> Vec<(
+            SubjectId,
+            std::result::Result<
+                (SubjectInformationContribution, Vec<RecordInformationContribution>),
+                MantraError,
+            >,
+        )> {
+            population
+                .subjects
+                .par_iter()
+                .map(|subject| {
+                    let id = subject.subject.clone();
+                    let result = (|| {
                         let linearization = subject_linearization_at_conditional_mode(model, subject, policy, cache)?;
                         let m = linearization.included_predictions.len();
                         let mut derivatives = Vec::with_capacity(dimension);
@@ -1247,9 +1294,11 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
                              record-level attribution is not defined for a linearized-covariance trace quantity",
                         );
                         Ok((contrib, recs))
-                    })
-                    .collect()
-            };
+                    })();
+                    (id, result)
+                })
+                .collect()
+        };
 
         let results = if let Some(threads) = policy.num_threads {
             let pool = rayon::ThreadPoolBuilder::new()
@@ -1263,14 +1312,20 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
             evaluate_all()
         };
 
-        let successful: Vec<_> = results.into_iter().flatten().collect();
+        let (successful, failed): (Vec<_>, Vec<_>) =
+            results.into_iter().partition(|(_, r)| r.is_ok());
         if successful.is_empty() {
-            return Err(MantraError::Numerical(format!(
-                    "all {} subjects in the population failed numerical evaluation during residual expected information",
-                    population.subjects.len()
-                )));
+            let failures = failed
+                .into_iter()
+                .filter_map(|(id, r)| r.err().map(|e| (id, e)))
+                .collect();
+            return Err(all_subjects_failed_error(
+                "residual expected information",
+                population.subjects.len(),
+                failures,
+            ));
         }
-        successful
+        successful.into_iter().map(|(_, r)| r.unwrap()).collect()
     };
 
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
