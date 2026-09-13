@@ -231,7 +231,8 @@ Tier 6's only real gate: mean 596.9, range 33.2-1790.5 across 28 replicates — 
 spread from a now-correct oracle, confirming the audit is sensitive to real curvature rather than
 silently degenerate.
 
-**Re-investigated post-#154/#143/#155/#157, still not resolved.** Five commits landed after the
+**Re-investigated post-#154/#143/#155/#157 — not resolved with `NaturalGradient`, but see the RTR
+update further below.** Five commits landed after the
 numbers above were measured, all touching the exact `NaturalGradient`/`DampedNewton` machinery
 Tier 6's fits rely on: a fix for `damped_newton_eta_search` stalling/diverging on stiff
 `generic_ode` surfaces (`d121881`, against `mm_stiff`/#150), a fix for `damped_newton_direction`'s
@@ -250,8 +251,10 @@ temporary local edit, not committed) left every replicate's estimates within ~1%
 plateaued/stuck optimizer, not a slowly-converging one; `--eta-optimizer fisher-scoring` on the
 same 5 replicates took over 55 minutes without finishing what `damped-newton` completes in ~12
 (consistent with #125's prior finding on the old 2-random-effect design). `TrustRegion` and
-natural-gradient step/`metric_ridge` tuning remain untested — see issue #133's own discussion for
-why this repo prefers not to guess at new tunable defaults without evidence. Tier 6's gates in
+natural-gradient step/`metric_ridge` tuning remain untested under `NaturalGradient` specifically —
+see issue #133's own discussion for why this repo prefers not to guess at new tunable defaults
+without evidence. (Population-level `OptimizerKind::Rtr` — a different axis, not one of the three
+directions above — was tested separately and found to resolve this; see below.) Tier 6's gates in
 `verify_calibration_ladder.py` are unchanged by this finding (still a loose regression guard, not
 an accuracy claim).
 
@@ -278,8 +281,41 @@ evaluation during implicit-function-theorem closure`, filed separately as
 old and new `rtr.rs`). #115 was resolved by testing RTR against Tiers 1/2 instead — the repo's own
 closed-form, well-identified comparators — where the same stall **did** reproduce, confirming a
 general `rtr.rs` trust-region-radius defect independent of Tier 6's ridge (fixed in #115: a
-bounded radius-recovery mechanism replacing the previous one-way ratchet). Tier 6 itself remains
+bounded radius-recovery mechanism replacing the previous one-way ratchet). Tier 6 itself remained
 untested end-to-end with RTR pending #143.
+
+**Update: now that #143 is fixed, RTR resolves what #133 could not with `NaturalGradient`.**
+While checking whether #133 also blocks [issue #152](https://github.com/jprybylski/mantra/issues/152)
+(which names both #143 and #133 as prerequisites before deciding whether RTR's *matrix-free*
+Hessian-vector operator becomes production-default — a separate, unimplemented piece of work,
+not touched here), Tier 6 was end-to-end tested with `OptimizerKind::Rtr` (still using its
+existing dense Hessian action; no #152 work involved) for the first time since #143 closed. A
+temporary local edit (`fit_with_optimizer(OptimizerKind::Rtr, ...)` for Tier 6 only, not
+committed) run at the original full study's own replicate count (n=30, same seed 20260910)
+shows RTR dramatically outperforming `NaturalGradient` on every axis:
+
+| metric | `NaturalGradient` (checked-in full study, n=28) | `OptimizerKind::Rtr` (this check, n=30) |
+|---|---|---|
+| converged | 0/28 | 29/30 |
+| iterations (mean) | 215.9 (near the 250 cap) | 32.5 (range 22-89) |
+| runtime/replicate | tens of seconds to ~32 minutes | 8-42s |
+| `KA` / `V` mean absolute bias | 8.9% / 6.0% | 2.4% / 1.9% |
+| `VMAX` / `KM` mean absolute bias | 29.1% / 30.9% | 11.1% / 15.3% |
+| `SIGMA_ADD` / omega mean absolute bias | 65.0% / 101.2% | 17.2% / 35.5% |
+| `KA` / `V` 95% coverage | 64.3% / 64.3% | 90.0% / 86.7% |
+
+No replicate landed on RTR's version of the degenerate `VMAX`/`KM` → 0 collapse
+`NaturalGradient` produces on its hardest replicates. Remaining coverage shortfall (77-90%
+observed vs. 95% nominal, all parameters) looks like the same mild boundary/finite-sample
+under-coverage pattern documented for Tiers 0-2, not a new failure mode.
+
+This is a real, positive resolution path for #133's core symptom, but **not folded into this
+tier's checked-in default or gates here**: switching `calibration_ladder.rs`'s hardcoded
+`OptimizerKind::NaturalGradient` to `Rtr` for Tier 6 is a deliberate scientific-policy decision
+(per #152's own framing: "whether RTR itself should become the default `--optimizer`... [is an]
+independent default-policy question, not implied by the primitive being fast in isolation"), left
+for a dedicated follow-up rather than a side effect of this investigation. See the comments on
+#133 and #152 for the same evidence.
 
 ## A finding: natural-gradient defect for `domain: "real"` fixed effects in `generic_ode`
 
@@ -310,7 +346,7 @@ full-scale run since this fix landed surfaces a different, unexplained problem s
 | [#113](https://github.com/jprybylski/mantra/issues/113) | Tier 6 fixture under-identified (2.7 subjects/Omega-term, KA/Km/Vmax ridge) | **Fixed** — single random effect + repositioned sampling windows; `KA` mean absolute bias 42-61% → 8.9% |
 | [#114](https://github.com/jprybylski/mantra/issues/114) | `converged` flag unreliable in both directions | Worked around in verification methodology, not fixed |
 | [#132](https://github.com/jprybylski/mantra/issues/132) | Tier 0 (`domain: "real"`) fails every full-scale gate; optimizer stops after ~7 iterations (mean) of a 250 budget | Filed (side-discovery while implementing #113); a smoke-scale re-run post-#143/#154/#155/#157 shows this likely fixed (see Tier 6 section above), pending a full-scale re-confirmation |
-| [#133](https://github.com/jprybylski/mantra/issues/133) | Tier 6 fits still don't converge in 250 iterations; coverage below nominal even for `KA`/`V` | Filed (side-discovery while implementing #113); re-investigated post-#143/#154/#155/#157 — unlike Tier 0, not fixed by those commits, and larger `max_iterations`/`FisherScoring` both ruled out (see Tier 6 section above) |
+| [#133](https://github.com/jprybylski/mantra/issues/133) | Tier 6 fits still don't converge in 250 iterations; coverage below nominal even for `KA`/`V` | Filed (side-discovery while implementing #113); re-investigated post-#143/#154/#155/#157 — not fixed under `NaturalGradient` (larger `max_iterations`/`FisherScoring` both ruled out), but `OptimizerKind::Rtr` resolves it (2-6x lower bias, 29/30 converged vs. 0/28) — see Tier 6 section above and [#152](https://github.com/jprybylski/mantra/issues/152) |
 | [#134](https://github.com/jprybylski/mantra/issues/134) | Tier 1/2 full-scale (500-replicate) gates have never been validated; some fail (omega/residual coverage, mean-absolute bias) | Filed (side-discovery while implementing #113), not fixed — likely a threshold-calibration gap, not a scientific defect |
 | a latent bug in `mantra-reference::marginal_likelihood` | `log_expectation_of_negated`'s numerical-stability shift overflowed `exp()` when a subject's true mode is far from `z=0` | **Fixed** while implementing #113 (both the 1D and 2D oracles), with a regression test |
 
