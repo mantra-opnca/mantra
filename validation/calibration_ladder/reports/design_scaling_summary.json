@@ -1,0 +1,1400 @@
+{
+  "issue": 162,
+  "inputs": [
+    "validation/calibration_ladder/reports/design_scaling_full.json",
+    "validation/calibration_ladder/reports/design_scaling_tier6.json"
+  ],
+  "tiers": [
+    {
+      "tier": 1,
+      "name": "tier1_1cmt_iv_rich",
+      "optimizer": "NaturalGradient",
+      "scales": [
+        {
+          "scale": 1,
+          "subjects_per_group": 24,
+          "groups": 496,
+          "groups_failed": 0,
+          "parameters": {
+            "CL": {
+              "n": 496,
+              "sd_vs_mean_se_ratio": 0.9443,
+              "mean_z_score": -0.0732,
+              "sd_of_z_score": 0.9908,
+              "empirical_coverage_95": 0.9577,
+              "empirical_coverage_wilson": [
+                0.9361,
+                0.9721
+              ]
+            },
+            "SIGMA_ADD": {
+              "n": 496,
+              "sd_vs_mean_se_ratio": 0.9975,
+              "mean_z_score": -0.1282,
+              "sd_of_z_score": 1.0019,
+              "empirical_coverage_95": 0.9617,
+              "empirical_coverage_wilson": [
+                0.9409,
+                0.9753
+              ]
+            },
+            "V": {
+              "n": 496,
+              "sd_vs_mean_se_ratio": 1.0177,
+              "mean_z_score": -0.0945,
+              "sd_of_z_score": 1.0427,
+              "empirical_coverage_95": 0.9335,
+              "empirical_coverage_wilson": [
+                0.908,
+                0.9522
+              ]
+            },
+            "omega_covariance[ETA_V,ETA_CL]": {
+              "n": 496,
+              "sd_vs_mean_se_ratio": 1.0239,
+              "mean_z_score": 0.0314,
+              "sd_of_z_score": 0.9752,
+              "empirical_coverage_95": 0.9294,
+              "empirical_coverage_wilson": [
+                0.9034,
+                0.9488
+              ]
+            },
+            "omega_variance[ETA_CL]": {
+              "n": 496,
+              "sd_vs_mean_se_ratio": 0.9855,
+              "mean_z_score": -0.4152,
+              "sd_of_z_score": 1.2857,
+              "empirical_coverage_95": 0.9476,
+              "empirical_coverage_wilson": [
+                0.9243,
+                0.964
+              ]
+            },
+            "omega_variance[ETA_V]": {
+              "n": 496,
+              "sd_vs_mean_se_ratio": 1.019,
+              "mean_z_score": -0.4895,
+              "sd_of_z_score": 1.273,
+              "empirical_coverage_95": 0.9335,
+              "empirical_coverage_wilson": [
+                0.908,
+                0.9522
+              ]
+            }
+          },
+          "lr_calibration": {
+            "n": 496,
+            "p": 6,
+            "mean_ratio_to_p": 1.006,
+            "truth_outside_95_lr_region_fraction": 0.0444,
+            "truth_outside_wilson": [
+              0.0295,
+              0.0662
+            ]
+          }
+        },
+        {
+          "scale": 2,
+          "subjects_per_group": 48,
+          "groups": 248,
+          "groups_failed": 0,
+          "parameters": {
+            "CL": {
+              "n": 248,
+              "sd_vs_mean_se_ratio": 0.9332,
+              "mean_z_score": -0.0705,
+              "sd_of_z_score": 0.9713,
+              "empirical_coverage_95": 0.9597,
+              "empirical_coverage_wilson": [
+                0.9274,
+                0.978
+              ]
+            },
+            "SIGMA_ADD": {
+              "n": 248,
+              "sd_vs_mean_se_ratio": 1.029,
+              "mean_z_score": -0.1351,
+              "sd_of_z_score": 1.0329,
+              "empirical_coverage_95": 0.9355,
+              "empirical_coverage_wilson": [
+                0.8978,
+                0.9599
+              ]
+            },
+            "V": {
+              "n": 248,
+              "sd_vs_mean_se_ratio": 1.0352,
+              "mean_z_score": -0.1015,
+              "sd_of_z_score": 1.057,
+              "empirical_coverage_95": 0.9395,
+              "empirical_coverage_wilson": [
+                0.9026,
+                0.963
+              ]
+            },
+            "omega_covariance[ETA_V,ETA_CL]": {
+              "n": 248,
+              "sd_vs_mean_se_ratio": 1.0306,
+              "mean_z_score": 0.0529,
+              "sd_of_z_score": 1.0103,
+              "empirical_coverage_95": 0.9315,
+              "empirical_coverage_wilson": [
+                0.893,
+                0.9568
+              ]
+            },
+            "omega_variance[ETA_CL]": {
+              "n": 248,
+              "sd_vs_mean_se_ratio": 0.9815,
+              "mean_z_score": -0.2591,
+              "sd_of_z_score": 1.184,
+              "empirical_coverage_95": 0.9355,
+              "empirical_coverage_wilson": [
+                0.8978,
+                0.9599
+              ]
+            },
+            "omega_variance[ETA_V]": {
+              "n": 248,
+              "sd_vs_mean_se_ratio": 0.999,
+              "mean_z_score": -0.3304,
+              "sd_of_z_score": 1.0951,
+              "empirical_coverage_95": 0.9435,
+              "empirical_coverage_wilson": [
+                0.9075,
+                0.9661
+              ]
+            }
+          },
+          "lr_calibration": {
+            "n": 248,
+            "p": 6,
+            "mean_ratio_to_p": 1.016,
+            "truth_outside_95_lr_region_fraction": 0.0323,
+            "truth_outside_wilson": [
+              0.0164,
+              0.0624
+            ]
+          }
+        },
+        {
+          "scale": 4,
+          "subjects_per_group": 96,
+          "groups": 124,
+          "groups_failed": 0,
+          "parameters": {
+            "CL": {
+              "n": 124,
+              "sd_vs_mean_se_ratio": 0.9413,
+              "mean_z_score": -0.0781,
+              "sd_of_z_score": 0.9425,
+              "empirical_coverage_95": 0.9677,
+              "empirical_coverage_wilson": [
+                0.92,
+                0.9874
+              ]
+            },
+            "SIGMA_ADD": {
+              "n": 124,
+              "sd_vs_mean_se_ratio": 1.0302,
+              "mean_z_score": -0.154,
+              "sd_of_z_score": 1.0412,
+              "empirical_coverage_95": 0.9194,
+              "empirical_coverage_wilson": [
+                0.8579,
+                0.9556
+              ]
+            },
+            "V": {
+              "n": 124,
+              "sd_vs_mean_se_ratio": 1.116,
+              "mean_z_score": -0.1272,
+              "sd_of_z_score": 1.1214,
+              "empirical_coverage_95": 0.9355,
+              "empirical_coverage_wilson": [
+                0.8778,
+                0.9669
+              ]
+            },
+            "omega_covariance[ETA_V,ETA_CL]": {
+              "n": 124,
+              "sd_vs_mean_se_ratio": 1.0214,
+              "mean_z_score": 0.0678,
+              "sd_of_z_score": 1.0082,
+              "empirical_coverage_95": 0.9032,
+              "empirical_coverage_wilson": [
+                0.8384,
+                0.9438
+              ]
+            },
+            "omega_variance[ETA_CL]": {
+              "n": 124,
+              "sd_vs_mean_se_ratio": 1.0253,
+              "mean_z_score": -0.1513,
+              "sd_of_z_score": 1.0774,
+              "empirical_coverage_95": 0.9516,
+              "empirical_coverage_wilson": [
+                0.8984,
+                0.9776
+              ]
+            },
+            "omega_variance[ETA_V]": {
+              "n": 124,
+              "sd_vs_mean_se_ratio": 0.9919,
+              "mean_z_score": -0.2518,
+              "sd_of_z_score": 1.1044,
+              "empirical_coverage_95": 0.9194,
+              "empirical_coverage_wilson": [
+                0.8579,
+                0.9556
+              ]
+            }
+          },
+          "lr_calibration": {
+            "n": 124,
+            "p": 6,
+            "mean_ratio_to_p": 1.0502,
+            "truth_outside_95_lr_region_fraction": 0.0645,
+            "truth_outside_wilson": [
+              0.0331,
+              0.1222
+            ]
+          }
+        },
+        {
+          "scale": 8,
+          "subjects_per_group": 192,
+          "groups": 62,
+          "groups_failed": 0,
+          "parameters": {
+            "CL": {
+              "n": 62,
+              "sd_vs_mean_se_ratio": 0.9964,
+              "mean_z_score": -0.1026,
+              "sd_of_z_score": 1.0042,
+              "empirical_coverage_95": 0.9516,
+              "empirical_coverage_wilson": [
+                0.8671,
+                0.9834
+              ]
+            },
+            "SIGMA_ADD": {
+              "n": 62,
+              "sd_vs_mean_se_ratio": 1.031,
+              "mean_z_score": -0.1912,
+              "sd_of_z_score": 1.0471,
+              "empirical_coverage_95": 0.9516,
+              "empirical_coverage_wilson": [
+                0.8671,
+                0.9834
+              ]
+            },
+            "V": {
+              "n": 62,
+              "sd_vs_mean_se_ratio": 1.1577,
+              "mean_z_score": -0.164,
+              "sd_of_z_score": 1.1577,
+              "empirical_coverage_95": 0.9194,
+              "empirical_coverage_wilson": [
+                0.8247,
+                0.9651
+              ]
+            },
+            "omega_covariance[ETA_V,ETA_CL]": {
+              "n": 62,
+              "sd_vs_mean_se_ratio": 1.0864,
+              "mean_z_score": 0.0933,
+              "sd_of_z_score": 1.0699,
+              "empirical_coverage_95": 0.9355,
+              "empirical_coverage_wilson": [
+                0.8455,
+                0.9746
+              ]
+            },
+            "omega_variance[ETA_CL]": {
+              "n": 62,
+              "sd_vs_mean_se_ratio": 0.9076,
+              "mean_z_score": -0.0409,
+              "sd_of_z_score": 0.9048,
+              "empirical_coverage_95": 0.9677,
+              "empirical_coverage_wilson": [
+                0.8898,
+                0.9911
+              ]
+            },
+            "omega_variance[ETA_V]": {
+              "n": 62,
+              "sd_vs_mean_se_ratio": 1.0499,
+              "mean_z_score": -0.1967,
+              "sd_of_z_score": 1.0881,
+              "empirical_coverage_95": 0.9194,
+              "empirical_coverage_wilson": [
+                0.8247,
+                0.9651
+              ]
+            }
+          },
+          "lr_calibration": {
+            "n": 62,
+            "p": 6,
+            "mean_ratio_to_p": 1.0732,
+            "truth_outside_95_lr_region_fraction": 0.0645,
+            "truth_outside_wilson": [
+              0.0254,
+              0.1545
+            ]
+          }
+        },
+        {
+          "scale": 16,
+          "subjects_per_group": 384,
+          "groups": 31,
+          "groups_failed": 0,
+          "parameters": {
+            "CL": {
+              "n": 31,
+              "sd_vs_mean_se_ratio": 0.9095,
+              "mean_z_score": -0.131,
+              "sd_of_z_score": 0.9115,
+              "empirical_coverage_95": 1.0,
+              "empirical_coverage_wilson": [
+                0.8897,
+                1.0
+              ]
+            },
+            "SIGMA_ADD": {
+              "n": 31,
+              "sd_vs_mean_se_ratio": 1.0733,
+              "mean_z_score": -0.2538,
+              "sd_of_z_score": 1.089,
+              "empirical_coverage_95": 0.9355,
+              "empirical_coverage_wilson": [
+                0.7928,
+                0.9821
+              ]
+            },
+            "V": {
+              "n": 31,
+              "sd_vs_mean_se_ratio": 1.2413,
+              "mean_z_score": -0.2265,
+              "sd_of_z_score": 1.2436,
+              "empirical_coverage_95": 0.9032,
+              "empirical_coverage_wilson": [
+                0.751,
+                0.9665
+              ]
+            },
+            "omega_covariance[ETA_V,ETA_CL]": {
+              "n": 31,
+              "sd_vs_mean_se_ratio": 1.0494,
+              "mean_z_score": 0.1287,
+              "sd_of_z_score": 1.0228,
+              "empirical_coverage_95": 0.9677,
+              "empirical_coverage_wilson": [
+                0.8381,
+                0.9943
+              ]
+            },
+            "omega_variance[ETA_CL]": {
+              "n": 31,
+              "sd_vs_mean_se_ratio": 0.9278,
+              "mean_z_score": 0.0393,
+              "sd_of_z_score": 0.9086,
+              "empirical_coverage_95": 1.0,
+              "empirical_coverage_wilson": [
+                0.8897,
+                1.0
+              ]
+            },
+            "omega_variance[ETA_V]": {
+              "n": 31,
+              "sd_vs_mean_se_ratio": 1.0398,
+              "mean_z_score": -0.1472,
+              "sd_of_z_score": 0.9876,
+              "empirical_coverage_95": 0.9355,
+              "empirical_coverage_wilson": [
+                0.7928,
+                0.9821
+              ]
+            }
+          },
+          "lr_calibration": {
+            "n": 31,
+            "p": 6,
+            "mean_ratio_to_p": 1.0617,
+            "truth_outside_95_lr_region_fraction": 0.0645,
+            "truth_outside_wilson": [
+              0.0179,
+              0.2072
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "tier": 2,
+      "name": "tier2_1cmt_oral_sparse",
+      "optimizer": "NaturalGradient",
+      "scales": [
+        {
+          "scale": 1,
+          "subjects_per_group": 40,
+          "groups": 496,
+          "groups_failed": 0,
+          "parameters": {
+            "CL": {
+              "n": 496,
+              "sd_vs_mean_se_ratio": 1.0248,
+              "mean_z_score": 0.2792,
+              "sd_of_z_score": 4.3011,
+              "empirical_coverage_95": 0.9294,
+              "empirical_coverage_wilson": [
+                0.9034,
+                0.9488
+              ]
+            },
+            "Ka": {
+              "n": 496,
+              "sd_vs_mean_se_ratio": 1.0106,
+              "mean_z_score": -0.4157,
+              "sd_of_z_score": 4.4109,
+              "empirical_coverage_95": 0.9476,
+              "empirical_coverage_wilson": [
+                0.9243,
+                0.964
+              ]
+            },
+            "SIGMA_ADD": {
+              "n": 496,
+              "sd_vs_mean_se_ratio": 1.1178,
+              "mean_z_score": -1.9974,
+              "sd_of_z_score": 33.5677,
+              "empirical_coverage_95": 0.9435,
+              "empirical_coverage_wilson": [
+                0.9196,
+                0.9607
+              ]
+            },
+            "SIGMA_PROP": {
+              "n": 496,
+              "sd_vs_mean_se_ratio": 1.1706,
+              "mean_z_score": 1.2544,
+              "sd_of_z_score": 22.5857,
+              "empirical_coverage_95": 0.9516,
+              "empirical_coverage_wilson": [
+                0.929,
+                0.9673
+              ]
+            },
+            "V": {
+              "n": 496,
+              "sd_vs_mean_se_ratio": 1.0433,
+              "mean_z_score": -0.478,
+              "sd_of_z_score": 8.3983,
+              "empirical_coverage_95": 0.9375,
+              "empirical_coverage_wilson": [
+                0.9127,
+                0.9556
+              ]
+            },
+            "omega_covariance[ETA_V,ETA_CL]": {
+              "n": 496,
+              "sd_vs_mean_se_ratio": 1.0112,
+              "mean_z_score": -0.4326,
+              "sd_of_z_score": 3.0317,
+              "empirical_coverage_95": 0.9355,
+              "empirical_coverage_wilson": [
+                0.9103,
+                0.9539
+              ]
+            },
+            "omega_variance[ETA_CL]": {
+              "n": 496,
+              "sd_vs_mean_se_ratio": 1.118,
+              "mean_z_score": -0.2507,
+              "sd_of_z_score": 2.277,
+              "empirical_coverage_95": 0.9194,
+              "empirical_coverage_wilson": [
+                0.892,
+                0.9402
+              ]
+            },
+            "omega_variance[ETA_V]": {
+              "n": 496,
+              "sd_vs_mean_se_ratio": 1.059,
+              "mean_z_score": -0.5337,
+              "sd_of_z_score": 3.8326,
+              "empirical_coverage_95": 0.9395,
+              "empirical_coverage_wilson": [
+                0.915,
+                0.9573
+              ]
+            }
+          },
+          "lr_calibration": {
+            "n": 496,
+            "p": 8,
+            "mean_ratio_to_p": 1.1085,
+            "truth_outside_95_lr_region_fraction": 0.0726,
+            "truth_outside_wilson": [
+              0.0529,
+              0.0988
+            ]
+          }
+        },
+        {
+          "scale": 2,
+          "subjects_per_group": 80,
+          "groups": 248,
+          "groups_failed": 0,
+          "parameters": {
+            "CL": {
+              "n": 248,
+              "sd_vs_mean_se_ratio": 1.0709,
+              "mean_z_score": 0.0518,
+              "sd_of_z_score": 1.0792,
+              "empirical_coverage_95": 0.9395,
+              "empirical_coverage_wilson": [
+                0.9026,
+                0.963
+              ]
+            },
+            "Ka": {
+              "n": 248,
+              "sd_vs_mean_se_ratio": 1.0485,
+              "mean_z_score": -0.1389,
+              "sd_of_z_score": 1.0605,
+              "empirical_coverage_95": 0.9234,
+              "empirical_coverage_wilson": [
+                0.8835,
+                0.9504
+              ]
+            },
+            "SIGMA_ADD": {
+              "n": 248,
+              "sd_vs_mean_se_ratio": 1.0141,
+              "mean_z_score": -0.0299,
+              "sd_of_z_score": 1.0551,
+              "empirical_coverage_95": 0.9556,
+              "empirical_coverage_wilson": [
+                0.9223,
+                0.9751
+              ]
+            },
+            "SIGMA_PROP": {
+              "n": 248,
+              "sd_vs_mean_se_ratio": 1.1612,
+              "mean_z_score": -0.4481,
+              "sd_of_z_score": 1.1776,
+              "empirical_coverage_95": 0.9274,
+              "empirical_coverage_wilson": [
+                0.8882,
+                0.9536
+              ]
+            },
+            "V": {
+              "n": 248,
+              "sd_vs_mean_se_ratio": 1.082,
+              "mean_z_score": -0.0657,
+              "sd_of_z_score": 1.1018,
+              "empirical_coverage_95": 0.9234,
+              "empirical_coverage_wilson": [
+                0.8835,
+                0.9504
+              ]
+            },
+            "omega_covariance[ETA_V,ETA_CL]": {
+              "n": 248,
+              "sd_vs_mean_se_ratio": 0.9932,
+              "mean_z_score": -0.1566,
+              "sd_of_z_score": 0.9999,
+              "empirical_coverage_95": 0.9597,
+              "empirical_coverage_wilson": [
+                0.9274,
+                0.978
+              ]
+            },
+            "omega_variance[ETA_CL]": {
+              "n": 248,
+              "sd_vs_mean_se_ratio": 1.0982,
+              "mean_z_score": -0.2651,
+              "sd_of_z_score": 1.1799,
+              "empirical_coverage_95": 0.9274,
+              "empirical_coverage_wilson": [
+                0.8882,
+                0.9536
+              ]
+            },
+            "omega_variance[ETA_V]": {
+              "n": 248,
+              "sd_vs_mean_se_ratio": 1.0771,
+              "mean_z_score": -0.277,
+              "sd_of_z_score": 1.0889,
+              "empirical_coverage_95": 0.9355,
+              "empirical_coverage_wilson": [
+                0.8978,
+                0.9599
+              ]
+            }
+          },
+          "lr_calibration": {
+            "n": 248,
+            "p": 8,
+            "mean_ratio_to_p": 1.111,
+            "truth_outside_95_lr_region_fraction": 0.1008,
+            "truth_outside_wilson": [
+              0.0692,
+              0.1446
+            ]
+          }
+        },
+        {
+          "scale": 4,
+          "subjects_per_group": 160,
+          "groups": 124,
+          "groups_failed": 0,
+          "parameters": {
+            "CL": {
+              "n": 124,
+              "sd_vs_mean_se_ratio": 1.0646,
+              "mean_z_score": 0.0973,
+              "sd_of_z_score": 1.0689,
+              "empirical_coverage_95": 0.9355,
+              "empirical_coverage_wilson": [
+                0.8778,
+                0.9669
+              ]
+            },
+            "Ka": {
+              "n": 124,
+              "sd_vs_mean_se_ratio": 1.0471,
+              "mean_z_score": -0.1659,
+              "sd_of_z_score": 1.0423,
+              "empirical_coverage_95": 0.9355,
+              "empirical_coverage_wilson": [
+                0.8778,
+                0.9669
+              ]
+            },
+            "SIGMA_ADD": {
+              "n": 124,
+              "sd_vs_mean_se_ratio": 0.9179,
+              "mean_z_score": 0.101,
+              "sd_of_z_score": 0.9499,
+              "empirical_coverage_95": 0.9597,
+              "empirical_coverage_wilson": [
+                0.9091,
+                0.9827
+              ]
+            },
+            "SIGMA_PROP": {
+              "n": 124,
+              "sd_vs_mean_se_ratio": 1.0551,
+              "mean_z_score": -0.518,
+              "sd_of_z_score": 1.0621,
+              "empirical_coverage_95": 0.9032,
+              "empirical_coverage_wilson": [
+                0.8384,
+                0.9438
+              ]
+            },
+            "V": {
+              "n": 124,
+              "sd_vs_mean_se_ratio": 1.0365,
+              "mean_z_score": -0.062,
+              "sd_of_z_score": 1.0516,
+              "empirical_coverage_95": 0.9516,
+              "empirical_coverage_wilson": [
+                0.8984,
+                0.9776
+              ]
+            },
+            "omega_covariance[ETA_V,ETA_CL]": {
+              "n": 124,
+              "sd_vs_mean_se_ratio": 0.9967,
+              "mean_z_score": -0.0889,
+              "sd_of_z_score": 0.9675,
+              "empirical_coverage_95": 0.9355,
+              "empirical_coverage_wilson": [
+                0.8778,
+                0.9669
+              ]
+            },
+            "omega_variance[ETA_CL]": {
+              "n": 124,
+              "sd_vs_mean_se_ratio": 1.1295,
+              "mean_z_score": -0.1889,
+              "sd_of_z_score": 1.1566,
+              "empirical_coverage_95": 0.9194,
+              "empirical_coverage_wilson": [
+                0.8579,
+                0.9556
+              ]
+            },
+            "omega_variance[ETA_V]": {
+              "n": 124,
+              "sd_vs_mean_se_ratio": 1.1274,
+              "mean_z_score": -0.226,
+              "sd_of_z_score": 1.1198,
+              "empirical_coverage_95": 0.9435,
+              "empirical_coverage_wilson": [
+                0.8881,
+                0.9724
+              ]
+            }
+          },
+          "lr_calibration": {
+            "n": 124,
+            "p": 8,
+            "mean_ratio_to_p": 1.1195,
+            "truth_outside_95_lr_region_fraction": 0.0726,
+            "truth_outside_wilson": [
+              0.0387,
+              0.1322
+            ]
+          }
+        },
+        {
+          "scale": 8,
+          "subjects_per_group": 320,
+          "groups": 62,
+          "groups_failed": 0,
+          "parameters": {
+            "CL": {
+              "n": 62,
+              "sd_vs_mean_se_ratio": 1.0964,
+              "mean_z_score": 0.1388,
+              "sd_of_z_score": 1.0871,
+              "empirical_coverage_95": 0.9355,
+              "empirical_coverage_wilson": [
+                0.8455,
+                0.9746
+              ]
+            },
+            "Ka": {
+              "n": 62,
+              "sd_vs_mean_se_ratio": 1.0612,
+              "mean_z_score": -0.2187,
+              "sd_of_z_score": 1.0599,
+              "empirical_coverage_95": 0.9194,
+              "empirical_coverage_wilson": [
+                0.8247,
+                0.9651
+              ]
+            },
+            "SIGMA_ADD": {
+              "n": 62,
+              "sd_vs_mean_se_ratio": 0.8988,
+              "mean_z_score": 0.2348,
+              "sd_of_z_score": 0.8881,
+              "empirical_coverage_95": 0.9355,
+              "empirical_coverage_wilson": [
+                0.8455,
+                0.9746
+              ]
+            },
+            "SIGMA_PROP": {
+              "n": 62,
+              "sd_vs_mean_se_ratio": 1.1304,
+              "mean_z_score": -0.6757,
+              "sd_of_z_score": 1.1156,
+              "empirical_coverage_95": 0.9032,
+              "empirical_coverage_wilson": [
+                0.8045,
+                0.9549
+              ]
+            },
+            "V": {
+              "n": 62,
+              "sd_vs_mean_se_ratio": 0.9801,
+              "mean_z_score": -0.0657,
+              "sd_of_z_score": 0.987,
+              "empirical_coverage_95": 0.9677,
+              "empirical_coverage_wilson": [
+                0.8898,
+                0.9911
+              ]
+            },
+            "omega_covariance[ETA_V,ETA_CL]": {
+              "n": 62,
+              "sd_vs_mean_se_ratio": 1.0331,
+              "mean_z_score": -0.0385,
+              "sd_of_z_score": 1.0036,
+              "empirical_coverage_95": 0.9516,
+              "empirical_coverage_wilson": [
+                0.8671,
+                0.9834
+              ]
+            },
+            "omega_variance[ETA_CL]": {
+              "n": 62,
+              "sd_vs_mean_se_ratio": 1.279,
+              "mean_z_score": -0.1648,
+              "sd_of_z_score": 1.3139,
+              "empirical_coverage_95": 0.8548,
+              "empirical_coverage_wilson": [
+                0.7466,
+                0.9217
+              ]
+            },
+            "omega_variance[ETA_V]": {
+              "n": 62,
+              "sd_vs_mean_se_ratio": 1.1006,
+              "mean_z_score": -0.1788,
+              "sd_of_z_score": 1.0811,
+              "empirical_coverage_95": 0.9516,
+              "empirical_coverage_wilson": [
+                0.8671,
+                0.9834
+              ]
+            }
+          },
+          "lr_calibration": {
+            "n": 62,
+            "p": 8,
+            "mean_ratio_to_p": 1.2161,
+            "truth_outside_95_lr_region_fraction": 0.1613,
+            "truth_outside_wilson": [
+              0.09,
+              0.2721
+            ]
+          }
+        },
+        {
+          "scale": 16,
+          "subjects_per_group": 640,
+          "groups": 31,
+          "groups_failed": 0,
+          "parameters": {
+            "CL": {
+              "n": 31,
+              "sd_vs_mean_se_ratio": 1.1491,
+              "mean_z_score": 0.2092,
+              "sd_of_z_score": 1.1363,
+              "empirical_coverage_95": 0.871,
+              "empirical_coverage_wilson": [
+                0.7115,
+                0.9487
+              ]
+            },
+            "Ka": {
+              "n": 31,
+              "sd_vs_mean_se_ratio": 0.9484,
+              "mean_z_score": -0.2964,
+              "sd_of_z_score": 0.9512,
+              "empirical_coverage_95": 0.9032,
+              "empirical_coverage_wilson": [
+                0.751,
+                0.9665
+              ]
+            },
+            "SIGMA_ADD": {
+              "n": 31,
+              "sd_vs_mean_se_ratio": 0.9345,
+              "mean_z_score": 0.3888,
+              "sd_of_z_score": 0.9198,
+              "empirical_coverage_95": 0.9677,
+              "empirical_coverage_wilson": [
+                0.8381,
+                0.9943
+              ]
+            },
+            "SIGMA_PROP": {
+              "n": 31,
+              "sd_vs_mean_se_ratio": 0.9358,
+              "mean_z_score": -0.8941,
+              "sd_of_z_score": 0.9205,
+              "empirical_coverage_95": 0.9677,
+              "empirical_coverage_wilson": [
+                0.8381,
+                0.9943
+              ]
+            },
+            "V": {
+              "n": 31,
+              "sd_vs_mean_se_ratio": 1.0873,
+              "mean_z_score": -0.0837,
+              "sd_of_z_score": 1.0932,
+              "empirical_coverage_95": 0.9032,
+              "empirical_coverage_wilson": [
+                0.751,
+                0.9665
+              ]
+            },
+            "omega_covariance[ETA_V,ETA_CL]": {
+              "n": 31,
+              "sd_vs_mean_se_ratio": 1.032,
+              "mean_z_score": -0.0047,
+              "sd_of_z_score": 1.0144,
+              "empirical_coverage_95": 0.9355,
+              "empirical_coverage_wilson": [
+                0.7928,
+                0.9821
+              ]
+            },
+            "omega_variance[ETA_CL]": {
+              "n": 31,
+              "sd_vs_mean_se_ratio": 1.1481,
+              "mean_z_score": -0.1061,
+              "sd_of_z_score": 1.1378,
+              "empirical_coverage_95": 0.9355,
+              "empirical_coverage_wilson": [
+                0.7928,
+                0.9821
+              ]
+            },
+            "omega_variance[ETA_V]": {
+              "n": 31,
+              "sd_vs_mean_se_ratio": 1.1672,
+              "mean_z_score": -0.1722,
+              "sd_of_z_score": 1.1546,
+              "empirical_coverage_95": 0.9355,
+              "empirical_coverage_wilson": [
+                0.7928,
+                0.9821
+              ]
+            }
+          },
+          "lr_calibration": {
+            "n": 31,
+            "p": 8,
+            "mean_ratio_to_p": 1.1922,
+            "truth_outside_95_lr_region_fraction": 0.0645,
+            "truth_outside_wilson": [
+              0.0179,
+              0.2072
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "tier": 6,
+      "name": "tier6_mm_oral_sparse",
+      "optimizer": "Rtr",
+      "scales": [
+        {
+          "scale": 1,
+          "subjects_per_group": 8,
+          "groups": 64,
+          "groups_failed": 0,
+          "parameters": {
+            "KA": {
+              "n": 64,
+              "sd_vs_mean_se_ratio": 1.4773,
+              "mean_z_score": 0.2727,
+              "sd_of_z_score": 1.3052,
+              "empirical_coverage_95": 0.8594,
+              "empirical_coverage_wilson": [
+                0.7538,
+                0.9242
+              ]
+            },
+            "KM": {
+              "n": 64,
+              "sd_vs_mean_se_ratio": 1.2662,
+              "mean_z_score": -0.3058,
+              "sd_of_z_score": 1.1583,
+              "empirical_coverage_95": 0.9062,
+              "empirical_coverage_wilson": [
+                0.8102,
+                0.9563
+              ]
+            },
+            "SIGMA_ADD": {
+              "n": 64,
+              "sd_vs_mean_se_ratio": 1.0009,
+              "mean_z_score": -0.8881,
+              "sd_of_z_score": 1.3869,
+              "empirical_coverage_95": 0.9219,
+              "empirical_coverage_wilson": [
+                0.8298,
+                0.9662
+              ]
+            },
+            "V": {
+              "n": 64,
+              "sd_vs_mean_se_ratio": 1.6285,
+              "mean_z_score": 0.394,
+              "sd_of_z_score": 1.3298,
+              "empirical_coverage_95": 0.8438,
+              "empirical_coverage_wilson": [
+                0.7357,
+                0.9129
+              ]
+            },
+            "VMAX": {
+              "n": 64,
+              "sd_vs_mean_se_ratio": 1.0526,
+              "mean_z_score": -0.3215,
+              "sd_of_z_score": 1.1182,
+              "empirical_coverage_95": 0.9062,
+              "empirical_coverage_wilson": [
+                0.8102,
+                0.9563
+              ]
+            },
+            "omega_variance[ETA_VMAX]": {
+              "n": 64,
+              "sd_vs_mean_se_ratio": 0.9983,
+              "mean_z_score": -0.9991,
+              "sd_of_z_score": 2.5302,
+              "empirical_coverage_95": 0.9219,
+              "empirical_coverage_wilson": [
+                0.8298,
+                0.9662
+              ]
+            }
+          },
+          "lr_calibration": {
+            "n": 64,
+            "p": 6,
+            "mean_ratio_to_p": 1.1446,
+            "truth_outside_95_lr_region_fraction": 0.0781,
+            "truth_outside_wilson": [
+              0.0338,
+              0.1702
+            ]
+          }
+        },
+        {
+          "scale": 2,
+          "subjects_per_group": 16,
+          "groups": 32,
+          "groups_failed": 0,
+          "parameters": {
+            "KA": {
+              "n": 32,
+              "sd_vs_mean_se_ratio": 1.3181,
+              "mean_z_score": 0.4012,
+              "sd_of_z_score": 1.365,
+              "empirical_coverage_95": 0.75,
+              "empirical_coverage_wilson": [
+                0.5789,
+                0.8675
+              ]
+            },
+            "KM": {
+              "n": 32,
+              "sd_vs_mean_se_ratio": 1.0412,
+              "mean_z_score": -0.44,
+              "sd_of_z_score": 1.1909,
+              "empirical_coverage_95": 0.9375,
+              "empirical_coverage_wilson": [
+                0.7985,
+                0.9827
+              ]
+            },
+            "SIGMA_ADD": {
+              "n": 32,
+              "sd_vs_mean_se_ratio": 0.9995,
+              "mean_z_score": -0.571,
+              "sd_of_z_score": 1.1402,
+              "empirical_coverage_95": 0.8438,
+              "empirical_coverage_wilson": [
+                0.6825,
+                0.9314
+              ]
+            },
+            "V": {
+              "n": 32,
+              "sd_vs_mean_se_ratio": 1.4242,
+              "mean_z_score": 0.5206,
+              "sd_of_z_score": 1.4133,
+              "empirical_coverage_95": 0.75,
+              "empirical_coverage_wilson": [
+                0.5789,
+                0.8675
+              ]
+            },
+            "VMAX": {
+              "n": 32,
+              "sd_vs_mean_se_ratio": 1.0407,
+              "mean_z_score": -0.3988,
+              "sd_of_z_score": 1.1877,
+              "empirical_coverage_95": 0.9062,
+              "empirical_coverage_wilson": [
+                0.7578,
+                0.9676
+              ]
+            },
+            "omega_variance[ETA_VMAX]": {
+              "n": 32,
+              "sd_vs_mean_se_ratio": 1.0347,
+              "mean_z_score": -0.6192,
+              "sd_of_z_score": 1.851,
+              "empirical_coverage_95": 0.9062,
+              "empirical_coverage_wilson": [
+                0.7578,
+                0.9676
+              ]
+            }
+          },
+          "lr_calibration": {
+            "n": 32,
+            "p": 6,
+            "mean_ratio_to_p": 1.3074,
+            "truth_outside_95_lr_region_fraction": 0.1875,
+            "truth_outside_wilson": [
+              0.0889,
+              0.3531
+            ]
+          }
+        },
+        {
+          "scale": 4,
+          "subjects_per_group": 32,
+          "groups": 16,
+          "groups_failed": 0,
+          "parameters": {
+            "KA": {
+              "n": 16,
+              "sd_vs_mean_se_ratio": 1.2606,
+              "mean_z_score": 0.5909,
+              "sd_of_z_score": 1.2166,
+              "empirical_coverage_95": 0.75,
+              "empirical_coverage_wilson": [
+                0.505,
+                0.8982
+              ]
+            },
+            "KM": {
+              "n": 16,
+              "sd_vs_mean_se_ratio": 1.1404,
+              "mean_z_score": -0.6705,
+              "sd_of_z_score": 1.2276,
+              "empirical_coverage_95": 0.875,
+              "empirical_coverage_wilson": [
+                0.6398,
+                0.965
+              ]
+            },
+            "SIGMA_ADD": {
+              "n": 16,
+              "sd_vs_mean_se_ratio": 1.1474,
+              "mean_z_score": -0.3324,
+              "sd_of_z_score": 1.2293,
+              "empirical_coverage_95": 0.9375,
+              "empirical_coverage_wilson": [
+                0.7167,
+                0.9889
+              ]
+            },
+            "V": {
+              "n": 16,
+              "sd_vs_mean_se_ratio": 1.3014,
+              "mean_z_score": 0.7205,
+              "sd_of_z_score": 1.2867,
+              "empirical_coverage_95": 0.8125,
+              "empirical_coverage_wilson": [
+                0.5699,
+                0.9341
+              ]
+            },
+            "VMAX": {
+              "n": 16,
+              "sd_vs_mean_se_ratio": 1.0306,
+              "mean_z_score": -0.5715,
+              "sd_of_z_score": 1.2154,
+              "empirical_coverage_95": 0.9375,
+              "empirical_coverage_wilson": [
+                0.7167,
+                0.9889
+              ]
+            },
+            "omega_variance[ETA_VMAX]": {
+              "n": 16,
+              "sd_vs_mean_se_ratio": 1.1937,
+              "mean_z_score": -0.3239,
+              "sd_of_z_score": 1.3397,
+              "empirical_coverage_95": 0.9375,
+              "empirical_coverage_wilson": [
+                0.7167,
+                0.9889
+              ]
+            }
+          },
+          "lr_calibration": {
+            "n": 16,
+            "p": 6,
+            "mean_ratio_to_p": 1.4822,
+            "truth_outside_95_lr_region_fraction": 0.25,
+            "truth_outside_wilson": [
+              0.1018,
+              0.495
+            ]
+          }
+        },
+        {
+          "scale": 8,
+          "subjects_per_group": 64,
+          "groups": 8,
+          "groups_failed": 0,
+          "parameters": {
+            "KA": {
+              "n": 8,
+              "sd_vs_mean_se_ratio": 1.2275,
+              "mean_z_score": 0.6476,
+              "sd_of_z_score": 1.1771,
+              "empirical_coverage_95": 0.75,
+              "empirical_coverage_wilson": [
+                0.4093,
+                0.9285
+              ]
+            },
+            "KM": {
+              "n": 8,
+              "sd_vs_mean_se_ratio": 0.5935,
+              "mean_z_score": -0.8437,
+              "sd_of_z_score": 0.577,
+              "empirical_coverage_95": 1.0,
+              "empirical_coverage_wilson": [
+                0.6756,
+                1.0
+              ]
+            },
+            "SIGMA_ADD": {
+              "n": 8,
+              "sd_vs_mean_se_ratio": 1.2412,
+              "mean_z_score": -0.0547,
+              "sd_of_z_score": 1.3029,
+              "empirical_coverage_95": 0.875,
+              "empirical_coverage_wilson": [
+                0.5291,
+                0.9776
+              ]
+            },
+            "V": {
+              "n": 8,
+              "sd_vs_mean_se_ratio": 1.2772,
+              "mean_z_score": 0.8424,
+              "sd_of_z_score": 1.249,
+              "empirical_coverage_95": 0.75,
+              "empirical_coverage_wilson": [
+                0.4093,
+                0.9285
+              ]
+            },
+            "VMAX": {
+              "n": 8,
+              "sd_vs_mean_se_ratio": 0.7508,
+              "mean_z_score": -0.6585,
+              "sd_of_z_score": 0.7636,
+              "empirical_coverage_95": 1.0,
+              "empirical_coverage_wilson": [
+                0.6756,
+                1.0
+              ]
+            },
+            "omega_variance[ETA_VMAX]": {
+              "n": 8,
+              "sd_vs_mean_se_ratio": 0.4544,
+              "mean_z_score": 0.1768,
+              "sd_of_z_score": 0.464,
+              "empirical_coverage_95": 1.0,
+              "empirical_coverage_wilson": [
+                0.6756,
+                1.0
+              ]
+            }
+          },
+          "lr_calibration": {
+            "n": 8,
+            "p": 6,
+            "mean_ratio_to_p": 1.2444,
+            "truth_outside_95_lr_region_fraction": 0.125,
+            "truth_outside_wilson": [
+              0.0224,
+              0.4709
+            ]
+          }
+        },
+        {
+          "scale": 16,
+          "subjects_per_group": 128,
+          "groups": 4,
+          "groups_failed": 0,
+          "parameters": {
+            "KA": {
+              "n": 4,
+              "sd_vs_mean_se_ratio": 0.8459,
+              "mean_z_score": 0.8565,
+              "sd_of_z_score": 0.857,
+              "empirical_coverage_95": 1.0,
+              "empirical_coverage_wilson": [
+                0.5101,
+                1.0
+              ]
+            },
+            "KM": {
+              "n": 4,
+              "sd_vs_mean_se_ratio": 0.6969,
+              "mean_z_score": -1.1784,
+              "sd_of_z_score": 0.7317,
+              "empirical_coverage_95": 1.0,
+              "empirical_coverage_wilson": [
+                0.5101,
+                1.0
+              ]
+            },
+            "SIGMA_ADD": {
+              "n": 4,
+              "sd_vs_mean_se_ratio": 1.25,
+              "mean_z_score": 0.2815,
+              "sd_of_z_score": 1.2691,
+              "empirical_coverage_95": 1.0,
+              "empirical_coverage_wilson": [
+                0.5101,
+                1.0
+              ]
+            },
+            "V": {
+              "n": 4,
+              "sd_vs_mean_se_ratio": 1.0832,
+              "mean_z_score": 1.1318,
+              "sd_of_z_score": 1.1201,
+              "empirical_coverage_95": 0.75,
+              "empirical_coverage_wilson": [
+                0.3006,
+                0.9544
+              ]
+            },
+            "VMAX": {
+              "n": 4,
+              "sd_vs_mean_se_ratio": 0.2978,
+              "mean_z_score": -0.8913,
+              "sd_of_z_score": 0.3076,
+              "empirical_coverage_95": 1.0,
+              "empirical_coverage_wilson": [
+                0.5101,
+                1.0
+              ]
+            },
+            "omega_variance[ETA_VMAX]": {
+              "n": 4,
+              "sd_vs_mean_se_ratio": 0.2805,
+              "mean_z_score": 0.3469,
+              "sd_of_z_score": 0.2671,
+              "empirical_coverage_95": 1.0,
+              "empirical_coverage_wilson": [
+                0.5101,
+                1.0
+              ]
+            }
+          },
+          "lr_calibration": {
+            "n": 4,
+            "p": 6,
+            "mean_ratio_to_p": 1.0372,
+            "truth_outside_95_lr_region_fraction": 0.0,
+            "truth_outside_wilson": [
+              0.0,
+              0.4899
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

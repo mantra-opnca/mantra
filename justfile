@@ -299,6 +299,25 @@ calibration-ladder:
     python3 validation/scripts/verify_calibration_ladder.py . --mode full
     python3 validation/scripts/plot_calibration_ladder.py . --mode full
 
+# Fitted-point optimum audit of the full calibration ladder (issue #162): Tier 0 against its exact
+# closed-form ML/observed-information oracle; Tiers 1/2 multi-start (NaturalGradient + Rtr) refits
+# of every harness replicate, NLL at truth, and coverage rescored at the best-found optimum. Reads
+# calibration_ladder_full.json/datasets, so run after `just calibration-ladder`. On demand only.
+calibration-ladder-optimum-audit:
+    python3 validation/scripts/audit_calibration_optimum_tier0.py .
+    cargo run -q --release -p mantra-fit --example calibration_ladder_optimum_audit -- --tiers 1,2,6 --output validation/calibration_ladder/reports/optimum_audit_full.json
+    python3 validation/scripts/analyze_calibration_optimum_audit.py . --output validation/calibration_ladder/reports/optimum_audit_full_summary.json
+
+# Design-scaling / pooled-bias sweep for #162: is a tier's likelihood-ratio calibration and
+# per-parameter SD-vs-reported-SE ratio a finite-sample artifact that shrinks with subject count,
+# or a persistent property? Tier 0 has a closed-form counterpart baked into
+# audit_calibration_optimum_tier0.py's pooled_bias/design_scaling_curve. On demand only — the
+# Tier 6 run uses fewer base replicates (its generic_ode fits cost much more per subject).
+calibration-ladder-design-scaling:
+    cargo run -q --release -p mantra-fit --example calibration_ladder_design_scaling -- --tiers 1,2 --replicates 496 --scales 1,2,4,8,16 --output validation/calibration_ladder/reports/design_scaling_full.json
+    cargo run -q --release -p mantra-fit --example calibration_ladder_design_scaling -- --tiers 6 --replicates 64 --scales 1,2,4,8,16 --output validation/calibration_ladder/reports/design_scaling_tier6.json
+    python3 validation/scripts/analyze_design_scaling.py . --output validation/calibration_ladder/reports/design_scaling_summary.json
+
 # Regenerates validation/profiling/assets/*.svg and validation/profiling/reports/*.json
 # via pprof/flamegraph sampling (issue #90) of the large_scale closure-heavy
 # fit phase and optimizer_scaling tier4 (D=13). Exploratory investigation, not

@@ -1,0 +1,335 @@
+{
+  "issue": 162,
+  "audit": "validation/calibration_ladder/reports/optimum_audit_full.json",
+  "report": "validation/calibration_ladder/reports/calibration_ladder_full.json",
+  "tiers": [
+    {
+      "tier": 0,
+      "name": "tier0_normal_intercept",
+      "source": "exact closed-form oracle (audit_calibration_optimum_tier0.py)",
+      "truth_nll_below_fit_minimum": 0,
+      "mantra_nll_gap_to_exact_minimum_max": 6.292010652941826e-05,
+      "lr_at_minimum": {
+        "n": 500,
+        "p": 3,
+        "mean": 3.2198,
+        "expected_mean": 3,
+        "mean_ratio_to_p": 1.0733,
+        "ks_pvalue_vs_chi2_p": 0.05221062602795279,
+        "quantiles": {
+          "0.5": {
+            "observed": 2.553,
+            "chi2_p": 2.366
+          },
+          "0.9": {
+            "observed": 6.502,
+            "chi2_p": 6.251
+          },
+          "0.95": {
+            "observed": 8.315,
+            "chi2_p": 7.815
+          },
+          "0.99": {
+            "observed": 12.274,
+            "chi2_p": 11.345
+          }
+        },
+        "truth_outside_95_lr_region": 31,
+        "truth_outside_95_lr_region_fraction": 0.062,
+        "truth_outside_wilson": [
+          0.044,
+          0.0867
+        ],
+        "binomial_pvalue_vs_0.05": 0.21730895659878352
+      }
+    },
+    {
+      "tier": 1,
+      "name": "tier1_1cmt_iv_rich",
+      "audited": 500,
+      "with_harness_fit": 500,
+      "not_audited": {},
+      "dataset_identity": {
+        "evaluated": 500,
+        "evaluation_failures": 0,
+        "max_abs_objective_difference": 3.0240661885727604e-07,
+        "count_above_tolerance": 0,
+        "tolerance": 1e-05
+      },
+      "minimum_check_rtr_from_harness_point": {
+        "failures": 0,
+        "max_improvement": 0.07795082658290653,
+        "median_improvement": 0.00021800146009809396,
+        "count_gt_1e-3": 141,
+        "count_gt_1e-2": 24,
+        "count_gt_0.1": 0
+      },
+      "truth_objective_evaluation_failures": 0,
+      "truth_nll_below_fit_minimum": 0,
+      "lr_at_minimum": {
+        "n": 500,
+        "p": 6,
+        "mean": 6.0519,
+        "expected_mean": 6,
+        "mean_ratio_to_p": 1.0086,
+        "ks_pvalue_vs_chi2_p": 0.29712752906137596,
+        "quantiles": {
+          "0.5": {
+            "observed": 5.617,
+            "chi2_p": 5.348
+          },
+          "0.9": {
+            "observed": 10.237,
+            "chi2_p": 10.645
+          },
+          "0.95": {
+            "observed": 12.262,
+            "chi2_p": 12.592
+          },
+          "0.99": {
+            "observed": 15.607,
+            "chi2_p": 16.812
+          }
+        },
+        "truth_outside_95_lr_region": 23,
+        "truth_outside_95_lr_region_fraction": 0.046,
+        "truth_outside_wilson": [
+          0.0308,
+          0.0681
+        ],
+        "binomial_pvalue_vs_0.05": 0.7585450748278579
+      },
+      "lr_at_harness_point": {
+        "n": 500,
+        "p": 6,
+        "mean": 6.048,
+        "expected_mean": 6,
+        "mean_ratio_to_p": 1.008,
+        "ks_pvalue_vs_chi2_p": 0.29717993680246335,
+        "quantiles": {
+          "0.5": {
+            "observed": 5.612,
+            "chi2_p": 5.348
+          },
+          "0.9": {
+            "observed": 10.235,
+            "chi2_p": 10.645
+          },
+          "0.95": {
+            "observed": 12.189,
+            "chi2_p": 12.592
+          },
+          "0.99": {
+            "observed": 15.607,
+            "chi2_p": 16.812
+          }
+        },
+        "truth_outside_95_lr_region": 23,
+        "truth_outside_95_lr_region_fraction": 0.046,
+        "truth_outside_wilson": [
+          0.0308,
+          0.0681
+        ],
+        "binomial_pvalue_vs_0.05": 0.7585450748278579
+      },
+      "lr_by_harness_coverage": {
+        "replicates_missing_any_parameter": 148,
+        "mean_lr_missing_any": 9.391,
+        "replicates_covering_all": 352,
+        "mean_lr_covering_all": 4.648
+      }
+    },
+    {
+      "tier": 2,
+      "name": "tier2_1cmt_oral_sparse",
+      "audited": 500,
+      "with_harness_fit": 500,
+      "not_audited": {},
+      "dataset_identity": {
+        "evaluated": 500,
+        "evaluation_failures": 0,
+        "max_abs_objective_difference": 1.1196914885634044,
+        "count_above_tolerance": 17,
+        "tolerance": 1e-05
+      },
+      "minimum_check_rtr_from_harness_point": {
+        "failures": 0,
+        "max_improvement": 2.4386911898402417,
+        "median_improvement": 1.2126004378387734e-07,
+        "count_gt_1e-3": 5,
+        "count_gt_1e-2": 5,
+        "count_gt_0.1": 5
+      },
+      "truth_objective_evaluation_failures": 0,
+      "truth_nll_below_fit_minimum": 3,
+      "lr_at_minimum": {
+        "n": 500,
+        "p": 8,
+        "mean": 8.4999,
+        "expected_mean": 8,
+        "mean_ratio_to_p": 1.0625,
+        "ks_pvalue_vs_chi2_p": 4.718666701722037e-05,
+        "quantiles": {
+          "0.5": {
+            "observed": 8.091,
+            "chi2_p": 7.344
+          },
+          "0.9": {
+            "observed": 14.498,
+            "chi2_p": 13.362
+          },
+          "0.95": {
+            "observed": 16.394,
+            "chi2_p": 15.507
+          },
+          "0.99": {
+            "observed": 21.542,
+            "chi2_p": 20.09
+          }
+        },
+        "truth_outside_95_lr_region": 36,
+        "truth_outside_95_lr_region_fraction": 0.072,
+        "truth_outside_wilson": [
+          0.0525,
+          0.0981
+        ],
+        "binomial_pvalue_vs_0.05": 0.030455346817319713
+      },
+      "lr_at_harness_point": {
+        "n": 500,
+        "p": 8,
+        "mean": 8.4711,
+        "expected_mean": 8,
+        "mean_ratio_to_p": 1.0589,
+        "ks_pvalue_vs_chi2_p": 0.00010631692952765746,
+        "quantiles": {
+          "0.5": {
+            "observed": 8.047,
+            "chi2_p": 7.344
+          },
+          "0.9": {
+            "observed": 14.309,
+            "chi2_p": 13.362
+          },
+          "0.95": {
+            "observed": 16.394,
+            "chi2_p": 15.507
+          },
+          "0.99": {
+            "observed": 21.542,
+            "chi2_p": 20.09
+          }
+        },
+        "truth_outside_95_lr_region": 35,
+        "truth_outside_95_lr_region_fraction": 0.07,
+        "truth_outside_wilson": [
+          0.0508,
+          0.0958
+        ],
+        "binomial_pvalue_vs_0.05": 0.05011869060862383
+      },
+      "lr_by_harness_coverage": {
+        "replicates_missing_any_parameter": 180,
+        "mean_lr_missing_any": 10.99,
+        "replicates_covering_all": 320,
+        "mean_lr_covering_all": 7.099
+      }
+    },
+    {
+      "tier": 6,
+      "name": "tier6_mm_oral_sparse",
+      "audited": 30,
+      "with_harness_fit": 30,
+      "not_audited": {},
+      "dataset_identity": {
+        "evaluated": 30,
+        "evaluation_failures": 0,
+        "max_abs_objective_difference": 1.2527208692603153e-07,
+        "count_above_tolerance": 0,
+        "tolerance": 1e-05
+      },
+      "minimum_check_rtr_from_harness_point": {
+        "failures": 0,
+        "max_improvement": 9.988816707107162e-08,
+        "median_improvement": -4.242192375158993e-09,
+        "count_gt_1e-3": 0,
+        "count_gt_1e-2": 0,
+        "count_gt_0.1": 0
+      },
+      "truth_objective_evaluation_failures": 0,
+      "truth_nll_below_fit_minimum": 0,
+      "lr_at_minimum": {
+        "n": 30,
+        "p": 6,
+        "mean": 6.4226,
+        "expected_mean": 6,
+        "mean_ratio_to_p": 1.0704,
+        "ks_pvalue_vs_chi2_p": 0.3779110816825332,
+        "quantiles": {
+          "0.5": {
+            "observed": 6.001,
+            "chi2_p": 5.348
+          },
+          "0.9": {
+            "observed": 10.063,
+            "chi2_p": 10.645
+          },
+          "0.95": {
+            "observed": 12.327,
+            "chi2_p": 12.592
+          },
+          "0.99": {
+            "observed": 15.015,
+            "chi2_p": 16.812
+          }
+        },
+        "truth_outside_95_lr_region": 2,
+        "truth_outside_95_lr_region_fraction": 0.0667,
+        "truth_outside_wilson": [
+          0.0185,
+          0.2132
+        ],
+        "binomial_pvalue_vs_0.05": 0.6610966885111504
+      },
+      "lr_at_harness_point": {
+        "n": 30,
+        "p": 6,
+        "mean": 6.4226,
+        "expected_mean": 6,
+        "mean_ratio_to_p": 1.0704,
+        "ks_pvalue_vs_chi2_p": 0.3779110816825332,
+        "quantiles": {
+          "0.5": {
+            "observed": 6.001,
+            "chi2_p": 5.348
+          },
+          "0.9": {
+            "observed": 10.063,
+            "chi2_p": 10.645
+          },
+          "0.95": {
+            "observed": 12.327,
+            "chi2_p": 12.592
+          },
+          "0.99": {
+            "observed": 15.015,
+            "chi2_p": 16.812
+          }
+        },
+        "truth_outside_95_lr_region": 2,
+        "truth_outside_95_lr_region_fraction": 0.0667,
+        "truth_outside_wilson": [
+          0.0185,
+          0.2132
+        ],
+        "binomial_pvalue_vs_0.05": 0.6610966885111504
+      },
+      "lr_by_harness_coverage": {
+        "replicates_missing_any_parameter": 8,
+        "mean_lr_missing_any": 10.29,
+        "replicates_covering_all": 22,
+        "mean_lr_covering_all": 5.016
+      }
+    }
+  ]
+}
