@@ -1029,23 +1029,39 @@ extravascular_dose instead"
                         .add(&T::constant(amount, dimension).multiply(fraction));
                 }
             }
-            EventKind::InfusionStart { rate } => {
-                if central_is_zero_order_target {
+            EventKind::InfusionStart {
+                rate,
+                administration: event_administration,
+            } => match event_administration {
+                DoseAdministration::Iv => {
+                    if !central_is_zero_order_target {
+                        return Err(MantraError::Validation(
+                            "infusion event tagged iv used with a model that has no \
+zero-order central target; use extravascular administration for depot-routed finite doses"
+                                .into(),
+                        ));
+                    }
                     state.infusion_rate = state.infusion_rate.add(&T::constant(rate, dimension));
-                } else if !zero_order_depot_targets.is_empty() {
+                }
+                DoseAdministration::Extravascular => {
+                    if zero_order_depot_targets.is_empty() {
+                        return Err(MantraError::Validation(
+                            "extravascular infusion event used with a model that has no \
+zero-order-dosed depot"
+                                .into(),
+                        ));
+                    }
                     for (index, fraction) in &zero_order_depot_targets {
                         state.depot_forcing_rate[*index] = state.depot_forcing_rate[*index]
                             .add(&T::constant(rate, dimension).multiply(fraction));
                     }
-                } else {
-                    return Err(MantraError::Validation(
-                        "infusion event used with a model that has no zero-order-dosed target"
-                            .into(),
-                    ));
                 }
-            }
-            EventKind::InfusionStop { rate } => {
-                if central_is_zero_order_target {
+            },
+            EventKind::InfusionStop {
+                rate,
+                administration: event_administration,
+            } => match event_administration {
+                DoseAdministration::Iv => {
                     if state.infusion_rate.value() + 1e-12 < rate {
                         return Err(MantraError::Validation(
                             "infusion stop exceeds active rate".into(),
@@ -1053,7 +1069,8 @@ extravascular_dose instead"
                     }
                     state.infusion_rate =
                         T::constant((state.infusion_rate.value() - rate).max(0.0), dimension);
-                } else if !zero_order_depot_targets.is_empty() {
+                }
+                DoseAdministration::Extravascular => {
                     for (index, fraction) in &zero_order_depot_targets {
                         let stop_rate = rate * fraction.value();
                         if state.depot_forcing_rate[*index].value() + 1e-12 < stop_rate {
@@ -1066,13 +1083,8 @@ extravascular_dose instead"
                             dimension,
                         );
                     }
-                } else {
-                    return Err(MantraError::Validation(
-                        "infusion event used with a model that has no zero-order-dosed target"
-                            .into(),
-                    ));
                 }
-            }
+            },
             EventKind::Observation { value } => {
                 let ratio = concentration_with_absorption(
                     &state,

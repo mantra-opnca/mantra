@@ -15,7 +15,10 @@ Each observation source row compiles to exactly one observed, censored, missing,
 event. Every dose row compiles to exactly one `dose` event using the common `amount`, `rate`, and
 `duration` fields; its `administration` is `iv` or `extravascular`. With AMT plus either RATE or
 DUR, the missing quantity is derived; a supplied triple must agree within a scale-aware numerical
-tolerance. AMT alone is retained for a model-resolved dose. No source row is skipped.
+tolerance. AMT alone is retained for a model-resolved dose. No source row is skipped. A route of
+`infusion` derives `iv` administration for a finite dose; `extravascular_infusion` derives
+`extravascular` administration instead, for a finite dose the model must route to a
+zero-order-eligible depot rather than a central compartment.
 
 `mantra bind-data SOURCE.csv --binding PROFILE.json` writes canonical events to stdout, or
 atomically to `--output`. `--report-output` atomically writes a

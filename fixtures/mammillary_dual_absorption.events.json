@@ -6,11 +6,11 @@
     "concentration": "mg/L"
   },
   "records": [
-    {"subject": "subject-1", "time": 0.0, "order": 0, "source_row": 0, "kind": "dose", "administration": "iv", "amount": 20.0, "rate": 5.0, "duration": 4.0},
+    {"subject": "subject-1", "time": 0.0, "order": 0, "source_row": 0, "kind": "dose", "administration": "extravascular", "amount": 20.0, "rate": 5.0, "duration": 4.0},
     {"subject": "subject-1", "time": 2.0, "order": null, "source_row": 1, "kind": "observation", "value": 0.28},
     {"subject": "subject-1", "time": 5.0, "order": null, "source_row": 3, "kind": "observation", "value": 0.41},
     {"subject": "subject-1", "time": 8.0, "order": null, "source_row": 4, "kind": "observation", "value": 0.35},
-    {"subject": "subject-1", "time": 10.0, "order": 0, "source_row": 5, "kind": "dose", "administration": "iv", "amount": 12.0, "rate": 3.0, "duration": 4.0},
+    {"subject": "subject-1", "time": 10.0, "order": 0, "source_row": 5, "kind": "dose", "administration": "extravascular", "amount": 12.0, "rate": 3.0, "duration": 4.0},
     {"subject": "subject-1", "time": 12.0, "order": null, "source_row": 6, "kind": "observation", "value": 0.39},
     {"subject": "subject-1", "time": 18.0, "order": null, "source_row": 8, "kind": "observation", "value": 0.27},
     {"subject": "subject-1", "time": 30.0, "order": null, "source_row": 9, "kind": "missing_observation"}

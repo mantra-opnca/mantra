@@ -43,7 +43,9 @@ use std::fs;
 use std::path::Path;
 use std::time::Instant;
 
-use mantra_data::{compile_events, EventKind, EventRecord, SegmentedPopulation};
+use mantra_data::{
+    compile_events, DoseAdministration, EventKind, EventRecord, SegmentedPopulation,
+};
 use mantra_engine::{
     simulate_subject_with_joint_higher_order_sensitivities,
     simulate_subject_with_joint_second_order_sensitivities, telemetry,
@@ -592,14 +594,20 @@ fn infusion_boundary_fixture() -> Fixture {
             time: 0.0,
             order: Some(0),
             source_row: row,
-            event: EventKind::InfusionStart { rate },
+            event: EventKind::InfusionStart {
+                rate,
+                administration: DoseAdministration::Iv,
+            },
         },
         EventRecord {
             subject: SubjectId("s1".into()),
             time: duration,
             order: Some(0),
             source_row: row + 1,
-            event: EventKind::InfusionStop { rate },
+            event: EventKind::InfusionStop {
+                rate,
+                administration: DoseAdministration::Iv,
+            },
         },
     ];
     row += 2;

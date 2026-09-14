@@ -110,6 +110,11 @@
           "const": "extravascular",
           "description": "First-order absorption from an extravascular depot (oral, subcutaneous, intramuscular,\netc.); `oral` is accepted as a deserialization alias for profiles written before this was\nrenamed.",
           "type": "string"
+        },
+        {
+          "const": "extravascular_infusion",
+          "description": "A finite-duration (RATE/DUR) dose routed to an extravascular depot (zero-order\nabsorption), as distinct from `Infusion`'s central/IV route.",
+          "type": "string"
         }
       ]
     },

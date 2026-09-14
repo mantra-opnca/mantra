@@ -23,6 +23,10 @@ pub enum DoseAdministration {
     Extravascular,
 }
 
+fn default_dose_administration_iv() -> DoseAdministration {
+    DoseAdministration::Iv
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum EventKind {
@@ -56,10 +60,17 @@ pub enum EventKind {
     #[schemars(skip)]
     InfusionStart {
         rate: f64,
+        /// Legacy (`v1alpha1`-`v1alpha3`) documents carried these as bare `infusion_start`/
+        /// `infusion_stop` records with no route at all; legacy semantics were always IV, so
+        /// absence defaults to `Iv` rather than failing to deserialize.
+        #[serde(default = "default_dose_administration_iv")]
+        administration: DoseAdministration,
     },
     #[schemars(skip)]
     InfusionStop {
         rate: f64,
+        #[serde(default = "default_dose_administration_iv")]
+        administration: DoseAdministration,
     },
     Observation {
         value: f64,
@@ -136,7 +147,7 @@ impl EventKind {
                     "dose amount must be positive and finite".into(),
                 ))
             }
-            Self::InfusionStart { rate } | Self::InfusionStop { rate }
+            Self::InfusionStart { rate, .. } | Self::InfusionStop { rate, .. }
                 if !rate.is_finite() || *rate <= 0.0 =>
             {
                 Err(MantraError::Validation(
@@ -342,13 +353,13 @@ fn migrate_legacy_dose_events(records: Vec<EventRecord>) -> Result<Vec<EventReco
                 };
                 migrated.push(record);
             }
-            EventKind::InfusionStart { rate } => {
+            EventKind::InfusionStart { rate, .. } => {
                 active
                     .entry(record.subject.clone())
                     .or_default()
                     .push((record, rate));
             }
-            EventKind::InfusionStop { rate } => {
+            EventKind::InfusionStop { rate, .. } => {
                 let starts = active.get_mut(&record.subject).ok_or_else(|| {
                     MantraError::Validation(format!(
                         "legacy infusion stop at source row {} exceeds the active rate",
@@ -555,13 +566,19 @@ pub fn lower_doses_for_execution(subject: &SubjectEvents) -> Result<SubjectEvent
         let rate = rate * bioavailability;
         events.push(EventRecord {
             time,
-            event: EventKind::InfusionStart { rate },
+            event: EventKind::InfusionStart {
+                rate,
+                administration,
+            },
             ..record.clone()
         });
         events.push(EventRecord {
             time: time + duration,
             order: None,
-            event: EventKind::InfusionStop { rate },
+            event: EventKind::InfusionStop {
+                rate,
+                administration,
+            },
             ..record.clone()
         });
     }
@@ -741,6 +758,9 @@ pub enum BindingRoute {
     #[serde(alias = "oral")]
     Extravascular,
     Infusion,
+    /// A finite-duration (RATE/DUR) dose routed to an extravascular depot (zero-order
+    /// absorption), as distinct from `Infusion`'s central/IV route.
+    ExtravascularInfusion,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1435,10 +1455,19 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                         ));
                     }
                     let route = resolve_route(profile, &record, &indices)?;
-                    if route == BindingRoute::Infusion && rate.is_none() && duration.is_none() {
+                    let is_infusion_route = matches!(
+                        route,
+                        BindingRoute::Infusion | BindingRoute::ExtravascularInfusion
+                    );
+                    let administration = if route == BindingRoute::ExtravascularInfusion {
+                        DoseAdministration::Extravascular
+                    } else {
+                        DoseAdministration::Iv
+                    };
+                    if is_infusion_route && rate.is_none() && duration.is_none() {
                         output.push((
                             EventKind::Dose {
-                                administration: DoseAdministration::Iv,
+                                administration,
                                 amount,
                                 rate: None,
                                 duration: None,
@@ -1449,11 +1478,8 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                             order.or(profile.event_priorities.infusion_start),
                             Some("missing dose fields are resolved by the scientific model".into()),
                         ));
-                    } else if route == BindingRoute::Infusion
-                        || rate.is_some()
-                        || duration.is_some()
-                    {
-                        if route != BindingRoute::Infusion {
+                    } else if is_infusion_route || rate.is_some() || duration.is_some() {
+                        if !is_infusion_route {
                             return Err(MantraError::Validation(
                                 "RATE/DUR require an infusion route".into(),
                             ));
@@ -1507,7 +1533,7 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                         }
                         output.push((
                             EventKind::Dose {
-                                administration: DoseAdministration::Iv,
+                                administration,
                                 amount: Some(rate * duration),
                                 rate: Some(rate),
                                 duration: Some(duration),
@@ -1536,7 +1562,9 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                                 lag: None,
                                 bioavailability: None,
                             },
-                            BindingRoute::Infusion => unreachable!(),
+                            BindingRoute::Infusion | BindingRoute::ExtravascularInfusion => {
+                                unreachable!()
+                            }
                         };
                         output.push((
                             event.clone(),
@@ -1759,14 +1787,110 @@ mod tests {
     #[test]
     fn rejects_nonpositive_infusion_rates() {
         for kind in [
-            EventKind::InfusionStart { rate: 0.0 },
-            EventKind::InfusionStop { rate: -1.0 },
+            EventKind::InfusionStart {
+                rate: 0.0,
+                administration: DoseAdministration::Iv,
+            },
+            EventKind::InfusionStop {
+                rate: -1.0,
+                administration: DoseAdministration::Iv,
+            },
         ] {
             let error = compile_events(&[event(0.0, None, 0, kind)])
                 .unwrap_err()
                 .to_string();
             assert!(error.contains("infusion rate must be positive and finite"));
         }
+    }
+
+    #[test]
+    fn lowering_preserves_administration_on_finite_doses() {
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![event(
+                0.0,
+                None,
+                0,
+                EventKind::Dose {
+                    administration: DoseAdministration::Extravascular,
+                    amount: Some(20.0),
+                    rate: Some(5.0),
+                    duration: Some(4.0),
+                    lag: None,
+                    bioavailability: None,
+                },
+            )],
+        };
+        let lowered = lower_doses_for_execution(&subject).unwrap();
+        assert!(matches!(
+            lowered.events[0].event,
+            EventKind::InfusionStart {
+                administration: DoseAdministration::Extravascular,
+                ..
+            }
+        ));
+        assert!(matches!(
+            lowered.events[1].event,
+            EventKind::InfusionStop {
+                administration: DoseAdministration::Extravascular,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn legacy_infusion_start_and_stop_without_administration_default_to_iv() {
+        let start: EventKind =
+            serde_json::from_str(r#"{"kind":"infusion_start","rate":10.0}"#).unwrap();
+        let stop: EventKind =
+            serde_json::from_str(r#"{"kind":"infusion_stop","rate":10.0}"#).unwrap();
+        assert!(matches!(
+            start,
+            EventKind::InfusionStart {
+                administration: DoseAdministration::Iv,
+                ..
+            }
+        ));
+        assert!(matches!(
+            stop,
+            EventKind::InfusionStop {
+                administration: DoseAdministration::Iv,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn binds_extravascular_infusion_route_to_extravascular_administration() {
+        let mut profile = oral_profile();
+        profile.columns.rate = Some("RATE".into());
+        profile.columns.dur = Some("DUR".into());
+        profile.default_route = Some(BindingRoute::ExtravascularInfusion);
+        let source = b"ID,TIME,EVID,AMT,RATE,DUR,DV,MDV,CENS,LLOQ,ORDER\n\
+s1,0,1,100,50,2,,0,0,,0\n\
+s1,3,1,100,,,,0,0,,0\n";
+        let outcome = bind_csv(&profile, source);
+        assert_eq!(outcome.report.status, BindingReportStatus::Success);
+        let document = outcome.document.unwrap();
+        assert!(matches!(
+            document.records[0].event,
+            EventKind::Dose {
+                administration: DoseAdministration::Extravascular,
+                rate: Some(rate),
+                duration: Some(duration),
+                ..
+            } if (rate - 50.0).abs() < 1e-9 && (duration - 2.0).abs() < 1e-9
+        ));
+        assert!(matches!(
+            document.records[1].event,
+            EventKind::Dose {
+                administration: DoseAdministration::Extravascular,
+                amount: Some(amount),
+                rate: None,
+                duration: None,
+                ..
+            } if (amount - 100.0).abs() < 1e-9
+        ));
     }
 
     #[test]

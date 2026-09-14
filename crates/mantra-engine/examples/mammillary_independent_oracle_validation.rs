@@ -420,8 +420,8 @@ fn validate_three_compartment() -> FixtureReport {
         time = record.time;
         match record.event {
             EventKind::Dose { .. } => unreachable!("doses are lowered above"),
-            EventKind::InfusionStart { rate } => infusion_rate += rate,
-            EventKind::InfusionStop { rate } => infusion_rate -= rate,
+            EventKind::InfusionStart { rate, .. } => infusion_rate += rate,
+            EventKind::InfusionStop { rate, .. } => infusion_rate -= rate,
             EventKind::Observation { .. }
             | EventKind::CensoredObservation { .. }
             | EventKind::MissingObservation
@@ -698,12 +698,12 @@ fn oracle_depot_state_trajectory(
                     state[index] += amount * fraction;
                 }
             }
-            EventKind::InfusionStart { rate } => {
+            EventKind::InfusionStart { rate, .. } => {
                 for (index, fraction) in route_zero_order(rate) {
                     forcing_rate[index] += rate * fraction;
                 }
             }
-            EventKind::InfusionStop { rate } => {
+            EventKind::InfusionStop { rate, .. } => {
                 for (index, fraction) in route_zero_order(rate) {
                     forcing_rate[index] -= rate * fraction;
                 }

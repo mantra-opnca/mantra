@@ -22,7 +22,7 @@
 //! rather than per-binary.
 #![allow(dead_code)]
 
-use mantra_data::{compile_events, EventKind, EventRecord, SubjectEvents};
+use mantra_data::{compile_events, DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_model::{
     Endpoint, ExecutableModelPlan, Expression, IndividualParameter, ObservationLikelihood,
     ParameterDomain, ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock,
@@ -517,14 +517,20 @@ pub fn synthetic_chain_infusion_subject(
             time: 0.0,
             order: Some(0),
             source_row: 0,
-            event: EventKind::InfusionStart { rate },
+            event: EventKind::InfusionStart {
+                rate,
+                administration: DoseAdministration::Iv,
+            },
         },
         EventRecord {
             subject: SubjectId("s1".into()),
             time: duration,
             order: Some(0),
             source_row: 1,
-            event: EventKind::InfusionStop { rate },
+            event: EventKind::InfusionStop {
+                rate,
+                administration: DoseAdministration::Iv,
+            },
         },
     ];
     let obs_events = obs_times

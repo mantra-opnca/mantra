@@ -569,11 +569,11 @@ pub fn simulate_subject_forward<T: DualNumber>(
                 let dose_const = T::constant(*amount, dim);
                 amounts[dose_idx] = amounts[dose_idx].add(&dose_const);
             }
-            EventKind::InfusionStart { rate } => {
+            EventKind::InfusionStart { rate, .. } => {
                 let rate_const = T::constant(*rate, dim);
                 infusion_rates[dose_idx] = infusion_rates[dose_idx].add(&rate_const);
             }
-            EventKind::InfusionStop { rate } => {
+            EventKind::InfusionStop { rate, .. } => {
                 let current = infusion_rates[dose_idx].value();
                 let next = (current - rate).max(0.0);
                 infusion_rates[dose_idx] = T::constant(next, dim);

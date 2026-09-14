@@ -40,7 +40,7 @@ pub mod custom_likelihood;
 mod higher_order_likelihood;
 mod likelihood_derivatives;
 
-use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
+use mantra_data::{DoseAdministration, EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_model::{
     cholesky, retained_indices_order3, retained_indices_order4, AdministrationRoute,
     CompiledComponent, DualNumber, EtaOptimizerMode, ExecutableModelPlan, ForwardValue,
@@ -1683,15 +1683,30 @@ fn simulate_subject_forward<T: DualNumber>(
                 }
                 state.gut = state.gut.add(&T::constant(amount, dimension));
             }
-            EventKind::InfusionStart { rate } => {
-                if administration != AdministrationRoute::Infusion {
-                    return Err(MantraError::Validation(
-                        "infusion event used with non-infusion model".into(),
-                    ));
+            EventKind::InfusionStart {
+                rate,
+                administration: event_administration,
+            } => {
+                match event_administration {
+                    DoseAdministration::Iv => {
+                        if administration != AdministrationRoute::Infusion {
+                            return Err(MantraError::Validation(
+                                "infusion event used with non-infusion model".into(),
+                            ));
+                        }
+                    }
+                    DoseAdministration::Extravascular => {
+                        return Err(MantraError::Validation(
+                            "finite-duration extravascular dose is not supported for \
+one_compartment_linear (no zero-order absorption kernel); use an iv infusion or an \
+instantaneous extravascular dose"
+                                .into(),
+                        ))
+                    }
                 }
                 state.infusion_rate = state.infusion_rate.add(&T::constant(rate, dimension));
             }
-            EventKind::InfusionStop { rate } => {
+            EventKind::InfusionStop { rate, .. } => {
                 if state.infusion_rate.value() + 1e-12 < rate {
                     return Err(MantraError::Validation(
                         "infusion stop exceeds active rate".into(),
@@ -4695,9 +4710,25 @@ mod tests {
     #[test]
     fn infusion_sensitivities_match_closed_form_at_the_stop_boundary() {
         let records = vec![
-            record(0, 0.0, None, EventKind::InfusionStart { rate: 10.0 }),
+            record(
+                0,
+                0.0,
+                None,
+                EventKind::InfusionStart {
+                    rate: 10.0,
+                    administration: DoseAdministration::Iv,
+                },
+            ),
             record(1, 2.0, Some(0), EventKind::Observation { value: 0.0 }),
-            record(2, 2.0, Some(1), EventKind::InfusionStop { rate: 10.0 }),
+            record(
+                2,
+                2.0,
+                Some(1),
+                EventKind::InfusionStop {
+                    rate: 10.0,
+                    administration: DoseAdministration::Iv,
+                },
+            ),
         ];
         let population = compile_events(&records).unwrap();
         let sensitivity = simulate_subject_with_sensitivities(
@@ -4825,9 +4856,25 @@ mod tests {
     fn infusion_ties_follow_the_declared_piecewise_trajectory() {
         let records = vec![
             record(0, 0.0, Some(0), EventKind::Observation { value: 0.0 }),
-            record(1, 0.0, Some(1), EventKind::InfusionStart { rate: 10.0 }),
+            record(
+                1,
+                0.0,
+                Some(1),
+                EventKind::InfusionStart {
+                    rate: 10.0,
+                    administration: DoseAdministration::Iv,
+                },
+            ),
             record(2, 1.0, Some(0), EventKind::Observation { value: 0.0 }),
-            record(3, 1.0, Some(1), EventKind::InfusionStop { rate: 10.0 }),
+            record(
+                3,
+                1.0,
+                Some(1),
+                EventKind::InfusionStop {
+                    rate: 10.0,
+                    administration: DoseAdministration::Iv,
+                },
+            ),
             record(4, 2.0, None, EventKind::Observation { value: 0.0 }),
         ];
         let population = compile_events(&records).unwrap();
@@ -4848,8 +4895,24 @@ mod tests {
     #[test]
     fn infusion_stop_cannot_exceed_the_active_rate() {
         let records = vec![
-            record(0, 0.0, None, EventKind::InfusionStart { rate: 10.0 }),
-            record(1, 1.0, None, EventKind::InfusionStop { rate: 10.1 }),
+            record(
+                0,
+                0.0,
+                None,
+                EventKind::InfusionStart {
+                    rate: 10.0,
+                    administration: DoseAdministration::Iv,
+                },
+            ),
+            record(
+                1,
+                1.0,
+                None,
+                EventKind::InfusionStop {
+                    rate: 10.1,
+                    administration: DoseAdministration::Iv,
+                },
+            ),
         ];
         let population = compile_events(&records).unwrap();
         let error = simulate_subject(
@@ -4861,6 +4924,164 @@ mod tests {
         .unwrap_err()
         .to_string();
         assert!(error.contains("infusion stop exceeds active rate"));
+    }
+
+    #[test]
+    fn extravascular_infusion_is_explicitly_rejected_for_one_compartment_linear() {
+        let records = vec![
+            record(
+                0,
+                0.0,
+                None,
+                EventKind::InfusionStart {
+                    rate: 10.0,
+                    administration: DoseAdministration::Extravascular,
+                },
+            ),
+            record(
+                1,
+                2.0,
+                None,
+                EventKind::InfusionStop {
+                    rate: 10.0,
+                    administration: DoseAdministration::Extravascular,
+                },
+            ),
+        ];
+        let population = compile_events(&records).unwrap();
+        let error = simulate_subject(
+            &model(AdministrationRoute::Infusion),
+            &population.subjects[0],
+            &[0.0, 0.0],
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("not supported for one_compartment_linear"));
+
+        let error = simulate_subject(
+            &model(AdministrationRoute::ExtravascularFirstOrder),
+            &population.subjects[0],
+            &[0.0, 0.0, 0.0],
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("not supported for one_compartment_linear"));
+    }
+
+    #[test]
+    fn iv_infusion_against_a_non_infusion_model_is_rejected() {
+        let records = vec![
+            record(
+                0,
+                0.0,
+                None,
+                EventKind::InfusionStart {
+                    rate: 10.0,
+                    administration: DoseAdministration::Iv,
+                },
+            ),
+            record(
+                1,
+                2.0,
+                None,
+                EventKind::InfusionStop {
+                    rate: 10.0,
+                    administration: DoseAdministration::Iv,
+                },
+            ),
+        ];
+        let population = compile_events(&records).unwrap();
+        let error = simulate_subject(
+            &model(AdministrationRoute::ExtravascularFirstOrder),
+            &population.subjects[0],
+            &[0.0, 0.0, 0.0],
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("infusion event used with non-infusion model"));
+    }
+
+    #[test]
+    fn iv_tagged_infusion_against_a_depot_only_mammillary_model_is_rejected() {
+        let bytes = include_bytes!("../../../fixtures/mammillary_dual_absorption.model.json");
+        let plan = load_model_package(bytes)
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let records = vec![
+            record(
+                0,
+                0.0,
+                None,
+                EventKind::InfusionStart {
+                    rate: 5.0,
+                    administration: DoseAdministration::Iv,
+                },
+            ),
+            record(
+                1,
+                4.0,
+                None,
+                EventKind::InfusionStop {
+                    rate: 5.0,
+                    administration: DoseAdministration::Iv,
+                },
+            ),
+        ];
+        let population = compile_events(&records).unwrap();
+        let error = simulate_subject(
+            &plan,
+            &population.subjects[0],
+            &[0.0],
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("zero-order central target"));
+    }
+
+    #[test]
+    fn extravascular_tagged_infusion_against_a_direct_infusion_mammillary_model_is_rejected() {
+        let bytes = include_bytes!("../../../fixtures/mammillary_three_compartment.model.json");
+        let plan = load_model_package(bytes)
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let records = vec![
+            record(
+                0,
+                0.0,
+                None,
+                EventKind::InfusionStart {
+                    rate: 5.0,
+                    administration: DoseAdministration::Extravascular,
+                },
+            ),
+            record(
+                1,
+                4.0,
+                None,
+                EventKind::InfusionStop {
+                    rate: 5.0,
+                    administration: DoseAdministration::Extravascular,
+                },
+            ),
+        ];
+        let population = compile_events(&records).unwrap();
+        let error = simulate_subject(
+            &plan,
+            &population.subjects[0],
+            &[0.0],
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("no zero-order-dosed depot"));
     }
 
     #[test]

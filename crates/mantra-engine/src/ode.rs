@@ -2373,11 +2373,11 @@ fn apply_ode_boundary_effect(
 dose it with bolus/infusion instead"
                 .into(),
         )),
-        EventKind::InfusionStart { rate } => {
+        EventKind::InfusionStart { rate, .. } => {
             state.infusion_rate += rate;
             Ok(())
         }
-        EventKind::InfusionStop { rate } => {
+        EventKind::InfusionStop { rate, .. } => {
             if state.infusion_rate + 1e-12 < rate {
                 return Err(MantraError::Validation(
                     "infusion stop exceeds active rate".into(),
@@ -3313,10 +3313,10 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
             EventKind::BolusDose { amount } if record.time == 0.0 => {
                 y0[dose_index] += *amount;
             }
-            EventKind::InfusionStart { rate } if record.time == 0.0 => {
+            EventKind::InfusionStart { rate, .. } if record.time == 0.0 => {
                 initial_infusion_rate += rate;
             }
-            EventKind::InfusionStop { rate } if record.time == 0.0 => {
+            EventKind::InfusionStop { rate, .. } if record.time == 0.0 => {
                 initial_infusion_rate -= rate;
             }
             EventKind::BolusDose { .. }
@@ -3395,8 +3395,8 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
                 break;
             }
             match event {
-                EventKind::InfusionStart { rate: delta } => rate += delta,
-                EventKind::InfusionStop { rate: delta } => rate -= delta,
+                EventKind::InfusionStart { rate: delta, .. } => rate += delta,
+                EventKind::InfusionStop { rate: delta, .. } => rate -= delta,
                 _ => {}
             }
         }
@@ -5130,10 +5130,10 @@ dose it with bolus/infusion instead"
                         .into(),
                 ));
             }
-            EventKind::InfusionStart { rate } => {
+            EventKind::InfusionStart { rate, .. } => {
                 state.infusion_rate += rate;
             }
-            EventKind::InfusionStop { rate } => {
+            EventKind::InfusionStop { rate, .. } => {
                 if state.infusion_rate + 1e-12 < rate {
                     return Err(MantraError::Validation(
                         "infusion stop exceeds active rate".into(),
@@ -6162,10 +6162,10 @@ dose it with bolus/infusion instead"
                         .into(),
                 ));
             }
-            EventKind::InfusionStart { rate } => {
+            EventKind::InfusionStart { rate, .. } => {
                 state.infusion_rate += rate;
             }
-            EventKind::InfusionStop { rate } => {
+            EventKind::InfusionStop { rate, .. } => {
                 if state.infusion_rate + 1e-12 < rate {
                     return Err(MantraError::Validation(
                         "infusion stop exceeds active rate".into(),
@@ -6255,7 +6255,7 @@ mod tests {
         simulate_subject, simulate_subject_with_joint_second_order_sensitivities,
         simulate_subject_with_second_order_sensitivities, simulate_subject_with_sensitivities,
     };
-    use mantra_data::{compile_events, EventRecord};
+    use mantra_data::{compile_events, DoseAdministration, EventRecord};
     use mantra_model::{
         AdministrationRoute, Endpoint, EtaOptimizerMode, Expression, IndividualParameter,
         ObservationLikelihood, ParameterDomain, ParameterRole, PopulationParameter,
@@ -6965,7 +6965,10 @@ mod tests {
                 time: 0.0,
                 order: None,
                 source_row: 0,
-                event: EventKind::InfusionStart { rate },
+                event: EventKind::InfusionStart {
+                    rate,
+                    administration: DoseAdministration::Iv,
+                },
             },
             EventRecord {
                 subject: SubjectId("s1".into()),
@@ -6979,7 +6982,10 @@ mod tests {
                 time: stop,
                 order: None,
                 source_row: 2,
-                event: EventKind::InfusionStop { rate },
+                event: EventKind::InfusionStop {
+                    rate,
+                    administration: DoseAdministration::Iv,
+                },
             },
             EventRecord {
                 subject: SubjectId("s1".into()),
