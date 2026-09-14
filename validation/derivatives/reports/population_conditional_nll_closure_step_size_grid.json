@@ -3,28 +3,28 @@
   "fixture": "fixtures/one_compartment_oral.model.json + fixtures/one_compartment_oral.events.json",
   "rows": [
     {
-      "gradient_max_abs_error": 0.0002298761024979168,
-      "hessian_max_abs_error": 0.0015614452152625802,
+      "gradient_max_abs_error": 0.0002217341404622264,
+      "hessian_max_abs_error": 0.0015612285339872134,
       "step": 0.01
     },
     {
-      "gradient_max_abs_error": 2.2453655390552996e-6,
-      "hessian_max_abs_error": 0.000013699146727885747,
+      "gradient_max_abs_error": 5.896533227467415e-6,
+      "hessian_max_abs_error": 0.000013581871164847215,
       "step": 0.001
     },
     {
-      "gradient_max_abs_error": 7.707367934428611e-7,
-      "hessian_max_abs_error": 2.23627626305678e-6,
+      "gradient_max_abs_error": 8.172174690068701e-6,
+      "hessian_max_abs_error": 3.7500258116551777e-6,
       "step": 0.0001
     },
     {
-      "gradient_max_abs_error": 7.705902439480994e-7,
-      "hessian_max_abs_error": 9.99793909350899e-6,
+      "gradient_max_abs_error": 8.195439572755703e-6,
+      "hessian_max_abs_error": 6.856838763780182e-6,
       "step": 0.00001
     },
     {
-      "gradient_max_abs_error": 7.704126083196705e-7,
-      "hessian_max_abs_error": 0.001310545968207566,
+      "gradient_max_abs_error": 8.195498869101314e-6,
+      "hessian_max_abs_error": 0.0012085215961738782,
       "step": 1e-6
     }
   ],

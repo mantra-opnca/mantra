@@ -11,196 +11,196 @@
   "results": [
     {
       "converged": false,
-      "final_gradient_norm": 6.743736925182398,
-      "final_objective": -32.93789973460899,
+      "final_gradient_norm": 6.743748763706865,
+      "final_objective": -32.937899795005045,
       "final_parameters": {
-        "CL": 4.0737131225602035,
-        "Ka": 1.040813543426858,
-        "SIGMA_ADD": 0.025767729946123055,
-        "SIGMA_PROP": 0.05159566544597916,
-        "V": 18.11057771571883
+        "CL": 4.073712881426721,
+        "Ka": 1.0408132409032897,
+        "SIGMA_ADD": 0.025767730090200416,
+        "SIGMA_PROP": 0.051595665567080375,
+        "V": 18.110575578571957
       },
-      "initial_objective": -26.765215245260034,
+      "initial_objective": -26.765215318737734,
       "internal_name": "damped_natural_gradient_product_manifold",
       "iterations": [
         {
-          "gradient_norm": 22.483656649459657,
+          "gradient_norm": 22.48366022337845,
           "iteration": 0,
-          "objective": -26.765215245260034,
+          "objective": -26.765215318737734,
           "step": 0.5
         },
         {
-          "gradient_norm": 18.313148936123245,
+          "gradient_norm": 18.313153589766998,
           "iteration": 1,
-          "objective": -31.37957007016791,
+          "objective": -31.379569919295925,
           "step": 1.0
         },
         {
-          "gradient_norm": 16.521450092676034,
+          "gradient_norm": 16.52147783621766,
           "iteration": 2,
-          "objective": -32.32469171393385,
+          "objective": -32.32469172416443,
           "step": 1.0
         },
         {
-          "gradient_norm": 15.616771414461589,
+          "gradient_norm": 15.61680842785225,
           "iteration": 3,
-          "objective": -32.47205935338005,
+          "objective": -32.4720596369173,
           "step": 1.0
         },
         {
-          "gradient_norm": 15.44869076389306,
+          "gradient_norm": 15.44872126828515,
           "iteration": 4,
-          "objective": -32.55748187760192,
+          "objective": -32.557482522366264,
           "step": 1.0
         },
         {
-          "gradient_norm": 15.143321078086709,
+          "gradient_norm": 15.143350187619804,
           "iteration": 5,
-          "objective": -32.61837332359967,
+          "objective": -32.61837407506433,
           "step": 1.0
         },
         {
-          "gradient_norm": 15.039510009264095,
+          "gradient_norm": 15.039539656339233,
           "iteration": 6,
-          "objective": -32.663933274917206,
+          "objective": -32.66393401717948,
           "step": 1.0
         },
         {
-          "gradient_norm": 14.79333342326818,
+          "gradient_norm": 14.793363552082253,
           "iteration": 7,
-          "objective": -32.698982109155544,
+          "objective": -32.6989827960737,
           "step": 1.0
         },
         {
-          "gradient_norm": 14.576667854821979,
+          "gradient_norm": 14.576698459955344,
           "iteration": 8,
-          "objective": -32.72697937847622,
+          "objective": -32.72697998740407,
           "step": 1.0
         },
         {
-          "gradient_norm": 14.27166766585645,
+          "gradient_norm": 14.271698654744318,
           "iteration": 9,
-          "objective": -32.75015721015578,
+          "objective": -32.75015775738568,
           "step": 1.0
         },
         {
-          "gradient_norm": 13.947320420748852,
+          "gradient_norm": 13.947351211621347,
           "iteration": 10,
-          "objective": -32.76996225980116,
+          "objective": -32.76996273347096,
           "step": 1.0
         },
         {
-          "gradient_norm": 13.575989126253344,
+          "gradient_norm": 13.576019597212213,
           "iteration": 11,
-          "objective": -32.78730983711607,
+          "objective": -32.78731025192599,
           "step": 1.0
         },
         {
-          "gradient_norm": 13.184994587548124,
+          "gradient_norm": 13.185023851602063,
           "iteration": 12,
-          "objective": -32.802784348315186,
+          "objective": -32.80278471718696,
           "step": 1.0
         },
         {
-          "gradient_norm": 12.772488434192535,
+          "gradient_norm": 12.772516456715596,
           "iteration": 13,
-          "objective": -32.81676295544612,
+          "objective": -32.816763292537225,
           "step": 1.0
         },
         {
-          "gradient_norm": 12.350462994654624,
+          "gradient_norm": 12.350490680063299,
           "iteration": 14,
-          "objective": -32.82949642670049,
+          "objective": -32.82949671894232,
           "step": 1.0
         },
         {
-          "gradient_norm": 11.922139995557687,
+          "gradient_norm": 11.92216612859237,
           "iteration": 15,
-          "objective": -32.8411578837151,
+          "objective": -32.8411581626085,
           "step": 1.0
         },
         {
-          "gradient_norm": 11.493473907328108,
+          "gradient_norm": 11.493499089279396,
           "iteration": 16,
-          "objective": -32.851873105710986,
+          "objective": -32.85187335253541,
           "step": 1.0
         },
         {
-          "gradient_norm": 11.067513506613597,
+          "gradient_norm": 11.067536883379244,
           "iteration": 17,
-          "objective": -32.861738304404895,
+          "objective": -32.861738543433816,
           "step": 1.0
         },
         {
-          "gradient_norm": 10.647430462913071,
+          "gradient_norm": 10.647452892055911,
           "iteration": 18,
-          "objective": -32.87083113319087,
+          "objective": -32.870831341347504,
           "step": 1.0
         },
         {
-          "gradient_norm": 10.235239505533727,
+          "gradient_norm": 10.235260890430991,
           "iteration": 19,
-          "objective": -32.87921691970436,
+          "objective": -32.879217120260165,
           "step": 1.0
         },
         {
-          "gradient_norm": 9.832629359439471,
+          "gradient_norm": 9.832650158013521,
           "iteration": 20,
-          "objective": -32.88695268962904,
+          "objective": -32.886952862523316,
           "step": 1.0
         },
         {
-          "gradient_norm": 9.440730648324104,
+          "gradient_norm": 9.440750420363987,
           "iteration": 21,
-          "objective": -32.89408928298851,
+          "objective": -32.89408945093713,
           "step": 1.0
         },
         {
-          "gradient_norm": 9.060374398510673,
+          "gradient_norm": 9.060392982885668,
           "iteration": 22,
-          "objective": -32.900672904685244,
+          "objective": -32.900673060818804,
           "step": 1.0
         },
         {
-          "gradient_norm": 8.692085526074663,
+          "gradient_norm": 8.69210390665439,
           "iteration": 23,
-          "objective": -32.906745882342356,
+          "objective": -32.906746020846725,
           "step": 1.0
         },
         {
-          "gradient_norm": 8.336188183623658,
+          "gradient_norm": 8.336204620788605,
           "iteration": 24,
-          "objective": -32.912347236806326,
+          "objective": -32.91234736689458,
           "step": 1.0
         },
         {
-          "gradient_norm": 7.992825852019507,
+          "gradient_norm": 7.992841256328692,
           "iteration": 25,
-          "objective": -32.91751309650577,
+          "objective": -32.91751321677238,
           "step": 1.0
         },
         {
-          "gradient_norm": 7.662018047705924,
+          "gradient_norm": 7.66203251823096,
           "iteration": 26,
-          "objective": -32.922276932287964,
+          "objective": -32.92227704158713,
           "step": 1.0
         },
         {
-          "gradient_norm": 7.343682166176736,
+          "gradient_norm": 7.343695714102848,
           "iteration": 27,
-          "objective": -32.92666978306902,
+          "objective": -32.926669876661435,
           "step": 1.0
         },
         {
-          "gradient_norm": 7.0376605685045055,
+          "gradient_norm": 7.03767291022343,
           "iteration": 28,
-          "objective": -32.93072041309673,
+          "objective": -32.93072049678534,
           "step": 1.0
         },
         {
-          "gradient_norm": 6.743736925182398,
+          "gradient_norm": 6.743748763706865,
           "iteration": 29,
-          "objective": -32.93445550376259,
+          "objective": -32.934455569623786,
           "step": 1.0
         }
       ],
@@ -208,207 +208,207 @@
       "metric_description": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive); cross-block curvature approximated as zero",
       "optimizer": "natural-gradient",
       "parameter_relative_error_pct": {
-        "CL": 1.8428280640050865,
-        "Ka": 13.265538047761835,
-        "SIGMA_ADD": 14.107566846256482,
-        "SIGMA_PROP": 14.007224256701393,
-        "V": 9.447111421405854
+        "CL": 1.8428220356680347,
+        "Ka": 13.265563258059183,
+        "SIGMA_ADD": 14.107566365998611,
+        "SIGMA_PROP": 14.00722405486604,
+        "V": 9.447122107140213
       },
       "status": "max_iterations",
-      "wall_clock_ms": 362.506334
+      "wall_clock_ms": 193.659
     },
     {
-      "converged": true,
-      "final_gradient_norm": 6.680315112120776,
-      "final_objective": -32.93904025813145,
+      "converged": false,
+      "final_gradient_norm": 6.68031048623307,
+      "final_objective": -32.939040297174074,
       "final_parameters": {
-        "CL": 4.073193590408589,
-        "Ka": 1.0410170462389483,
-        "SIGMA_ADD": 0.025767431549047922,
-        "SIGMA_PROP": 0.05159587476888674,
-        "V": 18.107741291629452
+        "CL": 4.073193398523912,
+        "Ka": 1.0410167881127916,
+        "SIGMA_ADD": 0.025767431758328435,
+        "SIGMA_PROP": 0.05159587477220131,
+        "V": 18.10773934374783
       },
-      "initial_objective": -26.765215243240036,
+      "initial_objective": -26.76521542379836,
       "internal_name": "damped_natural_gradient_product_manifold_fisher",
       "iterations": [
         {
-          "gradient_norm": 22.48365715829788,
+          "gradient_norm": 22.48365288214539,
           "iteration": 0,
-          "objective": -26.765215243240036,
+          "objective": -26.76521542379836,
           "step": 1.0
         },
         {
-          "gradient_norm": 18.786065327313583,
+          "gradient_norm": 18.786064420234943,
           "iteration": 1,
-          "objective": -30.992469128102723,
+          "objective": -30.992469035959008,
           "step": 1.0
         },
         {
-          "gradient_norm": 16.030397177167707,
+          "gradient_norm": 16.030420455747674,
           "iteration": 2,
-          "objective": -32.35256606330007,
+          "objective": -32.352565764093406,
           "step": 1.0
         },
         {
-          "gradient_norm": 16.080648531609633,
+          "gradient_norm": 16.080687585379607,
           "iteration": 3,
-          "objective": -32.5432693082399,
+          "objective": -32.54326949518301,
           "step": 1.0
         },
         {
-          "gradient_norm": 15.932875311058808,
+          "gradient_norm": 15.932911234316514,
           "iteration": 4,
-          "objective": -32.60540291825134,
+          "objective": -32.6054032354293,
           "step": 1.0
         },
         {
-          "gradient_norm": 15.711866947080784,
+          "gradient_norm": 15.71189492468592,
           "iteration": 5,
-          "objective": -32.65021326374758,
+          "objective": -32.65021371802941,
           "step": 1.0
         },
         {
-          "gradient_norm": 15.465341568630853,
+          "gradient_norm": 15.465368105395807,
           "iteration": 6,
-          "objective": -32.685231024135874,
+          "objective": -32.68523151115664,
           "step": 1.0
         },
         {
-          "gradient_norm": 15.177583374990096,
+          "gradient_norm": 15.177610841851342,
           "iteration": 7,
-          "objective": -32.71362162388247,
+          "objective": -32.7136220804994,
           "step": 1.0
         },
         {
-          "gradient_norm": 14.847588534435802,
+          "gradient_norm": 14.847616574943988,
           "iteration": 8,
-          "objective": -32.737432208470906,
+          "objective": -32.73743261312794,
           "step": 1.0
         },
         {
-          "gradient_norm": 14.480312429932258,
+          "gradient_norm": 14.480341243365427,
           "iteration": 9,
-          "objective": -32.757982608227564,
+          "objective": -32.757982981583375,
           "step": 1.0
         },
         {
-          "gradient_norm": 14.083051496104433,
+          "gradient_norm": 14.083078767337517,
           "iteration": 10,
-          "objective": -32.776117261316955,
+          "objective": -32.77611761333491,
           "step": 1.0
         },
         {
-          "gradient_norm": 13.663510291582718,
+          "gradient_norm": 13.663537501742296,
           "iteration": 11,
-          "objective": -32.7923787237786,
+          "objective": -32.79237903458366,
           "step": 1.0
         },
         {
-          "gradient_norm": 13.228869209735256,
+          "gradient_norm": 13.228896030058834,
           "iteration": 12,
-          "objective": -32.80712143883851,
+          "objective": -32.8071217298107,
           "step": 1.0
         },
         {
-          "gradient_norm": 12.785384494454878,
+          "gradient_norm": 12.78541075935862,
           "iteration": 13,
-          "objective": -32.820584038397996,
+          "objective": -32.820584299753016,
           "step": 1.0
         },
         {
-          "gradient_norm": 12.338289654798245,
+          "gradient_norm": 12.338315637584692,
           "iteration": 14,
-          "objective": -32.832933932635555,
+          "objective": -32.83293417328661,
           "step": 1.0
         },
         {
-          "gradient_norm": 11.891841023387462,
+          "gradient_norm": 11.891857527979708,
           "iteration": 15,
-          "objective": -32.84429466903773,
+          "objective": -32.84429492087139,
           "step": 1.0
         },
         {
-          "gradient_norm": 11.449419787677522,
+          "gradient_norm": 11.449435741163278,
           "iteration": 16,
-          "objective": -32.85476242518723,
+          "objective": -32.8547626493341,
           "step": 1.0
         },
         {
-          "gradient_norm": 11.013661471977803,
+          "gradient_norm": 11.013677095522493,
           "iteration": 17,
-          "objective": -32.86441583957761,
+          "objective": -32.86441604785601,
           "step": 1.0
         },
         {
-          "gradient_norm": 10.586578909503693,
+          "gradient_norm": 10.586593677652603,
           "iteration": 18,
-          "objective": -32.873321986449064,
+          "objective": -32.87332217879251,
           "step": 1.0
         },
         {
-          "gradient_norm": 10.169672768890543,
+          "gradient_norm": 10.1696873010051,
           "iteration": 19,
-          "objective": -32.88153986826208,
+          "objective": -32.88154003838786,
           "step": 1.0
         },
         {
-          "gradient_norm": 9.764032877933957,
+          "gradient_norm": 9.764047160951362,
           "iteration": 20,
-          "objective": -32.889122511599375,
+          "objective": -32.88912267200679,
           "step": 1.0
         },
         {
-          "gradient_norm": 9.370418525817982,
+          "gradient_norm": 9.37043225011632,
           "iteration": 21,
-          "objective": -32.89611831158977,
+          "objective": -32.896118458192504,
           "step": 1.0
         },
         {
-          "gradient_norm": 8.989326062946212,
+          "gradient_norm": 8.98933006071145,
           "iteration": 22,
-          "objective": -32.90257177611605,
+          "objective": -32.9025719283056,
           "step": 1.0
         },
         {
-          "gradient_norm": 8.621046044155367,
+          "gradient_norm": 8.62105048819341,
           "iteration": 23,
-          "objective": -32.90852405326118,
+          "objective": -32.908524189032676,
           "step": 1.0
         },
         {
-          "gradient_norm": 8.265708408153426,
+          "gradient_norm": 8.265712602652922,
           "iteration": 24,
-          "objective": -32.91401330619898,
+          "objective": -32.9140134277031,
           "step": 1.0
         },
         {
-          "gradient_norm": 7.923315359339153,
+          "gradient_norm": 7.9233196637858185,
           "iteration": 25,
-          "objective": -32.91907495674784,
+          "objective": -32.91907506016044,
           "step": 1.0
         },
         {
-          "gradient_norm": 7.59377382314581,
+          "gradient_norm": 7.593778132174732,
           "iteration": 26,
-          "objective": -32.92374187901988,
+          "objective": -32.923741965480374,
           "step": 1.0
         },
         {
-          "gradient_norm": 7.276916038989425,
+          "gradient_norm": 7.276920349242682,
           "iteration": 27,
-          "objective": -32.92804458901989,
+          "objective": -32.928044658590835,
           "step": 1.0
         },
         {
-          "gradient_norm": 6.97251772587789,
+          "gradient_norm": 6.972522598064551,
           "iteration": 28,
-          "objective": -32.932011384443946,
+          "objective": -32.93201144362012,
           "step": 1.0
         },
         {
-          "gradient_norm": 6.680315112120776,
+          "gradient_norm": 6.68031048623307,
           "iteration": 29,
-          "objective": -32.93566850167171,
+          "objective": -32.935668568060684,
           "step": 1.0
         }
       ],
@@ -416,658 +416,810 @@
       "metric_description": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense); cross-block curvature approximated as zero",
       "optimizer": "fisher",
       "parameter_relative_error_pct": {
-        "CL": 1.8298397602147354,
-        "Ka": 13.248579480087637,
-        "SIGMA_ADD": 14.10856150317359,
-        "SIGMA_PROP": 14.006875385188765,
-        "V": 9.46129354185274
+        "CL": 1.8298349630978095,
+        "Ka": 13.248600990600695,
+        "SIGMA_ADD": 14.10856080557188,
+        "SIGMA_PROP": 14.00687537966448,
+        "V": 9.461303281260847
       },
-      "status": "converged",
-      "wall_clock_ms": 350.917667
+      "status": "max_iterations",
+      "wall_clock_ms": 175.894875
     },
     {
       "converged": true,
-      "final_gradient_norm": 0.765348429004771,
-      "final_objective": -32.98397647916968,
+      "final_gradient_norm": 0.0025936951521902648,
+      "final_objective": -32.9843245175411,
       "final_parameters": {
-        "CL": 4.0278162811557285,
-        "Ka": 1.0512745283997174,
-        "SIGMA_ADD": 0.02576119832627893,
-        "SIGMA_PROP": 0.051586775423812715,
-        "V": 17.92205365954058
+        "CL": 4.026714654818325,
+        "Ka": 1.051190235589477,
+        "SIGMA_ADD": 0.025758647838658368,
+        "SIGMA_PROP": 0.05158021723407469,
+        "V": 17.930973106331955
       },
-      "initial_objective": -26.765215245260034,
+      "initial_objective": -26.765215318737734,
       "internal_name": "damped_bfgs_product_manifold",
       "iterations": [
         {
-          "gradient_norm": 22.483656649459657,
+          "gradient_norm": 22.48366022337845,
           "iteration": 0,
-          "objective": -26.765215245260034,
+          "objective": -26.765215318737734,
           "step": 0.015625
         },
         {
-          "gradient_norm": 41.348994128667236,
+          "gradient_norm": 41.349012279545306,
           "iteration": 1,
-          "objective": -26.921340867637227,
+          "objective": -26.921338125707635,
           "step": 0.00390625
         },
         {
-          "gradient_norm": 30.00659576198394,
+          "gradient_norm": 30.00656299054699,
           "iteration": 2,
-          "objective": -27.311346015563934,
+          "objective": -27.31134363206674,
           "step": 0.03125
         },
         {
-          "gradient_norm": 28.954496737373248,
+          "gradient_norm": 28.954466841464242,
           "iteration": 3,
-          "objective": -27.529775000447586,
+          "objective": -27.529774985035385,
           "step": 0.03125
         },
         {
-          "gradient_norm": 23.966094844163017,
+          "gradient_norm": 23.966051105451214,
           "iteration": 4,
-          "objective": -28.624705393140605,
+          "objective": -28.624705977942945,
           "step": 0.03125
         },
         {
-          "gradient_norm": 25.32433056998772,
+          "gradient_norm": 25.324363160422934,
           "iteration": 5,
-          "objective": -29.088741032345922,
+          "objective": -29.08874688592531,
           "step": 0.03125
         },
         {
-          "gradient_norm": 29.77336456948085,
+          "gradient_norm": 29.773348257506157,
           "iteration": 6,
-          "objective": -29.396600573632227,
+          "objective": -29.396608905248886,
           "step": 0.0625
         },
         {
-          "gradient_norm": 32.7883291380126,
+          "gradient_norm": 32.788567889154194,
           "iteration": 7,
-          "objective": -29.768922054583786,
+          "objective": -29.768911940598283,
           "step": 0.03125
         },
         {
-          "gradient_norm": 32.79881120833394,
+          "gradient_norm": 32.798910535891075,
           "iteration": 8,
-          "objective": -29.974545463896938,
+          "objective": -29.974529889079392,
           "step": 0.0625
         },
         {
-          "gradient_norm": 34.95929414937879,
+          "gradient_norm": 34.95969879263118,
           "iteration": 9,
-          "objective": -30.43345674356164,
+          "objective": -30.433448668733075,
           "step": 0.0625
         },
         {
-          "gradient_norm": 26.840441976306845,
+          "gradient_norm": 26.84058288914132,
           "iteration": 10,
-          "objective": -31.163186454502608,
+          "objective": -31.163209217211143,
           "step": 0.03125
         },
         {
-          "gradient_norm": 23.982618423626533,
+          "gradient_norm": 23.983203675213296,
           "iteration": 11,
-          "objective": -31.42464883707146,
+          "objective": -31.4246263040655,
           "step": 1.0
         },
         {
-          "gradient_norm": 12.127997413521719,
+          "gradient_norm": 12.127892843667672,
           "iteration": 12,
-          "objective": -31.712118434238892,
+          "objective": -31.712115803881535,
           "step": 1.0
         },
         {
-          "gradient_norm": 13.760882163743108,
+          "gradient_norm": 13.75646874477838,
           "iteration": 13,
-          "objective": -32.26270931209315,
+          "objective": -32.26329563815383,
           "step": 0.25
         },
         {
-          "gradient_norm": 10.094031287810912,
+          "gradient_norm": 10.08959570615019,
           "iteration": 14,
-          "objective": -32.462598356268,
+          "objective": -32.462931648560385,
           "step": 1.0
         },
         {
-          "gradient_norm": 11.228978226967477,
+          "gradient_norm": 11.233531867898362,
           "iteration": 15,
-          "objective": -32.547308264546146,
+          "objective": -32.54717379909971,
           "step": 1.0
         },
         {
-          "gradient_norm": 4.41030749492999,
+          "gradient_norm": 4.408800317540177,
           "iteration": 16,
-          "objective": -32.939089837662,
+          "objective": -32.93907217318504,
           "step": 1.0
         },
         {
-          "gradient_norm": 1.6998336095898763,
+          "gradient_norm": 1.7031346729119654,
           "iteration": 17,
-          "objective": -32.970933957955594,
+          "objective": -32.970887778361735,
           "step": 1.0
         },
         {
-          "gradient_norm": 0.765348429004771,
+          "gradient_norm": 0.7650419856369173,
           "iteration": 18,
-          "objective": -32.982992381745206,
+          "objective": -32.98299298430947,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.5732528205804819,
+          "iteration": 19,
+          "objective": -32.98397734634003,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.09116919762315784,
+          "iteration": 20,
+          "objective": -32.98430519471605,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.01786098143015703,
+          "iteration": 21,
+          "objective": -32.98432301038875,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.0025936951521902648,
+          "iteration": 22,
+          "objective": -32.98432449185372,
           "step": 1.0
         }
       ],
-      "iterations_count": 19,
+      "iterations_count": 23,
       "metric_description": "Euclidean quasi-Newton (Powell-damped dense BFGS in unconstrained product-manifold coordinates)",
       "optimizer": "bfgs",
       "parameter_relative_error_pct": {
-        "CL": 0.6954070288932135,
-        "Ka": 12.39378930002355,
-        "SIGMA_ADD": 14.129338912403563,
-        "SIGMA_PROP": 14.022040960312138,
-        "V": 10.389731702297098
+        "CL": 0.6678663704581256,
+        "Ka": 12.400813700876904,
+        "SIGMA_ADD": 14.13784053780544,
+        "SIGMA_PROP": 14.032971276542185,
+        "V": 10.345134468340227
       },
       "status": "converged",
-      "wall_clock_ms": 443.058167
+      "wall_clock_ms": 252.877083
     },
     {
       "converged": true,
-      "final_gradient_norm": 0.49010930264740366,
-      "final_objective": -32.98355866838406,
+      "final_gradient_norm": 0.006527370059342384,
+      "final_objective": -32.984323996460134,
       "final_parameters": {
-        "CL": 4.0270651426478485,
-        "Ka": 1.0523186042717105,
-        "SIGMA_ADD": 0.02571328068797643,
-        "SIGMA_PROP": 0.05140843650285614,
-        "V": 17.929614214845813
+        "CL": 4.026733483308721,
+        "Ka": 1.0511855370585874,
+        "SIGMA_ADD": 0.025755553946313906,
+        "SIGMA_PROP": 0.05158239421159422,
+        "V": 17.931022021956764
       },
-      "initial_objective": -26.765215245260034,
+      "initial_objective": -26.765215318737734,
       "internal_name": "damped_lbfgs_product_manifold",
       "iterations": [
         {
-          "gradient_norm": 22.483656649459657,
+          "gradient_norm": 22.48366022337845,
           "iteration": 0,
-          "objective": -26.765215245260034,
+          "objective": -26.765215318737734,
           "step": 0.015625
         },
         {
-          "gradient_norm": 41.348994128667236,
+          "gradient_norm": 41.349012279545306,
           "iteration": 1,
-          "objective": -26.921340867637227,
+          "objective": -26.921338125707635,
           "step": 1.0
         },
         {
-          "gradient_norm": 30.58596146993683,
+          "gradient_norm": 30.585931712832586,
           "iteration": 2,
-          "objective": -28.127084037149064,
+          "objective": -28.127083371751485,
           "step": 1.0
         },
         {
-          "gradient_norm": 11.10877950533019,
+          "gradient_norm": 11.108792777850649,
           "iteration": 3,
-          "objective": -29.140746320175733,
+          "objective": -29.140745673809437,
           "step": 1.0
         },
         {
-          "gradient_norm": 9.423393997956309,
+          "gradient_norm": 9.423397764364886,
           "iteration": 4,
-          "objective": -29.492942772318877,
+          "objective": -29.492941776340864,
           "step": 1.0
         },
         {
-          "gradient_norm": 10.474305354707536,
+          "gradient_norm": 10.474172713372885,
           "iteration": 5,
-          "objective": -30.713863904334353,
+          "objective": -30.71384949489795,
           "step": 1.0
         },
         {
-          "gradient_norm": 13.568020296995677,
+          "gradient_norm": 13.568288497507123,
           "iteration": 6,
-          "objective": -31.54010877625162,
+          "objective": -31.54009936177906,
           "step": 0.5
         },
         {
-          "gradient_norm": 12.221877457953358,
+          "gradient_norm": 12.220577807422364,
           "iteration": 7,
-          "objective": -32.29627698544102,
+          "objective": -32.29629176375372,
           "step": 1.0
         },
         {
-          "gradient_norm": 13.707442294863547,
+          "gradient_norm": 13.7067614999616,
           "iteration": 8,
-          "objective": -32.30349496417534,
+          "objective": -32.303514169739536,
           "step": 1.0
         },
         {
-          "gradient_norm": 4.620174226143807,
+          "gradient_norm": 4.619941473777611,
           "iteration": 9,
-          "objective": -32.67205192917301,
+          "objective": -32.67205627058684,
           "step": 1.0
         },
         {
-          "gradient_norm": 3.7277615010237035,
+          "gradient_norm": 3.7277397987413514,
           "iteration": 10,
-          "objective": -32.76010466221944,
+          "objective": -32.7601121780499,
           "step": 1.0
         },
         {
-          "gradient_norm": 3.1826137315340626,
+          "gradient_norm": 3.182544520939071,
           "iteration": 11,
-          "objective": -32.850113600889564,
+          "objective": -32.8501227808899,
           "step": 1.0
         },
         {
-          "gradient_norm": 2.2522703809443287,
+          "gradient_norm": 2.2523357368442696,
           "iteration": 12,
-          "objective": -32.92316298425003,
+          "objective": -32.92316269676468,
           "step": 1.0
         },
         {
-          "gradient_norm": 2.2635752384505454,
+          "gradient_norm": 2.263619420638165,
           "iteration": 13,
-          "objective": -32.97260887891187,
+          "objective": -32.97260992324569,
           "step": 0.5
         },
         {
-          "gradient_norm": 1.2666432945231532,
+          "gradient_norm": 1.2664369528033657,
           "iteration": 14,
-          "objective": -32.97869353822931,
+          "objective": -32.978693970733175,
           "step": 1.0
         },
         {
-          "gradient_norm": 0.49010930264740366,
+          "gradient_norm": 0.4900872712766829,
           "iteration": 15,
-          "objective": -32.982572490617194,
+          "objective": -32.982572527487996,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.26609057236448147,
+          "iteration": 16,
+          "objective": -32.98355868338907,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.16554197153862416,
+          "iteration": 17,
+          "objective": -32.98403765664162,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.3413436406936169,
+          "iteration": 18,
+          "objective": -32.98405545131553,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.08173502456817139,
+          "iteration": 19,
+          "objective": -32.98414281876283,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.06530915503136077,
+          "iteration": 20,
+          "objective": -32.98415737125261,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.08798984400754921,
+          "iteration": 21,
+          "objective": -32.98420462571586,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.10073647083740302,
+          "iteration": 22,
+          "objective": -32.98425573834834,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.1293244778509644,
+          "iteration": 23,
+          "objective": -32.98430646119241,
+          "step": 0.5
+        },
+        {
+          "gradient_norm": 0.07477802740407546,
+          "iteration": 24,
+          "objective": -32.98431222492105,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.030453381610988546,
+          "iteration": 25,
+          "objective": -32.984322160120996,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.014199566296423709,
+          "iteration": 26,
+          "objective": -32.98432313269008,
+          "step": 1.0
+        },
+        {
+          "gradient_norm": 0.006527370059342384,
+          "iteration": 27,
+          "objective": -32.984323656273226,
           "step": 1.0
         }
       ],
-      "iterations_count": 16,
+      "iterations_count": 28,
       "metric_description": "Euclidean quasi-Newton (Powell-damped limited-memory L-BFGS, m=10, in unconstrained product-manifold coordinates)",
       "optimizer": "lbfgs",
       "parameter_relative_error_pct": {
-        "CL": 0.6766285661962135,
-        "Ka": 12.306782977357454,
-        "SIGMA_ADD": 14.289064373411893,
-        "SIGMA_PROP": 14.319272495239762,
-        "V": 10.351928925770935
+        "CL": 0.668337082718029,
+        "Ka": 12.401205245117712,
+        "SIGMA_ADD": 14.148153512286976,
+        "SIGMA_PROP": 14.0293429806763,
+        "V": 10.34488989021618
       },
       "status": "converged",
-      "wall_clock_ms": 211.22750000000002
+      "wall_clock_ms": 176.42037499999998
     },
     {
       "converged": true,
-      "final_gradient_norm": 0.00007303451026664264,
-      "final_objective": -32.98432459389401,
+      "final_gradient_norm": 0.009818603356341833,
+      "final_objective": -32.984242008173254,
       "final_parameters": {
-        "CL": 4.026705630675638,
-        "Ka": 1.0512072235837995,
-        "SIGMA_ADD": 0.02575853014126868,
-        "SIGMA_PROP": 0.051580296193046576,
-        "V": 17.93083669690354
+        "CL": 4.027864220832011,
+        "Ka": 1.051561857142317,
+        "SIGMA_ADD": 0.025791872681824122,
+        "SIGMA_PROP": 0.0515291796449008,
+        "V": 17.92953323822269
       },
-      "initial_objective": -26.765215245260034,
+      "initial_objective": -26.765215318737734,
       "internal_name": "damped_rbfgs_product_manifold",
       "iterations": [
         {
-          "gradient_norm": 2.398512504355237,
+          "gradient_norm": 2.398512423596987,
           "iteration": 0,
-          "objective": -26.765215245260034,
+          "objective": -26.765215318737734,
           "step": 1.0
         },
         {
-          "gradient_norm": 1.3869831973219333,
+          "gradient_norm": 1.3869833564815883,
           "iteration": 1,
-          "objective": -30.99246915962821,
+          "objective": -30.99246903237021,
           "step": 0.5
         },
         {
-          "gradient_norm": 0.6628181559643708,
+          "gradient_norm": 0.6628190730382284,
           "iteration": 2,
-          "objective": -32.30021422740646,
+          "objective": -32.30021418590262,
           "step": 1.0
         },
         {
-          "gradient_norm": 0.33561665421759934,
+          "gradient_norm": 0.3356179076752396,
           "iteration": 3,
-          "objective": -32.54169556055402,
+          "objective": -32.54169603683426,
           "step": 1.0
         },
         {
-          "gradient_norm": 0.2242255235675872,
+          "gradient_norm": 0.22422664427270023,
           "iteration": 4,
-          "objective": -32.6464039880275,
+          "objective": -32.64640463024189,
           "step": 1.0
         },
         {
-          "gradient_norm": 0.23215766854636533,
+          "gradient_norm": 0.23215875818071166,
           "iteration": 5,
-          "objective": -32.71780530946174,
+          "objective": -32.71780564904678,
           "step": 1.0
         },
         {
-          "gradient_norm": 0.19977511418977797,
+          "gradient_norm": 0.19977564077058443,
           "iteration": 6,
-          "objective": -32.796653007135795,
+          "objective": -32.79665228337136,
           "step": 1.0
         },
         {
-          "gradient_norm": 0.15953735871382663,
+          "gradient_norm": 0.15953730283709694,
           "iteration": 7,
-          "objective": -32.836600571726684,
+          "objective": -32.836599448369746,
           "step": 1.0
         },
         {
-          "gradient_norm": 0.17597275736002196,
+          "gradient_norm": 0.17597351402284417,
           "iteration": 8,
-          "objective": -32.8864185482351,
+          "objective": -32.886417455354234,
           "step": 1.0
         },
         {
-          "gradient_norm": 0.1912123608649186,
+          "gradient_norm": 0.1912144064208674,
           "iteration": 9,
-          "objective": -32.933827867846006,
+          "objective": -32.93382690088808,
           "step": 1.0
         },
         {
-          "gradient_norm": 0.12105805937721174,
+          "gradient_norm": 0.12106148964366949,
           "iteration": 10,
-          "objective": -32.9672725277975,
+          "objective": -32.967272372265306,
           "step": 1.0
         },
         {
-          "gradient_norm": 0.03268143767470879,
+          "gradient_norm": 0.03268255533104341,
           "iteration": 11,
-          "objective": -32.97522729659055,
+          "objective": -32.97522721959413,
           "step": 1.0
         },
         {
-          "gradient_norm": 0.013931445147362673,
+          "gradient_norm": 0.013931832536304081,
           "iteration": 12,
-          "objective": -32.9759509345159,
+          "objective": -32.975950858534915,
           "step": 1.0
         },
         {
-          "gradient_norm": 0.015325775092806467,
+          "gradient_norm": 0.015326430338270403,
           "iteration": 13,
-          "objective": -32.97621640816954,
+          "objective": -32.97621637661522,
           "step": 1.0
         },
         {
-          "gradient_norm": 0.027032704223528423,
+          "gradient_norm": 0.027034113006209785,
           "iteration": 14,
-          "objective": -32.97713972723092,
+          "objective": -32.977139746985394,
           "step": 1.0
         },
         {
-          "gradient_norm": 0.04112036146544691,
+          "gradient_norm": 0.04112228379035029,
           "iteration": 15,
-          "objective": -32.97873173661369,
+          "objective": -32.978731693887504,
           "step": 1.0
         },
         {
-          "gradient_norm": 0.048080547406307586,
+          "gradient_norm": 0.04808284854865951,
           "iteration": 16,
-          "objective": -32.98134746761561,
+          "objective": -32.98134750671817,
           "step": 1.0
         },
         {
-          "gradient_norm": 0.03296481879175342,
+          "gradient_norm": 0.03296689602723478,
           "iteration": 17,
-          "objective": -32.98348926846007,
+          "objective": -32.98348931448252,
           "step": 1.0
         },
         {
-          "gradient_norm": 0.009817487137053034,
+          "gradient_norm": 0.009818603356341833,
           "iteration": 18,
-          "objective": -32.9842419529357,
-          "step": 1.0
-        },
-        {
-          "gradient_norm": 0.0008759911413564934,
-          "iteration": 19,
-          "objective": -32.98432203999075,
-          "step": 1.0
-        },
-        {
-          "gradient_norm": 0.00007303451026664264,
-          "iteration": 20,
-          "objective": -32.98432459389401,
+          "objective": -32.984242008173254,
           "step": 0.0
         }
       ],
-      "iterations_count": 21,
+      "iterations_count": 19,
       "metric_description": "Riemannian BFGS with isometric vector transport on product manifold (Fisher-preconditioned metric)",
       "optimizer": "rbfgs",
       "parameter_relative_error_pct": {
-        "CL": 0.6676407668909423,
-        "Ka": 12.399398034683374,
-        "SIGMA_ADD": 14.138232862437734,
-        "SIGMA_PROP": 14.032839678255703,
-        "V": 10.345816515482298
+        "CL": 0.6966055208002642,
+        "Ka": 12.369845238140238,
+        "SIGMA_ADD": 14.027091060586258,
+        "SIGMA_PROP": 14.118033925165328,
+        "V": 10.352333808886556
       },
       "status": "converged",
-      "wall_clock_ms": 268.8345
+      "wall_clock_ms": 115.80087499999999
     },
     {
       "converged": true,
-      "final_gradient_norm": 2.5185543259535394e-6,
-      "final_objective": -32.98432462237531,
+      "final_gradient_norm": 3.768544245865904e-8,
+      "final_objective": -32.98432451841085,
       "final_parameters": {
-        "CL": 4.026706782564652,
-        "Ka": 1.051187924213655,
-        "SIGMA_ADD": 0.025758716921723098,
-        "SIGMA_PROP": 0.05158007878971267,
-        "V": 17.930955234380598
+        "CL": 4.026706850352075,
+        "Ka": 1.051188076372776,
+        "SIGMA_ADD": 0.02575871615793696,
+        "SIGMA_PROP": 0.05158008078161038,
+        "V": 17.93095535796719
       },
-      "initial_objective": -28.93464079444436,
+      "initial_objective": -28.934640830900136,
       "internal_name": "riemannian_trust_region_product_manifold",
       "iterations": [
         {
-          "gradient_norm": 1.9405798490746096,
+          "gradient_norm": 1.9405797869954853,
           "iteration": 0,
-          "objective": -28.93464079444436,
-          "step": 1.0
+          "objective": -28.934640830900136,
+          "step": 1.0,
+          "trust_region_radius": 1.0,
+          "used_curvature_fallback": false
         },
         {
-          "gradient_norm": 0.9569864187142506,
+          "gradient_norm": 0.9569872164170764,
           "iteration": 1,
-          "objective": -31.8505293337334,
-          "step": 2.0
+          "objective": -31.85052915225998,
+          "step": 2.0,
+          "trust_region_radius": 2.0,
+          "used_curvature_fallback": false
         },
         {
-          "gradient_norm": 0.7895150180803161,
+          "gradient_norm": 0.7895189853556898,
           "iteration": 2,
-          "objective": -32.5879831237047,
-          "step": 4.000000000000001
+          "objective": -32.587978412996165,
+          "step": 4.0,
+          "trust_region_radius": 4.0,
+          "used_curvature_fallback": false
         },
         {
-          "gradient_norm": 0.14113454856289614,
+          "gradient_norm": 0.14113601024418254,
           "iteration": 3,
-          "objective": -32.942602295816656,
-          "step": 1.1256227008230477
+          "objective": -32.9426018744737,
+          "step": 1.1256263656977719,
+          "trust_region_radius": 4.0,
+          "used_curvature_fallback": false
         },
         {
-          "gradient_norm": 0.020074289868700853,
+          "gradient_norm": 0.020074859192115435,
           "iteration": 4,
-          "objective": -32.98410335251429,
-          "step": 1.7820540811802952
+          "objective": -32.98410344877529,
+          "step": 1.7820926531434367,
+          "trust_region_radius": 4.0,
+          "used_curvature_fallback": false
         },
         {
-          "gradient_norm": 0.00020951898717319495,
+          "gradient_norm": 0.00020946327817342482,
           "iteration": 5,
-          "objective": -32.98432445435948,
-          "step": 0.04905125170163895
+          "objective": -32.98432446425805,
+          "step": 0.0490529830213074,
+          "trust_region_radius": 4.0,
+          "used_curvature_fallback": false
         },
         {
-          "gradient_norm": 2.5185543259535394e-6,
+          "gradient_norm": 3.768544245865904e-8,
           "iteration": 6,
-          "objective": -32.98432462237531,
-          "step": 0.0013174645834002304
+          "objective": -32.98432451841085,
+          "step": 0.001331814050646314,
+          "trust_region_radius": 4.0,
+          "used_curvature_fallback": false
         }
       ],
       "iterations_count": 7,
       "metric_description": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
       "optimizer": "rtr",
       "parameter_relative_error_pct": {
-        "CL": 0.6676695641163022,
-        "Ka": 12.401006315528743,
-        "SIGMA_ADD": 14.137610260923003,
-        "SIGMA_PROP": 14.033202017145545,
-        "V": 10.345223828097012
+        "CL": 0.6676712588018718,
+        "Ka": 12.400993635602005,
+        "SIGMA_ADD": 14.137612806876799,
+        "SIGMA_PROP": 14.033198697316028,
+        "V": 10.345223210164054
       },
       "status": "converged",
-      "wall_clock_ms": 130.499625
+      "wall_clock_ms": 53.996542
     },
     {
-      "converged": true,
-      "final_gradient_norm": 30.493998480768596,
-      "final_objective": -31.133803768524942,
+      "converged": false,
+      "final_gradient_norm": 4.070626994219556,
+      "final_objective": -32.724479367201255,
       "final_parameters": {
-        "CL": 4.226330242122095,
-        "Ka": 1.0450800380145393,
-        "SIGMA_ADD": 0.02819602245916375,
-        "SIGMA_PROP": 0.05091192116175989,
-        "V": 17.234101946981724
+        "CL": 4.000561226155132,
+        "Ka": 1.0521523445433343,
+        "SIGMA_ADD": 0.026671429855048716,
+        "SIGMA_PROP": 0.0511687101342586,
+        "V": 18.00812844792337
       },
-      "initial_objective": -26.765215245260034,
+      "initial_objective": -26.765215318737734,
       "internal_name": "euclidean_steepest_descent_product_manifold",
       "iterations": [
         {
-          "gradient_norm": 22.483656649459657,
+          "gradient_norm": 22.48366022337845,
           "iteration": 0,
-          "objective": -26.765215245260034,
+          "objective": -26.765215318737734,
           "step": 0.25
         },
         {
-          "gradient_norm": 27.483167252395056,
+          "gradient_norm": 27.483171540164758,
           "iteration": 1,
-          "objective": -27.98919129582661,
+          "objective": -27.989190225008524,
           "step": 0.125
         },
         {
-          "gradient_norm": 26.575395372269778,
+          "gradient_norm": 26.57538002794603,
           "iteration": 2,
-          "objective": -28.698944052667187,
+          "objective": -28.69894431126487,
           "step": 0.125
         },
         {
-          "gradient_norm": 28.33674215765729,
+          "gradient_norm": 28.336713869649202,
           "iteration": 3,
-          "objective": -28.847306249434006,
+          "objective": -28.84730682785149,
           "step": 0.125
         },
         {
-          "gradient_norm": 25.289038028728136,
+          "gradient_norm": 25.289033871002943,
           "iteration": 4,
-          "objective": -29.289316310087155,
+          "objective": -29.289316085395036,
           "step": 0.125
         },
         {
-          "gradient_norm": 27.427722820310986,
+          "gradient_norm": 27.427687222829846,
           "iteration": 5,
-          "objective": -29.38364005367255,
+          "objective": -29.383641051414802,
           "step": 0.125
         },
         {
-          "gradient_norm": 25.260719210626245,
+          "gradient_norm": 25.260715721155655,
           "iteration": 6,
-          "objective": -29.71716058036453,
+          "objective": -29.717160549272105,
           "step": 0.125
         },
         {
-          "gradient_norm": 27.499595058054812,
+          "gradient_norm": 27.499563339064036,
           "iteration": 7,
-          "objective": -29.80092274272325,
+          "objective": -29.80092369851672,
           "step": 0.125
         },
         {
-          "gradient_norm": 26.01767060671222,
+          "gradient_norm": 26.01766537968008,
           "iteration": 8,
-          "objective": -30.064883503413878,
+          "objective": -30.06488363455496,
           "step": 0.125
         },
         {
-          "gradient_norm": 27.965730246581337,
+          "gradient_norm": 27.96570357145228,
           "iteration": 9,
-          "objective": -30.135350977981226,
+          "objective": -30.13535189091708,
           "step": 0.125
         },
         {
-          "gradient_norm": 26.877502283915344,
+          "gradient_norm": 26.87749736636264,
           "iteration": 10,
-          "objective": -30.34807503383908,
+          "objective": -30.34807517671506,
           "step": 0.125
         },
         {
-          "gradient_norm": 28.54034223952531,
+          "gradient_norm": 28.540320084237063,
           "iteration": 11,
-          "objective": -30.403610556654705,
+          "objective": -30.403611416604154,
           "step": 0.125
         },
         {
-          "gradient_norm": 27.683560137790053,
+          "gradient_norm": 27.68356543871631,
           "iteration": 12,
-          "objective": -30.577964935128005,
+          "objective": -30.5779650922553,
           "step": 0.125
         },
         {
-          "gradient_norm": 29.146410963669474,
+          "gradient_norm": 29.1463924749028,
           "iteration": 13,
-          "objective": -30.61922315345853,
+          "objective": -30.61922389640835,
           "step": 0.125
         },
         {
-          "gradient_norm": 28.438760657682295,
+          "gradient_norm": 28.4387708203812,
           "iteration": 14,
-          "objective": -30.764149724768128,
+          "objective": -30.76414985239868,
           "step": 0.125
         },
         {
-          "gradient_norm": 29.76281073203316,
+          "gradient_norm": 29.76279533514692,
           "iteration": 15,
-          "objective": -30.792620604007556,
+          "objective": -30.79262120989051,
           "step": 0.125
         },
         {
-          "gradient_norm": 29.155350248495754,
+          "gradient_norm": 29.15535698752313,
           "iteration": 16,
-          "objective": -30.914601056083526,
+          "objective": -30.91460114461795,
           "step": 0.125
         },
         {
-          "gradient_norm": 30.379188857406934,
+          "gradient_norm": 30.379175105657694,
           "iteration": 17,
-          "objective": -30.932008153081068,
+          "objective": -30.932008671331218,
           "step": 0.125
         },
         {
-          "gradient_norm": 29.83968661992703,
+          "gradient_norm": 29.83969019574411,
           "iteration": 18,
-          "objective": -31.03592207883953,
+          "objective": -31.03592210787557,
           "step": 0.125
         },
         {
-          "gradient_norm": 30.98787302369382,
+          "gradient_norm": 30.98786105806988,
           "iteration": 19,
-          "objective": -31.043962354644698,
+          "objective": -31.043962828768674,
           "step": 0.125
         },
         {
-          "gradient_norm": 30.493998480768596,
+          "gradient_norm": 30.494009105687525,
           "iteration": 20,
-          "objective": -31.13357523656675,
-          "step": 0.125
+          "objective": -31.133575218502727,
+          "step": 0.0625
+        },
+        {
+          "gradient_norm": 7.373325502031251,
+          "iteration": 21,
+          "objective": -32.09289516944843,
+          "step": 0.0625
+        },
+        {
+          "gradient_norm": 5.524098309569827,
+          "iteration": 22,
+          "objective": -32.304830557429376,
+          "step": 0.0625
+        },
+        {
+          "gradient_norm": 11.489545625369527,
+          "iteration": 23,
+          "objective": -32.34668737834498,
+          "step": 0.03125
+        },
+        {
+          "gradient_norm": 7.443961155752415,
+          "iteration": 24,
+          "objective": -32.47696609370908,
+          "step": 0.015625
+        },
+        {
+          "gradient_norm": 4.09641871415242,
+          "iteration": 25,
+          "objective": -32.53616631280535,
+          "step": 0.03125
+        },
+        {
+          "gradient_norm": 9.979838372410848,
+          "iteration": 26,
+          "objective": -32.55525019634655,
+          "step": 0.015625
+        },
+        {
+          "gradient_norm": 3.1860618867203243,
+          "iteration": 27,
+          "objective": -32.63081283954973,
+          "step": 0.03125
+        },
+        {
+          "gradient_norm": 7.788686095782617,
+          "iteration": 28,
+          "objective": -32.67084731593664,
+          "step": 0.015625
+        },
+        {
+          "gradient_norm": 4.070626994219556,
+          "iteration": 29,
+          "objective": -32.71543915027419,
+          "step": 0.015625
         }
       ],
-      "iterations_count": 21,
+      "iterations_count": 30,
       "metric_description": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual)",
       "optimizer": "euclidean",
       "parameter_relative_error_pct": {
-        "CL": 5.6582560530523685,
-        "Ka": 12.909996832121722,
-        "SIGMA_ADD": 6.013258469454164,
-        "SIGMA_PROP": 15.146798063733515,
-        "V": 13.82949026509138
+        "CL": 0.014030653878305266,
+        "Ka": 12.32063795472214,
+        "SIGMA_ADD": 11.095233816504276,
+        "SIGMA_PROP": 14.718816442902323,
+        "V": 9.959357760383156
       },
-      "status": "converged",
-      "wall_clock_ms": 477.263
+      "status": "max_iterations",
+      "wall_clock_ms": 380.397833
     }
   ]
 }

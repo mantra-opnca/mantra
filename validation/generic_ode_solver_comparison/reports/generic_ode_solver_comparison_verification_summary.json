@@ -20,7 +20,7 @@
     {
       "name": "wide_carrier higher-order rodas4/bdf cost ratio stays within regression ceiling",
       "passed": true,
-      "cost_ratio": 96.94057070198714,
+      "cost_ratio": 90.81843756303203,
       "ceiling": 200.0
     }
   ]

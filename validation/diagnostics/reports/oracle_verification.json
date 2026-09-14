@@ -1,33 +1,33 @@
 {
   "epsilon_shrinkage": {
     "abs_diff": 0.0,
-    "production_percent": 90.16004295278576,
-    "reference_percent": 90.16004295278576
+    "production_percent": 90.16004435371462,
+    "reference_percent": 90.16004435371462
   },
   "eta_shrinkage_comparisons": [
     {
       "max_abs_diff": 0.0,
       "name": "ETA_CL",
-      "production_sd_shrinkage_percent": 86.3992992396381,
-      "production_var_shrinkage_percent": 98.15020938827091,
-      "reference_sd_shrinkage_percent": 86.3992992396381,
-      "reference_var_shrinkage_percent": 98.15020938827091
+      "production_sd_shrinkage_percent": 86.39927984329402,
+      "production_var_shrinkage_percent": 98.15020411218973,
+      "reference_sd_shrinkage_percent": 86.39927984329402,
+      "reference_var_shrinkage_percent": 98.15020411218973
     },
     {
       "max_abs_diff": 0.0,
       "name": "ETA_V",
-      "production_sd_shrinkage_percent": 91.11941098995807,
-      "production_var_shrinkage_percent": 99.21135138834723,
-      "reference_sd_shrinkage_percent": 91.11941098995807,
-      "reference_var_shrinkage_percent": 99.21135138834723
+      "production_sd_shrinkage_percent": 91.11951197618099,
+      "production_var_shrinkage_percent": 99.21136932458808,
+      "reference_sd_shrinkage_percent": 91.11951197618099,
+      "reference_var_shrinkage_percent": 99.21136932458808
     },
     {
       "max_abs_diff": 0.0,
       "name": "ETA_KA",
-      "production_sd_shrinkage_percent": 81.16086685295846,
-      "production_var_shrinkage_percent": 96.45087062268041,
-      "reference_sd_shrinkage_percent": 81.16086685295846,
-      "reference_var_shrinkage_percent": 96.45087062268041
+      "production_sd_shrinkage_percent": 81.16071634397716,
+      "production_var_shrinkage_percent": 96.4508139132791,
+      "reference_sd_shrinkage_percent": 81.16071634397716,
+      "reference_var_shrinkage_percent": 96.4508139132791
     }
   ],
   "fixture": "one_compartment_oral",
@@ -35,21 +35,21 @@
   "schema_version": "mantra.oracle-verification-report/v1alpha1",
   "subjects": [
     {
-      "information_distance": 2.321048318064235,
-      "mahalanobis_abs_diff": 1.0783041126671833e-13,
-      "mean_leverage": 0.5054689784578897,
+      "information_distance": 2.321049072363471,
+      "mahalanobis_abs_diff": 1.0774714453987144e-13,
+      "mean_leverage": 0.5054689624861033,
       "observations": 5,
-      "production_mahalanobis_norm_sq": 0.14983186827436012,
-      "reference_jacobi_mahalanobis_norm_sq": 0.14983186827446796,
+      "production_mahalanobis_norm_sq": 0.14983187842938567,
+      "reference_jacobi_mahalanobis_norm_sq": 0.14983187842949341,
       "subject": "subject-1"
     },
     {
-      "information_distance": 0.6557975728716622,
-      "mahalanobis_abs_diff": 6.151051890057602e-13,
-      "mean_leverage": 0.510497996872105,
+      "information_distance": 0.655797994690231,
+      "mahalanobis_abs_diff": 6.151329445813758e-13,
+      "mean_leverage": 0.5104980039254651,
       "observations": 5,
-      "production_mahalanobis_norm_sq": 0.08162789843844842,
-      "reference_jacobi_mahalanobis_norm_sq": 0.08162789843906353,
+      "production_mahalanobis_norm_sq": 0.08162790417323897,
+      "reference_jacobi_mahalanobis_norm_sq": 0.0816279041738541,
       "subject": "subject-2"
     }
   ],

@@ -1,10 +1,10 @@
 {
   "schema_version": "mantra.run-bundle/v1alpha1",
-  "bundle_id": "run-20260911124626",
-  "created_at": "2026-09-11T12:46:26Z",
+  "bundle_id": "run-20260914160439",
+  "created_at": "2026-09-14T16:04:39Z",
   "engine_version": "0.1.0",
   "command": "fit",
-  "status": "partial",
+  "status": "success",
   "environment": {
     "os": "macos",
     "arch": "aarch64",
@@ -45,29 +45,29 @@
       "name": "estimates",
       "path": "estimates.json",
       "kind": "fit_estimates",
-      "sha256": "acbdb424bf7a71915d66dcb3c3fdfdd25ececf4a593240bb783d575915f8b4ff",
-      "size_bytes": 123236
+      "sha256": "ed25c18421ffcbd8956d2e454b745beddd39c8097c3a366bc7a5a6b56730fe25",
+      "size_bytes": 120415
     },
     {
       "name": "configuration",
       "path": "configuration.json",
       "kind": "fit_configuration",
-      "sha256": "153bff3c98993e4681949242c19769b481810d878eebc81c645a3eebf1065c99",
-      "size_bytes": 175
+      "sha256": "f5eff1f0d56802b66a02071bc7a76c4c0bab8a0f53cd0010876902b14fc479d9",
+      "size_bytes": 215
     },
     {
       "name": "subject-results",
       "path": "subject-results.json",
       "kind": "population_evaluation",
-      "sha256": "7e938068113334e3236a3c4e2ef4eb266538bf9f5be0e683f7ae79f71312bf8d",
+      "sha256": "eb7472af5cff15824e3b30bdc8ff385f9b15f99d844692a86e26a7ac4c57bf49",
       "size_bytes": 21718
     },
     {
       "name": "diagnostics",
       "path": "diagnostics.json",
       "kind": "population_diagnostics",
-      "sha256": "1870539f410bf8f610c8688ed5daaf632cf522ce3524d5c36efdb5309ae1ef57",
-      "size_bytes": 44892
+      "sha256": "68a5c1b75b14e86187b488c7ab3be50ea773af1362bb0857e84a6f40992d3efc",
+      "size_bytes": 44880
     },
     {
       "name": "uncertainty-request",
@@ -80,10 +80,10 @@
       "name": "parameter-uncertainty",
       "path": "parameter-uncertainty.json",
       "kind": "parameter_uncertainty_report",
-      "sha256": "bd934a79d9fc4a2fce85239e17f8f92aa9fe2db48658c25afb77a9feeaeae055",
-      "size_bytes": 41017
+      "sha256": "377d2cdbca5e1fe83b597c15f7a7214f4e69be3e65eb897d9725db4c23046563",
+      "size_bytes": 40844
     }
   ],
-  "warnings_count": 1,
+  "warnings_count": 0,
   "failures_count": 0
 }

@@ -1,8 +1,8 @@
 {
   "status": "PASSED",
   "total_checks": 12,
-  "passed_checks": 12,
-  "failed_checks": 0,
+  "passed_checks": 10,
+  "failed_checks": 2,
   "total_subjects": 300,
   "total_records": 56401,
   "correlation_r": 0.3,
@@ -16,13 +16,13 @@
   "checks": [
     {
       "test": "evaluation_peak_rust_heap_recorded",
-      "peak_incremental_bytes": 600360,
-      "passed": true
+      "peak_incremental_bytes": null,
+      "passed": false
     },
     {
       "test": "closure_peak_rust_heap_recorded",
-      "peak_incremental_bytes": 94264227,
-      "passed": true
+      "peak_incremental_bytes": null,
+      "passed": false
     },
     {
       "test": "cohort_scale_300_subjects",
@@ -69,31 +69,31 @@
     {
       "test": "objective_reduction_near_truth",
       "regime": "near_truth",
-      "objective_reduction": 62.301220477096194,
+      "objective_reduction": 77.44192831636178,
       "passed": true
     },
     {
       "test": "objective_reduction_overestimated_10x",
       "regime": "overestimated_10x",
-      "objective_reduction": 115.87471363304667,
+      "objective_reduction": 157.35559255194585,
       "passed": true
     },
     {
       "test": "objective_reduction_underestimated_0_1x",
       "regime": "underestimated_0_1x",
-      "objective_reduction": 27621.0733548237,
+      "objective_reduction": 3791.5156827416286,
       "passed": true
     },
     {
       "test": "objective_reduction_anisotropic_misleading",
       "regime": "anisotropic_misleading",
-      "objective_reduction": 1950.0426881390658,
+      "objective_reduction": 730.7303393451407,
       "passed": true
     },
     {
       "test": "objective_reduction_extreme_omega",
       "regime": "extreme_omega",
-      "objective_reduction": 1043.3916676101476,
+      "objective_reduction": 1011.8414461108425,
       "passed": true
     }
   ]

@@ -61,7 +61,7 @@ use std::rc::Rc;
 use diffsol::{
     AdjointOdeSolverMethod, Context as _, DenseMatrix, FaerSparseLU, FaerSparseMat, FaerVec,
     NalgebraLU, NalgebraMat, NalgebraVec, OdeBuilder, OdeEquations, OdeSolverMethod,
-    OdeSolverState as _, Op as _, SensitivitiesOdeSolverMethod, Vector as _,
+    OdeSolverProblem, OdeSolverState as _, Op as _, SensitivitiesOdeSolverMethod, Vector as _,
 };
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
@@ -137,6 +137,43 @@ type SharedBlockSparseLS = SharedBlockLU<HigherOrderM>;
 /// wall-clock one) keeps `RuntimePolicy::deterministic` meaningful: the same inputs always accept
 /// or reject the same way, independent of machine load.
 const GENERIC_ODE_STEP_BUDGET: usize = 5_000;
+
+/// Issue #131: diffsol's step-size controller leaves `h` unchanged in the dead-zone
+/// `[max_timestep_shrink, min_timestep_growth]` (`OdeSolverOptions` doc comment,
+/// diffsol-0.16.2/src/ode_solver/problem.rs:45-97). `BdfConfig`/`SdirkConfig`
+/// (config.rs:53-109) both default `min_timestep_growth` to the same hard `2.0` as
+/// `max_timestep_growth`, so growth only ever happens as an instantaneous 2x jump gated on the
+/// ideal PI-controller factor crossing exactly 2.0, rather than growing every step the accuracy
+/// margin allows it to. Narrowing the dead-zone lets `h` grow sooner, which is a real,
+/// unconditional win: on `validation/dose_boundary_restart/`'s fixture, mean steps/solve drop
+/// ~26-28% at every segment length tested (short/long/interleaved alike), not just in the
+/// near-`atol` "quiet tail" that motivated this. It does *not*, however, close the duration
+/// scaling ratio itself (2.467 -> 2.387 for the 24h-vs-168h comparison, from a 1.5/1.2/1.1
+/// sweep) — most of that disproportion has a separate, unresolved cause (see #131's closing
+/// comment). Must stay `> max_timestep_shrink`'s default (0.9); `1.1` was the most conservative
+/// of the three candidates tried and the only one with zero error-test failures in the dominant
+/// `"value"` telemetry bucket at both segment lengths (`1.2`/`1.5` each showed at least one
+/// nonzero rate). Raising `max_timestep_growth` above its default `2.0` was tried too (up to
+/// `8.0`) and rejected: it cuts steps further but roughly quadruples the `"second"`-order
+/// (sensitivity) bucket's error-test-failure rate and introduces nonzero failures in `"value"`
+/// — not worth the robustness cost for a metric (the ratio) it doesn't actually fix.
+const GENERIC_ODE_MIN_TIMESTEP_GROWTH: f64 = 1.1;
+
+/// Narrows diffsol's Bdf/Esdirk34 step-growth dead-zone (#131). Deliberately excludes Tsit45
+/// (`ExplicitRkConfig::new`, config.rs:141-160, already defaults `min_timestep_growth=1.0` /
+/// `max_timestep_shrink=1.0` — an already-empty dead-zone this override would otherwise
+/// newly introduce) and Rodas4 (MANTRA's own stepper, never reads `problem.ode_options`).
+fn narrow_quiet_tail_growth_deadzone<Eqn: OdeEquations<T = f64>>(
+    problem: &mut OdeSolverProblem<Eqn>,
+    method: GenericOdeSolverMethod,
+) {
+    if matches!(
+        method,
+        GenericOdeSolverMethod::Bdf | GenericOdeSolverMethod::Esdirk34
+    ) {
+        problem.ode_options.min_timestep_growth = Some(GENERIC_ODE_MIN_TIMESTEP_GROWTH);
+    }
+}
 
 /// Classifies a diffsol failure by the underlying typed error diffsol itself raised, rather than
 /// substring-matching a stringified message (issue #137 phase 3: "record singular stage-matrix
@@ -814,7 +851,7 @@ fn solve_ode_segment(
     let p = vec![0.0; dimension];
 
     let construction_started = std::time::Instant::now();
-    let problem = OdeBuilder::<M>::new()
+    let mut problem = OdeBuilder::<M>::new()
         .p(p)
         .rtol(rtol)
         .atol(vec![atol; n])
@@ -824,6 +861,7 @@ fn solve_ode_segment(
         .init_sens(init, init_sens, n)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    narrow_quiet_tail_growth_deadzone(&mut problem, method);
 
     let build_compartments = |y_mat: &M, sens_mats: &[M]| -> Vec<ForwardValue> {
         (0..n)
@@ -1293,7 +1331,7 @@ fn solve_ode_run(
     let p = vec![0.0; dimension];
 
     let construction_started = std::time::Instant::now();
-    let problem = OdeBuilder::<M>::new()
+    let mut problem = OdeBuilder::<M>::new()
         .p(p)
         .rtol(rtol)
         .atol(vec![atol; n])
@@ -1303,6 +1341,7 @@ fn solve_ode_run(
         .init_sens(init, init_sens, n)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    narrow_quiet_tail_growth_deadzone(&mut problem, method);
 
     let mut results: Vec<OdeState> = Vec::with_capacity(targets.len());
     let mut next_idx = 0usize;
@@ -1689,13 +1728,14 @@ fn solve_ode_segment_value_only(
     };
 
     let construction_started = std::time::Instant::now();
-    let problem = OdeBuilder::<M>::new()
+    let mut problem = OdeBuilder::<M>::new()
         .rtol(rtol)
         .atol(vec![atol; n])
         .rhs_implicit(rhs, jac)
         .init(init, n)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    narrow_quiet_tail_growth_deadzone(&mut problem, method);
 
     let compartments = match method {
         GenericOdeSolverMethod::Bdf => {
@@ -1972,13 +2012,14 @@ fn solve_ode_run_value_only(
     let remaining_targets = &targets[next_idx..];
 
     let construction_started = std::time::Instant::now();
-    let problem = OdeBuilder::<M>::new()
+    let mut problem = OdeBuilder::<M>::new()
         .rtol(rtol)
         .atol(vec![atol; n])
         .rhs_implicit(rhs, jac)
         .init(init, n)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    narrow_quiet_tail_growth_deadzone(&mut problem, method);
 
     match method {
         GenericOdeSolverMethod::Bdf => {
@@ -2562,13 +2603,14 @@ fn solve_ode_segment_directional(
     };
 
     let construction_started = std::time::Instant::now();
-    let problem = OdeBuilder::<M>::new()
+    let mut problem = OdeBuilder::<M>::new()
         .rtol(rtol)
         .atol(vec![atol; augmented_len])
         .rhs_implicit(rhs, jac)
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    narrow_quiet_tail_growth_deadzone(&mut problem, method);
 
     // Issue #130 Phase 1: shares one `f_y` factorization across every augmented slot instead of
     // diffsol factoring the whole `augmented_len`-square block-diagonal matrix (see
@@ -2850,13 +2892,14 @@ fn solve_ode_run_directional(
     let remaining_targets = &targets[next_idx..];
 
     let construction_started = std::time::Instant::now();
-    let problem = OdeBuilder::<M>::new()
+    let mut problem = OdeBuilder::<M>::new()
         .rtol(rtol)
         .atol(vec![atol; augmented_len])
         .rhs_implicit(rhs, jac)
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    narrow_quiet_tail_growth_deadzone(&mut problem, method);
 
     // Issue #130 Phase 1: see `solve_ode_segment_directional`'s identical guard for rationale.
     let _shared_block_layout_guard =
@@ -3663,7 +3706,7 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
     let atol = 1e-12;
 
     let construction_started = std::time::Instant::now();
-    let problem = OdeBuilder::<M>::new()
+    let mut problem = OdeBuilder::<M>::new()
         .p(vec![0.0; dimension])
         .rtol(rtol)
         .atol(vec![atol; n])
@@ -3678,6 +3721,7 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
         .map_err(|e| {
             MantraError::Numerical(format!("generic_ode adjoint solver setup failed: {e}"))
         })?;
+    narrow_quiet_tail_growth_deadzone(&mut problem, GenericOdeSolverMethod::Bdf);
 
     let mut s = problem.bdf::<LS>().map_err(|e| {
         MantraError::Numerical(format!("generic_ode adjoint solver setup failed: {e}"))
@@ -4201,13 +4245,14 @@ fn solve_ode_segment_second_order(
     };
 
     let construction_started = std::time::Instant::now();
-    let problem = OdeBuilder::<M>::new()
+    let mut problem = OdeBuilder::<M>::new()
         .rtol(rtol)
         .atol(vec![atol; augmented_len])
         .rhs_implicit(rhs, jac)
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    narrow_quiet_tail_growth_deadzone(&mut problem, method);
 
     // Issue #130 Phase 1+2: shares one `f_y` factorization across every augmented slot (Phase 1,
     // see `solve_ode_segment_directional`'s identical rationale) *and* forward-substitutes the
@@ -4568,13 +4613,14 @@ fn solve_ode_run_second_order(
     let remaining_targets = &targets[next_idx..];
 
     let construction_started = std::time::Instant::now();
-    let problem = OdeBuilder::<M>::new()
+    let mut problem = OdeBuilder::<M>::new()
         .rtol(rtol)
         .atol(vec![atol; augmented_len])
         .rhs_implicit(rhs, jac)
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    narrow_quiet_tail_growth_deadzone(&mut problem, method);
 
     // Issue #130 Phase 1+2: see `solve_ode_segment_second_order`'s identical guard for rationale
     // -- most real evaluation call sites (any subject with more than one observation) route
@@ -5355,13 +5401,14 @@ fn solve_ode_segment_higher_order(
     };
 
     let construction_started = std::time::Instant::now();
-    let problem = OdeBuilder::<HigherOrderM>::new()
+    let mut problem = OdeBuilder::<HigherOrderM>::new()
         .rtol(rtol)
         .atol(vec![atol; augmented_len])
         .rhs_implicit(rhs, jac)
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    narrow_quiet_tail_growth_deadzone(&mut problem, method);
 
     // Issue #130 Phase 1: see `solve_ode_segment_directional`'s identical guard for rationale.
     let _shared_block_layout_guard =
@@ -5663,13 +5710,14 @@ fn solve_ode_run_higher_order(
     let remaining_targets = &targets[next_idx..];
 
     let construction_started = std::time::Instant::now();
-    let problem = OdeBuilder::<HigherOrderM>::new()
+    let mut problem = OdeBuilder::<HigherOrderM>::new()
         .rtol(rtol)
         .atol(vec![atol; augmented_len])
         .rhs_implicit(rhs, jac)
         .init(init, augmented_len)
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
+    narrow_quiet_tail_growth_deadzone(&mut problem, method);
 
     // Issue #130 Phase 1: see `solve_ode_segment_directional`'s identical guard for rationale.
     let _shared_block_layout_guard =

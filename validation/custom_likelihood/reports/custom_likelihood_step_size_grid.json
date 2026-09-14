@@ -64,45 +64,45 @@
   },
   "subject_conditional_mode": {
     "eta": [
-      0.07129167001837293,
-      0.03218647226046503,
-      -0.0013525406879441653
+      0.07129167001836784,
+      0.03218647226088079,
+      -0.0013525406879495605
     ],
     "fixture": "one_compartment_poisson",
     "rows": [
       {
-        "gradient_max_abs_error": 0.00006892834252447688,
-        "hessian_max_abs_error": 0.0001301893462439807,
+        "gradient_max_abs_error": 0.00006892834254923486,
+        "hessian_max_abs_error": 0.00013018935040742807,
         "step": 0.01
       },
       {
-        "gradient_max_abs_error": 6.892777256739535e-7,
-        "hessian_max_abs_error": 1.3012060833261785e-6,
+        "gradient_max_abs_error": 6.892788162460306e-7,
+        "hessian_max_abs_error": 1.3018719396962197e-6,
         "step": 0.001
       },
       {
-        "gradient_max_abs_error": 6.886693104668495e-9,
-        "hessian_max_abs_error": 2.028785033303393e-7,
+        "gradient_max_abs_error": 6.8868954983258845e-9,
+        "hessian_max_abs_error": 3.534641486169221e-7,
         "step": 0.0001
       },
       {
-        "gradient_max_abs_error": 1.2321443865204174e-10,
-        "hessian_max_abs_error": 0.000020964176666637968,
+        "gradient_max_abs_error": 1.0484957346790225e-10,
+        "hessian_max_abs_error": 0.000028775173580797286,
         "step": 0.00001
       },
       {
-        "gradient_max_abs_error": 2.1203228062205426e-10,
-        "hessian_max_abs_error": 0.001054802498849483,
+        "gradient_max_abs_error": 7.555158460653688e-10,
+        "hessian_max_abs_error": 0.0016668191956981104,
         "step": 1e-6
       },
       {
-        "gradient_max_abs_error": 8.712867427540516e-9,
-        "hessian_max_abs_error": 0.2789975614278095,
+        "gradient_max_abs_error": 4.30822952486587e-9,
+        "hessian_max_abs_error": 0.3427273323605444,
         "step": 1e-7
       },
       {
-        "gradient_max_abs_error": 3.983406708998882e-8,
-        "hessian_max_abs_error": 29.322431885621896,
+        "gradient_max_abs_error": 9.33913966421479e-8,
+        "hessian_max_abs_error": 17.55111291540124,
         "step": 1e-8
       }
     ]

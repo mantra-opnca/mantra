@@ -36,10 +36,17 @@
     "eta_max_iterations": 200,
     "eta_optimizer": "damped_newton",
     "laplace_gradient_backend": "full_implicit_closure",
+    "eta_predictor": "off",
     "capture_subject_failures": false,
     "retry_captured_subjects": true,
     "unidentifiable_eta_policy": "ignore",
-    "identifiability_threshold": 0.01
+    "identifiability_threshold": 0.01,
+    "generic_ode_solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "bdf",
+      "higher_order": "bdf"
+    }
   },
   "evaluation_coordinates": [
     {
@@ -753,8 +760,8 @@
               "value": 1.0987535513473614
             }
           ],
-          "population_objective": 2.4611956179256835,
-          "objective_change": 0.07621744008454145,
+          "population_objective": 2.461195496099517,
+          "objective_change": 0.07621744512633688,
           "predictions": [
             {
               "subject": "subject-1",
@@ -877,8 +884,8 @@
               "value": 1.3105759687731435
             }
           ],
-          "population_objective": 2.4003776393558334,
-          "objective_change": 0.015399461514691293,
+          "population_objective": 2.4003778261512623,
+          "objective_change": 0.015399775178082109,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1012,8 +1019,8 @@
               "value": 1.0218437996865954
             }
           ],
-          "population_objective": 2.591036626787154,
-          "objective_change": 0.206058448946012,
+          "population_objective": 2.5910365868606022,
+          "objective_change": 0.20605853588742207,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1136,8 +1143,8 @@
               "value": 1.4092173387377358
             }
           ],
-          "population_objective": 2.4832026319360025,
-          "objective_change": 0.09822445409486047,
+          "population_objective": 2.4832028326510667,
+          "objective_change": 0.09822478167788651,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1250,27 +1257,27 @@
     "chart": "log-positive",
     "metric_information_kind": "individual_expected_fim_at_eta_zero",
     "full_gradient_covector": [
-      -0.5188145837324085,
-      -1.2953445025690158,
-      0.29376406887111306
+      -0.5188144927230631,
+      -1.29533644494394,
+      0.29375902092596284
     ],
     "stop_gradient_covector": [
-      6.1739147444664155,
-      3.9079043426662396,
-      -2.1089501301394002
+      6.173915994588157,
+      3.9079121118279616,
+      -2.1089550449572094
     ],
     "correction_covector": [
-      -6.6927293281988245,
-      -5.203248845235255,
-      2.4027141990105134
+      -6.69273048731122,
+      -5.203248556771902,
+      2.4027140658831723
     ],
-    "full_dual_metric_norm": 0.08019639261143036,
-    "stop_dual_metric_norm": 0.35296937761173147,
-    "correction_dual_metric_norm": 0.3931508812724063,
-    "correction_to_full_ratio": 4.90235119648475,
-    "full_stop_dual_metric_cosine": -0.41595506446410646,
+    "full_dual_metric_norm": 0.08019624068374502,
+    "stop_dual_metric_norm": 0.35296964858140945,
+    "correction_dual_metric_norm": 0.393150919390559,
+    "correction_to_full_ratio": 4.902360959049878,
+    "full_stop_dual_metric_cosine": -0.41595311416183645,
     "resolved_metric_rank": 3,
-    "max_adjoint_solve_relative_residual": 2.1191371094132237e-16,
+    "max_adjoint_solve_relative_residual": 1.808075997556732e-16,
     "interpretation": "diagnostic only: STOP holds conditional modes fixed and is not an exact LaplaceContinuous gradient; norms use the pseudoinverse on the declared metric's resolved positive eigenspace"
   }
 }
