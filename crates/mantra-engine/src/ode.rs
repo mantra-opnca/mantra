@@ -559,6 +559,20 @@ fn generic_ode_kernel(model: &ExecutableModelPlan) -> Result<&CompiledOdeCompone
 /// by the caller (`simulate_subject_ode_forward`) outside this function, exactly like the spike's
 /// proven per-segment pattern (`validation/solver-spike/README.md`): diffsol only ever integrates
 /// one smooth segment at a time, seeded from an already-known `(y0, dy0/dp)`.
+/// `GenericOdeSolverMethod::Rodas4Jet` (issue #145 phase 1) is wired in only at `second_order`/
+/// `higher_order` — `rodas4.rs`'s existing widened-`f64` `Rodas4` path is already adequate at
+/// `value_only`/`first_order` (issue #137's own finding: no augmentation blowup to avoid there),
+/// so there is no jet-valued stepper at those orders, or at the directional/matrix-free variants
+/// (issue #128), this phase. Selecting `Rodas4Jet` there is a validation error, not a silent
+/// fallback to `Rodas4`.
+fn rodas4_jet_unimplemented_order() -> MantraError {
+    MantraError::Unsupported(
+        "GenericOdeSolverMethod::Rodas4Jet is implemented only at second_order/higher_order \
+         (issue #145 phase 1); select Rodas4 or another method for this derivative order"
+            .into(),
+    )
+}
+
 #[allow(clippy::too_many_arguments)]
 fn solve_ode_segment(
     ode: &CompiledOdeComponent,
@@ -1041,6 +1055,7 @@ fn solve_ode_segment(
                 })
                 .collect()
         }
+        GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
     };
 
     Ok(OdeState {
@@ -1542,6 +1557,7 @@ fn solve_ode_run(
                 })
                 .collect()
         }
+        GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
     };
     results.extend(extra);
 
@@ -1804,6 +1820,7 @@ fn solve_ode_segment_value_only(
             )?;
             extract(&results[0])
         }
+        GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
     };
 
     Ok(OdeState {
@@ -2107,6 +2124,7 @@ fn solve_ode_run_value_only(
                     .map(|(y, &time)| extract(y, time)),
             );
         }
+        GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
     }
 
     Ok(results)
@@ -2685,6 +2703,7 @@ fn solve_ode_segment_directional(
             )?;
             extract(&results[0])
         }
+        GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
     };
 
     Ok(OdeState {
@@ -2990,6 +3009,7 @@ fn solve_ode_run_directional(
                     .map(|(y, &time)| extract(y, time)),
             );
         }
+        GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
     }
 
     Ok(results)
@@ -4327,6 +4347,26 @@ fn solve_ode_segment_second_order(
             )?;
             extract(&results[0])
         }
+        GenericOdeSolverMethod::Rodas4Jet => {
+            let results = crate::rodas4_jet::drive_rodas4_jet_run(
+                plan,
+                &compartment_ids,
+                fixed,
+                random,
+                dose_index,
+                infusion_rate,
+                state.compartments.clone(),
+                state.time,
+                &[target],
+                rtol,
+                atol,
+                order,
+            )?;
+            results
+                .into_iter()
+                .next()
+                .expect("single target produces one result")
+        }
     };
 
     Ok(OdeStateSecondOrder {
@@ -4712,6 +4752,31 @@ fn solve_ode_run_second_order(
                 raw.iter()
                     .zip(remaining_targets)
                     .map(|(y, &time)| extract(y, time)),
+            );
+        }
+        GenericOdeSolverMethod::Rodas4Jet => {
+            let raw = crate::rodas4_jet::drive_rodas4_jet_run(
+                plan,
+                &compartment_ids,
+                fixed,
+                random,
+                dose_index,
+                infusion_rate,
+                state.compartments.clone(),
+                base_time,
+                remaining_targets,
+                rtol,
+                atol,
+                order,
+            )?;
+            results.extend(
+                raw.into_iter()
+                    .zip(remaining_targets)
+                    .map(|(compartments, &time)| OdeStateSecondOrder {
+                        compartments,
+                        infusion_rate,
+                        time,
+                    }),
             );
         }
     }
@@ -5480,6 +5545,26 @@ fn solve_ode_segment_higher_order(
             )?;
             extract(&results[0])
         }
+        GenericOdeSolverMethod::Rodas4Jet => {
+            let results = crate::rodas4_jet::drive_rodas4_jet_run(
+                plan,
+                &compartment_ids,
+                fixed,
+                random,
+                dose_index,
+                infusion_rate,
+                state.compartments.clone(),
+                state.time,
+                &[target],
+                rtol,
+                atol,
+                telemetry::SolveOrder::Higher,
+            )?;
+            results
+                .into_iter()
+                .next()
+                .expect("single target produces one result")
+        }
     };
 
     Ok(OdeStateHigherOrder {
@@ -5806,6 +5891,31 @@ fn solve_ode_run_higher_order(
                 raw.iter()
                     .zip(remaining_targets)
                     .map(|(y, &time)| extract(y, time)),
+            );
+        }
+        GenericOdeSolverMethod::Rodas4Jet => {
+            let raw = crate::rodas4_jet::drive_rodas4_jet_run(
+                plan,
+                &compartment_ids,
+                fixed,
+                random,
+                dose_index,
+                infusion_rate,
+                state.compartments.clone(),
+                base_time,
+                remaining_targets,
+                rtol,
+                atol,
+                telemetry::SolveOrder::Higher,
+            )?;
+            results.extend(
+                raw.into_iter()
+                    .zip(remaining_targets)
+                    .map(|(compartments, &time)| OdeStateHigherOrder {
+                        compartments,
+                        infusion_rate,
+                        time,
+                    }),
             );
         }
     }
@@ -7324,6 +7434,122 @@ mod tests {
                         "index ({i},{j}): ode/v={} analytical={}",
                         ode.hessian[i][j] / v,
                         analytical.hessian[i][j]
+                    );
+                }
+            }
+        }
+    }
+
+    /// Issue #145 phase 1: cross-checks the jet-valued Rodas4 prototype against both the
+    /// production default (`bdf`) and the existing widened-`f64` `Rodas4` on the same linear
+    /// one-compartment `generic_ode` fixture the rest of this module already validates the
+    /// widened-system solvers against. Fails an implementation that silently drops the stage
+    /// matrix's own parameter/eta derivative dependence (the failure mode the issue calls out for
+    /// a naive jet-valued Jacobian), since every retained derivative order is checked, not just
+    /// the predicted value.
+    #[test]
+    fn generic_ode_rodas4_jet_second_order_matches_bdf_and_rodas4() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let cl = 4.0;
+        let v = 20.0;
+        let plan = one_compartment_generic_ode_model(cl, v);
+        let subject = bolus_then_observations(100.0, &[0.5, 1.0, 2.0, 4.0]);
+        let eta = vec![0.3];
+
+        let bdf = simulate_subject_with_second_order_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let rodas4 = simulate_subject_with_second_order_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy {
+                second_order: GenericOdeSolverMethod::Rodas4,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let rodas4_jet = simulate_subject_with_second_order_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy {
+                second_order: GenericOdeSolverMethod::Rodas4Jet,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        for ((b, r), j) in bdf.iter().zip(&rodas4).zip(&rodas4_jet) {
+            let scale = |x: f64| x.abs().max(1.0);
+            assert!(
+                (j.prediction.prediction - b.prediction.prediction).abs()
+                    / scale(b.prediction.prediction)
+                    < 1e-5
+            );
+            assert!(
+                (j.prediction.prediction - r.prediction.prediction).abs()
+                    / scale(r.prediction.prediction)
+                    < 1e-8
+            );
+            assert!(
+                (j.eta_gradient[0] - b.eta_gradient[0]).abs() / scale(b.eta_gradient[0]) < 1e-4
+            );
+            assert!(
+                (j.eta_hessian[0][0] - b.eta_hessian[0][0]).abs() / scale(b.eta_hessian[0][0])
+                    < 1e-3
+            );
+        }
+    }
+
+    /// The `HigherOrderDual` sibling of
+    /// `generic_ode_rodas4_jet_second_order_matches_bdf_and_rodas4`, checking every retained
+    /// derivative order (value through fourth) instead of just value/gradient/Hessian.
+    #[test]
+    fn generic_ode_rodas4_jet_higher_order_matches_bdf() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let cl = 4.0;
+        let v = 20.0;
+        let plan = one_compartment_generic_ode_model(cl, v);
+        let subject = bolus_then_observations(100.0, &[0.5, 1.0, 2.0, 4.0]);
+        let eta = vec![0.15];
+
+        let bdf = crate::simulate_subject_with_joint_higher_order_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GradingPolicy::Dense,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let rodas4_jet = crate::simulate_subject_with_joint_higher_order_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GradingPolicy::Dense,
+            GenericOdeSolverPolicy {
+                higher_order: GenericOdeSolverMethod::Rodas4Jet,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(bdf.len(), rodas4_jet.len());
+
+        let dimension = plan.fixed_parameter_ids.len() + 1;
+        for (b, j) in bdf.iter().zip(&rodas4_jet) {
+            let scale = |x: f64| x.abs().max(1.0);
+            assert!((j.dual.value - b.dual.value).abs() / scale(b.dual.value) < 1e-5);
+            for i in 0..dimension {
+                assert!((j.dual.d1[i] - b.dual.d1[i]).abs() / scale(b.dual.d1[i]) < 1e-4);
+            }
+            for i in 0..dimension {
+                for k in 0..dimension {
+                    assert!(
+                        (j.dual.d2[i][k] - b.dual.d2[i][k]).abs() / scale(b.dual.d2[i][k]) < 1e-3
                     );
                 }
             }

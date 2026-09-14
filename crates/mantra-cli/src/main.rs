@@ -50,9 +50,10 @@ fn parse_generic_ode_solver_method(value: &str) -> Result<model::GenericOdeSolve
         "tsit45" => Ok(model::GenericOdeSolverMethod::Tsit45),
         "esdirk34" => Ok(model::GenericOdeSolverMethod::Esdirk34),
         "rodas4" => Ok(model::GenericOdeSolverMethod::Rodas4),
+        "rodas4_jet" => Ok(model::GenericOdeSolverMethod::Rodas4Jet),
         other => anyhow::bail!(
             "unrecognized generic_ode solver method '{other}' (expected bdf, tsit45, esdirk34, \
-             or rodas4)"
+             rodas4, or rodas4_jet)"
         ),
     }
 }

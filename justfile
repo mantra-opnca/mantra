@@ -148,6 +148,16 @@ generic-ode-solver-comparison-spike:
     cargo run --release -p mantra-fit --example generic_ode_solver_comparison
     python3 validation/scripts/verify_generic_ode_solver_comparison.py
 
+# Issue #145 phase 1: does propagating jet-valued state (SecondOrderDual/HigherOrderDual) through
+# Rodas4 at physical-ODE-state width, instead of integrating a widened scalar sensitivity system,
+# avoid the ~97x-vs-bdf Jacobian-cost blowup issue #137 measured for the existing widened-f64
+# Rodas4 at higher order on a wide-augmented-carrier fixture? Exploratory investigation, not a
+# correctness/scientific-invariant gate — deliberately not part of `validation`. See
+# validation/rodas4_jet_comparison/README.md.
+rodas4-jet-comparison-spike:
+    cargo run --release -p mantra-fit --example rodas4_jet_comparison
+    python3 validation/scripts/verify_rodas4_jet_comparison.py
+
 # Issue #130 decision-gate spike: does exploiting the augmented Newton Jacobian's true
 # block-lower-triangular structure (vs. today's block-diagonal-approximate preconditioner) pay off
 # for bdf/esdirk34's second-order and higher-order generic_ode solves? Exploratory investigation,

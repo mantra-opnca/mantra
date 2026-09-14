@@ -1,0 +1,29 @@
+{
+  "schema_version": "mantra.validation.rodas4-jet-comparison-verification/v1alpha1",
+  "all_passed": true,
+  "checks": [
+    {
+      "name": "every fixture/order/method combination is present",
+      "passed": true,
+      "missing": []
+    },
+    {
+      "name": "linear_twin control: rodas4 and rodas4_jet agree with bdf within regression tolerance",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "name": "rodas4_jet prediction/gradient accuracy holds across every fixture/order",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "name": "wide_carrier higher-order rodas4_jet stays cheap vs bdf and faster than rodas4",
+      "passed": true,
+      "cost_ratio_vs_bdf": 2.8234890453421495,
+      "cost_ratio_ceiling": 15.0,
+      "speedup_vs_rodas4": 32.043267436241635,
+      "speedup_floor": 2.0
+    }
+  ]
+}

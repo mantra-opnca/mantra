@@ -7628,6 +7628,13 @@ pub enum GenericOdeSolverMethod {
     Tsit45,
     Esdirk34,
     Rodas4,
+    /// Issue #145 phase 1 research policy: the same Rodas4 tableau as `Rodas4`, but propagated
+    /// through a physical-ODE-state-width jet-valued state (`SecondOrderDual`/`HigherOrderDual`)
+    /// instead of a widened scalar sensitivity system. Only implemented at `second_order`/
+    /// `higher_order` — selecting it at `value_only`/`first_order` is a validation error, since
+    /// `Rodas4`'s existing widened-f64 path is already adequate there (issue #137's own finding)
+    /// and no jet-valued stepper is wired in at those orders this phase.
+    Rodas4Jet,
 }
 
 /// Per-derivative-order `generic_ode` solver selection (issue #137). A single scalar is

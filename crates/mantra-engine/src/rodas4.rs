@@ -64,36 +64,36 @@ use mantra_types::{MantraError, OdeSolverFailureKind, Result};
 
 use crate::telemetry;
 
-const STAGES: usize = 6;
+pub(crate) const STAGES: usize = 6;
 
 /// Deterministic (not wall-clock) safety valve mirroring `ode.rs::GENERIC_ODE_STEP_BUDGET`: the
 /// maximum number of *accepted* steps a single `drive_rodas4_run` call may take before it fails
 /// rather than looping indefinitely on a pathological trial point.
-const RODAS4_STEP_BUDGET: usize = 5_000;
+pub(crate) const RODAS4_STEP_BUDGET: usize = 5_000;
 
 /// Smallest step size this stepper will attempt before giving up and reporting
 /// `MinimumStepSizeReached`, relative to the total remaining integration distance. Prevents an
 /// infinite accept/reject shrink loop on a stage matrix that stays singular (or an error estimate
 /// that never satisfies tolerance) as `h -> 0`.
-const MIN_RELATIVE_STEP: f64 = 1e-12;
+pub(crate) const MIN_RELATIVE_STEP: f64 = 1e-12;
 
 /// Hairer & Wanner's RODAS tableau convention: rows `i` use only entries `j < i`; `gamma` is the
 /// (constant, diagonal) Rosenbrock parameter; `err_exp = 1/(p_hat+1)` for the embedded
 /// lower-order (here 3rd-order) error estimate.
-struct Tableau {
-    a: [[f64; STAGES]; STAGES],
-    c: [[f64; STAGES]; STAGES],
-    gamma: f64,
-    err_exp: f64,
+pub(crate) struct Tableau {
+    pub(crate) a: [[f64; STAGES]; STAGES],
+    pub(crate) c: [[f64; STAGES]; STAGES],
+    pub(crate) gamma: f64,
+    pub(crate) err_exp: f64,
     /// Dense-output (continuous extension) rows: `kappa_row = sum_i h[row][i] * k_i`. Rodas4 uses
     /// 2 rows (quadratic in the interpolation parameter theta); see [`interpolate_stage_vectors`].
-    h: [[f64; STAGES]; 2],
+    pub(crate) h: [[f64; STAGES]; 2],
 }
 
 /// Rodas4 (Hairer & Wanner, *Solving ODEs II* IV.7): 6 stages, order 4(3), L-stable, stiffly
 /// accurate (`b_i = a[STAGES-1][i]`, `b_s = 1`). Coefficients transcribed from FeRx's `RODAS4`
 /// constant (itself from `OrdinaryDiffEq.jl`'s `Rodas4Tableau`).
-const RODAS4: Tableau = Tableau {
+pub(crate) const RODAS4: Tableau = Tableau {
     a: [
         [0.0; STAGES],
         [1.544, 0.0, 0.0, 0.0, 0.0, 0.0],
@@ -301,12 +301,12 @@ where
 /// Relative step-size scale for [`build_fd_jacobian`]'s forward differences: `sqrt(f64::EPSILON)`,
 /// the standard forward-difference compromise between truncation error (shrinks with `h`) and
 /// floating-point cancellation error (grows as `h -> 0`).
-const FD_RELATIVE_STEP: f64 = 1.490_116_119_384_765_6e-8;
+pub(crate) const FD_RELATIVE_STEP: f64 = 1.490_116_119_384_765_6e-8;
 
 /// Floor under [`FD_RELATIVE_STEP`]'s scaling so a component sitting at (or near) zero — an
 /// unreached compartment, a Hessian slot before any curvature has accumulated — still gets a
 /// usable perturbation instead of `h = 0`.
-const FD_STEP_FLOOR: f64 = 1e-8;
+pub(crate) const FD_STEP_FLOOR: f64 = 1e-8;
 
 /// The *exact* (non-block-diagonal) Jacobian of `rhs_op.call_inplace`, obtained by forward-
 /// differencing the augmented right-hand side directly rather than probing the hand-supplied

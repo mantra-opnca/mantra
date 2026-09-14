@@ -5,6 +5,7 @@ mod michaelis_menten;
 pub mod ode;
 pub mod rng;
 mod rodas4;
+mod rodas4_jet;
 mod shared_block_solver;
 pub mod simulate;
 pub mod telemetry;
