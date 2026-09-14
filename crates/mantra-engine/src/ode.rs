@@ -551,6 +551,22 @@ fn generic_ode_kernel(model: &ExecutableModelPlan) -> Result<&CompiledOdeCompone
     }
 }
 
+/// `GenericOdeSolverMethod::Rodas4Jet` (issue #145) is wired in at `first_order`/`second_order`/
+/// `higher_order`. Not at `value_only`: there is no dual/jet content to propagate at that order
+/// (the physical state carries no derivative information at all), so the existing widened-`f64`
+/// `Rodas4` path already *is* the degenerate physical-state-width case there (`chunk_len == 1`) —
+/// a `Rodas4Jet` arm would be a no-op alias, not a second implementation, so this is a permanent
+/// scope boundary, not a deferral. Also not at the directional/matrix-free variants (issue #128)
+/// this phase. Selecting `Rodas4Jet` at an unwired order is a validation error, not a silent
+/// fallback to `Rodas4`.
+fn rodas4_jet_unimplemented_order() -> MantraError {
+    MantraError::Unsupported(
+        "GenericOdeSolverMethod::Rodas4Jet is implemented only at first_order/second_order/\
+         higher_order; select Rodas4 or another method for this derivative order"
+            .into(),
+    )
+}
+
 /// One diffsol solve advancing `state` by `target - state.time`, always computing first-order
 /// forward sensitivities (dimension is always `fixed_parameter_ids.len() + eta_ids.len() >= 2`,
 /// since `compile()` requires at least one structural fixed parameter and a non-empty
@@ -559,20 +575,6 @@ fn generic_ode_kernel(model: &ExecutableModelPlan) -> Result<&CompiledOdeCompone
 /// by the caller (`simulate_subject_ode_forward`) outside this function, exactly like the spike's
 /// proven per-segment pattern (`validation/solver-spike/README.md`): diffsol only ever integrates
 /// one smooth segment at a time, seeded from an already-known `(y0, dy0/dp)`.
-/// `GenericOdeSolverMethod::Rodas4Jet` (issue #145 phase 1) is wired in only at `second_order`/
-/// `higher_order` — `rodas4.rs`'s existing widened-`f64` `Rodas4` path is already adequate at
-/// `value_only`/`first_order` (issue #137's own finding: no augmentation blowup to avoid there),
-/// so there is no jet-valued stepper at those orders, or at the directional/matrix-free variants
-/// (issue #128), this phase. Selecting `Rodas4Jet` there is a validation error, not a silent
-/// fallback to `Rodas4`.
-fn rodas4_jet_unimplemented_order() -> MantraError {
-    MantraError::Unsupported(
-        "GenericOdeSolverMethod::Rodas4Jet is implemented only at second_order/higher_order \
-         (issue #145 phase 1); select Rodas4 or another method for this derivative order"
-            .into(),
-    )
-}
-
 #[allow(clippy::too_many_arguments)]
 fn solve_ode_segment(
     ode: &CompiledOdeComponent,
@@ -1055,7 +1057,26 @@ fn solve_ode_segment(
                 })
                 .collect()
         }
-        GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
+        GenericOdeSolverMethod::Rodas4Jet => {
+            let results = crate::rodas4_jet::drive_rodas4_jet_run(
+                plan,
+                &compartment_ids,
+                fixed,
+                random,
+                dose_index,
+                infusion_rate,
+                state.compartments.clone(),
+                state.time,
+                &[target],
+                rtol,
+                atol,
+                telemetry::SolveOrder::First,
+            )?;
+            results
+                .into_iter()
+                .next()
+                .expect("single target produces one result")
+        }
     };
 
     Ok(OdeState {
@@ -1557,7 +1578,31 @@ fn solve_ode_run(
                 })
                 .collect()
         }
-        GenericOdeSolverMethod::Rodas4Jet => return Err(rodas4_jet_unimplemented_order()),
+        GenericOdeSolverMethod::Rodas4Jet => {
+            let abs_targets: Vec<f64> = dts.iter().map(|&dt| base_time + dt).collect();
+            let raw = crate::rodas4_jet::drive_rodas4_jet_run(
+                plan,
+                &compartment_ids,
+                fixed,
+                random,
+                dose_index,
+                infusion_rate,
+                state.compartments.clone(),
+                base_time,
+                &abs_targets,
+                rtol,
+                atol,
+                telemetry::SolveOrder::First,
+            )?;
+            raw.into_iter()
+                .zip(&dts)
+                .map(|(compartments, &dt)| OdeState {
+                    compartments,
+                    infusion_rate,
+                    time: base_time + dt,
+                })
+                .collect()
+        }
     };
     results.extend(extra);
 
@@ -6321,6 +6366,125 @@ mod tests {
         model.compile().unwrap()
     }
 
+    /// Two-compartment linear transfer system (`A -> B`, elimination from `B` only), rates
+    /// `k_ab`/`k_b_elim` widely separated (default 100x) for genuine stiffness — issue #145
+    /// phase 2C's independent-oracle fixture: `stiff_linear_transfer_matrix` below builds the
+    /// *exact same* rate matrix as a standalone `matrix_exponential::TransferMatrix` (a
+    /// production algorithm independently implemented from `generic_ode`'s Rodas4/BDF numerical
+    /// integration, per AGENTS.md's production/reference-algorithm-independence invariant), so
+    /// `x(t) = matrix_exp(K*t) * x(0)` is a genuine closed-form ground truth, not another
+    /// numerically-integrated comparison like every other fixture in this spike.
+    fn stiff_linear_generic_ode_model(k_ab: f64, k_b_elim: f64) -> ExecutableModelPlan {
+        let model = ScientificModel {
+            id: SemanticId("stiff_linear".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("K_AB".into()),
+                    value: k_ab,
+                    unit: Unit::new("1/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("K_B_ELIM".into()),
+                    value: k_b_elim,
+                    unit: Unit::new("1/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: 1.0,
+                    unit: Unit::new("ng/mL").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_K".into())],
+                covariance: vec![vec![0.09]],
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("K_AB_i".into()),
+                    unit: Unit::new("1/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("K_AB".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_K".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("K_B_ELIM_i".into()),
+                    unit: Unit::new("1/h").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("K_B_ELIM".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::GenericOde {
+                id: SemanticId("PK".into()),
+                compartments: vec![SemanticId("A".into()), SemanticId("B".into())],
+                derivatives: vec![
+                    Expression::Negate {
+                        arg: Box::new(Expression::Multiply {
+                            args: vec![
+                                Expression::Individual {
+                                    id: SemanticId("K_AB_i".into()),
+                                },
+                                Expression::State {
+                                    id: SemanticId("A".into()),
+                                },
+                            ],
+                        }),
+                    },
+                    Expression::Subtract {
+                        left: Box::new(Expression::Multiply {
+                            args: vec![
+                                Expression::Individual {
+                                    id: SemanticId("K_AB_i".into()),
+                                },
+                                Expression::State {
+                                    id: SemanticId("A".into()),
+                                },
+                            ],
+                        }),
+                        right: Box::new(Expression::Multiply {
+                            args: vec![
+                                Expression::Individual {
+                                    id: SemanticId("K_B_ELIM_i".into()),
+                                },
+                                Expression::State {
+                                    id: SemanticId("B".into()),
+                                },
+                            ],
+                        }),
+                    },
+                ],
+                dose_compartment: SemanticId("A".into()),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::Compartment {
+                    id: SemanticId("B".into()),
+                },
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        model.compile().unwrap()
+    }
+
     /// `one_compartment_generic_ode_model` with `CL` declared `domain: ParameterDomain::Real`
     /// instead of `Positive` — regression coverage for issue #111 (the diffsol-native `sens`
     /// closure in `solve_ode_segment` used to hardcode the log-chart's `dp/dtheta = p` factor for
@@ -7440,6 +7604,70 @@ mod tests {
         }
     }
 
+    /// Issue #145 phase 2A: `ForwardValue` (order 1) is a `DualNumber` too, so
+    /// `drive_rodas4_jet_run` works unmodified at `first_order` — this is the cross-check
+    /// proving the `ode.rs` wiring (not just the generic stepper) is correct at that order,
+    /// mirroring `generic_ode_rodas4_jet_second_order_matches_bdf_and_rodas4` one order down.
+    #[test]
+    fn generic_ode_rodas4_jet_first_order_matches_bdf_and_rodas4() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let cl = 4.0;
+        let v = 20.0;
+        let plan = one_compartment_generic_ode_model(cl, v);
+        let subject = bolus_then_observations(100.0, &[0.5, 1.0, 2.0, 4.0]);
+        let eta = vec![0.3];
+
+        let bdf = crate::simulate_subject_with_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let rodas4 = crate::simulate_subject_with_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy {
+                first_order: GenericOdeSolverMethod::Rodas4,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let rodas4_jet = crate::simulate_subject_with_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy {
+                first_order: GenericOdeSolverMethod::Rodas4Jet,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        for ((b, r), j) in bdf.iter().zip(&rodas4).zip(&rodas4_jet) {
+            let scale = |x: f64| x.abs().max(1.0);
+            assert!(
+                (j.prediction.prediction - b.prediction.prediction).abs()
+                    / scale(b.prediction.prediction)
+                    < 1e-5
+            );
+            assert!(
+                (j.prediction.prediction - r.prediction.prediction).abs()
+                    / scale(r.prediction.prediction)
+                    < 1e-8
+            );
+            for (jd, bd) in j
+                .fixed_log_derivatives
+                .iter()
+                .chain(&j.eta_derivatives)
+                .zip(b.fixed_log_derivatives.iter().chain(&b.eta_derivatives))
+            {
+                assert!((jd - bd).abs() / scale(*bd) < 1e-4);
+            }
+        }
+    }
+
     /// Issue #145 phase 1: cross-checks the jet-valued Rodas4 prototype against both the
     /// production default (`bdf`) and the existing widened-`f64` `Rodas4` on the same linear
     /// one-compartment `generic_ode` fixture the rest of this module already validates the
@@ -7552,6 +7780,190 @@ mod tests {
                         (j.dual.d2[i][k] - b.dual.d2[i][k]).abs() / scale(b.dual.d2[i][k]) < 1e-3
                     );
                 }
+            }
+        }
+    }
+
+    /// Issue #145 phase 2B (decision-gate Q3): calls `crate::rodas4_jet::drive_rodas4_jet_run`
+    /// directly (not through `ode.rs`'s call sites, whose `rtol`/`atol` are hardcoded constants)
+    /// across four tightening tolerance points, comparing every retained derivative order against
+    /// the independent closed-form analytical one-compartment kernel at each point. Makes the
+    /// "converges as tolerance tightens, does not claim continuous-flow bitwise equivalence"
+    /// qualification in `validation/rodas4_jet_comparison/README.md` a tested claim: fails an
+    /// implementation whose discrete-trajectory derivative error does not shrink (or hold) as the
+    /// step-size controller is tightened, which a mere single-tolerance cross-check (the other
+    /// `generic_ode_rodas4_jet_*` tests) cannot distinguish from a systematic bug that happens to
+    /// agree with `bdf` at one specific tolerance.
+    #[test]
+    fn generic_ode_rodas4_jet_higher_order_converges_to_analytical_kernel_as_tolerance_tightens() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let cl = 4.0;
+        let v = 20.0;
+        let ode_plan = one_compartment_generic_ode_model(cl, v);
+        let analytical_plan = one_compartment_analytical_model(cl, v);
+        let subject = bolus_then_observations(100.0, &[0.5, 1.0, 2.0, 4.0]);
+        let eta = vec![0.15];
+        let dose = 100.0;
+
+        let cl_index = ode_plan
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "CL")
+            .unwrap();
+        let eta_index = ode_plan.fixed_parameter_ids.len();
+        let directions = [cl_index, eta_index];
+
+        let analytical = crate::simulate_subject_with_joint_higher_order_sensitivities(
+            &analytical_plan,
+            &subject,
+            &eta,
+            GradingPolicy::Dense,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+
+        let ode = generic_ode_kernel(&ode_plan).unwrap();
+        let dose_index = ode
+            .compartments
+            .iter()
+            .position(|id| *id == ode.dose_compartment)
+            .unwrap();
+        let targets = [0.5, 1.0, 2.0, 4.0];
+
+        let tolerances = [(1e-6, 1e-8), (1e-8, 1e-10), (1e-10, 1e-12), (1e-12, 1e-14)];
+        let mut errors = Vec::with_capacity(tolerances.len());
+        for &(rtol, atol) in &tolerances {
+            let (fixed, random) = seed_joint_higher_order_through_directed(
+                &ode_plan,
+                &eta,
+                4,
+                GradingPolicy::Dense,
+                None,
+            );
+            let dimension = fixed.values().next().unwrap().d1.len();
+            let mut y0 = vec![HigherOrderDual::constant(0.0, dimension); ode.compartments.len()];
+            y0[dose_index] = y0[dose_index].add(&HigherOrderDual::constant(dose, dimension));
+
+            let results = crate::rodas4_jet::drive_rodas4_jet_run(
+                &ode_plan,
+                &ode.compartments,
+                &fixed,
+                &random,
+                dose_index,
+                0.0,
+                y0,
+                0.0,
+                &targets,
+                rtol,
+                atol,
+                crate::telemetry::SolveOrder::Higher,
+            )
+            .unwrap();
+
+            let scale = |x: f64| x.abs().max(1.0);
+            let mut max_error: f64 = 0.0;
+            for (state, oracle) in results.iter().zip(&analytical) {
+                let dual = &state[0];
+                max_error = max_error
+                    .max((dual.value / v - oracle.dual.value).abs() / scale(oracle.dual.value));
+                for &i in &directions {
+                    max_error = max_error
+                        .max((dual.d1[i] / v - oracle.dual.d1[i]).abs() / scale(oracle.dual.d1[i]));
+                }
+                for &i in &directions {
+                    for &j in &directions {
+                        max_error = max_error.max(
+                            (dual.d2[i][j] / v - oracle.dual.d2[i][j]).abs()
+                                / scale(oracle.dual.d2[i][j]),
+                        );
+                    }
+                }
+            }
+            errors.push(max_error);
+        }
+
+        for window in errors.windows(2) {
+            assert!(
+                window[1] <= window[0] * 1.5,
+                "error did not shrink/hold as tolerance tightened: {errors:?}"
+            );
+        }
+        assert!(
+            *errors.last().unwrap() < 1e-6,
+            "tightest-tolerance error {:e} not below the convergence floor: {errors:?}",
+            errors.last().unwrap()
+        );
+    }
+
+    /// Issue #145 phase 2C (decision-gate Q2/Q5's independent-oracle scope limit): validates
+    /// `rodas4_jet` against a *closed-form* stiff linear-system oracle
+    /// (`matrix_exponential::TransferMatrix`/`matrix_exp`, an algorithmically independent
+    /// production module per AGENTS.md), not another numerically-integrated comparison like
+    /// every other fixture in this spike (`bdf`/`rodas4` cross-checks). Widely separated rates
+    /// (`k_ab`/`k_b_elim` differ 100x) make this a genuinely stiff physical system, unlike
+    /// `mm_stiff`'s nonlinear-but-not-stiff-by-eigenvalue-separation timescale transition.
+    #[test]
+    fn generic_ode_rodas4_jet_matches_matrix_exponential_oracle_on_stiff_linear_system() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let k_ab = 50.0;
+        let k_b_elim = 0.5;
+        let eta: Vec<f64> = vec![0.15];
+        let dose = 100.0;
+        let k_ab_individual = k_ab * eta[0].exp();
+
+        let plan = stiff_linear_generic_ode_model(k_ab, k_b_elim);
+        let ode = generic_ode_kernel(&plan).unwrap();
+        let dose_index = ode
+            .compartments
+            .iter()
+            .position(|id| *id == ode.dose_compartment)
+            .unwrap();
+
+        let (fixed, random) =
+            seed_joint_higher_order_through_directed(&plan, &eta, 4, GradingPolicy::Dense, None);
+        let dimension = fixed.values().next().unwrap().d1.len();
+        let mut y0 = vec![HigherOrderDual::constant(0.0, dimension); ode.compartments.len()];
+        y0[dose_index] = y0[dose_index].add(&HigherOrderDual::constant(dose, dimension));
+
+        let targets = [0.01, 0.05, 0.1, 0.5, 1.0, 2.0];
+        let results = crate::rodas4_jet::drive_rodas4_jet_run(
+            &plan,
+            &ode.compartments,
+            &fixed,
+            &random,
+            dose_index,
+            0.0,
+            y0,
+            0.0,
+            &targets,
+            1e-10,
+            1e-12,
+            crate::telemetry::SolveOrder::Higher,
+        )
+        .unwrap();
+
+        // Independent closed-form oracle: x(t) = exp(K*t) * x(0), K built from the *same*
+        // individual rate the generic_ode model's own individual-parameter expression computes,
+        // via a standalone `TransferMatrix` (never `generic_ode`'s tape/Rodas4 machinery).
+        let transfer_matrix = crate::matrix_exponential::TransferMatrix::new(
+            vec!["A".into(), "B".into()],
+            vec![(0, 1, k_ab_individual)],
+            vec![(1, k_b_elim)],
+        )
+        .unwrap();
+        let mut x0 = nalgebra::DMatrix::<f64>::zeros(2, 1);
+        x0[(0, 0)] = dose;
+
+        for (state, &t) in results.iter().zip(&targets) {
+            let phi = crate::matrix_exponential::matrix_exp(&(&transfer_matrix.matrix * t));
+            let oracle = &phi * &x0;
+            let scale = |x: f64| x.abs().max(1.0);
+            for (compartment, oracle_value) in state.iter().zip(oracle.iter()) {
+                assert!(
+                    (compartment.value - oracle_value).abs() / scale(*oracle_value) < 1e-6,
+                    "t={t}: rodas4_jet={} oracle={oracle_value}",
+                    compartment.value
+                );
             }
         }
     }

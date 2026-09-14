@@ -63,7 +63,15 @@ def main() -> int:
 
     checks = []
 
-    expected_fixtures = {"linear_twin", "mm_stiff", "wide_carrier"}
+    expected_fixtures = {
+        "linear_twin",
+        "mm_stiff",
+        "wide_carrier",
+        "wide_carrier_15",
+        "dense_observations",
+        "infusion_boundary",
+        "stiff_linear",
+    }
     expected_orders = {"second_order", "higher_order"}
     expected_methods = {"bdf", "rodas4", "rodas4_jet"}
     seen = {(r["fixture"], r["order"], r["method"]) for r in runs}

@@ -44,15 +44,15 @@
 //! at all: every component of this module's state vector *is* a physical compartment (no
 //! augmentation), so the error norm is always the plain RMS over all `n` entries.
 //!
-//! # Scope (issue #145 phase 1)
+//! # Scope
 //!
 //! Formulation 1 only (generic dense jet LU, primal-pivoted). Formulation 2 (primal
 //! factorization reused across derivative right-hand sides, including derivatives of the
-//! stage matrix itself) is deferred per the issue's own escape hatch — see the #145 comment
-//! recording this phase's scope, and `validation/rodas4_jet_comparison/README.md`.
-//! `value_only`/`first_order` wiring is deferred too: `rodas4.rs`'s existing f64 path is
-//! already adequate there (issue #137's own finding), so there is no new decision-gate
-//! evidence in wiring this module in at those orders this session.
+//! stage matrix itself) is `rodas4_jet_primal.rs`'s own concern, not this module's — see the
+//! #145 comments recording each phase's scope, and `validation/rodas4_jet_comparison/README.md`.
+//! Wired in at `first_order`/`second_order`/`higher_order` (`ode.rs`'s `rodas4_jet_unimplemented_
+//! order` doc comment). Not `value_only`: there is no dual/jet content to propagate at that
+//! order — a permanent scope boundary, not a deferral.
 
 use std::collections::BTreeMap;
 

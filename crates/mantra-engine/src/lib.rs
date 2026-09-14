@@ -6,6 +6,7 @@ pub mod ode;
 pub mod rng;
 mod rodas4;
 mod rodas4_jet;
+mod rodas4_jet_primal;
 mod shared_block_solver;
 pub mod simulate;
 pub mod telemetry;

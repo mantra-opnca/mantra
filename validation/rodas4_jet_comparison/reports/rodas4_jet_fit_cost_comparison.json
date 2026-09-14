@@ -1,0 +1,30 @@
+{
+  "schema_version": "mantra.validation.rodas4-jet-fit-cost/v1alpha1",
+  "description": "Issue #145 phase 2E: bdf/rodas4/rodas4_jet population-fit-level cost comparison on the wide_carrier model (joint dimension 7, 8 subjects), fit_natural_gradient, max_iterations=20. bdf is the baseline, not an independent oracle, matching every other comparison in this spike.",
+  "fit_cost": [
+    {
+      "method": "bdf",
+      "converged": false,
+      "outer_iterations": 20,
+      "wall_time_ms": 551.220375,
+      "final_objective": 25.050529413945423,
+      "max_abs_fitted_parameter_diff_vs_bdf": null
+    },
+    {
+      "method": "rodas4",
+      "converged": false,
+      "outer_iterations": 20,
+      "wall_time_ms": 4951.363708,
+      "final_objective": 25.051016054765125,
+      "max_abs_fitted_parameter_diff_vs_bdf": 1.2997843584235504e-8
+    },
+    {
+      "method": "rodas4_jet",
+      "converged": false,
+      "outer_iterations": 20,
+      "wall_time_ms": 928.543958,
+      "final_objective": 25.05052686240791,
+      "max_abs_fitted_parameter_diff_vs_bdf": 2.1372389469309638e-8
+    }
+  ]
+}

@@ -157,6 +157,7 @@ generic-ode-solver-comparison-spike:
 rodas4-jet-comparison-spike:
     cargo run --release -p mantra-fit --example rodas4_jet_comparison
     python3 validation/scripts/verify_rodas4_jet_comparison.py
+    cargo run --release -p mantra-fit --example rodas4_jet_fit_cost_comparison
 
 # Issue #130 decision-gate spike: does exploiting the augmented Newton Jacobian's true
 # block-lower-triangular structure (vs. today's block-diagonal-approximate preconditioner) pay off
