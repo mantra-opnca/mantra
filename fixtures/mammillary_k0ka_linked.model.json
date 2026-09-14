@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.model-package/v1alpha3",
+  "schema_version": "mantra.model-package/v1alpha4",
   "scientific_model": {
     "id": "mammillary-k0ka-linked",
     "parameters": [
@@ -23,15 +23,18 @@
       {"id":"F_i","unit":{"symbol":"1"},"expression":{"op":"fixed","id":"F"}}
     ],
     "components": [{
-      "kind":"mammillary_linear","id":"PK","administration":"extravascular_first_order",
-      "central_clearance":"CL_i","central_volume":"V_i","peripherals":[],"depots":[],
-      "absorption":{
-        "model":"k0ka_star",
-        "amount":{"source":"event"},
-        "zero_order_fraction":{"source":"individual","id":"FK0_i"},
-        "duration":{"source":"individual","id":"TK0_i"},
-        "lag":{"source":"individual","id":"TLAG_i"},
-        "bioavailability":{"source":"individual","id":"F_i"}
+      "kind":"mammillary_linear","id":"PK",
+      "central_clearance":"CL_i","central_volume":"V_i","peripherals":[],
+      "dosing":{
+        "mode":"absorption",
+        "model":{
+          "model":"k0ka_star",
+          "amount":{"source":"event"},
+          "zero_order_fraction":{"source":"individual","id":"FK0_i"},
+          "duration":{"source":"individual","id":"TK0_i"},
+          "lag":{"source":"individual","id":"TLAG_i"},
+          "bioavailability":{"source":"individual","id":"F_i"}
+        }
       }
     }],
     "endpoints": [{"id":"DV","component":"PK","prediction":"central_concentration","likelihood":{"kind":"additive_normal","sigma_add":"SIGMA"}}]

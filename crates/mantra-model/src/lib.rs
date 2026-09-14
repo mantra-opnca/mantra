@@ -16,8 +16,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha3";
-pub const PREVIOUS_MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha2";
+pub const MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha4";
+pub const PREVIOUS_MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha3";
 pub const LEGACY_MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -357,6 +357,26 @@ pub struct DepotCompartment {
     pub dose_fraction: Option<SemanticId>,
 }
 
+/// How a `StructuralComponent::MammillaryLinear` component routes and kinetically processes an
+/// administered dose. Exactly one mode applies — the three used to be independently-present
+/// fields (`administration`, `depots`, `absorption`), which forced `administration` to a
+/// meaningless `IvBolus` placeholder whenever `depots`/`absorption` actually owned routing (issue
+/// #101). A tagged union makes that placeholder state inexpressible instead of runtime-rejected.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "mode", rename_all = "snake_case", deny_unknown_fields)]
+pub enum MammillaryDosing {
+    /// No depot or absorption submodel: `Central` receives the dose directly, exactly as
+    /// `StructuralComponent::OneCompartmentLinear`'s `administration` field does.
+    /// `ExtravascularFirstOrder` is not legal here — express first-order absorption as a single
+    /// `Depot { depots: [DepotCompartment { dosing: Bolus, .. }] }` instead.
+    Direct { route: AdministrationRoute },
+    /// One or more depot compartments fully own dose routing and kinetics; see `DepotCompartment`.
+    Depot { depots: Vec<DepotCompartment> },
+    /// A closed-form absorption submodel fully owns dose routing and kinetics; see
+    /// `AbsorptionModel`.
+    Absorption { model: AbsorptionModel },
+}
+
 /// A dose quantity has exactly one declared source. Event-supplied and fitted quantities use
 /// identical scientific names; no `infusion_*`/`bolus_*` parameter convention is involved.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -421,15 +441,17 @@ pub enum StructuralComponent {
     /// variation-of-parameters against the central+peripheral eigendecomposition without folding
     /// depots into it. See `docs/model-ir.md`.
     ///
-    /// `administration` selects `Central`'s own direct dosing mode (`IvBolus` or `Infusion`) and
-    /// is used only when `depots` is empty; `ExtravascularFirstOrder` is rejected here (that case
-    /// is expressed as a single `DepotCompartment` with `dosing: Bolus` instead). When `depots`
-    /// is non-empty, `administration` is ignored for dosing routing — `BolusDose` events are
-    /// rejected (central cannot be dosed directly in the same model as a depot; combining
-    /// central-direct and depot dosing is an explicit, documented capability boundary) and
-    /// `administration` must be set to `IvBolus` as a neutral placeholder;
+    /// `dosing` selects exactly one of three mutually exclusive dose-routing modes — see
+    /// `MammillaryDosing`: `Direct` (central's own `IvBolus`/`Infusion` dosing, no depot or
+    /// absorption submodel involved), `Depot` (one or more `DepotCompartment`s fully own routing;
     /// `ExtravascularDose`/`InfusionStart`/`InfusionStop` events route to whichever depot(s)
-    /// declare a matching `dosing` mode, split by `dose_fraction` when more than one is eligible.
+    /// declare a matching `dosing` mode, split by `dose_fraction` when more than one is eligible),
+    /// or `Absorption` (a closed-form `AbsorptionModel` fully owns routing). Combining
+    /// central-direct and depot dosing, or depots and an absorption submodel, is an explicit,
+    /// documented capability boundary — the tagged union makes both combinations inexpressible
+    /// rather than a runtime-rejected placeholder value (issue #101). Combining a depot *and* an
+    /// absorption submodel on the same dose ("complex" administration) is tracked as a future,
+    /// additive extension, not yet representable.
     ///
     /// Multi-compartment transit absorption (Savic-style continuous-shape or fixed-N Erlang) is
     /// **not** representable here even by chaining depots — it isn't a compartment-graph
@@ -438,13 +460,10 @@ pub enum StructuralComponent {
     /// follow-ups.
     MammillaryLinear {
         id: SemanticId,
-        administration: AdministrationRoute,
+        dosing: MammillaryDosing,
         central_clearance: SemanticId,
         central_volume: SemanticId,
         peripherals: Vec<PeripheralCompartment>,
-        depots: Vec<DepotCompartment>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        absorption: Option<AbsorptionModel>,
     },
     /// A single compartment eliminating by genuinely nonlinear Michaelis-Menten kinetics,
     /// `dA/dt = -Vmax*A/(Km+A)`, solved in closed form via the Lambert W function (`A(t) =
@@ -900,25 +919,19 @@ pub struct CompiledPeripheralCompartment {
     pub volume: SemanticId,
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct CompiledDepotCompartment {
-    pub rate_constant: SemanticId,
-    pub dosing: DepotDosing,
-    pub dose_fraction: Option<SemanticId>,
-}
-
 /// The compiled form of `StructuralComponent::MammillaryLinear`. `peripherals.len()` is always
-/// 0-3, enforced by `compile()`; `depots.len()` is unbounded — see that variant's doc comment for
-/// why depots aren't subject to the same Abel-Ruffini bound.
+/// 0-3, enforced by `compile()`; a `MammillaryDosing::Depot`'s `depots.len()` is unbounded — see
+/// that variant's doc comment for why depots aren't subject to the same Abel-Ruffini bound.
+/// `dosing` is carried through unchanged from the grammar — nothing about routing/kinetics is
+/// resolved or transformed at compile time for this shape (mirroring how `absorption` was already
+/// carried through as a raw `AbsorptionModel` before this type existed).
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompiledMammillaryLinear {
     pub id: SemanticId,
-    pub administration: AdministrationRoute,
+    pub dosing: MammillaryDosing,
     pub central_clearance: SemanticId,
     pub central_volume: SemanticId,
     pub peripherals: Vec<CompiledPeripheralCompartment>,
-    pub depots: Vec<CompiledDepotCompartment>,
-    pub absorption: Option<AbsorptionModel>,
 }
 
 /// The compiled component kernel: exactly one structural-component kind, resolved from the
@@ -4165,16 +4178,21 @@ matrix_exponential_values family instead (see issue #37)"
             ids.push(peripheral.clearance.clone());
             ids.push(peripheral.volume.clone());
         }
-        for depot in &kernel.depots {
-            ids.push(depot.rate_constant.clone());
-            if let Some(dose_fraction) = &depot.dose_fraction {
-                ids.push(dose_fraction.clone());
+        match &kernel.dosing {
+            MammillaryDosing::Direct { .. } => {}
+            MammillaryDosing::Depot { depots } => {
+                for depot in depots {
+                    ids.push(depot.rate_constant.clone());
+                    if let Some(dose_fraction) = &depot.dose_fraction {
+                        ids.push(dose_fraction.clone());
+                    }
+                }
             }
-        }
-        if let Some(absorption) = &kernel.absorption {
-            for source in absorption.dose_value_sources() {
-                if let DoseValueSource::Individual { id } = source {
-                    ids.push(id.clone());
+            MammillaryDosing::Absorption { model: absorption } => {
+                for source in absorption.dose_value_sources() {
+                    if let DoseValueSource::Individual { id } = source {
+                        ids.push(id.clone());
+                    }
                 }
             }
         }
@@ -6293,15 +6311,13 @@ impl ScientificModel {
             }
             StructuralComponent::MammillaryLinear {
                 id,
-                administration,
+                dosing,
                 central_clearance,
                 central_volume,
                 peripherals,
-                depots,
-                absorption,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
-                if peripherals.is_empty() && depots.is_empty() && absorption.is_none() {
+                if peripherals.is_empty() && matches!(dosing, MammillaryDosing::Direct { .. }) {
                     return Err(MantraError::Validation(
                         "mammillary_linear component must declare at least one peripheral or \
 depot compartment; a model with neither should use one_compartment_linear instead"
@@ -6319,67 +6335,61 @@ generic_ode instead, which solves this structure numerically.",
                         peripherals.len()
                     )));
                 }
-                if *administration == AdministrationRoute::ExtravascularFirstOrder
-                    && absorption.is_none()
-                {
-                    return Err(MantraError::Validation(
-                        "mammillary_linear does not use extravascular_first_order administration; \
-declare a depot compartment (dosing: bolus) instead"
-                            .into(),
-                    ));
-                }
-                if absorption.is_some() && !depots.is_empty() {
-                    return Err(MantraError::Validation(
-                        "mammillary_linear cannot combine legacy depots with an absorption model"
-                            .into(),
-                    ));
-                }
-                if let Some(absorption) = absorption {
-                    if matches!(absorption, AbsorptionModel::Transit { .. }) {
-                        return Err(MantraError::Validation(
-                            "transit absorption requires transit_absorption_linear".into(),
-                        ));
-                    }
-                    for source in absorption.dose_value_sources() {
-                        match source {
-                            DoseValueSource::Individual { id } if !definitions.contains_key(id) => {
-                                return Err(MantraError::Validation(format!(
-                                    "absorption references unresolved individual parameter {}",
-                                    id.0
-                                )))
-                            }
-                            DoseValueSource::Literal { value } if !value.is_finite() => {
-                                return Err(MantraError::Validation(
-                                    "dose literal values must be finite".into(),
-                                ))
-                            }
-                            _ => {}
-                        }
-                    }
-                    if let AbsorptionModel::ZeroOrder { rate, duration, .. } = absorption {
-                        if rate.is_some() == duration.is_some() {
+                let depots: &[DepotCompartment] = match dosing {
+                    MammillaryDosing::Direct { route } => {
+                        if *route == AdministrationRoute::ExtravascularFirstOrder {
                             return Err(MantraError::Validation(
-                                "zero_order absorption requires exactly one of rate or duration"
+                                "mammillary_linear does not use extravascular_first_order \
+administration; declare a depot compartment (dosing: bolus) instead"
                                     .into(),
                             ));
                         }
+                        &[]
                     }
-                    if let AbsorptionModel::Parallel { pathways, .. } = absorption {
-                        if pathways.len() < 2 {
+                    MammillaryDosing::Depot { depots } => depots.as_slice(),
+                    MammillaryDosing::Absorption { model: absorption } => {
+                        if matches!(absorption, AbsorptionModel::Transit { .. }) {
                             return Err(MantraError::Validation(
-                                "parallel absorption requires at least two pathways".into(),
+                                "transit absorption requires transit_absorption_linear".into(),
                             ));
                         }
+                        for source in absorption.dose_value_sources() {
+                            match source {
+                                DoseValueSource::Individual { id }
+                                    if !definitions.contains_key(id) =>
+                                {
+                                    return Err(MantraError::Validation(format!(
+                                        "absorption references unresolved individual parameter {}",
+                                        id.0
+                                    )))
+                                }
+                                DoseValueSource::Literal { value } if !value.is_finite() => {
+                                    return Err(MantraError::Validation(
+                                        "dose literal values must be finite".into(),
+                                    ))
+                                }
+                                _ => {}
+                            }
+                        }
+                        if let AbsorptionModel::ZeroOrder { rate, duration, .. } = absorption {
+                            if rate.is_some() == duration.is_some() {
+                                return Err(MantraError::Validation(
+                                    "zero_order absorption requires exactly one of rate or \
+duration"
+                                        .into(),
+                                ));
+                            }
+                        }
+                        if let AbsorptionModel::Parallel { pathways, .. } = absorption {
+                            if pathways.len() < 2 {
+                                return Err(MantraError::Validation(
+                                    "parallel absorption requires at least two pathways".into(),
+                                ));
+                            }
+                        }
+                        &[]
                     }
-                }
-                if !depots.is_empty() && *administration != AdministrationRoute::IvBolus {
-                    return Err(MantraError::Validation(
-                        "mammillary_linear administration must be iv_bolus when depots are \
-declared (a neutral placeholder — central cannot be dosed directly in the same model as a \
-depot; combining central-direct and depot dosing is unsupported)"
-                            .into(),
-                    ));
-                }
+                };
                 for parameter in [central_clearance, central_volume]
                     .into_iter()
                     .chain(peripherals.iter().flat_map(|p| [&p.clearance, &p.volume]))
@@ -6411,7 +6421,7 @@ each needs an explicit dose_fraction to split the dose between them",
                 }
                 CompiledComponent::MammillaryLinear(CompiledMammillaryLinear {
                     id: id.clone(),
-                    administration: *administration,
+                    dosing: dosing.clone(),
                     central_clearance: central_clearance.clone(),
                     central_volume: central_volume.clone(),
                     peripherals: peripherals
@@ -6421,15 +6431,6 @@ each needs an explicit dose_fraction to split the dose between them",
                             volume: p.volume.clone(),
                         })
                         .collect(),
-                    depots: depots
-                        .iter()
-                        .map(|d| CompiledDepotCompartment {
-                            rate_constant: d.rate_constant.clone(),
-                            dosing: d.dosing,
-                            dose_fraction: d.dose_fraction.clone(),
-                        })
-                        .collect(),
-                    absorption: absorption.clone(),
                 })
             }
             StructuralComponent::OneCompartmentMichaelisMenten {
@@ -8197,7 +8198,7 @@ mod tests {
     }
 
     #[test]
-    fn v1alpha2_migration_is_additive_and_semantically_stable() {
+    fn previous_schema_migration_is_additive_and_semantically_stable() {
         let current_bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.json");
         let current = load_model_package(current_bytes).unwrap().package;
         let mut previous_value: serde_json::Value = serde_json::from_slice(current_bytes).unwrap();
@@ -9517,11 +9518,10 @@ mod tests {
                     {
                         "kind": "mammillary_linear",
                         "id": "PK",
-                        "administration": "iv_bolus",
+                        "dosing": {"mode": "direct", "route": "iv_bolus"},
                         "central_clearance": "CL_i",
                         "central_volume": "V_i",
-                        "peripherals": peripherals,
-                        "depots": []
+                        "peripherals": peripherals
                     }
                 ],
                 "endpoints": [
@@ -10051,7 +10051,7 @@ mod tests {
     #[test]
     fn matrix_exponential_compilation_and_values() {
         let json = r#"{
-            "schema_version": "mantra.model-package/v1alpha2",
+            "schema_version": "mantra.model-package/v1alpha3",
             "scientific_model": {
                 "id": "two-compartment-matrix-exponential",
                 "parameters": [

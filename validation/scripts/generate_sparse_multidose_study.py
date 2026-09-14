@@ -117,7 +117,7 @@ def calculate_multidose_concentration(obs_time, dose_history, cl_i, v_i, ka_i):
 
 def create_model_package(identifier, parameters, omega, residual):
     return {
-        "schema_version": "mantra.model-package/v1alpha2",
+        "schema_version": "mantra.model-package/v1alpha4",
         "scientific_model": {
             "id": identifier,
             "parameters": [

@@ -356,7 +356,7 @@ mod tests {
 
     fn make_test_plan(periph: bool, shape: TransitShape) -> ExecutableModelPlan {
         let pkg_str = r#"{
-            "schema_version": "mantra.model-package/v1alpha3",
+            "schema_version": "mantra.model-package/v1alpha4",
             "scientific_model": {
                 "id": "m1",
                 "parameters": [

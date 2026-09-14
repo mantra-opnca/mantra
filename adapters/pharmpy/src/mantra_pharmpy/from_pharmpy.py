@@ -24,7 +24,7 @@ from .ir import (
 
 def from_pharmpy(
     model: Model,
-    target_schema: str = "mantra.model-package/v1alpha2",
+    target_schema: str = "mantra.model-package/v1alpha4",
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Convert a PharmPy Model object into a MANTRA model package dictionary.
 
@@ -257,15 +257,22 @@ def from_pharmpy(
                         vp_id = ip.id
                 peri_list.append({"clearance": q_id, "volume": vp_id})
 
+            if route == "extravascular_first_order":
+                dosing: dict[str, Any] = {
+                    "mode": "depot",
+                    "depots": [{"rate_constant": "Ka", "dosing": "bolus", "dose_fraction": None}],
+                }
+            elif route == "infusion":
+                dosing = {"mode": "direct", "route": "infusion"}
+            else:
+                dosing = {"mode": "direct", "route": "iv_bolus"}
+
             props = {
-                "administration": route,
+                "dosing": dosing,
                 "central_clearance": cl_name,
                 "central_volume": v_name,
                 "peripherals": peri_list,
-                "depots": [],
             }
-            if has_depot:
-                props["absorption_rate"] = "Ka"
 
             components.append(ComponentIR(kind="mammillary_linear", id="PK", properties=props))
             certificate_entries.append(

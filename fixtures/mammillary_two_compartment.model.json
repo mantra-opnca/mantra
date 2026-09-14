@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.model-package/v1alpha3",
+  "schema_version": "mantra.model-package/v1alpha4",
   "scientific_model": {
     "id": "mammillary-two-compartment",
     "parameters": [
@@ -23,13 +23,12 @@
       {
         "kind": "mammillary_linear",
         "id": "PK",
-        "administration": "iv_bolus",
+        "dosing": {"mode": "direct", "route": "iv_bolus"},
         "central_clearance": "CL_i",
         "central_volume": "V_i",
         "peripherals": [
           {"clearance": "Q1_i", "volume": "V2_i"}
-        ],
-        "depots": []
+        ]
       }
     ],
     "endpoints": [

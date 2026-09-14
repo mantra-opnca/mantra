@@ -63,7 +63,7 @@ def residual_variance(residual, prediction):
 
 def package(identifier, parameters, omega, residual):
     return {
-        "schema_version": "mantra.model-package/v1alpha3",
+        "schema_version": "mantra.model-package/v1alpha4",
         "scientific_model": {
             "id": identifier,
             "parameters": [

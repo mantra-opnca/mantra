@@ -42,7 +42,7 @@ def package(identifier, values, omega, mixed=False):
         ],
     }
     return {
-        "schema_version": "mantra.model-package/v1alpha3",
+        "schema_version": "mantra.model-package/v1alpha4",
         "scientific_model": {
             "id": identifier,
             "parameters": [

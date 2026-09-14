@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.model-package/v1alpha3",
+  "schema_version": "mantra.model-package/v1alpha4",
   "scientific_model": {
     "id": "mammillary-three-compartment",
     "parameters": [
@@ -27,14 +27,13 @@
       {
         "kind": "mammillary_linear",
         "id": "PK",
-        "administration": "infusion",
+        "dosing": {"mode": "direct", "route": "infusion"},
         "central_clearance": "CL_i",
         "central_volume": "V_i",
         "peripherals": [
           {"clearance": "Q1_i", "volume": "V2_i"},
           {"clearance": "Q2_i", "volume": "V3_i"}
-        ],
-        "depots": []
+        ]
       }
     ],
     "endpoints": [

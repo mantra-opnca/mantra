@@ -14,8 +14,8 @@
       "fixture": "mammillary_two_compartment.model.json",
       "status": "passed",
       "fixed_point_verified": true,
-      "source_hash": "9f562d22f927b1f208276a1d836c873b872620c29d08543d2ad09e3923bb3c5a",
-      "reconstructed_hash": "9f562d22f927b1f208276a1d836c873b872620c29d08543d2ad09e3923bb3c5a",
+      "source_hash": "bf5d6a185a9dcf5555e92deb5cc698ad6166c45bf6d50b780e1ba8c1157843e4",
+      "reconstructed_hash": "bf5d6a185a9dcf5555e92deb5cc698ad6166c45bf6d50b780e1ba8c1157843e4",
       "prediction_check": null,
       "prediction_fingerprint": "da105fc3808af199725ff584aa47085beb0d0a1c2e87232b96ba5ae9b123161c",
       "certificate_entries_count": 7
@@ -24,8 +24,8 @@
       "fixture": "mammillary_three_compartment.model.json",
       "status": "passed",
       "fixed_point_verified": true,
-      "source_hash": "6c9e14f681b215644c412e353d6f6236987e95b9de67fb3b6a35a55a8e62dc20",
-      "reconstructed_hash": "6c9e14f681b215644c412e353d6f6236987e95b9de67fb3b6a35a55a8e62dc20",
+      "source_hash": "a91dd651a87d355c915eb478297751c93828715cc5cf654f63c1badb7f82f039",
+      "reconstructed_hash": "a91dd651a87d355c915eb478297751c93828715cc5cf654f63c1badb7f82f039",
       "prediction_check": null,
       "prediction_fingerprint": "de9243392a313f9da7710a93b1d9787babaebbd077af0efdaae1bdd32c3eb6ae",
       "certificate_entries_count": 9
@@ -34,8 +34,8 @@
       "fixture": "mammillary_four_compartment_extravascular.model.json",
       "status": "passed",
       "fixed_point_verified": true,
-      "source_hash": "1bdc228c9d34f8043c1c7390997ca1f0ad70ea5820596d61cd25c98499da3dc5",
-      "reconstructed_hash": "1bdc228c9d34f8043c1c7390997ca1f0ad70ea5820596d61cd25c98499da3dc5",
+      "source_hash": "bf4f54ee55f7eb8ab26fff9e1f201b447a3668ae377967497831c141ea9b934e",
+      "reconstructed_hash": "bf4f54ee55f7eb8ab26fff9e1f201b447a3668ae377967497831c141ea9b934e",
       "prediction_check": null,
       "prediction_fingerprint": "9cbf01a0b26f4e3820b2186f16523891b30ac50f36d0c87b113e47712d538770",
       "certificate_entries_count": 12

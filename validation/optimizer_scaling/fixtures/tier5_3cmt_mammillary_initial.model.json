@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.model-package/v1alpha3",
+  "schema_version": "mantra.model-package/v1alpha4",
   "scientific_model": {
     "id": "tier5_3cmt_mammillary_initial",
     "parameters": [
@@ -246,7 +246,16 @@
       {
         "kind": "mammillary_linear",
         "id": "PK",
-        "administration": "iv_bolus",
+        "dosing": {
+          "mode": "depot",
+          "depots": [
+            {
+              "rate_constant": "Ka_i",
+              "dosing": "bolus",
+              "dose_fraction": null
+            }
+          ]
+        },
         "central_clearance": "CL_i",
         "central_volume": "V_i",
         "peripherals": [
@@ -257,13 +266,6 @@
           {
             "clearance": "Q2_i",
             "volume": "V3_i"
-          }
-        ],
-        "depots": [
-          {
-            "rate_constant": "Ka_i",
-            "dosing": "bolus",
-            "dose_fraction": null
           }
         ]
       }

@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.model-package/v1alpha3",
+  "schema_version": "mantra.model-package/v1alpha4",
   "scientific_model": {
     "id": "mammillary-dual-absorption",
     "parameters": [
@@ -25,14 +25,16 @@
       {
         "kind": "mammillary_linear",
         "id": "PK",
-        "administration": "iv_bolus",
+        "dosing": {
+          "mode": "depot",
+          "depots": [
+            {"rate_constant": "KA_i", "dosing": "zero_order", "dose_fraction": null}
+          ]
+        },
         "central_clearance": "CL_i",
         "central_volume": "V_i",
         "peripherals": [
           {"clearance": "Q1_i", "volume": "V2_i"}
-        ],
-        "depots": [
-          {"rate_constant": "KA_i", "dosing": "zero_order", "dose_fraction": null}
         ]
       }
     ],

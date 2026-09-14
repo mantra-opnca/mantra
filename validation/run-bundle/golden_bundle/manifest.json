@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.run-bundle/v1alpha1",
-  "bundle_id": "run-20260914160439",
-  "created_at": "2026-09-14T16:04:39Z",
+  "bundle_id": "run-20260914223812",
+  "created_at": "2026-09-14T22:38:12Z",
   "engine_version": "0.1.0",
   "command": "fit",
   "status": "success",
@@ -25,7 +25,7 @@
     "path": "model/package.json",
     "model_id": "simple-population-initial",
     "semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
-    "sha256": "38ed1b265d9518a568722db2926f6d30f636641cd89ebd627d44eccaffb4ae75",
+    "sha256": "48e530fcc762fcc6b15924de50bd4153dfa03c6188cbdbe95f99d3e60e1ca32a",
     "size_bytes": 3536
   },
   "events": {

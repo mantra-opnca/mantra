@@ -1,7 +1,7 @@
 # Matrix Exponential Executor: Fixtures, Validation, and Benchmarks
 
 Issue #37 introduced the general `matrix_exponential` linear compartmental component; it is now
-part of `mantra.model-package/v1alpha3`. It enables exact, non-iterative simulation, parameter
+part of `mantra.model-package/v1alpha4`. It enables exact, non-iterative simulation, parameter
 sensitivities, and Hessian reports for arbitrary directed compartmental networks (including cyclic
 graphs, physiological recirculation, and branched metabolite networks) where traditional
 closed-form mammillary formulas cannot be applied.

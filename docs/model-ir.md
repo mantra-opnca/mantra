@@ -1,6 +1,6 @@
 # Model grammar and executable boundary
 
-`mantra.model-package/v1alpha3` is the stable JSON representation of the current
+`mantra.model-package/v1alpha4` is the stable JSON representation of the current
 scientific model. It is a typed graph rather than source code embedded in an
 estimator. Dataset bindings, analysis requests, and runtime policy remain separate
 artifacts and are excluded from the scientific-model hash.
@@ -59,17 +59,51 @@ peripheral-peripheral coupling). `peripherals.len()` must be `0..=3`: the
 central+peripheral rate matrix's characteristic polynomial has
 degree `1 + peripherals.len()`, and by the Abel-Ruffini theorem only degree ≤ 4
 admits a general closed-form (radical) root solution, so this bound is
-mathematically forced, not a convenience cutoff. Zero peripherals are accepted when
-the component declares the v1alpha3 `absorption` contract; more than three should use `generic_ode`, which
-solves the same structure numerically with no such bound. Production execution
-(`mantra_engine::mammillary`, `validation/mammillary/README.md`) is a closed-form
-evaluation generic over the same `DualNumber` contract as the one-compartment
-kernel — Faddeev-LeVerrier characteristic-polynomial coefficients (dimension-generic),
-closed-form quadratic/Cardano-cubic/Ferrari-quartic root solvers (the only
-degree-specific step), and Sylvester's spectral-projector formula for propagation
-(dimension-generic again) — giving the full first-through-fourth-order sensitivity
-closure `DampedNewton`/`LaplaceContinuous` need, matching both other kernels'
-capability.
+mathematically forced, not a convenience cutoff; more than three should use
+`generic_ode`, which solves the same structure numerically with no such bound.
+
+A `mammillary_linear` component's `dosing` field is a tagged union naming exactly
+one of three mutually exclusive ways a dose is routed and kinetically processed
+(issue #101). Earlier revisions of this grammar instead carried `administration`,
+`depots`, and `absorption` as three simultaneously-present fields, which forced
+`administration` to a meaningless `iv_bolus` placeholder whenever `depots`/
+`absorption` actually owned routing — confusing to read, and inconsistent with
+`generic_ode`'s already-correct pattern below. `dosing`'s three modes:
+
+- `{"mode": "direct", "route": ...}` — no depot or absorption submodel: central
+  receives the dose directly, exactly as `one_compartment_linear`'s own
+  `administration` field does. `route` is `iv_bolus` or `infusion`;
+  `extravascular_first_order` is not legal here — express first-order absorption
+  as a single depot instead (`{"mode": "depot", "depots": [{"dosing": "bolus",
+  ...}]}`). Requires at least one peripheral (a plain central-only IV model
+  should use `one_compartment_linear` instead).
+- `{"mode": "depot", "depots": [...]}` — one or more depot compartments
+  (`{rate_constant, dosing, dose_fraction}`, each decaying first-order into
+  `Central`) fully own dose routing and kinetics; `dosing` is `bolus`,
+  `zero_order`, or `both`, naming which administered-dose event kind(s) the
+  depot accepts, and `dose_fraction` is required whenever more than one depot is
+  eligible for the same event kind. This is the generalization of the single
+  first-order "gut" absorption compartment (one depot with `dosing: bolus`) to
+  multiple parallel depots (dual/multi-depot absorption, dose split by
+  `dose_fraction`); depots never target each other (no transit chains).
+- `{"mode": "absorption", "model": ...}` — a closed-form absorption submodel (see
+  below) fully owns dose routing and kinetics.
+
+Combining central-direct dosing with a depot, or a depot with an absorption
+submodel, is an explicit, documented capability boundary that the tagged union
+makes inexpressible rather than a runtime-rejected field value. Combining a depot
+*and* an absorption submodel on the same dose ("complex" administration, e.g. one
+depot with Savic transit absorption plus a separate zero-order depot from the same
+dose) is tracked as a future, additive extension — not yet representable.
+
+Production execution (`mantra_engine::mammillary`, `validation/mammillary/README.md`)
+is a closed-form evaluation generic over the same `DualNumber` contract as the
+one-compartment kernel — Faddeev-LeVerrier characteristic-polynomial coefficients
+(dimension-generic), closed-form quadratic/Cardano-cubic/Ferrari-quartic root
+solvers (the only degree-specific step), and Sylvester's spectral-projector formula
+for propagation (dimension-generic again) — giving the full first-through-fourth-order
+sensitivity closure `DampedNewton`/`LaplaceContinuous` need, matching both other
+kernels' capability.
 
 The absorption contract uses the same fit-capable vocabulary as dose data:
 `amount`, `rate`, `duration`, `lag`, and `bioavailability`. Each value has an explicit
@@ -111,10 +145,15 @@ population-level fitting/information need, matching the analytical kernel's
 capability (see `docs/architecture.md`'s capability-boundary note).
 
 The existing `mantra.model-package/v1alpha1` one-compartment representation and
-v1alpha2 graph are supported read-only migration inputs. Loading them constructs the equivalent v1alpha3
-graph, reports zero dropped records and zero semantic changes, and produces the same
-scientific hash and executable results as the checked-in current fixture. New output
-is always v1alpha3.
+v1alpha2/v1alpha3 graphs are supported read-only migration inputs. Loading them
+constructs the equivalent v1alpha4 graph, reports zero dropped records and zero
+semantic changes, and produces the same scientific hash and executable results as
+the checked-in current fixture. New output is always v1alpha4. One narrow,
+explicitly-called-out exception: a v1alpha2/v1alpha3 `mammillary_linear` component
+using the old `administration`/`depots`/`absorption` field trio is not migrated to
+the new `dosing` tagged union — issue #101's schema restructuring is a genuine
+shape change for that one component kind, not an additive one, so such a document
+must be re-authored rather than loaded as-is.
 
 The retained `data_bindings` array is a deprecated, non-executable wire-compatibility
 placeholder. Current packages must leave it empty. A nonempty array is rejected with an

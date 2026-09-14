@@ -12,7 +12,7 @@ map, testing philosophy). This file is the tool-agnostic list of invariants.
 - Lossy model translation is rejected unless a caller explicitly opts in.
 - Estimator failures and failed simulation replicates remain in denominators and reports.
 - Do not claim NONMEM/FOCEI compatibility; the initial objective is `LaplaceContinuous`.
-- The model grammar (`mantra.model-package/v1alpha3`) is the executable contract;
+- The model grammar (`mantra.model-package/v1alpha4`) is the executable contract;
   production algorithms consume compiled `ExecutableModelPlan`s, not source graphs
   or hard-coded fields directly.
 - In Markdown, write display mathematics in `$$` blocks and inline mathematics with

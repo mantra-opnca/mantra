@@ -34,7 +34,7 @@ The canonical run bundle structure produced by `mantra fit ... --bundle <DIR>`:
 <bundle_dir>/
 ├── manifest.json            # Root provenance manifest with cryptographic SHA-256 inventory
 ├── model/
-│   └── package.json         # Executable model package (mantra.model-package/v1alpha3)
+│   └── package.json         # Executable model package (mantra.model-package/v1alpha4)
 ├── events.json              # Canonical event dataset (mantra.events/v1alpha4)
 ├── runtime-policy.json      # Complete runtime policy (threads, failure capture)
 ├── configuration.json       # Optimizer configuration (tolerances, step sizes, iterations)
@@ -52,7 +52,7 @@ A reference golden run bundle is preserved under [`golden_bundle/`](golden_bundl
 | File Path | Artifact Kind | Content Description |
 |---|---|---|
 | [`golden_bundle/manifest.json`](golden_bundle/manifest.json) | `mantra.run-bundle/v1alpha1` | Root manifest documenting bundle ID, timestamp, toolchain, environment, and SHA-256 inventory. |
-| [`golden_bundle/model/package.json`](golden_bundle/model/package.json) | `model_package` | `simple-population-initial` model package (`mantra.model-package/v1alpha3`). |
+| [`golden_bundle/model/package.json`](golden_bundle/model/package.json) | `model_package` | `simple-population-initial` model package (`mantra.model-package/v1alpha4`). |
 | [`golden_bundle/events.json`](golden_bundle/events.json) | `canonical_events` | 72 records across 8 subjects (`mantra.events/v1alpha4`). |
 | [`golden_bundle/runtime-policy.json`](golden_bundle/runtime-policy.json) | `runtime_policy` | Default execution policy. |
 | [`golden_bundle/configuration.json`](golden_bundle/configuration.json) | `fit_configuration` | FitConfig parameters (30 iterations, gradient tolerance 1e-5, ridge 1e-6). |

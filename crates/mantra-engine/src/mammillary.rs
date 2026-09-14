@@ -96,8 +96,9 @@
 use crate::{one_minus_exp_neg_over, Prediction, PredictionRecordState};
 use mantra_data::{DoseAdministration, EventKind, SubjectEvents};
 use mantra_model::{
-    AbsorptionModel, AdministrationRoute, CompiledComponent, CompiledMammillaryLinear, DepotDosing,
-    DoseValueSource, DualNumber, ExecutableModelPlan, ParallelAbsorptionPathway,
+    AbsorptionModel, AdministrationRoute, CompiledComponent, CompiledMammillaryLinear,
+    DepotCompartment, DepotDosing, DoseValueSource, DualNumber, ExecutableModelPlan,
+    MammillaryDosing, ParallelAbsorptionPathway,
 };
 use mantra_types::{MantraError, Result};
 use std::f64::consts::{FRAC_PI_2, PI};
@@ -914,9 +915,11 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     absorption_values: Vec<T>,
 ) -> Result<Vec<(Prediction, T)>> {
     let (administration, absorption) = match &model.kernel {
-        CompiledComponent::MammillaryLinear(kernel) => {
-            (kernel.administration, kernel.absorption.as_ref())
-        }
+        CompiledComponent::MammillaryLinear(kernel) => match &kernel.dosing {
+            MammillaryDosing::Direct { route } => (Some(*route), None),
+            MammillaryDosing::Depot { .. } => (None, None),
+            MammillaryDosing::Absorption { model } => (None, Some(model)),
+        },
         CompiledComponent::OneCompartmentLinear(_)
         | CompiledComponent::GenericOde(_)
         | CompiledComponent::OneCompartmentMichaelisMenten(_)
@@ -960,7 +963,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         .map(|(i, d)| (i, d.dose_fraction.clone().unwrap_or_else(|| one.clone())))
         .collect();
     let central_is_zero_order_target =
-        depots.is_empty() && administration == AdministrationRoute::Infusion;
+        depots.is_empty() && administration == Some(AdministrationRoute::Infusion);
     let mut predictions = Vec::new();
     let lowered = if absorption.is_some() {
         subject.clone()
@@ -1007,7 +1010,7 @@ extravascular_dose instead"
                             .into(),
                     ));
                 }
-                if administration != AdministrationRoute::IvBolus {
+                if administration != Some(AdministrationRoute::IvBolus) {
                     return Err(MantraError::Validation(
                         "bolus event used with non-bolus model".into(),
                     ));
@@ -1185,15 +1188,18 @@ pub(crate) fn unpack<T: DualNumber>(
     mut values: Vec<T>,
     kernel: &CompiledMammillaryLinear,
 ) -> (T, T, Vec<(T, T)>, Vec<DepotSpec<T>>, Vec<T>) {
+    let kernel_depots: &[DepotCompartment] = match &kernel.dosing {
+        MammillaryDosing::Depot { depots } => depots.as_slice(),
+        MammillaryDosing::Direct { .. } | MammillaryDosing::Absorption { .. } => &[],
+    };
     let base_count = 2 + 2 * kernel.peripherals.len();
-    let depot_count: usize = kernel
-        .depots
+    let depot_count: usize = kernel_depots
         .iter()
         .map(|depot| 1 + usize::from(depot.dose_fraction.is_some()))
         .sum();
     let absorption_values = values.split_off(base_count + depot_count);
-    let mut depots = Vec::with_capacity(kernel.depots.len());
-    for depot_kernel in kernel.depots.iter().rev() {
+    let mut depots = Vec::with_capacity(kernel_depots.len());
+    for depot_kernel in kernel_depots.iter().rev() {
         let dose_fraction = if depot_kernel.dose_fraction.is_some() {
             values.pop()
         } else {
@@ -1465,12 +1471,15 @@ mod tests {
         .unwrap()
         .package;
         let StructuralComponent::MammillaryLinear {
-            absorption:
-                Some(AbsorptionModel::SequentialZeroThenFirstOrder {
-                    amount,
-                    bioavailability,
-                    ..
-                }),
+            dosing:
+                MammillaryDosing::Absorption {
+                    model:
+                        AbsorptionModel::SequentialZeroThenFirstOrder {
+                            amount,
+                            bioavailability,
+                            ..
+                        },
+                },
             ..
         } = &mut package.scientific_model.components[0]
         else {
@@ -1508,37 +1517,39 @@ mod tests {
         ))
         .unwrap()
         .package;
-        let StructuralComponent::MammillaryLinear { absorption, .. } =
+        let StructuralComponent::MammillaryLinear { dosing, .. } =
             &mut package.scientific_model.components[0]
         else {
             panic!("K0KA fixture structure changed")
         };
-        *absorption = Some(AbsorptionModel::Parallel {
-            amount: DoseValueSource::Event,
-            bioavailability: DoseValueSource::Individual {
-                id: SemanticId("F_i".into()),
+        *dosing = MammillaryDosing::Absorption {
+            model: AbsorptionModel::Parallel {
+                amount: DoseValueSource::Event,
+                bioavailability: DoseValueSource::Individual {
+                    id: SemanticId("F_i".into()),
+                },
+                pathways: vec![
+                    ParallelAbsorptionPathway::ZeroOrder {
+                        fraction: DoseValueSource::Individual {
+                            id: SemanticId("FK0_i".into()),
+                        },
+                        duration: DoseValueSource::Individual {
+                            id: SemanticId("TK0_i".into()),
+                        },
+                        lag: DoseValueSource::Individual {
+                            id: SemanticId("TLAG_i".into()),
+                        },
+                    },
+                    ParallelAbsorptionPathway::FirstOrder {
+                        fraction: DoseValueSource::Literal { value: 0.35 },
+                        rate: DoseValueSource::Individual {
+                            id: SemanticId("KA_i".into()),
+                        },
+                        lag: DoseValueSource::Literal { value: 1.2 },
+                    },
+                ],
             },
-            pathways: vec![
-                ParallelAbsorptionPathway::ZeroOrder {
-                    fraction: DoseValueSource::Individual {
-                        id: SemanticId("FK0_i".into()),
-                    },
-                    duration: DoseValueSource::Individual {
-                        id: SemanticId("TK0_i".into()),
-                    },
-                    lag: DoseValueSource::Individual {
-                        id: SemanticId("TLAG_i".into()),
-                    },
-                },
-                ParallelAbsorptionPathway::FirstOrder {
-                    fraction: DoseValueSource::Literal { value: 0.35 },
-                    rate: DoseValueSource::Individual {
-                        id: SemanticId("KA_i".into()),
-                    },
-                    lag: DoseValueSource::Literal { value: 1.2 },
-                },
-            ],
-        });
+        };
         let model = package.compile().unwrap();
         let events = load_event_document(include_bytes!(
             "../../../fixtures/mammillary_k0ka.events.json"

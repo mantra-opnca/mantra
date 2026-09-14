@@ -6,5 +6,5 @@ the model, current event, standalone data-binding profile/report, geometry, expl
 parameter-uncertainty request/report, and uncertainty-driven simulation artifacts. Legacy
 v1alpha1-v1alpha3 event inputs migrate to the
 current v1alpha4 unified-dose document and are not valid against its generated schema.
-The retained v1alpha1 and v1alpha2 model packages are likewise migration evidence;
-generated model schemas describe v1alpha3 output only.
+The retained v1alpha1, v1alpha2, and v1alpha3 model packages are likewise migration
+evidence; generated model schemas describe v1alpha4 output only.

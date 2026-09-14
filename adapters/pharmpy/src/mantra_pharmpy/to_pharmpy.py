@@ -252,30 +252,37 @@ def to_pharmpy(
         )
 
     elif comp.kind == "mammillary_linear":
-        route = comp.properties.get("administration", "iv_bolus")
         cl_symb = sympy.Symbol(comp.properties.get("central_clearance", "CL"))
         v_symb = sympy.Symbol(comp.properties.get("central_volume", "V"))
         peripherals = comp.properties.get("peripherals", [])
-        depots = comp.properties.get("depots", [])
+        dosing = comp.properties.get("dosing", {"mode": "direct", "route": "iv_bolus"})
+        mode = dosing.get("mode")
+        depots = dosing.get("depots", []) if mode == "depot" else []
+
+        if mode == "absorption":
+            certificate_entries.append(
+                {
+                    "construct": "dosing.absorption",
+                    "class": "unsupported",
+                    "explanation": "mammillary_linear absorption-submodel dosing (k0ka, "
+                    "zero_order, parallel, ...) has no equivalent PharmPy compartmental route",
+                }
+            )
+            raise ValueError("unsupported mammillary_linear dosing mode: absorption")
 
         cb = CompartmentalSystemBuilder()
 
         # Handle depots
-        if depots:
+        if mode == "depot":
             for idx, d in enumerate(depots, start=1):
                 d_id = f"DEPOT{idx}"
-                ka_d = sympy.Symbol(d.get("absorption_rate", "Ka"))
                 depot_comp = Compartment.create(d_id, doses=[Bolus(sympy.Symbol("AMT"), admid=idx)])
                 cb.add_compartment(depot_comp)
-        elif route == "extravascular_first_order":
-            ka_symb = sympy.Symbol(comp.properties.get("absorption_rate", "Ka"))
-            depot_comp = Compartment.create("DEPOT", doses=[Bolus(sympy.Symbol("AMT"), admid=1)])
-            cb.add_compartment(depot_comp)
 
         # Central compartment
-        if route == "infusion":
+        if mode == "direct" and dosing.get("route") == "infusion":
             central = Compartment.create("CENTRAL", doses=[Infusion(sympy.Symbol("AMT"), admid=1)])
-        elif route in ("iv_bolus", "extravascular_first_order") or not depots:
+        elif mode == "direct":
             central = Compartment.create("CENTRAL", doses=[Bolus(sympy.Symbol("AMT"), admid=1)])
         else:
             central = Compartment.create("CENTRAL")
@@ -283,15 +290,11 @@ def to_pharmpy(
         cb.add_compartment(central)
 
         # Connect depots to central
-        if depots:
+        if mode == "depot":
             for idx, d in enumerate(depots, start=1):
                 depot_node = cb.find_compartment(f"DEPOT{idx}")
-                ka_d = sympy.Symbol(d.get("absorption_rate", "Ka"))
+                ka_d = sympy.Symbol(d.get("rate_constant", "Ka"))
                 cb.add_flow(depot_node, central, ka_d)
-        elif route == "extravascular_first_order":
-            depot_node = cb.find_compartment("DEPOT")
-            ka_symb = sympy.Symbol(comp.properties.get("absorption_rate", "Ka"))
-            cb.add_flow(depot_node, central, ka_symb)
 
         # Elimination from central
         cb.add_flow(central, output, cl_symb / v_symb)

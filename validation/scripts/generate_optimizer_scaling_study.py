@@ -187,18 +187,20 @@ def create_model_package(tier_idx, is_truth=True):
         components = [{
             "kind": "mammillary_linear",
             "id": "PK",
-            "administration": "iv_bolus",
+            "dosing": {
+                "mode": "depot",
+                "depots": [{"rate_constant": "Ka_i", "dosing": "bolus", "dose_fraction": None}],
+            },
             "central_clearance": "CL_i",
             "central_volume": "V_i",
             "peripherals": tier["peripherals"],
-            "depots": [{"rate_constant": "Ka_i", "dosing": "bolus", "dose_fraction": None}]
         }]
         capabilities = ["pk.mammillary_n_compartment", "pk.depot_absorption", "iiv.lognormal"]
 
     model_id = f"{tier['name']}_{'truth' if is_truth else 'initial'}"
 
     return {
-        "schema_version": "mantra.model-package/v1alpha3",
+        "schema_version": "mantra.model-package/v1alpha4",
         "scientific_model": {
             "id": model_id,
             "parameters": params,

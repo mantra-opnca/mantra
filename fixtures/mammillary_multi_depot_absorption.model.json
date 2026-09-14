@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.model-package/v1alpha3",
+  "schema_version": "mantra.model-package/v1alpha4",
   "scientific_model": {
     "id": "mammillary-multi-depot-absorption",
     "parameters": [
@@ -26,14 +26,16 @@
       {
         "kind": "mammillary_linear",
         "id": "PK",
-        "administration": "iv_bolus",
+        "dosing": {
+          "mode": "depot",
+          "depots": [
+            {"rate_constant": "KA1_i", "dosing": "bolus", "dose_fraction": "FR1_i"},
+            {"rate_constant": "KA2_i", "dosing": "bolus", "dose_fraction": "FR2_i"}
+          ]
+        },
         "central_clearance": "CL_i",
         "central_volume": "V_i",
-        "peripherals": [],
-        "depots": [
-          {"rate_constant": "KA1_i", "dosing": "bolus", "dose_fraction": "FR1_i"},
-          {"rate_constant": "KA2_i", "dosing": "bolus", "dose_fraction": "FR2_i"}
-        ]
+        "peripherals": []
       }
     ],
     "endpoints": [

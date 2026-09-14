@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.model-package/v1alpha3",
+  "schema_version": "mantra.model-package/v1alpha4",
   "scientific_model": {
     "id": "mammillary-four-compartment-extravascular",
     "parameters": [
@@ -33,16 +33,18 @@
       {
         "kind": "mammillary_linear",
         "id": "PK",
-        "administration": "iv_bolus",
+        "dosing": {
+          "mode": "depot",
+          "depots": [
+            {"rate_constant": "Ka_i", "dosing": "bolus", "dose_fraction": null}
+          ]
+        },
         "central_clearance": "CL_i",
         "central_volume": "V_i",
         "peripherals": [
           {"clearance": "Q1_i", "volume": "V2_i"},
           {"clearance": "Q2_i", "volume": "V3_i"},
           {"clearance": "Q3_i", "volume": "V4_i"}
-        ],
-        "depots": [
-          {"rate_constant": "Ka_i", "dosing": "bolus", "dose_fraction": null}
         ]
       }
     ],
