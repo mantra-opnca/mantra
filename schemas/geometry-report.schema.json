@@ -358,6 +358,7 @@
           "type": "string"
         },
         "regularization": {
+          "description": "Largest per-subject `cholesky_with_damping_floor` damping applied while assembling this\nmatrix (issue #155), or `0.0` for a kind that never needed it. Nonzero means at least one\nsubject's mathematically-guaranteed-PD covariance lost that property to floating-point\nerror at some extreme scaling and was regularized rather than exact — reported here per\nthe scientific-development spec's requirement that a FIM-shaped report always state\n\"regularization applied\", not silently apply it.",
           "format": "double",
           "type": "number"
         },
