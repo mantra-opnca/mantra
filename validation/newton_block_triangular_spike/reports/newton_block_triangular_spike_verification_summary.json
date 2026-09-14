@@ -1,0 +1,26 @@
+{
+  "schema_version": "mantra.validation.newton-block-triangular-spike-verification/v1alpha1",
+  "all_passed": true,
+  "checks": [
+    {
+      "name": "every fixture/order/method combination is present",
+      "passed": true,
+      "missing": []
+    },
+    {
+      "name": "every run succeeded (no step-budget/minimum-step failures on these fixtures)",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "name": "every run agrees with bdf's own second-order prediction within regression tolerance",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "name": "mammillary_carrier second-order wall time stays within the calibrated regression ceiling",
+      "passed": true,
+      "failures": []
+    }
+  ]
+}

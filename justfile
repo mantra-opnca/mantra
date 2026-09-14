@@ -148,6 +148,15 @@ generic-ode-solver-comparison-spike:
     cargo run --release -p mantra-fit --example generic_ode_solver_comparison
     python3 validation/scripts/verify_generic_ode_solver_comparison.py
 
+# Issue #130 decision-gate spike: does exploiting the augmented Newton Jacobian's true
+# block-lower-triangular structure (vs. today's block-diagonal-approximate preconditioner) pay off
+# for bdf/esdirk34's second-order and higher-order generic_ode solves? Exploratory investigation,
+# not a correctness/scientific-invariant gate — deliberately not part of `validation`. See
+# validation/newton_block_triangular_spike/README.md.
+newton-block-triangular-spike:
+    cargo run --release -p mantra-fit --example newton_block_triangular_spike
+    python3 validation/scripts/verify_newton_block_triangular_spike.py
+
 # Issue #146 round 1: does a curvature-informed diagonal affine reparametrization of
 # theta = [fixed_log; residual_log] shrink the Laplace log-determinant term's raw 3rd/4th-order
 # tensor magnitude on the wide_carrier fixture? Purely diagnostic (no production code changes) —

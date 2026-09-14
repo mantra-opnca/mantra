@@ -72,11 +72,17 @@ use mantra_model::{
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
+use crate::shared_block_solver::{SharedBlockLU, SharedBlockLayoutGuard};
 use crate::{telemetry, Prediction, PredictionRecordState};
 
 type M = NalgebraMat<f64>;
 type LS = NalgebraLU<f64>;
 type V = NalgebraVec<f64>;
+
+/// Issue #130 Phase 1: drop-in replacement for `LS` at the augmented (second-order/directional)
+/// Newton solve sites, exploiting the shared-diagonal-block structure documented on
+/// `solve_ode_segment_second_order`. See `crate::shared_block_solver`'s module doc comment.
+type SharedBlockDenseLS = SharedBlockLU<M>;
 
 /// Matrix/vector/linear-solver backend used only by `solve_ode_segment_higher_order`'s augmented
 /// third/fourth-order joint (fixed-effect + eta) closure state. That state packs a symmetric
@@ -109,6 +115,11 @@ type V = NalgebraVec<f64>;
 type HigherOrderM = FaerSparseMat<f64>;
 type HigherOrderLS = FaerSparseLU<f64>;
 type HigherOrderV = FaerVec<f64>;
+
+/// Issue #130 Phase 1: drop-in replacement for `HigherOrderLS` at the higher-order augmented
+/// Newton solve sites, exploiting the same shared-diagonal-block structure as
+/// `SharedBlockDenseLS`. See `crate::shared_block_solver`'s module doc comment.
+type SharedBlockSparseLS = SharedBlockLU<HigherOrderM>;
 
 /// Deterministic (not wall-clock) safety valve for `solve_ode_segment_second_order`/
 /// `solve_ode_segment_higher_order`'s implicit BDF integration (issue #112): diffsol's own
@@ -2559,9 +2570,15 @@ fn solve_ode_segment_directional(
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
 
+    // Issue #130 Phase 1: shares one `f_y` factorization across every augmented slot instead of
+    // diffsol factoring the whole `augmented_len`-square block-diagonal matrix (see
+    // `crate::shared_block_solver`). Held for the whole match: harmless for the `Tsit45`/`Rodas4`
+    // arms below, which never construct a `SharedBlockDenseLS`.
+    let _shared_block_layout_guard =
+        SharedBlockLayoutGuard::new(n, chunk_len, vec![Vec::new(); chunk_len]);
     let compartments = match method {
         GenericOdeSolverMethod::Bdf => {
-            let mut solver = problem.bdf::<LS>().map_err(|e| {
+            let mut solver = problem.bdf::<SharedBlockDenseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -2576,7 +2593,7 @@ fn solve_ode_segment_directional(
             extract(solver.state().y)
         }
         GenericOdeSolverMethod::Esdirk34 => {
-            let mut solver = problem.esdirk34::<LS>().map_err(|e| {
+            let mut solver = problem.esdirk34::<SharedBlockDenseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -2841,9 +2858,12 @@ fn solve_ode_run_directional(
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
 
+    // Issue #130 Phase 1: see `solve_ode_segment_directional`'s identical guard for rationale.
+    let _shared_block_layout_guard =
+        SharedBlockLayoutGuard::new(n, chunk_len, vec![Vec::new(); chunk_len]);
     match method {
         GenericOdeSolverMethod::Bdf => {
-            let mut solver = problem.bdf::<LS>().map_err(|e| {
+            let mut solver = problem.bdf::<SharedBlockDenseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -2863,7 +2883,7 @@ fn solve_ode_run_directional(
             );
         }
         GenericOdeSolverMethod::Esdirk34 => {
-            let mut solver = problem.esdirk34::<LS>().map_err(|e| {
+            let mut solver = problem.esdirk34::<SharedBlockDenseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -3768,6 +3788,113 @@ fn second_order_chunk_len(dimension: usize) -> usize {
     1 + dimension + dimension * dimension
 }
 
+/// Issue #130 Phase 2 (second-order only so far): for `pack_second_order`'s dense, non-canonical
+/// `[value, d1[0..dimension], d2[0..dimension][0..dimension]]` layout, the flat slot indices whose
+/// augmented RHS has a genuine Faà-di-Bruno dependency on `beta`'s own state component — i.e. every
+/// slot whose multi-index is a proper super-multiset of `beta`'s. `beta == 0` (value) affects every
+/// higher-order slot (the empty multi-index is a sub-multiset of everything); `beta == 1 + i`
+/// (gradient `i`) affects every Hessian slot touching index `i` (`hess[i][*]` and `hess[*][i]`,
+/// since the dense layout stores both symmetric halves); a Hessian slot (order 2, the top order
+/// `SecondOrderDual` carries) has no dependents, so this returns `Vec::new()` for it. Used by
+/// `ode.rs`'s `jac` closure (forward direction: which outputs does probing `beta` affect) and, via
+/// [`second_order_coupling_dependencies`], by `SharedBlockLU` (reverse: which inputs does solving
+/// `alpha` need).
+fn second_order_coupling_affected(beta: usize, dimension: usize, chunk_len: usize) -> Vec<usize> {
+    if beta == 0 {
+        (1..chunk_len).collect()
+    } else if beta <= dimension {
+        let i = beta - 1;
+        let mut affected: Vec<usize> = (0..dimension)
+            .flat_map(|j| {
+                [
+                    1 + dimension + i * dimension + j,
+                    1 + dimension + j * dimension + i,
+                ]
+            })
+            .collect();
+        affected.sort_unstable();
+        affected.dedup();
+        affected
+    } else {
+        Vec::new()
+    }
+}
+
+/// The inverse of [`second_order_coupling_affected`] — for each slot `alpha`, the lower-order
+/// slots its own augmented RHS depends on, in the exact form `SharedBlockLU`'s forward substitution
+/// needs (see `crate::shared_block_solver`). Every `beta` in `dependencies[alpha]` has strictly
+/// lower packed-slot index than `alpha`, and the packed layout is already ordered by increasing
+/// derivative order, so solving slots `0..chunk_len` in order guarantees every dependency is
+/// already solved by the time it's needed.
+fn second_order_coupling_dependencies(dimension: usize, chunk_len: usize) -> Vec<Vec<usize>> {
+    let mut dependencies = vec![Vec::new(); chunk_len];
+    for beta in 0..chunk_len {
+        for alpha in second_order_coupling_affected(beta, dimension, chunk_len) {
+            dependencies[alpha].push(beta);
+        }
+    }
+    dependencies
+}
+
+/// Issue #130 Phase 2: FD step-size convention for [`solve_ode_segment_second_order`]'s off-diagonal
+/// coupling probes — same rationale as `rodas4::build_fd_jacobian`'s `FD_RELATIVE_STEP`/
+/// `FD_STEP_FLOOR` (`sqrt(f64::EPSILON)`, floored so a near-zero probe still gets a usable step),
+/// adapted to a Jacobian-*vector*-product step (scaled by the probe direction's own norm, not a
+/// single component) rather than a per-column step.
+const SECOND_ORDER_COUPLING_FD_RELATIVE_STEP: f64 = 1.490_116_119_384_765_6e-8;
+const SECOND_ORDER_COUPLING_FD_NORM_FLOOR: f64 = 1e-8;
+
+/// Shared by `solve_ode_segment_second_order`'s `rhs` closure and its Phase 2 off-diagonal coupling
+/// probes: one full nonlinear evaluation of the augmented second-order RHS at packed state `x`,
+/// written into `y`. Factored out so the coupling probes below can call the *exact* same RHS the
+/// residual uses (never an approximation), matching `rodas4::build_fd_jacobian`'s own rationale for
+/// forward-differencing the real RHS rather than hand-deriving Faà-di-Bruno coupling formulas.
+#[allow(clippy::too_many_arguments)]
+fn evaluate_augmented_second_order_rhs(
+    plan: &ExecutableModelPlan,
+    compartments: &[SemanticId],
+    fixed: &BTreeMap<SemanticId, SecondOrderDual>,
+    random: &BTreeMap<SemanticId, SecondOrderDual>,
+    scratch: &mut Vec<SecondOrderDual>,
+    dose_index: usize,
+    infusion_rate: f64,
+    dimension: usize,
+    chunk_len: usize,
+    n: usize,
+    x: &V,
+    y: &mut V,
+) {
+    let state_map: BTreeMap<SemanticId, SecondOrderDual> = compartments
+        .iter()
+        .enumerate()
+        .map(|(i, id)| {
+            let base = i * chunk_len;
+            let chunk: Vec<f64> = (0..chunk_len).map(|k| x[base + k]).collect();
+            (id.clone(), unpack_second_order(&chunk, dimension))
+        })
+        .collect();
+    let ok = plan
+        .ode_tape_forward(fixed, random, &state_map, scratch)
+        .is_ok();
+    for i in 0..n {
+        let derivative = if ok {
+            plan.ode_tape_compartment(scratch, i).ok()
+        } else {
+            None
+        }
+        .cloned()
+        .unwrap_or_else(|| SecondOrderDual::constant(f64::NAN, dimension));
+        let mut packed = pack_second_order(&derivative);
+        if i == dose_index {
+            packed[0] += infusion_rate;
+        }
+        let base = i * chunk_len;
+        for (k, value) in packed.into_iter().enumerate() {
+            y[base + k] = value;
+        }
+    }
+}
+
 fn augmented_second_order_len(n_compartments: usize, dimension: usize) -> usize {
     n_compartments * second_order_chunk_len(dimension)
 }
@@ -3873,37 +4000,39 @@ fn solve_ode_segment_second_order(
     let rhs_random = random.clone();
     let rhs_scratch: RefCell<Vec<SecondOrderDual>> = RefCell::new(Vec::new());
     let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
-        let state_map: BTreeMap<SemanticId, SecondOrderDual> = rhs_compartments
-            .iter()
-            .enumerate()
-            .map(|(i, id)| {
-                let base = i * chunk_len;
-                let chunk: Vec<f64> = (0..chunk_len).map(|k| x[base + k]).collect();
-                (id.clone(), unpack_second_order(&chunk, dimension))
-            })
-            .collect();
-        let mut scratch = rhs_scratch.borrow_mut();
-        let ok = rhs_plan
-            .ode_tape_forward(&rhs_fixed, &rhs_random, &state_map, &mut scratch)
-            .is_ok();
-        for i in 0..n {
-            let derivative = if ok {
-                rhs_plan.ode_tape_compartment(&scratch, i).ok()
-            } else {
-                None
-            }
-            .cloned()
-            .unwrap_or_else(|| SecondOrderDual::constant(f64::NAN, dimension));
-            let mut packed = pack_second_order(&derivative);
-            if i == dose_index {
-                packed[0] += infusion_rate;
-            }
-            let base = i * chunk_len;
-            for (k, value) in packed.into_iter().enumerate() {
-                y[base + k] = value;
-            }
-        }
+        evaluate_augmented_second_order_rhs(
+            &rhs_plan,
+            &rhs_compartments,
+            &rhs_fixed,
+            &rhs_random,
+            &mut rhs_scratch.borrow_mut(),
+            dose_index,
+            infusion_rate,
+            dimension,
+            chunk_len,
+            n,
+            x,
+            y,
+        );
     };
+
+    // Issue #130 Phase 2: off-diagonal coupling captures -- a second, `SecondOrderDual`-based
+    // evaluation path alongside the diagonal probe below, used only for slots with higher-order
+    // dependents (value, each gradient component) to finite-difference the coupling terms
+    // `SharedBlockLU` forward-substitutes with (see `evaluate_augmented_second_order_rhs` and
+    // `second_order_coupling_affected`'s doc comments).
+    let coupling_plan = plan.clone();
+    let coupling_compartments = compartment_ids.clone();
+    let coupling_fixed = fixed.clone();
+    let coupling_random = random.clone();
+    let coupling_scratch: RefCell<Vec<SecondOrderDual>> = RefCell::new(Vec::new());
+    let coupling_dependencies = second_order_coupling_dependencies(dimension, chunk_len);
+    // Issue #130 Phase 2 cost fix: `rhs(x)` is the same for every slot *and every `jac()` call*
+    // within one linearisation point (diffsol calls `jac()` many times with the same `x`, varying
+    // `v`, to assemble one matrix) — caching it here, keyed by `x`'s own values, instead of inside
+    // the closure body (which recomputed it fresh on every call touching a coupling-bearing slot)
+    // cuts a decision-gate run's coupling-probe RHS evaluations roughly in half.
+    let coupling_baseline_cache: RefCell<Option<(Vec<f64>, V)>> = RefCell::new(None);
 
     let jac_plan = plan.clone();
     let jac_compartments = compartment_ids.clone();
@@ -3918,15 +4047,20 @@ fn solve_ode_segment_second_order(
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        // Issue #130 Phase 2: a Hessian output slot can now receive contributions from three
+        // different `slot` iterations below (value, and its two gradient indices), and those
+        // additions must land on a known-zero base regardless of visitation order — so every
+        // position is explicitly zeroed once up front, and every write below is `+=`, never `=`.
+        for k in 0..n * chunk_len {
+            y[k] = 0.0;
+        }
         for slot in 0..chunk_len {
             // See the identical optimization (and its correctness argument) in
             // `solve_ode_segment_higher_order`'s `jac` closure: a JVP restricted to one tensor
             // slot is linear in that slot's `v` entries alone, so an all-zero slot contributes
-            // exactly zero and the `ode_tape_forward` call can be skipped.
+            // exactly zero (to its own diagonal *and* to Phase 2's off-diagonal coupling targets,
+            // by the same linearity argument) and every probe below can be skipped.
             if (0..n).all(|i| v[i * chunk_len + slot] == 0.0) {
-                for i in 0..n {
-                    y[i * chunk_len + slot] = 0.0;
-                }
                 continue;
             }
             let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
@@ -3943,20 +4077,103 @@ fn solve_ode_segment_second_order(
                     )
                 })
                 .collect();
-            let mut scratch = jac_scratch.borrow_mut();
-            let ok = jac_plan
-                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-                .is_ok();
+            {
+                let mut scratch = jac_scratch.borrow_mut();
+                let ok = jac_plan
+                    .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                    .is_ok();
+                for i in 0..n {
+                    let base = i * chunk_len;
+                    let diagonal = if ok {
+                        jac_plan
+                            .ode_tape_compartment(&scratch, i)
+                            .map(|value| value.derivatives[0])
+                            .unwrap_or(f64::NAN)
+                    } else {
+                        f64::NAN
+                    };
+                    y[base + slot] += diagonal;
+                }
+            }
+
+            // Issue #130 Phase 2: off-diagonal coupling, restricted to slots with higher-order
+            // dependents (value, each gradient component) — a Hessian slot's own probe has none.
+            let affected = second_order_coupling_affected(slot, dimension, chunk_len);
+            if affected.is_empty() {
+                continue;
+            }
+            let ctx = *x.context();
+
+            {
+                let mut cache = coupling_baseline_cache.borrow_mut();
+                let stale = match cache.as_ref() {
+                    Some((cached_x, _)) => (0..n * chunk_len).any(|k| cached_x[k] != x[k]),
+                    None => true,
+                };
+                if stale {
+                    let mut baseline = V::zeros(n * chunk_len, ctx);
+                    evaluate_augmented_second_order_rhs(
+                        &coupling_plan,
+                        &coupling_compartments,
+                        &coupling_fixed,
+                        &coupling_random,
+                        &mut coupling_scratch.borrow_mut(),
+                        dose_index,
+                        infusion_rate,
+                        dimension,
+                        chunk_len,
+                        n,
+                        x,
+                        &mut baseline,
+                    );
+                    let x_snapshot: Vec<f64> = (0..n * chunk_len).map(|k| x[k]).collect();
+                    *cache = Some((x_snapshot, baseline));
+                }
+            }
+
+            // Jacobian-vector-product step, scaled to the probe direction's own norm (not a
+            // single component's magnitude) since `v` at this slot may differ per compartment —
+            // same relative-step convention as `rodas4::build_fd_jacobian`, adapted from a
+            // per-column to a per-direction step.
+            let mut norm_v_sq = 0.0;
+            let mut norm_x_sq = 0.0;
+            for i in 0..n {
+                let vi = v[i * chunk_len + slot];
+                let xi = x[i * chunk_len + slot];
+                norm_v_sq += vi * vi;
+                norm_x_sq += xi * xi;
+            }
+            let h = SECOND_ORDER_COUPLING_FD_RELATIVE_STEP * (1.0 + norm_x_sq.sqrt())
+                / norm_v_sq.sqrt().max(SECOND_ORDER_COUPLING_FD_NORM_FLOOR);
+
+            let mut x_perturbed = x.clone();
             for i in 0..n {
                 let base = i * chunk_len;
-                y[base + slot] = if ok {
-                    jac_plan
-                        .ode_tape_compartment(&scratch, i)
-                        .map(|value| value.derivatives[0])
-                        .unwrap_or(f64::NAN)
-                } else {
-                    f64::NAN
-                };
+                x_perturbed[base + slot] = x[base + slot] + h * v[base + slot];
+            }
+            let mut perturbed = V::zeros(n * chunk_len, ctx);
+            evaluate_augmented_second_order_rhs(
+                &coupling_plan,
+                &coupling_compartments,
+                &coupling_fixed,
+                &coupling_random,
+                &mut coupling_scratch.borrow_mut(),
+                dose_index,
+                infusion_rate,
+                dimension,
+                chunk_len,
+                n,
+                &x_perturbed,
+                &mut perturbed,
+            );
+
+            let cache = coupling_baseline_cache.borrow();
+            let baseline = &cache.as_ref().expect("populated just above").1;
+            for i in 0..n {
+                let base = i * chunk_len;
+                for &alpha in &affected {
+                    y[base + alpha] += (perturbed[base + alpha] - baseline[base + alpha]) / h;
+                }
             }
         }
     };
@@ -3992,9 +4209,15 @@ fn solve_ode_segment_second_order(
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
 
+    // Issue #130 Phase 1+2: shares one `f_y` factorization across every augmented slot (Phase 1,
+    // see `solve_ode_segment_directional`'s identical rationale) *and* forward-substitutes the
+    // `jac` closure's new off-diagonal coupling terms (Phase 2, this function only so far) via
+    // `coupling_dependencies` — see `crate::shared_block_solver`'s module doc comment.
+    let _shared_block_layout_guard =
+        SharedBlockLayoutGuard::new(n, chunk_len, coupling_dependencies);
     let compartments = match method {
         GenericOdeSolverMethod::Bdf => {
-            let mut solver = problem.bdf::<LS>().map_err(|e| {
+            let mut solver = problem.bdf::<SharedBlockDenseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -4009,7 +4232,7 @@ fn solve_ode_segment_second_order(
             extract(solver.state().y)
         }
         GenericOdeSolverMethod::Esdirk34 => {
-            let mut solver = problem.esdirk34::<LS>().map_err(|e| {
+            let mut solver = problem.esdirk34::<SharedBlockDenseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -4150,37 +4373,34 @@ fn solve_ode_run_second_order(
     let rhs_random = random.clone();
     let rhs_scratch: RefCell<Vec<SecondOrderDual>> = RefCell::new(Vec::new());
     let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
-        let state_map: BTreeMap<SemanticId, SecondOrderDual> = rhs_compartments
-            .iter()
-            .enumerate()
-            .map(|(i, id)| {
-                let base = i * chunk_len;
-                let chunk: Vec<f64> = (0..chunk_len).map(|k| x[base + k]).collect();
-                (id.clone(), unpack_second_order(&chunk, dimension))
-            })
-            .collect();
-        let mut scratch = rhs_scratch.borrow_mut();
-        let ok = rhs_plan
-            .ode_tape_forward(&rhs_fixed, &rhs_random, &state_map, &mut scratch)
-            .is_ok();
-        for i in 0..n {
-            let derivative = if ok {
-                rhs_plan.ode_tape_compartment(&scratch, i).ok()
-            } else {
-                None
-            }
-            .cloned()
-            .unwrap_or_else(|| SecondOrderDual::constant(f64::NAN, dimension));
-            let mut packed = pack_second_order(&derivative);
-            if i == dose_index {
-                packed[0] += infusion_rate;
-            }
-            let base = i * chunk_len;
-            for (k, value) in packed.into_iter().enumerate() {
-                y[base + k] = value;
-            }
-        }
+        evaluate_augmented_second_order_rhs(
+            &rhs_plan,
+            &rhs_compartments,
+            &rhs_fixed,
+            &rhs_random,
+            &mut rhs_scratch.borrow_mut(),
+            dose_index,
+            infusion_rate,
+            dimension,
+            chunk_len,
+            n,
+            x,
+            y,
+        );
     };
+
+    // Issue #130 Phase 2: off-diagonal coupling captures -- mirrors
+    // `solve_ode_segment_second_order`'s identical captures; see that function's own comment and
+    // `evaluate_augmented_second_order_rhs`/`second_order_coupling_affected`'s doc comments.
+    let coupling_plan = plan.clone();
+    let coupling_compartments = compartment_ids.clone();
+    let coupling_fixed = fixed.clone();
+    let coupling_random = random.clone();
+    let coupling_scratch: RefCell<Vec<SecondOrderDual>> = RefCell::new(Vec::new());
+    let coupling_dependencies = second_order_coupling_dependencies(dimension, chunk_len);
+    // Issue #130 Phase 2 cost fix: see `solve_ode_segment_second_order`'s identical cache for
+    // rationale.
+    let coupling_baseline_cache: RefCell<Option<(Vec<f64>, V)>> = RefCell::new(None);
 
     let jac_plan = plan.clone();
     let jac_compartments = compartment_ids.clone();
@@ -4195,11 +4415,12 @@ fn solve_ode_run_second_order(
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        // Issue #130 Phase 2: see `solve_ode_segment_second_order`'s identical zero-init comment.
+        for k in 0..n * chunk_len {
+            y[k] = 0.0;
+        }
         for slot in 0..chunk_len {
             if (0..n).all(|i| v[i * chunk_len + slot] == 0.0) {
-                for i in 0..n {
-                    y[i * chunk_len + slot] = 0.0;
-                }
                 continue;
             }
             let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
@@ -4216,20 +4437,97 @@ fn solve_ode_run_second_order(
                     )
                 })
                 .collect();
-            let mut scratch = jac_scratch.borrow_mut();
-            let ok = jac_plan
-                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-                .is_ok();
+            {
+                let mut scratch = jac_scratch.borrow_mut();
+                let ok = jac_plan
+                    .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                    .is_ok();
+                for i in 0..n {
+                    let base = i * chunk_len;
+                    let diagonal = if ok {
+                        jac_plan
+                            .ode_tape_compartment(&scratch, i)
+                            .map(|value| value.derivatives[0])
+                            .unwrap_or(f64::NAN)
+                    } else {
+                        f64::NAN
+                    };
+                    y[base + slot] += diagonal;
+                }
+            }
+
+            let affected = second_order_coupling_affected(slot, dimension, chunk_len);
+            if affected.is_empty() {
+                continue;
+            }
+            let ctx = *x.context();
+
+            {
+                let mut cache = coupling_baseline_cache.borrow_mut();
+                let stale = match cache.as_ref() {
+                    Some((cached_x, _)) => (0..n * chunk_len).any(|k| cached_x[k] != x[k]),
+                    None => true,
+                };
+                if stale {
+                    let mut baseline = V::zeros(n * chunk_len, ctx);
+                    evaluate_augmented_second_order_rhs(
+                        &coupling_plan,
+                        &coupling_compartments,
+                        &coupling_fixed,
+                        &coupling_random,
+                        &mut coupling_scratch.borrow_mut(),
+                        dose_index,
+                        infusion_rate,
+                        dimension,
+                        chunk_len,
+                        n,
+                        x,
+                        &mut baseline,
+                    );
+                    let x_snapshot: Vec<f64> = (0..n * chunk_len).map(|k| x[k]).collect();
+                    *cache = Some((x_snapshot, baseline));
+                }
+            }
+
+            let mut norm_v_sq = 0.0;
+            let mut norm_x_sq = 0.0;
+            for i in 0..n {
+                let vi = v[i * chunk_len + slot];
+                let xi = x[i * chunk_len + slot];
+                norm_v_sq += vi * vi;
+                norm_x_sq += xi * xi;
+            }
+            let h = SECOND_ORDER_COUPLING_FD_RELATIVE_STEP * (1.0 + norm_x_sq.sqrt())
+                / norm_v_sq.sqrt().max(SECOND_ORDER_COUPLING_FD_NORM_FLOOR);
+
+            let mut x_perturbed = x.clone();
             for i in 0..n {
                 let base = i * chunk_len;
-                y[base + slot] = if ok {
-                    jac_plan
-                        .ode_tape_compartment(&scratch, i)
-                        .map(|value| value.derivatives[0])
-                        .unwrap_or(f64::NAN)
-                } else {
-                    f64::NAN
-                };
+                x_perturbed[base + slot] = x[base + slot] + h * v[base + slot];
+            }
+            let mut perturbed = V::zeros(n * chunk_len, ctx);
+            evaluate_augmented_second_order_rhs(
+                &coupling_plan,
+                &coupling_compartments,
+                &coupling_fixed,
+                &coupling_random,
+                &mut coupling_scratch.borrow_mut(),
+                dose_index,
+                infusion_rate,
+                dimension,
+                chunk_len,
+                n,
+                &x_perturbed,
+                &mut perturbed,
+            );
+
+            let cache = coupling_baseline_cache.borrow();
+            let baseline = &cache.as_ref().expect("populated just above").1;
+            for i in 0..n {
+                let base = i * chunk_len;
+                for &alpha in &affected {
+                    y[base + alpha] += (perturbed[base + alpha] - baseline[base + alpha]) / h;
+                }
             }
         }
     };
@@ -4278,9 +4576,15 @@ fn solve_ode_run_second_order(
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
 
+    // Issue #130 Phase 1+2: see `solve_ode_segment_second_order`'s identical guard for rationale
+    // -- most real evaluation call sites (any subject with more than one observation) route
+    // through this batched sibling rather than the single-segment function, so Phase 2 needs to be
+    // here too for the decision gate to reflect actual usage.
+    let _shared_block_layout_guard =
+        SharedBlockLayoutGuard::new(n, chunk_len, coupling_dependencies);
     match method {
         GenericOdeSolverMethod::Bdf => {
-            let mut solver = problem.bdf::<LS>().map_err(|e| {
+            let mut solver = problem.bdf::<SharedBlockDenseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -4300,7 +4604,7 @@ fn solve_ode_run_second_order(
             );
         }
         GenericOdeSolverMethod::Esdirk34 => {
-            let mut solver = problem.esdirk34::<LS>().map_err(|e| {
+            let mut solver = problem.esdirk34::<SharedBlockDenseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -5059,9 +5363,12 @@ fn solve_ode_segment_higher_order(
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
 
+    // Issue #130 Phase 1: see `solve_ode_segment_directional`'s identical guard for rationale.
+    let _shared_block_layout_guard =
+        SharedBlockLayoutGuard::new(n, chunk_len, vec![Vec::new(); chunk_len]);
     let compartments = match method {
         GenericOdeSolverMethod::Bdf => {
-            let mut solver = problem.bdf::<HigherOrderLS>().map_err(|e| {
+            let mut solver = problem.bdf::<SharedBlockSparseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -5076,7 +5383,7 @@ fn solve_ode_segment_higher_order(
             extract(solver.state().y)
         }
         GenericOdeSolverMethod::Esdirk34 => {
-            let mut solver = problem.esdirk34::<HigherOrderLS>().map_err(|e| {
+            let mut solver = problem.esdirk34::<SharedBlockSparseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -5364,9 +5671,12 @@ fn solve_ode_run_higher_order(
         .build()
         .map_err(|e| MantraError::Numerical(format!("generic_ode solver setup failed: {e}")))?;
 
+    // Issue #130 Phase 1: see `solve_ode_segment_directional`'s identical guard for rationale.
+    let _shared_block_layout_guard =
+        SharedBlockLayoutGuard::new(n, chunk_len, vec![Vec::new(); chunk_len]);
     match method {
         GenericOdeSolverMethod::Bdf => {
-            let mut solver = problem.bdf::<HigherOrderLS>().map_err(|e| {
+            let mut solver = problem.bdf::<SharedBlockSparseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
@@ -5386,7 +5696,7 @@ fn solve_ode_run_higher_order(
             );
         }
         GenericOdeSolverMethod::Esdirk34 => {
-            let mut solver = problem.esdirk34::<HigherOrderLS>().map_err(|e| {
+            let mut solver = problem.esdirk34::<SharedBlockSparseLS>().map_err(|e| {
                 MantraError::Numerical(format!("generic_ode solver setup failed: {e}"))
             })?;
             let construction_wall_time_ns = construction_started.elapsed().as_nanos() as u64;
