@@ -252,6 +252,147 @@ enum-dispatch with a flat, precompiled instruction sequence, not just changing w
 holds the leaf values; (3) cross-compartment common-subexpression sharing (e.g. Tier 6's `Ka_i`,
 read by both `Depot` and `Central` derivatives, is still evaluated independently by each).
 
+## Increment 3: hoist the remaining sens/radj/rsadj map construction (implemented)
+
+Round 1 deferred the `sens`/`radj`/`rsadj` closures (diffsol's native forward-sensitivity and
+adjoint paths) as "genuinely call-varying," since they seed a per-call direction from `v`. Closer
+reading this round found that framing was only half right:
+
+- `rhs_adjoint`'s and `rhs_sens_adjoint`'s `fixed_map`/`random_map` (in
+  `simulate_subject_ode_forward_adjoint`) never actually depend on `x`/`v` — they were mis-scoped
+  in round 1. These are plain hoists, exactly like increments 1-2.
+- `sens`'s `fixed_map`/`random_map` (in `solve_ode_segment`/`solve_ode_run`) do genuinely vary:
+  each id's `value` is invariant for the segment, but the single `derivatives[0]` tangent scalar is
+  recomputed from `v[idx]` every call. Likewise `rhs_adjoint`'s/`rhs_sens_adjoint`'s `state_map`
+  has a fixed derivative structure (a one-hot row / all-zero vector) with only `value = x[i]`
+  varying per call.
+
+The fix: hoist the two pure-invariant maps verbatim (same pattern as increments 1-2); for the four
+maps that have a fixed key set/structure but one varying field, build a `RefCell`-held template
+once per segment-solve and mutate only the varying field in place (`entry.value = x[i]` or
+`entry.derivatives[0] = ...`) instead of `.collect()`-ing a fresh `BTreeMap` every call. `RefCell`
+is required (not a captured `mut` binding) because diffsol's adjoint/sensitivity builders require
+these closures to be `Fn`, not `FnMut`; each subject solve builds its own closures/`RefCell`s and
+never shares them across threads, so this is sound under the existing `rayon`-per-subject
+parallelization.
+
+Re-running the identical profiling harness:
+
+| Metric | After Increment 2 | After Increment 3 | Increment 3 delta | Cumulative from baseline |
+|---|---|---|---|---|
+| Total allocations | 111,153,546 | 105,066,169 | -5.5% | **-24.7%** |
+| Total allocated bytes | 7,195,317,057 | 6,558,423,271 | -8.8% | **-34.3%** |
+| Allocations/call, upper bound | 105.6 | 99.8 | -5.5% | -24.7% |
+| Bytes/call, upper bound | 6,837 | 6,232 | -8.8% | -34.3% |
+| ns/call attributable to map+tree-walk, upper bound | 610 | 622 | +2.0% (noise) | -20.6% |
+| Fit wall time (pprof run, 10 iterations) | ~6.84s | ~6.70s | **-2.1%** | **-17.8%** |
+
+As expected from this increment's own analysis, the win is smaller than increments 1-2: the four
+scratch-mutated maps avoid `.collect()`'s tree-node/`Vec` allocations but still do O(entries) work
+per call, so the allocation-count reduction is real but not proportional to a pure hoist.
+
+**Correctness verified bit-identical again**: the pprof run's `final_objective`
+(`32.460690146012666`) and `total_newton_iterations` (`2,522,774`) are exactly unchanged from the
+baseline and every prior increment.
+
+## Increment 4/5: compile derivatives into a shared indexed evaluation tape (implemented)
+
+The remaining two items from the round-1 write-up: (2) replace `evaluate_expression_forward`'s
+recursive tree-walk dispatch (the largest single cost site, ~14% of baseline wall time on its own)
+with a precompiled instruction sequence, and (3) cross-compartment common-subexpression sharing
+(Tier 6's `Ka_i`, read by both `Depot` and `Central`, was recomputed independently by each).
+
+**Scope, deliberately bounded**: `evaluate_expression_forward` is shared by `generic_ode`, all 5
+analytical structural kernels, and likelihood evaluation (~80 call sites total). The tape attaches
+*only* to `CompiledOdeComponent` — the analytical kernels and likelihood evaluation keep using the
+tree-walk evaluator unchanged. This keeps the blast radius to `generic_ode`'s own evaluation path
+(the `mantra-model::{TapeOp, GenericOdeTape, build_generic_ode_tape, execute_tape_op}` machinery,
+plus `ExecutableModelPlan::{ode_tape_forward, ode_tape_compartment}`) and `ode.rs`'s ~28
+`ode_derivative_forward` call sites, exactly the code this issue's motivation section targets.
+
+**Design**: at compile time (`ScientificModel::compile()`, right after
+`validate_ode_component_references` has already proven every reference resolves and every
+individual-parameter definition is acyclic), `build_generic_ode_tape` lowers *every*
+`derivatives[i]` expression into one shared, dependency-first-ordered `Vec<TapeOp>` — one variant
+per `Expression` operator, operands as integer slot indices instead of `SemanticId` map lookups.
+`Individual`/`Fixed`/`RandomEffect`/`State` leaf references are deduplicated via per-kind slot
+maps threaded across the *entire* component (not reset per compartment) — this single choice is
+what gives cross-compartment CSE (item 3) for free: a second compartment's reference to an
+already-lowered `Individual{id}` hits the existing slot immediately, emitting no new ops.
+`ExecutableModelPlan::ode_tape_forward` then executes the whole tape in one linear pass into a
+reusable `scratch: Vec<T>` buffer (generic over `T: DualNumber`, so one implementation serves all
+four derivative orders — `ForwardValue`, `SecondOrderDual`, `HigherOrderDual`), reading each op's
+operands from `scratch[..slot]` (dependency-first order guarantees every operand index is `<
+slot`, so a lowering bug would panic on out-of-bounds rather than silently reading a stale value).
+Every composed-operator executor arm (`Tan`, `Sinh`/`Cosh`/`Tanh`, `Asinh`/`Acosh`/`Atanh`,
+`Logit`/`Expit`/`Softplus`/`Relu`, `Min`/`Max`'s documented tie convention) is a verbatim port of
+`evaluate_expression_forward`'s corresponding match arm, so nonsmooth conventions and domain-error
+contracts carry over unchanged by construction, not by re-derivation.
+
+Every `ode.rs` solver closure (`rhs`, `jac`, `sens`, `rhs_adjoint`, `rhs_sens_adjoint`, and their
+second-order/higher-order/directional-JVP counterparts, 10 functions, ~28 sites) now calls
+`ode_tape_forward` once per RHS/Jacobian/JVP evaluation instead of looping
+`ode_derivative_forward` once per compartment; `rhs_adjoint`/`rhs_sens_adjoint` specifically
+collapse from `n` tape-shaped evaluations per call (one per row) to 1. On a tape evaluation
+failure (a domain violation), every compartment is set to NaN together rather than only the one
+that actually failed — a superset of the old per-compartment NaN set, never a subset, since a
+`scratch` buffer left partially overwritten by an aborted tape pass cannot be trusted for slots the
+failure didn't reach. This cannot make diffsol accept a step it previously rejected (any NaN
+anywhere in the residual triggers the same rejection/retry either way).
+
+**Correctness gates, in addition to profiling**:
+- A new compile-time cross-check (`ScientificModel::compile()`) evaluates every `generic_ode`
+  component through *both* `ode_derivative_forward` (tree-walk) and `ode_tape_forward` (tape) at a
+  zero state/eta point and errors if they disagree — turning every existing generic_ode fixture and
+  every CLI model load into a permanent, automated bit-identical regression gate (`cargo test
+  --workspace`/`just check`), not just this profiling harness's manual reruns.
+- All 13 existing `generic_ode` tests in `mantra-engine::ode` (bolus/infusion closed-form,
+  finite-difference sensitivities, damped-Newton/Fisher-scoring, eta-Hessian, second-/higher-order
+  joint duals, and the three run-batching tests) pass unchanged.
+- The two independent `mantra-reference` closed-form oracles (matrix-exponential for linear
+  `generic_ode`, Lambert-W for Michaelis-Menten) were re-run
+  (`ode_independent_oracle_validation` and its second-/higher-order/nonlinear siblings,
+  `michaelis_menten_independent_oracle_validation`): every checked-in report JSON under
+  `validation/ode/reports/` and `validation/michaelis_menten/reports/` came back **byte-identical**
+  to the pre-migration checked-in version (`git status` shows no diff) — not just within tolerance.
+
+Re-running the identical profiling harness:
+
+| Metric | After Increment 3 | After Increment 4/5 | Increment 4/5 delta | Cumulative from baseline |
+|---|---|---|---|---|
+| Total allocations | 105,066,169 | 78,345,062 | -25.4% | **-43.8%** |
+| Total allocated bytes | 6,558,423,271 | 3,392,842,303 | -48.3% | **-66.0%** |
+| Allocations/call, upper bound | 99.8 | 74.4 | -25.4% | -43.9% |
+| Bytes/call, upper bound | 6,232 | 3,224 | -48.3% | -66.0% |
+| ns/call attributable to map+tree-walk, upper bound | 622 | 36 | **-94.2%** | -95.4% |
+| map+tree-walk self-time share (pprof) | 24.7% | **1.9%** | — | — |
+| Fit wall time (pprof run, 10 iterations) | ~6.70s | ~5.12s | **-23.5%** | **-37.1%** |
+
+**Correctness verified bit-identical again**: the pprof run's `final_objective`
+(`32.460690146012666`) and `total_newton_iterations` (`2,522,774`) are exactly unchanged from the
+baseline and every prior increment.
+
+**Deliberately not attempted this round**: the original issue's item 4 ("hoist state-independent
+individual-parameter and covariate subgraphs outside the time-step callback") is *structurally*
+free once the tape exists — every `Individual`-rooted subgraph is provably state-independent, since
+`Expression::State` can never appear inside an `individual_parameters` definition — but actually
+exploiting it (evaluating those ops once per segment-solve instead of once per RHS call) is only
+*safe* for closures where `fixed`/`random` are themselves segment-invariant (`rhs`/`jac`/
+`rhs_adjoint`/`rhs_sens_adjoint`, all true after Increment 3). It is not safe for `sens`, whose
+`fixed`/`random` maps carry a per-call tangent direction — caching an `Individual`-rooted op's
+*value* across calls there would be fine, but the tape does not currently distinguish a node's
+value from its derivative when deciding what to cache, so a naive per-closure split risked silently
+serving a stale derivative from a previous call's seed direction. Given the map+tree-walk cost is
+already down to 1.9% self-time, this residual optimization was judged not worth the added
+correctness surface for this round; a future increment could revisit it scoped to only the
+provably-safe closures.
+
+**What's left**: issue #123's graded-jet tensor-offset cost (`leibniz_sum`, `Tensor3`/`Tensor4`
+offset arithmetic, `multiset_len`/`colex_rank*`) is now the dominant named cost in the flamegraph —
+unsurprising, since it was already comparable in size to the map/tree-walk cost this round removed,
+and remains untouched, separate, and still open. All three items #136 itself named (sens/radj/rsadj
+hoisting, the tape/SSA compiler, cross-compartment CSE) are now implemented and measured.
+
 ## Reproducing
 
 ```sh

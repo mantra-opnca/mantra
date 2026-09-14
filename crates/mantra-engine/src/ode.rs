@@ -54,6 +54,7 @@
 //! still have generic correctness coverage via this module's own
 //! `generic_ode_joint_higher_order_dual_matches_analytical_kernel_at_fixed_point`-style tests.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -612,22 +613,36 @@ fn solve_ode_segment(
         .iter()
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
         .collect();
+    let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
             .iter()
             .enumerate()
             .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
             .collect();
+        // A domain violation (e.g. log of a negative value) mid-step is expected during an
+        // implicit solver's exploratory Newton iterations; propagate it as NaN so diffsol's own
+        // step-size controller can reject and retry, rather than treating every transient domain
+        // excursion as a hard failure (diffsol's own solve still fails with a typed
+        // `DiffsolError` if the stepper cannot recover — see the caller's error mapping). Issue
+        // #136 round 2: `ode_tape_forward` evaluates every compartment in one pass; on `Err` the
+        // tape may have only partially overwritten `scratch` (later slots could hold a stale
+        // value from a previous call), so every compartment must fall back to NaN together, not
+        // just the one that actually failed — this is a superset of the old per-compartment NaN
+        // set, never a subset, so it cannot make diffsol accept a step it previously rejected.
+        let mut scratch = rhs_scratch.borrow_mut();
+        let ok = rhs_plan
+            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+            .is_ok();
         for i in 0..n {
-            // A domain violation (e.g. log of a negative value) mid-step is expected during an
-            // implicit solver's exploratory Newton iterations; propagate it as NaN so diffsol's
-            // own step-size controller can reject and retry, rather than treating every transient
-            // domain excursion as a hard failure (diffsol's own solve still fails with a typed
-            // `DiffsolError` if the stepper cannot recover — see the caller's error mapping).
-            let base = rhs_plan
-                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
-                .map(|value| value.value)
-                .unwrap_or(f64::NAN);
+            let base = if ok {
+                rhs_plan
+                    .ode_tape_compartment(&scratch, i)
+                    .map(|value| value.value)
+                    .unwrap_or(f64::NAN)
+            } else {
+                f64::NAN
+            };
             y[i] = base + if i == dose_index { infusion_rate } else { 0.0 };
         }
     };
@@ -644,6 +659,7 @@ fn solve_ode_segment(
         .iter()
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
         .collect();
+    let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
             .iter()
@@ -658,11 +674,19 @@ fn solve_ode_segment(
                 )
             })
             .collect();
+        let mut scratch = jac_scratch.borrow_mut();
+        let ok = jac_plan
+            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+            .is_ok();
         for i in 0..n {
-            y[i] = jac_plan
-                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
-                .map(|value| value.derivatives[0])
-                .unwrap_or(f64::NAN);
+            y[i] = if ok {
+                jac_plan
+                    .ode_tape_compartment(&scratch, i)
+                    .map(|value| value.derivatives[0])
+                    .unwrap_or(f64::NAN)
+            } else {
+                f64::NAN
+            };
         }
     };
 
@@ -672,6 +696,40 @@ fn solve_ode_segment(
     let sens_random = random_values.clone();
     let sens_coordinate_of = coordinate_of.clone();
     let sens_chart_derivative = fixed_chart_derivative.clone();
+    // Issue #136 round 2, increment 3: each id's `value` field is invariant for the whole
+    // segment-solve (captured `sens_fixed`/`sens_random`); only the single tangent scalar in
+    // `derivatives[0]` genuinely varies with `v` each call. Build the template map once with the
+    // correct keys/values and mutate only that one scalar per call instead of `.collect()`-ing a
+    // fresh `BTreeMap` (with fresh `Vec` derivative allocations) every RHS/Jacobian evaluation.
+    let sens_fixed_template: RefCell<BTreeMap<SemanticId, ForwardValue>> = RefCell::new(
+        sens_fixed
+            .iter()
+            .map(|(id, value)| {
+                (
+                    id.clone(),
+                    ForwardValue {
+                        value: *value,
+                        derivatives: vec![0.0],
+                    },
+                )
+            })
+            .collect(),
+    );
+    let sens_random_template: RefCell<BTreeMap<SemanticId, ForwardValue>> = RefCell::new(
+        sens_random
+            .iter()
+            .map(|(id, value)| {
+                (
+                    id.clone(),
+                    ForwardValue {
+                        value: *value,
+                        derivatives: vec![0.0],
+                    },
+                )
+            })
+            .collect(),
+    );
+    let sens_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let sens = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         telemetry::record_native_sens_closure_call();
         let state_map: BTreeMap<SemanticId, ForwardValue> = sens_compartments
@@ -688,39 +746,35 @@ fn solve_ode_segment(
         // the *natural*-scale `Fixed{id}` this component's derivative expressions actually
         // evaluate. Random effects have no such chart — `eta` coordinates are the natural
         // `RandomEffect{id}` value directly, so their seed is the identity `v[idx]`.
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = sens_fixed
-            .iter()
-            .map(|(id, value)| {
-                let tangent = sens_coordinate_of.get(id).map_or(0.0, |&idx| {
+        {
+            let mut fixed_map = sens_fixed_template.borrow_mut();
+            for (id, entry) in fixed_map.iter_mut() {
+                entry.derivatives[0] = sens_coordinate_of.get(id).map_or(0.0, |&idx| {
                     v[idx] * sens_chart_derivative.get(id).copied().unwrap_or(1.0)
                 });
-                (
-                    id.clone(),
-                    ForwardValue {
-                        value: *value,
-                        derivatives: vec![tangent],
-                    },
-                )
-            })
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = sens_random
-            .iter()
-            .map(|(id, value)| {
-                let tangent = sens_coordinate_of.get(id).map_or(0.0, |&idx| v[idx]);
-                (
-                    id.clone(),
-                    ForwardValue {
-                        value: *value,
-                        derivatives: vec![tangent],
-                    },
-                )
-            })
-            .collect();
+            }
+        }
+        {
+            let mut random_map = sens_random_template.borrow_mut();
+            for (id, entry) in random_map.iter_mut() {
+                entry.derivatives[0] = sens_coordinate_of.get(id).map_or(0.0, |&idx| v[idx]);
+            }
+        }
+        let fixed_map = sens_fixed_template.borrow();
+        let random_map = sens_random_template.borrow();
+        let mut scratch = sens_scratch.borrow_mut();
+        let ok = sens_plan
+            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+            .is_ok();
         for i in 0..n {
-            y[i] = sens_plan
-                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
-                .map(|value| value.derivatives[0])
-                .unwrap_or(f64::NAN);
+            y[i] = if ok {
+                sens_plan
+                    .ode_tape_compartment(&scratch, i)
+                    .map(|value| value.derivatives[0])
+                    .unwrap_or(f64::NAN)
+            } else {
+                f64::NAN
+            };
         }
     };
 
@@ -848,6 +902,7 @@ fn solve_ode_segment(
             let aug_compartments = compartment_ids.clone();
             let aug_fixed = fixed.clone();
             let aug_random = random.clone();
+            let rhs_aug_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
             let rhs_aug = move |x: &V, _p: &V, _t: f64, y: &mut V| {
                 let state_map: BTreeMap<SemanticId, ForwardValue> = aug_compartments
                     .iter()
@@ -863,14 +918,21 @@ fn solve_ode_segment(
                         )
                     })
                     .collect();
+                let mut scratch = rhs_aug_scratch.borrow_mut();
+                let ok = aug_plan
+                    .ode_tape_forward(&aug_fixed, &aug_random, &state_map, &mut scratch)
+                    .is_ok();
                 for i in 0..n {
                     let base = i * chunk_len;
-                    let result = aug_plan
-                        .ode_derivative_forward(i, &aug_fixed, &aug_random, &state_map)
-                        .unwrap_or(ForwardValue {
-                            value: f64::NAN,
-                            derivatives: vec![f64::NAN; dimension],
-                        });
+                    let result = if ok {
+                        aug_plan.ode_tape_compartment(&scratch, i).ok().cloned()
+                    } else {
+                        None
+                    }
+                    .unwrap_or(ForwardValue {
+                        value: f64::NAN,
+                        derivatives: vec![f64::NAN; dimension],
+                    });
                     y[base] = result.value + if i == dose_index { infusion_rate } else { 0.0 };
                     for k in 0..dimension {
                         y[base + 1 + k] = result.derivatives[k];
@@ -1052,17 +1114,26 @@ fn solve_ode_run(
         .iter()
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
         .collect();
+    let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
             .iter()
             .enumerate()
             .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
             .collect();
+        let mut scratch = rhs_scratch.borrow_mut();
+        let ok = rhs_plan
+            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+            .is_ok();
         for i in 0..n {
-            let base = rhs_plan
-                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
-                .map(|value| value.value)
-                .unwrap_or(f64::NAN);
+            let base = if ok {
+                rhs_plan
+                    .ode_tape_compartment(&scratch, i)
+                    .map(|value| value.value)
+                    .unwrap_or(f64::NAN)
+            } else {
+                f64::NAN
+            };
             y[i] = base + if i == dose_index { infusion_rate } else { 0.0 };
         }
     };
@@ -1079,6 +1150,7 @@ fn solve_ode_run(
         .iter()
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
         .collect();
+    let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
             .iter()
@@ -1093,11 +1165,19 @@ fn solve_ode_run(
                 )
             })
             .collect();
+        let mut scratch = jac_scratch.borrow_mut();
+        let ok = jac_plan
+            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+            .is_ok();
         for i in 0..n {
-            y[i] = jac_plan
-                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
-                .map(|value| value.derivatives[0])
-                .unwrap_or(f64::NAN);
+            y[i] = if ok {
+                jac_plan
+                    .ode_tape_compartment(&scratch, i)
+                    .map(|value| value.derivatives[0])
+                    .unwrap_or(f64::NAN)
+            } else {
+                f64::NAN
+            };
         }
     };
 
@@ -1107,6 +1187,40 @@ fn solve_ode_run(
     let sens_random = random_values.clone();
     let sens_coordinate_of = coordinate_of.clone();
     let sens_chart_derivative = fixed_chart_derivative.clone();
+    // Issue #136 round 2, increment 3: each id's `value` field is invariant for the whole
+    // segment-solve (captured `sens_fixed`/`sens_random`); only the single tangent scalar in
+    // `derivatives[0]` genuinely varies with `v` each call. Build the template map once with the
+    // correct keys/values and mutate only that one scalar per call instead of `.collect()`-ing a
+    // fresh `BTreeMap` (with fresh `Vec` derivative allocations) every RHS/Jacobian evaluation.
+    let sens_fixed_template: RefCell<BTreeMap<SemanticId, ForwardValue>> = RefCell::new(
+        sens_fixed
+            .iter()
+            .map(|(id, value)| {
+                (
+                    id.clone(),
+                    ForwardValue {
+                        value: *value,
+                        derivatives: vec![0.0],
+                    },
+                )
+            })
+            .collect(),
+    );
+    let sens_random_template: RefCell<BTreeMap<SemanticId, ForwardValue>> = RefCell::new(
+        sens_random
+            .iter()
+            .map(|(id, value)| {
+                (
+                    id.clone(),
+                    ForwardValue {
+                        value: *value,
+                        derivatives: vec![0.0],
+                    },
+                )
+            })
+            .collect(),
+    );
+    let sens_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let sens = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         telemetry::record_native_sens_closure_call();
         let state_map: BTreeMap<SemanticId, ForwardValue> = sens_compartments
@@ -1114,39 +1228,35 @@ fn solve_ode_run(
             .enumerate()
             .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 1)))
             .collect();
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = sens_fixed
-            .iter()
-            .map(|(id, value)| {
-                let tangent = sens_coordinate_of.get(id).map_or(0.0, |&idx| {
+        {
+            let mut fixed_map = sens_fixed_template.borrow_mut();
+            for (id, entry) in fixed_map.iter_mut() {
+                entry.derivatives[0] = sens_coordinate_of.get(id).map_or(0.0, |&idx| {
                     v[idx] * sens_chart_derivative.get(id).copied().unwrap_or(1.0)
                 });
-                (
-                    id.clone(),
-                    ForwardValue {
-                        value: *value,
-                        derivatives: vec![tangent],
-                    },
-                )
-            })
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = sens_random
-            .iter()
-            .map(|(id, value)| {
-                let tangent = sens_coordinate_of.get(id).map_or(0.0, |&idx| v[idx]);
-                (
-                    id.clone(),
-                    ForwardValue {
-                        value: *value,
-                        derivatives: vec![tangent],
-                    },
-                )
-            })
-            .collect();
+            }
+        }
+        {
+            let mut random_map = sens_random_template.borrow_mut();
+            for (id, entry) in random_map.iter_mut() {
+                entry.derivatives[0] = sens_coordinate_of.get(id).map_or(0.0, |&idx| v[idx]);
+            }
+        }
+        let fixed_map = sens_fixed_template.borrow();
+        let random_map = sens_random_template.borrow();
+        let mut scratch = sens_scratch.borrow_mut();
+        let ok = sens_plan
+            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+            .is_ok();
         for i in 0..n {
-            y[i] = sens_plan
-                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
-                .map(|value| value.derivatives[0])
-                .unwrap_or(f64::NAN);
+            y[i] = if ok {
+                sens_plan
+                    .ode_tape_compartment(&scratch, i)
+                    .map(|value| value.derivatives[0])
+                    .unwrap_or(f64::NAN)
+            } else {
+                f64::NAN
+            };
         }
     };
 
@@ -1287,6 +1397,7 @@ fn solve_ode_run(
             let aug_compartments = compartment_ids.clone();
             let aug_fixed = fixed.clone();
             let aug_random = random.clone();
+            let rhs_aug_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
             let rhs_aug = move |x: &V, _p: &V, _t: f64, y: &mut V| {
                 let state_map: BTreeMap<SemanticId, ForwardValue> = aug_compartments
                     .iter()
@@ -1302,14 +1413,21 @@ fn solve_ode_run(
                         )
                     })
                     .collect();
+                let mut scratch = rhs_aug_scratch.borrow_mut();
+                let ok = aug_plan
+                    .ode_tape_forward(&aug_fixed, &aug_random, &state_map, &mut scratch)
+                    .is_ok();
                 for i in 0..n {
                     let base = i * chunk_len;
-                    let result = aug_plan
-                        .ode_derivative_forward(i, &aug_fixed, &aug_random, &state_map)
-                        .unwrap_or(ForwardValue {
-                            value: f64::NAN,
-                            derivatives: vec![f64::NAN; dimension],
-                        });
+                    let result = if ok {
+                        aug_plan.ode_tape_compartment(&scratch, i).ok().cloned()
+                    } else {
+                        None
+                    }
+                    .unwrap_or(ForwardValue {
+                        value: f64::NAN,
+                        derivatives: vec![f64::NAN; dimension],
+                    });
                     y[base] = result.value + if i == dose_index { infusion_rate } else { 0.0 };
                     for k in 0..dimension {
                         y[base + 1 + k] = result.derivatives[k];
@@ -1471,17 +1589,26 @@ fn solve_ode_segment_value_only(
         .iter()
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
         .collect();
+    let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
             .iter()
             .enumerate()
             .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
             .collect();
+        let mut scratch = rhs_scratch.borrow_mut();
+        let ok = rhs_plan
+            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+            .is_ok();
         for i in 0..n {
-            let base = rhs_plan
-                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
-                .map(|value| value.value)
-                .unwrap_or(f64::NAN);
+            let base = if ok {
+                rhs_plan
+                    .ode_tape_compartment(&scratch, i)
+                    .map(|value| value.value)
+                    .unwrap_or(f64::NAN)
+            } else {
+                f64::NAN
+            };
             y[i] = base + if i == dose_index { infusion_rate } else { 0.0 };
         }
     };
@@ -1498,6 +1625,7 @@ fn solve_ode_segment_value_only(
         .iter()
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
         .collect();
+    let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
             .iter()
@@ -1512,11 +1640,19 @@ fn solve_ode_segment_value_only(
                 )
             })
             .collect();
+        let mut scratch = jac_scratch.borrow_mut();
+        let ok = jac_plan
+            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+            .is_ok();
         for i in 0..n {
-            y[i] = jac_plan
-                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
-                .map(|value| value.derivatives[0])
-                .unwrap_or(f64::NAN);
+            y[i] = if ok {
+                jac_plan
+                    .ode_tape_compartment(&scratch, i)
+                    .map(|value| value.derivatives[0])
+                    .unwrap_or(f64::NAN)
+            } else {
+                f64::NAN
+            };
         }
     };
 
@@ -1720,17 +1856,26 @@ fn solve_ode_run_value_only(
         .iter()
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
         .collect();
+    let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
             .iter()
             .enumerate()
             .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
             .collect();
+        let mut scratch = rhs_scratch.borrow_mut();
+        let ok = rhs_plan
+            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+            .is_ok();
         for i in 0..n {
-            let base = rhs_plan
-                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
-                .map(|value| value.value)
-                .unwrap_or(f64::NAN);
+            let base = if ok {
+                rhs_plan
+                    .ode_tape_compartment(&scratch, i)
+                    .map(|value| value.value)
+                    .unwrap_or(f64::NAN)
+            } else {
+                f64::NAN
+            };
             y[i] = base + if i == dose_index { infusion_rate } else { 0.0 };
         }
     };
@@ -1747,6 +1892,7 @@ fn solve_ode_run_value_only(
         .iter()
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
         .collect();
+    let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
             .iter()
@@ -1761,11 +1907,19 @@ fn solve_ode_run_value_only(
                 )
             })
             .collect();
+        let mut scratch = jac_scratch.borrow_mut();
+        let ok = jac_plan
+            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+            .is_ok();
         for i in 0..n {
-            y[i] = jac_plan
-                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
-                .map(|value| value.derivatives[0])
-                .unwrap_or(f64::NAN);
+            y[i] = if ok {
+                jac_plan
+                    .ode_tape_compartment(&scratch, i)
+                    .map(|value| value.derivatives[0])
+                    .unwrap_or(f64::NAN)
+            } else {
+                f64::NAN
+            };
         }
     };
 
@@ -2286,6 +2440,7 @@ fn solve_ode_segment_directional(
     let rhs_compartments = compartment_ids.clone();
     let rhs_fixed = fixed.clone();
     let rhs_random = random.clone();
+    let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
             .iter()
@@ -2296,13 +2451,21 @@ fn solve_ode_segment_directional(
                 (id.clone(), unpack_first_order(&chunk, dimension))
             })
             .collect();
+        let mut scratch = rhs_scratch.borrow_mut();
+        let ok = rhs_plan
+            .ode_tape_forward(&rhs_fixed, &rhs_random, &state_map, &mut scratch)
+            .is_ok();
         for i in 0..n {
-            let derivative = rhs_plan
-                .ode_derivative_forward(i, &rhs_fixed, &rhs_random, &state_map)
-                .unwrap_or_else(|_| ForwardValue {
-                    value: f64::NAN,
-                    derivatives: vec![f64::NAN; dimension],
-                });
+            let derivative = if ok {
+                rhs_plan.ode_tape_compartment(&scratch, i).ok()
+            } else {
+                None
+            }
+            .cloned()
+            .unwrap_or_else(|| ForwardValue {
+                value: f64::NAN,
+                derivatives: vec![f64::NAN; dimension],
+            });
             let mut packed = pack_first_order(&derivative);
             if i == dose_index {
                 packed[0] += infusion_rate;
@@ -2325,6 +2488,7 @@ fn solve_ode_segment_directional(
         .iter()
         .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
         .collect();
+    let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         telemetry::record_directional_jac_closure_call();
         for slot in 0..chunk_len {
@@ -2348,12 +2512,20 @@ fn solve_ode_segment_directional(
                     )
                 })
                 .collect();
+            let mut scratch = jac_scratch.borrow_mut();
+            let ok = jac_plan
+                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                .is_ok();
             for i in 0..n {
                 let base = i * chunk_len;
-                y[base + slot] = jac_plan
-                    .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
-                    .map(|value| value.derivatives[0])
-                    .unwrap_or(f64::NAN);
+                y[base + slot] = if ok {
+                    jac_plan
+                        .ode_tape_compartment(&scratch, i)
+                        .map(|value| value.derivatives[0])
+                        .unwrap_or(f64::NAN)
+                } else {
+                    f64::NAN
+                };
             }
         }
     };
@@ -2535,6 +2707,7 @@ fn solve_ode_run_directional(
     let rhs_compartments = compartment_ids.clone();
     let rhs_fixed = fixed.clone();
     let rhs_random = random.clone();
+    let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
             .iter()
@@ -2545,13 +2718,21 @@ fn solve_ode_run_directional(
                 (id.clone(), unpack_first_order(&chunk, dimension))
             })
             .collect();
+        let mut scratch = rhs_scratch.borrow_mut();
+        let ok = rhs_plan
+            .ode_tape_forward(&rhs_fixed, &rhs_random, &state_map, &mut scratch)
+            .is_ok();
         for i in 0..n {
-            let derivative = rhs_plan
-                .ode_derivative_forward(i, &rhs_fixed, &rhs_random, &state_map)
-                .unwrap_or_else(|_| ForwardValue {
-                    value: f64::NAN,
-                    derivatives: vec![f64::NAN; dimension],
-                });
+            let derivative = if ok {
+                rhs_plan.ode_tape_compartment(&scratch, i).ok()
+            } else {
+                None
+            }
+            .cloned()
+            .unwrap_or_else(|| ForwardValue {
+                value: f64::NAN,
+                derivatives: vec![f64::NAN; dimension],
+            });
             let mut packed = pack_first_order(&derivative);
             if i == dose_index {
                 packed[0] += infusion_rate;
@@ -2574,6 +2755,7 @@ fn solve_ode_run_directional(
         .iter()
         .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
         .collect();
+    let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         telemetry::record_directional_jac_closure_call();
         for slot in 0..chunk_len {
@@ -2597,12 +2779,20 @@ fn solve_ode_run_directional(
                     )
                 })
                 .collect();
+            let mut scratch = jac_scratch.borrow_mut();
+            let ok = jac_plan
+                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                .is_ok();
             for i in 0..n {
                 let base = i * chunk_len;
-                y[base + slot] = jac_plan
-                    .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
-                    .map(|value| value.derivatives[0])
-                    .unwrap_or(f64::NAN);
+                y[base + slot] = if ok {
+                    jac_plan
+                        .ode_tape_compartment(&scratch, i)
+                        .map(|value| value.derivatives[0])
+                        .unwrap_or(f64::NAN)
+                } else {
+                    f64::NAN
+                };
             }
         }
     };
@@ -3098,6 +3288,7 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
         .iter()
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
         .collect();
+    let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
             .iter()
@@ -3110,11 +3301,19 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
             t,
             boundary_epsilon,
         );
+        let mut scratch = rhs_scratch.borrow_mut();
+        let ok = rhs_plan
+            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+            .is_ok();
         for i in 0..n {
-            let base = rhs_plan
-                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
-                .map(|value| value.value)
-                .unwrap_or(f64::NAN);
+            let base = if ok {
+                rhs_plan
+                    .ode_tape_compartment(&scratch, i)
+                    .map(|value| value.value)
+                    .unwrap_or(f64::NAN)
+            } else {
+                f64::NAN
+            };
             y[i] = base + if i == dose_index { infusion_rate } else { 0.0 };
         }
     };
@@ -3130,6 +3329,7 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
         .iter()
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
         .collect();
+    let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
             .iter()
@@ -3144,11 +3344,19 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
                 )
             })
             .collect();
+        let mut scratch = jac_scratch.borrow_mut();
+        let ok = jac_plan
+            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+            .is_ok();
         for i in 0..n {
-            y[i] = jac_plan
-                .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
-                .map(|value| value.derivatives[0])
-                .unwrap_or(f64::NAN);
+            y[i] = if ok {
+                jac_plan
+                    .ode_tape_compartment(&scratch, i)
+                    .map(|value| value.derivatives[0])
+                    .unwrap_or(f64::NAN)
+            } else {
+                f64::NAN
+            };
         }
     };
 
@@ -3162,16 +3370,23 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
     let radj_compartments = compartment_ids.clone();
     let radj_fixed = fixed.clone();
     let radj_random = random.clone();
-    let rhs_adjoint = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = radj_fixed
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, n)))
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = radj_random
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, n)))
-            .collect();
-        let state_map: BTreeMap<SemanticId, ForwardValue> = radj_compartments
+    // Issue #136 round 2, increment 3: `fixed_map`/`random_map` are `ForwardValue::constant`
+    // (zero derivatives) with no dependency on `x`/`v` — round 1 deferred these as "genuinely
+    // call-varying" alongside `state_map`, but only `state_map` actually varies; hoist the other
+    // two exactly like the `rhs`/`jac` closures above.
+    let fixed_map: BTreeMap<SemanticId, ForwardValue> = radj_fixed
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, n)))
+        .collect();
+    let random_map: BTreeMap<SemanticId, ForwardValue> = radj_random
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, n)))
+        .collect();
+    // `state_map`'s derivative structure (row `i`'s one-hot vector) is fixed for the whole
+    // segment-solve; only `value` varies per call, so build the template once and mutate `value`
+    // in place per call instead of rebuilding the map from scratch.
+    let radj_state_template: RefCell<BTreeMap<SemanticId, ForwardValue>> = RefCell::new(
+        radj_compartments
             .iter()
             .enumerate()
             .map(|(i, id)| {
@@ -3180,18 +3395,37 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
                 (
                     id.clone(),
                     ForwardValue {
-                        value: x[i],
+                        value: 0.0,
                         derivatives,
                     },
                 )
             })
-            .collect();
+            .collect(),
+    );
+    let radj_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let rhs_adjoint = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        {
+            let mut state_map = radj_state_template.borrow_mut();
+            for (i, id) in radj_compartments.iter().enumerate() {
+                if let Some(entry) = state_map.get_mut(id) {
+                    entry.value = x[i];
+                }
+            }
+        }
+        let state_map = radj_state_template.borrow();
+        let mut scratch = radj_scratch.borrow_mut();
+        let ok = radj_plan
+            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+            .is_ok();
         let mut acc = vec![0.0; n];
         for row in 0..n {
-            let derivatives = radj_plan
-                .ode_derivative_forward(row, &fixed_map, &random_map, &state_map)
-                .map(|value| value.derivatives)
-                .unwrap_or_else(|_| vec![f64::NAN; n]);
+            let derivatives = if ok {
+                radj_plan.ode_tape_compartment(&scratch, row).ok()
+            } else {
+                None
+            }
+            .map(|value| value.derivatives.clone())
+            .unwrap_or_else(|| vec![f64::NAN; n]);
             let v_row = v[row];
             for col in 0..n {
                 acc[col] += derivatives[col] * v_row;
@@ -3218,51 +3452,84 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
         .enumerate()
         .map(|(k, id)| (id.clone(), k))
         .collect();
+    let rsadj_k_dim = rsadj_param_at.len();
+    // Issue #136 round 2, increment 3: `fixed_map`/`random_map`'s one-hot derivative vectors
+    // depend only on `rsadj_param_index`/`k_dim` (both fixed for the whole segment-solve), never
+    // on `x`/`v` — round 1 deferred these as "genuinely call-varying" alongside `state_map`, but
+    // only `state_map` actually varies; hoist the other two exactly like `rhs`/`jac` above.
+    let fixed_map: BTreeMap<SemanticId, ForwardValue> = rsadj_fixed
+        .iter()
+        .map(|(id, value)| {
+            let mut derivatives = vec![0.0; rsadj_k_dim];
+            if let Some(&k) = rsadj_param_index.get(id) {
+                derivatives[k] = 1.0;
+            }
+            (
+                id.clone(),
+                ForwardValue {
+                    value: *value,
+                    derivatives,
+                },
+            )
+        })
+        .collect();
+    let random_map: BTreeMap<SemanticId, ForwardValue> = rsadj_random
+        .iter()
+        .map(|(id, value)| {
+            let mut derivatives = vec![0.0; rsadj_k_dim];
+            if let Some(&k) = rsadj_param_index.get(id) {
+                derivatives[k] = 1.0;
+            }
+            (
+                id.clone(),
+                ForwardValue {
+                    value: *value,
+                    derivatives,
+                },
+            )
+        })
+        .collect();
+    // `state_map`'s derivative vector is always all-zero and fixed-width; only `value` varies per
+    // call, so build the template once and mutate `value` in place per call.
+    let rsadj_state_template: RefCell<BTreeMap<SemanticId, ForwardValue>> = RefCell::new(
+        rsadj_compartments
+            .iter()
+            .map(|id| {
+                (
+                    id.clone(),
+                    ForwardValue {
+                        value: 0.0,
+                        derivatives: vec![0.0; rsadj_k_dim],
+                    },
+                )
+            })
+            .collect(),
+    );
+    let rsadj_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let rhs_sens_adjoint = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
-        let k_dim = rsadj_param_at.len();
-        let state_map: BTreeMap<SemanticId, ForwardValue> = rsadj_compartments
-            .iter()
-            .enumerate()
-            .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], k_dim)))
-            .collect();
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = rsadj_fixed
-            .iter()
-            .map(|(id, value)| {
-                let mut derivatives = vec![0.0; k_dim];
-                if let Some(&k) = rsadj_param_index.get(id) {
-                    derivatives[k] = 1.0;
+        let k_dim = rsadj_k_dim;
+        {
+            let mut state_map = rsadj_state_template.borrow_mut();
+            for (i, id) in rsadj_compartments.iter().enumerate() {
+                if let Some(entry) = state_map.get_mut(id) {
+                    entry.value = x[i];
                 }
-                (
-                    id.clone(),
-                    ForwardValue {
-                        value: *value,
-                        derivatives,
-                    },
-                )
-            })
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = rsadj_random
-            .iter()
-            .map(|(id, value)| {
-                let mut derivatives = vec![0.0; k_dim];
-                if let Some(&k) = rsadj_param_index.get(id) {
-                    derivatives[k] = 1.0;
-                }
-                (
-                    id.clone(),
-                    ForwardValue {
-                        value: *value,
-                        derivatives,
-                    },
-                )
-            })
-            .collect();
+            }
+        }
+        let state_map = rsadj_state_template.borrow();
+        let mut scratch = rsadj_scratch.borrow_mut();
+        let ok = rsadj_plan
+            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+            .is_ok();
         let mut acc = vec![0.0; k_dim];
         for row in 0..n {
-            let derivatives = rsadj_plan
-                .ode_derivative_forward(row, &fixed_map, &random_map, &state_map)
-                .map(|value| value.derivatives)
-                .unwrap_or_else(|_| vec![f64::NAN; k_dim]);
+            let derivatives = if ok {
+                rsadj_plan.ode_tape_compartment(&scratch, row).ok()
+            } else {
+                None
+            }
+            .map(|value| value.derivatives.clone())
+            .unwrap_or_else(|| vec![f64::NAN; k_dim]);
             let v_row = v[row];
             for k in 0..k_dim {
                 acc[k] += derivatives[k] * v_row;
@@ -3604,6 +3871,7 @@ fn solve_ode_segment_second_order(
     let rhs_compartments = compartment_ids.clone();
     let rhs_fixed = fixed.clone();
     let rhs_random = random.clone();
+    let rhs_scratch: RefCell<Vec<SecondOrderDual>> = RefCell::new(Vec::new());
     let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, SecondOrderDual> = rhs_compartments
             .iter()
@@ -3614,10 +3882,18 @@ fn solve_ode_segment_second_order(
                 (id.clone(), unpack_second_order(&chunk, dimension))
             })
             .collect();
+        let mut scratch = rhs_scratch.borrow_mut();
+        let ok = rhs_plan
+            .ode_tape_forward(&rhs_fixed, &rhs_random, &state_map, &mut scratch)
+            .is_ok();
         for i in 0..n {
-            let derivative = rhs_plan
-                .ode_derivative_forward(i, &rhs_fixed, &rhs_random, &state_map)
-                .unwrap_or_else(|_| SecondOrderDual::constant(f64::NAN, dimension));
+            let derivative = if ok {
+                rhs_plan.ode_tape_compartment(&scratch, i).ok()
+            } else {
+                None
+            }
+            .cloned()
+            .unwrap_or_else(|| SecondOrderDual::constant(f64::NAN, dimension));
             let mut packed = pack_second_order(&derivative);
             if i == dose_index {
                 packed[0] += infusion_rate;
@@ -3640,12 +3916,13 @@ fn solve_ode_segment_second_order(
         .iter()
         .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
         .collect();
+    let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         for slot in 0..chunk_len {
             // See the identical optimization (and its correctness argument) in
             // `solve_ode_segment_higher_order`'s `jac` closure: a JVP restricted to one tensor
             // slot is linear in that slot's `v` entries alone, so an all-zero slot contributes
-            // exactly zero and the `ode_derivative_forward` calls can be skipped.
+            // exactly zero and the `ode_tape_forward` call can be skipped.
             if (0..n).all(|i| v[i * chunk_len + slot] == 0.0) {
                 for i in 0..n {
                     y[i * chunk_len + slot] = 0.0;
@@ -3666,12 +3943,20 @@ fn solve_ode_segment_second_order(
                     )
                 })
                 .collect();
+            let mut scratch = jac_scratch.borrow_mut();
+            let ok = jac_plan
+                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                .is_ok();
             for i in 0..n {
                 let base = i * chunk_len;
-                y[base + slot] = jac_plan
-                    .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
-                    .map(|value| value.derivatives[0])
-                    .unwrap_or(f64::NAN);
+                y[base + slot] = if ok {
+                    jac_plan
+                        .ode_tape_compartment(&scratch, i)
+                        .map(|value| value.derivatives[0])
+                        .unwrap_or(f64::NAN)
+                } else {
+                    f64::NAN
+                };
             }
         }
     };
@@ -3863,6 +4148,7 @@ fn solve_ode_run_second_order(
     let rhs_compartments = compartment_ids.clone();
     let rhs_fixed = fixed.clone();
     let rhs_random = random.clone();
+    let rhs_scratch: RefCell<Vec<SecondOrderDual>> = RefCell::new(Vec::new());
     let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, SecondOrderDual> = rhs_compartments
             .iter()
@@ -3873,10 +4159,18 @@ fn solve_ode_run_second_order(
                 (id.clone(), unpack_second_order(&chunk, dimension))
             })
             .collect();
+        let mut scratch = rhs_scratch.borrow_mut();
+        let ok = rhs_plan
+            .ode_tape_forward(&rhs_fixed, &rhs_random, &state_map, &mut scratch)
+            .is_ok();
         for i in 0..n {
-            let derivative = rhs_plan
-                .ode_derivative_forward(i, &rhs_fixed, &rhs_random, &state_map)
-                .unwrap_or_else(|_| SecondOrderDual::constant(f64::NAN, dimension));
+            let derivative = if ok {
+                rhs_plan.ode_tape_compartment(&scratch, i).ok()
+            } else {
+                None
+            }
+            .cloned()
+            .unwrap_or_else(|| SecondOrderDual::constant(f64::NAN, dimension));
             let mut packed = pack_second_order(&derivative);
             if i == dose_index {
                 packed[0] += infusion_rate;
@@ -3899,6 +4193,7 @@ fn solve_ode_run_second_order(
         .iter()
         .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
         .collect();
+    let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         for slot in 0..chunk_len {
             if (0..n).all(|i| v[i * chunk_len + slot] == 0.0) {
@@ -3921,12 +4216,20 @@ fn solve_ode_run_second_order(
                     )
                 })
                 .collect();
+            let mut scratch = jac_scratch.borrow_mut();
+            let ok = jac_plan
+                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                .is_ok();
             for i in 0..n {
                 let base = i * chunk_len;
-                y[base + slot] = jac_plan
-                    .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
-                    .map(|value| value.derivatives[0])
-                    .unwrap_or(f64::NAN);
+                y[base + slot] = if ok {
+                    jac_plan
+                        .ode_tape_compartment(&scratch, i)
+                        .map(|value| value.derivatives[0])
+                        .unwrap_or(f64::NAN)
+                } else {
+                    f64::NAN
+                };
             }
         }
     };
@@ -4629,6 +4932,7 @@ fn solve_ode_segment_higher_order(
     let rhs_compartments = compartment_ids.clone();
     let rhs_fixed = fixed.clone();
     let rhs_random = random.clone();
+    let rhs_scratch: RefCell<Vec<HigherOrderDual>> = RefCell::new(Vec::new());
     let rhs = move |x: &HigherOrderV, _p: &HigherOrderV, _t: f64, y: &mut HigherOrderV| {
         let state_map: BTreeMap<SemanticId, HigherOrderDual> = rhs_compartments
             .iter()
@@ -4639,10 +4943,18 @@ fn solve_ode_segment_higher_order(
                 (id.clone(), rhs_index.unpack(&chunk))
             })
             .collect();
+        let mut scratch = rhs_scratch.borrow_mut();
+        let ok = rhs_plan
+            .ode_tape_forward(&rhs_fixed, &rhs_random, &state_map, &mut scratch)
+            .is_ok();
         for i in 0..n {
-            let derivative = rhs_plan
-                .ode_derivative_forward(i, &rhs_fixed, &rhs_random, &state_map)
-                .unwrap_or_else(|_| HigherOrderDual::constant(f64::NAN, dimension));
+            let derivative = if ok {
+                rhs_plan.ode_tape_compartment(&scratch, i).ok()
+            } else {
+                None
+            }
+            .cloned()
+            .unwrap_or_else(|| HigherOrderDual::constant(f64::NAN, dimension));
             let mut packed = rhs_index.pack(&derivative);
             if i == dose_index {
                 packed[0] += infusion_rate;
@@ -4665,6 +4977,7 @@ fn solve_ode_segment_higher_order(
         .iter()
         .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
         .collect();
+    let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac = move |x: &HigherOrderV,
                     _p: &HigherOrderV,
                     _t: f64,
@@ -4674,11 +4987,11 @@ fn solve_ode_segment_higher_order(
             // The JVP restricted to one tensor slot is linear in that slot's `v` entries alone
             // (see this closure's structural doc comment on `HigherOrderM`/`HigherOrderV` above):
             // if every compartment's `v` component at this slot is exactly zero, the slot's
-            // contribution to `y` is exactly zero too — skip the `ode_derivative_forward` calls
-            // entirely rather than computing a provably-zero result. diffsol's sparsity-detection
-            // probe (and any coloring built from it) sets exactly one (compartment, slot) input
-            // nonzero per call, so this turns an O(chunk_len * n) closure evaluation into O(n) for
-            // every detection probe — the dominant cost this optimization targets (issue #112).
+            // contribution to `y` is exactly zero too — skip the `ode_tape_forward` call entirely
+            // rather than computing a provably-zero result. diffsol's sparsity-detection probe
+            // (and any coloring built from it) sets exactly one (compartment, slot) input nonzero
+            // per call, so this turns an O(chunk_len * n) closure evaluation into O(n) for every
+            // detection probe — the dominant cost this optimization targets (issue #112).
             if (0..n).all(|i| v[i * chunk_len + slot] == 0.0) {
                 for i in 0..n {
                     y[i * chunk_len + slot] = 0.0;
@@ -4699,12 +5012,20 @@ fn solve_ode_segment_higher_order(
                     )
                 })
                 .collect();
+            let mut scratch = jac_scratch.borrow_mut();
+            let ok = jac_plan
+                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                .is_ok();
             for i in 0..n {
                 let base = i * chunk_len;
-                y[base + slot] = jac_plan
-                    .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
-                    .map(|value| value.derivatives[0])
-                    .unwrap_or(f64::NAN);
+                y[base + slot] = if ok {
+                    jac_plan
+                        .ode_tape_compartment(&scratch, i)
+                        .map(|value| value.derivatives[0])
+                        .unwrap_or(f64::NAN)
+                } else {
+                    f64::NAN
+                };
             }
         }
     };
@@ -4909,6 +5230,7 @@ fn solve_ode_run_higher_order(
     let rhs_compartments = compartment_ids.clone();
     let rhs_fixed = fixed.clone();
     let rhs_random = random.clone();
+    let rhs_scratch: RefCell<Vec<HigherOrderDual>> = RefCell::new(Vec::new());
     let rhs = move |x: &HigherOrderV, _p: &HigherOrderV, _t: f64, y: &mut HigherOrderV| {
         let state_map: BTreeMap<SemanticId, HigherOrderDual> = rhs_compartments
             .iter()
@@ -4919,10 +5241,18 @@ fn solve_ode_run_higher_order(
                 (id.clone(), rhs_index.unpack(&chunk))
             })
             .collect();
+        let mut scratch = rhs_scratch.borrow_mut();
+        let ok = rhs_plan
+            .ode_tape_forward(&rhs_fixed, &rhs_random, &state_map, &mut scratch)
+            .is_ok();
         for i in 0..n {
-            let derivative = rhs_plan
-                .ode_derivative_forward(i, &rhs_fixed, &rhs_random, &state_map)
-                .unwrap_or_else(|_| HigherOrderDual::constant(f64::NAN, dimension));
+            let derivative = if ok {
+                rhs_plan.ode_tape_compartment(&scratch, i).ok()
+            } else {
+                None
+            }
+            .cloned()
+            .unwrap_or_else(|| HigherOrderDual::constant(f64::NAN, dimension));
             let mut packed = rhs_index.pack(&derivative);
             if i == dose_index {
                 packed[0] += infusion_rate;
@@ -4945,6 +5275,7 @@ fn solve_ode_run_higher_order(
         .iter()
         .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
         .collect();
+    let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let jac = move |x: &HigherOrderV,
                     _p: &HigherOrderV,
                     _t: f64,
@@ -4971,12 +5302,20 @@ fn solve_ode_run_higher_order(
                     )
                 })
                 .collect();
+            let mut scratch = jac_scratch.borrow_mut();
+            let ok = jac_plan
+                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                .is_ok();
             for i in 0..n {
                 let base = i * chunk_len;
-                y[base + slot] = jac_plan
-                    .ode_derivative_forward(i, &fixed_map, &random_map, &state_map)
-                    .map(|value| value.derivatives[0])
-                    .unwrap_or(f64::NAN);
+                y[base + slot] = if ok {
+                    jac_plan
+                        .ode_tape_compartment(&scratch, i)
+                        .map(|value| value.derivatives[0])
+                        .unwrap_or(f64::NAN)
+                } else {
+                    f64::NAN
+                };
             }
         }
     };

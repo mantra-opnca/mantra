@@ -886,6 +886,12 @@ pub struct CompiledOdeComponent {
     pub compartments: Vec<SemanticId>,
     pub derivatives: Vec<Expression>,
     pub dose_compartment: SemanticId,
+    /// Issue #136: a pre-lowered, indexed evaluation tape for `derivatives`, built once at
+    /// compile time by `build_generic_ode_tape` and executed by `ExecutableModelPlan::
+    /// ode_tape_forward`/`ode_tape_compartment` — see those functions' doc comments. Not
+    /// serialized (this type has no `Serialize`/`JsonSchema` impl); a pure runtime artifact
+    /// recomputed from `derivatives` on every model load.
+    pub(crate) tape: GenericOdeTape,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -4222,6 +4228,92 @@ matrix_exponential_values family instead (see issue #37)"
         )
     }
 
+    /// Issue #136: evaluates every compartment's derivative for a `generic_ode` component in one
+    /// pass over its precompiled `GenericOdeTape`, writing each op's result into `scratch[slot]`
+    /// (resized to the tape's length on first use, then reused — no reallocation across calls of
+    /// the same length). Replaces `ode_derivative_forward`'s per-compartment
+    /// map-lookup/tree-walk/`cache`+`visiting` construction; read a compartment's result back with
+    /// `ode_tape_compartment`. Cross-compartment common-subexpression sharing (issue #136 item 3)
+    /// falls directly out of every compartment's derivative having been lowered into the *same*
+    /// tape at compile time — a subexpression shared by two compartments is one slot, computed
+    /// once here, not once per compartment.
+    pub fn ode_tape_forward<T: DualNumber>(
+        &self,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        state: &BTreeMap<SemanticId, T>,
+        scratch: &mut Vec<T>,
+    ) -> Result<()> {
+        let kernel = match &self.kernel {
+            CompiledComponent::GenericOde(kernel) => kernel,
+            CompiledComponent::OneCompartmentLinear(_)
+            | CompiledComponent::MammillaryLinear(_)
+            | CompiledComponent::OneCompartmentMichaelisMenten(_)
+            | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+            | CompiledComponent::TransitAbsorptionLinear(_)
+            | CompiledComponent::MatrixExponential(_) => {
+                return Err(MantraError::Unsupported(
+                    "ode_tape_forward requires a generic_ode component".into(),
+                ))
+            }
+        };
+        let dimension = fixed
+            .values()
+            .next()
+            .or_else(|| random.values().next())
+            .or_else(|| state.values().next())
+            .map_or(0, |value| value.dimension());
+        let op_count = kernel.tape.ops.len();
+        if scratch.len() != op_count {
+            *scratch = vec![T::constant(0.0, dimension); op_count];
+        }
+        for slot in 0..op_count {
+            let value = execute_tape_op(
+                &kernel.tape.ops[slot],
+                &scratch[..slot],
+                dimension,
+                fixed,
+                random,
+                state,
+            )?;
+            scratch[slot] = value;
+        }
+        Ok(())
+    }
+
+    /// Reads compartment `compartment_index`'s derivative out of a `scratch` buffer already
+    /// populated by `ode_tape_forward`.
+    pub fn ode_tape_compartment<'a, T: DualNumber>(
+        &self,
+        scratch: &'a [T],
+        compartment_index: usize,
+    ) -> Result<&'a T> {
+        let kernel = match &self.kernel {
+            CompiledComponent::GenericOde(kernel) => kernel,
+            CompiledComponent::OneCompartmentLinear(_)
+            | CompiledComponent::MammillaryLinear(_)
+            | CompiledComponent::OneCompartmentMichaelisMenten(_)
+            | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+            | CompiledComponent::TransitAbsorptionLinear(_)
+            | CompiledComponent::MatrixExponential(_) => {
+                return Err(MantraError::Unsupported(
+                    "ode_tape_compartment requires a generic_ode component".into(),
+                ))
+            }
+        };
+        let slot = kernel
+            .tape
+            .output_slot
+            .get(compartment_index)
+            .ok_or_else(|| {
+                MantraError::Validation(format!(
+                "compartment index {compartment_index} out of range for generic_ode component {}",
+                kernel.id.0
+            ))
+            })?;
+        Ok(&scratch[*slot])
+    }
+
     /// Evaluates individual parameter values and exact forward sensitivities for a `MatrixExponential`
     /// component given seeded fixed and random effect maps.
     pub fn matrix_exponential_values_forward<T: DualNumber>(
@@ -5027,6 +5119,493 @@ fn negate<T: DualNumber>(x: &T, dimension: usize) -> T {
     T::constant(0.0, dimension).subtract_owned(x)
 }
 
+/// Issue #136: a single instruction in a `GenericOdeTape`, in dependency-first (topological)
+/// order. Every arithmetic/elementary/special-function `Expression` variant lowers to exactly one
+/// `TapeOp` (see `lower_tape_expression`); operands are integer indices into the same tape's
+/// already-computed `scratch` slots, never a `SemanticId` map lookup. `Expression::Individual`
+/// has no dedicated variant here — lowering resolves an `Individual` reference directly to the
+/// slot of its (memoized, shared-across-compartments) underlying definition; see
+/// `build_generic_ode_tape`'s `individual_slot` accumulator.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum TapeOp {
+    Constant(f64),
+    Fixed(SemanticId),
+    RandomEffect(SemanticId),
+    State(SemanticId),
+    Add(Vec<usize>),
+    Subtract(usize, usize),
+    Multiply(Vec<usize>),
+    Divide(usize, usize),
+    Exp(usize),
+    Log(usize),
+    Sin(usize),
+    Cos(usize),
+    Tan(usize),
+    Asin(usize),
+    Acos(usize),
+    Atan(usize),
+    Sinh(usize),
+    Cosh(usize),
+    Tanh(usize),
+    Asinh(usize),
+    Acosh(usize),
+    Atanh(usize),
+    Logit(usize),
+    Expit(usize),
+    Lgamma(usize),
+    Digamma(usize),
+    Sqrt(usize),
+    Abs(usize),
+    Negate(usize),
+    Softplus(usize),
+    Relu(usize),
+    Pow(usize, usize),
+    Min(usize, usize),
+    Max(usize, usize),
+}
+
+/// Issue #136: a `CompiledOdeComponent`'s pre-lowered evaluation tape. `ops[i]`'s operands are
+/// always indices `< i` (dependency-first order), so executing `ops` in order into a `scratch`
+/// buffer of length `ops.len()` never reads an uninitialized slot. `output_slot[i]` is the slot
+/// holding `compartments[i]`'s derivative once every op has executed. Built once by
+/// `build_generic_ode_tape` at `ScientificModel::compile()` time, after
+/// `validate_ode_component_references` has already guaranteed every reference resolves and every
+/// individual-parameter definition is acyclic — this type performs no validation of its own.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub(crate) struct GenericOdeTape {
+    ops: Vec<TapeOp>,
+    output_slot: Vec<usize>,
+}
+
+/// Lowers every `derivatives[i]` expression of a `GenericOde` component into one shared
+/// `GenericOdeTape`. Threading one set of accumulators (`ops`, `individual_slot`, `fixed_slot`,
+/// `random_slot`, `state_slot`) across all `compartments` — rather than resetting them per
+/// compartment — is what gives cross-compartment common-subexpression sharing for free (issue
+/// #136 item 3): if compartment 2's derivative references an `Individual{id}` compartment 1
+/// already lowered, `individual_slot` hits immediately and no new ops are emitted; both
+/// compartments' output slots end up depending on the same underlying slot.
+fn build_generic_ode_tape(
+    derivatives: &[Expression],
+    definitions: &BTreeMap<SemanticId, &Expression>,
+) -> Result<GenericOdeTape> {
+    let mut ops = Vec::new();
+    let mut individual_slot = BTreeMap::new();
+    let mut fixed_slot = BTreeMap::new();
+    let mut random_slot = BTreeMap::new();
+    let mut state_slot = BTreeMap::new();
+    let mut in_progress = BTreeSet::new();
+    let mut output_slot = Vec::with_capacity(derivatives.len());
+    for derivative in derivatives {
+        let slot = lower_tape_expression(
+            derivative,
+            definitions,
+            &mut ops,
+            &mut individual_slot,
+            &mut fixed_slot,
+            &mut random_slot,
+            &mut state_slot,
+            &mut in_progress,
+        )?;
+        output_slot.push(slot);
+    }
+    Ok(GenericOdeTape { ops, output_slot })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn lower_tape_expression(
+    expression: &Expression,
+    definitions: &BTreeMap<SemanticId, &Expression>,
+    ops: &mut Vec<TapeOp>,
+    individual_slot: &mut BTreeMap<SemanticId, usize>,
+    fixed_slot: &mut BTreeMap<SemanticId, usize>,
+    random_slot: &mut BTreeMap<SemanticId, usize>,
+    state_slot: &mut BTreeMap<SemanticId, usize>,
+    in_progress: &mut BTreeSet<SemanticId>,
+) -> Result<usize> {
+    macro_rules! lower {
+        ($arg:expr) => {
+            lower_tape_expression(
+                $arg,
+                definitions,
+                ops,
+                individual_slot,
+                fixed_slot,
+                random_slot,
+                state_slot,
+                in_progress,
+            )?
+        };
+    }
+    macro_rules! push {
+        ($op:expr) => {{
+            ops.push($op);
+            ops.len() - 1
+        }};
+    }
+    let slot = match expression {
+        Expression::Constant { value } => push!(TapeOp::Constant(*value)),
+        Expression::Fixed { id } => {
+            if let Some(&slot) = fixed_slot.get(id) {
+                slot
+            } else {
+                let slot = push!(TapeOp::Fixed(id.clone()));
+                fixed_slot.insert(id.clone(), slot);
+                slot
+            }
+        }
+        Expression::RandomEffect { id } => {
+            if let Some(&slot) = random_slot.get(id) {
+                slot
+            } else {
+                let slot = push!(TapeOp::RandomEffect(id.clone()));
+                random_slot.insert(id.clone(), slot);
+                slot
+            }
+        }
+        Expression::State { id } => {
+            if let Some(&slot) = state_slot.get(id) {
+                slot
+            } else {
+                let slot = push!(TapeOp::State(id.clone()));
+                state_slot.insert(id.clone(), slot);
+                slot
+            }
+        }
+        Expression::Individual { id } => {
+            if let Some(&slot) = individual_slot.get(id) {
+                slot
+            } else {
+                if !in_progress.insert(id.clone()) {
+                    // Defensive only: `validate_expression_references` already proved
+                    // `individual_parameter_definitions` acyclic before this function runs.
+                    return Err(MantraError::Validation(format!(
+                        "individual-parameter expression cycle at {}",
+                        id.0
+                    )));
+                }
+                let definition = definitions.get(id).ok_or_else(|| {
+                    MantraError::Validation(format!("unresolved individual parameter {}", id.0))
+                })?;
+                let slot = lower!(definition);
+                in_progress.remove(id);
+                individual_slot.insert(id.clone(), slot);
+                slot
+            }
+        }
+        Expression::Prediction | Expression::Observation | Expression::Lloq => {
+            // Defensive only: `validate_ode_component_references` already rejects these leaves
+            // inside a `generic_ode` component's `derivatives`.
+            return Err(MantraError::Validation(
+                "likelihood-only expression leaf is not legal inside a generic_ode derivative"
+                    .into(),
+            ));
+        }
+        Expression::Add { args } => {
+            let arg_slots = args
+                .iter()
+                .map(|arg| {
+                    lower_tape_expression(
+                        arg,
+                        definitions,
+                        ops,
+                        individual_slot,
+                        fixed_slot,
+                        random_slot,
+                        state_slot,
+                        in_progress,
+                    )
+                })
+                .collect::<Result<Vec<usize>>>()?;
+            push!(TapeOp::Add(arg_slots))
+        }
+        Expression::Subtract { left, right } => {
+            let (left, right) = (lower!(left), lower!(right));
+            push!(TapeOp::Subtract(left, right))
+        }
+        Expression::Multiply { args } => {
+            let arg_slots = args
+                .iter()
+                .map(|arg| {
+                    lower_tape_expression(
+                        arg,
+                        definitions,
+                        ops,
+                        individual_slot,
+                        fixed_slot,
+                        random_slot,
+                        state_slot,
+                        in_progress,
+                    )
+                })
+                .collect::<Result<Vec<usize>>>()?;
+            push!(TapeOp::Multiply(arg_slots))
+        }
+        Expression::Divide {
+            numerator,
+            denominator,
+        } => {
+            let (numerator, denominator) = (lower!(numerator), lower!(denominator));
+            push!(TapeOp::Divide(numerator, denominator))
+        }
+        Expression::Exp { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Exp(arg))
+        }
+        Expression::Log { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Log(arg))
+        }
+        Expression::Sin { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Sin(arg))
+        }
+        Expression::Cos { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Cos(arg))
+        }
+        Expression::Tan { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Tan(arg))
+        }
+        Expression::Asin { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Asin(arg))
+        }
+        Expression::Acos { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Acos(arg))
+        }
+        Expression::Atan { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Atan(arg))
+        }
+        Expression::Sinh { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Sinh(arg))
+        }
+        Expression::Cosh { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Cosh(arg))
+        }
+        Expression::Tanh { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Tanh(arg))
+        }
+        Expression::Asinh { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Asinh(arg))
+        }
+        Expression::Acosh { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Acosh(arg))
+        }
+        Expression::Atanh { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Atanh(arg))
+        }
+        Expression::Logit { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Logit(arg))
+        }
+        Expression::Expit { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Expit(arg))
+        }
+        Expression::Lgamma { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Lgamma(arg))
+        }
+        Expression::Digamma { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Digamma(arg))
+        }
+        Expression::Sqrt { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Sqrt(arg))
+        }
+        Expression::Abs { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Abs(arg))
+        }
+        Expression::Negate { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Negate(arg))
+        }
+        Expression::Softplus { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Softplus(arg))
+        }
+        Expression::Relu { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Relu(arg))
+        }
+        Expression::Pow { base, exponent } => {
+            let (base, exponent) = (lower!(base), lower!(exponent));
+            push!(TapeOp::Pow(base, exponent))
+        }
+        Expression::Min { left, right } => {
+            let (left, right) = (lower!(left), lower!(right));
+            push!(TapeOp::Min(left, right))
+        }
+        Expression::Max { left, right } => {
+            let (left, right) = (lower!(left), lower!(right));
+            push!(TapeOp::Max(left, right))
+        }
+    };
+    Ok(slot)
+}
+
+/// Executes one `TapeOp`, reading its operands from the already-computed prefix `scratch[..slot]`
+/// (dependency-first tape order guarantees every operand index is `< slot`, so a lowering bug that
+/// violated this ordering would panic here on an out-of-bounds index rather than silently reading
+/// an uninitialized value). Every arm is a verbatim port of `evaluate_expression_forward`'s
+/// corresponding match arm — same composed formulas for `Tan`/`Sinh`/`Cosh`/`Tanh`/`Asinh`/
+/// `Acosh`/`Atanh`/`Logit`/`Expit`/`Softplus`/`Relu`, same `Min`/`Max`/`Pow` domain handling — so
+/// the documented nonsmooth tie convention and every domain-error contract carry over unchanged;
+/// do not "simplify" any arm without re-deriving it against `evaluate_expression_forward` first.
+#[allow(clippy::too_many_arguments)]
+fn execute_tape_op<T: DualNumber>(
+    op: &TapeOp,
+    scratch: &[T],
+    dimension: usize,
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+    state: &BTreeMap<SemanticId, T>,
+) -> Result<T> {
+    let result = match op {
+        TapeOp::Constant(value) => T::constant(*value, dimension),
+        TapeOp::Fixed(id) => fixed.get(id).cloned().ok_or_else(|| {
+            MantraError::Validation(format!("unresolved fixed parameter {}", id.0))
+        })?,
+        TapeOp::RandomEffect(id) => random
+            .get(id)
+            .cloned()
+            .ok_or_else(|| MantraError::Validation(format!("unresolved random effect {}", id.0)))?,
+        TapeOp::State(id) => state.get(id).cloned().ok_or_else(|| {
+            MantraError::Validation(format!("unresolved state reference {}", id.0))
+        })?,
+        TapeOp::Add(args) => {
+            let mut total = T::constant(0.0, dimension);
+            for &slot in args {
+                total = total.add_owned(&scratch[slot]);
+            }
+            total
+        }
+        TapeOp::Subtract(left, right) => scratch[*left].clone().subtract_owned(&scratch[*right]),
+        TapeOp::Multiply(args) => {
+            let mut product = T::constant(1.0, dimension);
+            for &slot in args {
+                product = product.multiply_owned(&scratch[slot]);
+            }
+            product
+        }
+        TapeOp::Divide(numerator, denominator) => scratch[*numerator]
+            .clone()
+            .divide_owned(&scratch[*denominator]),
+        TapeOp::Exp(a) => scratch[*a].clone().exp_owned(),
+        TapeOp::Log(a) => scratch[*a].clone().log_owned()?,
+        TapeOp::Sin(a) => scratch[*a].clone().sin_owned(),
+        TapeOp::Cos(a) => scratch[*a].clone().cos_owned(),
+        TapeOp::Tan(a) => {
+            let x = scratch[*a].clone();
+            let cosine = x.cos();
+            x.sin_owned().divide_owned(&cosine)
+        }
+        TapeOp::Asin(a) => scratch[*a].clone().asin_owned()?,
+        TapeOp::Acos(a) => {
+            let x = scratch[*a].clone().asin()?;
+            T::constant(std::f64::consts::FRAC_PI_2, dimension).subtract_owned(&x)
+        }
+        TapeOp::Atan(a) => scratch[*a].clone().atan_owned(),
+        TapeOp::Sinh(a) => {
+            let x = scratch[*a].clone();
+            let neg_x = negate(&x, dimension);
+            x.exp_owned()
+                .subtract_owned(&neg_x.exp_owned())
+                .scale_owned(0.5)
+        }
+        TapeOp::Cosh(a) => {
+            let x = scratch[*a].clone();
+            let neg_x = negate(&x, dimension);
+            x.exp_owned().add_owned(&neg_x.exp_owned()).scale_owned(0.5)
+        }
+        TapeOp::Tanh(a) => {
+            let x = scratch[*a].clone();
+            let neg_x = negate(&x, dimension);
+            let (e_pos, e_neg) = (x.exp_owned(), neg_x.exp_owned());
+            let denominator = e_pos.add(&e_neg);
+            e_pos.subtract_owned(&e_neg).divide_owned(&denominator)
+        }
+        TapeOp::Asinh(a) => {
+            let x = scratch[*a].clone();
+            let inner = x
+                .multiply(&x)
+                .add_owned(&T::constant(1.0, dimension))
+                .sqrt_owned()?;
+            x.add_owned(&inner).log_owned()?
+        }
+        TapeOp::Acosh(a) => {
+            let x = scratch[*a].clone();
+            let inner = x
+                .multiply(&x)
+                .subtract_owned(&T::constant(1.0, dimension))
+                .sqrt_owned()?;
+            x.add_owned(&inner).log_owned()?
+        }
+        TapeOp::Atanh(a) => {
+            let x = scratch[*a].clone();
+            let numerator = T::constant(1.0, dimension).add_owned(&x);
+            let denominator = T::constant(1.0, dimension).subtract_owned(&x);
+            numerator
+                .divide_owned(&denominator)
+                .log_owned()?
+                .scale_owned(0.5)
+        }
+        TapeOp::Logit(a) => {
+            let x = scratch[*a].clone();
+            let denominator = T::constant(1.0, dimension).subtract_owned(&x);
+            x.divide_owned(&denominator).log_owned()?
+        }
+        TapeOp::Expit(a) => {
+            let x = scratch[*a].clone();
+            let neg_x = negate(&x, dimension);
+            let denominator = T::constant(1.0, dimension).add_owned(&neg_x.exp_owned());
+            T::constant(1.0, dimension).divide_owned(&denominator)
+        }
+        TapeOp::Lgamma(a) => scratch[*a].clone().lgamma_owned()?,
+        TapeOp::Digamma(a) => scratch[*a].clone().digamma_owned()?,
+        TapeOp::Sqrt(a) => scratch[*a].clone().sqrt_owned()?,
+        TapeOp::Abs(a) => scratch[*a].clone().abs_owned(),
+        TapeOp::Negate(a) => negate(&scratch[*a], dimension),
+        TapeOp::Pow(base, exponent) => {
+            let base = scratch[*base].clone();
+            if base.value() <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "pow expression received a non-positive base".into(),
+                ));
+            }
+            let exponent = scratch[*exponent].clone();
+            exponent.multiply_owned(&base.log()?).exp_owned()
+        }
+        TapeOp::Softplus(a) => {
+            let x = scratch[*a].clone();
+            T::constant(1.0, dimension)
+                .add_owned(&x.exp_owned())
+                .log_owned()?
+        }
+        TapeOp::Relu(a) => scratch[*a].clone().max_owned(&T::constant(0.0, dimension)),
+        TapeOp::Min(left, right) => scratch[*left].clone().min_owned(&scratch[*right]),
+        TapeOp::Max(left, right) => scratch[*left].clone().max_owned(&scratch[*right]),
+    };
+    if result.is_finite() {
+        Ok(result)
+    } else {
+        Err(MantraError::Numerical(
+            "generic_ode tape produced a non-finite value".into(),
+        ))
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn evaluate_expression_forward<T: DualNumber>(
     expression: &Expression,
@@ -5666,11 +6245,13 @@ impl ScientificModel {
                     &fixed,
                     &eta_set,
                 )?;
+                let tape = build_generic_ode_tape(derivatives, &definitions)?;
                 CompiledComponent::GenericOde(CompiledOdeComponent {
                     id: id.clone(),
                     compartments: compartments.clone(),
                     derivatives: derivatives.clone(),
                     dose_compartment: dose_compartment.clone(),
+                    tape,
                 })
             }
             StructuralComponent::MammillaryLinear {
@@ -6284,8 +6865,19 @@ transit_absorption_linear component"
                     .cloned()
                     .map(|id| (id, ForwardValue::constant(0.0, 0)))
                     .collect();
+                let mut scratch = Vec::new();
+                plan.ode_tape_forward(&fixed, &random, &state, &mut scratch)?;
                 for index in 0..ode.compartments.len() {
-                    plan.ode_derivative_forward(index, &fixed, &random, &state)?;
+                    let tree_walk = plan.ode_derivative_forward(index, &fixed, &random, &state)?;
+                    let tape = plan.ode_tape_compartment(&scratch, index)?;
+                    if tree_walk.value != tape.value || tree_walk.derivatives != tape.derivatives {
+                        return Err(MantraError::Validation(format!(
+                            "generic_ode tape evaluator disagrees with the reference tree-walk \
+                             evaluator at compartment {index} of component {} — this indicates a \
+                             tape lowering/execution bug, not a model authoring error",
+                            ode.id.0
+                        )));
+                    }
                 }
             }
         }
@@ -7577,6 +8169,259 @@ mod tests {
             .unwrap_err()
             .to_string()
             .contains("cycle"));
+    }
+
+    /// A two-compartment `generic_ode` model whose `Depot` and `Central` derivatives both
+    /// reference the same `Individual{KA_i}` parameter — issue #136's motivating cross-compartment
+    /// sharing example (`Ka_i`, shared by `Depot` and `Central` in the real Tier 6 fixture).
+    fn two_compartment_generic_ode_model_sharing_ka(
+        ka: f64,
+        cl: f64,
+        v: f64,
+    ) -> ExecutableModelPlan {
+        let model = ScientificModel {
+            id: SemanticId("M".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("KA".into()),
+                    value: ka,
+                    unit: Unit::new("1/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: cl,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: v,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: 5.0,
+                    unit: Unit::new("ng/mL").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into())],
+                covariance: vec![vec![0.09]],
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("KA_i".into()),
+                    unit: Unit::new("1/h").unwrap(),
+                    expression: fixed("KA"),
+                },
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            fixed("CL"),
+                            Expression::Exp {
+                                arg: Box::new(random("ETA_CL")),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: fixed("V"),
+                },
+            ],
+            components: vec![StructuralComponent::GenericOde {
+                id: SemanticId("PK".into()),
+                compartments: vec![SemanticId("Depot".into()), SemanticId("Central".into())],
+                derivatives: vec![
+                    // dDepot/dt = -Ka_i * Depot
+                    Expression::Negate {
+                        arg: Box::new(Expression::Multiply {
+                            args: vec![
+                                Expression::Individual {
+                                    id: SemanticId("KA_i".into()),
+                                },
+                                Expression::State {
+                                    id: SemanticId("Depot".into()),
+                                },
+                            ],
+                        }),
+                    },
+                    // dCentral/dt = Ka_i * Depot - (CL_i / V_i) * Central
+                    Expression::Subtract {
+                        left: Box::new(Expression::Multiply {
+                            args: vec![
+                                Expression::Individual {
+                                    id: SemanticId("KA_i".into()),
+                                },
+                                Expression::State {
+                                    id: SemanticId("Depot".into()),
+                                },
+                            ],
+                        }),
+                        right: Box::new(Expression::Multiply {
+                            args: vec![
+                                Expression::Divide {
+                                    numerator: Box::new(Expression::Individual {
+                                        id: SemanticId("CL_i".into()),
+                                    }),
+                                    denominator: Box::new(Expression::Individual {
+                                        id: SemanticId("V_i".into()),
+                                    }),
+                                },
+                                Expression::State {
+                                    id: SemanticId("Central".into()),
+                                },
+                            ],
+                        }),
+                    },
+                ],
+                dose_compartment: SemanticId("Depot".into()),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::Compartment {
+                    id: SemanticId("Central".into()),
+                },
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        model.compile().unwrap()
+    }
+
+    #[test]
+    fn generic_ode_tape_shares_a_common_individual_parameter_across_compartments() {
+        // Issue #136 item 3: cross-compartment CSE falls out of `build_generic_ode_tape` threading
+        // one shared set of accumulators across every compartment's derivative rather than
+        // resetting them per compartment. This fails under exactly that plausible-wrong-
+        // implementation (reset per compartment): lowering `Depot` and `Central` independently
+        // would re-lower `Ka_i` (and the `Depot` state leaf it multiplies) twice, producing more
+        // ops than the shared tape actually has.
+        let plan = two_compartment_generic_ode_model_sharing_ka(1.5, 4.0, 20.0);
+        let CompiledComponent::GenericOde(ode) = &plan.kernel else {
+            panic!("expected a generic_ode component");
+        };
+        let shared_op_count = ode.tape.ops.len();
+
+        let definitions: BTreeMap<SemanticId, &Expression> = plan
+            .individual_parameter_definitions
+            .iter()
+            .map(|(id, expression)| (id.clone(), expression))
+            .collect();
+        let depot_alone = build_generic_ode_tape(&ode.derivatives[..1], &definitions).unwrap();
+        let central_alone = build_generic_ode_tape(&ode.derivatives[1..], &definitions).unwrap();
+        let independent_op_count = depot_alone.ops.len() + central_alone.ops.len();
+
+        assert!(
+            shared_op_count < independent_op_count,
+            "shared tape should reuse Ka_i's (and Depot's state leaf's) slot across \
+             compartments: shared={shared_op_count} independent={independent_op_count}"
+        );
+    }
+
+    #[test]
+    fn generic_ode_tape_min_preserves_the_documented_tie_convention() {
+        // Mirrors `min_max_use_the_documented_tie_convention_at_the_grammar_level`, but routed
+        // through a `generic_ode` component so it exercises `execute_tape_op`'s `Min` arm (the
+        // analytical-kernel test above never touches the tape at all). Both `Min` branches are
+        // `Individual{KA_i}` (structurally different expressions, identical value and
+        // derivative), so they tie everywhere; the compile-time tape/tree-walk cross-check in
+        // `ScientificModel::compile()` already verified bit-identical agreement when this model
+        // compiled below, so a mismatched convention would have failed to compile at all.
+        let ka = 1.5;
+        let model = ScientificModel {
+            id: SemanticId("M".into()),
+            parameters: vec![PopulationParameter {
+                id: SemanticId("KA".into()),
+                value: ka,
+                unit: Unit::new("1/h").unwrap(),
+                domain: ParameterDomain::Positive,
+                role: ParameterRole::Structural,
+            }],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_KA".into())],
+                covariance: vec![vec![0.09]],
+            }],
+            individual_parameters: vec![IndividualParameter {
+                id: SemanticId("KA_i".into()),
+                unit: Unit::new("1/h").unwrap(),
+                expression: Expression::Multiply {
+                    args: vec![
+                        fixed("KA"),
+                        Expression::Exp {
+                            arg: Box::new(random("ETA_KA")),
+                        },
+                    ],
+                },
+            }],
+            components: vec![StructuralComponent::GenericOde {
+                id: SemanticId("PK".into()),
+                compartments: vec![SemanticId("Central".into())],
+                derivatives: vec![Expression::Negate {
+                    arg: Box::new(Expression::Min {
+                        left: Box::new(Expression::Individual {
+                            id: SemanticId("KA_i".into()),
+                        }),
+                        right: Box::new(add_expr(
+                            Expression::Individual {
+                                id: SemanticId("KA_i".into()),
+                            },
+                            const_expr(0.0),
+                        )),
+                    }),
+                }],
+                dose_compartment: SemanticId("Central".into()),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::Compartment {
+                    id: SemanticId("Central".into()),
+                },
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("KA".into()),
+                },
+            }],
+        };
+        let plan = model.compile().unwrap();
+
+        let fixed_map: BTreeMap<SemanticId, ForwardValue> = [(
+            SemanticId("KA".into()),
+            ForwardValue {
+                value: ka,
+                derivatives: vec![ka],
+            },
+        )]
+        .into_iter()
+        .collect();
+        let random_map: BTreeMap<SemanticId, ForwardValue> =
+            [(SemanticId("ETA_KA".into()), ForwardValue::constant(0.0, 1))]
+                .into_iter()
+                .collect();
+        let state_map: BTreeMap<SemanticId, ForwardValue> =
+            [(SemanticId("Central".into()), ForwardValue::constant(0.0, 1))]
+                .into_iter()
+                .collect();
+        let mut scratch = Vec::new();
+        plan.ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+            .unwrap();
+        let derivative = plan.ode_tape_compartment(&scratch, 0).unwrap();
+        assert_eq!(derivative.value, -ka);
+        assert_eq!(derivative.derivatives[0], -ka);
     }
 
     #[test]
