@@ -4501,6 +4501,17 @@ pub trait DualNumber: Clone {
     fn max_owned(self, other: &Self) -> Self {
         self.max(other)
     }
+
+    /// `self + c` for a plain scalar literal `c`. The default preserves the current
+    /// `add_owned(&Self::constant(c, ..))` behavior exactly for any implementor that doesn't
+    /// override it. Implementors whose derivative carrier is expensive to allocate at full width
+    /// (see `HigherOrderDual`) should override this: a constant's derivative is zero at every
+    /// order, so adding one can never change any derivative entry, only `value()` — no derivative
+    /// storage needs to be touched, let alone freshly allocated (issue #123).
+    fn add_scalar_owned(self, c: f64) -> Self {
+        let dimension = self.dimension();
+        self.add_owned(&Self::constant(c, dimension))
+    }
 }
 
 /// Closed-form derivative sequences `[phi(x0), phi'(x0), phi''(x0), phi'''(x0), phi''''(x0)]` for
@@ -5112,11 +5123,15 @@ pub struct LikelihoodLeaves<T> {
     pub lloq: Option<T>,
 }
 
-/// `0 - x`, shared by the `Negate` arm itself and the internal `Sinh`/`Cosh`/`Tanh`/`Expit`
-/// compositions below, which all need unary negation and have no `DualNumber` trait method for it
-/// (there's no need for one — this one-liner is all any of them require).
-fn negate<T: DualNumber>(x: &T, dimension: usize) -> T {
-    T::constant(0.0, dimension).subtract_owned(x)
+/// `-x`, shared by the `Negate` arm itself and the internal `Sinh`/`Cosh`/`Tanh`/`Expit`
+/// compositions below, which all need unary negation. Issue #123: this used to be
+/// `T::constant(0.0, dimension).subtract_owned(x)`, which for `HigherOrderDual` allocates a full
+/// dense-width `Tensor3`/`Tensor4` purely to discard it again one subtraction later; `scale_owned`
+/// negates in place against the existing derivative storage instead. `0.0 - a` and `a * -1.0` are
+/// bit-identical under IEEE-754 for every finite `a` except the `+0.0`/`-0.0` sign bit, which every
+/// `==`-based comparison in this crate (including the tape/tree-walk cross-check) treats as equal.
+fn negate<T: DualNumber>(x: &T) -> T {
+    x.clone().scale_owned(-1.0)
 }
 
 /// Issue #136: a single instruction in a `GenericOdeTape`, in dependency-first (topological)
@@ -5484,21 +5499,35 @@ fn execute_tape_op<T: DualNumber>(
         TapeOp::State(id) => state.get(id).cloned().ok_or_else(|| {
             MantraError::Validation(format!("unresolved state reference {}", id.0))
         })?,
-        TapeOp::Add(args) => {
-            let mut total = T::constant(0.0, dimension);
-            for &slot in args {
-                total = total.add_owned(&scratch[slot]);
+        TapeOp::Add(args) => match args.split_first() {
+            // Issue #123: fold from the first real operand instead of seeding with a
+            // manufactured `T::constant(0.0, dimension)` — for `HigherOrderDual` that seed is a
+            // full dense-width `Tensor3`/`Tensor4` allocation immediately discarded by the first
+            // `add_owned`. `0.0 + a == a` exactly under IEEE-754 (elementwise, at every
+            // derivative order), so this is bit-identical for the non-empty case. No
+            // schema/lowering invariant guarantees `args` is non-empty, so the empty case keeps
+            // the old identity-seed behavior rather than panicking.
+            Some((&first, rest)) => {
+                let mut total = scratch[first].clone();
+                for &slot in rest {
+                    total = total.add_owned(&scratch[slot]);
+                }
+                total
             }
-            total
-        }
+            None => T::constant(0.0, dimension),
+        },
         TapeOp::Subtract(left, right) => scratch[*left].clone().subtract_owned(&scratch[*right]),
-        TapeOp::Multiply(args) => {
-            let mut product = T::constant(1.0, dimension);
-            for &slot in args {
-                product = product.multiply_owned(&scratch[slot]);
+        TapeOp::Multiply(args) => match args.split_first() {
+            // Same reasoning as `Add` above, with `1.0 * a == a` as the identity.
+            Some((&first, rest)) => {
+                let mut product = scratch[first].clone();
+                for &slot in rest {
+                    product = product.multiply_owned(&scratch[slot]);
+                }
+                product
             }
-            product
-        }
+            None => T::constant(1.0, dimension),
+        },
         TapeOp::Divide(numerator, denominator) => scratch[*numerator]
             .clone()
             .divide_owned(&scratch[*denominator]),
@@ -5514,48 +5543,43 @@ fn execute_tape_op<T: DualNumber>(
         TapeOp::Asin(a) => scratch[*a].clone().asin_owned()?,
         TapeOp::Acos(a) => {
             let x = scratch[*a].clone().asin()?;
-            T::constant(std::f64::consts::FRAC_PI_2, dimension).subtract_owned(&x)
+            x.scale_owned(-1.0)
+                .add_scalar_owned(std::f64::consts::FRAC_PI_2)
         }
         TapeOp::Atan(a) => scratch[*a].clone().atan_owned(),
         TapeOp::Sinh(a) => {
             let x = scratch[*a].clone();
-            let neg_x = negate(&x, dimension);
+            let neg_x = negate(&x);
             x.exp_owned()
                 .subtract_owned(&neg_x.exp_owned())
                 .scale_owned(0.5)
         }
         TapeOp::Cosh(a) => {
             let x = scratch[*a].clone();
-            let neg_x = negate(&x, dimension);
+            let neg_x = negate(&x);
             x.exp_owned().add_owned(&neg_x.exp_owned()).scale_owned(0.5)
         }
         TapeOp::Tanh(a) => {
             let x = scratch[*a].clone();
-            let neg_x = negate(&x, dimension);
+            let neg_x = negate(&x);
             let (e_pos, e_neg) = (x.exp_owned(), neg_x.exp_owned());
             let denominator = e_pos.add(&e_neg);
             e_pos.subtract_owned(&e_neg).divide_owned(&denominator)
         }
         TapeOp::Asinh(a) => {
             let x = scratch[*a].clone();
-            let inner = x
-                .multiply(&x)
-                .add_owned(&T::constant(1.0, dimension))
-                .sqrt_owned()?;
+            let inner = x.multiply(&x).add_scalar_owned(1.0).sqrt_owned()?;
             x.add_owned(&inner).log_owned()?
         }
         TapeOp::Acosh(a) => {
             let x = scratch[*a].clone();
-            let inner = x
-                .multiply(&x)
-                .subtract_owned(&T::constant(1.0, dimension))
-                .sqrt_owned()?;
+            let inner = x.multiply(&x).add_scalar_owned(-1.0).sqrt_owned()?;
             x.add_owned(&inner).log_owned()?
         }
         TapeOp::Atanh(a) => {
             let x = scratch[*a].clone();
-            let numerator = T::constant(1.0, dimension).add_owned(&x);
-            let denominator = T::constant(1.0, dimension).subtract_owned(&x);
+            let numerator = x.clone().add_scalar_owned(1.0);
+            let denominator = x.scale_owned(-1.0).add_scalar_owned(1.0);
             numerator
                 .divide_owned(&denominator)
                 .log_owned()?
@@ -5563,20 +5587,23 @@ fn execute_tape_op<T: DualNumber>(
         }
         TapeOp::Logit(a) => {
             let x = scratch[*a].clone();
-            let denominator = T::constant(1.0, dimension).subtract_owned(&x);
+            let denominator = x.clone().scale_owned(-1.0).add_scalar_owned(1.0);
             x.divide_owned(&denominator).log_owned()?
         }
         TapeOp::Expit(a) => {
             let x = scratch[*a].clone();
-            let neg_x = negate(&x, dimension);
-            let denominator = T::constant(1.0, dimension).add_owned(&neg_x.exp_owned());
+            let neg_x = negate(&x);
+            // The `+1` seed is avoidable (see `add_scalar_owned`); the final `1 / denominator` is
+            // a genuine reciprocal of a graded quantity (nonzero derivatives at every order in
+            // general), so it still needs a real dense-meets-graded `divide_owned` here.
+            let denominator = neg_x.exp_owned().add_scalar_owned(1.0);
             T::constant(1.0, dimension).divide_owned(&denominator)
         }
         TapeOp::Lgamma(a) => scratch[*a].clone().lgamma_owned()?,
         TapeOp::Digamma(a) => scratch[*a].clone().digamma_owned()?,
         TapeOp::Sqrt(a) => scratch[*a].clone().sqrt_owned()?,
         TapeOp::Abs(a) => scratch[*a].clone().abs_owned(),
-        TapeOp::Negate(a) => negate(&scratch[*a], dimension),
+        TapeOp::Negate(a) => negate(&scratch[*a]),
         TapeOp::Pow(base, exponent) => {
             let base = scratch[*base].clone();
             if base.value() <= 0.0 {
@@ -5589,10 +5616,11 @@ fn execute_tape_op<T: DualNumber>(
         }
         TapeOp::Softplus(a) => {
             let x = scratch[*a].clone();
-            T::constant(1.0, dimension)
-                .add_owned(&x.exp_owned())
-                .log_owned()?
+            x.exp_owned().add_scalar_owned(1.0).log_owned()?
         }
+        // `Relu`'s `max` against a literal 0 isn't an add/subtract, so `add_scalar_owned` doesn't
+        // apply; left as a genuine dense-vs-graded `max_owned` (issue #123 didn't add a
+        // `max_scalar_owned` sibling since no exercised model currently uses `Relu`/`Min`/`Max`).
         TapeOp::Relu(a) => scratch[*a].clone().max_owned(&T::constant(0.0, dimension)),
         TapeOp::Min(left, right) => scratch[*left].clone().min_owned(&scratch[*right]),
         TapeOp::Max(left, right) => scratch[*left].clone().max_owned(&scratch[*right]),
@@ -5676,12 +5704,21 @@ fn evaluate_expression_forward<T: DualNumber>(
             evaluate_individual_forward(id, definitions, fixed, random, state, cache, visiting)?
         }
         Expression::Add { args } => {
-            let mut total = T::constant(0.0, dimension);
-            for arg in args {
-                let value = evaluate(arg, cache, visiting)?;
-                total = total.add_owned(&value);
+            // Issue #123: fold from the first real operand rather than seeding with a
+            // manufactured `T::constant(0.0, dimension)` — see the matching comment on
+            // `TapeOp::Add` in `execute_tape_op`, which this mirrors.
+            let mut values = args.iter();
+            match values.next() {
+                Some(first) => {
+                    let mut total = evaluate(first, cache, visiting)?;
+                    for arg in values {
+                        let value = evaluate(arg, cache, visiting)?;
+                        total = total.add_owned(&value);
+                    }
+                    total
+                }
+                None => T::constant(0.0, dimension),
             }
-            total
         }
         Expression::Subtract { left, right } => {
             let left = evaluate(left, cache, visiting)?;
@@ -5689,12 +5726,19 @@ fn evaluate_expression_forward<T: DualNumber>(
             left.subtract_owned(&right)
         }
         Expression::Multiply { args } => {
-            let mut product = T::constant(1.0, dimension);
-            for arg in args {
-                let factor = evaluate(arg, cache, visiting)?;
-                product = product.multiply_owned(&factor);
+            // Same reasoning as `Add` above, with `1.0` as the identity.
+            let mut values = args.iter();
+            match values.next() {
+                Some(first) => {
+                    let mut product = evaluate(first, cache, visiting)?;
+                    for arg in values {
+                        let factor = evaluate(arg, cache, visiting)?;
+                        product = product.multiply_owned(&factor);
+                    }
+                    product
+                }
+                None => T::constant(1.0, dimension),
             }
-            product
         }
         Expression::Divide {
             numerator,
@@ -5716,48 +5760,43 @@ fn evaluate_expression_forward<T: DualNumber>(
         Expression::Asin { arg } => evaluate(arg, cache, visiting)?.asin_owned()?,
         Expression::Acos { arg } => {
             let x = evaluate(arg, cache, visiting)?.asin()?;
-            T::constant(std::f64::consts::FRAC_PI_2, dimension).subtract_owned(&x)
+            x.scale_owned(-1.0)
+                .add_scalar_owned(std::f64::consts::FRAC_PI_2)
         }
         Expression::Atan { arg } => evaluate(arg, cache, visiting)?.atan_owned(),
         Expression::Sinh { arg } => {
             let x = evaluate(arg, cache, visiting)?;
-            let neg_x = negate(&x, dimension);
+            let neg_x = negate(&x);
             x.exp_owned()
                 .subtract_owned(&neg_x.exp_owned())
                 .scale_owned(0.5)
         }
         Expression::Cosh { arg } => {
             let x = evaluate(arg, cache, visiting)?;
-            let neg_x = negate(&x, dimension);
+            let neg_x = negate(&x);
             x.exp_owned().add_owned(&neg_x.exp_owned()).scale_owned(0.5)
         }
         Expression::Tanh { arg } => {
             let x = evaluate(arg, cache, visiting)?;
-            let neg_x = negate(&x, dimension);
+            let neg_x = negate(&x);
             let (e_pos, e_neg) = (x.exp_owned(), neg_x.exp_owned());
             let denominator = e_pos.add(&e_neg);
             e_pos.subtract_owned(&e_neg).divide_owned(&denominator)
         }
         Expression::Asinh { arg } => {
             let x = evaluate(arg, cache, visiting)?;
-            let inner = x
-                .multiply(&x)
-                .add_owned(&T::constant(1.0, dimension))
-                .sqrt_owned()?;
+            let inner = x.multiply(&x).add_scalar_owned(1.0).sqrt_owned()?;
             x.add_owned(&inner).log_owned()?
         }
         Expression::Acosh { arg } => {
             let x = evaluate(arg, cache, visiting)?;
-            let inner = x
-                .multiply(&x)
-                .subtract_owned(&T::constant(1.0, dimension))
-                .sqrt_owned()?;
+            let inner = x.multiply(&x).add_scalar_owned(-1.0).sqrt_owned()?;
             x.add_owned(&inner).log_owned()?
         }
         Expression::Atanh { arg } => {
             let x = evaluate(arg, cache, visiting)?;
-            let numerator = T::constant(1.0, dimension).add_owned(&x);
-            let denominator = T::constant(1.0, dimension).subtract_owned(&x);
+            let numerator = x.clone().add_scalar_owned(1.0);
+            let denominator = x.scale_owned(-1.0).add_scalar_owned(1.0);
             numerator
                 .divide_owned(&denominator)
                 .log_owned()?
@@ -5765,20 +5804,20 @@ fn evaluate_expression_forward<T: DualNumber>(
         }
         Expression::Logit { arg } => {
             let x = evaluate(arg, cache, visiting)?;
-            let denominator = T::constant(1.0, dimension).subtract_owned(&x);
+            let denominator = x.clone().scale_owned(-1.0).add_scalar_owned(1.0);
             x.divide_owned(&denominator).log_owned()?
         }
         Expression::Expit { arg } => {
             let x = evaluate(arg, cache, visiting)?;
-            let neg_x = negate(&x, dimension);
-            let denominator = T::constant(1.0, dimension).add_owned(&neg_x.exp_owned());
+            let neg_x = negate(&x);
+            let denominator = neg_x.exp_owned().add_scalar_owned(1.0);
             T::constant(1.0, dimension).divide_owned(&denominator)
         }
         Expression::Lgamma { arg } => evaluate(arg, cache, visiting)?.lgamma_owned()?,
         Expression::Digamma { arg } => evaluate(arg, cache, visiting)?.digamma_owned()?,
         Expression::Sqrt { arg } => evaluate(arg, cache, visiting)?.sqrt_owned()?,
         Expression::Abs { arg } => evaluate(arg, cache, visiting)?.abs_owned(),
-        Expression::Negate { arg } => negate(&evaluate(arg, cache, visiting)?, dimension),
+        Expression::Negate { arg } => negate(&evaluate(arg, cache, visiting)?),
         Expression::Pow { base, exponent } => {
             let base = evaluate(base, cache, visiting)?;
             if base.value() <= 0.0 {
@@ -5791,9 +5830,7 @@ fn evaluate_expression_forward<T: DualNumber>(
         }
         Expression::Softplus { arg } => {
             let x = evaluate(arg, cache, visiting)?;
-            T::constant(1.0, dimension)
-                .add_owned(&x.exp_owned())
-                .log_owned()?
+            x.exp_owned().add_scalar_owned(1.0).log_owned()?
         }
         Expression::Relu { arg } => {
             evaluate(arg, cache, visiting)?.max_owned(&T::constant(0.0, dimension))

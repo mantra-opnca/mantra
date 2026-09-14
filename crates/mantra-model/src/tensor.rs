@@ -104,6 +104,15 @@ impl Grading {
         }
     }
 
+    /// Issue #123: `theta_count == 0` is exactly `Grading::dense()`'s condition — every index has
+    /// theta-degree zero regardless of `max_theta_degree` (see the module doc comment), so
+    /// `offset`'s two-part rank always degenerates to the plain colexicographic rank for a dense
+    /// grading. Used to skip straight to that formula instead of deriving the same answer through
+    /// the graded one.
+    fn is_dense(&self) -> bool {
+        self.theta_count == 0
+    }
+
     fn theta_degree(&self, sorted_idx: &[usize]) -> usize {
         sorted_idx
             .iter()
@@ -128,6 +137,14 @@ impl Grading {
     /// expected) — reverted; see the branch history rather than re-attempting this shape without
     /// new measurement.
     fn offset(&self, sorted_idx: &[usize], dim: usize) -> usize {
+        // Issue #123: for a dense grading this formula always reduces to `colex_rank` exactly
+        // (`g` is provably 0, so `block_offset` and the theta-rank term both vanish) — skip
+        // straight there rather than pay `theta_degree`'s scan and the wasted `multiset_len`
+        // (`binomial`) call the general formula still computes for a term that's about to be
+        // multiplied by zero.
+        if self.is_dense() {
+            return colex_rank(sorted_idx);
+        }
         let order = sorted_idx.len();
         let g = self.theta_degree(sorted_idx);
         assert!(
@@ -153,6 +170,12 @@ impl Grading {
     /// standard multiset convolution identity `sum_g multiset_len(T,g)*multiset_len(E,k-g) =
     /// multiset_len(T+E,k)`.
     fn packed_len(&self, dim: usize, order: usize) -> usize {
+        // Same reduction as `offset` above: dense storage always holds every canonical index, i.e.
+        // exactly `multiset_len(dim, order)` (the `g = 0` term of the general sum below; every
+        // other term is `multiset_len(0, g > 0) * ..= 0`, so summing them is pure waste).
+        if self.is_dense() {
+            return multiset_len(dim, order);
+        }
         let t = self.theta_count;
         let e = dim - t;
         let cap = (self.max_theta_degree as usize).min(order);

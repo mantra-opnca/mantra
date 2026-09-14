@@ -387,11 +387,156 @@ already down to 1.9% self-time, this residual optimization was judged not worth 
 correctness surface for this round; a future increment could revisit it scoped to only the
 provably-safe closures.
 
-**What's left**: issue #123's graded-jet tensor-offset cost (`leibniz_sum`, `Tensor3`/`Tensor4`
-offset arithmetic, `multiset_len`/`colex_rank*`) is now the dominant named cost in the flamegraph —
-unsurprising, since it was already comparable in size to the map/tree-walk cost this round removed,
-and remains untouched, separate, and still open. All three items #136 itself named (sens/radj/rsadj
-hoisting, the tape/SSA compiler, cross-compartment CSE) are now implemented and measured.
+**What's left after Increment 4/5**: issue #123's graded-jet tensor-offset cost (`leibniz_sum`,
+`Tensor3`/`Tensor4` offset arithmetic, `multiset_len`/`colex_rank*`) is now the dominant named cost
+in the flamegraph — unsurprising, since it was already comparable in size to the map/tree-walk
+cost this round removed. All three items #136 itself named (sens/radj/rsadj hoisting, the tape/SSA
+compiler, cross-compartment CSE) are now implemented and measured. See Increment 6 below for
+issue #123's own fix.
+
+## Increment 6: eliminate avoidable dense-identity construction in `execute_tape_op` (issue #123, implemented)
+
+Issue #123 tracked its own regression separately: theta-graded jets (#119) shrank the augmented ODE
+state exactly as designed (mean augmented width 420→230 at Tier 6) but Tier 6 wall time got *worse*
+(467.4ms/iter → 579.7ms/iter, ~1.24x slower), because `Grading::offset`'s per-access cost on every
+`Tensor3`/`Tensor4` read/write outweighed the win from touching fewer elements. A follow-on lookup-table
+attempt regressed catastrophically (>15x) and was reverted, unprofiled. Per that same lesson, this
+increment started from profiling, not a rewrite: the `top_self_time_frames` in
+`reports/generic_ode_tape_evaluator_profile.json` (captured *before* this increment, against the tape
+built by Increment 4/5) already showed the actual mechanism directly — `multiset_len`, `leibniz_sum`,
+`colex_rank`/`colex_rank_offset`, and `Tensor3`/`Tensor4::offset` together were ~44% of self-time
+samples, and `alloc::alloc`/`dealloc_nonnull`/`alloc_zeroed` another ~22%.
+
+Reading `execute_tape_op` (`crates/mantra-model/src/lib.rs`) against that evidence found the concrete
+waste: every `TapeOp::Add`/`TapeOp::Multiply` seeds its fold with a manufactured
+`T::constant(0.0/1.0, dimension)` before combining it with the real operand via `add_owned`/
+`multiply_owned`, and every `Acos`/`Asinh`/`Acosh`/`Atanh`/`Logit`/`Expit`/`Softplus` composition (plus
+the shared `negate` helper used by `Sinh`/`Cosh`/`Tanh`/`Negate`) does the same to combine a scalar
+literal with a graded operand. For `HigherOrderDual`, `T::constant` always builds full dense-width
+`Tensor3`/`Tensor4` buffers (`Grading::dense()`) — nearly all of that allocation is discarded or reduced
+away by the very next arithmetic call, existing purely to represent a value with no derivatives.
+
+The fix, entirely in `crates/mantra-model/src/lib.rs` and `higher_order_dual.rs`, no changes to
+`Grading`/`Tensor3`/`Tensor4`/`SymmetricIndex`:
+- `negate` now does `x.clone().scale_owned(-1.0)` instead of `T::constant(0.0, dim).subtract_owned(x)` —
+  `scale_owned` mutates existing derivative storage in place, no dense allocation at all.
+- `Add`/`Multiply` fold from the first real operand instead of a manufactured identity element
+  (`0.0 + a == a` / `1.0 * a == a` exactly under IEEE-754, so bit-identical for the non-empty case; the
+  empty-args case, unreachable in practice but not provably so from the grammar, keeps the old
+  identity-seed fallback).
+- A new `DualNumber::add_scalar_owned(self, c: f64)` trait method (default preserves current behavior
+  exactly) replaces every `T::constant(c, dim).add_owned/subtract_owned(&x)` pattern that's really just
+  "add/subtract a scalar literal." `HigherOrderDual`'s override touches only `self.value` — a constant's
+  derivative is zero at every order, so `d1`..`d4`/grading are provably unchanged.
+- `Expit`'s final `1 / (1 + exp(-x))` reciprocal division, and `Relu`'s `max` against a literal 0, are
+  left untouched: a genuine reciprocal of a graded quantity has real nonzero derivatives at every order
+  in general (not avoidable waste), and no exercised model currently uses `Relu`/`Min`/`Max`.
+- Every change was mirrored in `evaluate_expression_forward` (the tree-walk evaluator `negate` already
+  serves both), keeping the two evaluators aligned exactly as the compile-time tape/tree-walk
+  cross-check (`ScientificModel::compile()`) requires.
+
+Re-running the identical profiling harness (same fixture, same seed, same 10-iteration config):
+
+| Metric | Before Increment 6 | After Increment 6 | Change |
+|---|---|---|---|
+| Fit wall time (pprof run, 10 iterations) | 5.175s | 4.072s | **-21.3%** |
+| pprof total samples | 2,113 | 834 | -60.5% |
+| Total allocations (release run) | 78,345,061 | 68,591,226 | **-12.4%** |
+| Total allocated bytes | 3,392,842,255 | 3,039,720,863 | **-10.4%** |
+| Allocations/call, upper bound | 74.4 | 65.2 | -12.4% |
+| Bytes/call, upper bound | 3,224 | 2,888 | -10.4% |
+| Graded-jet offset bucket (`leibniz_sum`/`multiset_len`/`colex_rank*`/`Tensor3`/`Tensor4::offset`) self-time samples | 940 (44.5% of total) | 280 (33.6% of total) | -70.2% in absolute samples |
+
+**Correctness verified bit-identical**: the pprof run's `final_objective` (`32.460690146012666`) and
+every per-order telemetry figure (BDF `steps`, `newton_iterations`, `linear_solver_setups`,
+`mean_augmented_state_width` — all four derivative orders) are exactly unchanged from the pre-Increment-6
+run; the allocation-counting run's `final_objective` (`32.539208392794364`) likewise matches exactly.
+`cargo test --workspace` (`just check`) passes unchanged, including the tape/tree-walk cross-check and
+every `higher_order_dual`/`tensor` finite-difference test.
+
+**Tier 6 end-to-end decision-gate metric** (`just calibration-ladder-smoke`, the issue's own stated
+criterion, seed 20260910, 5 Tier-6 replicates): mean ms/iteration dropped from **211.7 → 192.5
+(-9.0%)**, with every replicate's `objective` and `iterations` count bit-identical to the pre-fix run
+(same optimizer trajectory, same convergence path — a pure performance change).
+
+## Increment 7: `Grading::is_dense()` fast path in `offset()`/`packed_len()` (issue #123, implemented)
+
+Increment 6's own post-fix flamegraph still showed the graded-jet offset bucket
+(`leibniz_sum`/`multiset_len`/`colex_rank*`/`Tensor3`/`Tensor4::offset`) as the largest single named
+bucket (280 of 834 samples, 33.6%) — a meaningful residual by this investigation's own stated
+threshold for attempting the plan's deferred candidate (b), so it was implemented and re-measured
+rather than left on the table speculatively.
+
+For a dense grading (`theta_count == 0`, `Grading::dense()`), `offset`'s theta-degree `g` is
+provably always `0` (see the module doc comment), which makes its general two-part-rank formula
+degenerate exactly to the plain colexicographic rank — but the existing code still computed the
+general formula's now-always-zero terms, including one wasted `multiset_len` (`binomial`) call per
+read that gets multiplied by zero and discarded. Added `Grading::is_dense()` and a short-circuit at
+the top of both `offset()` (returns `colex_rank(sorted_idx)` directly) and `packed_len()` (returns
+`multiset_len(dim, order)` directly) — both already asserted algebraically equivalent by this
+module's own doc comment (`tensor.rs:57-61`), so this changes only which code path computes the same
+number, never the number itself.
+
+Re-running the identical profiling harness:
+
+| Metric | After Increment 6 | After Increment 7 | Change |
+|---|---|---|---|
+| Fit wall time (pprof run, 10 iterations) | 4.072s | 3.991s | **-2.0%** |
+| pprof total samples | 834 | 806 | -3.4% |
+| Total allocations (release run) | 68,591,226 | 68,591,224 | ~0% (expected — this changes arithmetic, not allocation counts) |
+
+**Correctness verified bit-identical**: `final_objective` (`32.460690146012666`) is exactly unchanged.
+
+**Tier 6 end-to-end decision-gate metric**: mean ms/iteration was 192.5 (Increment 6) → 193.1
+(Increment 6+7) on `just calibration-ladder-smoke` — a small *increase*, within this metric's
+run-to-run noise band (individual replicate ms/iteration varies by ~5-10% run to run; every
+replicate's `objective`/`iterations` stayed bit-identical across all three runs). **Reported
+honestly rather than rounded away**: Increment 7 is a real, zero-risk, algebraically-proven-exact
+win on the fixed-iteration profiling harness, but its marginal contribution to *this specific* Tier
+6 model's end-to-end wall time is not distinguishable from noise — because Increment 6 already
+removed nearly every `T::constant`/dense-grading call this model's expression graph reaches (it uses
+only `add`/`multiply`/`divide`/`subtract`/`negate`/`exp`, none of the `Acos`/`Asinh`/`Atanh`/`Logit`/
+`Expit`/`Softplus`/`Relu` arms Increment 6 also fixed), leaving little dense-grading traffic left for
+Increment 7 to speed up *at Tier 6 specifically*. It remains a strict correctness-preserving
+improvement for any model that does exercise those arms, or any other `Tensor3`/`Tensor4` consumer
+that constructs dense gradings more often (e.g. `DualNumber::constant` call sites outside the tape).
+
+Full 500/30-replicate `just calibration-ladder` results (both increments applied): see below.
+
+**Full 500/30-replicate `just calibration-ladder` run** (both increments applied, seed 20260910):
+Tier 6 mean ms/iteration **196.3** (pooled `total_runtime_ms/total_iterations`: **193.0**), consistent
+with the smoke sample's post-fix figures above (192.5-193.1) — confirming the 5-replicate smoke sample
+was representative of the full 30. All 17 Tier 6 verification checks pass
+(`tier6_*` in `reports/calibration_ladder_verification_full.json`).
+
+The checked-in pre-fix full-scale report (`git show HEAD~:...calibration_ladder_full.json` before this
+change, mean **516.6 ms/iter**) is **not** used as the before/after comparison here — that report was
+regenerated in a different session on this same machine, and every `objective`/`iterations` value in it
+matches this run's replicates exactly (bit-identical optimizer trajectory), so the ~2.7x absolute gap
+is session/load noise on a shared laptop, not something this fix caused; the smoke run's back-to-back,
+same-session A/B (Increment 6/7 above) is the reliable same-environment comparison.
+
+**Verification status**: `verify_calibration_ladder.py --mode full` reports 69/74 passing, the same
+5 failures (all in Tiers 0-2, all coverage-Wilson-CI checks) present byte-for-byte in the last
+committed baseline (`observed_coverage`/`wilson_95_ci` identical to the last decimal) — confirming
+Tiers 0-2 behavior is completely unaffected by this fix, as expected (their expression graphs don't
+reach `generic_ode`'s graded-jet arithmetic, and the `Add`/`Multiply`/`negate` changes are bit-identical
+for every `DualNumber` implementor regardless). These 5 failures are the already-investigated,
+already-closed residual from issue #162 (a documented finite-sample `LaplaceContinuous` SE-scaling
+effect, literature-consistent, not a code defect) — pre-existing and unrelated to #123, not touched by
+this fix. In fact `calibration_ladder_verification_full.json` (the aggregate bias/coverage statistics
+derived from all 500+500+500+30 replicates' final parameter estimates) came back **byte-identical**
+to the committed baseline (`git diff` shows no change) — every replicate's converged fit across all
+four tiers is bit-identical to the pre-fix run, not just Tier 6's.
+
+**What's left**: the remaining graded-jet-offset cost is `Grading::offset`'s per-element arithmetic on
+*genuine* graded reads (real `Fixed`/`RandomEffect`/`State` operands, not manufactured dense literals,
+and not a dense grading either after Increment 7) — inherent to the theta-graded jet design (#119),
+not avoidable by this kind of mechanical rewrite. Issue #123's remaining deferred candidates (a small
+multi-slot cache for `retained_indices_order3`/`_order4`; threading a per-solve layout plan explicitly
+through `execute_tape_op` instead of via `T::constant`/`T::add_owned`'s generic dispatch) remain
+unimplemented — worth revisiting only against a fresh flamegraph if a future profiling pass shows them
+still worthwhile, per the same profile-before-implementing discipline these two increments followed.
 
 ## Reproducing
 

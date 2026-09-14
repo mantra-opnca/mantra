@@ -874,6 +874,16 @@ impl DualNumber for HigherOrderDual {
             && self.d3.is_finite()
             && self.d4.is_finite()
     }
+
+    /// Issue #123: the default `add_scalar_owned` builds `Self::constant(c, dimension)` — a full
+    /// dense-width `Tensor3`/`Tensor4` allocation (`Grading::dense()`) — purely to add a scalar
+    /// that has no derivative at any order. Skip that allocation entirely: a constant's derivative
+    /// is zero everywhere, so `d1`/`d2`/`d3`/`d4`/`max_order`/grading are all provably unchanged by
+    /// adding one, leaving only `value` to update.
+    fn add_scalar_owned(mut self, c: f64) -> Self {
+        self.value += c;
+        self
+    }
 }
 
 #[cfg(test)]

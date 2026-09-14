@@ -47,7 +47,7 @@
             }
           ],
           "replicate": 0,
-          "runtime_ms": 453.682334,
+          "runtime_ms": 218.223708,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -89,7 +89,7 @@
             }
           ],
           "replicate": 1,
-          "runtime_ms": 437.94325000000003,
+          "runtime_ms": 200.918209,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -131,7 +131,7 @@
             }
           ],
           "replicate": 2,
-          "runtime_ms": 487.918791,
+          "runtime_ms": 203.252792,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -173,7 +173,7 @@
             }
           ],
           "replicate": 3,
-          "runtime_ms": 448.144708,
+          "runtime_ms": 205.86458299999998,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -215,7 +215,7 @@
             }
           ],
           "replicate": 4,
-          "runtime_ms": 415.650458,
+          "runtime_ms": 197.23529200000002,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -257,7 +257,7 @@
             }
           ],
           "replicate": 5,
-          "runtime_ms": 438.60675,
+          "runtime_ms": 196.567041,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -299,7 +299,7 @@
             }
           ],
           "replicate": 6,
-          "runtime_ms": 418.425458,
+          "runtime_ms": 197.29274999999998,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -341,7 +341,7 @@
             }
           ],
           "replicate": 7,
-          "runtime_ms": 430.28195800000003,
+          "runtime_ms": 195.45337500000002,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -383,7 +383,7 @@
             }
           ],
           "replicate": 8,
-          "runtime_ms": 468.140875,
+          "runtime_ms": 195.888708,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -425,7 +425,7 @@
             }
           ],
           "replicate": 9,
-          "runtime_ms": 430.639,
+          "runtime_ms": 196.24525,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -467,7 +467,7 @@
             }
           ],
           "replicate": 10,
-          "runtime_ms": 428.364084,
+          "runtime_ms": 195.92754200000002,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -509,7 +509,7 @@
             }
           ],
           "replicate": 11,
-          "runtime_ms": 414.123375,
+          "runtime_ms": 191.481875,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -551,7 +551,7 @@
             }
           ],
           "replicate": 12,
-          "runtime_ms": 467.58275,
+          "runtime_ms": 213.407333,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -593,7 +593,7 @@
             }
           ],
           "replicate": 13,
-          "runtime_ms": 415.539125,
+          "runtime_ms": 202.88695900000002,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -635,7 +635,7 @@
             }
           ],
           "replicate": 14,
-          "runtime_ms": 378.924,
+          "runtime_ms": 182.59449999999998,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -677,7 +677,7 @@
             }
           ],
           "replicate": 15,
-          "runtime_ms": 410.275625,
+          "runtime_ms": 193.062458,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -719,7 +719,7 @@
             }
           ],
           "replicate": 16,
-          "runtime_ms": 427.649,
+          "runtime_ms": 193.788958,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -761,7 +761,7 @@
             }
           ],
           "replicate": 17,
-          "runtime_ms": 430.158167,
+          "runtime_ms": 195.902917,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -803,7 +803,7 @@
             }
           ],
           "replicate": 18,
-          "runtime_ms": 422.52725000000004,
+          "runtime_ms": 195.01399999999998,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -845,7 +845,7 @@
             }
           ],
           "replicate": 19,
-          "runtime_ms": 440.386375,
+          "runtime_ms": 196.52175,
           "status": "success",
           "uncertainty_qualified": true
         }
@@ -926,7 +926,7 @@
             }
           ],
           "replicate": 0,
-          "runtime_ms": 200.255584,
+          "runtime_ms": 177.237125,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -995,7 +995,7 @@
             }
           ],
           "replicate": 1,
-          "runtime_ms": 201.566458,
+          "runtime_ms": 175.861458,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -1064,7 +1064,7 @@
             }
           ],
           "replicate": 2,
-          "runtime_ms": 191.878333,
+          "runtime_ms": 169.973958,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -1133,7 +1133,7 @@
             }
           ],
           "replicate": 3,
-          "runtime_ms": 193.09675000000001,
+          "runtime_ms": 172.27724999999998,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -1202,7 +1202,7 @@
             }
           ],
           "replicate": 4,
-          "runtime_ms": 204.175709,
+          "runtime_ms": 182.349833,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -1271,7 +1271,7 @@
             }
           ],
           "replicate": 5,
-          "runtime_ms": 196.769209,
+          "runtime_ms": 173.864458,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -1340,7 +1340,7 @@
             }
           ],
           "replicate": 6,
-          "runtime_ms": 191.998583,
+          "runtime_ms": 173.405417,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -1409,7 +1409,7 @@
             }
           ],
           "replicate": 7,
-          "runtime_ms": 194.066167,
+          "runtime_ms": 173.42874999999998,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -1478,7 +1478,7 @@
             }
           ],
           "replicate": 8,
-          "runtime_ms": 190.106208,
+          "runtime_ms": 169.98925,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -1547,7 +1547,7 @@
             }
           ],
           "replicate": 9,
-          "runtime_ms": 181.93425,
+          "runtime_ms": 162.170333,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -1616,7 +1616,7 @@
             }
           ],
           "replicate": 10,
-          "runtime_ms": 203.087583,
+          "runtime_ms": 174.66416700000002,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -1685,7 +1685,7 @@
             }
           ],
           "replicate": 11,
-          "runtime_ms": 192.499292,
+          "runtime_ms": 174.992875,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -1754,7 +1754,7 @@
             }
           ],
           "replicate": 12,
-          "runtime_ms": 191.927666,
+          "runtime_ms": 176.09091700000002,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -1823,7 +1823,7 @@
             }
           ],
           "replicate": 13,
-          "runtime_ms": 187.60575,
+          "runtime_ms": 171.160125,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -1892,7 +1892,7 @@
             }
           ],
           "replicate": 14,
-          "runtime_ms": 190.377625,
+          "runtime_ms": 171.50675,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -1961,7 +1961,7 @@
             }
           ],
           "replicate": 15,
-          "runtime_ms": 191.724125,
+          "runtime_ms": 169.56787500000002,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2030,7 +2030,7 @@
             }
           ],
           "replicate": 16,
-          "runtime_ms": 193.69375,
+          "runtime_ms": 179.113541,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2099,7 +2099,7 @@
             }
           ],
           "replicate": 17,
-          "runtime_ms": 187.18375,
+          "runtime_ms": 166.941042,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2168,7 +2168,7 @@
             }
           ],
           "replicate": 18,
-          "runtime_ms": 191.461583,
+          "runtime_ms": 177.8045,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2237,7 +2237,7 @@
             }
           ],
           "replicate": 19,
-          "runtime_ms": 192.493625,
+          "runtime_ms": 174.469667,
           "status": "success",
           "uncertainty_qualified": true
         }
@@ -2339,7 +2339,7 @@
             }
           ],
           "replicate": 0,
-          "runtime_ms": 258.257417,
+          "runtime_ms": 229.588916,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2426,7 +2426,7 @@
             }
           ],
           "replicate": 1,
-          "runtime_ms": 240.998833,
+          "runtime_ms": 219.334792,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2513,7 +2513,7 @@
             }
           ],
           "replicate": 2,
-          "runtime_ms": 232.63120800000002,
+          "runtime_ms": 204.35725,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2600,7 +2600,7 @@
             }
           ],
           "replicate": 3,
-          "runtime_ms": 235.43241700000002,
+          "runtime_ms": 211.970459,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2687,7 +2687,7 @@
             }
           ],
           "replicate": 4,
-          "runtime_ms": 234.96895800000001,
+          "runtime_ms": 207.94954199999998,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2774,7 +2774,7 @@
             }
           ],
           "replicate": 5,
-          "runtime_ms": 260.265833,
+          "runtime_ms": 235.17825,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2861,7 +2861,7 @@
             }
           ],
           "replicate": 6,
-          "runtime_ms": 249.9895,
+          "runtime_ms": 218.468917,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -2948,7 +2948,7 @@
             }
           ],
           "replicate": 7,
-          "runtime_ms": 234.281166,
+          "runtime_ms": 215.498875,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3035,7 +3035,7 @@
             }
           ],
           "replicate": 8,
-          "runtime_ms": 257.080708,
+          "runtime_ms": 232.81812499999998,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3122,7 +3122,7 @@
             }
           ],
           "replicate": 9,
-          "runtime_ms": 229.651167,
+          "runtime_ms": 208.83866700000002,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3209,7 +3209,7 @@
             }
           ],
           "replicate": 10,
-          "runtime_ms": 232.583083,
+          "runtime_ms": 209.252834,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3296,7 +3296,7 @@
             }
           ],
           "replicate": 11,
-          "runtime_ms": 244.57233300000001,
+          "runtime_ms": 223.61624999999998,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3383,7 +3383,7 @@
             }
           ],
           "replicate": 12,
-          "runtime_ms": 258.625333,
+          "runtime_ms": 211.60175,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3470,7 +3470,7 @@
             }
           ],
           "replicate": 13,
-          "runtime_ms": 369.35425,
+          "runtime_ms": 313.838708,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3557,7 +3557,7 @@
             }
           ],
           "replicate": 14,
-          "runtime_ms": 246.45083400000001,
+          "runtime_ms": 218.647708,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3644,7 +3644,7 @@
             }
           ],
           "replicate": 15,
-          "runtime_ms": 232.18125,
+          "runtime_ms": 211.034958,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3731,7 +3731,7 @@
             }
           ],
           "replicate": 16,
-          "runtime_ms": 249.913375,
+          "runtime_ms": 211.710959,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3818,7 +3818,7 @@
             }
           ],
           "replicate": 17,
-          "runtime_ms": 232.48499999999999,
+          "runtime_ms": 210.50770799999998,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3905,7 +3905,7 @@
             }
           ],
           "replicate": 18,
-          "runtime_ms": 236.555292,
+          "runtime_ms": 212.814959,
           "status": "success",
           "uncertainty_qualified": true
         },
@@ -3992,7 +3992,7 @@
             }
           ],
           "replicate": 19,
-          "runtime_ms": 240.85750000000002,
+          "runtime_ms": 215.13191700000002,
           "status": "success",
           "uncertainty_qualified": true
         }
@@ -4082,7 +4082,7 @@
             }
           ],
           "replicate": 0,
-          "runtime_ms": 15417.8505,
+          "runtime_ms": 5692.662125,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -4155,7 +4155,7 @@
             }
           ],
           "replicate": 1,
-          "runtime_ms": 14428.635957999999,
+          "runtime_ms": 5427.642834,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -4228,7 +4228,7 @@
             }
           ],
           "replicate": 2,
-          "runtime_ms": 8779.665542,
+          "runtime_ms": 3387.546083,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -4303,7 +4303,7 @@
             }
           ],
           "replicate": 3,
-          "runtime_ms": 19278.335875,
+          "runtime_ms": 7098.427417,
           "status": "success",
           "uncertainty_qualified": false
         },
@@ -4376,7 +4376,7 @@
             }
           ],
           "replicate": 4,
-          "runtime_ms": 14716.129417,
+          "runtime_ms": 5546.186708,
           "status": "success",
           "uncertainty_qualified": false
         }
