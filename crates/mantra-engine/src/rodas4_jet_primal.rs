@@ -48,16 +48,14 @@
 //! derivation is disproportionate, measure the generic jet-LU path and document the blocked
 //! optimization") is invoked here at order 3/4 specifically, not the whole formulation.
 //!
-//! Not wired into any `GenericOdeSolverMethod`/stepper this phase — deliberately kept as an
-//! internal linear-algebra *implementation choice* the decision gate measures, not a second
-//! user-facing solver method alongside `Rodas4Jet` (that would grow `RuntimePolicy`/schema
-//! surface for what is really an internal detail, not a scientifically distinct method the way
-//! `Bdf`/`Tsit45`/`Esdirk34`/`Rodas4`/`Rodas4Jet` are). Its only caller is therefore this
-//! module's own test suite (the correctness cross-check and the wall-time comparison against
-//! [`crate::rodas4_jet::JetLu`]) — `#[allow(dead_code)]` below reflects that honestly rather
-//! than papering over it with an unused production call site.
-
-#![allow(dead_code)]
+//! Not exposed as a second user-facing `GenericOdeSolverMethod` alongside `Rodas4Jet` — that
+//! would grow `RuntimePolicy`/schema surface for what is really an internal detail, not a
+//! scientifically distinct method the way `Bdf`/`Tsit45`/`Esdirk34`/`Rodas4`/`Rodas4Jet` are.
+//! Instead, `PrimalJetLu2` is `crate::rodas4_jet::SecondOrderDual`'s own
+//! `StageLinearSolve::factor_stage` implementation's choice above a measured physical-dimension
+//! threshold (`PRIMAL_FACTORIZATION_THRESHOLD`, in `rodas4_jet.rs`, set from this module's own
+//! crossover benchmark below) — an automatic dispatch *within* `Rodas4Jet`, not a separate
+//! opt-in.
 
 use mantra_model::SecondOrderDual;
 use mantra_types::{MantraError, OdeSolverFailureKind, Result};

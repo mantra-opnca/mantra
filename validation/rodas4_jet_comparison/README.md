@@ -13,15 +13,15 @@ Issue #145 hypothesized that keeping the ODE **state vector at physical-compartm
 entry a jet (`SecondOrderDual`/`HigherOrderDual`) carrying its own value/derivative-tensor
 structure, rather than one extra scalar state slot per differentiated coordinate — would avoid
 that blowup: the Jacobian needed is then only `n_phys x n_phys`, and the parameter/eta derivative
-structure rides along automatically via `DualNumber`'s own chain rule. This directory covers both
-delivered phases: phase 1 (the prototype, `first_order`/`second_order`/`higher_order` wiring, and
-the initial three-fixture benchmark) and phase 2 (a wider benchmark matrix, an independent-oracle
-stiff-linear fixture, a tolerance-convergence study, linear-algebra formulation 2, and a
-population-fit-level demonstration).
+structure rides along automatically via `DualNumber`'s own chain rule. This directory covers all
+three delivered phases: phase 1 (the prototype, `second_order`/`higher_order` wiring, the initial
+three-fixture benchmark), phase 2 (`first_order` wiring, a wider benchmark matrix, an
+independent-oracle stiff-linear fixture, a tolerance-convergence study, linear-algebra formulation
+2, and a population-fit-level demonstration), and phase 3 (production dispatch — see below).
 
-**This is a research decision record, not a production change.** `bdf` stays the default
-everywhere; `GenericOdeSolverMethod::Rodas4Jet` is an explicit, off-by-default opt-in, wired in
-at `first_order`/`second_order`/`higher_order` (not `value_only` — see
+**`bdf` stays the default everywhere.** `GenericOdeSolverMethod::Rodas4Jet` is a
+production-**supported opt-in**, not an experimental research-only policy: it's wired in at
+`first_order`/`second_order`/`higher_order` (not `value_only` — see
 `crates/mantra-engine/src/rodas4_jet.rs`'s module doc and `crates/mantra-engine/src/ode.rs`'s
 `rodas4_jet_unimplemented_order` for why that's a permanent scope boundary, not a deferral).
 
@@ -267,29 +267,28 @@ exactly the point of a bounded-iteration-count cost harness.
    standard order and the packed-tensor bookkeeping for order 3/4 would roughly triple the
    implementation for the same mathematical content.
 7. **If the prototype wins, should it become a MANTRA-owned specialized higher-order solver path,
-   inform an upstream diffsol abstraction, or remain research-only?** The evidence now supports
-   "yes, this should become production-facing eventually" — "Population-fit cost" is the
-   reproducible *end-to-end* advantage the issue's own text requires before that follow-up
-   discussion: a 5.3x population-fit-level speedup over the existing `rodas4`, with fitted results
-   matching `bdf` closely. Per this repo's issue-filing conventions, a follow-up
-   `type:capability` issue for production dispatch is *not* filed as part of this session — it
-   should be proposed to, and confirmed with, the repository owner first (see the #145 comment
-   summarizing this phase for that proposal).
+   inform an upstream diffsol abstraction, or remain research-only?** Resolved this spike:
+   "Population-fit cost" was the reproducible *end-to-end* advantage the issue's own text required
+   before graduating it, and phase 3 did exactly that — `Rodas4Jet` is now a
+   production-**supported** opt-in (still not the default; `bdf` remains that), with its
+   linear-algebra formulation automatically dispatched per stage-matrix solve. See "Phase 3:
+   production dispatch" below.
 
 ## Scope limits
 
 - **Linear-algebra formulation 2 is implemented for `SecondOrderDual` (order <= 2) only.** Order
   3/4 (`HigherOrderDual`) is the one deliberately unimplemented piece of this spike — see decision
-  gate Q6.
+  gate Q6. (Now automatically dispatched to above a measured `n_phys` threshold — see "Phase 3".)
 - **No systematic `n_phys` sweep at the full-stepper level.** `stiff_linear` (`n_phys = 2`) is
   this spike's only `n_phys > 1` end-to-end fixture; the `n_phys` 1-16 sweep in "Linear-algebra
   formulation 2" measures only the LU-solve step in isolation, not a complete Rodas4 integration.
 - **No nearby-parameter-coordinate step-sequence-sensitivity sweep** (decision-gate Q4's full,
   direct form — "Population-fit cost" is indirect supporting evidence, not a targeted test).
-- **No simultaneous-event-rejection or non-finite-trial-point fixture** (decision-gate Q5's
-  remaining open piece).
-- **No deterministic-across-thread-count check.** `fit_natural_gradient`'s parallelism was not
-  independently exercised across thread counts for `rodas4_jet` specifically.
+- **No dedicated simultaneous-event-rejection or non-finite-trial-point *fixture*.** Both are now
+  covered by targeted unit tests instead (phase 3 — see below): out-of-order events are rejected
+  identically to every other method (no fixture needed, since `compile_events` always sorts by
+  time and the rejection check is shared code ahead of any method dispatch), and a persistently
+  non-finite trial state terminates through the bounded rejected-step budget, not a hang or panic.
 - **No memory/allocation-count instrumentation.** Wall time and telemetry step/Jacobian counts
   only, throughout.
 - **Does not claim continuous-flow-derivative equivalence.** `rodas4_jet`'s reported derivatives
@@ -298,6 +297,44 @@ exactly the point of a bounded-iteration-count cost harness.
   for convergence as tolerance tightens, not a bitwise-equivalence claim.
 - **`wide_carrier_15`'s `rodas4` at `higher_order` is a deliberate, documented skip**, not a
   missing data point — see "Method" above.
+
+## Phase 3: production dispatch
+
+Graduates `Rodas4Jet` from "research policy" to a production-supported opt-in (`bdf` stays the
+default everywhere — no automatic selection):
+
+- **Linear-algebra formulation 2 is now wired in automatically.** A new `StageLinearSolve` trait
+  (`crates/mantra-engine/src/rodas4_jet.rs`) dispatches each stage-matrix solve to whichever
+  formulation is faster for the physical dimension at hand: for `SecondOrderDual`, formulation 1
+  (`JetLu`) below `n_phys = 4`, formulation 2 (`PrimalJetLu2`) at/above it — the threshold set
+  directly from "Linear-algebra formulation 2"'s own measured crossover (break-even at `n_phys`
+  1-2, formulation 2 clearly ahead from `n_phys = 4` onward). `ForwardValue`/`HigherOrderDual`
+  always use formulation 1 (no formulation-2 implementation exists for them). A new test
+  (`stage_linear_solve_dispatch_picks_the_right_backend_and_agrees_with_jet_lu`) confirms the
+  dispatch picks the correct backend at `n_phys = 3` vs `4` and both backends agree with `JetLu`
+  called directly — invisible to callers, no wall-time regression at any fixture in "Results"
+  above (all `n_phys <= 2`, below the threshold, so they exercise formulation 1 exactly as
+  before).
+- **Non-finite trial coordinates**: traced by hand and confirmed by a new test
+  (`attempt_jet_step_terminates_through_the_reject_budget_on_persistent_non_finite_trials`) — a
+  persistently NaN trial state terminates through the bounded rejected-step budget
+  (`OdeSolverFailureKind::NonlinearSolverDiverged`), not a hang or panic. This characteristic is
+  inherited from `rodas4.rs`'s own original design (identical NaN-propagation structure), not a
+  defect introduced by the jet-valued path.
+- **Simultaneous/out-of-order event rejection**: a new test
+  (`generic_ode_rodas4_jet_rejects_out_of_order_events_like_every_other_method`) confirms
+  `Rodas4Jet` inherits `ode.rs`'s shared `dt < 0.0` validation (checked before any method
+  dispatch) identically to `bdf`/`rodas4` — zero new production code, since this was already
+  shared.
+- **Deterministic across thread count**: a new test in
+  `crates/mantra-information/src/laplace_hessian_vector.rs`
+  (`population_operator_is_bitwise_identical_across_thread_counts_with_rodas4_jet`), sibling to
+  the crate's existing thread-determinism convention, confirms
+  `PopulationLaplaceHessianVectorOperator` output is bitwise-identical at 1 vs 4 threads with
+  `Rodas4Jet` selected.
+- **Documentation**: `GenericOdeSolverMethod`'s doc comments (`crates/mantra-model/src/lib.rs`)
+  and `rodas4_jet.rs`/`rodas4_jet_primal.rs`'s module docs updated to describe `Rodas4Jet` as
+  production-supported, not an "issue #145 phase 1 research policy."
 
 ## Reproducing
 

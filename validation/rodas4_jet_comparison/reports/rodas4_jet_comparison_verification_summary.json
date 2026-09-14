@@ -20,9 +20,9 @@
     {
       "name": "wide_carrier higher-order rodas4_jet stays cheap vs bdf and faster than rodas4",
       "passed": true,
-      "cost_ratio_vs_bdf": 2.819764058184149,
+      "cost_ratio_vs_bdf": 2.7620578291400717,
       "cost_ratio_ceiling": 15.0,
-      "speedup_vs_rodas4": 32.11526214625505,
+      "speedup_vs_rodas4": 32.10328312233298,
       "speedup_floor": 2.0
     }
   ]

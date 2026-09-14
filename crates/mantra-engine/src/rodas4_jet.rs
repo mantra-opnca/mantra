@@ -1,4 +1,4 @@
-//! Jet-valued Rodas4 (issue #145 phase 1): the *same* six-stage Rosenbrock method
+//! Jet-valued Rodas4 (issue #145): the *same* six-stage Rosenbrock method
 //! [`crate::rodas4`] implements against diffsol's `f64`-only operator/linear-solver traits over a
 //! *widened* scalar sensitivity state, reimplemented here directly against
 //! [`mantra_model::DualNumber`]'s named-method arithmetic over a state vector held at
@@ -46,17 +46,24 @@
 //!
 //! # Scope
 //!
-//! Formulation 1 only (generic dense jet LU, primal-pivoted). Formulation 2 (primal
-//! factorization reused across derivative right-hand sides, including derivatives of the
-//! stage matrix itself) is `rodas4_jet_primal.rs`'s own concern, not this module's — see the
-//! #145 comments recording each phase's scope, and `validation/rodas4_jet_comparison/README.md`.
 //! Wired in at `first_order`/`second_order`/`higher_order` (`ode.rs`'s `rodas4_jet_unimplemented_
-//! order` doc comment). Not `value_only`: there is no dual/jet content to propagate at that
-//! order — a permanent scope boundary, not a deferral.
+//! order` doc comment) as a production-supported (not default) `GenericOdeSolverMethod::Rodas4Jet`
+//! opt-in. Not `value_only`: there is no dual/jet content to propagate at that order — a
+//! permanent scope boundary, not a deferral.
+//!
+//! Two validated linear-algebra formulations exist: this module's own [`JetLu`] (formulation 1,
+//! generic dense jet LU, primal-pivoted — used for every carrier), and
+//! `rodas4_jet_primal`'s `PrimalJetLu2` (formulation 2, primal-factorization reuse,
+//! `SecondOrderDual`-only). [`StageLinearSolve`] dispatches between them automatically per
+//! stage-matrix solve, invisible to callers — see its own doc comment for the measured
+//! crossover the dispatch threshold is set from. Full decision-gate evidence across both phases:
+//! `validation/rodas4_jet_comparison/README.md`.
 
 use std::collections::BTreeMap;
 
-use mantra_model::{DualNumber, ExecutableModelPlan};
+use mantra_model::{
+    DualNumber, ExecutableModelPlan, ForwardValue, HigherOrderDual, SecondOrderDual,
+};
 use mantra_types::{MantraError, OdeSolverFailureKind, Result, SemanticId};
 
 use crate::rodas4::{
@@ -248,8 +255,86 @@ impl<T: DualNumber> JetLu<T> {
     }
 }
 
+/// Chooses which validated linear-algebra formulation factors/solves one stage-matrix system —
+/// formulation 1 ([`JetLu`], generic over any `DualNumber`) or formulation 2
+/// ([`crate::rodas4_jet_primal::PrimalJetLu2`], `SecondOrderDual`-only, factors only the primal
+/// part once and reuses it across every derivative order's back-solve). `Factored` is factored
+/// *once* per step attempt and solved [`STAGES`] times against the same factorization (matching
+/// `rodas4.rs`'s own "one Jacobian, one factorization, six back-solves" convention) — this is why
+/// the trait separates `factor_stage`/`solve_stage` rather than combining them into one call.
+///
+/// Stable Rust has no specialization, so each concrete carrier this module is ever instantiated
+/// with needs its own explicit `impl` here rather than a blanket default overridden for one type.
+///
+/// The `SecondOrderDual` crossover threshold below is the one measured, documented number this
+/// dispatch depends on — see `rodas4_jet_primal.rs`'s own benchmark test
+/// (`primal_jet_lu2_vs_generic_jet_lu_wall_time_at_increasing_physical_dimension`) for the data
+/// it was set from: roughly break-even at `n_phys` 1-2 (0.94x-1.35x), formulation 2 clearly ahead
+/// from `n_phys = 4` (2.92x) through `n_phys = 16` (5.94x). `4` is the first *measured* point
+/// where switching reliably pays off, not an interpolated guess.
+pub(crate) trait StageLinearSolve: DualNumber + Sized {
+    type Factored;
+    fn factor_stage(w: Vec<Vec<Self>>) -> Result<Self::Factored>;
+    fn solve_stage(factored: &Self::Factored, r: &mut [Self]) -> Result<()>;
+}
+
+impl StageLinearSolve for ForwardValue {
+    type Factored = JetLu<Self>;
+    fn factor_stage(w: Vec<Vec<Self>>) -> Result<Self::Factored> {
+        JetLu::factor(w)
+    }
+    fn solve_stage(factored: &Self::Factored, r: &mut [Self]) -> Result<()> {
+        factored.solve_in_place(r);
+        Ok(())
+    }
+}
+
+impl StageLinearSolve for HigherOrderDual {
+    // No formulation 2 at order 3/4 (`rodas4_jet_primal.rs`'s own scope note) — always
+    // formulation 1.
+    type Factored = JetLu<Self>;
+    fn factor_stage(w: Vec<Vec<Self>>) -> Result<Self::Factored> {
+        JetLu::factor(w)
+    }
+    fn solve_stage(factored: &Self::Factored, r: &mut [Self]) -> Result<()> {
+        factored.solve_in_place(r);
+        Ok(())
+    }
+}
+
+/// [`SecondOrderDual`]'s factored stage matrix: whichever of the two validated formulations
+/// [`SecondOrderDual::factor_stage`] chose for this system's physical dimension.
+pub(crate) enum SecondOrderStageLu {
+    Generic(JetLu<SecondOrderDual>),
+    Primal(crate::rodas4_jet_primal::PrimalJetLu2),
+}
+
+impl StageLinearSolve for SecondOrderDual {
+    type Factored = SecondOrderStageLu;
+    fn factor_stage(w: Vec<Vec<Self>>) -> Result<Self::Factored> {
+        const PRIMAL_FACTORIZATION_THRESHOLD: usize = 4;
+        if w.len() >= PRIMAL_FACTORIZATION_THRESHOLD {
+            Ok(SecondOrderStageLu::Primal(
+                crate::rodas4_jet_primal::PrimalJetLu2::factor(w)?,
+            ))
+        } else {
+            Ok(SecondOrderStageLu::Generic(JetLu::factor(w)?))
+        }
+    }
+    fn solve_stage(factored: &Self::Factored, r: &mut [Self]) -> Result<()> {
+        match factored {
+            SecondOrderStageLu::Generic(lu) => {
+                lu.solve_in_place(r);
+                Ok(())
+            }
+            SecondOrderStageLu::Primal(lu) => lu.solve_in_place(r),
+        }
+    }
+}
+
 /// One accepted jet-valued step's stage increments, kept for dense-output interpolation — the
 /// jet analogue of `rodas4.rs`'s `AcceptedStep`.
+#[derive(Debug)]
 pub(crate) struct AcceptedJetStep<T: DualNumber> {
     t_start: f64,
     dt: f64,
@@ -292,7 +377,7 @@ impl<T: DualNumber> AcceptedJetStep<T> {
 /// `(y_new, stage_vectors, primal_error_norm)`. Jet analogue of `rodas4.rs`'s `rodas4_stages`,
 /// minus the `physical_stride`/`physical_count` split — every entry of `y` is a physical
 /// compartment here, so the RMS error norm always runs over every entry.
-fn rodas4_jet_stages<T: DualNumber, F: FnMut(&[T]) -> Vec<T>>(
+fn rodas4_jet_stages<T: DualNumber + StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>(
     rhs: &mut F,
     y: &[T],
     dt: f64,
@@ -302,7 +387,7 @@ fn rodas4_jet_stages<T: DualNumber, F: FnMut(&[T]) -> Vec<T>>(
     let n = y.len();
     let jacobian = build_jet_fd_jacobian(rhs, y, n);
     let w = build_jet_stage_matrix(&jacobian, dt, RODAS4.gamma);
-    let lu = JetLu::factor(w)?;
+    let factored = T::factor_stage(w)?;
 
     let f0 = rhs(y);
 
@@ -332,7 +417,7 @@ fn rodas4_jet_stages<T: DualNumber, F: FnMut(&[T]) -> Vec<T>>(
                 }
             }
         }
-        lu.solve_in_place(&mut stage_rhs);
+        T::solve_stage(&factored, &mut stage_rhs)?;
         stages.push(stage_rhs);
     }
 
@@ -358,7 +443,7 @@ fn rodas4_jet_stages<T: DualNumber, F: FnMut(&[T]) -> Vec<T>>(
 /// Drives one accept/reject-controlled step, jet analogue of `rodas4.rs`'s `attempt_step`
 /// (identical Hairer & Wanner I-controller, same `MIN_RELATIVE_STEP`/budget conventions).
 #[allow(clippy::too_many_arguments)]
-fn attempt_jet_step<T: DualNumber, F: FnMut(&[T]) -> Vec<T>>(
+fn attempt_jet_step<T: DualNumber + StageLinearSolve, F: FnMut(&[T]) -> Vec<T>>(
     rhs: &mut F,
     y: &[T],
     t: f64,
@@ -420,7 +505,7 @@ fn attempt_jet_step<T: DualNumber, F: FnMut(&[T]) -> Vec<T>>(
 /// `drive_rodas4_run`, with no `n`/`physical_stride`/`physical_count` parameters: `y0.len()`
 /// alone determines the system width, since there is no augmentation to locate within it.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn drive_rodas4_jet_run<T: DualNumber>(
+pub(crate) fn drive_rodas4_jet_run<T: DualNumber + StageLinearSolve>(
     plan: &ExecutableModelPlan,
     compartments: &[SemanticId],
     fixed: &BTreeMap<SemanticId, T>,
@@ -528,7 +613,6 @@ pub(crate) fn drive_rodas4_jet_run<T: DualNumber>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mantra_model::HigherOrderDual;
 
     fn dual(value: f64, dimension: usize) -> HigherOrderDual {
         HigherOrderDual::constant(value, dimension)
@@ -617,5 +701,104 @@ mod tests {
             }
             other => panic!("expected OdeSolverFailure, got {other:?}"),
         }
+    }
+
+    fn sd_dual(value: f64, dimension: usize) -> SecondOrderDual {
+        SecondOrderDual {
+            value,
+            gradient: vec![0.0; dimension],
+            hessian: vec![vec![0.0; dimension]; dimension],
+        }
+    }
+
+    fn sd_diagonally_dominant_system(
+        n: usize,
+        dim: usize,
+    ) -> (Vec<Vec<SecondOrderDual>>, Vec<SecondOrderDual>) {
+        let mut w = vec![vec![sd_dual(0.0, dim); n]; n];
+        for i in 0..n {
+            w[i][i] = sd_dual(2.0 + i as f64, dim);
+            if i + 1 < n {
+                w[i][i + 1] = sd_dual(0.3, dim);
+                w[i + 1][i] = sd_dual(0.2, dim);
+            }
+        }
+        let r: Vec<SecondOrderDual> = (0..n).map(|i| sd_dual(1.0 + i as f64, dim)).collect();
+        (w, r)
+    }
+
+    /// Issue #145 phase 3A: `SecondOrderDual::factor_stage` must pick `Generic` (formulation 1)
+    /// below [`SecondOrderDual`]'s `PRIMAL_FACTORIZATION_THRESHOLD` and `Primal` (formulation 2)
+    /// at/above it, and — regardless of which backend it picks — the dispatched solve must agree
+    /// with calling `JetLu` directly. Fails an implementation where the dispatch condition is
+    /// inverted, off-by-one, or where switching backends silently changes the answer.
+    #[test]
+    fn stage_linear_solve_dispatch_picks_the_right_backend_and_agrees_with_jet_lu() {
+        let dim = 1;
+        for &n in &[3usize, 4usize] {
+            let (w, r0) = sd_diagonally_dominant_system(n, dim);
+            let factored = SecondOrderDual::factor_stage(w.clone()).expect("non-singular");
+            match (&factored, n) {
+                (SecondOrderStageLu::Generic(_), 3) => {}
+                (SecondOrderStageLu::Primal(_), 4) => {}
+                _ => panic!("dispatch picked the wrong backend for n_phys={n}"),
+            }
+
+            let mut via_dispatch = r0.clone();
+            SecondOrderDual::solve_stage(&factored, &mut via_dispatch).expect("non-singular");
+
+            let mut via_generic = r0.clone();
+            JetLu::factor(w)
+                .expect("non-singular")
+                .solve_in_place(&mut via_generic);
+
+            for (a, b) in via_dispatch.iter().zip(&via_generic) {
+                assert!(
+                    (a.value - b.value).abs() < 1e-6,
+                    "n_phys={n}: dispatch={a:?} vs generic={b:?}"
+                );
+            }
+        }
+    }
+
+    /// Issue #145 phase 3B.1: a right-hand side that always returns a non-finite (NaN) trial
+    /// state must terminate through the bounded rejected-step budget (`NonlinearSolverDiverged`),
+    /// not hang or panic. Traced through by hand before writing this test: a NaN trial makes
+    /// `err_norm` NaN, `err_norm <= 1.0` is false (NaN comparisons are always false) so the step
+    /// is rejected, but `fac` is also NaN so `dt *= fac` leaves `dt` NaN — `dt < min_dt` is
+    /// *also* false for NaN, so the clean underflow path never fires; only `rejects_budget`
+    /// reaching zero terminates the loop. This is inherited from `rodas4.rs`'s own original
+    /// design (same structure, same NaN-propagation characteristic), not a defect introduced
+    /// here — this test exists to confirm the *jet-valued* path terminates the same way, not to
+    /// change the behavior.
+    #[test]
+    fn attempt_jet_step_terminates_through_the_reject_budget_on_persistent_non_finite_trials() {
+        let dim = 1;
+        let y = vec![HigherOrderDual::constant(1.0, dim)];
+        let mut rhs = |_y: &[HigherOrderDual]| -> Vec<HigherOrderDual> {
+            vec![HigherOrderDual::constant(f64::NAN, dim)]
+        };
+        let mut rejects_budget = 50usize;
+        let mut rejected_attempts = 0u64;
+        let err = attempt_jet_step(
+            &mut rhs,
+            &y,
+            0.0,
+            1.0,
+            1.0,
+            1e-8,
+            1e-10,
+            &mut rejects_budget,
+            &mut rejected_attempts,
+        )
+        .expect_err("persistently non-finite trial state should fail, not hang or panic");
+        match err {
+            MantraError::OdeSolverFailure { kind, .. } => {
+                assert_eq!(kind, OdeSolverFailureKind::NonlinearSolverDiverged);
+            }
+            other => panic!("expected OdeSolverFailure, got {other:?}"),
+        }
+        assert_eq!(rejects_budget, 0);
+        assert!(rejected_attempts > 0);
     }
 }

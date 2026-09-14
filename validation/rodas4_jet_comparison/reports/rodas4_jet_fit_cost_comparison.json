@@ -6,7 +6,7 @@
       "method": "bdf",
       "converged": false,
       "outer_iterations": 20,
-      "wall_time_ms": 551.220375,
+      "wall_time_ms": 554.2117079999999,
       "final_objective": 25.050529413945423,
       "max_abs_fitted_parameter_diff_vs_bdf": null
     },
@@ -14,7 +14,7 @@
       "method": "rodas4",
       "converged": false,
       "outer_iterations": 20,
-      "wall_time_ms": 4951.363708,
+      "wall_time_ms": 5046.6395840000005,
       "final_objective": 25.051016054765125,
       "max_abs_fitted_parameter_diff_vs_bdf": 1.2997843584235504e-8
     },
@@ -22,7 +22,7 @@
       "method": "rodas4_jet",
       "converged": false,
       "outer_iterations": 20,
-      "wall_time_ms": 928.543958,
+      "wall_time_ms": 951.322292,
       "final_objective": 25.05052686240791,
       "max_abs_fitted_parameter_diff_vs_bdf": 2.1372389469309638e-8
     }

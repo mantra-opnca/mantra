@@ -7604,6 +7604,72 @@ mod tests {
         }
     }
 
+    /// Issue #145 phase 3B.2: `solve_ode_segment_second_order`/`_higher_order` validate
+    /// `dt < 0.0` ("events are not time ordered") *before* the `match method` branch that
+    /// dispatches to `Rodas4Jet` — this is a compiled `SubjectEvents` can never actually trigger
+    /// (`compile_events` sorts by time), so the only way to exercise it is a direct call with a
+    /// `target` earlier than `state.time`, exactly as this test does. Confirms `Rodas4Jet`
+    /// inherits the same `MantraError::Validation` every other method gets, not a jet-valued
+    /// bypass or a panic.
+    #[test]
+    fn generic_ode_rodas4_jet_rejects_out_of_order_events_like_every_other_method() {
+        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let cl = 4.0;
+        let v = 20.0;
+        let plan = one_compartment_generic_ode_model(cl, v);
+        let ode = generic_ode_kernel(&plan).unwrap();
+        let eta = vec![0.15];
+
+        let (fixed2, random2) = seed_joint_second_order(&plan, &eta);
+        let state2 = OdeStateSecondOrder {
+            compartments: vec![SecondOrderDual {
+                value: 0.0,
+                gradient: fixed2
+                    .values()
+                    .next()
+                    .map_or(vec![], |v| vec![0.0; v.gradient.len()]),
+                hessian: fixed2.values().next().map_or(vec![], |v| {
+                    vec![vec![0.0; v.gradient.len()]; v.gradient.len()]
+                }),
+            }],
+            infusion_rate: 0.0,
+            time: 1.0,
+        };
+        let plan_rc = Rc::new(plan.clone());
+        let err = solve_ode_segment_second_order(
+            ode,
+            &plan_rc,
+            &state2,
+            0.5, // target < state2.time
+            &fixed2,
+            &random2,
+            GenericOdeSolverMethod::Rodas4Jet,
+            telemetry::SolveOrder::Second,
+        )
+        .expect_err("out-of-order target should be rejected");
+        assert!(matches!(err, MantraError::Validation(_)), "got {err:?}");
+
+        let (fixed4, random4) =
+            seed_joint_higher_order_through_directed(&plan, &eta, 4, GradingPolicy::Dense, None);
+        let dimension4 = fixed4.values().next().unwrap().d1.len();
+        let state4 = OdeStateHigherOrder {
+            compartments: vec![HigherOrderDual::constant(0.0, dimension4)],
+            infusion_rate: 0.0,
+            time: 1.0,
+        };
+        let err = solve_ode_segment_higher_order(
+            ode,
+            &plan_rc,
+            &state4,
+            0.5,
+            &fixed4,
+            &random4,
+            GenericOdeSolverMethod::Rodas4Jet,
+        )
+        .expect_err("out-of-order target should be rejected");
+        assert!(matches!(err, MantraError::Validation(_)), "got {err:?}");
+    }
+
     /// Issue #145 phase 2A: `ForwardValue` (order 1) is a `DualNumber` too, so
     /// `drive_rodas4_jet_run` works unmodified at `first_order` — this is the cross-check
     /// proving the `ode.rs` wiring (not just the generic stepper) is correct at that order,

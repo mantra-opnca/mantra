@@ -9,7 +9,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 0.590875,
+      "wall_time_ms_median": 0.95875,
       "telemetry": {
         "order": "second",
         "solves": 1,
@@ -26,8 +26,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 1.1366459627329193,
         "error_test_failure_rate": 0.012422360248447204,
-        "construction_wall_time_ns": 286500,
-        "mean_construction_wall_time_ns": 286500.0
+        "construction_wall_time_ns": 295667,
+        "mean_construction_wall_time_ns": 295667.0
       },
       "prediction_max_abs_diff_vs_bdf": null,
       "gradient_max_abs_diff_vs_bdf": null,
@@ -40,7 +40,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 1.631375,
+      "wall_time_ms_median": 1.113583,
       "telemetry": {
         "order": "second",
         "solves": 1,
@@ -57,8 +57,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.02531645569620253,
-        "construction_wall_time_ns": 1578291,
-        "mean_construction_wall_time_ns": 1578291.0
+        "construction_wall_time_ns": 1058792,
+        "mean_construction_wall_time_ns": 1058792.0
       },
       "prediction_max_abs_diff_vs_bdf": 1.726129346124594e-7,
       "gradient_max_abs_diff_vs_bdf": 0.0030259291348091466,
@@ -71,7 +71,7 @@
       "method": "rodas4_jet",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 1.2654999999999998,
+      "wall_time_ms_median": 1.037042,
       "telemetry": {
         "order": "second",
         "solves": 1,
@@ -88,8 +88,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.02531645569620253,
-        "construction_wall_time_ns": 1335375,
-        "mean_construction_wall_time_ns": 1335375.0
+        "construction_wall_time_ns": 1116500,
+        "mean_construction_wall_time_ns": 1116500.0
       },
       "prediction_max_abs_diff_vs_bdf": 1.726129346124594e-7,
       "gradient_max_abs_diff_vs_bdf": 6.555341958147665e-7,
@@ -102,7 +102,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 1.162333,
+      "wall_time_ms_median": 1.139208,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -119,8 +119,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 1.337837837837838,
         "error_test_failure_rate": 0.05405405405405406,
-        "construction_wall_time_ns": 830500,
-        "mean_construction_wall_time_ns": 830500.0
+        "construction_wall_time_ns": 351708,
+        "mean_construction_wall_time_ns": 351708.0
       },
       "prediction_max_abs_diff_vs_bdf": null,
       "gradient_max_abs_diff_vs_bdf": null,
@@ -133,7 +133,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 6.604208,
+      "wall_time_ms_median": 6.727875,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -150,8 +150,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.02531645569620253,
-        "construction_wall_time_ns": 6813959,
-        "mean_construction_wall_time_ns": 6813959.0
+        "construction_wall_time_ns": 6462000,
+        "mean_construction_wall_time_ns": 6462000.0
       },
       "prediction_max_abs_diff_vs_bdf": 1.6930769675127522e-7,
       "gradient_max_abs_diff_vs_bdf": 0.0030259249062911664,
@@ -164,7 +164,7 @@
       "method": "rodas4_jet",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 3.379916,
+      "wall_time_ms_median": 3.401791,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -181,8 +181,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.02531645569620253,
-        "construction_wall_time_ns": 3535750,
-        "mean_construction_wall_time_ns": 3535750.0
+        "construction_wall_time_ns": 3351750,
+        "mean_construction_wall_time_ns": 3351750.0
       },
       "prediction_max_abs_diff_vs_bdf": 1.691693256589133e-7,
       "gradient_max_abs_diff_vs_bdf": 6.584393208441952e-7,
@@ -195,7 +195,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 2.587834,
+      "wall_time_ms_median": 2.724209,
       "telemetry": {
         "order": "second",
         "solves": 1,
@@ -212,8 +212,8 @@
         "mean_targets_per_solve": 12.0,
         "mean_newton_iterations_per_step": 1.275,
         "error_test_failure_rate": 0.04027777777777778,
-        "construction_wall_time_ns": 34208,
-        "mean_construction_wall_time_ns": 34208.0
+        "construction_wall_time_ns": 34459,
+        "mean_construction_wall_time_ns": 34459.0
       },
       "prediction_max_abs_diff_vs_bdf": null,
       "gradient_max_abs_diff_vs_bdf": null,
@@ -226,7 +226,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 12.26325,
+      "wall_time_ms_median": 12.100958,
       "telemetry": {
         "order": "second",
         "solves": 1,
@@ -243,8 +243,8 @@
         "mean_targets_per_solve": 12.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.013227513227513227,
-        "construction_wall_time_ns": 12203208,
-        "mean_construction_wall_time_ns": 12203208.0
+        "construction_wall_time_ns": 12368584,
+        "mean_construction_wall_time_ns": 12368584.0
       },
       "prediction_max_abs_diff_vs_bdf": 1.5838142530810728e-7,
       "gradient_max_abs_diff_vs_bdf": 0.00010792321312891318,
@@ -257,7 +257,7 @@
       "method": "rodas4_jet",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 7.755584000000001,
+      "wall_time_ms_median": 7.902083000000001,
       "telemetry": {
         "order": "second",
         "solves": 1,
@@ -274,8 +274,8 @@
         "mean_targets_per_solve": 12.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.013227513227513227,
-        "construction_wall_time_ns": 7727125,
-        "mean_construction_wall_time_ns": 7727125.0
+        "construction_wall_time_ns": 7696250,
+        "mean_construction_wall_time_ns": 7696250.0
       },
       "prediction_max_abs_diff_vs_bdf": 1.5838142530810728e-7,
       "gradient_max_abs_diff_vs_bdf": 2.81738164176204e-6,
@@ -288,7 +288,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 19.599834,
+      "wall_time_ms_median": 19.875541,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -305,8 +305,8 @@
         "mean_targets_per_solve": 12.0,
         "mean_newton_iterations_per_step": 1.2914331465172137,
         "error_test_failure_rate": 0.04723779023218575,
-        "construction_wall_time_ns": 80500,
-        "mean_construction_wall_time_ns": 80500.0
+        "construction_wall_time_ns": 101334,
+        "mean_construction_wall_time_ns": 101334.0
       },
       "prediction_max_abs_diff_vs_bdf": null,
       "gradient_max_abs_diff_vs_bdf": null,
@@ -319,7 +319,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 197.89391700000002,
+      "wall_time_ms_median": 193.708125,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -336,8 +336,8 @@
         "mean_targets_per_solve": 12.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.013227513227513227,
-        "construction_wall_time_ns": 198016583,
-        "mean_construction_wall_time_ns": 198016583.0
+        "construction_wall_time_ns": 194470250,
+        "mean_construction_wall_time_ns": 194470250.0
       },
       "prediction_max_abs_diff_vs_bdf": 1.5838287481528823e-7,
       "gradient_max_abs_diff_vs_bdf": 0.0001079232138359032,
@@ -350,7 +350,7 @@
       "method": "rodas4_jet",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 47.896583,
+      "wall_time_ms_median": 48.075125,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -367,8 +367,8 @@
         "mean_targets_per_solve": 12.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.013227513227513227,
-        "construction_wall_time_ns": 47684041,
-        "mean_construction_wall_time_ns": 47684041.0
+        "construction_wall_time_ns": 47955833,
+        "mean_construction_wall_time_ns": 47955833.0
       },
       "prediction_max_abs_diff_vs_bdf": 1.5838288902614295e-7,
       "gradient_max_abs_diff_vs_bdf": 1.5388377789804508e-6,
@@ -381,7 +381,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 2.758792,
+      "wall_time_ms_median": 2.693791,
       "telemetry": {
         "order": "second",
         "solves": 1,
@@ -398,8 +398,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 1.1377245508982037,
         "error_test_failure_rate": 0.017964071856287425,
-        "construction_wall_time_ns": 136875,
-        "mean_construction_wall_time_ns": 136875.0
+        "construction_wall_time_ns": 125875,
+        "mean_construction_wall_time_ns": 125875.0
       },
       "prediction_max_abs_diff_vs_bdf": null,
       "gradient_max_abs_diff_vs_bdf": null,
@@ -412,7 +412,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 20.99125,
+      "wall_time_ms_median": 21.08925,
       "telemetry": {
         "order": "second",
         "solves": 1,
@@ -429,8 +429,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.02531645569620253,
-        "construction_wall_time_ns": 21511791,
-        "mean_construction_wall_time_ns": 21511791.0
+        "construction_wall_time_ns": 21109708,
+        "mean_construction_wall_time_ns": 21109708.0
       },
       "prediction_max_abs_diff_vs_bdf": 1.9042711230099485e-7,
       "gradient_max_abs_diff_vs_bdf": 0.0030259289336367345,
@@ -443,7 +443,7 @@
       "method": "rodas4_jet",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 3.674166,
+      "wall_time_ms_median": 3.66625,
       "telemetry": {
         "order": "second",
         "solves": 1,
@@ -460,8 +460,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.02531645569620253,
-        "construction_wall_time_ns": 3634208,
-        "mean_construction_wall_time_ns": 3634208.0
+        "construction_wall_time_ns": 3625708,
+        "mean_construction_wall_time_ns": 3625708.0
       },
       "prediction_max_abs_diff_vs_bdf": 1.9042711230099485e-7,
       "gradient_max_abs_diff_vs_bdf": 6.774575993517828e-7,
@@ -474,7 +474,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 39.778875,
+      "wall_time_ms_median": 39.240459,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -491,8 +491,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 1.3257918552036199,
         "error_test_failure_rate": 0.04524886877828054,
-        "construction_wall_time_ns": 810042,
-        "mean_construction_wall_time_ns": 810042.0
+        "construction_wall_time_ns": 809750,
+        "mean_construction_wall_time_ns": 809750.0
       },
       "prediction_max_abs_diff_vs_bdf": null,
       "gradient_max_abs_diff_vs_bdf": null,
@@ -505,7 +505,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 3602.273958,
+      "wall_time_ms_median": 3479.495625,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -522,8 +522,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.02531645569620253,
-        "construction_wall_time_ns": 3591195917,
-        "mean_construction_wall_time_ns": 3591195917.0
+        "construction_wall_time_ns": 3543100417,
+        "mean_construction_wall_time_ns": 3543100417.0
       },
       "prediction_max_abs_diff_vs_bdf": 1.6932456503582216e-7,
       "gradient_max_abs_diff_vs_bdf": 0.0030259247529347277,
@@ -536,7 +536,7 @@
       "method": "rodas4_jet",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 112.167042,
+      "wall_time_ms_median": 108.384417,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -553,8 +553,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.02531645569620253,
-        "construction_wall_time_ns": 112528917,
-        "mean_construction_wall_time_ns": 112528917.0
+        "construction_wall_time_ns": 107029292,
+        "mean_construction_wall_time_ns": 107029292.0
       },
       "prediction_max_abs_diff_vs_bdf": 1.6918619394346024e-7,
       "gradient_max_abs_diff_vs_bdf": 6.585926772828543e-7,
@@ -567,7 +567,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 33.914792,
+      "wall_time_ms_median": 33.187667,
       "telemetry": {
         "order": "second",
         "solves": 1,
@@ -584,8 +584,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 1.1420118343195267,
         "error_test_failure_rate": 0.023668639053254437,
-        "construction_wall_time_ns": 980292,
-        "mean_construction_wall_time_ns": 980292.0
+        "construction_wall_time_ns": 973084,
+        "mean_construction_wall_time_ns": 973084.0
       },
       "prediction_max_abs_diff_vs_bdf": null,
       "gradient_max_abs_diff_vs_bdf": null,
@@ -598,7 +598,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 621.833333,
+      "wall_time_ms_median": 616.687875,
       "telemetry": {
         "order": "second",
         "solves": 1,
@@ -615,8 +615,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.02531645569620253,
-        "construction_wall_time_ns": 618955916,
-        "mean_construction_wall_time_ns": 618955916.0
+        "construction_wall_time_ns": 621177541,
+        "mean_construction_wall_time_ns": 621177541.0
       },
       "prediction_max_abs_diff_vs_bdf": 1.9099192272165055e-7,
       "gradient_max_abs_diff_vs_bdf": 0.0030259292798788806,
@@ -629,7 +629,7 @@
       "method": "rodas4_jet",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 15.730083999999998,
+      "wall_time_ms_median": 15.186292,
       "telemetry": {
         "order": "second",
         "solves": 1,
@@ -646,8 +646,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.02531645569620253,
-        "construction_wall_time_ns": 15503667,
-        "mean_construction_wall_time_ns": 15503667.0
+        "construction_wall_time_ns": 14987542,
+        "mean_construction_wall_time_ns": 14987542.0
       },
       "prediction_max_abs_diff_vs_bdf": 1.9099192272165055e-7,
       "gradient_max_abs_diff_vs_bdf": 6.794183384783992e-7,
@@ -660,7 +660,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 1187.626125,
+      "wall_time_ms_median": 1146.484209,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -677,8 +677,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 1.334862385321101,
         "error_test_failure_rate": 0.04128440366972477,
-        "construction_wall_time_ns": 71532916,
-        "mean_construction_wall_time_ns": 71532916.0
+        "construction_wall_time_ns": 70070750,
+        "mean_construction_wall_time_ns": 70070750.0
       },
       "prediction_max_abs_diff_vs_bdf": null,
       "gradient_max_abs_diff_vs_bdf": null,
@@ -704,7 +704,7 @@
       "method": "rodas4_jet",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 3014.578208,
+      "wall_time_ms_median": 2921.174083,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -721,8 +721,8 @@
         "mean_targets_per_solve": 5.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.02531645569620253,
-        "construction_wall_time_ns": 2991898208,
-        "mean_construction_wall_time_ns": 2991898208.0
+        "construction_wall_time_ns": 2826257375,
+        "mean_construction_wall_time_ns": 2826257375.0
       },
       "prediction_max_abs_diff_vs_bdf": 1.6918481549055286e-7,
       "gradient_max_abs_diff_vs_bdf": 6.586009266840165e-7,
@@ -735,7 +735,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 2.6448750000000003,
+      "wall_time_ms_median": 2.5561659999999997,
       "telemetry": {
         "order": "second",
         "solves": 1,
@@ -752,8 +752,8 @@
         "mean_targets_per_solve": 50.0,
         "mean_newton_iterations_per_step": 1.275,
         "error_test_failure_rate": 0.04027777777777778,
-        "construction_wall_time_ns": 32875,
-        "mean_construction_wall_time_ns": 32875.0
+        "construction_wall_time_ns": 31750,
+        "mean_construction_wall_time_ns": 31750.0
       },
       "prediction_max_abs_diff_vs_bdf": null,
       "gradient_max_abs_diff_vs_bdf": null,
@@ -766,7 +766,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 12.071583,
+      "wall_time_ms_median": 11.976625,
       "telemetry": {
         "order": "second",
         "solves": 1,
@@ -783,8 +783,8 @@
         "mean_targets_per_solve": 50.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.013227513227513227,
-        "construction_wall_time_ns": 11986333,
-        "mean_construction_wall_time_ns": 11986333.0
+        "construction_wall_time_ns": 11916584,
+        "mean_construction_wall_time_ns": 11916584.0
       },
       "prediction_max_abs_diff_vs_bdf": 2.975346831135539e-7,
       "gradient_max_abs_diff_vs_bdf": 0.000057127612933527416,
@@ -797,7 +797,7 @@
       "method": "rodas4_jet",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 7.712542,
+      "wall_time_ms_median": 7.596875000000001,
       "telemetry": {
         "order": "second",
         "solves": 1,
@@ -814,8 +814,8 @@
         "mean_targets_per_solve": 50.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.013227513227513227,
-        "construction_wall_time_ns": 7650542,
-        "mean_construction_wall_time_ns": 7650542.0
+        "construction_wall_time_ns": 7451334,
+        "mean_construction_wall_time_ns": 7451334.0
       },
       "prediction_max_abs_diff_vs_bdf": 2.975346831135539e-7,
       "gradient_max_abs_diff_vs_bdf": 2.772895513203366e-6,
@@ -828,7 +828,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 19.720667000000002,
+      "wall_time_ms_median": 18.986167000000002,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -845,8 +845,8 @@
         "mean_targets_per_solve": 50.0,
         "mean_newton_iterations_per_step": 1.2914331465172137,
         "error_test_failure_rate": 0.04723779023218575,
-        "construction_wall_time_ns": 73042,
-        "mean_construction_wall_time_ns": 73042.0
+        "construction_wall_time_ns": 78167,
+        "mean_construction_wall_time_ns": 78167.0
       },
       "prediction_max_abs_diff_vs_bdf": null,
       "gradient_max_abs_diff_vs_bdf": null,
@@ -859,7 +859,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 193.882833,
+      "wall_time_ms_median": 190.172083,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -876,8 +876,8 @@
         "mean_targets_per_solve": 50.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.013227513227513227,
-        "construction_wall_time_ns": 194793250,
-        "mean_construction_wall_time_ns": 194793250.0
+        "construction_wall_time_ns": 188582959,
+        "mean_construction_wall_time_ns": 188582959.0
       },
       "prediction_max_abs_diff_vs_bdf": 2.9602772144698974e-7,
       "gradient_max_abs_diff_vs_bdf": 0.00005679037369432649,
@@ -890,7 +890,7 @@
       "method": "rodas4_jet",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 47.893499999999996,
+      "wall_time_ms_median": 46.374958,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -907,8 +907,8 @@
         "mean_targets_per_solve": 50.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.013227513227513227,
-        "construction_wall_time_ns": 47215375,
-        "mean_construction_wall_time_ns": 47215375.0
+        "construction_wall_time_ns": 46585834,
+        "mean_construction_wall_time_ns": 46585834.0
       },
       "prediction_max_abs_diff_vs_bdf": 2.948512189959729e-7,
       "gradient_max_abs_diff_vs_bdf": 1.917436122766958e-6,
@@ -921,7 +921,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 0.506458,
+      "wall_time_ms_median": 0.497583,
       "telemetry": {
         "order": "second",
         "solves": 3,
@@ -938,8 +938,8 @@
         "mean_targets_per_solve": 2.6666666666666665,
         "mean_newton_iterations_per_step": 1.1143911439114391,
         "error_test_failure_rate": 0.01107011070110701,
-        "construction_wall_time_ns": 45167,
-        "mean_construction_wall_time_ns": 15055.666666666666
+        "construction_wall_time_ns": 41749,
+        "mean_construction_wall_time_ns": 13916.333333333334
       },
       "prediction_max_abs_diff_vs_bdf": null,
       "gradient_max_abs_diff_vs_bdf": null,
@@ -952,7 +952,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 1.431917,
+      "wall_time_ms_median": 1.461292,
       "telemetry": {
         "order": "second",
         "solves": 3,
@@ -969,8 +969,8 @@
         "mean_targets_per_solve": 2.6666666666666665,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.10810810810810811,
-        "construction_wall_time_ns": 1462042,
-        "mean_construction_wall_time_ns": 487347.3333333333
+        "construction_wall_time_ns": 1449542,
+        "mean_construction_wall_time_ns": 483180.6666666667
       },
       "prediction_max_abs_diff_vs_bdf": 1.6686792925213467e-7,
       "gradient_max_abs_diff_vs_bdf": 6.544392938678811e-7,
@@ -983,7 +983,7 @@
       "method": "rodas4_jet",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 1.3788330000000002,
+      "wall_time_ms_median": 1.412959,
       "telemetry": {
         "order": "second",
         "solves": 3,
@@ -1000,8 +1000,8 @@
         "mean_targets_per_solve": 2.6666666666666665,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.10810810810810811,
-        "construction_wall_time_ns": 1378416,
-        "mean_construction_wall_time_ns": 459472.0
+        "construction_wall_time_ns": 1392833,
+        "mean_construction_wall_time_ns": 464277.6666666667
       },
       "prediction_max_abs_diff_vs_bdf": 1.6686792925213467e-7,
       "gradient_max_abs_diff_vs_bdf": 6.544528616814205e-7,
@@ -1014,7 +1014,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 1.562292,
+      "wall_time_ms_median": 1.539875,
       "telemetry": {
         "order": "higher",
         "solves": 3,
@@ -1031,8 +1031,8 @@
         "mean_targets_per_solve": 2.6666666666666665,
         "mean_newton_iterations_per_step": 1.2189349112426036,
         "error_test_failure_rate": 0.023668639053254437,
-        "construction_wall_time_ns": 80002,
-        "mean_construction_wall_time_ns": 26667.333333333332
+        "construction_wall_time_ns": 78959,
+        "mean_construction_wall_time_ns": 26319.666666666668
       },
       "prediction_max_abs_diff_vs_bdf": null,
       "gradient_max_abs_diff_vs_bdf": null,
@@ -1045,7 +1045,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 8.671417,
+      "wall_time_ms_median": 8.432208,
       "telemetry": {
         "order": "higher",
         "solves": 3,
@@ -1062,8 +1062,8 @@
         "mean_targets_per_solve": 2.6666666666666665,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.10810810810810811,
-        "construction_wall_time_ns": 8637291,
-        "mean_construction_wall_time_ns": 2879097.0
+        "construction_wall_time_ns": 8424835,
+        "mean_construction_wall_time_ns": 2808278.3333333335
       },
       "prediction_max_abs_diff_vs_bdf": 1.1267214716781382e-7,
       "gradient_max_abs_diff_vs_bdf": 4.121288164071757e-7,
@@ -1076,7 +1076,7 @@
       "method": "rodas4_jet",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 4.706625,
+      "wall_time_ms_median": 4.551084,
       "telemetry": {
         "order": "higher",
         "solves": 3,
@@ -1093,8 +1093,8 @@
         "mean_targets_per_solve": 2.6666666666666665,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.10810810810810811,
-        "construction_wall_time_ns": 4670875,
-        "mean_construction_wall_time_ns": 1556958.3333333333
+        "construction_wall_time_ns": 4526416,
+        "mean_construction_wall_time_ns": 1508805.3333333333
       },
       "prediction_max_abs_diff_vs_bdf": 1.133123745944431e-7,
       "gradient_max_abs_diff_vs_bdf": 4.121591850037021e-7,
@@ -1107,7 +1107,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 1.940167,
+      "wall_time_ms_median": 1.9715420000000001,
       "telemetry": {
         "order": "second",
         "solves": 1,
@@ -1124,8 +1124,8 @@
         "mean_targets_per_solve": 6.0,
         "mean_newton_iterations_per_step": 1.1662921348314608,
         "error_test_failure_rate": 0.015730337078651686,
-        "construction_wall_time_ns": 51500,
-        "mean_construction_wall_time_ns": 51500.0
+        "construction_wall_time_ns": 47250,
+        "mean_construction_wall_time_ns": 47250.0
       },
       "prediction_max_abs_diff_vs_bdf": null,
       "gradient_max_abs_diff_vs_bdf": null,
@@ -1138,7 +1138,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 27.229708,
+      "wall_time_ms_median": 26.800583,
       "telemetry": {
         "order": "second",
         "solves": 1,
@@ -1155,8 +1155,8 @@
         "mean_targets_per_solve": 6.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.02806122448979592,
-        "construction_wall_time_ns": 27358250,
-        "mean_construction_wall_time_ns": 27358250.0
+        "construction_wall_time_ns": 27209708,
+        "mean_construction_wall_time_ns": 27209708.0
       },
       "prediction_max_abs_diff_vs_bdf": 3.681836773239411e-7,
       "gradient_max_abs_diff_vs_bdf": 1.2177473074359568e-6,
@@ -1169,7 +1169,7 @@
       "method": "rodas4_jet",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 13.89575,
+      "wall_time_ms_median": 14.245917,
       "telemetry": {
         "order": "second",
         "solves": 1,
@@ -1186,8 +1186,8 @@
         "mean_targets_per_solve": 6.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.02806122448979592,
-        "construction_wall_time_ns": 14121834,
-        "mean_construction_wall_time_ns": 14121834.0
+        "construction_wall_time_ns": 14086625,
+        "mean_construction_wall_time_ns": 14086625.0
       },
       "prediction_max_abs_diff_vs_bdf": 3.681836773239411e-7,
       "gradient_max_abs_diff_vs_bdf": 1.2174331978087594e-6,
@@ -1200,7 +1200,7 @@
       "method": "bdf",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 13.634083,
+      "wall_time_ms_median": 13.329792,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -1217,8 +1217,8 @@
         "mean_targets_per_solve": 6.0,
         "mean_newton_iterations_per_step": 1.4618055555555556,
         "error_test_failure_rate": 0.03298611111111111,
-        "construction_wall_time_ns": 129417,
-        "mean_construction_wall_time_ns": 129417.0
+        "construction_wall_time_ns": 125542,
+        "mean_construction_wall_time_ns": 125542.0
       },
       "prediction_max_abs_diff_vs_bdf": null,
       "gradient_max_abs_diff_vs_bdf": null,
@@ -1231,7 +1231,7 @@
       "method": "rodas4",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 533.6912080000001,
+      "wall_time_ms_median": 518.025459,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -1248,8 +1248,8 @@
         "mean_targets_per_solve": 6.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.030534351145038167,
-        "construction_wall_time_ns": 528762083,
-        "mean_construction_wall_time_ns": 528762083.0
+        "construction_wall_time_ns": 518063000,
+        "mean_construction_wall_time_ns": 518063000.0
       },
       "prediction_max_abs_diff_vs_bdf": 1.1707989244769124e-7,
       "gradient_max_abs_diff_vs_bdf": 3.1933908672954203e-7,
@@ -1262,7 +1262,7 @@
       "method": "rodas4_jet",
       "ok": true,
       "error": null,
-      "wall_time_ms_median": 99.080375,
+      "wall_time_ms_median": 95.8175,
       "telemetry": {
         "order": "higher",
         "solves": 1,
@@ -1279,8 +1279,8 @@
         "mean_targets_per_solve": 6.0,
         "mean_newton_iterations_per_step": 0.0,
         "error_test_failure_rate": 0.02806122448979592,
-        "construction_wall_time_ns": 98532209,
-        "mean_construction_wall_time_ns": 98532209.0
+        "construction_wall_time_ns": 95696542,
+        "mean_construction_wall_time_ns": 95696542.0
       },
       "prediction_max_abs_diff_vs_bdf": 1.1692004875385464e-7,
       "gradient_max_abs_diff_vs_bdf": 3.1281026124929667e-7,

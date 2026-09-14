@@ -7614,12 +7614,18 @@ pub enum UnidentifiableEtaPolicy {
     StrictError,
 }
 
-/// Selects the diffsol (or, for `Rodas4`, MANTRA-native) time-stepping method used for one
-/// `generic_ode` derivative order (issue #137 research spike). `Bdf` is the sole variant
-/// validated in production today; `Tsit45`/`Esdirk34`/`Rodas4` are experimental research-policy
-/// choices for comparing stiffness/derivative-order behavior against it. This is deliberately
-/// distinct from `EtaOptimizerMode`: that selects the outer conditional-mode search algorithm,
-/// this selects the inner ODE time-stepper diffsol runs to evaluate the model itself.
+/// Selects the diffsol (or, for `Rodas4`/`Rodas4Jet`, MANTRA-native) time-stepping method used
+/// for one `generic_ode` derivative order (issue #137 research spike). `Bdf` is the default and
+/// the most thoroughly exercised variant; `Rodas4Jet` (issue #145) is a production-supported
+/// opt-in — validated (correctness cross-checks against `bdf`/`rodas4`, an independent
+/// closed-form oracle, tolerance convergence, bitwise thread-count determinism) and measurably
+/// faster than the existing `Rodas4` on wide-augmented-carrier fixtures, but still not the
+/// default: `bdf` remains the conservative, universally-applicable choice.
+/// `Tsit45`/`Esdirk34`/`Rodas4` remain experimental research-policy choices for comparing
+/// stiffness/derivative-order behavior against `bdf`. This is deliberately distinct from
+/// `EtaOptimizerMode`: that selects the outer conditional-mode search algorithm, this selects the
+/// inner ODE time-stepper diffsol (or the MANTRA-native steppers) run to evaluate the model
+/// itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum GenericOdeSolverMethod {
@@ -7628,12 +7634,18 @@ pub enum GenericOdeSolverMethod {
     Tsit45,
     Esdirk34,
     Rodas4,
-    /// Issue #145 phase 1 research policy: the same Rodas4 tableau as `Rodas4`, but propagated
-    /// through a physical-ODE-state-width jet-valued state (`SecondOrderDual`/`HigherOrderDual`)
-    /// instead of a widened scalar sensitivity system. Only implemented at `second_order`/
-    /// `higher_order` — selecting it at `value_only`/`first_order` is a validation error, since
-    /// `Rodas4`'s existing widened-f64 path is already adequate there (issue #137's own finding)
-    /// and no jet-valued stepper is wired in at those orders this phase.
+    /// Issue #145: the same Rodas4 tableau as `Rodas4`, but propagated through a
+    /// physical-ODE-state-width jet-valued state (`ForwardValue`/`SecondOrderDual`/
+    /// `HigherOrderDual`) instead of a widened scalar sensitivity system — the Jacobian needed is
+    /// `n_phys x n_phys`, independent of joint (fixed-effect + eta) dimension, avoiding the
+    /// widened system's documented Jacobian-cost blowup at high dimension (issue #137). At
+    /// `second_order`, the stage-matrix linear solve automatically dispatches to whichever of two
+    /// validated formulations is faster for the physical dimension at hand — a direct jet-valued
+    /// LU below a measured crossover, primal-factorization reuse above it (see
+    /// `mantra_engine::rodas4_jet`/`rodas4_jet_primal`'s own module docs) — with no user-visible
+    /// effect beyond wall time. Implemented at `first_order`/`second_order`/`higher_order` — not
+    /// `value_only`, a permanent scope boundary: there is no dual/jet content to propagate at
+    /// that order. Full decision-gate evidence: `validation/rodas4_jet_comparison/README.md`.
     Rodas4Jet,
 }
 

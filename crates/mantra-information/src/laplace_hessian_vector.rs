@@ -1165,9 +1165,10 @@ mod tests {
     use crate::subject_laplace_implicit_function_theorem_closure;
     use mantra_data::compile_events;
     use mantra_model::{
-        load_model_package, Endpoint, EtaOptimizerMode, Expression, IndividualParameter,
-        ObservationLikelihood, ParameterDomain, ParameterRole, PopulationParameter,
-        PredictionSource, RandomEffectBlock, ScientificModel, StructuralComponent,
+        load_model_package, Endpoint, EtaOptimizerMode, Expression, GenericOdeSolverMethod,
+        GenericOdeSolverPolicy, IndividualParameter, ObservationLikelihood, ParameterDomain,
+        ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock, ScientificModel,
+        StructuralComponent,
     };
     use mantra_types::{SemanticId, Unit};
 
@@ -1633,6 +1634,55 @@ mod tests {
     #[test]
     fn population_operator_is_bitwise_identical_across_thread_counts() {
         let (model, _, base_policy) = generic_ode_fixture();
+        let population = six_subject_population();
+        let p = model.fixed_parameter_ids.len();
+        let v: Vec<f64> = (0..p).map(|i| 0.2 + 0.1 * i as f64).collect();
+
+        let single_threaded = PopulationLaplaceHessianVectorOperator::new(
+            &model,
+            &population,
+            &RuntimePolicy {
+                num_threads: Some(1),
+                ..base_policy.clone()
+            },
+            None,
+        )
+        .unwrap()
+        .apply(&v)
+        .unwrap();
+        let multi_threaded = PopulationLaplaceHessianVectorOperator::new(
+            &model,
+            &population,
+            &RuntimePolicy {
+                num_threads: Some(4),
+                ..base_policy
+            },
+            None,
+        )
+        .unwrap()
+        .apply(&v)
+        .unwrap();
+
+        assert_eq!(single_threaded, multi_threaded);
+    }
+
+    /// Issue #145 phase 3B.3: the same bitwise thread-count invariance as
+    /// `population_operator_is_bitwise_identical_across_thread_counts`, but with
+    /// `generic_ode_solver.second_order` selecting `Rodas4Jet` instead of the default `bdf` —
+    /// closes the decision gate's "deterministic-across-thread-count check" gap for the
+    /// jet-valued path specifically (parallelism sums *subject* contributions in a fixed order;
+    /// this confirms selecting `Rodas4Jet` doesn't introduce any per-subject nondeterminism of
+    /// its own, e.g. through shared mutable scratch state in `evaluate_jet_rhs`).
+    #[test]
+    fn population_operator_is_bitwise_identical_across_thread_counts_with_rodas4_jet() {
+        let (model, _, base_policy) = generic_ode_fixture();
+        let base_policy = RuntimePolicy {
+            generic_ode_solver: GenericOdeSolverPolicy {
+                second_order: GenericOdeSolverMethod::Rodas4Jet,
+                ..GenericOdeSolverPolicy::default()
+            },
+            ..base_policy
+        };
         let population = six_subject_population();
         let p = model.fixed_parameter_ids.len();
         let v: Vec<f64> = (0..p).map(|i| 0.2 + 0.1 * i as f64).collect();
