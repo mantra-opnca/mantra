@@ -1167,6 +1167,17 @@ pub struct ExecutableModelPlan {
     /// kernels for exactly this reason — do not remove that check without
     /// wiring the other sites.
     pub chart_scale: Option<Vec<f64>>,
+    /// Issue #136 decision-gate profiling found every evaluation entry point
+    /// (`individual_values` and its five analytical-kernel siblings,
+    /// `ode_derivative_forward`, `matrix_exponential_values_forward`) independently rebuilding
+    /// this exact `id -> expression` map from `model.individual_parameters` on every single call
+    /// — a real, measurable fraction of `generic_ode` wall time at Tier 6
+    /// (`validation/generic_ode_tape_evaluator/README.md`), since diffsol invokes a `generic_ode`
+    /// RHS/Jacobian/JVP closure many times per step. `model.individual_parameters` never changes
+    /// after `compile()`, so this is computed once here and reused by every call site instead.
+    /// Owned `Expression` clones (not `&Expression`, which would make this field
+    /// self-referential into `model`) — cheap, since this only happens once per `compile()`.
+    pub individual_parameter_definitions: BTreeMap<SemanticId, Expression>,
 }
 
 impl ExecutableModelPlan {
@@ -1361,17 +1372,12 @@ impl ExecutableModelPlan {
             .cloned()
             .zip(eta.iter().copied())
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|parameter| (parameter.id.clone(), &parameter.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
         let clearance = evaluate_individual(
             &kernel.clearance,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &mut cache,
@@ -1379,7 +1385,7 @@ impl ExecutableModelPlan {
         )?;
         let volume = evaluate_individual(
             &kernel.volume,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &mut cache,
@@ -1389,7 +1395,7 @@ impl ExecutableModelPlan {
             .absorption_rate
             .as_ref()
             .map(|id| {
-                evaluate_individual(id, &definitions, &fixed, &random, &mut cache, &mut visiting)
+                evaluate_individual(id, definitions, &fixed, &random, &mut cache, &mut visiting)
             })
             .transpose()?;
         if !clearance.is_finite() || clearance <= 0.0 || !volume.is_finite() || volume <= 0.0 {
@@ -1430,19 +1436,14 @@ impl ExecutableModelPlan {
             .cloned()
             .zip(eta.iter().copied())
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|parameter| (parameter.id.clone(), &parameter.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
         let mut results = Vec::with_capacity(self.model.individual_parameters.len());
         for parameter in &self.model.individual_parameters {
             let value = evaluate_individual(
                 &parameter.id,
-                &definitions,
+                definitions,
                 &fixed,
                 &random,
                 &mut cache,
@@ -1509,18 +1510,13 @@ impl ExecutableModelPlan {
                 )
             })
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|p| (p.id.clone(), &p.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
         let clearance = evaluate_individual_forward(
             &kernel.clearance,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &state,
@@ -1529,7 +1525,7 @@ impl ExecutableModelPlan {
         )?;
         let volume = evaluate_individual_forward(
             &kernel.volume,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &state,
@@ -1542,7 +1538,7 @@ impl ExecutableModelPlan {
             .map(|id| {
                 evaluate_individual_forward(
                     id,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -1626,18 +1622,13 @@ impl ExecutableModelPlan {
                 )
             })
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|p| (p.id.clone(), &p.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
         let clearance = evaluate_individual_forward(
             &kernel.clearance,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &state,
@@ -1646,7 +1637,7 @@ impl ExecutableModelPlan {
         )?;
         let volume = evaluate_individual_forward(
             &kernel.volume,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &state,
@@ -1659,7 +1650,7 @@ impl ExecutableModelPlan {
             .map(|id| {
                 evaluate_individual_forward(
                     id,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -1764,18 +1755,13 @@ impl ExecutableModelPlan {
                 )
             })
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|p| (p.id.clone(), &p.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
         let clearance = evaluate_individual_forward(
             &kernel.clearance,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &state,
@@ -1784,7 +1770,7 @@ impl ExecutableModelPlan {
         )?;
         let volume = evaluate_individual_forward(
             &kernel.volume,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &state,
@@ -1797,7 +1783,7 @@ impl ExecutableModelPlan {
             .map(|id| {
                 evaluate_individual_forward(
                     id,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -1947,18 +1933,13 @@ impl ExecutableModelPlan {
         }
         let kernel = self.analytical_kernel()?;
         let (fixed, random) = self.joint_higher_order_seeds(eta, seeding)?;
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|p| (p.id.clone(), &p.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
         let clearance = evaluate_individual_forward(
             &kernel.clearance,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &state,
@@ -1967,7 +1948,7 @@ impl ExecutableModelPlan {
         )?;
         let volume = evaluate_individual_forward(
             &kernel.volume,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &state,
@@ -1980,7 +1961,7 @@ impl ExecutableModelPlan {
             .map(|id| {
                 evaluate_individual_forward(
                     id,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -2039,18 +2020,13 @@ impl ExecutableModelPlan {
             .cloned()
             .zip(eta.iter().copied())
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|parameter| (parameter.id.clone(), &parameter.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
         let values = ids
             .iter()
             .map(|id| {
-                evaluate_individual(id, &definitions, &fixed, &random, &mut cache, &mut visiting)
+                evaluate_individual(id, definitions, &fixed, &random, &mut cache, &mut visiting)
             })
             .collect::<Result<Vec<_>>>()?;
         if values
@@ -2123,12 +2099,7 @@ dose fractions must be positive and finite"
                 )
             })
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|p| (p.id.clone(), &p.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
@@ -2137,7 +2108,7 @@ dose fractions must be positive and finite"
             .map(|id| {
                 evaluate_individual_forward(
                     id,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -2211,12 +2182,7 @@ dose fractions must be positive and finite"
                 )
             })
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|p| (p.id.clone(), &p.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
@@ -2225,7 +2191,7 @@ dose fractions must be positive and finite"
             .map(|id| {
                 evaluate_individual_forward(
                     id,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -2316,12 +2282,7 @@ dose fractions must be positive and finite"
                 )
             })
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|p| (p.id.clone(), &p.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
@@ -2330,7 +2291,7 @@ dose fractions must be positive and finite"
             .map(|id| {
                 evaluate_individual_forward(
                     id,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -2386,12 +2347,7 @@ dose fractions must be positive and finite"
         let kernel = self.mammillary_kernel()?;
         let ids = Self::mammillary_component_ids(kernel);
         let (fixed, random) = self.joint_higher_order_seeds(eta, seeding)?;
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|p| (p.id.clone(), &p.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
@@ -2400,7 +2356,7 @@ dose fractions must be positive and finite"
             .map(|id| {
                 evaluate_individual_forward(
                     id,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -2460,18 +2416,13 @@ dose fractions must be positive and finite"
             .cloned()
             .zip(eta.iter().copied())
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|parameter| (parameter.id.clone(), &parameter.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
         let values = ids
             .iter()
             .map(|id| {
-                evaluate_individual(id, &definitions, &fixed, &random, &mut cache, &mut visiting)
+                evaluate_individual(id, definitions, &fixed, &random, &mut cache, &mut visiting)
             })
             .collect::<Result<Vec<_>>>()?;
         if values
@@ -2544,12 +2495,7 @@ positive and finite"
                 )
             })
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|p| (p.id.clone(), &p.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
@@ -2558,7 +2504,7 @@ positive and finite"
             .map(|id| {
                 evaluate_individual_forward(
                     id,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -2633,12 +2579,7 @@ positive and finite"
                 )
             })
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|p| (p.id.clone(), &p.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
@@ -2647,7 +2588,7 @@ positive and finite"
             .map(|id| {
                 evaluate_individual_forward(
                     id,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -2738,12 +2679,7 @@ positive and finite"
                 )
             })
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|p| (p.id.clone(), &p.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
@@ -2752,7 +2688,7 @@ positive and finite"
             .map(|id| {
                 evaluate_individual_forward(
                     id,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -2808,12 +2744,7 @@ positive and finite"
         let kernel = self.michaelis_menten_kernel()?;
         let ids = Self::michaelis_menten_component_ids(kernel);
         let (fixed, random) = self.joint_higher_order_seeds(eta, seeding)?;
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|p| (p.id.clone(), &p.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
@@ -2822,7 +2753,7 @@ positive and finite"
             .map(|id| {
                 evaluate_individual_forward(
                     id,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -2878,18 +2809,13 @@ positive and finite"
             .cloned()
             .zip(eta.iter().copied())
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|parameter| (parameter.id.clone(), &parameter.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
         let values = ids
             .iter()
             .map(|id| {
-                evaluate_individual(id, &definitions, &fixed, &random, &mut cache, &mut visiting)
+                evaluate_individual(id, definitions, &fixed, &random, &mut cache, &mut visiting)
             })
             .collect::<Result<Vec<_>>>()?;
         if values
@@ -2962,12 +2888,7 @@ positive and finite"
                 )
             })
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|p| (p.id.clone(), &p.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
@@ -2976,7 +2897,7 @@ positive and finite"
             .map(|id| {
                 evaluate_individual_forward(
                     id,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -3051,12 +2972,7 @@ positive and finite"
                 )
             })
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|p| (p.id.clone(), &p.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
@@ -3065,7 +2981,7 @@ positive and finite"
             .map(|id| {
                 evaluate_individual_forward(
                     id,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -3157,12 +3073,7 @@ positive and finite"
                 )
             })
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|p| (p.id.clone(), &p.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
@@ -3171,7 +3082,7 @@ positive and finite"
             .map(|id| {
                 evaluate_individual_forward(
                     id,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -3231,12 +3142,7 @@ positive and finite"
         let kernel = self.zero_order_elimination_kernel()?;
         let ids = Self::zero_order_elimination_component_ids(kernel);
         let (fixed, random) = self.joint_higher_order_seeds(eta, seeding)?;
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|p| (p.id.clone(), &p.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
@@ -3245,7 +3151,7 @@ positive and finite"
             .map(|id| {
                 evaluate_individual_forward(
                     id,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -3399,18 +3305,13 @@ matrix_exponential_values family instead (see issue #37)"
             .cloned()
             .zip(eta.iter().copied())
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|parameter| (parameter.id.clone(), &parameter.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
 
         let central_clearance = evaluate_individual(
             &kernel.central_clearance,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &mut cache,
@@ -3418,7 +3319,7 @@ matrix_exponential_values family instead (see issue #37)"
         )?;
         let central_volume = evaluate_individual(
             &kernel.central_volume,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &mut cache,
@@ -3428,7 +3329,7 @@ matrix_exponential_values family instead (see issue #37)"
         for p in &kernel.peripherals {
             let cl = evaluate_individual(
                 &p.clearance,
-                &definitions,
+                definitions,
                 &fixed,
                 &random,
                 &mut cache,
@@ -3436,7 +3337,7 @@ matrix_exponential_values family instead (see issue #37)"
             )?;
             let v = evaluate_individual(
                 &p.volume,
-                &definitions,
+                definitions,
                 &fixed,
                 &random,
                 &mut cache,
@@ -3452,7 +3353,7 @@ matrix_exponential_values family instead (see issue #37)"
             } => {
                 let ktr = evaluate_individual(
                     rate,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &mut cache,
@@ -3462,7 +3363,7 @@ matrix_exponential_values family instead (see issue #37)"
                     CompiledTransitShape::Fixed(v) => *v,
                     CompiledTransitShape::Parameter(param_id) => evaluate_individual(
                         param_id,
-                        &definitions,
+                        definitions,
                         &fixed,
                         &random,
                         &mut cache,
@@ -3472,7 +3373,7 @@ matrix_exponential_values family instead (see issue #37)"
                 let bio = match bioavailability {
                     Some(bio_id) => Some(evaluate_individual(
                         bio_id,
-                        &definitions,
+                        definitions,
                         &fixed,
                         &random,
                         &mut cache,
@@ -3568,12 +3469,7 @@ matrix_exponential_values family instead (see issue #37)"
                 )
             })
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|param| (param.id.clone(), &param.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
@@ -3586,7 +3482,7 @@ matrix_exponential_values family instead (see issue #37)"
 
         let central_clearance = to_diff(evaluate_individual_forward(
             &kernel.central_clearance,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &state,
@@ -3595,7 +3491,7 @@ matrix_exponential_values family instead (see issue #37)"
         )?);
         let central_volume = to_diff(evaluate_individual_forward(
             &kernel.central_volume,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &state,
@@ -3606,7 +3502,7 @@ matrix_exponential_values family instead (see issue #37)"
         for periph in &kernel.peripherals {
             let cl = to_diff(evaluate_individual_forward(
                 &periph.clearance,
-                &definitions,
+                definitions,
                 &fixed,
                 &random,
                 &state,
@@ -3615,7 +3511,7 @@ matrix_exponential_values family instead (see issue #37)"
             )?);
             let v = to_diff(evaluate_individual_forward(
                 &periph.volume,
-                &definitions,
+                definitions,
                 &fixed,
                 &random,
                 &state,
@@ -3633,7 +3529,7 @@ matrix_exponential_values family instead (see issue #37)"
             } => {
                 let ktr = to_diff(evaluate_individual_forward(
                     rate,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -3649,7 +3545,7 @@ matrix_exponential_values family instead (see issue #37)"
                     CompiledTransitShape::Parameter(param_id) => {
                         to_diff(evaluate_individual_forward(
                             param_id,
-                            &definitions,
+                            definitions,
                             &fixed,
                             &random,
                             &state,
@@ -3661,7 +3557,7 @@ matrix_exponential_values family instead (see issue #37)"
                 let bio = match bioavailability {
                     Some(bio_id) => Some(to_diff(evaluate_individual_forward(
                         bio_id,
-                        &definitions,
+                        definitions,
                         &fixed,
                         &random,
                         &state,
@@ -3748,12 +3644,7 @@ matrix_exponential_values family instead (see issue #37)"
                 )
             })
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|param| (param.id.clone(), &param.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
@@ -3766,7 +3657,7 @@ matrix_exponential_values family instead (see issue #37)"
 
         let central_clearance = to_second(evaluate_individual_forward(
             &kernel.central_clearance,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &state,
@@ -3775,7 +3666,7 @@ matrix_exponential_values family instead (see issue #37)"
         )?);
         let central_volume = to_second(evaluate_individual_forward(
             &kernel.central_volume,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &state,
@@ -3786,7 +3677,7 @@ matrix_exponential_values family instead (see issue #37)"
         for periph in &kernel.peripherals {
             let cl = to_second(evaluate_individual_forward(
                 &periph.clearance,
-                &definitions,
+                definitions,
                 &fixed,
                 &random,
                 &state,
@@ -3795,7 +3686,7 @@ matrix_exponential_values family instead (see issue #37)"
             )?);
             let v = to_second(evaluate_individual_forward(
                 &periph.volume,
-                &definitions,
+                definitions,
                 &fixed,
                 &random,
                 &state,
@@ -3813,7 +3704,7 @@ matrix_exponential_values family instead (see issue #37)"
             } => {
                 let ktr = to_second(evaluate_individual_forward(
                     rate,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -3829,7 +3720,7 @@ matrix_exponential_values family instead (see issue #37)"
                     CompiledTransitShape::Parameter(param_id) => {
                         to_second(evaluate_individual_forward(
                             param_id,
-                            &definitions,
+                            definitions,
                             &fixed,
                             &random,
                             &state,
@@ -3841,7 +3732,7 @@ matrix_exponential_values family instead (see issue #37)"
                 let bio = match bioavailability {
                     Some(bio_id) => Some(to_second(evaluate_individual_forward(
                         bio_id,
-                        &definitions,
+                        definitions,
                         &fixed,
                         &random,
                         &state,
@@ -3943,12 +3834,7 @@ matrix_exponential_values family instead (see issue #37)"
                 )
             })
             .collect();
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|param| (param.id.clone(), &param.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
@@ -3961,7 +3847,7 @@ matrix_exponential_values family instead (see issue #37)"
 
         let central_clearance = to_joint(evaluate_individual_forward(
             &kernel.central_clearance,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &state,
@@ -3970,7 +3856,7 @@ matrix_exponential_values family instead (see issue #37)"
         )?);
         let central_volume = to_joint(evaluate_individual_forward(
             &kernel.central_volume,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &state,
@@ -3981,7 +3867,7 @@ matrix_exponential_values family instead (see issue #37)"
         for periph in &kernel.peripherals {
             let cl = to_joint(evaluate_individual_forward(
                 &periph.clearance,
-                &definitions,
+                definitions,
                 &fixed,
                 &random,
                 &state,
@@ -3990,7 +3876,7 @@ matrix_exponential_values family instead (see issue #37)"
             )?);
             let v = to_joint(evaluate_individual_forward(
                 &periph.volume,
-                &definitions,
+                definitions,
                 &fixed,
                 &random,
                 &state,
@@ -4008,7 +3894,7 @@ matrix_exponential_values family instead (see issue #37)"
             } => {
                 let ktr = to_joint(evaluate_individual_forward(
                     rate,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -4024,7 +3910,7 @@ matrix_exponential_values family instead (see issue #37)"
                     CompiledTransitShape::Parameter(param_id) => {
                         to_joint(evaluate_individual_forward(
                             param_id,
-                            &definitions,
+                            definitions,
                             &fixed,
                             &random,
                             &state,
@@ -4036,7 +3922,7 @@ matrix_exponential_values family instead (see issue #37)"
                 let bio = match bioavailability {
                     Some(bio_id) => Some(to_joint(evaluate_individual_forward(
                         bio_id,
-                        &definitions,
+                        definitions,
                         &fixed,
                         &random,
                         &state,
@@ -4104,19 +3990,14 @@ matrix_exponential_values family instead (see issue #37)"
         }
         let kernel = self.transit_absorption_kernel()?;
         let (fixed, random) = self.joint_higher_order_seeds(eta, seeding)?;
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|param| (param.id.clone(), &param.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
 
         let central_clearance = evaluate_individual_forward(
             &kernel.central_clearance,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &state,
@@ -4125,7 +4006,7 @@ matrix_exponential_values family instead (see issue #37)"
         )?;
         let central_volume = evaluate_individual_forward(
             &kernel.central_volume,
-            &definitions,
+            definitions,
             &fixed,
             &random,
             &state,
@@ -4136,7 +4017,7 @@ matrix_exponential_values family instead (see issue #37)"
         for periph in &kernel.peripherals {
             let cl = evaluate_individual_forward(
                 &periph.clearance,
-                &definitions,
+                definitions,
                 &fixed,
                 &random,
                 &state,
@@ -4145,7 +4026,7 @@ matrix_exponential_values family instead (see issue #37)"
             )?;
             let v = evaluate_individual_forward(
                 &periph.volume,
-                &definitions,
+                definitions,
                 &fixed,
                 &random,
                 &state,
@@ -4163,7 +4044,7 @@ matrix_exponential_values family instead (see issue #37)"
             } => {
                 let ktr = evaluate_individual_forward(
                     rate,
-                    &definitions,
+                    definitions,
                     &fixed,
                     &random,
                     &state,
@@ -4176,7 +4057,7 @@ matrix_exponential_values family instead (see issue #37)"
                     }
                     CompiledTransitShape::Parameter(param_id) => evaluate_individual_forward(
                         param_id,
-                        &definitions,
+                        definitions,
                         &fixed,
                         &random,
                         &state,
@@ -4187,7 +4068,7 @@ matrix_exponential_values family instead (see issue #37)"
                 let bio = match bioavailability {
                     Some(bio_id) => Some(evaluate_individual_forward(
                         bio_id,
-                        &definitions,
+                        definitions,
                         &fixed,
                         &random,
                         &state,
@@ -4326,17 +4207,12 @@ matrix_exponential_values family instead (see issue #37)"
                 kernel.id.0
             ))
         })?;
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|parameter| (parameter.id.clone(), &parameter.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
         evaluate_expression_forward(
             expression,
-            &definitions,
+            definitions,
             fixed,
             random,
             state,
@@ -4354,12 +4230,7 @@ matrix_exponential_values family instead (see issue #37)"
         random: &BTreeMap<SemanticId, T>,
     ) -> Result<MatrixExponentialValues<T>> {
         let kernel = self.matrix_exponential_kernel()?;
-        let definitions: BTreeMap<_, _> = self
-            .model
-            .individual_parameters
-            .iter()
-            .map(|parameter| (parameter.id.clone(), &parameter.expression))
-            .collect();
+        let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
@@ -4368,7 +4239,7 @@ matrix_exponential_values family instead (see issue #37)"
         for t in &kernel.transfers {
             let rate = evaluate_individual_forward(
                 &t.rate,
-                &definitions,
+                definitions,
                 fixed,
                 random,
                 &state,
@@ -4389,7 +4260,7 @@ matrix_exponential_values family instead (see issue #37)"
         for e in &kernel.eliminations {
             let rate = evaluate_individual_forward(
                 &e.rate,
-                &definitions,
+                definitions,
                 fixed,
                 random,
                 &state,
@@ -5107,7 +4978,7 @@ impl DualNumber for SecondOrderDual {
 
 fn evaluate_individual_forward<T: DualNumber>(
     id: &SemanticId,
-    definitions: &BTreeMap<SemanticId, &Expression>,
+    definitions: &BTreeMap<SemanticId, Expression>,
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
     state: &BTreeMap<SemanticId, T>,
@@ -5159,7 +5030,7 @@ fn negate<T: DualNumber>(x: &T, dimension: usize) -> T {
 #[allow(clippy::too_many_arguments)]
 fn evaluate_expression_forward<T: DualNumber>(
     expression: &Expression,
-    definitions: &BTreeMap<SemanticId, &Expression>,
+    definitions: &BTreeMap<SemanticId, Expression>,
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
     state: &BTreeMap<SemanticId, T>,
@@ -5366,7 +5237,7 @@ fn evaluate_expression_forward<T: DualNumber>(
 
 fn evaluate_individual(
     id: &SemanticId,
-    definitions: &BTreeMap<SemanticId, &Expression>,
+    definitions: &BTreeMap<SemanticId, Expression>,
     fixed: &BTreeMap<SemanticId, f64>,
     random: &BTreeMap<SemanticId, f64>,
     cache: &mut BTreeMap<SemanticId, f64>,
@@ -5400,7 +5271,7 @@ fn evaluate_individual(
 
 fn evaluate_expression(
     expression: &Expression,
-    definitions: &BTreeMap<SemanticId, &Expression>,
+    definitions: &BTreeMap<SemanticId, Expression>,
     fixed: &BTreeMap<SemanticId, f64>,
     random: &BTreeMap<SemanticId, f64>,
     cache: &mut BTreeMap<SemanticId, f64>,
@@ -5602,7 +5473,7 @@ fn evaluate_expression(
 
 pub fn evaluate_likelihood_expression(
     expression: &Expression,
-    definitions: &BTreeMap<SemanticId, &Expression>,
+    definitions: &BTreeMap<SemanticId, Expression>,
     parameters: &BTreeMap<SemanticId, f64>,
     prediction: f64,
     observation: Option<f64>,
@@ -5629,7 +5500,7 @@ pub fn evaluate_likelihood_expression(
 
 pub fn evaluate_likelihood_expression_forward<T: DualNumber>(
     expression: &Expression,
-    definitions: &BTreeMap<SemanticId, &Expression>,
+    definitions: &BTreeMap<SemanticId, Expression>,
     parameters: &BTreeMap<SemanticId, T>,
     prediction: &T,
     observation: Option<f64>,
@@ -6352,6 +6223,11 @@ transit_absorption_linear component"
                 "at least one structural fixed parameter is required".into(),
             ));
         }
+        let individual_parameter_definitions = self
+            .individual_parameters
+            .iter()
+            .map(|parameter| (parameter.id.clone(), parameter.expression.clone()))
+            .collect();
         let plan = ExecutableModelPlan {
             model: self.clone(),
             kernel,
@@ -6360,6 +6236,7 @@ transit_absorption_linear component"
             residual,
             fixed_parameter_ids,
             chart_scale: None,
+            individual_parameter_definitions,
         };
         // Self-check by evaluating once at eta=0 (and, for a generic_ode component, state=0) to
         // fail fast on domain errors baked into the model, mirroring the analytical kernel's own
@@ -6615,10 +6492,19 @@ fn validate_expression_references(
         visit_expression_references(expression, definitions, fixed, random, None, false)?;
     }
     let zero_random: BTreeMap<_, _> = random.iter().cloned().map(|id| (id, 0.0)).collect();
+    // `evaluate_individual` takes owned `Expression` values (issue #136 decision-gate profiling:
+    // `ExecutableModelPlan::individual_parameter_definitions` caches this shape so hot-path
+    // callers stop rebuilding it per call), but this function's own `definitions` is
+    // `&Expression`-valued and shared with `visit_expression_references` above, which never calls
+    // the evaluator — so clone once here rather than changing either signature.
+    let owned_definitions: BTreeMap<SemanticId, Expression> = definitions
+        .iter()
+        .map(|(id, expression)| (id.clone(), (*expression).clone()))
+        .collect();
     for id in definitions.keys() {
         evaluate_individual(
             id,
-            definitions,
+            &owned_definitions,
             fixed,
             &zero_random,
             &mut BTreeMap::new(),

@@ -333,6 +333,16 @@ profile-optimizer-scaling-tier4:
 profile-parallel-closure:
     cargo run -q --profile profiling -p mantra-fit --example profile_parallel_closure
 
+# Issue #136 decision-gate profiling round 1: pprof self-time share of per-RHS-call BTreeMap
+# construction/tree-walk expression evaluation, plus telemetry-derived call-count and allocation
+# figures, on the Tier 6 generic_ode fixture #136 itself names. Purely diagnostic, no production
+# code changes. Exploratory investigation, not a correctness/scientific-invariant gate —
+# deliberately not part of `just validation`. See validation/generic_ode_tape_evaluator/README.md.
+generic-ode-tape-evaluator-profile:
+    cargo run -q --profile profiling -p mantra-fit --example profile_generic_ode_tape
+    cargo run -q --release -p mantra-fit --example generic_ode_tape_evaluator_allocations
+    python3 validation/scripts/plot_generic_ode_tape_evaluator.py .
+
 higher-order-dual-scaling:
     cargo run -q --release -p mantra-model --example higher_order_dual_scaling
     python3 validation/scripts/verify_higher_order_dual_scaling.py .

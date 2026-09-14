@@ -599,21 +599,24 @@ fn solve_ode_segment(
 
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
-    let rhs_fixed = fixed_values.clone();
-    let rhs_random = random_values.clone();
+    // Issue #136 decision-gate profiling: `fixed_map`/`random_map` depend only on
+    // `fixed_values`/`random_values` (captured, unchanged across calls), never on this closure's
+    // own `x`/`y` arguments, so building them once here — instead of on every single RHS
+    // evaluation diffsol performs (many per step, many steps per solve) — is a pure
+    // allocation-count reduction with no effect on the value computed.
+    let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed_values
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+        .collect();
+    let random_map: BTreeMap<SemanticId, ForwardValue> = random_values
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+        .collect();
     let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
             .iter()
             .enumerate()
             .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
-            .collect();
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = rhs_fixed
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = rhs_random
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
             .collect();
         for i in 0..n {
             // A domain violation (e.g. log of a negative value) mid-step is expected during an
@@ -631,8 +634,16 @@ fn solve_ode_segment(
 
     let jac_plan = plan.clone();
     let jac_compartments = compartment_ids.clone();
-    let jac_fixed = fixed_values.clone();
-    let jac_random = random_values.clone();
+    // Issue #136 decision-gate profiling: independent of `x`/`v`, so build once (see the
+    // identical optimization on the `rhs` closure above).
+    let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed_values
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+        .collect();
+    let random_map: BTreeMap<SemanticId, ForwardValue> = random_values
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+        .collect();
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
             .iter()
@@ -646,14 +657,6 @@ fn solve_ode_segment(
                     },
                 )
             })
-            .collect();
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
             .collect();
         for i in 0..n {
             y[i] = jac_plan
@@ -1036,21 +1039,24 @@ fn solve_ode_run(
 
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
-    let rhs_fixed = fixed_values.clone();
-    let rhs_random = random_values.clone();
+    // Issue #136 decision-gate profiling: `fixed_map`/`random_map` depend only on
+    // `fixed_values`/`random_values` (captured, unchanged across calls), never on this closure's
+    // own `x`/`y` arguments, so building them once here — instead of on every single RHS
+    // evaluation diffsol performs (many per step, many steps per solve) — is a pure
+    // allocation-count reduction with no effect on the value computed.
+    let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed_values
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+        .collect();
+    let random_map: BTreeMap<SemanticId, ForwardValue> = random_values
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+        .collect();
     let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
             .iter()
             .enumerate()
             .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
-            .collect();
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = rhs_fixed
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = rhs_random
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
             .collect();
         for i in 0..n {
             let base = rhs_plan
@@ -1063,8 +1069,16 @@ fn solve_ode_run(
 
     let jac_plan = plan.clone();
     let jac_compartments = compartment_ids.clone();
-    let jac_fixed = fixed_values.clone();
-    let jac_random = random_values.clone();
+    // Issue #136 decision-gate profiling: independent of `x`/`v`, so build once (see the
+    // identical optimization on the `rhs` closure above).
+    let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed_values
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+        .collect();
+    let random_map: BTreeMap<SemanticId, ForwardValue> = random_values
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+        .collect();
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
             .iter()
@@ -1078,14 +1092,6 @@ fn solve_ode_run(
                     },
                 )
             })
-            .collect();
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
             .collect();
         for i in 0..n {
             y[i] = jac_plan
@@ -1452,21 +1458,24 @@ fn solve_ode_segment_value_only(
 
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
-    let rhs_fixed = fixed_values.clone();
-    let rhs_random = random_values.clone();
+    // Issue #136 decision-gate profiling: `fixed_map`/`random_map` depend only on
+    // `fixed_values`/`random_values` (captured, unchanged across calls), never on this closure's
+    // own `x`/`y` arguments, so building them once here — instead of on every single RHS
+    // evaluation diffsol performs (many per step, many steps per solve) — is a pure
+    // allocation-count reduction with no effect on the value computed.
+    let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed_values
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+        .collect();
+    let random_map: BTreeMap<SemanticId, ForwardValue> = random_values
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+        .collect();
     let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
             .iter()
             .enumerate()
             .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
-            .collect();
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = rhs_fixed
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = rhs_random
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
             .collect();
         for i in 0..n {
             let base = rhs_plan
@@ -1479,8 +1488,16 @@ fn solve_ode_segment_value_only(
 
     let jac_plan = plan.clone();
     let jac_compartments = compartment_ids.clone();
-    let jac_fixed = fixed_values.clone();
-    let jac_random = random_values.clone();
+    // Issue #136 decision-gate profiling: independent of `x`/`v`, so build once (see the
+    // identical optimization on the `rhs` closure above).
+    let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed_values
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+        .collect();
+    let random_map: BTreeMap<SemanticId, ForwardValue> = random_values
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+        .collect();
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
             .iter()
@@ -1494,14 +1511,6 @@ fn solve_ode_segment_value_only(
                     },
                 )
             })
-            .collect();
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
             .collect();
         for i in 0..n {
             y[i] = jac_plan
@@ -1698,21 +1707,24 @@ fn solve_ode_run_value_only(
 
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
-    let rhs_fixed = fixed_values.clone();
-    let rhs_random = random_values.clone();
+    // Issue #136 decision-gate profiling: `fixed_map`/`random_map` depend only on
+    // `fixed_values`/`random_values` (captured, unchanged across calls), never on this closure's
+    // own `x`/`y` arguments, so building them once here — instead of on every single RHS
+    // evaluation diffsol performs (many per step, many steps per solve) — is a pure
+    // allocation-count reduction with no effect on the value computed.
+    let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed_values
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+        .collect();
+    let random_map: BTreeMap<SemanticId, ForwardValue> = random_values
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+        .collect();
     let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
             .iter()
             .enumerate()
             .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
-            .collect();
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = rhs_fixed
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = rhs_random
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
             .collect();
         for i in 0..n {
             let base = rhs_plan
@@ -1725,8 +1737,16 @@ fn solve_ode_run_value_only(
 
     let jac_plan = plan.clone();
     let jac_compartments = compartment_ids.clone();
-    let jac_fixed = fixed_values.clone();
-    let jac_random = random_values.clone();
+    // Issue #136 decision-gate profiling: independent of `x`/`v`, so build once (see the
+    // identical optimization on the `rhs` closure above).
+    let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed_values
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+        .collect();
+    let random_map: BTreeMap<SemanticId, ForwardValue> = random_values
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+        .collect();
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
             .iter()
@@ -1740,14 +1760,6 @@ fn solve_ode_run_value_only(
                     },
                 )
             })
-            .collect();
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
             .collect();
         for i in 0..n {
             y[i] = jac_plan
@@ -2304,20 +2316,17 @@ fn solve_ode_segment_directional(
 
     let jac_plan = plan.clone();
     let jac_compartments = compartment_ids.clone();
-    let jac_fixed_values: BTreeMap<SemanticId, f64> =
-        fixed.iter().map(|(id, v)| (id.clone(), v.value)).collect();
-    let jac_random_values: BTreeMap<SemanticId, f64> =
-        random.iter().map(|(id, v)| (id.clone(), v.value)).collect();
+    // Issue #136 decision-gate profiling: independent of `x`/`v`, so build once.
+    let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
+        .collect();
+    let random_map: BTreeMap<SemanticId, ForwardValue> = random
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
+        .collect();
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         telemetry::record_directional_jac_closure_call();
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed_values
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random_values
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-            .collect();
         for slot in 0..chunk_len {
             if (0..n).all(|i| v[i * chunk_len + slot] == 0.0) {
                 for i in 0..n {
@@ -2556,20 +2565,17 @@ fn solve_ode_run_directional(
 
     let jac_plan = plan.clone();
     let jac_compartments = compartment_ids.clone();
-    let jac_fixed_values: BTreeMap<SemanticId, f64> =
-        fixed.iter().map(|(id, v)| (id.clone(), v.value)).collect();
-    let jac_random_values: BTreeMap<SemanticId, f64> =
-        random.iter().map(|(id, v)| (id.clone(), v.value)).collect();
+    // Issue #136 decision-gate profiling: independent of `x`/`v`, so build once.
+    let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
+        .collect();
+    let random_map: BTreeMap<SemanticId, ForwardValue> = random
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
+        .collect();
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         telemetry::record_directional_jac_closure_call();
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed_values
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random_values
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-            .collect();
         for slot in 0..chunk_len {
             if (0..n).all(|i| v[i * chunk_len + slot] == 0.0) {
                 for i in 0..n {
@@ -3081,22 +3087,22 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
 
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
-    let rhs_fixed = fixed.clone();
-    let rhs_random = random.clone();
     let rhs_boundary_events = boundary_events.clone();
+    // Issue #136 decision-gate profiling: independent of `x`/`t`, so build once (see the
+    // identical optimization on `solve_ode_segment`'s own `rhs` closure).
+    let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+        .collect();
+    let random_map: BTreeMap<SemanticId, ForwardValue> = random
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+        .collect();
     let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
             .iter()
             .enumerate()
             .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
-            .collect();
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = rhs_fixed
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = rhs_random
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
             .collect();
         let infusion_rate = active_infusion_rate_at(
             initial_infusion_rate,
@@ -3115,8 +3121,15 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
 
     let jac_plan = plan.clone();
     let jac_compartments = compartment_ids.clone();
-    let jac_fixed = fixed.clone();
-    let jac_random = random.clone();
+    // Issue #136 decision-gate profiling: independent of `x`/`v`, so build once.
+    let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+        .collect();
+    let random_map: BTreeMap<SemanticId, ForwardValue> = random
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
+        .collect();
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
             .iter()
@@ -3130,14 +3143,6 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
                     },
                 )
             })
-            .collect();
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
             .collect();
         for i in 0..n {
             y[i] = jac_plan
@@ -3626,19 +3631,16 @@ fn solve_ode_segment_second_order(
 
     let jac_plan = plan.clone();
     let jac_compartments = compartment_ids.clone();
-    let jac_fixed_values: BTreeMap<SemanticId, f64> =
-        fixed.iter().map(|(id, v)| (id.clone(), v.value)).collect();
-    let jac_random_values: BTreeMap<SemanticId, f64> =
-        random.iter().map(|(id, v)| (id.clone(), v.value)).collect();
+    // Issue #136 decision-gate profiling: independent of `x`/`v`, so build once.
+    let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
+        .collect();
+    let random_map: BTreeMap<SemanticId, ForwardValue> = random
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
+        .collect();
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed_values
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random_values
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-            .collect();
         for slot in 0..chunk_len {
             // See the identical optimization (and its correctness argument) in
             // `solve_ode_segment_higher_order`'s `jac` closure: a JVP restricted to one tensor
@@ -3888,19 +3890,16 @@ fn solve_ode_run_second_order(
 
     let jac_plan = plan.clone();
     let jac_compartments = compartment_ids.clone();
-    let jac_fixed_values: BTreeMap<SemanticId, f64> =
-        fixed.iter().map(|(id, v)| (id.clone(), v.value)).collect();
-    let jac_random_values: BTreeMap<SemanticId, f64> =
-        random.iter().map(|(id, v)| (id.clone(), v.value)).collect();
+    // Issue #136 decision-gate profiling: independent of `x`/`v`, so build once.
+    let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
+        .collect();
+    let random_map: BTreeMap<SemanticId, ForwardValue> = random
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
+        .collect();
     let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed_values
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random_values
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-            .collect();
         for slot in 0..chunk_len {
             if (0..n).all(|i| v[i * chunk_len + slot] == 0.0) {
                 for i in 0..n {
@@ -4657,23 +4656,20 @@ fn solve_ode_segment_higher_order(
 
     let jac_plan = plan.clone();
     let jac_compartments = compartment_ids.clone();
-    let jac_fixed_values: BTreeMap<SemanticId, f64> =
-        fixed.iter().map(|(id, v)| (id.clone(), v.value)).collect();
-    let jac_random_values: BTreeMap<SemanticId, f64> =
-        random.iter().map(|(id, v)| (id.clone(), v.value)).collect();
+    // Issue #136 decision-gate profiling: independent of `x`/`v`, so build once.
+    let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
+        .collect();
+    let random_map: BTreeMap<SemanticId, ForwardValue> = random
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
+        .collect();
     let jac = move |x: &HigherOrderV,
                     _p: &HigherOrderV,
                     _t: f64,
                     v: &HigherOrderV,
                     y: &mut HigherOrderV| {
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed_values
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random_values
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-            .collect();
         for slot in 0..chunk_len {
             // The JVP restricted to one tensor slot is linear in that slot's `v` entries alone
             // (see this closure's structural doc comment on `HigherOrderM`/`HigherOrderV` above):
@@ -4940,23 +4936,20 @@ fn solve_ode_run_higher_order(
 
     let jac_plan = plan.clone();
     let jac_compartments = compartment_ids.clone();
-    let jac_fixed_values: BTreeMap<SemanticId, f64> =
-        fixed.iter().map(|(id, v)| (id.clone(), v.value)).collect();
-    let jac_random_values: BTreeMap<SemanticId, f64> =
-        random.iter().map(|(id, v)| (id.clone(), v.value)).collect();
+    // Issue #136 decision-gate profiling: independent of `x`/`v`, so build once.
+    let fixed_map: BTreeMap<SemanticId, ForwardValue> = fixed
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
+        .collect();
+    let random_map: BTreeMap<SemanticId, ForwardValue> = random
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
+        .collect();
     let jac = move |x: &HigherOrderV,
                     _p: &HigherOrderV,
                     _t: f64,
                     v: &HigherOrderV,
                     y: &mut HigherOrderV| {
-        let fixed_map: BTreeMap<SemanticId, ForwardValue> = jac_fixed_values
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-            .collect();
-        let random_map: BTreeMap<SemanticId, ForwardValue> = jac_random_values
-            .iter()
-            .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
-            .collect();
         for slot in 0..chunk_len {
             if (0..n).all(|i| v[i * chunk_len + slot] == 0.0) {
                 for i in 0..n {

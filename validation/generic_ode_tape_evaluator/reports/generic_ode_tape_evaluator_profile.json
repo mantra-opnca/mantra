@@ -1,0 +1,259 @@
+{
+  "converged": false,
+  "description": "Issue #136 decision-gate profiling: pprof self-time share of BTreeMap construction and tree-walk expression evaluation inside a Tier 6 generic_ode fit, plus telemetry-derived RHS/Jacobian call-count lower bounds.",
+  "final_objective": 32.460690146012666,
+  "fit_wall_time_ns": 6837046417,
+  "fixture": "tier6_mm_oral_sparse",
+  "map_and_tree_walk_samples": 330,
+  "map_and_tree_walk_self_time_share": 0.23792357606344627,
+  "max_iterations": 10,
+  "ns_attributable_to_map_and_tree_walk": 1626694533,
+  "ns_per_rhs_or_jacobian_call_upper_bound": 610.2577568309557,
+  "optimizer": "rtr",
+  "pprof_total_samples": 1387,
+  "rhs_and_jacobian_calls_lower_bound": 2665586,
+  "schema_version": "mantra.validation.generic-ode-tape-evaluator/v1alpha1",
+  "telemetry_by_order": {
+    "first": {
+      "construction_wall_time_ns": 5166082,
+      "error_test_failure_rate": 0.013028536901599929,
+      "error_test_failures": 1035,
+      "linear_solver_setups": 5754,
+      "linear_solver_setups_from_convergence_fail": 0,
+      "linear_solver_setups_from_error_test_fail": 1035,
+      "mean_augmented_state_width": 12.0,
+      "mean_construction_wall_time_ns": 23062.866071428572,
+      "mean_newton_iterations_per_step": 6.471532332171045,
+      "mean_steps_per_solve": 350.0267857142857,
+      "mean_targets_per_solve": 3.0,
+      "newton_failures": 0,
+      "newton_iterations": 514105,
+      "order": "first",
+      "segment_targets": 672,
+      "solves": 224,
+      "steps": 78406
+    },
+    "higher": {
+      "construction_wall_time_ns": 27374914,
+      "error_test_failure_rate": 0.023806515201293944,
+      "error_test_failures": 942,
+      "linear_solver_setups": 2631,
+      "linear_solver_setups_from_convergence_fail": 0,
+      "linear_solver_setups_from_error_test_fail": 942,
+      "mean_augmented_state_width": 102.0,
+      "mean_construction_wall_time_ns": 380207.1388888889,
+      "mean_newton_iterations_per_step": 1.165255629406859,
+      "mean_steps_per_solve": 536.4861111111111,
+      "mean_targets_per_solve": 3.0,
+      "newton_failures": 0,
+      "newton_iterations": 46108,
+      "order": "higher",
+      "segment_targets": 216,
+      "solves": 72,
+      "steps": 38627
+    },
+    "second": {
+      "construction_wall_time_ns": 22711574,
+      "error_test_failure_rate": 0.009656499429874572,
+      "error_test_failures": 3252,
+      "linear_solver_setups": 23139,
+      "linear_solver_setups_from_convergence_fail": 0,
+      "linear_solver_setups_from_error_test_fail": 3252,
+      "mean_augmented_state_width": 10.204379562043796,
+      "mean_construction_wall_time_ns": 23682.558915537018,
+      "mean_newton_iterations_per_step": 1.1621947453439756,
+      "mean_steps_per_solve": 347.7747653806048,
+      "mean_targets_per_solve": 3.0,
+      "newton_failures": 0,
+      "newton_iterations": 391390,
+      "order": "second",
+      "segment_targets": 2877,
+      "solves": 959,
+      "steps": 333516
+    },
+    "value": {
+      "construction_wall_time_ns": 25481023,
+      "error_test_failure_rate": 0.006124522096223127,
+      "error_test_failures": 8495,
+      "linear_solver_setups": 111288,
+      "linear_solver_setups_from_convergence_fail": 0,
+      "linear_solver_setups_from_error_test_fail": 8495,
+      "mean_augmented_state_width": 2.0,
+      "mean_construction_wall_time_ns": 5136.267486393872,
+      "mean_newton_iterations_per_step": 1.1327453215356076,
+      "mean_steps_per_solve": 277.8778472082241,
+      "mean_targets_per_solve": 3.0,
+      "newton_failures": 0,
+      "newton_iterations": 1571171,
+      "order": "value",
+      "segment_targets": 14883,
+      "solves": 4961,
+      "steps": 1378552
+    }
+  },
+  "threads": 1,
+  "top_self_time_frames": [
+    {
+      "function": "alloc::alloc::alloc",
+      "samples": 162
+    },
+    {
+      "function": "mantra_model::evaluate_expression_forward::<mantra_model::ForwardValue>",
+      "samples": 157
+    },
+    {
+      "function": "mantra_model::tensor::multiset_len",
+      "samples": 132
+    },
+    {
+      "function": "mantra_model::higher_order_dual::leibniz_sum",
+      "samples": 131
+    },
+    {
+      "function": "alloc::alloc::dealloc_nonnull",
+      "samples": 85
+    },
+    {
+      "function": "mantra_model::evaluate_expression_forward::<mantra_model::SecondOrderDual>",
+      "samples": 73
+    },
+    {
+      "function": "mantra_model::tensor::colex_rank::{closure#0}",
+      "samples": 64
+    },
+    {
+      "function": "mantra_model::tensor::colex_rank_offset::{closure#0}",
+      "samples": 62
+    },
+    {
+      "function": "<mantra_model::tensor::Tensor3>::offset",
+      "samples": 52
+    },
+    {
+      "function": "<u8 as core::slice::cmp::SliceOrd>::compare",
+      "samples": 51
+    },
+    {
+      "function": "__pthread_atfork_parent_handlers",
+      "samples": 30
+    },
+    {
+      "function": "alloc::alloc::alloc_zeroed",
+      "samples": 22
+    },
+    {
+      "function": "<alloc::collections::btree::map::BTreeMap<mantra_types::SemanticId, mantra_model::ForwardValue>>::bulk_build_from_sorted_iter::<alloc::vec::Vec<(mantra_types::SemanticId, mantra_model::ForwardValue)>>",
+      "samples": 17
+    },
+    {
+      "function": "<mantra_types::SemanticId as core::clone::Clone>::clone",
+      "samples": 16
+    },
+    {
+      "function": "mantra_model::evaluate_expression_forward::<mantra_model::higher_order_dual::HigherOrderDual>",
+      "samples": 14
+    },
+    {
+      "function": "<mantra_model::tensor::Tensor4>::offset",
+      "samples": 13
+    },
+    {
+      "function": "<diffsol_la::linear_solver::nalgebra::lu::LU<f64> as diffsol_la::linear_solver::LinearSolver<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>>::solve_in_place",
+      "samples": 13
+    },
+    {
+      "function": "<alloc::collections::btree::map::IntoIter<mantra_types::SemanticId, alloc::collections::btree::set_val::SetValZST>>::dying_next",
+      "samples": 13
+    },
+    {
+      "function": "<alloc::collections::btree::map::IntoIter<mantra_types::SemanticId, mantra_model::ForwardValue> as core::ops::drop::Drop>::drop",
+      "samples": 13
+    },
+    {
+      "function": "mantra_model::evaluate_individual_forward::<mantra_model::ForwardValue>",
+      "samples": 13
+    },
+    {
+      "function": "core::ptr::copy_nonoverlapping::<u8>",
+      "samples": 12
+    },
+    {
+      "function": "alloc::vec::from_elem::<alloc::vec::Vec<f64>>",
+      "samples": 11
+    },
+    {
+      "function": "<alloc::collections::btree::map::IntoIter<alloc::string::String, serde_json::value::Value>>::dying_next",
+      "samples": 10
+    },
+    {
+      "function": "<mantra_model::higher_order_dual::HigherOrderDual as mantra_model::DualNumber>::multiply_owned",
+      "samples": 10
+    },
+    {
+      "function": "<f64>::powf",
+      "samples": 9
+    },
+    {
+      "function": "core::ptr::drop_glue::<mantra_model::JointSecondOrderIndividualValue>",
+      "samples": 8
+    },
+    {
+      "function": "<diffsol::ode_solver::bdf::Bdf<diffsol::ode_equations::OdeSolverEquations<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, diffsol::op::closure_with_sens::ClosureWithSens<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::solve_ode_run::{closure#11}, mantra_engine::ode::solve_ode_run::{closure#14}, mantra_engine::ode::solve_ode_run::{closure#15}>, diffsol::op::constant_closure_with_sens::ConstantClosureWithSens<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::solve_ode_run::{closure#16}, mantra_engine::ode::solve_ode_run::{closure#17}>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>>, diffsol_la::linear_solver::nalgebra::lu::LU<f64>, diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, diffsol::ode_equations::sens_equations::SensEquations<diffsol::ode_equations::OdeSolverEquations<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, diffsol::op::closure_with_sens::ClosureWithSens<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::solve_ode_run::{closure#11}, mantra_engine::ode::solve_ode_run::{closure#14}, mantra_engine::ode::solve_ode_run::{closure#15}>, diffsol::op::constant_closure_with_sens::ConstantClosureWithSens<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::solve_ode_run::{closure#16}, mantra_engine::ode::solve_ode_run::{closure#17}>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>>>>>::_update_diff",
+      "samples": 7
+    },
+    {
+      "function": "core::ptr::copy_nonoverlapping::<f64>",
+      "samples": 7
+    },
+    {
+      "function": "core::ptr::copy::<core::mem::maybe_uninit::MaybeUninit<mantra_types::SemanticId>>",
+      "samples": 7
+    },
+    {
+      "function": "<diffsol::op::bdf::BdfCallable<&diffsol::ode_equations::OdeSolverEquations<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, diffsol::op::closure::Closure<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::solve_ode_segment_second_order::{closure#3}, mantra_engine::ode::solve_ode_segment_second_order::{closure#6}>, diffsol::op::constant_closure::ConstantClosure<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>, mantra_engine::ode::solve_ode_segment_second_order::{closure#7}>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>, diffsol::op::unit::UnitCallable<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>>>>::set_psi::<diffsol_la::matrix::dense_nalgebra_serial::NalgebraMat<f64>>",
+      "samples": 6
+    },
+    {
+      "function": "<alloc::collections::btree::set::BTreeSet<mantra_types::SemanticId>>::remove::<mantra_types::SemanticId>",
+      "samples": 6
+    },
+    {
+      "function": "<alloc::collections::btree::map::IntoIter<mantra_types::SemanticId, mantra_model::SecondOrderDual>>::dying_next",
+      "samples": 5
+    },
+    {
+      "function": "<alloc::collections::btree::set::BTreeSet<mantra_types::SemanticId>>::insert",
+      "samples": 5
+    },
+    {
+      "function": "<mantra_model::ForwardValue as mantra_model::DualNumber>::divide_owned",
+      "samples": 5
+    },
+    {
+      "function": "__kernelrpc_mach_vm_allocate_trap",
+      "samples": 5
+    },
+    {
+      "function": "<faer::col::generic::Col<faer::col::colmut::Mut<f64, faer::utils::bound::Dim>>>::copy_from::<f64, faer::col::generic::Col<faer::col::colref::Ref<f64, faer::utils::bound::Dim>>>",
+      "samples": 4
+    },
+    {
+      "function": "<alloc::raw_vec::RawVecInner>::try_allocate_in",
+      "samples": 4
+    },
+    {
+      "function": "mantra_model::higher_order_dual::compose_scalar_owned",
+      "samples": 4
+    },
+    {
+      "function": "<alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut, mantra_types::SemanticId, alloc::collections::btree::set_val::SetValZST, alloc::collections::btree::node::marker::LeafOrInternal>, alloc::collections::btree::node::marker::KV>>::remove_kv_tracking::<<alloc::collections::btree::map::entry::OccupiedEntry<mantra_types::SemanticId, alloc::collections::btree::set_val::SetValZST>>::remove_kv::{closure#0}, alloc::alloc::Global>",
+      "samples": 4
+    },
+    {
+      "function": "_open$NOCANCEL",
+      "samples": 4
+    }
+  ],
+  "total_linear_solver_setups": 142812,
+  "total_newton_iterations": 2522774
+}
