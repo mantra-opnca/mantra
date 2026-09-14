@@ -75,6 +75,16 @@ are reported here rather than only in commit history:
    confirm it. Filed as **[issue #114](https://github.com/jprybylski/mantra/issues/114)**:
    `converged` is unreliable in both directions (false positive on Tier 0's default config, false
    negative on Tier 1's tightened one) and cannot currently be trusted as a standalone signal.
+   **Resolved**: the false-positive mechanism (the objective-plateau stopping check in
+   `run_descent`/`bfgs.rs`/`rbfgs.rs` declaring `converged: true` from a tiny accepted-step
+   objective decrease alone, with no requirement that the gradient actually be small) is fixed in
+   code via `FitConfig::plateau_gradient_multiplier`. Tier 1's false negative is closed out as
+   *mitigated, not eliminated*: `Rtr` became the default optimizer everywhere (see "Decision:
+   `Rtr` becomes every tier's optimizer, and the CLI's default (#152)" below) and does not
+   exhibit this slow-terminal-convergence symptom; a caller who explicitly selects
+   `--optimizer natural-gradient` on a similarly slow-converging problem can still see an honest
+   `converged: false` via the iteration cap, which is real optimizer behavior, not a miscalibrated
+   flag.
 5. **Because MANTRA now closely tracks two independently-implemented tools**, the remaining
    downward bias in Omega-variance estimates (roughly −5% to −13% across tiers, see Results) can
    now be stated as a **verified property of the estimation method and design combination**, not
@@ -86,12 +96,15 @@ are reported here rather than only in commit history:
    against an independent implementation on the identical simulated data.
 
 **Practical consequence for `verify_calibration_ladder.py`**: since `converged`/
-`uncertainty_qualified` are known-unreliable (point 4), the verification script no longer requires
-them to include a replicate in its bias/coverage aggregates — it uses every replicate with
-`status == "success"` (see `qualifying_records()`). The raw convergence rate is still reported per
-tier for visibility, but is no longer gated on, since gating on a known-unreliable flag would
-either hide a real regression or manufacture a false failure, and this script cannot currently
-tell which without re-running an external comparator (impractical per-commit).
+`uncertainty_qualified` were known-unreliable (point 4, now resolved in code — see above), the
+verification script no longer requires them to include a replicate in its bias/coverage aggregates
+— it uses every replicate with `status == "success"` (see `qualifying_records()`). The raw
+convergence rate is still reported per tier for visibility, but stays ungated: this ladder runs
+`Rtr` exclusively for every tier (see below), never the `NaturalGradient`/`Bfgs`/`Rbfgs` paths
+#114's fix applies to, so the rate isn't diagnostic either way, and a caller who explicitly selects
+`--optimizer natural-gradient` on a slow-converging problem can still produce an honest
+`converged: false` this script can't distinguish from a regression without an external comparator
+(impractical per-commit).
 
 This does not mean everything is now validated to the same standard: Tier 6 was **not**
 re-checked against an external tool in this pass (nlmixr2 can fit ODE-based Michaelis-Menten
@@ -462,7 +475,7 @@ smoke scale (n=20). Comparing against the stale checked-in full report (predatin
 
 | Tier 0 metric | stale full report (n=500) | re-measured now (n=500) | full-mode gate |
 |---|---|---|---|
-| converged | 0/500 | 498/500 | not gated (#114) |
+| converged | 0/500 | 498/500 | not gated (#114, resolved — see above) |
 | `THETA` mean absolute bias | 12.8% | 2.75% | <=5% (passes) |
 | `SIGMA_ADD` mean absolute bias | 31.7% | 5.06% | <=5% (barely fails) |
 | `omega_variance[ETA_THETA]` mean absolute bias | 40.1% | 19.9% | <=5% (fails) |
@@ -588,8 +601,9 @@ With no other change to the harness's own fit (single start from a perturbed ini
 `Rtr`-continued minimum on 3/500 replicates (`replicate` 200, 377, 418), by 50.3, 21.1, and 11.8
 nats respectively — far larger than numerical noise. All three are exactly the genuinely
 degenerate, `converged: false`, 5-iteration fits already visible in the dataset-identity check
-(replicate 200's own biases run from -486% to +271%) — the known-unreliable `converged` pattern
-tracked in #114, not a new defect, but confirmation that continuing `Rtr` from a bad point doesn't
+(replicate 200's own biases run from -486% to +271%) — an honest `Rtr` non-convergence report
+(`Rtr` is untouched by #114, which was about `NaturalGradient`/`Bfgs`/`Rbfgs`'s `run_descent`-style
+plateau check), not a new defect, but confirmation that continuing `Rtr` from a bad point doesn't
 escape whatever basin it landed in. Refitting these same three replicates *from truth* instead (the
 `calibration_ladder_design_scaling.rs` mechanism used in Step 3 below, at its baseline 1x scale)
 converges cleanly (`converged: true`) to an objective *below* truth every time — 65.807 vs 67.784,
@@ -698,7 +712,7 @@ full-scale run since this fix landed surfaces a different, unexplained problem s
 | [#111](https://github.com/jprybylski/mantra/issues/111) | `domain: "real"` fixed effects get ~zero gradient in `generic_ode` | Fixed (Tier 0 uses `domain: "real"` again) |
 | [#112](https://github.com/jprybylski/mantra/issues/112) | Tier 6 `generic_ode` fitting is disproportionately slow (23+ CPU-min for 8 subjects) | Fixed (#117, #118, #119, #124 — a 30-iteration fit is now ~17-45s) |
 | [#113](https://github.com/jprybylski/mantra/issues/113) | Tier 6 fixture under-identified (2.7 subjects/Omega-term, KA/Km/Vmax ridge) | **Fixed** — single random effect + repositioned sampling windows; `KA` mean absolute bias 42-61% → 8.9% |
-| [#114](https://github.com/jprybylski/mantra/issues/114) | `converged` flag unreliable in both directions | Worked around in verification methodology, not fixed |
+| [#114](https://github.com/jprybylski/mantra/issues/114) | `converged` flag unreliable in both directions | **Closed** — false positive fixed in code (`FitConfig::plateau_gradient_multiplier` gates the objective-plateau check in `run_descent`/`bfgs.rs`/`rbfgs.rs` on a bounded gradient); false negative (Tier 1's slow terminal convergence under `NaturalGradient`) closed as mitigated, not eliminated, by `Rtr` becoming the default optimizer (#152) |
 | [#132](https://github.com/jprybylski/mantra/issues/132) | Tier 0 (`domain: "real"`) fails every full-scale gate; optimizer stops after ~7 iterations (mean) of a 250 budget | **Closed** — original symptom fixed (confirmed at full scale); empirical draw-based coverage fix (see "Fix" section above) resolves Tier 0's relative-bias gates and 1 of 3 coverage gates. Residual (2 coverage checks) tracked in [#162](https://github.com/jprybylski/mantra/issues/162) |
 | [#133](https://github.com/jprybylski/mantra/issues/133) | Tier 6 fits still don't converge in 250 iterations; coverage below nominal even for `KA`/`V` | Filed (side-discovery while implementing #113); re-investigated post-#143/#154/#155/#157 — not fixed under `NaturalGradient` (larger `max_iterations`/`FisherScoring` both ruled out), but `OptimizerKind::Rtr` resolves it (2-6x lower bias, 29/30 converged vs. 0/28) — **closed** |
 | [#134](https://github.com/jprybylski/mantra/issues/134) | Tier 1/2 full-scale (500-replicate) gates have never been validated; some fail (omega/residual coverage, mean-absolute bias) | **Closed** — now validated: the empirical draw-based coverage fix (see "Fix" section above) resolves all relative-bias gates and most coverage gates (Tier 1 5/6, Tier 2 6/8). Residual (3 coverage checks) tracked in [#162](https://github.com/jprybylski/mantra/issues/162) |
@@ -762,7 +776,7 @@ yet fully closed," not "resolved." See that section for the exact before/after n
 residual-gap analysis; the table below keeps reporting Tiers 1/2 at smoke scale (see below) and
 Tier 6's own separate, not-hard-gated numbers.
 
-| Tier | N | Converged (unreliable, see #114) | Fixed-effect mean bias | Omega/residual mean bias | Laplace-vs-quadrature (mean, max) |
+| Tier | N | Converged (pre-#152 `NaturalGradient` numbers, #114-unreliable at the time — see above) | Fixed-effect mean bias | Omega/residual mean bias | Laplace-vs-quadrature (mean, max) |
 |---|---|---|---|---|---|
 | 0 | 40 | 498/500 (full) | THETA +2.75% (full; passes) | SIGMA_ADD +5.06%, omega_variance +19.9% (full; pass re-baselined bounds, see "Fix" above) | see "Fix" section above (Laplace-vs-quadrature at a converged fit is ~0, per #132's own resolution) |
 | 1 | 24 | 1/20 (smoke) | CL +0.9%, V +0.1% | SIGMA_ADD +0.1%, omega_variance −5.5% / −8.9% | 10.4, 18.5 (smoke) |
@@ -783,7 +797,8 @@ section above and issue #133 for why this remains looser than Tiers 1/2 despite 
 fixed.
 
 Tier 1's smoke-scale convergence rate (1/20) looks alarming in isolation but is the
-confirmed-false-negative from #114 above, not a sign the fits are wrong — its fixed-effect and
+confirmed false-negative symptom #114 documented above (now closed as mitigated by `Rtr`'s
+default, not a sign the fits are wrong) — its fixed-effect and
 omega bias numbers in this table are the ones independently verified against `nlmixr2` to be
 accurate.
 

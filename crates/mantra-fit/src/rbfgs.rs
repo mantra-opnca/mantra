@@ -260,7 +260,10 @@ pub fn fit_rbfgs(
             .sum();
         let rel_obj_change =
             (current_common_obj - cand_common_obj).abs() / (current_common_obj.abs() + 1.0);
-        if next_grad_norm < config.gradient_tolerance || rel_obj_change < 1e-9 {
+        if next_grad_norm < config.gradient_tolerance
+            || (rel_obj_change < config.objective_tolerance
+                && next_grad_norm < config.gradient_tolerance * config.plateau_gradient_multiplier)
+        {
             converged = true;
         }
 

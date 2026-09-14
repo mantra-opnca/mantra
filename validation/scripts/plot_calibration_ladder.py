@@ -29,9 +29,10 @@ BAD = "#f87171"
 
 
 def qualifying(tier: dict) -> list[dict]:
-    # See verify_calibration_ladder.py's qualifying_records() / issue #114: MANTRA's own
-    # converged/uncertainty_qualified flags are known-unreliable in both directions, so this
-    # plots all successful replicates rather than filtering on those flags.
+    # See verify_calibration_ladder.py's qualifying_records() / issue #114 (resolved): this
+    # ladder runs `Rtr` exclusively, not the `NaturalGradient`/`Bfgs`/`Rbfgs` paths #114's
+    # convergence-flag fix applies to, so plots all successful replicates rather than filtering
+    # on `converged`/`uncertainty_qualified`.
     return [r for r in tier["replicates"] if r.get("status") == "success"]
 
 

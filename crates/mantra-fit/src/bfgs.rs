@@ -318,7 +318,9 @@ pub(crate) fn run_quasi_newton(
                 .map(|s| s.laplace_nll)
                 .sum();
             let diff = (current_common_obj - cand_common_obj).abs();
-            if diff <= config.objective_tolerance * (1.0 + current_common_obj.abs()) {
+            if diff <= config.objective_tolerance * (1.0 + current_common_obj.abs())
+                && norm < config.gradient_tolerance * config.plateau_gradient_multiplier
+            {
                 converged = true;
                 model = next_model;
                 break;

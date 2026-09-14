@@ -7,7 +7,8 @@ and checks, per tier (0, 1, 2, 6 — Tiers 3/4/5/7/8/9 are out of scope for this
 
   - every requested replicate produced a record (never silently dropped, per AGENTS.md's
     "estimator failures... remain in denominators and reports" invariant);
-  - unconditional convergence rate (reported for all four tiers, gated for none — see #114);
+  - unconditional convergence rate (reported for all four tiers, gated for none — #114's
+    false-positive mechanism is fixed in code, but this ladder runs `Rtr` exclusively, see below);
   - conditional-on-converged relative bias per parameter (real accuracy gates for Tiers 0/1/2;
     Tier 6 gets an explicit but loose regression-guard bound, not an accuracy claim — see below);
   - 95% interval coverage, checked via a Wilson score confidence interval on the observed
@@ -189,10 +190,22 @@ def qualifying_records(tier: dict) -> list[dict]:
     # config reported `converged: true` at a materially wrong point, and Tier 1's tightened config
     # reports `converged: false` on 19/20 replicates despite matching an independent tool to
     # within ~1% on every one of them (`uncertainty_qualified` was never true without `converged`
-    # also being true in any tier, so it adds no independent signal here). Until #114 is fixed,
-    # "successful" (no numerical error) is the only criterion this script can apply on its own;
-    # the raw convergence rate is still reported per tier (see `check_convergence_rate`) as
-    # informational context, not as a gate.
+    # also being true in any tier, so it adds no independent signal here).
+    #
+    # #114's own root cause (the objective-plateau stopping check in `run_descent`/`bfgs.rs`/
+    # `rbfgs.rs` setting `converged = true` from a tiny accepted-step objective decrease with no
+    # gradient-magnitude safeguard — Tier 0's exact false-positive mechanism) is now fixed in
+    # code: see `FitConfig::plateau_gradient_multiplier` in `crates/mantra-fit/src/lib.rs`. Tier
+    # 1's false negative (slow terminal convergence under `NaturalGradient`) is closed out as
+    # mitigated, not eliminated, by `Rtr` becoming the default optimizer everywhere (#152) rather
+    # than by a `NaturalGradient`-internal fix. This ladder itself now runs `Rtr` exclusively for
+    # all four tiers (see `TierSpec::optimizer` in `calibration_ladder.rs`), so it never exercised
+    # the fixed code paths to begin with and can't be used as before/after evidence for this fix —
+    # "successful" (no numerical error) remains the only criterion this script applies here; the
+    # raw convergence rate is still reported per tier (see `check_convergence_rate`) as
+    # informational context, not as a gate, since a caller who explicitly selects
+    # `--optimizer natural-gradient` on a slowly-converging problem can still see an honest
+    # `converged: false` this script isn't designed to distinguish from a regression.
     return successful_records(tier)
 
 
@@ -207,14 +220,16 @@ def check_replicate_count(tier: dict, requested: int, checks: list) -> None:
 
 
 def check_convergence_rate(tier: dict, floor: float, checks: list) -> None:
-    # Reported, not gated (`passed` is always true): issue #114 found MANTRA's own `converged`
-    # flag unreliable in both directions (a false positive on Tier 0's default config, false
-    # negatives on 19/20 of Tier 1's tightened-tolerance replicates despite those replicates
-    # matching an independent nlmixr2 fit to within ~1%). Gating on this rate would either hide a
-    # real false-positive regression or manufacture a false failure from a known false-negative,
-    # neither of which this script can currently distinguish without running an external
-    # comparator (impractical for a per-commit check). Kept as a per-tier informational count so a
-    # gross regression (e.g. rate collapsing to 0%) is still visible in the summary JSON.
+    # Reported, not gated (`passed` is always true). Issue #114's false-positive mechanism (a
+    # false positive on Tier 0's default config) is fixed in code — see `qualifying_records`
+    # above — but gating stays off here for a different reason: this ladder runs `Rtr`
+    # exclusively for every tier, never the `NaturalGradient`/`Bfgs`/`Rbfgs` paths #114 was about,
+    # so this rate isn't diagnostic of that fix one way or the other. It's also still not a safe
+    # gate in general: a caller who explicitly selects `--optimizer natural-gradient` on a
+    # slowly-converging problem (Tier 1's originally-measured false-negative symptom) can produce
+    # an honest `converged: false` this script can't distinguish from a real regression without an
+    # external comparator (impractical for a per-commit check). Kept as a per-tier informational
+    # count so a gross regression (e.g. rate collapsing to 0%) is still visible in the summary JSON.
     if tier["tier"] not in TIERS_WITH_CONVERGENCE_FLOOR:
         return
     total = len(tier["replicates"])
