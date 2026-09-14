@@ -10,6 +10,13 @@ sampling-importance-resampling (SIR) implementation remains a comparator and #10
 
 ![Single-pass geometric uncertainty and secondary SIR diagnostics](assets/geometric-uncertainty-diagnostics.svg)
 
+Issue #168: the 128-draw / (1000,200)+(1000,400)-SIR-schedule study above is the on-demand full
+study (`just geometric-uncertainty-full`), not what runs every commit. `just validation` runs a
+reduced 32-draw / (250,50)+(250,100) smoke slice inline instead (same two-iteration SIR structure
+and resample ratios), written to `reports/draws_smoke.json` and plotted to
+`assets/geometric-uncertainty-diagnostics-smoke.svg` — the observations and images below describe
+the full study only.
+
 ## Headline result
 
 The geometry-first methods achieve both parts of the spike's objective.

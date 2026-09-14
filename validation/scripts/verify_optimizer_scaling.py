@@ -2,7 +2,8 @@
 """Automated verification script for population optimizer parameter scaling benchmarks (Issue #75).
 
 Validates:
-1. All 4 parameter tiers (D = 11, 22, 37, 56) are present in the benchmark report.
+1. Every tier requested for this `--mode` (smoke: D = 5, 8; full: D = 5, 8, 11, 13) is present in
+   the benchmark report.
 2. For every tier, all primary population optimizers (Natural Gradient, Fisher, BFGS, L-BFGS, RBFGS, RTR):
    - Successfully complete without numerical failure.
    - Achieve monotonic objective decrease (Delta NLL > 0).
@@ -12,6 +13,13 @@ Validates:
    - Dense BFGS / RBFGS exhibit O(D^2) step update complexity.
    - Natural Gradient achieves competitive per-step cost due to block-diagonal curvature structure.
 4. Parameter recovery error across all optimizers remains bounded on identifiable parameters.
+
+Issue #168: `--mode smoke` (D = 5, 8 only; runs inside `just validation`) vs `--mode full`
+(D = 5, 8, 11, 13; on demand via `just optimizer-scaling`) — mirrors the calibration-ladder split.
+Smoke mode skips the peak-heap-memory assertion: that data only exists once a
+`--features memory-benchmark` pass has populated the report (see
+`optimizer_scaling_benchmark.rs`'s `previous_memory` backfill), which only the full,
+on-demand recipe runs — collecting it on every commit would defeat the point of a fast smoke slice.
 """
 
 import json
@@ -19,27 +27,45 @@ import math
 import pathlib
 import sys
 
-ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
-REPORT_PATH = ROOT / "validation" / "optimizer_scaling" / "reports" / "optimizer_scaling_benchmark.json"
+EXPECTED_DIMS = {
+    "smoke": [5, 8],
+    "full": [5, 8, 11, 13],
+}
 
 
 def main():
-    if not REPORT_PATH.exists():
-        print(f"Error: Report file does not exist: {REPORT_PATH}", file=sys.stderr)
+    args = sys.argv[1:]
+    root = pathlib.Path(args[0] if args and not args[0].startswith("--") else ".").resolve()
+    mode = "full"
+    if "--mode" in args:
+        mode = args[args.index("--mode") + 1]
+    if mode not in EXPECTED_DIMS:
+        print(f"Error: unknown --mode {mode!r} (expected 'smoke' or 'full')", file=sys.stderr)
         sys.exit(1)
 
-    with open(REPORT_PATH) as f:
+    report_name = (
+        "optimizer_scaling_benchmark.json"
+        if mode == "full"
+        else "optimizer_scaling_benchmark_smoke.json"
+    )
+    report_path = root / "validation" / "optimizer_scaling" / "reports" / report_name
+
+    if not report_path.exists():
+        print(f"Error: Report file does not exist: {report_path}", file=sys.stderr)
+        sys.exit(1)
+
+    with open(report_path) as f:
         data = json.load(f)
 
+    expected_dims = EXPECTED_DIMS[mode]
     tiers = data.get("tiers", [])
-    if len(tiers) != 4:
-        print(f"Error: Expected 4 tiers, found {len(tiers)}", file=sys.stderr)
+    if len(tiers) != len(expected_dims):
+        print(f"Error: Expected {len(expected_dims)} tiers, found {len(tiers)}", file=sys.stderr)
         sys.exit(1)
 
-    print("Verifying Population Optimizer Parameter Scaling Benchmark Results...")
-    print(f"Report: {REPORT_PATH}")
+    print(f"Verifying Population Optimizer Parameter Scaling Benchmark Results (mode={mode})...")
+    print(f"Report: {report_path}")
 
-    expected_dims = [5, 8, 11, 13]
     step_times = {}
 
     for i, tier in enumerate(tiers):
@@ -65,11 +91,12 @@ def main():
             step_ms = opt.get("avg_step_time_ms", 0.0)
             step_times[name].append((dim, step_ms))
 
-            memory = opt.get("memory", {})
-            peak_incremental = memory.get("peak_incremental_bytes")
-            if not isinstance(peak_incremental, int) or peak_incremental <= 0:
-                print(f"Error: Optimizer {name} at D={dim} lacks a positive peak Rust-heap measurement", file=sys.stderr)
-                sys.exit(1)
+            if mode == "full":
+                memory = opt.get("memory", {})
+                peak_incremental = memory.get("peak_incremental_bytes")
+                if not isinstance(peak_incremental, int) or peak_incremental <= 0:
+                    print(f"Error: Optimizer {name} at D={dim} lacks a positive peak Rust-heap measurement", file=sys.stderr)
+                    sys.exit(1)
 
             print(f"  {name:<18} | Iters: {iters:>2} | Step: {step_ms:>6.1f} ms | ΔNLL: {delta_nll:>8.2f} | Error: {opt.get('mean_parameter_rel_error_pct', 0.0):>5.1f}%")
 

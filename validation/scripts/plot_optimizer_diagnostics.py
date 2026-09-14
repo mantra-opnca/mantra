@@ -9,14 +9,23 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+args = sys.argv[1:]
+ROOT = pathlib.Path(args[0] if args and not args[0].startswith("--") else ".").resolve()
+MODE = "full"
+if "--mode" in args:
+    MODE = args[args.index("--mode") + 1]
+if MODE not in ("smoke", "full"):
+    print(f"Error: unknown --mode {MODE!r} (expected 'smoke' or 'full')", file=sys.stderr)
+    sys.exit(1)
+
 OPTIMIZERS_DIR = ROOT / "validation" / "optimizers"
 REPORTS_DIR = OPTIMIZERS_DIR / "reports"
 ASSETS_DIR = OPTIMIZERS_DIR / "assets"
 REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 ASSETS_DIR.mkdir(parents=True, exist_ok=True)
 
-REPORT_PATH = REPORTS_DIR / "optimizer_ablation_benchmark.json"
+REPORT_NAME = "optimizer_ablation_benchmark.json" if MODE == "full" else "optimizer_ablation_benchmark_smoke.json"
+REPORT_PATH = REPORTS_DIR / REPORT_NAME
 if not REPORT_PATH.exists():
     print(f"Report {REPORT_PATH} not found. Run cargo run --release -p mantra-fit --example optimizer_ablation_benchmark first.")
     sys.exit(1)
@@ -160,8 +169,9 @@ ax4.set_ylabel("Laplace NLL", fontsize=10, color=TEXT_LIGHT)
 ax4.legend(loc="upper right", frameon=True, facecolor=BG_CARD, edgecolor=BORDER_CARD, fontsize=8.5)
 
 plt.tight_layout(rect=[0, 0.03, 1, 0.93])
-fig1.savefig(ASSETS_DIR / "optimizer-convergence.png", dpi=200, facecolor=BG_PAGE)
-fig1.savefig(ASSETS_DIR / "optimizer-convergence.svg", facecolor=BG_PAGE)
+convergence_stem = "optimizer-convergence" if MODE == "full" else "optimizer-convergence-smoke"
+fig1.savefig(ASSETS_DIR / f"{convergence_stem}.png", dpi=200, facecolor=BG_PAGE)
+fig1.savefig(ASSETS_DIR / f"{convergence_stem}.svg", facecolor=BG_PAGE)
 plt.close(fig1)
 
 # ==============================================================================
@@ -216,8 +226,9 @@ if bar_opts:
     ax_err.legend(loc="upper right", frameon=True, facecolor=BG_CARD, edgecolor=BORDER_CARD, fontsize=8.5)
 
 plt.tight_layout(rect=[0, 0.03, 1, 0.93])
-fig2.savefig(ASSETS_DIR / "optimizer-step-profile.png", dpi=200, facecolor=BG_PAGE)
-fig2.savefig(ASSETS_DIR / "optimizer-step-profile.svg", facecolor=BG_PAGE)
+step_profile_stem = "optimizer-step-profile" if MODE == "full" else "optimizer-step-profile-smoke"
+fig2.savefig(ASSETS_DIR / f"{step_profile_stem}.png", dpi=200, facecolor=BG_PAGE)
+fig2.savefig(ASSETS_DIR / f"{step_profile_stem}.svg", facecolor=BG_PAGE)
 plt.close(fig2)
 
 print(f"Generated optimizer validation diagnostics in {ASSETS_DIR}")

@@ -1,0 +1,26 @@
+{
+  "d3_max_abs_error": 1.5010215292932116e-13,
+  "d4_max_abs_error": 7.209788321915767e-13,
+  "description": "mammillary_linear (3 peripherals, first-order extravascular absorption, Ferrari quartic root solver) joint [fixed_log; eta] third- and fourth-order sensitivities (mantra_engine::simulate_subject_with_joint_higher_order_sensitivities) vs. mantra_reference::ode's independent closed-form matrix-exponential oracle generalized to arbitrary order, on the first dosing segment.",
+  "fixture": "fixtures/mammillary_four_compartment_extravascular.model.json + fixtures/mammillary_four_compartment_extravascular.events.json",
+  "parameters": {
+    "CL": 1.5,
+    "Ka": 0.9,
+    "Q1": 4.0,
+    "Q2": 2.0,
+    "Q3": 0.8,
+    "V": 12.0,
+    "V2": 6.0,
+    "V3": 20.0,
+    "V4": 30.0,
+    "dose": 100.0,
+    "eta": 0.1
+  },
+  "rows": [
+    {
+      "d3_max_abs_error": 1.5010215292932116e-13,
+      "d4_max_abs_error": 7.209788321915767e-13,
+      "time": 4.0
+    }
+  ]
+}

@@ -201,16 +201,58 @@ fn main() {
         "sanity check failed: got={d_a11_d_logcl} expected={expected}"
     );
 
+    // Issue #168: this oracle runs the full O(10^3)+O(10^4) exhaustive joint-tensor-index check
+    // (every entry of the third- and fourth-order tensors, an intentionally complete correctness
+    // sweep — thinning the index space would lose coverage of specific entries) at every
+    // pre-second-dose observation every commit (57s measured, dominating this file's cost since
+    // the sibling `ode_higher_order_independent_oracle_validation.rs` has half as many joint
+    // directions and runs in ~1s). `--mode smoke` keeps full index coverage but checks only the
+    // last (most cumulative) pre-second-dose timepoint instead of all of them; `--mode full`
+    // (default) checks every pre-second-dose timepoint, matching every invocation before this
+    // flag existed.
+    let mut mode = "full".to_string();
+    let mut output: Option<String> = None;
+    let args: Vec<String> = std::env::args().collect();
+    let mut arg_index = 1;
+    while arg_index < args.len() {
+        match args[arg_index].as_str() {
+            "--mode" => {
+                mode = args[arg_index + 1].clone();
+                arg_index += 2;
+            }
+            "--output" => {
+                output = Some(args[arg_index + 1].clone());
+                arg_index += 2;
+            }
+            _ => arg_index += 1,
+        }
+    }
+    assert!(
+        mode == "smoke" || mode == "full",
+        "--mode expects smoke|full, got '{mode}'"
+    );
+    let output = output.unwrap_or_else(|| {
+        "validation/mammillary/reports/mammillary_four_compartment_extravascular_higher_order.json"
+            .to_string()
+    });
+
     let second_dose_time = 8.0; // fixtures/mammillary_four_compartment_extravascular.events.json's second dose.
+    let mut candidate_records: Vec<_> = production
+        .iter()
+        .filter(|record| record.prediction.time < second_dose_time)
+        .collect();
+    if mode == "smoke" {
+        if let Some(last) = candidate_records.pop() {
+            candidate_records = vec![last];
+        }
+    }
+
     let mut rows = Vec::new();
     let mut d3_max_abs_error: f64 = 0.0;
     let mut d4_max_abs_error: f64 = 0.0;
     let mut checked = 0;
-    for record in &production {
+    for record in candidate_records {
         let time = record.prediction.time;
-        if time >= second_dose_time {
-            continue;
-        }
         let blocks = linear_ode_state_and_higher_order_sensitivity(
             &a0,
             10,
@@ -267,13 +309,13 @@ fn main() {
         "d4_max_abs_error": d4_max_abs_error,
         "rows": rows,
     });
-    let path =
-        "validation/mammillary/reports/mammillary_four_compartment_extravascular_higher_order.json";
-    fs::create_dir_all("validation/mammillary/reports").expect("create report directory");
+    if let Some(report_dir) = std::path::Path::new(&output).parent() {
+        fs::create_dir_all(report_dir).expect("create report directory");
+    }
     fs::write(
-        path,
+        &output,
         serde_json::to_string_pretty(&report).expect("serialize report") + "\n",
     )
     .expect("write report");
-    println!("wrote {path}");
+    println!("wrote {output}");
 }

@@ -71,6 +71,12 @@ To ensure fair benchmarks where optimizers converge rather than stalling in unid
 
 ## 4. Empirical Benchmark Visualizations
 
+Issue #168: the full 4-tier ($D=5,8,11,13$) sweep and peak-heap memory pass below are the
+on-demand study (`just optimizer-scaling`), not what runs every commit. `just validation` runs a
+reduced `--tiers 1,2` ($D=5,8$) smoke slice inline instead, verified by
+`verify_optimizer_scaling.py --mode smoke` against `reports/optimizer_scaling_benchmark_smoke.json`
+— the dashboard/observations below describe the full study only.
+
 ![Optimizer Scaling Dashboard](assets/optimizer_scaling_dashboard.png)
 
 ### Key Observations:

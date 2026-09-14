@@ -18,7 +18,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use mantra_data::compile_events;
@@ -55,14 +55,50 @@ struct TierMeta {
     d_total: usize,
 }
 
+/// Issue #168: `just validation` ran this benchmark's full 4-tier x 8-optimizer sweep every
+/// commit with no reduced variant, while an on-demand `optimizer-scaling` recipe duplicated the
+/// same full sweep again just to add a memory-profiling pass. `--tiers` lets `just validation`
+/// invoke a smoke slice (default: all 4 tiers, unchanged) while the on-demand recipe keeps the
+/// full sweep explicit; `--output` keeps the smoke and full reports from colliding on disk.
+fn parse_args() -> (Vec<usize>, PathBuf) {
+    let mut tiers = vec![1, 2, 3, 4];
+    let mut output = None;
+    let args: Vec<String> = std::env::args().collect();
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--tiers" => {
+                tiers = args[i + 1]
+                    .split(',')
+                    .map(|s| {
+                        s.parse()
+                            .expect("--tiers takes a comma-separated integer list")
+                    })
+                    .collect();
+                i += 2;
+            }
+            "--output" => {
+                output = Some(PathBuf::from(&args[i + 1]));
+                i += 2;
+            }
+            _ => i += 1,
+        }
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let output = output.unwrap_or_else(|| {
+        root.join("validation/optimizer_scaling/reports/optimizer_scaling_benchmark.json")
+    });
+    (tiers, output)
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let (tier_filter, timing_report_path) = parse_args();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let fixtures_dir = root.join("validation/optimizer_scaling/fixtures");
     let reports_dir = root.join("validation/optimizer_scaling/reports");
     let assets_dir = root.join("validation/optimizer_scaling/assets");
     fs::create_dir_all(&reports_dir)?;
     fs::create_dir_all(&assets_dir)?;
-    let timing_report_path = reports_dir.join("optimizer_scaling_benchmark.json");
     let mut previous_memory = BTreeMap::new();
     let mut previous_memory_measurement = serde_json::Value::Null;
     if !cfg!(feature = "memory-benchmark") && timing_report_path.exists() {
@@ -90,7 +126,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    let tiers = [
+    let tiers: Vec<TierMeta> = [
         TierMeta {
             tier_idx: 1,
             name: "tier1_1cmt_add",
@@ -131,7 +167,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             r_residual: 2,
             d_total: 13,
         },
-    ];
+    ]
+    .into_iter()
+    .filter(|tier| tier_filter.contains(&tier.tier_idx))
+    .collect();
 
     // Issue #152: generalized from a `use_fisher_policy: bool` marker to this small enum so a
     // third policy variant (`RtrMatrixFree`) could be added alongside `Default`/`FisherScoring`
@@ -197,7 +236,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("==========================================================================");
     println!("MANTRA Population Optimizer Parameter Scaling Benchmark (Issue #75)");
-    println!("Dimensions: D = 5, 8, 11, 13 | 4 max iterations per optimizer");
+    let dims: Vec<String> = tiers.iter().map(|t| t.d_total.to_string()).collect();
+    println!(
+        "Dimensions: D = {} | 4 max iterations per optimizer",
+        dims.join(", ")
+    );
     println!("==========================================================================");
 
     for tier in &tiers {
@@ -330,7 +373,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     optimizer_results.push(entry);
                 }
                 Err(err) => {
-                    println!("failed in {:>6.1} ms with error: {err}", wall_ms);
+                    println!(
+                        "failed in {:>6.1} ms (captured as failed_numerical in report, not a suite failure): {err}",
+                        wall_ms
+                    );
                     let mut entry = serde_json::json!({
                         "optimizer": label,
                         "converged": false,

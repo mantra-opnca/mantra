@@ -28,7 +28,7 @@ validation:
     cargo run -q --release -p mantra-engine --example ode_nonlinear_second_order_independent_oracle_validation
     cargo run -q --release -p mantra-engine --example mammillary_independent_oracle_validation
     cargo run -q --release -p mantra-engine --example mammillary_second_order_independent_oracle_validation
-    cargo run -q --release -p mantra-engine --example mammillary_higher_order_independent_oracle_validation
+    cargo run -q --release -p mantra-engine --example mammillary_higher_order_independent_oracle_validation -- --mode smoke --output validation/mammillary/reports/mammillary_four_compartment_extravascular_higher_order_smoke.json
     cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka.model.json fixtures/mammillary_k0ka.events.json --output validation/analytical/reports/k0ka_predictions.json
     cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka_linked.model.json fixtures/mammillary_k0ka.events.json --output validation/analytical/reports/k0ka_linked_predictions.json
     cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka.model.json fixtures/mammillary_k0ka_single.events.json --output validation/analytical/reports/k0ka_single_predictions.json
@@ -64,12 +64,12 @@ validation:
     cargo run -q --release -p mantra-cli -- evaluate-population validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_laplace_objective.json
     cargo run -q --release -p mantra-cli -- information validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_expected_information.json
     cargo run -q --release -p mantra-manifolds --example manifold_validation
-    cargo run -q --release -p mantra-fit --example optimizer_ablation_benchmark
+    cargo run -q --release -p mantra-fit --example optimizer_ablation_benchmark -- --max-iterations 8 --output validation/optimizers/reports/optimizer_ablation_benchmark_smoke.json
     python3 validation/scripts/verify_optimizer_oracles.py .
-    python3 validation/scripts/plot_optimizer_diagnostics.py .
-    cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark
-    python3 validation/scripts/verify_optimizer_scaling.py .
-    python3 validation/scripts/plot_optimizer_scaling.py .
+    python3 validation/scripts/plot_optimizer_diagnostics.py . --mode smoke
+    cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark -- --tiers 1,2 --output validation/optimizer_scaling/reports/optimizer_scaling_benchmark_smoke.json
+    python3 validation/scripts/verify_optimizer_scaling.py . --mode smoke
+    python3 validation/scripts/plot_optimizer_scaling.py . --mode smoke
     cargo run -q --release -p mantra-fit --example ode_fit_cost_comparison
     cargo run -q --release -p mantra-fit --example generic_ode_dose_boundary_restart_cost
     cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.json --output validation/geometry/reports/oral_geometry_report.json
@@ -85,10 +85,10 @@ validation:
     python3 validation/geometric_uncertainty/generate_fixture.py .
     cargo run -q --release -p mantra-cli -- fit validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --optimizer rtr --max-iterations 100 --output validation/geometric_uncertainty/reports/positive_fit.json
     cargo run -q --release -p mantra-cli -- fit validation/geometric_uncertainty/fixtures/mixed_domain_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --optimizer rtr --max-iterations 100 --output validation/geometric_uncertainty/reports/mixed_domain_fit.json
-    cargo run -q --release -p mantra-fit --example geometric_uncertainty_validation
+    cargo run -q --release -p mantra-fit --example geometric_uncertainty_validation -- --mode smoke --output validation/geometric_uncertainty/reports/draws_smoke.json
     cargo run -q --release -p mantra-cli -- uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/geometric_uncertainty/fixtures/observed_affine.uncertainty-request.json --output validation/geometric_uncertainty/reports/positive_observed_affine.json
-    python3 validation/scripts/verify_geometric_uncertainty_oracle.py .
-    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_geometric_uncertainty.py .
+    python3 validation/scripts/verify_geometric_uncertainty_oracle.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_geometric_uncertainty.py . --mode smoke
     cargo run -q --release -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --replicates 10 --seed 20260901 --with-variability --output validation/simulation/reports/oral_simulation_replicates.json
     cargo run -q --release -p mantra-cli -- uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/simulation/fixtures/parameter_uncertainty.uncertainty-request.json --output validation/simulation/reports/parameter_uncertainty_source.json
     cargo run -q --release -p mantra-cli -- simulate validation/geometric_uncertainty/fixtures/positive_initial.model.json fixtures/one_compartment_oral.events.json --replicates 20 --seed 20260901 --parameter-uncertainty-report validation/simulation/reports/parameter_uncertainty_source.json --output validation/simulation/reports/oral_simulation_parameter_uncertainty.json
@@ -289,13 +289,45 @@ laplace-joint-hessian-vector-spike:
 damped-newton-exchangeable-decoys-spike:
     cargo run --release -p mantra-fit --example damped_newton_exchangeable_decoys_spike
 
+# Full mammillary_linear joint higher-order (3rd/4th) sensitivity oracle, exhaustively checking
+# every joint-tensor-index entry at every pre-second-dose timepoint (issue #32). `just validation`
+# runs a reduced --mode smoke slice inline instead (issue #168) — same exhaustive index coverage,
+# just the last (most cumulative) timepoint instead of all of them — this is the on-demand full
+# study.
+mammillary-higher-order-full:
+    cargo run -q --release -p mantra-engine --example mammillary_higher_order_independent_oracle_validation -- --mode full --output validation/mammillary/reports/mammillary_four_compartment_extravascular_higher_order.json
+
+# Full 30-max-iterations population optimizer ablation study (issue #75). `just validation` runs
+# a reduced --max-iterations 8 smoke slice inline instead (issue #168) — same optimizer set, less
+# convergence evidence per optimizer — this is the on-demand full study.
+optimizer-ablation:
+    cargo run -q --release -p mantra-fit --example optimizer_ablation_benchmark -- --max-iterations 30 --output validation/optimizers/reports/optimizer_ablation_benchmark.json
+    python3 validation/scripts/verify_optimizer_oracles.py .
+    python3 validation/scripts/plot_optimizer_diagnostics.py . --mode full
+
+# Full 1000-sample/(200,400)-resample SIR schedule and 128-draw geometric uncertainty study
+# (issue #39). `just validation` runs a reduced --mode smoke slice inline instead (issue #168) —
+# same two-iteration SIR structure and resample ratios, ~4x less raw Monte Carlo volume — this is
+# the on-demand full study.
+geometric-uncertainty-full:
+    python3 validation/geometric_uncertainty/generate_fixture.py .
+    cargo run -q --release -p mantra-cli -- fit validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --optimizer rtr --max-iterations 100 --output validation/geometric_uncertainty/reports/positive_fit.json
+    cargo run -q --release -p mantra-cli -- fit validation/geometric_uncertainty/fixtures/mixed_domain_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --optimizer rtr --max-iterations 100 --output validation/geometric_uncertainty/reports/mixed_domain_fit.json
+    cargo run -q --release -p mantra-fit --example geometric_uncertainty_validation -- --mode full --output validation/geometric_uncertainty/reports/draws.json
+    cargo run -q --release -p mantra-cli -- uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/geometric_uncertainty/fixtures/observed_affine.uncertainty-request.json --output validation/geometric_uncertainty/reports/positive_observed_affine.json
+    python3 validation/scripts/verify_geometric_uncertainty_oracle.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_geometric_uncertainty.py . --mode full
+
+# Full 4-tier (D=5,8,11,13) x 8-optimizer sweep plus peak-heap memory profiling (issue #75).
+# `just validation` runs a reduced --tiers 1,2 smoke slice inline instead (issue #168) — this is
+# the on-demand full study, run manually when the benchmark or its underlying optimizers change.
 optimizer-scaling:
     python3 validation/scripts/generate_optimizer_scaling_study.py .
-    cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark
-    cargo run -q --release -p mantra-fit --features memory-benchmark --example optimizer_scaling_benchmark
+    cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark -- --tiers 1,2,3,4 --output validation/optimizer_scaling/reports/optimizer_scaling_benchmark.json
+    cargo run -q --release -p mantra-fit --features memory-benchmark --example optimizer_scaling_benchmark -- --tiers 1,2,3,4 --output validation/optimizer_scaling/reports/optimizer_scaling_benchmark.json
     python3 validation/scripts/merge_benchmark_memory.py .
-    python3 validation/scripts/verify_optimizer_scaling.py .
-    python3 validation/scripts/plot_optimizer_scaling.py .
+    python3 validation/scripts/verify_optimizer_scaling.py . --mode full
+    python3 validation/scripts/plot_optimizer_scaling.py . --mode full
 
 # Calibration ladder smoke slice (issue #10): 20 replicates/tier for Tiers 0/1/2, 5 for Tier 6.
 # Used to run inside `just validation` on every commit; pulled out on-demand (same rationale as

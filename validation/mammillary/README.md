@@ -144,16 +144,19 @@ call). First infusion segment (t < 4):
 
 ## Joint third-/fourth-order comparison
 
-Regenerate with `cargo run --release -p mantra-engine --example mammillary_higher_order_independent_oracle_validation`
-(wired into `just validation`), producing
-`validation/mammillary/reports/mammillary_four_compartment_extravascular_higher_order.json` — the
-four-compartment (quartic, extravascular) fixture, as the hardest representative case (exercises
-the Ferrari quartic solver *and* the Ka-factored gut root together). Unlike the second-order
-example, this needs no Bell-polynomial/Stirling-number chart-conversion step at all: every entry of
-the gut-augmented matrix is a monomial in the natural parameters, so re-expressed in the joint
-log/eta coordinate it becomes a pure exponential of a linear functional — exactly
+Regenerate the full study (every pre-second-dose timepoint) with `just mammillary-higher-order-full`,
+producing `validation/mammillary/reports/mammillary_four_compartment_extravascular_higher_order.json`
+— the four-compartment (quartic, extravascular) fixture, as the hardest representative case
+(exercises the Ferrari quartic solver *and* the Ka-factored gut root together). `just validation`
+runs a reduced `--mode smoke` slice inline instead (issue #168): same exhaustive joint-tensor-index
+coverage (every entry of the third- and fourth-order tensors), just the last, most-cumulative
+timepoint instead of all of them, written to
+`reports/mammillary_four_compartment_extravascular_higher_order_smoke.json`. Unlike the
+second-order example, this needs no Bell-polynomial/Stirling-number chart-conversion step at all:
+every entry of the gut-augmented matrix is a monomial in the natural parameters, so re-expressed in
+the joint log/eta coordinate it becomes a pure exponential of a linear functional — exactly
 `ode_higher_order_independent_oracle_validation.rs`'s own derivation, generalized from 4 natural
-parameters to 9. First dosing segment (t < 8):
+parameters to 9. Full-study first dosing segment (t < 8):
 
 | t | d3 max abs error | d4 max abs error |
 |---:|---:|---:|

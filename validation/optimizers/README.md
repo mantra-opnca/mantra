@@ -128,6 +128,13 @@ Machine-readable verification report: [`validation/optimizers/reports/oracle_ver
 
 ## 4. Diagnostic Visualizations
 
+Issue #168: the 30-max-iteration study below is the on-demand full study (`just
+optimizer-ablation`), not what runs every commit. `just validation` runs a reduced
+`--max-iterations 8` smoke slice inline instead (same 7 optimizers, less convergence evidence per
+optimizer), written to `reports/optimizer_ablation_benchmark_smoke.json` and plotted to
+`assets/optimizer-convergence-smoke.png`/`assets/optimizer-step-profile-smoke.png` — the
+observations and images below describe the full study only.
+
 ### Convergence Trajectories & Gradient Norm Profiles
 ![Optimizer Convergence](assets/optimizer-convergence.png)
 

@@ -10,11 +10,22 @@ import numpy as np
 from scipy import stats
 
 
-ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
-REPORT = json.loads((ROOT / "validation/geometric_uncertainty/reports/draws.json").read_text())
-ORACLE = json.loads((ROOT / "validation/geometric_uncertainty/reports/external_oracle.json").read_text())
+args = sys.argv[1:]
+ROOT = Path(args[0] if args and not args[0].startswith("--") else ".").resolve()
+MODE = "full"
+if "--mode" in args:
+    MODE = args[args.index("--mode") + 1]
+if MODE not in ("smoke", "full"):
+    print(f"Error: unknown --mode {MODE!r} (expected 'smoke' or 'full')", file=sys.stderr)
+    sys.exit(1)
+
+REPORT_NAME = "draws.json" if MODE == "full" else "draws_smoke.json"
+ORACLE_NAME = "external_oracle.json" if MODE == "full" else "external_oracle_smoke.json"
+REPORT = json.loads((ROOT / "validation/geometric_uncertainty/reports" / REPORT_NAME).read_text())
+ORACLE = json.loads((ROOT / "validation/geometric_uncertainty/reports" / ORACLE_NAME).read_text())
 ASSETS = ROOT / "validation/geometric_uncertainty/assets"
 ASSETS.mkdir(parents=True, exist_ok=True)
+ASSET_SUFFIX = "" if MODE == "full" else "-smoke"
 
 method_labels = {
     "current_dense_fixed_diagonal_variance_blocks": "Block covariance",
@@ -105,5 +116,5 @@ ax.legend(frameon=False)
 fig.suptitle("MANTRA issue #39 · Single-pass geometry-first uncertainty", fontsize=15, fontweight="bold")
 fig.tight_layout(rect=(0, 0, 1, 0.95))
 for suffix in ("svg", "png"):
-    fig.savefig(ASSETS / f"geometric-uncertainty-diagnostics.{suffix}", dpi=180, bbox_inches="tight")
+    fig.savefig(ASSETS / f"geometric-uncertainty-diagnostics{ASSET_SUFFIX}.{suffix}", dpi=180, bbox_inches="tight")
 print(f"wrote geometric uncertainty diagnostics to {ASSETS}")

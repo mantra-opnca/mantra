@@ -10,14 +10,23 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+args = sys.argv[1:]
+ROOT = pathlib.Path(args[0] if args and not args[0].startswith("--") else ".").resolve()
+MODE = "full"
+if "--mode" in args:
+    MODE = args[args.index("--mode") + 1]
+if MODE not in ("smoke", "full"):
+    print(f"Error: unknown --mode {MODE!r} (expected 'smoke' or 'full')", file=sys.stderr)
+    sys.exit(1)
+
 SCALING_DIR = ROOT / "validation" / "optimizer_scaling"
 REPORTS_DIR = SCALING_DIR / "reports"
 ASSETS_DIR = SCALING_DIR / "assets"
 REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 ASSETS_DIR.mkdir(parents=True, exist_ok=True)
 
-REPORT_PATH = REPORTS_DIR / "optimizer_scaling_benchmark.json"
+REPORT_NAME = "optimizer_scaling_benchmark.json" if MODE == "full" else "optimizer_scaling_benchmark_smoke.json"
+REPORT_PATH = REPORTS_DIR / REPORT_NAME
 if not REPORT_PATH.exists():
     print(f"Report {REPORT_PATH} not found. Run cargo run --release -p mantra-fit --example optimizer_scaling_benchmark first.")
     sys.exit(1)
@@ -222,8 +231,9 @@ ax4.legend(loc="upper right", facecolor=BG_PAGE, edgecolor=BORDER_CARD, fontsize
 
 plt.tight_layout(rect=[0, 0.03, 1, 0.95])
 
-svg_path = ASSETS_DIR / "optimizer_scaling_dashboard.svg"
-png_path = ASSETS_DIR / "optimizer_scaling_dashboard.png"
+asset_stem = "optimizer_scaling_dashboard" if MODE == "full" else "optimizer_scaling_dashboard_smoke"
+svg_path = ASSETS_DIR / f"{asset_stem}.svg"
+png_path = ASSETS_DIR / f"{asset_stem}.png"
 
 plt.savefig(svg_path, format="svg", bbox_inches="tight")
 plt.savefig(png_path, format="png", dpi=200, bbox_inches="tight")

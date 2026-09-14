@@ -3,7 +3,7 @@
 //! Generates `validation/geometric_uncertainty/reports/draws.json`.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use mantra_data::compile_events;
 use mantra_fit::geometric_uncertainty::{
@@ -19,11 +19,53 @@ use mantra_model::{cholesky, RuntimePolicy};
 use serde_json::{json, Value};
 
 const SEED: u64 = 20_260_908;
-const DRAW_COUNT: usize = 128;
-// Two matched iterations are enough for the conventional block-covariance arm's resampled dOFV
-// quantile curve to lie at or below the chi-square reference within sampling noise on both
-// qualified fixtures. This is a bounded comparator, not an ESS- or covariance-convergence loop.
-const SIR_SCHEDULE: &[(usize, usize)] = &[(1000, 200), (1000, 400)];
+// Full-mode draw count and SIR schedule (issue #75/#39). Two matched SIR iterations are enough
+// for the conventional block-covariance arm's resampled dOFV quantile curve to lie at or below
+// the chi-square reference within sampling noise on both qualified fixtures — a bounded
+// comparator, not an ESS- or covariance-convergence loop, so the smoke schedule below keeps the
+// same two-iteration shape and each iteration's resample:sample ratio, only shrinking the raw
+// sample volume (issue #168 — same trade-off `calibration_ladder.rs`'s `--replicates` makes).
+const DRAW_COUNT_FULL: usize = 128;
+const SIR_SCHEDULE_FULL: &[(usize, usize)] = &[(1000, 200), (1000, 400)];
+const DRAW_COUNT_SMOKE: usize = 32;
+const SIR_SCHEDULE_SMOKE: &[(usize, usize)] = &[(250, 50), (250, 100)];
+
+/// Issue #168: this harness ran the full draw/SIR schedule above every commit inside
+/// `just validation`. `--mode smoke` selects the reduced schedule (same two-iteration structure
+/// and resample ratios, ~4x less raw Monte Carlo volume) for the inline `just validation` slice;
+/// `--mode full` (default, matching every invocation before this flag existed) is the on-demand
+/// `just geometric-uncertainty-full` recipe.
+fn parse_args() -> (usize, &'static [(usize, usize)], PathBuf) {
+    let mut mode = "full";
+    let mut output = None;
+    let args: Vec<String> = std::env::args().collect();
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--mode" => {
+                mode = match args[i + 1].as_str() {
+                    "smoke" => "smoke",
+                    "full" => "full",
+                    other => panic!("--mode expects smoke|full, got '{other}'"),
+                };
+                i += 2;
+            }
+            "--output" => {
+                output = Some(PathBuf::from(&args[i + 1]));
+                i += 2;
+            }
+            _ => i += 1,
+        }
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let output =
+        output.unwrap_or_else(|| root.join("validation/geometric_uncertainty/reports/draws.json"));
+    if mode == "smoke" {
+        (DRAW_COUNT_SMOKE, SIR_SCHEDULE_SMOKE, output)
+    } else {
+        (DRAW_COUNT_FULL, SIR_SCHEDULE_FULL, output)
+    }
+}
 
 fn regularized_metric(
     values: Vec<Vec<f64>>,
@@ -252,6 +294,7 @@ fn run_sir_arm(
     initial_metric: &MetricTensor,
     fixture_seed: u64,
     base_nll: f64,
+    sir_schedule: &[(usize, usize)],
 ) -> Result<Value, Box<dyn std::error::Error>> {
     let base_coordinates = field.coordinates()?;
     let fitted = field.parameter_point_at(&base_coordinates)?;
@@ -263,7 +306,7 @@ fn run_sir_arm(
     let mut proposal: Option<AdaptedProposal> = None;
     let mut iterations = Vec::new();
 
-    for (iteration_index, &(sample_count, resample_count)) in SIR_SCHEDULE.iter().enumerate() {
+    for (iteration_index, &(sample_count, resample_count)) in sir_schedule.iter().enumerate() {
         let normals = standard_normal_draws(
             fixture_seed + 10_000 * iteration_index as u64,
             sample_count,
@@ -397,7 +440,7 @@ fn run_sir_arm(
                 candidate_json(candidate, natural_weight, declared_weight)
             })
             .collect();
-        let is_final = iteration_index + 1 == SIR_SCHEDULE.len();
+        let is_final = iteration_index + 1 == sir_schedule.len();
         iterations.push(json!({
             "iteration": iteration_index + 1,
             "candidate_attempts": sample_count,
@@ -458,6 +501,8 @@ fn run_fixture(
     fixture: &str,
     fit_path: &str,
     fixture_seed: u64,
+    draw_count: usize,
+    sir_schedule: &[(usize, usize)],
 ) -> Result<Value, Box<dyn std::error::Error>> {
     let fit: FitResult = serde_json::from_slice(&fs::read(root.join(fit_path))?)?;
     if !fit.converged {
@@ -526,7 +571,7 @@ fn run_fixture(
     let expected_metric = expected_field.metric_at(&coordinates)?;
     let metric_jet = expected_field.metric_jet(2e-4)?;
     let connection = levi_civita_connection(&metric_jet)?;
-    let normals = standard_normal_draws(fixture_seed, DRAW_COUNT, dimension);
+    let normals = standard_normal_draws(fixture_seed, draw_count, dimension);
 
     let p = model.fixed_log_coordinates().len();
     let full = &observed_closure.information.values;
@@ -577,6 +622,7 @@ fn run_fixture(
             &current_metric,
             fixture_seed + 1_000_000,
             base_nll,
+            sir_schedule,
         )?,
         run_sir_arm(
             "full_observed_hessian",
@@ -584,6 +630,7 @@ fn run_fixture(
             &observed_metric,
             fixture_seed + 1_000_000,
             base_nll,
+            sir_schedule,
         )?,
         run_sir_arm(
             "expected_block_product",
@@ -591,6 +638,7 @@ fn run_fixture(
             &expected_metric,
             fixture_seed + 1_000_000,
             base_nll,
+            sir_schedule,
         )?,
     ];
     Ok(json!({
@@ -630,6 +678,7 @@ fn run_fixture(
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let (draw_count, sir_schedule, output) = parse_args();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let analytic_geodesic = exponential_map(
         &[0.2],
@@ -646,12 +695,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "positive_only_well_characterized_oral",
             "validation/geometric_uncertainty/reports/positive_fit.json",
             SEED,
+            draw_count,
+            sir_schedule,
         )?,
         run_fixture(
             &root,
             "mixed_real_bounded_well_characterized_oral",
             "validation/geometric_uncertainty/reports/mixed_domain_fit.json",
             SEED + 100,
+            draw_count,
+            sir_schedule,
         )?,
     ];
     let report = json!({
@@ -663,7 +716,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "secondary": "declared fitted-coordinate Lebesgue measure; sensitivity analysis only",
             "claim_limit": "neither measure is coordinate invariant or asserted to define a posterior/confidence distribution",
         },
-        "sir_schedule": SIR_SCHEDULE,
+        "draw_count": draw_count,
+        "sir_schedule": sir_schedule,
         "sir_role": "secondary extension; current block covariance is the conventional reference initializer",
         "seed": SEED,
         "analytical_geodesic_fixture": {
@@ -675,12 +729,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "fixtures": fixtures,
     });
-    let report_dir = root.join("validation/geometric_uncertainty/reports");
-    fs::create_dir_all(&report_dir)?;
-    fs::write(
-        report_dir.join("draws.json"),
-        serde_json::to_vec_pretty(&report)?,
-    )?;
-    println!("wrote single-pass geometric uncertainty and SIR-extension validation report");
+    if let Some(report_dir) = output.parent() {
+        fs::create_dir_all(report_dir)?;
+    }
+    fs::write(&output, serde_json::to_vec_pretty(&report)?)?;
+    println!(
+        "wrote single-pass geometric uncertainty and SIR-extension validation report to {}",
+        output.display()
+    );
     Ok(())
 }

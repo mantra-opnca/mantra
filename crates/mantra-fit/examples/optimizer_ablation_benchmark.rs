@@ -10,14 +10,51 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use mantra_data::compile_events;
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_model::{load_model_package, RuntimePolicy};
 
+/// Issue #168: this benchmark ran a fixed 30-iteration budget across all 7 optimizers every
+/// commit inside `just validation` (64s measured), with no reduced variant. `--max-iterations`
+/// lets `just validation` invoke a smoke slice (fewer iterations, same optimizer set — full
+/// breadth, reduced depth, same trade-off `calibration_ladder.rs`'s `--replicates` makes) while
+/// `just optimizer-ablation` keeps the full 30-iteration budget on demand. No downstream script
+/// asserts a specific convergence status for this report (`plot_optimizer_diagnostics.py` just
+/// plots whatever is there), so shortening the budget can't spuriously fail anything — it only
+/// weakens how close to convergence the smoke slice's evidence gets, same as a smaller
+/// `--replicates` weakens the calibration ladder's confidence interval.
+fn parse_args() -> (usize, PathBuf) {
+    let mut max_iterations = 30usize;
+    let mut output = None;
+    let args: Vec<String> = std::env::args().collect();
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--max-iterations" => {
+                max_iterations = args[i + 1]
+                    .parse()
+                    .expect("--max-iterations takes an integer");
+                i += 2;
+            }
+            "--output" => {
+                output = Some(PathBuf::from(&args[i + 1]));
+                i += 2;
+            }
+            _ => i += 1,
+        }
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let output = output.unwrap_or_else(|| {
+        root.join("validation/optimizers/reports/optimizer_ablation_benchmark.json")
+    });
+    (max_iterations, output)
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let (max_iterations, report_path) = parse_args();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let initial_path = root.join("validation/basic/fixtures/simple_initial.model.json");
     let events_path = root.join("validation/basic/fixtures/simple_population.events.json");
@@ -41,7 +78,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let config = FitConfig {
-        max_iterations: 30,
+        max_iterations,
         gradient_tolerance: 1e-4,
         objective_tolerance: 1e-4,
         initial_step: 1.0,
@@ -66,7 +103,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut benchmark_results = Vec::new();
 
-    println!("Starting Population Optimizer Benchmark (30 max iterations)...");
+    println!("Starting Population Optimizer Benchmark ({max_iterations} max iterations)...");
     for (kind, label, use_fisher_policy) in optimizers {
         print!("  Running {label:<18} ... ");
         io::stdout().flush().unwrap();
@@ -118,7 +155,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             Err(e) => {
                 println!(
-                    "failed in {:>6.1} ms with error: {e}",
+                    "failed in {:>6.1} ms (captured as failed_numerical in report, not a suite failure): {e}",
                     elapsed.as_secs_f64() * 1000.0
                 );
                 benchmark_results.push(serde_json::json!({
@@ -132,12 +169,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    let report_dir = root.join("validation/optimizers/reports");
     let assets_dir = root.join("validation/optimizers/assets");
-    fs::create_dir_all(&report_dir)?;
+    if let Some(report_dir) = report_path.parent() {
+        fs::create_dir_all(report_dir)?;
+    }
     fs::create_dir_all(&assets_dir)?;
 
-    let report_path = report_dir.join("optimizer_ablation_benchmark.json");
     let payload = serde_json::json!({
         "benchmark": "population_optimizer_ablation",
         "dataset": "simple_population (8 subjects, 72 observations)",

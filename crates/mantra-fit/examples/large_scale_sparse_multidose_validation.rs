@@ -569,7 +569,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 robustness_results.push(entry);
             }
             Err(e) => {
-                println!("FAILED ({e})");
+                println!("FAILED (captured in report, not a suite failure): {e}");
                 let mut entry = serde_json::json!({
                     "regime": regime.name,
                     "description": regime.description,

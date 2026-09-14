@@ -783,10 +783,24 @@ mod tests {
         assert!(36 < symmetric_len(6, 3));
     }
 
+    /// Runs `f`, catching a panic without letting its raw unlabeled message reach the console —
+    /// these two tests deliberately trigger a panic as the pass condition, and under
+    /// `--nocapture`/IDE/alternate test runners libtest's own capture doesn't apply, so without
+    /// this the expected panic prints as if it were an unhandled crash (issue #168).
+    fn catch_unwind_silently<R>(
+        f: impl FnOnce() -> R + std::panic::UnwindSafe,
+    ) -> std::thread::Result<R> {
+        let prev = std::panic::take_hook();
+        std::panic::set_hook(Box::new(|_| {}));
+        let result = std::panic::catch_unwind(f);
+        std::panic::set_hook(prev);
+        result
+    }
+
     #[test]
     fn graded_tensor3_panics_on_a_dropped_pure_theta_slot() {
         let t = Tensor3::zeros(5, Grading::hessian(3));
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| t[[0, 1, 2]]));
+        let result = catch_unwind_silently(std::panic::AssertUnwindSafe(|| t[[0, 1, 2]]));
         assert!(
             result.is_err(),
             "theta-degree-3 slot must panic, not read 0"
@@ -796,7 +810,7 @@ mod tests {
     #[test]
     fn graded_tensor3_write_to_a_dropped_slot_panics() {
         let mut t = Tensor3::zeros(5, Grading::hessian(3));
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| t[[0, 1, 2]] = 1.0));
+        let result = catch_unwind_silently(std::panic::AssertUnwindSafe(|| t[[0, 1, 2]] = 1.0));
         assert!(result.is_err(), "write to a dropped slot must panic");
     }
 

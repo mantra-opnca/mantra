@@ -11,9 +11,24 @@ import numpy as np
 from scipy import stats
 
 
-ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
-SOURCE = ROOT / "validation/geometric_uncertainty/reports/draws.json"
-OUTPUT = ROOT / "validation/geometric_uncertainty/reports/external_oracle.json"
+args = sys.argv[1:]
+ROOT = Path(args[0] if args and not args[0].startswith("--") else ".").resolve()
+MODE = "full"
+if "--mode" in args:
+    MODE = args[args.index("--mode") + 1]
+if MODE not in ("smoke", "full"):
+    print(f"Error: unknown --mode {MODE!r} (expected 'smoke' or 'full')", file=sys.stderr)
+    sys.exit(1)
+
+# Issue #168: `--mode smoke` reads the reduced-schedule report `just validation` generates inline;
+# `--mode full` (default) reads the on-demand full-schedule report from `just
+# geometric-uncertainty-full`. The DKW sampling-noise allowance in `sir_result_cdf_adequacy` below
+# is computed from each report's own resample count (`sqrt(log(100) / (2*n))`), so it widens
+# automatically at the smoke slice's smaller n rather than needing a separate threshold per mode.
+SOURCE_NAME = "draws.json" if MODE == "full" else "draws_smoke.json"
+SOURCE = ROOT / "validation/geometric_uncertainty/reports" / SOURCE_NAME
+OUTPUT_NAME = "external_oracle.json" if MODE == "full" else "external_oracle_smoke.json"
+OUTPUT = ROOT / "validation/geometric_uncertainty/reports" / OUTPUT_NAME
 SUPPORTED_SOURCE = ROOT / "validation/geometric_uncertainty/reports/positive_observed_affine.json"
 
 
