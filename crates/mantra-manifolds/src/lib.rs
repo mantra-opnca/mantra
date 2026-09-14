@@ -2,6 +2,7 @@
 
 pub mod boundary;
 pub mod connection;
+pub mod operator;
 pub mod ordered_simplex;
 pub mod probability_simplex;
 pub mod product;
@@ -12,6 +13,7 @@ pub use connection::{
     exponential_map, finite_difference_metric_jet, levi_civita_connection, GeodesicConfig,
     GeodesicResult, LeviCivitaConnection, MetricJet, MetricTensor,
 };
+pub use operator::MatrixFreeOperator;
 pub use ordered_simplex::OrderedSimplexPoint;
 pub use probability_simplex::ProbabilitySimplexPoint;
 pub use product::{ManifoldFactor, ProductManifold, ProductPoint, ProductPointFactor};

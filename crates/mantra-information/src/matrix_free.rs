@@ -14,29 +14,9 @@ use crate::{
     classify_record_state, fisher_weight, parameter_names, subject_laplace_hessian, InformationKind,
 };
 
-/// Trait for linear information operators supporting matrix-free vector evaluation.
-pub trait MatrixFreeOperator: Send + Sync {
-    /// Dimension of the parameter space `p`.
-    fn dimension(&self) -> usize;
-
-    /// Evaluates the operator-vector product: `y = A * vector`.
-    fn apply(&self, vector: &[f64]) -> Result<Vec<f64>>;
-
-    /// Reconstructs the explicit dense `p x p` matrix by applying standard basis vectors.
-    fn to_explicit_matrix(&self) -> Result<Vec<Vec<f64>>> {
-        let n = self.dimension();
-        let mut matrix = vec![vec![0.0; n]; n];
-        for j in 0..n {
-            let mut e = vec![0.0; n];
-            e[j] = 1.0;
-            let col = self.apply(&e)?;
-            for i in 0..n {
-                matrix[i][j] = col[i];
-            }
-        }
-        Ok(matrix)
-    }
-}
+/// Shared matrix-free linear-operator boundary (issue #166): also consumed by `mantra-fit`'s
+/// RTR trust-region solver, so it lives in `mantra-manifolds`, which both crates depend on.
+pub use mantra_manifolds::MatrixFreeOperator;
 
 /// Sensitivity gradient and Fisher weight for a single contributing record.
 #[derive(Debug, Clone, PartialEq)]
