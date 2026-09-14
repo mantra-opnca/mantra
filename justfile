@@ -305,6 +305,14 @@ optimizer-ablation:
     python3 validation/scripts/verify_optimizer_oracles.py .
     python3 validation/scripts/plot_optimizer_diagnostics.py . --mode full
 
+# Issue #167 research ablation: intrinsic (connection-aware) vs. retraction-pullback RTR Hessian
+# across five fixtures (well-conditioned, moderate, mixed-chart, near-singular-Omega, nonlinear
+# generic_ode). On-demand only, not part of `just validation` — see
+# validation/riemannian_hessian_ablation/README.md for the decision this produced (default RTR is
+# unchanged; the intrinsic variant was not adopted).
+intrinsic-hessian-ablation:
+    cargo run -q --release -p mantra-fit --example intrinsic_hessian_rtr_ablation -- --max-iterations 8
+
 # Full 1000-sample/(200,400)-resample SIR schedule and 128-draw geometric uncertainty study
 # (issue #39). `just validation` runs a reduced --mode smoke slice inline instead (issue #168) —
 # same two-iteration SIR structure and resample ratios, ~4x less raw Monte Carlo volume — this is

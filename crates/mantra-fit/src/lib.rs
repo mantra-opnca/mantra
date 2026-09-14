@@ -5,12 +5,15 @@
 mod bfgs;
 #[doc(hidden)]
 pub mod geometric_uncertainty;
+#[doc(hidden)]
+pub mod intrinsic_hessian;
 mod rbfgs;
 mod rtr;
 mod simulate_uncertainty;
 pub mod uncertainty;
 
 pub use bfgs::{fit_bfgs, fit_lbfgs};
+pub use intrinsic_hessian::fit_rtr_intrinsic_experimental;
 pub use rbfgs::fit_rbfgs;
 pub use rtr::fit_rtr;
 pub use simulate_uncertainty::{

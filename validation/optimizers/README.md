@@ -63,7 +63,15 @@ Operates directly on the Riemannian product manifold $\mathcal{M} = \mathbb{R}^p
 Operates on the product manifold $\mathcal{M} = \mathbb{R}^p \times \operatorname{SPD}(q) \times \mathbb{R}_+^r$ equipped with the Fisher information metric $G(x) \succ 0$:
 1. **Model Subproblem**:
    $$\min_{\eta \in T_{x_k}\mathcal{M}, \|\eta\|_{G(x_k)} \le \Delta_k} m_k(\eta) = f(x_k) + \langle \operatorname{grad} f(x_k), \eta \rangle_{G(x_k)} + \frac{1}{2} \langle \mathcal{H}_k[\eta], \eta \rangle_{G(x_k)}$$
-   where the Riemannian Hessian operator $\mathcal{H}_k[\eta] = G(x_k)^{-1} H_{\text{euc}}(x_k) \eta$ uses the exact implicit-function-theorem population Hessian $H_{\text{euc}} = \nabla^2 f(x_k)$.
+   where $\mathcal{H}_k[\eta] = G(x_k)^{-1} H_{\text{euc}}(x_k) \eta$ is the **retraction-pullback**
+   Hessian operator (the Hessian of $f \circ R_{x_k}$ at $\eta=0$ under the additive retraction
+   $R_x(\eta)=x+\eta$), using the exact implicit-function-theorem population Hessian
+   $H_{\text{euc}} = \nabla^2 f(x_k)$ — not the intrinsic Hessian of the Levi-Civita connection of
+   $G$, which differs from it away from stationary points by a Christoffel term. Earlier revisions
+   of this document called $\mathcal{H}_k$ simply "the Riemannian Hessian operator"; issue #167's
+   ablation (`validation/riemannian_hessian_ablation/README.md`) found the distinction real but
+   the intrinsic variant not worth adopting, so this correction is terminology-only — `fit_rtr`'s
+   behavior is unchanged.
 2. **Steihaug-Toint Truncated CG**:
    Iterates in the tangent space endowed with $\langle \cdot, \cdot \rangle_{G(x_k)}$. If negative curvature ($\kappa_j = p_j^T H_{\text{euc}} p_j \le 0$) or boundary violation is detected, solves for the exact positive root $\tau > 0$ such that $\|\eta_j + \tau p_j\|_{G(x_k)} \equiv \Delta_k$ and terminates with guaranteed Cauchy decrease.
 3. **Adaptive Radius Update**:

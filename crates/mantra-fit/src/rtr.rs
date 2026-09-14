@@ -7,9 +7,15 @@
 //! $$\min_{\eta \in T_{x_k}\mathcal{M}, \|\eta\|_{x_k} \le \Delta_k} m_k(\eta) = f(x_k) + \langle \operatorname{grad} f(x_k), \eta \rangle_{x_k} + \frac{1}{2} \langle \mathcal{H}_k[\eta], \eta \rangle_{x_k}$$
 //!
 //! where $\operatorname{grad} f(x_k) = G(x_k)^{-1} \nabla f(x_k)$ is the Riemannian gradient, and
-//! $\mathcal{H}_k[\eta] = G(x_k)^{-1} H_{\text{euc}}(x_k) \eta$ is the Riemannian Hessian operator
-//! derived from the exact implicit-function-theorem population Hessian $H_{\text{euc}} = \nabla^2 f(x_k)$
-//! (issue #27).
+//! $\mathcal{H}_k[\eta] = G(x_k)^{-1} H_{\text{euc}}(x_k) \eta$ is the **retraction-pullback**
+//! Hessian operator derived from the exact implicit-function-theorem population Hessian
+//! $H_{\text{euc}} = \nabla^2 f(x_k)$ (issue #27) under the additive retraction $R_x(\eta) = x +
+//! \eta$. This is the Hessian of $f \circ R_{x_k}$ at $\eta = 0$, not the intrinsic Hessian of the
+//! Levi-Civita connection of $G$ — issue #167 found they coincide at stationary points but differ
+//! away from them by a curvature (Christoffel) term; see [`intrinsic_hessian`] for the opt-in
+//! connection-aware comparator this produced and the ablation's conclusion. Earlier documentation
+//! in this module and in `validation/optimizers/README.md` called $\mathcal{H}_k$ simply "the
+//! Riemannian Hessian operator" — a plausible but imprecise reading this comment corrects.
 //!
 //! Subproblems are solved via Steihaug-Toint truncated conjugate gradient (tCG):
 //! 1. Handles positive, zero, and negative curvature directions gracefully.
@@ -70,7 +76,7 @@ use crate::{
 
 /// Computes the exact population Laplace NLL gradient and Hessian in coordinate order
 /// `[fixed; omega; residual]`.
-fn full_gradient_and_hessian(
+pub(crate) fn full_gradient_and_hessian(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
@@ -196,7 +202,7 @@ fn full_gradient_and_hessian_with_sensitivities(
 /// (`chi` around -0.04) shows up on iteration 0 of the well-conditioned synthetic-population
 /// fixture in `crates/mantra-fit/src/lib.rs`, purely from being far from the optimum, not from any
 /// G/H_euc disagreement.
-const CURVATURE_DISAGREEMENT_CEILING: f64 = 1e6;
+pub(crate) const CURVATURE_DISAGREEMENT_CEILING: f64 = 1e6;
 
 /// A linear action $v \mapsto H_{\text{euc}} v$ on the Euclidean population Hessian, abstracting
 /// over whether $H_{\text{euc}}$ is held as a dense matrix or evaluated matrix-free per requested
@@ -317,7 +323,7 @@ fn full_gradient_and_hessian_action(
 /// Reuses the same $\kappa = \langle p, p \rangle_G$ identity already documented at
 /// `steihaug_toint_tcg`'s first iteration curvature check — no eigendecomposition, one extra
 /// $O(d^2)$-or-cheaper matvec via `hessian_action`.
-fn curvature_disagreement_ratio(
+pub(crate) fn curvature_disagreement_ratio(
     grad_riemann: &[f64],
     grad_norm_sq: f64,
     hessian_action: &dyn MatrixFreeOperator,
@@ -333,7 +339,7 @@ fn curvature_disagreement_ratio(
 /// Newton model cannot be trusted this iteration (issue #144). `kappa_grad` is the curvature
 /// $\langle \text{grad\_riemann}, H_{\text{euc}} \, \text{grad\_riemann} \rangle$ already computed
 /// by `curvature_disagreement_ratio`, so no additional Cholesky solve is needed.
-fn cauchy_point_fallback(
+pub(crate) fn cauchy_point_fallback(
     grad_riemann: &[f64],
     grad_norm_sq: f64,
     kappa_grad: f64,
@@ -380,7 +386,7 @@ fn solve_boundary_intersection(g: &[Vec<f64>], eta: &[f64], p: &[f64], delta: f6
 /// g_{\text{euc}}^T \eta + \frac{1}{2} \eta^T H_{\text{euc}} \eta
 /// $$
 /// Returns $(\eta, \text{hit\_boundary})$.
-fn steihaug_toint_tcg(
+pub(crate) fn steihaug_toint_tcg(
     g_metric: &[Vec<f64>],
     lower: &[Vec<f64>],
     g_euc: &[f64],
@@ -467,12 +473,12 @@ const MAX_RADIUS_RESETS: usize = 2;
 /// Outcome of one outer-loop iteration's trust-region radius bookkeeping. Factored out of
 /// `fit_rtr`'s loop (issue #115) so the radius-recovery mechanism can be unit-tested against
 /// synthetic `rho` sequences without a real population evaluation.
-struct RadiusUpdate {
-    delta: f64,
-    resets_since_last_accept: usize,
+pub(crate) struct RadiusUpdate {
+    pub(crate) delta: f64,
+    pub(crate) resets_since_last_accept: usize,
     /// `true` when the radius has hit `delta_min` with no accepted step since the last reset
     /// and no resets remain — a genuine terminal stall, distinct from ordinary convergence.
-    collapsed: bool,
+    pub(crate) collapsed: bool,
 }
 
 /// Updates the trust-region radius after one outer iteration.
@@ -487,7 +493,7 @@ struct RadiusUpdate {
 /// An accepted step is never reported as collapsed — real progress this iteration means the fit
 /// is still moving, regardless of how small the resulting radius is.
 #[allow(clippy::too_many_arguments)]
-fn update_trust_region_radius(
+pub(crate) fn update_trust_region_radius(
     delta: f64,
     delta_before_stall: f64,
     resets_since_last_accept: usize,

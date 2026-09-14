@@ -1,0 +1,197 @@
+{
+  "benchmark": "intrinsic_vs_pullback_rtr_hessian_ablation",
+  "config": {
+    "gradient_tolerance": 0.0001,
+    "initial_step": 1.0,
+    "max_iterations": 8,
+    "objective_tolerance": 0.0001
+  },
+  "fixtures": [
+    {
+      "description": "1-compartment additive-error tier (D=5), well-conditioned",
+      "dimension": {
+        "d_total": 5,
+        "o_omega": 1,
+        "p_fixed": 3,
+        "r_residual": 1
+      },
+      "fixture": "tier1_well_conditioned",
+      "intrinsic": {
+        "converged": false,
+        "final_gradient_norm": 0.22904488120140534,
+        "final_objective": -116.54689867461396,
+        "initial_objective": 52.82815222591698,
+        "iterations_count": 8,
+        "peak_memory": null,
+        "rejected_iterations": 0,
+        "status": "max_iterations",
+        "used_curvature_fallback_iterations": 0,
+        "variant": "intrinsic",
+        "wall_clock_ms": 85.989792
+      },
+      "intrinsic_extra_assemble_metric_calls": 80,
+      "pullback": {
+        "converged": false,
+        "final_gradient_norm": 0.030218556321275084,
+        "final_objective": -116.57198142322,
+        "initial_objective": 52.82815222591698,
+        "iterations_count": 8,
+        "peak_memory": null,
+        "rejected_iterations": 0,
+        "status": "max_iterations",
+        "used_curvature_fallback_iterations": 0,
+        "variant": "pullback",
+        "wall_clock_ms": 36.127041
+      }
+    },
+    {
+      "description": "2-compartment mammillary tier (D=13), moderate size, still well-conditioned",
+      "dimension": {
+        "d_total": 13,
+        "o_omega": 6,
+        "p_fixed": 5,
+        "r_residual": 2
+      },
+      "fixture": "tier4_moderate",
+      "intrinsic": {
+        "converged": false,
+        "final_gradient_norm": 0.7845449283146735,
+        "final_objective": -7.452137406269539,
+        "initial_objective": 10.213390270566343,
+        "iterations_count": 8,
+        "peak_memory": null,
+        "rejected_iterations": 2,
+        "status": "max_iterations",
+        "used_curvature_fallback_iterations": 0,
+        "variant": "intrinsic",
+        "wall_clock_ms": 2477.88375
+      },
+      "intrinsic_extra_assemble_metric_calls": 208,
+      "pullback": {
+        "converged": false,
+        "final_gradient_norm": 1.0198139793220136,
+        "final_objective": -9.399598174852821,
+        "initial_objective": 10.213390270566343,
+        "iterations_count": 8,
+        "peak_memory": null,
+        "rejected_iterations": 2,
+        "status": "max_iterations",
+        "used_curvature_fallback_iterations": 0,
+        "variant": "pullback",
+        "wall_clock_ms": 1039.906834
+      }
+    },
+    {
+      "description": "real/positive/bounded mixed parameter chart",
+      "dimension": {
+        "d_total": 8,
+        "o_omega": 3,
+        "p_fixed": 3,
+        "r_residual": 2
+      },
+      "fixture": "mixed_domain_chart",
+      "intrinsic": {
+        "converged": true,
+        "final_gradient_norm": 0.000023466577750679104,
+        "final_objective": 18.178060729469326,
+        "initial_objective": 19.10659135658797,
+        "iterations_count": 6,
+        "peak_memory": null,
+        "rejected_iterations": 0,
+        "status": "converged",
+        "used_curvature_fallback_iterations": 0,
+        "variant": "intrinsic",
+        "wall_clock_ms": 366.701125
+      },
+      "intrinsic_extra_assemble_metric_calls": 96,
+      "pullback": {
+        "converged": true,
+        "final_gradient_norm": 2.5861163589758373e-7,
+        "final_objective": 18.17806076607177,
+        "initial_objective": 19.10659135658797,
+        "iterations_count": 6,
+        "peak_memory": null,
+        "rejected_iterations": 0,
+        "status": "converged",
+        "used_curvature_fallback_iterations": 0,
+        "variant": "pullback",
+        "wall_clock_ms": 138.690333
+      }
+    },
+    {
+      "description": "simple_population with ETA_CL/ETA_V correlation ~0.999 (near-singular Omega)",
+      "dimension": {
+        "d_total": 11,
+        "o_omega": 6,
+        "p_fixed": 3,
+        "r_residual": 2
+      },
+      "fixture": "near_singular_omega",
+      "intrinsic": {
+        "converged": false,
+        "final_gradient_norm": 0.020100633456053087,
+        "final_objective": -32.98128667409379,
+        "initial_objective": -14.31652048469313,
+        "iterations_count": 8,
+        "peak_memory": null,
+        "rejected_iterations": 1,
+        "status": "max_iterations",
+        "used_curvature_fallback_iterations": 0,
+        "variant": "intrinsic",
+        "wall_clock_ms": 161.555792
+      },
+      "intrinsic_extra_assemble_metric_calls": 176,
+      "pullback": {
+        "converged": false,
+        "final_gradient_norm": 0.0068029366975880775,
+        "final_objective": -32.984295927027055,
+        "initial_objective": -14.31652048469313,
+        "iterations_count": 8,
+        "peak_memory": null,
+        "rejected_iterations": 1,
+        "status": "max_iterations",
+        "used_curvature_fallback_iterations": 0,
+        "variant": "pullback",
+        "wall_clock_ms": 53.299917
+      }
+    },
+    {
+      "description": "Michaelis-Menten oral sparse tier (nonlinear generic_ode), freshly simulated",
+      "dimension": {
+        "d_total": 6,
+        "o_omega": 1,
+        "p_fixed": 4,
+        "r_residual": 1
+      },
+      "fixture": "tier6_generic_ode_nonlinear",
+      "intrinsic": {
+        "converged": false,
+        "final_gradient_norm": 241.06399916288575,
+        "final_objective": 258.44675079010415,
+        "initial_objective": 891.0960658352681,
+        "iterations_count": 8,
+        "peak_memory": null,
+        "rejected_iterations": 4,
+        "status": "max_iterations",
+        "used_curvature_fallback_iterations": 0,
+        "variant": "intrinsic",
+        "wall_clock_ms": 4851.101124999999
+      },
+      "intrinsic_extra_assemble_metric_calls": 96,
+      "pullback": {
+        "converged": false,
+        "final_gradient_norm": 13.778450118682585,
+        "final_objective": 42.20200487002664,
+        "initial_objective": 891.0960658352681,
+        "iterations_count": 8,
+        "peak_memory": null,
+        "rejected_iterations": 1,
+        "status": "max_iterations",
+        "used_curvature_fallback_iterations": 0,
+        "variant": "pullback",
+        "wall_clock_ms": 921.609
+      }
+    }
+  ],
+  "issue": 167
+}
