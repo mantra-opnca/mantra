@@ -1,0 +1,157 @@
+{
+  "mode": "smoke",
+  "tiers": {
+    "tier0_normal_intercept": {
+      "Off": {
+        "name": "tier0_normal_intercept",
+        "n_replicates": 20,
+        "n_success": 20,
+        "n_converged": 20,
+        "mean_objective_converged": 281.54527719376625,
+        "mean_eta_iterations": 1.4427234856808027,
+        "total_bdf_steps": 24340543,
+        "predictor_seed_attempts": 0,
+        "predictor_seed_fallback_rate": NaN,
+        "mean_wall_ms": 225.3900897
+      },
+      "AcceptedStep": {
+        "name": "tier0_normal_intercept",
+        "n_replicates": 20,
+        "n_success": 20,
+        "n_converged": 20,
+        "mean_objective_converged": 281.5452771939948,
+        "mean_eta_iterations": 1.3889340621108914,
+        "total_bdf_steps": 23260472,
+        "predictor_seed_attempts": 7200,
+        "predictor_seed_fallback_rate": 0.11125000000000003,
+        "mean_wall_ms": 223.9280103
+      },
+      "AcceptedStepAndLineSearch": {
+        "name": "tier0_normal_intercept",
+        "n_replicates": 20,
+        "n_success": 20,
+        "n_converged": 20,
+        "mean_objective_converged": 281.5452771939948,
+        "mean_eta_iterations": 1.3889340621108914,
+        "total_bdf_steps": 23260472,
+        "predictor_seed_attempts": 7200,
+        "predictor_seed_fallback_rate": 0.11125000000000003,
+        "mean_wall_ms": 220.57007080000002
+      }
+    },
+    "tier1_1cmt_iv_rich": {
+      "Off": {
+        "name": "tier1_1cmt_iv_rich",
+        "n_replicates": 20,
+        "n_success": 20,
+        "n_converged": 20,
+        "mean_objective_converged": 137.27454512312622,
+        "mean_eta_iterations": 1.9553054853344514,
+        "total_bdf_steps": 0,
+        "predictor_seed_attempts": 0,
+        "predictor_seed_fallback_rate": NaN,
+        "mean_wall_ms": 174.93407705000004
+      },
+      "AcceptedStep": {
+        "name": "tier1_1cmt_iv_rich",
+        "n_replicates": 20,
+        "n_success": 20,
+        "n_converged": 20,
+        "mean_objective_converged": 137.2745450835159,
+        "mean_eta_iterations": 1.769525573953473,
+        "total_bdf_steps": 0,
+        "predictor_seed_attempts": 5184,
+        "predictor_seed_fallback_rate": 0.09407828282828282,
+        "mean_wall_ms": 176.00696685
+      },
+      "AcceptedStepAndLineSearch": {
+        "name": "tier1_1cmt_iv_rich",
+        "n_replicates": 20,
+        "n_success": 20,
+        "n_converged": 20,
+        "mean_objective_converged": 137.2745450835159,
+        "mean_eta_iterations": 1.769525573953473,
+        "total_bdf_steps": 0,
+        "predictor_seed_attempts": 5184,
+        "predictor_seed_fallback_rate": 0.09407828282828282,
+        "mean_wall_ms": 179.00391045
+      }
+    },
+    "tier2_1cmt_oral_sparse": {
+      "Off": {
+        "name": "tier2_1cmt_oral_sparse",
+        "n_replicates": 20,
+        "n_success": 20,
+        "n_converged": 20,
+        "mean_objective_converged": 61.14688113191164,
+        "mean_eta_iterations": 1.950456299358009,
+        "total_bdf_steps": 0,
+        "predictor_seed_attempts": 0,
+        "predictor_seed_fallback_rate": NaN,
+        "mean_wall_ms": 221.21700615
+      },
+      "AcceptedStep": {
+        "name": "tier2_1cmt_oral_sparse",
+        "n_replicates": 20,
+        "n_success": 20,
+        "n_converged": 20,
+        "mean_objective_converged": 61.146880997698666,
+        "mean_eta_iterations": 1.7850253723896343,
+        "total_bdf_steps": 0,
+        "predictor_seed_attempts": 10120,
+        "predictor_seed_fallback_rate": 0.08096810052692405,
+        "mean_wall_ms": 222.09647934999998
+      },
+      "AcceptedStepAndLineSearch": {
+        "name": "tier2_1cmt_oral_sparse",
+        "n_replicates": 20,
+        "n_success": 20,
+        "n_converged": 20,
+        "mean_objective_converged": 61.146880997698666,
+        "mean_eta_iterations": 1.7850253723896343,
+        "total_bdf_steps": 0,
+        "predictor_seed_attempts": 10120,
+        "predictor_seed_fallback_rate": 0.08096810052692405,
+        "mean_wall_ms": 222.47910205000002
+      }
+    },
+    "tier6_mm_oral_sparse": {
+      "Off": {
+        "name": "tier6_mm_oral_sparse",
+        "n_replicates": 5,
+        "n_success": 5,
+        "n_converged": 5,
+        "mean_objective_converged": 6.861732716432526,
+        "mean_eta_iterations": 4.722344689105793,
+        "total_bdf_steps": 79917869,
+        "predictor_seed_attempts": 0,
+        "predictor_seed_fallback_rate": NaN,
+        "mean_wall_ms": 6951.5618252
+      },
+      "AcceptedStep": {
+        "name": "tier6_mm_oral_sparse",
+        "n_replicates": 5,
+        "n_success": 5,
+        "n_converged": 5,
+        "mean_objective_converged": 6.861733375179893,
+        "mean_eta_iterations": 4.409162421925894,
+        "total_bdf_steps": 72714525,
+        "predictor_seed_attempts": 1120,
+        "predictor_seed_fallback_rate": 0.03616258339084426,
+        "mean_wall_ms": 5819.3115582
+      },
+      "AcceptedStepAndLineSearch": {
+        "name": "tier6_mm_oral_sparse",
+        "n_replicates": 5,
+        "n_success": 5,
+        "n_converged": 5,
+        "mean_objective_converged": 6.861733375179893,
+        "mean_eta_iterations": 4.409162421925894,
+        "total_bdf_steps": 72714525,
+        "predictor_seed_attempts": 1120,
+        "predictor_seed_fallback_rate": 0.03616258339084426,
+        "mean_wall_ms": 5801.913816599999
+      }
+    }
+  }
+}

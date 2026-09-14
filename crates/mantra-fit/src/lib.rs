@@ -692,10 +692,10 @@ fn full_gradient_with_sensitivities(
 /// Rejects `RuntimePolicy` combinations issue #138's predictor-corrector can't honor rather than
 /// silently no-op'ing them (CLAUDE.md's "no silent shortcuts" convention): `ImplicitAdjoint`
 /// deliberately never forms `d(eta_hat)/d(theta)` (that's the entire point of the adjoint trick —
-/// see `subject_laplace_implicit_adjoint_gradient_with_precomputed_cached`), and this initial
-/// implementation only wires the two scopes into `run_descent`'s optimizer family
-/// (`NaturalGradient`/`Fisher`/`Euclidean`) and `bfgs.rs` (`Bfgs`/`Lbfgs`) — `Rtr`/`Rbfgs` take a
-/// single trust-region step per outer iteration with no accept-commit sensitivity wiring yet.
+/// see `subject_laplace_implicit_adjoint_gradient_with_precomputed_cached`). Issue #142 extended
+/// the two scopes (originally only `run_descent`'s optimizer family and `bfgs.rs`) into `rtr.rs`/
+/// `rbfgs.rs` as well, so every `OptimizerKind` now supports `eta_predictor`; this backend check
+/// is the only remaining restriction.
 pub(crate) fn validate_eta_predictor_backend(policy: &RuntimePolicy) -> Result<()> {
     if policy.eta_predictor != EtaPredictorMode::Off
         && policy.laplace_gradient_backend == LaplaceGradientBackend::ImplicitAdjoint
@@ -709,26 +709,15 @@ pub(crate) fn validate_eta_predictor_backend(policy: &RuntimePolicy) -> Result<(
     Ok(())
 }
 
+/// Issue #142: every `OptimizerKind` now wires `eta_predictor` (see `rtr.rs`/`rbfgs.rs`), so this
+/// reduces to the shared backend check. Kept as its own named function — rather than inlining
+/// `validate_eta_predictor_backend` at each call site — so a future optimizer addition has an
+/// obvious, single place to add a deliberate restriction rather than falling through silently.
 pub(crate) fn validate_eta_predictor_policy(
-    optimizer: OptimizerKind,
+    _optimizer: OptimizerKind,
     policy: &RuntimePolicy,
 ) -> Result<()> {
-    validate_eta_predictor_backend(policy)?;
-    if policy.eta_predictor == EtaPredictorMode::Off {
-        return Ok(());
-    }
-    match optimizer {
-        OptimizerKind::NaturalGradient
-        | OptimizerKind::Fisher
-        | OptimizerKind::Euclidean
-        | OptimizerKind::Bfgs
-        | OptimizerKind::Lbfgs => Ok(()),
-        OptimizerKind::Rbfgs | OptimizerKind::Rtr => Err(MantraError::Validation(format!(
-            "eta_predictor is not yet wired for the {optimizer:?} optimizer (issue #138's initial \
-             implementation only covers run_descent's optimizer family and bfgs/lbfgs); set \
-             eta_predictor = Off or choose a different optimizer"
-        ))),
-    }
+    validate_eta_predictor_backend(policy)
 }
 
 /// Diagonal (cross-coordinate terms within the block ignored) of the exact population `laplace_nll`
@@ -2117,31 +2106,143 @@ mod tests {
         assert!(error.to_string().contains("implicit_adjoint"));
     }
 
-    /// Issue #138's initial implementation only wires `run_descent`'s optimizer family and
-    /// bfgs/lbfgs; `Rtr`/`Rbfgs` must reject a non-`Off` predictor explicitly rather than
-    /// silently ignoring it (which would otherwise look like the policy was honored).
+    /// Issue #142's decision-gate evidence for RTR, mirroring
+    /// `predictor_corrector_line_search_continuation_matches_baseline_fit` above: RTR proposes
+    /// exactly one trust-region candidate per outer iteration (no serial backtracking), so
+    /// `AcceptedStep` and `AcceptedStepAndLineSearch` are behaviorally identical for RTR — this
+    /// single test with `AcceptedStepAndLineSearch` covers both, since there is no separate
+    /// "line-search continuation" scope RTR could exercise differently.
     #[test]
-    fn eta_predictor_is_rejected_for_unwired_optimizers() {
+    fn rtr_predictor_corrector_matches_baseline_fit() {
         let population = truth_population();
         let initial = perturbed_initial_model();
-        let policy = RuntimePolicy {
+        let config = FitConfig {
+            max_iterations: 60,
+            ..FitConfig::default()
+        };
+
+        let baseline = fit_rtr(&initial, &population, &RuntimePolicy::default(), &config).unwrap();
+
+        let predictor_policy = RuntimePolicy {
+            eta_predictor: mantra_model::EtaPredictorMode::AcceptedStepAndLineSearch,
+            ..RuntimePolicy::default()
+        };
+        let predicted = fit_rtr(&initial, &population, &predictor_policy, &config).unwrap();
+
+        assert!(
+            (baseline.objective - predicted.objective).abs() < 1e-6,
+            "baseline objective {} vs predictor-corrector objective {} disagree",
+            baseline.objective,
+            predicted.objective
+        );
+        for parameter in ["CL", "V", "SIGMA_ADD"] {
+            let baseline_value = baseline
+                .model
+                .parameters
+                .iter()
+                .find(|p| p.id.0 == parameter)
+                .unwrap()
+                .value;
+            let predicted_value = predicted
+                .model
+                .parameters
+                .iter()
+                .find(|p| p.id.0 == parameter)
+                .unwrap()
+                .value;
+            assert!(
+                (baseline_value - predicted_value).abs() < 1e-6,
+                "{parameter}: baseline {baseline_value} vs predictor-corrector {predicted_value} disagree"
+            );
+        }
+        for (baseline_row, predicted_row) in baseline.model.random_effects[0]
+            .covariance
+            .iter()
+            .zip(&predicted.model.random_effects[0].covariance)
+        {
+            for (b, p) in baseline_row.iter().zip(predicted_row) {
+                assert!((b - p).abs() < 1e-6, "Omega entry {b} vs {p} disagree");
+            }
+        }
+    }
+
+    /// Issue #142's decision-gate evidence for R-BFGS, mirroring
+    /// `predictor_corrector_line_search_continuation_matches_baseline_fit`/
+    /// `predictor_corrector_accepted_step_only_matches_baseline_fit` above. Unlike RTR, R-BFGS has
+    /// a genuine backtracking line search, so both predictor modes are exercised distinctly.
+    #[test]
+    fn rbfgs_predictor_corrector_line_search_continuation_matches_baseline_fit() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let config = FitConfig {
+            max_iterations: 60,
+            ..FitConfig::default()
+        };
+
+        let baseline =
+            fit_rbfgs(&initial, &population, &RuntimePolicy::default(), &config).unwrap();
+
+        let predictor_policy = RuntimePolicy {
+            eta_predictor: mantra_model::EtaPredictorMode::AcceptedStepAndLineSearch,
+            ..RuntimePolicy::default()
+        };
+        let predicted = fit_rbfgs(&initial, &population, &predictor_policy, &config).unwrap();
+
+        assert!(
+            (baseline.objective - predicted.objective).abs() < 1e-6,
+            "baseline objective {} vs predictor-corrector objective {} disagree",
+            baseline.objective,
+            predicted.objective
+        );
+        for parameter in ["CL", "V", "SIGMA_ADD"] {
+            let baseline_value = baseline
+                .model
+                .parameters
+                .iter()
+                .find(|p| p.id.0 == parameter)
+                .unwrap()
+                .value;
+            let predicted_value = predicted
+                .model
+                .parameters
+                .iter()
+                .find(|p| p.id.0 == parameter)
+                .unwrap()
+                .value;
+            assert!(
+                (baseline_value - predicted_value).abs() < 1e-6,
+                "{parameter}: baseline {baseline_value} vs predictor-corrector {predicted_value} disagree"
+            );
+        }
+    }
+
+    /// Same comparison as above but for `AcceptedStep` (predicts only the first/undamped trial
+    /// each outer iteration) on R-BFGS — the cheaper of the two predictor modes must be just as
+    /// exact.
+    #[test]
+    fn rbfgs_predictor_corrector_accepted_step_only_matches_baseline_fit() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let config = FitConfig {
+            max_iterations: 60,
+            ..FitConfig::default()
+        };
+
+        let baseline =
+            fit_rbfgs(&initial, &population, &RuntimePolicy::default(), &config).unwrap();
+
+        let predictor_policy = RuntimePolicy {
             eta_predictor: mantra_model::EtaPredictorMode::AcceptedStep,
             ..RuntimePolicy::default()
         };
-        let config = FitConfig::default();
-        let error = fit_with_optimizer(OptimizerKind::Rtr, &initial, &population, &policy, &config)
-            .unwrap_err();
-        assert!(error.to_string().contains("not yet wired"));
+        let predicted = fit_rbfgs(&initial, &population, &predictor_policy, &config).unwrap();
 
-        let error = fit_with_optimizer(
-            OptimizerKind::Rbfgs,
-            &initial,
-            &population,
-            &policy,
-            &config,
-        )
-        .unwrap_err();
-        assert!(error.to_string().contains("not yet wired"));
+        assert!(
+            (baseline.objective - predicted.objective).abs() < 1e-6,
+            "baseline objective {} vs predictor-corrector objective {} disagree",
+            baseline.objective,
+            predicted.objective
+        );
     }
 
     /// Issue #152: `Rtr` now wires `ImplicitAdjoint` into a matrix-free `RtrHessianAction`

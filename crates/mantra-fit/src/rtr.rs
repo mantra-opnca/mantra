@@ -47,10 +47,17 @@
 #![allow(clippy::needless_range_loop)]
 
 use mantra_data::SegmentedPopulation;
-use mantra_engine::{evaluate_population_with_cache, solve_cholesky, SubjectModeCache};
-use mantra_information::population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged;
+use mantra_engine::{
+    evaluate_population_with_cache, evaluate_population_with_predicted_seed, solve_cholesky,
+    SubjectModeCache,
+};
+use mantra_information::{
+    population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
+    population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
+    SubjectSensitivityMap,
+};
 use mantra_manifolds::MatrixFreeOperator;
-use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{EtaPredictorMode, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
 use crate::rbfgs::{assemble_metric, riemannian_inner_product};
@@ -111,6 +118,65 @@ fn full_gradient_and_hessian(
     }
 
     Ok((grad, hess))
+}
+
+/// Same as [`full_gradient_and_hessian`], but also returns each subject's `d(eta_hat)/d(theta)`
+/// mode sensitivity from the same closure evaluation (issue #142, extending issue #138's
+/// predictor-corrector to RTR) — no second solve. Only called when `policy.eta_predictor != Off`,
+/// which by [`validate_eta_predictor_backend`] guarantees `FullImplicitClosure`, so unlike
+/// [`full_gradient_and_hessian_action`] this has no `ImplicitAdjoint` branch to support. The
+/// sensitivity map's theta columns are already in the canonical `[fixed; residual; omega]` order
+/// `JointCoordinates::to_theta_order_vec` produces (same closure call `mantra-fit::lib.rs`'s
+/// `full_gradient_with_sensitivities` uses) — only `grad`/`hess` need `coord_to_closure`'s
+/// permutation into RTR's own `[fixed; omega; residual]` order.
+fn full_gradient_and_hessian_with_sensitivities(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    base: &JointCoordinates,
+    cache: Option<&SubjectModeCache>,
+) -> Result<(Vec<f64>, Vec<Vec<f64>>, SubjectSensitivityMap)> {
+    let candidate = apply_coordinates(model, base)?;
+    let (p, r) = block_offsets(&candidate);
+    let o = base.omega.len();
+    let d = p + o + r;
+
+    let (gradient_decomp, hessian_decomp, sensitivities, unconverged_subjects, damped_subjects) =
+        population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
+            &candidate, population, policy, cache,
+        )?;
+    record_unconverged_closure_subjects(&unconverged_subjects);
+    record_damped_closure_subjects(&damped_subjects);
+    record_failed_closure_subjects(&hessian_decomp.failed_subjects);
+
+    let theta = &gradient_decomp.gradient.values;
+    let h_raw = &hessian_decomp.information.values;
+
+    let coord_to_closure = |i: usize| -> usize {
+        if i < p {
+            i
+        } else if i < p + o {
+            p + r + (i - p)
+        } else {
+            p + (i - p - o)
+        }
+    };
+
+    let mut grad = vec![0.0; d];
+    for i in 0..d {
+        grad[i] = theta[coord_to_closure(i)];
+    }
+
+    let mut hess = vec![vec![0.0; d]; d];
+    for i in 0..d {
+        let ci = coord_to_closure(i);
+        for j in 0..d {
+            let cj = coord_to_closure(j);
+            hess[i][j] = h_raw[ci][cj];
+        }
+    }
+
+    Ok((grad, hess, sensitivities))
 }
 
 /// Threshold on `chi` for a "wildly inflated" curvature ratio. `1e6` mirrors the standard
@@ -549,13 +615,28 @@ fn fit_rtr_with_hessian_action(
     let mut x_k = coordinates.to_vec();
     let d = x_k.len();
 
-    let (mut grad_coords, mut hessian_action) = full_gradient_and_hessian_action(
-        &model,
-        &active_population,
-        policy,
-        &coordinates,
-        Some(&cache),
-    )?;
+    // Issue #142: record this (already-accepted) point's mode sensitivity for the first outer
+    // iteration's trust-region candidate below — see the identical pattern/rationale in
+    // `run_descent`/`bfgs.rs`.
+    let (mut grad_coords, mut hessian_action) = if policy.eta_predictor != EtaPredictorMode::Off {
+        let (grad, hess, sensitivities) = full_gradient_and_hessian_with_sensitivities(
+            &model,
+            &active_population,
+            policy,
+            &coordinates,
+            Some(&cache),
+        )?;
+        cache.record_predictor_state(coordinates.to_theta_order_vec(), sensitivities);
+        (grad, RtrHessianAction::Dense(hess))
+    } else {
+        full_gradient_and_hessian_action(
+            &model,
+            &active_population,
+            policy,
+            &coordinates,
+            Some(&cache),
+        )?
+    };
 
     let (mut g_k, mut lower_k) =
         assemble_metric(&model, &active_population, policy, config, Some(&cache))?;
@@ -619,12 +700,20 @@ fn fit_rtr_with_hessian_action(
         let candidate_x: Vec<f64> = x_k.iter().zip(&eta).map(|(&xi, &ei)| xi + ei).collect();
         let candidate_coords = coordinates.with_vec(&candidate_x);
 
+        // Issue #142: RTR proposes exactly one trust-region candidate per outer iteration (no
+        // serial backtracking sequence), so `AcceptedStep` and `AcceptedStepAndLineSearch` are
+        // behaviorally identical here — both predict this single candidate's seed from the last
+        // accepted base recorded above/at the previous accept-commit. There is no separate
+        // "line-search continuation" scope to distinguish for a trust-region method.
+        let target_theta = (policy.eta_predictor != EtaPredictorMode::Off)
+            .then(|| candidate_coords.to_theta_order_vec());
         let eval_trial = apply_coordinates(&model, &candidate_coords).and_then(|cand_model| {
-            let cand_eval = evaluate_population_with_cache(
+            let cand_eval = evaluate_population_with_predicted_seed(
                 &cand_model,
                 &active_population,
                 policy,
                 Some(&cache),
+                target_theta.as_deref(),
             )?;
             let obj = cand_eval.objective_value()?;
             Ok((cand_model, obj, cand_eval))
@@ -695,14 +784,34 @@ fn fit_rtr_with_hessian_action(
                                 .filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
                         };
 
-                        // Re-evaluate derivatives at new iterate
-                        let (next_grad, next_hessian_action) = full_gradient_and_hessian_action(
-                            &model,
-                            &active_population,
-                            policy,
-                            &coordinates,
-                            Some(&cache),
-                        )?;
+                        // Re-evaluate derivatives at new iterate. Issue #142: `coordinates` is the
+                        // newly accepted base — when the predictor is on, record its sensitivity
+                        // for the *next* outer iteration's trust-region candidate, same as the
+                        // pre-loop computation above.
+                        let (next_grad, next_hessian_action) =
+                            if policy.eta_predictor != EtaPredictorMode::Off {
+                                let (grad, hess, sensitivities) =
+                                    full_gradient_and_hessian_with_sensitivities(
+                                        &model,
+                                        &active_population,
+                                        policy,
+                                        &coordinates,
+                                        Some(&cache),
+                                    )?;
+                                cache.record_predictor_state(
+                                    coordinates.to_theta_order_vec(),
+                                    sensitivities,
+                                );
+                                (grad, RtrHessianAction::Dense(hess))
+                            } else {
+                                full_gradient_and_hessian_action(
+                                    &model,
+                                    &active_population,
+                                    policy,
+                                    &coordinates,
+                                    Some(&cache),
+                                )?
+                            };
                         let (next_g, next_lower) = assemble_metric(
                             &model,
                             &active_population,

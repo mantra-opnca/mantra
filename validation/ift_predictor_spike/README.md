@@ -48,7 +48,9 @@ non-finite or otherwise unusable prediction.
   explicitly (`MantraError::Validation`, not a silent no-op) when combined
   with `LaplaceGradientBackend::ImplicitAdjoint` (which deliberately never
   forms `D eta_hat / D theta` — that is the entire point of the adjoint
-  trick) or with an optimizer this spike didn't wire (`Rtr`/`Rbfgs`).
+  trick). Issue #142 wired the remaining two optimizers this spike
+  originally left rejected (`Rtr`/`Rbfgs` — see below), so this is now the
+  only restriction left.
 - `crates/mantra-fit/src/lib.rs` (`run_descent`, shared by `NaturalGradient`/
   `Fisher`/`Euclidean`) and `crates/mantra-fit/src/bfgs.rs` (`Bfgs`/`Lbfgs`):
   wired both evaluation scopes. `AcceptedStep` predicts only each outer
@@ -57,6 +59,20 @@ non-finite or otherwise unusable prediction.
   backtracked trial from that same accepted base — never from a rejected
   trial, preserving the thread-count-determinism invariant issue #118
   established.
+- **Issue #142 update**: `crates/mantra-fit/src/rtr.rs` and
+  `crates/mantra-fit/src/rbfgs.rs` now wire the same two scopes. R-BFGS has a
+  genuine backtracking line search, so it gets the identical
+  `AcceptedStep`/`AcceptedStepAndLineSearch` distinction as `bfgs.rs`. RTR
+  proposes exactly one trust-region candidate per outer iteration (no serial
+  backtracking), so the two modes are behaviorally identical for RTR — both
+  predict that single candidate from the last accepted base; there is no
+  separate "line-search continuation" scope for a trust-region method to
+  exercise differently. `validate_eta_predictor_policy` no longer rejects
+  any `OptimizerKind`. `rtr_predictor_corrector_matches_baseline_fit`,
+  `rbfgs_predictor_corrector_line_search_continuation_matches_baseline_fit`,
+  and `rbfgs_predictor_corrector_accepted_step_only_matches_baseline_fit`
+  (`crates/mantra-fit/src/lib.rs`) extend the existing `< 1e-6`
+  predictor-on-vs-off convergence-agreement tests to both optimizers.
 - A real, easy-to-miss ordering hazard: `mantra-fit`'s `JointCoordinates::to_vec()`
   is `[fixed; omega; residual]` order, but the IFT closure's `theta`
   (`eta_theta_sensitivity`'s columns) is `[fixed_log; residual_log;
@@ -84,10 +100,13 @@ non-finite or otherwise unusable prediction.
   convergence test and no randomness, so any disagreement beyond solver noise
   would indicate a predictor bug (a corrupted sensitivity, the
   `to_theta_order_vec` reordering, or a fallback-path defect).
-  `eta_predictor_with_implicit_adjoint_backend_is_an_explicit_error` and
-  `eta_predictor_is_rejected_for_unwired_optimizers` cover the explicit-error
-  safeguards. All pass; `just check` (fmt/clippy/full workspace test suite)
-  and `just schemas-check` are clean with this change.
+  `eta_predictor_with_implicit_adjoint_backend_is_an_explicit_error` covers
+  the remaining explicit-error safeguard (the `Rtr`/`Rbfgs`-rejection test
+  this section used to cite was replaced by the `rtr_predictor_corrector_*`/
+  `rbfgs_predictor_corrector_*` convergence-agreement tests once issue #142
+  wired those optimizers — see below). All pass; `just check` (fmt/clippy/
+  full workspace test suite) and `just schemas-check` are clean with this
+  change.
 
 ## Cost evidence: Tier 6 calibration-ladder fixture
 
@@ -151,42 +170,122 @@ above (currently checked in at 250; the 30-iteration row was captured by
 temporarily setting `max_iterations: 30, objective_tolerance:
 FitConfig::default().objective_tolerance`).
 
+## Broader evaluation: full calibration-ladder Monte Carlo sweep (issue #141)
+
+The 250-iteration regression above was measured with `fit_natural_gradient`
+(`NaturalGradient`) — the optimizer `eta_predictor_spike.rs` uses, and the
+*only* optimizer #138's original wiring supported. Both budget rows above
+show `converged: false`: per issue #133, `NaturalGradient` never actually
+reaches Tier 6's optimum within 250 iterations on its stiff `generic_ode`
+Michaelis-Menten surface at all, predictor on or off. That is a materially
+different regime from `calibration_ladder.rs` itself, which (per issue
+#152/#133's own findings) has used `Rtr` as every tier's population optimizer
+since before this spike — `Rtr`'s exact implicit-function-theorem Hessian
+reaches Tier 6's optimum where `NaturalGradient` does not.
+
+Issue #142 wired `eta_predictor` into `Rtr`/`Rbfgs` specifically so this
+question could be re-measured against the optimizer the ladder — and by
+extension #141's decision gate — actually cares about, at Monte Carlo scale
+instead of one replicate. `validation/scripts/summarize_eta_predictor_sweep.py`
+compares three full `calibration_ladder` runs (`--eta-predictor
+off|accepted-step|accepted-step-and-line-search`, same seed `20260910`,
+smoke-scale replicate counts — 20/tier for Tiers 0-2, 5 for Tier 6 — but the
+*same real* `max_iterations: 250, objective_tolerance: 1e-9` budget every
+mode uses; smoke vs. full only changes replicate count/CI width, not this
+budget):
+
+| Tier | policy | n | converged | mean objective | mean eta it. | total BDF steps | fallback rate | mean wall (ms) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 0 (`normal_intercept`) | `Off` | 20 | 20 | 281.545 | 1.443 | 24,340,543 | — | 225.4 |
+| 0 | `AcceptedStep` / `AcceptedStepAndLineSearch` | 20 | 20 | 281.545 | 1.389 | 23,260,472 | 0.111 | 223.9 / 220.6 |
+| 1 (`1cmt_iv_rich`) | `Off` | 20 | 20 | 137.275 | 1.955 | 0 | — | 174.9 |
+| 1 | `AcceptedStep` / `AcceptedStepAndLineSearch` | 20 | 20 | 137.275 | 1.770 | 0 | 0.094 | 176.0 / 179.0 |
+| 2 (`1cmt_oral_sparse`) | `Off` | 20 | 20 | 61.147 | 1.950 | 0 | — | 221.2 |
+| 2 | `AcceptedStep` / `AcceptedStepAndLineSearch` | 20 | 20 | 61.147 | 1.785 | 0 | 0.081 | 222.1 / 222.5 |
+| 6 (`mm_oral_sparse`) | `Off` | 5 | 5 | 6.862 | 4.722 | 79,917,869 | — | 6,951.6 |
+| 6 | `AcceptedStep` / `AcceptedStepAndLineSearch` | 5 | 5 | 6.862 | 4.409 | 72,714,525 | 0.036 | 5,819.3 / 5,801.9 |
+
+(Tiers 1/2 use analytical one-compartment kernels — zero BDF steps
+regardless of predictor policy; only Tiers 0/6 route through `generic_ode`'s
+BDF stepper.) `AcceptedStep` and `AcceptedStepAndLineSearch` land on
+identical numbers in every tier here, confirming the RTR-specific design
+note above in practice: every tier uses `Rtr`, and RTR's single
+trust-region candidate per iteration makes the two modes the same policy.
+Objective agreement between `Off` and either predictor mode is exact to
+6 decimal places on every tier including Tier 6 — the predictor changes
+*only* the path, never the destination, at Monte Carlo scale, not just in
+the two hand-picked unit-test fixtures above.
+
+**Both #141 questions have clean answers under `Rtr`, the ladder's actual
+production optimizer:**
+
+1. **The 30-vs-250-iteration reversal does not generalize — it does not even
+   reproduce under `Rtr`.** At the real 250-iteration/`1e-9` budget, every
+   tier (including Tier 6) shows the predictor reducing mean eta iterations
+   (3.8-9.5%), reducing total BDF steps where any are used (4.4-9.0%), and
+   reducing wall time on the two tiers where cost is `generic_ode`-bound
+   (Tier 0: ~2%; Tier 6: ~16.5%) — the opposite of the spike's
+   `NaturalGradient`-measured regression, with zero replicates left
+   unconverged (5/5, not 0/5, on Tier 6). The most likely explanation,
+   consistent with issue #133's own diagnosis: the original regression was
+   an artifact of measuring a *never-converging* long `NaturalGradient`
+   trajectory on Tier 6's ridge, where the predictor kept proposing
+   Taylor-corrected seeds along a path that was itself not converging to
+   anything, each needing its own correction — not a fundamental
+   early-vs-late-iteration property of the predictor itself. `Rtr` reaches
+   the optimum instead, and the predictor helps monotonically along the way.
+2. **Well-identified Tiers 0-2 show no regression at the real budget either**
+   — small, consistent wins (fewer eta iterations everywhere; wall-time
+   differences on Tiers 1/2 are within noise, since neither tier's cost is
+   BDF-bound to begin with).
+
+This is smoke-scale evidence (n=20/tier, n=5 for Tier 6) restricted to `Rtr`
+— it does not re-measure `NaturalGradient`/`Fisher`/`Euclidean`/`Bfgs`/
+`Lbfgs` at Monte Carlo scale, so #138's own `NaturalGradient` finding above
+stands unchallenged for that optimizer family; it only shows the reversal
+does not carry over to `Rtr`. The full 500/30-replicate study
+(`just calibration-ladder`, sweeping `--eta-predictor`) remains available
+on demand for tighter coverage CIs if this needs firming up further.
+
 ## Decision
 
-**Conditionally useful, not yet a default-on recommendation.** The predictor
-delivers a real, measurable reduction in conditional-mode iterations and BDF
-solve cost in the early-iteration regime the original #112/#117/#118 cost
-problem was measured in, with zero observed effect on the converged
-objective or mode selection on every fixture tested (both the Tier 6
-replicate here and the synthetic multi-subject recovery fixture in
-`crates/mantra-fit/src/lib.rs`'s unit tests). But the same fixture shows the
-predictor's cost can **reverse** — a net BDF-step and wall-time regression —
-once the outer loop runs long enough on a poorly-identified/ridge-y model,
-which is exactly the decision gate's "adopt only if it reduces exact
-correction work without degrading ... reproducibility" condition failing to
-hold uniformly.
+**Conditionally useful; `Off` remains the crate-wide default, but `Rtr`
+fits now have real Monte Carlo evidence to opt in.** The predictor delivers
+a real, measurable reduction in conditional-mode iterations and BDF solve
+cost in the early-iteration regime the original #112/#117/#118 cost problem
+was measured in, with zero observed effect on the converged objective or
+mode selection on every fixture tested. The one place a regression was
+observed — `NaturalGradient` at the real 250-iteration budget on Tier 6 — is
+now understood to be entangled with that optimizer's own non-convergence on
+this fixture (#133), not a property of the predictor generalizing across
+tiers or budgets: issue #141's broader `Rtr`-based sweep above found the
+opposite (a consistent, uniform win) across every tier at the identical real
+budget once paired with an optimizer that actually converges.
 
-This is why `eta_predictor` ships **opt-in and default `Off`**: the evidence
-supports offering it as a policy choice (e.g. for short/early-stage fits, or
-well-identified models where the linear Taylor prediction stays valid across
-the whole trajectory), not switching every `mantra fit` call onto it. Closing
-this issue's decision gate in favor of a default-on recommendation needs the
-follow-up work below.
+`eta_predictor` still ships **opt-in and default `Off`** crate-wide, because
+the decision gate asks for uniformity *across the optimizers it is wired
+for*, and `NaturalGradient`/`Fisher`/`Euclidean`/`Bfgs`/`Lbfgs` have not
+been re-measured at Monte Carlo scale (only the original single-replicate
+`NaturalGradient` evidence above, which showed a real regression at the long
+budget). But for `Rtr` (and, by the same single-trust-region-candidate
+argument, `Rbfgs`'s line-search-driven cost profile once similarly
+Monte-Carlo-validated) specifically, the applicability boundary is now
+**recommended for adoption**, not merely "short/early-stage fits only" —
+`calibration_ladder.rs` itself is the reference case, and could reasonably
+turn `eta_predictor` on for its own `Rtr`-based tiers now that this evidence
+exists, as a separate follow-up decision from this crate-wide default.
 
-## Consequences / follow-ups (not resolved by this spike)
+## Consequences / follow-ups
 
-- **File**: "Characterize when the IFT predictor-corrector helps vs. hurts" —
-  run the full `calibration_ladder` Monte Carlo study (not one replicate)
-  across Tiers 0-2 (well-identified, closed-form-adjacent) and Tier 6
-  (ridge-y `generic_ode`) with `eta_predictor` on vs. off, at the real
-  250-iteration/`1e-9`-tolerance budget, to see whether the 30-iteration win
-  and 250-iteration regression measured here are a general early-vs-late
-  pattern or specific to Tier 6's identifiability ridge (#113/#133).
-- **File**: "Wire issue #138's predictor into `rtr.rs`/`rbfgs.rs`" — this
-  spike scoped the initial wiring to `run_descent`'s optimizer family and
-  `bfgs.rs`/`lbfgs.rs`; `EtaPredictorMode` is explicitly rejected for
-  `Rtr`/`Rbfgs` today (`validate_eta_predictor_policy`,
-  `crates/mantra-fit/src/lib.rs`) rather than silently ignored.
+- **#141 "Characterize when the IFT predictor-corrector helps vs. hurts"** —
+  addressed above at smoke scale (n=20/tier, n=5 Tier 6) for `Rtr`; the
+  30-vs-250-iteration reversal does not generalize to the ladder's actual
+  production optimizer. Left open: the same Monte Carlo sweep for
+  `NaturalGradient`/`Fisher`/`Euclidean`/`Bfgs`/`Lbfgs` (calibration_ladder.rs
+  only exercises `Rtr` today, per `TierSpec::optimizer`), and the full
+  500/30-replicate scale if tighter CIs are ever needed.
+- **#142 "Wire issue #138's predictor into `rtr.rs`/`rbfgs.rs`"** — done; see
+  the Implementation summary's "#142 update" bullet above.
 - Not attempted: continuation from one rejected line-search candidate into
   another (explicitly out of scope per the issue text); a partial-sensitivity
   path for `LaplaceGradientBackend::ImplicitAdjoint` (would need its own cost

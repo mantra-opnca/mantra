@@ -15,18 +15,18 @@
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{
-    evaluate_population_with_cache, solve_cholesky, solve_cholesky_transpose_back_substitution,
-    SubjectModeCache,
+    evaluate_population_with_cache, evaluate_population_with_predicted_seed, solve_cholesky,
+    solve_cholesky_transpose_back_substitution, SubjectModeCache,
 };
 use mantra_information::expected_fim_eta_zero;
-use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{cholesky, EtaPredictorMode, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
 use crate::{
     apply_coordinates, clear_closure_cache, finalize_result, full_gradient,
-    is_step_acceptable_armijo, omega_expected_information_metric, read_coordinates,
-    residual_expected_information_metric, validate_eta_predictor_policy, FitConfig, FitIteration,
-    FitResult, OptimizerKind,
+    full_gradient_with_sensitivities, is_step_acceptable_armijo, omega_expected_information_metric,
+    read_coordinates, residual_expected_information_metric, validate_eta_predictor_policy,
+    FitConfig, FitIteration, FitResult, OptimizerKind,
 };
 
 /// Fits the population model using Riemannian BFGS (R-BFGS) on the product manifold.
@@ -85,14 +85,29 @@ pub fn fit_rbfgs(
     let mut x_k = coordinates.to_vec();
     let d = x_k.len();
 
-    let mut grad_coords = full_gradient(
-        &model,
-        &active_population,
-        policy,
-        &coordinates,
-        Some(&cache),
-    )?
-    .to_vec();
+    // Issue #142: record this (already-accepted) point's mode sensitivity for the first outer
+    // iteration's line-search trials below — see the identical pattern/rationale in
+    // `run_descent`/`bfgs.rs`.
+    let mut grad_coords = if policy.eta_predictor != EtaPredictorMode::Off {
+        let (gradient, sensitivities) = full_gradient_with_sensitivities(
+            &model,
+            &active_population,
+            policy,
+            &coordinates,
+            Some(&cache),
+        )?;
+        cache.record_predictor_state(coordinates.to_theta_order_vec(), sensitivities);
+        gradient.to_vec()
+    } else {
+        full_gradient(
+            &model,
+            &active_population,
+            policy,
+            &coordinates,
+            Some(&cache),
+        )?
+        .to_vec()
+    };
 
     // Assemble initial Riemannian metric tensor G(x_0) and Cholesky factor L_0
     let (g_0, mut lower_k) =
@@ -148,15 +163,26 @@ pub fn fit_rbfgs(
         let mut alpha = config.initial_step;
         let mut accepted = None;
 
-        for _ in 0..25 {
+        for trial in 0..25 {
             let candidate_x = axpy_add(&x_k, &p_k, alpha);
             let candidate_coords = coordinates.with_vec(&candidate_x);
+            // See the identical rationale in `run_descent`/`bfgs.rs`: `AcceptedStep` only predicts
+            // the first (undamped) trial each outer iteration; `AcceptedStepAndLineSearch`
+            // predicts every serial trial from the same accepted base recorded above/at the
+            // previous accept-commit.
+            let predict_this_trial = match policy.eta_predictor {
+                EtaPredictorMode::AcceptedStepAndLineSearch => true,
+                EtaPredictorMode::AcceptedStep => trial == 0,
+                EtaPredictorMode::Off => false,
+            };
+            let target_theta = predict_this_trial.then(|| candidate_coords.to_theta_order_vec());
             if let Ok(candidate_model) = apply_coordinates(&model, &candidate_coords) {
-                if let Ok(candidate_eval) = evaluate_population_with_cache(
+                if let Ok(candidate_eval) = evaluate_population_with_predicted_seed(
                     &candidate_model,
                     &active_population,
                     policy,
                     Some(&cache),
+                    target_theta.as_deref(),
                 ) {
                     if let Ok(candidate_obj) = candidate_eval.objective_value() {
                         let arm_threshold = current_obj + c1 * alpha * g_dot_p;
@@ -220,14 +246,28 @@ pub fn fit_rbfgs(
             population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject))
         };
 
-        let next_grad_coords = full_gradient(
-            &next_model,
-            &active_population,
-            policy,
-            &next_coords,
-            Some(&cache),
-        )?
-        .to_vec();
+        // Issue #142: `next_coords` is the newly accepted base — record its sensitivity for the
+        // *next* outer iteration's line-search trials, same as the pre-loop computation above.
+        let next_grad_coords = if policy.eta_predictor != EtaPredictorMode::Off {
+            let (gradient, sensitivities) = full_gradient_with_sensitivities(
+                &next_model,
+                &active_population,
+                policy,
+                &next_coords,
+                Some(&cache),
+            )?;
+            cache.record_predictor_state(next_coords.to_theta_order_vec(), sensitivities);
+            gradient.to_vec()
+        } else {
+            full_gradient(
+                &next_model,
+                &active_population,
+                policy,
+                &next_coords,
+                Some(&cache),
+            )?
+            .to_vec()
+        };
 
         // Assemble G(x_{k+1}) and L_{k+1}
         let (next_g, next_lower) = match assemble_metric(

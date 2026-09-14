@@ -21,7 +21,7 @@ use mantra_data::{
     compile_events, load_event_document, EventKind, SegmentedPopulation, SubjectEvents,
 };
 use mantra_engine::{
-    observation_nll, simulate_population_stochastic, simulate_subject, SimulationConfig,
+    observation_nll, simulate_population_stochastic, simulate_subject, telemetry, SimulationConfig,
     SimulationReport,
 };
 use mantra_fit::{
@@ -29,8 +29,8 @@ use mantra_fit::{
     ParameterUncertaintyRequest, UncertaintyDrawRequest,
 };
 use mantra_model::{
-    load_model_package, EtaOptimizerMode, ExecutableModelPlan, GenericOdeSolverPolicy,
-    ModelPackage, ParameterRole, RuntimePolicy,
+    load_model_package, EtaOptimizerMode, EtaPredictorMode, ExecutableModelPlan,
+    GenericOdeSolverPolicy, ModelPackage, ParameterRole, RuntimePolicy,
 };
 use mantra_reference::marginal_likelihood::{
     reference_marginal_loglik_1d, reference_marginal_loglik_2d,
@@ -93,12 +93,20 @@ const TIERS: &[TierSpec] = &[
     },
 ];
 
-fn parse_args() -> (usize, Option<usize>, u64, PathBuf, EtaOptimizerMode) {
+fn parse_args() -> (
+    usize,
+    Option<usize>,
+    u64,
+    PathBuf,
+    EtaOptimizerMode,
+    EtaPredictorMode,
+) {
     let mut replicates = 20usize;
     let mut tier6_replicates = None;
     let mut seed = 20260910u64;
     let mut output = None;
     let mut eta_optimizer = EtaOptimizerMode::DampedNewton;
+    let mut eta_predictor = EtaPredictorMode::Off;
     let args: Vec<String> = std::env::args().collect();
     let mut i = 1;
     while i < args.len() {
@@ -134,6 +142,22 @@ fn parse_args() -> (usize, Option<usize>, u64, PathBuf, EtaOptimizerMode) {
                 };
                 i += 2;
             }
+            // Issues #141/#142: sweeps the IFT predictor-corrector eta warm start
+            // (`RuntimePolicy.eta_predictor`) across the ladder's real 250-iteration/1e-9
+            // budget, now that #142 wires it into `Rtr` (every tier's outer optimizer — see
+            // `TierSpec::optimizer`'s doc comment). Default `off` reproduces every prior
+            // invocation's output byte-for-byte.
+            "--eta-predictor" => {
+                eta_predictor = match args[i + 1].as_str() {
+                    "accepted-step" => EtaPredictorMode::AcceptedStep,
+                    "accepted-step-and-line-search" => EtaPredictorMode::AcceptedStepAndLineSearch,
+                    "off" => EtaPredictorMode::Off,
+                    other => panic!(
+                        "--eta-predictor expects off|accepted-step|accepted-step-and-line-search, got '{other}'"
+                    ),
+                };
+                i += 2;
+            }
             _ => i += 1,
         }
     }
@@ -141,7 +165,14 @@ fn parse_args() -> (usize, Option<usize>, u64, PathBuf, EtaOptimizerMode) {
     let output = output.unwrap_or_else(|| {
         root.join("validation/calibration_ladder/reports/calibration_ladder.json")
     });
-    (replicates, tier6_replicates, seed, output, eta_optimizer)
+    (
+        replicates,
+        tier6_replicates,
+        seed,
+        output,
+        eta_optimizer,
+        eta_predictor,
+    )
 }
 
 /// Per-tier replicate count. Tier 6's `generic_ode` Michaelis-Menten eta-mode search is
@@ -162,7 +193,8 @@ fn replicates_for_tier(
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let (replicates, tier6_replicates, seed, output_path, eta_optimizer) = parse_args();
+    let (replicates, tier6_replicates, seed, output_path, eta_optimizer, eta_predictor) =
+        parse_args();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let fixtures_dir = root.join("validation/calibration_ladder/fixtures");
     if let Some(parent) = output_path.parent() {
@@ -172,7 +204,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("==========================================================================");
     println!("MANTRA G1 Simulation-Estimation Calibration Ladder (Issue #10)");
     println!(
-        "Tiers 0, 1, 2, 6 | {replicates} replicates/tier (Tier 6: {}) | seed {seed} | eta_optimizer {eta_optimizer:?}",
+        "Tiers 0, 1, 2, 6 | {replicates} replicates/tier (Tier 6: {}) | seed {seed} | eta_optimizer {eta_optimizer:?} | eta_predictor {eta_predictor:?}",
         replicates_for_tier(&TIERS[3], replicates, tier6_replicates)
     );
     println!("==========================================================================");
@@ -184,7 +216,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "\n>>> Tier {}: {} ({tier_replicates} replicates)",
             tier.index, tier.name
         );
-        let report = run_tier(tier, &fixtures_dir, tier_replicates, seed, eta_optimizer)?;
+        let report = run_tier(
+            tier,
+            &fixtures_dir,
+            tier_replicates,
+            seed,
+            eta_optimizer,
+            eta_predictor,
+        )?;
         tier_reports.push(report);
     }
 
@@ -194,6 +233,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "seed": seed,
         "replicates_per_tier": replicates,
         "tier6_replicates": replicates_for_tier(&TIERS[3], replicates, tier6_replicates),
+        "eta_predictor": format!("{eta_predictor:?}"),
         "tiers": tier_reports,
     });
     fs::write(&output_path, serde_json::to_vec_pretty(&combined)?)?;
@@ -207,6 +247,7 @@ fn run_tier(
     replicates: usize,
     seed: u64,
     eta_optimizer: EtaOptimizerMode,
+    eta_predictor: EtaPredictorMode,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let truth_bytes = fs::read(fixtures_dir.join(format!("{}_truth.model.json", tier.name)))?;
     let initial_bytes = fs::read(fixtures_dir.join(format!("{}_initial.model.json", tier.name)))?;
@@ -223,6 +264,7 @@ fn run_tier(
     let policy = RuntimePolicy {
         capture_subject_failures: true,
         eta_optimizer,
+        eta_predictor,
         ..RuntimePolicy::default()
     };
 
@@ -360,14 +402,24 @@ fn run_replicate(
         objective_tolerance: 1e-9,
         ..FitConfig::default()
     };
-    let fit_result = fit_with_optimizer(
+    // Issue #141: per-replicate solver telemetry (mean conditional-mode/eta iterations, total BDF
+    // steps, predictor seed attempts/fallback rate) for the broader eta_predictor cost/benefit
+    // evaluation #138's spike asked for. Safe to reset/enable/snapshot/disable per replicate
+    // because `run_tier`'s replicate loop is strictly sequential (no rayon/threading in this
+    // file) — a concurrent evaluation would make these process-global counters cross-contaminate
+    // between replicates.
+    telemetry::reset();
+    telemetry::enable();
+    let fit_outcome = fit_with_optimizer(
         tier.optimizer,
         initial_plan,
         &replicate_population,
         policy,
         &config,
-    )
-    .map_err(|error| error.to_string())?;
+    );
+    let solver_telemetry = telemetry::snapshot();
+    telemetry::disable();
+    let fit_result = fit_outcome.map_err(|error| error.to_string())?;
 
     // Issues #132/#134: a naive symmetric Wald interval (`estimate +/- 1.96 * standard_error`) on
     // the natural (constrained) scale under-covers `omega_*`/`SIGMA_*` parameters near their
@@ -439,6 +491,13 @@ fn run_replicate(
         "failed_subjects": fit_result.population_evaluation.failed_subjects,
         "per_parameter": per_parameter,
         "laplace_vs_quadrature_abs_error": laplace_vs_quadrature_abs_error,
+        "solver_telemetry": {
+            "mean_conditional_mode_iterations": solver_telemetry.mean_conditional_mode_iterations,
+            "total_bdf_steps": solver_telemetry.total_bdf_steps,
+            "predictor_seed_attempts": solver_telemetry.predictor_seed_attempts,
+            "predictor_seed_used": solver_telemetry.predictor_seed_used,
+            "predictor_seed_fallback_rate": solver_telemetry.predictor_seed_fallback_rate,
+        },
     }))
 }
 
