@@ -26,7 +26,7 @@ scientific invariants.
 | [`geometric_uncertainty/`](geometric_uncertainty/) | Geometry-first single-pass dOFV/uncertainty metrics and matched SIR initialization, including validated full-observed ESS gains | Every commit |
 | [`identifiability/`](identifiability/) | Unidentifiable random effect screening ($F_i(0)$), conditional prior projection ($\Omega_{UA}\Omega_{AA}^{-1}$), Schur complement invariance, and strict/ignore policies | Every commit |
 | [`optimizers/`](optimizers/) | Multi-optimizer ablation (Natural Gradient, Fisher scoring, Euclidean steepest descent, BFGS, L-BFGS) convergence benchmarks and phase-space diagnostics | Every commit |
-| [`optimizer_scaling/`](optimizer_scaling/) | Parameter dimension scaling ($D=5, 8, 11, 13$) across 7 population optimizers, asymptotic $O(D^k)$ step complexity, and high-dimensional NLME convergence | Every commit |
+| [`optimizer_scaling/`](optimizer_scaling/) | Parameter dimension scaling ($D=5, 8, 11, 13$) across 8 population optimizers, asymptotic $O(D^k)$ step complexity, and high-dimensional NLME convergence | Every commit |
 | [`parallel/`](parallel/) | Strong scaling across core counts (1-14 cores), bitwise numerical agreement, Amdahl efficiency, and optimizer parallelization | Every commit |
 | [`large_scale/`](large_scale/) | 300 subjects, 180 days (4,320 h), 56.4k events, correlated IIV ($r=0.3$), and optimizer robustness from 5 wrong initial regimes | Every commit/nightly |
 | [`profiling/`](profiling/) | pprof/flamegraph sampling plus exact packed higher-order storage/allocation scaling at $n=5,10,13,20,32,56$ and projected capacity through $n=1024$ | Profiles on demand; deterministic representation benchmark every commit (`just higher-order-dual-scaling`) |
