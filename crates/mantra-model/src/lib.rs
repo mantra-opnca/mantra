@@ -1150,6 +1150,22 @@ impl CompiledComponent {
     }
 }
 
+/// A human-readable kernel kind name for error messages (issue #52 Stage 2's occasion-execution
+/// kernel-capability rejection names the actual kernel, rather than restating a fixed list).
+fn kernel_kind_name(kernel: &CompiledComponent) -> &'static str {
+    match kernel {
+        CompiledComponent::OneCompartmentLinear(_) => "one_compartment_linear",
+        CompiledComponent::GenericOde(_) => "generic_ode",
+        CompiledComponent::MammillaryLinear(_) => "mammillary_linear",
+        CompiledComponent::OneCompartmentMichaelisMenten(_) => "one_compartment_michaelis_menten",
+        CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
+            "one_compartment_zero_order_elimination"
+        }
+        CompiledComponent::TransitAbsorptionLinear(_) => "transit_absorption_linear",
+        CompiledComponent::MatrixExponential(_) => "matrix_exponential",
+    }
+}
+
 /// The compiled form of `StructuralComponent::TransitAbsorptionLinear`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompiledTransitAbsorptionLinear {
@@ -1342,12 +1358,28 @@ pub struct JointHigherOrderIndividualValues {
     pub absorption_rate: Option<HigherOrderDual>,
 }
 
+/// The compiled occasion-level random-effect block (issue #52 Stage 2): kappa ids, the Π
+/// covariance, and the resolved occasion rule — the occasion-level sibling of `eta_ids`/`omega`
+/// on `ExecutableModelPlan`. `None` on the plan for every model without an occasion-level block,
+/// including every pre-v1alpha5 fixture, so `eta_ids`/`omega`-only code paths are unaffected.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledOccasionBlock {
+    pub kappa_ids: Vec<SemanticId>,
+    pub pi: Vec<Vec<f64>>,
+    pub rule: OccasionRule,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExecutableModelPlan {
     pub model: ScientificModel,
     pub kernel: CompiledComponent,
     pub eta_ids: Vec<SemanticId>,
     pub omega: Vec<Vec<f64>>,
+    /// The occasion-level random-effect block, when the model declares one (issue #52 Stage 2).
+    /// Execution (kernels, Laplace, information, fit) that does not yet understand occasions must
+    /// check this and reject explicitly rather than silently ignoring it — see
+    /// `mantra_engine::occasion_execution` for the kernels that do understand it.
+    pub occasion_block: Option<CompiledOccasionBlock>,
     pub residual: ResidualError,
     pub fixed_parameter_ids: Vec<SemanticId>,
     /// Issue #146 round 2: an optional diagonal affine chart-scale vector over
@@ -1390,6 +1422,14 @@ pub struct ExecutableModelPlan {
 impl ExecutableModelPlan {
     pub fn eta_dimension(&self) -> usize {
         self.eta_ids.len()
+    }
+
+    /// The number of occasion-level random effects `r` per occasion group; `0` when the model has
+    /// no occasion-level block (issue #52 Stage 2).
+    pub fn kappa_dimension(&self) -> usize {
+        self.occasion_block
+            .as_ref()
+            .map_or(0, |occasion_block| occasion_block.kappa_ids.len())
     }
 
     pub fn fixed_coordinates(&self) -> Vec<f64> {
@@ -1536,6 +1576,26 @@ impl ExecutableModelPlan {
             .find(|block| block.level.is_subject())
             .ok_or_else(|| MantraError::Validation("model has no subject-level block".into()))?;
         subject.covariance = matrix.iter().map(|row| row.to_vec()).collect();
+        model.compile()
+    }
+
+    /// Replaces the occasion-level random-effect block's Π covariance with `matrix` and
+    /// recompiles, mirroring `with_omega` exactly (issue #52 Stage 2). Errs if the model has no
+    /// occasion-level block.
+    pub fn with_pi(&self, matrix: &[Vec<f64>]) -> Result<Self> {
+        if matrix.len() != self.kappa_dimension() {
+            return Err(MantraError::Validation(
+                "pi dimension does not match the compiled occasion-level random-effect block"
+                    .into(),
+            ));
+        }
+        let mut model = self.model.clone();
+        let occasion = model
+            .random_effects
+            .iter_mut()
+            .find(|block| !block.level.is_subject())
+            .ok_or_else(|| MantraError::Validation("model has no occasion-level block".into()))?;
+        occasion.covariance = matrix.iter().map(|row| row.to_vec()).collect();
         model.compile()
     }
 
@@ -6508,16 +6568,10 @@ impl ScientificModel {
     }
 
     pub fn compile(&self) -> Result<ExecutableModelPlan> {
-        if self
-            .random_effects
-            .iter()
-            .any(|block| !block.level.is_subject())
-        {
-            self.validate()?;
-            return Err(MantraError::Unsupported(
-                "occasion-level random-effect execution is not yet enabled (issue #52); the package validates but cannot be compiled for execution".into(),
-            ));
-        }
+        // `occasion_block()` fully validates an occasion-level block (rule consistency, empty/
+        // duplicate effects, covariance, and that no likelihood expression reaches it); this is
+        // the single source of truth compile() also relies on below (issue #52 Stage 2).
+        let occasion = self.occasion_block()?;
         let mut identifiers = BTreeSet::new();
         let mut fixed = BTreeMap::new();
         for parameter in &self.parameters {
@@ -6538,12 +6592,17 @@ impl ScientificModel {
             }
             fixed.insert(parameter.id.clone(), parameter.value);
         }
-        if self.random_effects.len() != 1 {
+        let subject_blocks: Vec<&RandomEffectBlock> = self
+            .random_effects
+            .iter()
+            .filter(|block| block.level.is_subject())
+            .collect();
+        if subject_blocks.len() != 1 {
             return Err(MantraError::Unsupported(
-                "the initial executable subset requires exactly one random-effect block".into(),
+                "the initial executable subset requires exactly one subject-level random-effect block".into(),
             ));
         }
-        let block = &self.random_effects[0];
+        let block = subject_blocks[0];
         require_unique(&mut identifiers, &block.id, "random-effect block")?;
         if block.effects.is_empty() {
             return Err(MantraError::Validation(
@@ -6558,12 +6617,30 @@ impl ScientificModel {
             }
         }
         validate_covariance(&block.covariance, block.effects.len())?;
+        // The occasion block's own id/effects are registered for global uniqueness here (issue
+        // #52 Stage 2); `occasion_block()` already validated its rule, covariance, and likelihood
+        // non-reachability, so this is the only check left to `compile()` itself.
+        let mut kappa_set = BTreeSet::new();
+        if let Some(occasion_block) = occasion {
+            require_unique(&mut identifiers, &occasion_block.id, "random-effect block")?;
+            for effect in &occasion_block.effects {
+                require_unique(&mut identifiers, effect, "random effect")?;
+                if !kappa_set.insert(effect.clone()) {
+                    return Err(MantraError::Validation("duplicate random effect".into()));
+                }
+            }
+        }
+        let random_set: BTreeSet<SemanticId> = eta_set
+            .iter()
+            .cloned()
+            .chain(kappa_set.iter().cloned())
+            .collect();
         let mut definitions = BTreeMap::new();
         for parameter in &self.individual_parameters {
             require_unique(&mut identifiers, &parameter.id, "individual parameter")?;
             definitions.insert(parameter.id.clone(), &parameter.expression);
         }
-        validate_expression_references(&definitions, &fixed, &eta_set)?;
+        validate_expression_references(&definitions, &fixed, &random_set)?;
         if self.components.len() != 1 {
             return Err(MantraError::Unsupported(
                 "multi-component execution is not supported by the initial compiler".into(),
@@ -6648,7 +6725,7 @@ impl ScientificModel {
                     derivatives,
                     &definitions,
                     &fixed,
-                    &eta_set,
+                    &random_set,
                 )?;
                 let tape = build_generic_ode_tape(derivatives, &definitions)?;
                 CompiledComponent::GenericOde(CompiledOdeComponent {
@@ -7025,6 +7102,19 @@ compartments were declared. Use generic_ode instead, which solves this structure
                 })
             }
         };
+        if occasion.is_some()
+            && !matches!(
+                kernel,
+                CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::GenericOde(_)
+            )
+        {
+            return Err(MantraError::Unsupported(format!(
+                "occasion-level random-effect execution is only supported for the \
+one-compartment analytical and generic_ode kernels (issue #52 Stage 2); this package compiles a \
+{} kernel",
+                kernel_kind_name(&kernel)
+            )));
+        }
         if self.endpoints.len() != 1 {
             return Err(MantraError::Unsupported(
                 "multi-endpoint execution is not supported by the initial compiler".into(),
@@ -7197,11 +7287,22 @@ transit_absorption_linear component"
             .iter()
             .map(|parameter| (parameter.id.clone(), parameter.expression.clone()))
             .collect();
+        let occasion_block = occasion.map(|occasion_block| {
+            let RandomEffectLevel::Occasion(rule) = &occasion_block.level else {
+                unreachable!("occasion_block() returns only occasion-level blocks")
+            };
+            CompiledOccasionBlock {
+                kappa_ids: occasion_block.effects.clone(),
+                pi: occasion_block.covariance.clone(),
+                rule: rule.clone(),
+            }
+        });
         let plan = ExecutableModelPlan {
             model: self.clone(),
             kernel,
             eta_ids: block.effects.clone(),
             omega: block.covariance.clone(),
+            occasion_block,
             residual,
             fixed_parameter_ids,
             chart_scale: None,
@@ -7210,6 +7311,21 @@ transit_absorption_linear component"
         // Self-check by evaluating once at eta=0 (and, for a generic_ode component, state=0) to
         // fail fast on domain errors baked into the model, mirroring the analytical kernel's own
         // `individual_values` self-check below.
+        //
+        // `individual_values` and its five analytical-kernel siblings below only know how to seed
+        // `eta_ids`; they have no kappa plumbing yet (issue #52 Stage 2 lands occasion-aware
+        // kernel execution in a later phase). A model with an occasion block is therefore skipped
+        // here for the kernels that don't yet support one at all (`compile()` already rejected
+        // those above) — `OneCompartmentLinear` reaches this arm only when occasion-aware
+        // execution is genuinely coming, but its own self-check is still eta-only until then, so
+        // it's skipped too, deliberately: `validate_expression_references` above already ran this
+        // exact domain-error check at eta=0 *and* kappa=0 (via `random_set`), so no coverage is
+        // lost by skipping the kernel-specific duplicate of it here.
+        if plan.occasion_block.is_some()
+            && matches!(plan.kernel, CompiledComponent::OneCompartmentLinear(_))
+        {
+            return Ok(plan);
+        }
         match &plan.kernel {
             CompiledComponent::OneCompartmentLinear(_) => {
                 plan.individual_values(&vec![0.0; plan.eta_dimension()])?;
@@ -7241,10 +7357,19 @@ transit_absorption_linear component"
                         )
                     })
                     .collect();
+                // Includes the occasion block's kappa ids at 0.0 too (issue #52 Stage 2), so a
+                // generic_ode component whose derivatives reference kappa still gets the tape-
+                // vs-tree-walk cross-check below — that check is orthogonal to Phase 3's real
+                // derivative-width occasion plumbing, since it only evaluates values (width 0).
                 let random: BTreeMap<_, _> = plan
                     .eta_ids
                     .iter()
                     .cloned()
+                    .chain(
+                        plan.occasion_block
+                            .iter()
+                            .flat_map(|occasion_block| occasion_block.kappa_ids.iter().cloned()),
+                    )
                     .map(|id| (id, ForwardValue::constant(0.0, 0)))
                     .collect();
                 let state: BTreeMap<_, _> = ode
@@ -8639,14 +8764,19 @@ mod tests {
     }
 
     #[test]
-    fn occasion_level_block_validates_but_is_not_yet_executable() {
+    fn occasion_level_block_on_a_supported_kernel_compiles_and_populates_the_plan() {
         let loaded = load_value(&iov_fixture()).unwrap();
         let package = loaded.package;
         let block = package.scientific_model.occasion_block().unwrap().unwrap();
         assert_eq!(block.effects, [SemanticId("KAPPA_CL".into())]);
         assert!(package.semantic_hash().is_ok());
-        let error = package.compile().unwrap_err().to_string();
-        assert!(error.contains("occasion-level random-effect execution is not yet enabled"));
+        // one_compartment_linear is a Stage 2-supported kernel: compile() now succeeds and
+        // populates occasion_block, rather than the blanket rejection Stage 1 shipped.
+        let plan = package.compile().unwrap();
+        let occasion_block = plan.occasion_block.as_ref().unwrap();
+        assert_eq!(occasion_block.kappa_ids, [SemanticId("KAPPA_CL".into())]);
+        assert_eq!(occasion_block.pi, vec![vec![0.04]]);
+        assert_eq!(plan.kappa_dimension(), 1);
         // The level is part of the canonical scientific model.
         let serialized = serde_json::to_value(&package.scientific_model).unwrap();
         assert_eq!(
@@ -8659,6 +8789,109 @@ mod tests {
             .unwrap_err()
             .to_string()
             .contains("cannot declare occasion-level random-effect blocks"));
+    }
+
+    /// Splices a fresh, unused occasion-level block into an existing fixture's scientific model,
+    /// to exercise the kernel-capability rejection independent of any fixture-specific kappa
+    /// usage (issue #52 Stage 2). The block references no individual parameter, which is fine:
+    /// the capability gate fires purely on kernel kind once an occasion block is present at all.
+    fn with_synthetic_occasion_block(fixture_bytes: &[u8]) -> serde_json::Value {
+        let mut value: serde_json::Value = serde_json::from_slice(fixture_bytes).unwrap();
+        value["scientific_model"]["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOV_SYNTHETIC",
+                "effects": ["KAPPA_SYNTHETIC"],
+                "covariance": [[0.01]],
+                "level": {
+                    "occasion": {
+                        "trigger": {"kind": "dose"},
+                        "sharing": {"mode": "independent"},
+                        "before_first_boundary": "own_occasion"
+                    }
+                }
+            }));
+        value
+    }
+
+    #[test]
+    fn occasion_level_block_is_rejected_for_every_unsupported_kernel() {
+        let unsupported: [(&str, &[u8]); 5] = [
+            (
+                "mammillary_linear",
+                include_bytes!("../../../fixtures/mammillary_two_compartment.model.json"),
+            ),
+            (
+                "one_compartment_michaelis_menten",
+                include_bytes!(
+                    "../../../fixtures/one_compartment_michaelis_menten_multi_dose.model.json"
+                ),
+            ),
+            (
+                "one_compartment_zero_order_elimination",
+                include_bytes!(
+                    "../../../fixtures/one_compartment_zero_order_elimination_multi_dose.model.json"
+                ),
+            ),
+            (
+                "transit_absorption_linear",
+                include_bytes!("../../../fixtures/one_compartment_transit_fixed_n.model.json"),
+            ),
+            (
+                "matrix_exponential",
+                include_bytes!("../../../fixtures/parent_metabolite_enterohepatic.model.json"),
+            ),
+        ];
+        for (expected_kernel, fixture_bytes) in unsupported {
+            let value = with_synthetic_occasion_block(fixture_bytes);
+            let package = load_value(&value).unwrap().package;
+            // The package still validates — only execution is rejected.
+            assert!(
+                package.validate().is_ok(),
+                "{expected_kernel} should validate"
+            );
+            let error = package.compile().unwrap_err().to_string();
+            assert!(
+                error.contains(
+                    "only supported for the one-compartment analytical and generic_ode kernels"
+                ) && error.contains(expected_kernel),
+                "{expected_kernel}: {error}"
+            );
+        }
+        // generic_ode is the other Stage 2-supported kernel: the synthetic block compiles.
+        let ode_value = with_synthetic_occasion_block(include_bytes!(
+            "../../../fixtures/one_compartment_iv_bolus_michaelis_menten.model.json"
+        ));
+        let plan = load_value(&ode_value).unwrap().package.compile().unwrap();
+        assert_eq!(plan.kappa_dimension(), 1);
+    }
+
+    #[test]
+    fn with_pi_replaces_the_occasion_covariance_and_revalidates_it() {
+        let plan = load_value(&iov_fixture())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        assert_eq!(plan.occasion_block.as_ref().unwrap().pi, vec![vec![0.04]]);
+        let updated = plan.with_pi(&[vec![0.09]]).unwrap();
+        assert_eq!(
+            updated.occasion_block.as_ref().unwrap().pi,
+            vec![vec![0.09]]
+        );
+        assert_eq!(updated.omega, plan.omega, "with_pi must not touch omega");
+        assert!(plan.with_pi(&[vec![0.09], vec![0.0, 0.09]]).is_err());
+        assert!(plan.with_pi(&[vec![-0.09]]).is_err(), "must revalidate SPD");
+        // A model with no occasion block has no Pi to replace.
+        let no_occasion = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        assert!(no_occasion.with_pi(&[vec![0.09]]).is_err());
     }
 
     #[test]
