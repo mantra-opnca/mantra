@@ -20,7 +20,7 @@ The adapter supports the complete **G0 scientific model catalog**:
    - Additive normal, proportional normal, combined additive/proportional normal, and lognormal observation likelihood models.
 4. **IIV Covariance Structures:**
    - Diagonal and dense inter-individual variability ($\Omega$) covariance matrices mapped losslessly to PharmPy's `JointNormalDistribution`.
-   - Inter-occasion variability is **not translated** (issue #52): PharmPy models with IOV random variables and MANTRA occasion-level random-effect blocks are both rejected with an `unsupported` certificate entry, never read as IIV.
+   - Inter-occasion variability is **not translated** (issue #52): PharmPy models with IOV random variables and MANTRA occasion-level random-effect blocks are both rejected with an `unsupported` certificate entry, never read as IIV. Translation research is tracked in #172.
 
 ---
 

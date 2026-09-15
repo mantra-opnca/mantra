@@ -1,7 +1,7 @@
 {
   "schema_version": "mantra.run-bundle/v1alpha1",
-  "bundle_id": "run-20260914223812",
-  "created_at": "2026-09-14T22:38:12Z",
+  "bundle_id": "run-20260915013102",
+  "created_at": "2026-09-15T01:31:02Z",
   "engine_version": "0.1.0",
   "command": "fit",
   "status": "success",
@@ -25,12 +25,12 @@
     "path": "model/package.json",
     "model_id": "simple-population-initial",
     "semantic_hash": "1cf2752ef0b4c8e8aefaf6d31242561bb24c2b34407953bf79d76cfe77e6d8e9",
-    "sha256": "48e530fcc762fcc6b15924de50bd4153dfa03c6188cbdbe95f99d3e60e1ca32a",
+    "sha256": "5cb22e4caa296baf543bf11abb608111ec7c843ac77777fb0abe0a239ae6dbc2",
     "size_bytes": 3536
   },
   "events": {
     "path": "events.json",
-    "sha256": "380b5a59efcd579a56c5407cfa5b076641e273a9028e3ff3d75fae0799faa9bc",
+    "sha256": "4205ec0acebe71c745c9585b44ebac0124232468fcd00965319b692e5fb16fcf",
     "size_bytes": 12042,
     "record_count": 72,
     "subject_count": 8
