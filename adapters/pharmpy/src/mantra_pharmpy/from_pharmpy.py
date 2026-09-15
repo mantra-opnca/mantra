@@ -42,6 +42,21 @@ def from_pharmpy(
 
     symbol_types: dict[str, str] = {}
 
+    # 0. Inter-occasion variability is not translated. PharmPy encodes IOV as dataset-column
+    # (OCC) Piecewise selections; MANTRA occasions are event-triggered, so reject explicitly
+    # rather than failing incidentally or reading IOV etas as IIV.
+    if hasattr(model, "random_variables") and model.random_variables.iov:
+        certificate_entries.append(
+            {
+                "construct": "random_variables.iov",
+                "class": "unsupported",
+                "explanation": "inter-occasion variability (IOV) random variables are not translated",
+            }
+        )
+        raise ValueError(
+            "unsupported inter-occasion variability: " + ", ".join(model.random_variables.iov.names)
+        )
+
     # 1. Random variables (IIV)
     re_blocks: list[RandomEffectBlockIR] = []
     iiv_param_names: set[str] = set()

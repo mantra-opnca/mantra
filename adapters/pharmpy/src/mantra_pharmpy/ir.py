@@ -28,6 +28,8 @@ class RandomEffectBlockIR:
     id: str
     effects: list[str]
     covariance: list[list[float]]
+    # Retained verbatim so an occasion-level (IOV) block is never silently read as IIV.
+    level: Any = None
 
 
 @dataclass
@@ -124,6 +126,7 @@ def load_mantra_ir(package: dict[str, Any]) -> MantraModelIR:
                 id=re["id"],
                 effects=list(re.get("effects", [])),
                 covariance=[[float(x) for x in row] for row in re.get("covariance", [])],
+                level=re.get("level"),
             )
         )
 
@@ -207,13 +210,14 @@ def dump_mantra_ir(
 
     random_effects: list[dict[str, Any]] = []
     for re in ir.random_effects:
-        random_effects.append(
-            {
-                "id": re.id,
-                "effects": re.effects,
-                "covariance": re.covariance,
-            }
-        )
+        block: dict[str, Any] = {
+            "id": re.id,
+            "effects": re.effects,
+            "covariance": re.covariance,
+        }
+        if re.level is not None:
+            block["level"] = re.level
+        random_effects.append(block)
 
     individual_parameters: list[dict[str, Any]] = []
     for ip in ir.individual_parameters:

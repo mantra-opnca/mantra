@@ -97,6 +97,15 @@ def to_pharmpy(
     # 2. Random Effects (IIV)
     rv_distributions = []
     for re_block in ir.random_effects:
+        if re_block.level not in (None, "subject"):
+            certificate_entries.append(
+                {
+                    "construct": f"random_effects.{re_block.id}.level",
+                    "class": "unsupported",
+                    "explanation": "occasion-level (IOV) random-effect blocks are not translated to PharmPy",
+                }
+            )
+            raise ValueError(f"unsupported random-effect level for block {re_block.id}: {re_block.level}")
         effects = re_block.effects
         cov = re_block.covariance
         n_effects = len(effects)

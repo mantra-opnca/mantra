@@ -155,6 +155,53 @@ def test_unsupported_route_stops_translation():
         raise AssertionError("unsupported translation was silently accepted")
 
 
+def test_occasion_level_block_stops_export():
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    package["scientific_model"]["random_effects"].append(
+        {
+            "id": "IOV",
+            "effects": ["KAPPA_CL"],
+            "covariance": [[0.05]],
+            "level": {"occasion": {"trigger": {"series_change": {"series": "period"}}}},
+        }
+    )
+    try:
+        to_pharmpy(package)
+    except ValueError as error:
+        assert "unsupported random-effect level" in str(error)
+    else:
+        raise AssertionError("occasion-level block was silently exported as IIV")
+
+
+def test_pharmpy_iov_stops_import():
+    import pandas as pd
+    import pharmpy.modeling as modeling
+
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    model, _ = to_pharmpy(package)
+    dataset = pd.DataFrame(
+        {
+            "ID": [1, 1, 1, 1],
+            "TIME": [0.0, 1.0, 12.0, 13.0],
+            "AMT": [100.0, 0.0, 100.0, 0.0],
+            "DV": [0.0, 1.0, 0.0, 1.2],
+            "OCC": [1, 1, 2, 2],
+            "EVID": [1, 0, 1, 0],
+            "MDV": [1, 0, 1, 0],
+        }
+    )
+    model = modeling.add_iov(model.replace(dataset=dataset), "OCC", ["ETA_CL"])
+    assert model.random_variables.iov.names
+    try:
+        from_pharmpy(model)
+    except ValueError as error:
+        assert "unsupported inter-occasion variability" in str(error)
+    else:
+        raise AssertionError("PharmPy IOV was silently imported")
+
+
 def test_unsupported_expression_stops_translation():
     root = Path(__file__).parents[3]
     package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
