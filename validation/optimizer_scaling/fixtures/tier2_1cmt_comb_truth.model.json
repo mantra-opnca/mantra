@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.model-package/v1alpha4",
+  "schema_version": "mantra.model-package/v1alpha5",
   "scientific_model": {
     "id": "tier2_1cmt_comb_truth",
     "parameters": [

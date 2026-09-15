@@ -1346,6 +1346,213 @@
         }
       ]
     },
+    "OccasionKey": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "series": {
+              "type": "string"
+            },
+            "source": {
+              "const": "series_value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "series"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "dose_tag",
+              "type": "string"
+            },
+            "tag": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "tag"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "administration",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OccasionMissingValue": {
+      "oneOf": [
+        {
+          "const": "reject",
+          "description": "A consumed series or tag record in a declared missing state is an error.",
+          "type": "string"
+        },
+        {
+          "const": "as_level",
+          "description": "A declared missing state is a distinct key value, never equal to any level.",
+          "type": "string"
+        }
+      ]
+    },
+    "OccasionRule": {
+      "additionalProperties": false,
+      "description": "How occasions are delimited and grouped for an occasion-level random-effect block.",
+      "properties": {
+        "before_first_boundary": {
+          "$ref": "#/$defs/PreBoundaryPolicy",
+          "description": "Required: what happens to records ordered before a subject's first occasion boundary."
+        },
+        "missing_value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OccasionMissingValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Required when the trigger or key reads a series or dose tag whose declaration admits\nmissing states; forbidden otherwise. Checked against event declarations at binding time."
+        },
+        "sharing": {
+          "$ref": "#/$defs/OccasionSharing"
+        },
+        "trigger": {
+          "$ref": "#/$defs/OccasionTrigger"
+        }
+      },
+      "required": [
+        "trigger",
+        "sharing",
+        "before_first_boundary"
+      ],
+      "type": "object"
+    },
+    "OccasionSharing": {
+      "description": "Whether distinct occasions share a random-effect draw.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every occasion draws its own effects; any key only labels occasions.",
+          "properties": {
+            "mode": {
+              "const": "independent",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Occasions whose key is equal share one draw within a subject (for example, one draw per\nformulation). The key must be read from the trigger's own source.",
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/OccasionKey"
+            },
+            "mode": {
+              "const": "pooled_by_key",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode",
+            "key"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OccasionTrigger": {
+      "description": "The event that opens a new occasion. The trigger record, and every record ordered after it,\nbelong to the new occasion.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every record of a declared event series.",
+          "properties": {
+            "kind": {
+              "const": "series_occurrence",
+              "type": "string"
+            },
+            "series": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "series"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Every record of a declared event series whose value (or declared missing state) differs\nfrom the value in force.",
+          "properties": {
+            "kind": {
+              "const": "series_change",
+              "type": "string"
+            },
+            "series": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "series"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Dose records: every dose, every `every_nth` dose (counting from the first), a dose whose\nadministration differs from the previous dose, or a dose whose declared tag differs from\nthe previous dose. At most one qualifier may be given.",
+          "properties": {
+            "administration_change": {
+              "type": "boolean"
+            },
+            "every_nth": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "dose",
+              "type": "string"
+            },
+            "tag_change": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "ParallelAbsorptionPathway": {
       "oneOf": [
         {
@@ -1491,6 +1698,25 @@
       ],
       "type": "object"
     },
+    "PreBoundaryPolicy": {
+      "oneOf": [
+        {
+          "const": "reject",
+          "description": "Any record before the first boundary is an error.",
+          "type": "string"
+        },
+        {
+          "const": "own_occasion",
+          "description": "Records before the first boundary form their own (never pooled) occasion.",
+          "type": "string"
+        },
+        {
+          "const": "join_first",
+          "description": "Records before the first boundary belong to the first triggered occasion.",
+          "type": "string"
+        }
+      ]
+    },
     "PredictionSource": {
       "oneOf": [
         {
@@ -1543,6 +1769,10 @@
         },
         "id": {
           "type": "string"
+        },
+        "level": {
+          "$ref": "#/$defs/RandomEffectLevel",
+          "description": "The hierarchical level whose units draw these effects. Omitted for subject-level (IIV)\nblocks, so pre-v1alpha5 packages keep their canonical form and semantic hash."
         }
       },
       "required": [
@@ -1551,6 +1781,29 @@
         "covariance"
       ],
       "type": "object"
+    },
+    "RandomEffectLevel": {
+      "description": "The level at which a random-effect block is drawn (issue #52).",
+      "oneOf": [
+        {
+          "const": "subject",
+          "description": "One draw per subject (inter-individual variability).",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One draw per occasion group within a subject (inter-occasion variability), where occasions\nare defined by an event-triggered rule rather than a dataset occasion column.",
+          "properties": {
+            "occasion": {
+              "$ref": "#/$defs/OccasionRule"
+            }
+          },
+          "required": [
+            "occasion"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "ScientificModel": {
       "additionalProperties": false,
@@ -1871,7 +2124,7 @@
       "type": "object"
     }
   },
-  "$id": "mantra.model-package/v1alpha4",
+  "$id": "mantra.model-package/v1alpha5",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -1895,7 +2148,7 @@
       "type": "object"
     },
     "schema_version": {
-      "const": "mantra.model-package/v1alpha4"
+      "const": "mantra.model-package/v1alpha5"
     },
     "scientific_model": {
       "$ref": "#/$defs/ScientificModel"

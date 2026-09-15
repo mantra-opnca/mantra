@@ -175,7 +175,7 @@ def load_mantra_ir(package: dict[str, Any]) -> MantraModelIR:
 
     return MantraModelIR(
         id=model_id,
-        schema_version=schema_version or "mantra.model-package/v1alpha4",
+        schema_version=schema_version or "mantra.model-package/v1alpha5",
         parameters=parameters,
         random_effects=random_effects,
         individual_parameters=individual_parameters,
@@ -188,7 +188,7 @@ def load_mantra_ir(package: dict[str, Any]) -> MantraModelIR:
 
 
 def dump_mantra_ir(
-    ir: MantraModelIR, target_schema: str = "mantra.model-package/v1alpha4"
+    ir: MantraModelIR, target_schema: str = "mantra.model-package/v1alpha5"
 ) -> dict[str, Any]:
     """Serialize MantraModelIR to a wire-format dictionary according to the target schema."""
     parameters: list[dict[str, Any]] = []

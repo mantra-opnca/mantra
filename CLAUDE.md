@@ -32,7 +32,7 @@ never share the scientific algorithm being checked.
 
 ## The grammar boundary
 
-The portable model boundary is `mantra.model-package/v1alpha4`, documented in
+The portable model boundary is `mantra.model-package/v1alpha5`, documented in
 [`docs/model-ir.md`](docs/model-ir.md) and [`docs/architecture.md`](docs/architecture.md).
 It is a typed JSON graph, not embedded source code or a textual DSL:
 
@@ -56,9 +56,9 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
 - Continuous built-in likelihoods, censored contributions, convenience
   discrete/TTE likelihoods, and typed custom likelihood expressions are
   supported within their documented contracts. Arbitrary user callbacks are not.
-- `v1alpha1`, `v1alpha2`, and `v1alpha3` are supported **read-only migration
-  inputs**. Loading them must preserve semantics and source records; new output
-  is always v1alpha4. One narrow, explicitly-called-out exception: a v1alpha2/
+- `v1alpha1`, `v1alpha2`, `v1alpha3`, and `v1alpha4` are supported **read-only
+  migration inputs**. Loading them must preserve semantics and source records;
+  new output is always v1alpha5. One narrow, explicitly-called-out exception: a v1alpha2/
   v1alpha3 `mammillary_linear` component using the old `administration`/
   `depots`/`absorption` field trio does not migrate (issue #101 restructured
   that shape rather than extending it) and must be re-authored.
@@ -72,7 +72,7 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
 ```text
 crates/
   mantra-types        shared primitive types, error types
-  mantra-model        v1alpha4 grammar, compiler, ExecutableModelPlan, canonical hashing
+  mantra-model        v1alpha5 grammar, compiler, ExecutableModelPlan, canonical hashing
   mantra-data          canonical event/data types built on mantra-types
   mantra-engine        analytical/matrix/ODE kernels, likelihood, modes, simulation, diagnostics
   mantra-reference     independent scientific oracles; shares contracts, not algorithms

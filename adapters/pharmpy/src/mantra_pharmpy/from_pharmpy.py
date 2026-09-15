@@ -24,7 +24,7 @@ from .ir import (
 
 def from_pharmpy(
     model: Model,
-    target_schema: str = "mantra.model-package/v1alpha4",
+    target_schema: str = "mantra.model-package/v1alpha5",
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Convert a PharmPy Model object into a MANTRA model package dictionary.
 

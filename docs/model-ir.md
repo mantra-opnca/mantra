@@ -1,6 +1,6 @@
 # Model grammar and executable boundary
 
-`mantra.model-package/v1alpha4` is the stable JSON representation of the current
+`mantra.model-package/v1alpha5` is the stable JSON representation of the current
 scientific model. It is a typed graph rather than source code embedded in an
 estimator. Dataset bindings, analysis requests, and runtime policy remain separate
 artifacts and are excluded from the scientific-model hash.
@@ -117,8 +117,37 @@ and every dose creates its own lagged history, so repeated and overlapping doses
 remain distinct.
 
 An `individual` dose-value source participates in the existing individual-parameter expression
-graph and therefore supports fixed effects and IIV at this landing. Occasion-keyed IOV is not
-silently approximated as IIV; it remains a separate event/runtime contract follow-up.
+graph and therefore supports fixed effects and IIV at this landing. Occasion-level effects are
+never silently approximated as IIV (see below).
+
+**Occasion-level random effects (issue #52).** A random-effect block may declare `"level": {"occasion": {...}}`; subject-level blocks omit
+`level`, so IIV-only packages keep their canonical form and semantic hash. Occasions are defined
+by an **event-triggered rule**, never by a running dataset occasion column:
+
+- `trigger` — `{"kind": "series_occurrence", "series": S}` (every record of declared event series
+  S), `{"kind": "series_change", "series": S}` (every value change of S), or
+  `{"kind": "dose"}` with at most one of `every_nth` (≥ 2), `administration_change`, or
+  `tag_change` (a declared dose tag). The trigger record and every record ordered after it belong
+  to the new occasion.
+- `sharing` — `{"mode": "independent"}` (a fresh draw per occasion) or
+  `{"mode": "pooled_by_key", "key": ...}` (occasions with an equal key share one draw within a
+  subject). The key must be read from the trigger's own source (`series_value` of the trigger
+  series, `dose_tag` of the `tag_change` tag, or `administration` with `administration_change`);
+  ordinal dose triggers cannot pool.
+- `before_first_boundary` — required: `reject`, `own_occasion`, or `join_first`.
+- `missing_value` — `reject` or `as_level`, only for rules reading a series value or dose tag;
+  required whenever the bound declaration admits missing states.
+
+At most one occasion-level block and exactly one subject-level block are supported. Occasion
+effects are referenced by the ordinary `random_effect` expression leaf. A likelihood expression
+that reaches an occasion effect, directly or through individual parameters, is rejected.
+Series and dose-tag declarations live in `mantra.events/v1alpha5` event documents
+([`data-binding.md`](data-binding.md)); expressions cannot reference series values (issue #60).
+
+**Execution status.** Occasion-level packages load, validate (every reference, uniqueness,
+covariance, and zero-point evaluation check), and hash, but `compile()` for execution returns an
+explicit unsupported error while the occasion schedule, kernels, Laplace treatment, and
+diagnostics are researched and landed under issue #52.
 
 A `generic_ode` component names its state vector (`compartments`, an ordered list of
 ids), one right-hand-side `derivatives[i]` expression per compartment (aligned 1:1,
@@ -145,10 +174,12 @@ population-level fitting/information need, matching the analytical kernel's
 capability (see `docs/architecture.md`'s capability-boundary note).
 
 The existing `mantra.model-package/v1alpha1` one-compartment representation and
-v1alpha2/v1alpha3 graphs are supported read-only migration inputs. Loading them
-constructs the equivalent v1alpha4 graph, reports zero dropped records and zero
+v1alpha2/v1alpha3/v1alpha4 graphs are supported read-only migration inputs. Loading them
+constructs the equivalent v1alpha5 graph, reports zero dropped records and zero
 semantic changes, and produces the same scientific hash and executable results as
-the checked-in current fixture. New output is always v1alpha4. One narrow,
+the checked-in current fixture. New output is always v1alpha5; v1alpha4 differs only by
+lacking occasion-level random-effect blocks, so it upgrades by version rewrite and a
+v1alpha4 document declaring one is rejected. One narrow,
 explicitly-called-out exception: a v1alpha2/v1alpha3 `mammillary_linear` component
 using the old `administration`/`depots`/`absorption` field trio is not migrated to
 the new `dosing` tagged union — issue #101's schema restructuring is a genuine
@@ -158,7 +189,7 @@ must be re-authored rather than loaded as-is.
 The retained `data_bindings` array is a deprecated, non-executable wire-compatibility
 placeholder. Current packages must leave it empty. A nonempty array is rejected with an
 actionable unsupported-feature error; executable CSV bindings use the standalone
-[`mantra.data-binding/v1alpha1`](data-binding.md) artifact and are intentionally excluded
+[`mantra.data-binding/v1alpha2`](data-binding.md) artifact and are intentionally excluded
 from the scientific-model semantic hash.
 
 This is not a textual DSL. `generic_ode` gives a typed, non-textual way to declare an

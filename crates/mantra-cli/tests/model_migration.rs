@@ -16,7 +16,7 @@ fn v1alpha1_migration_preserves_the_executable_scientific_slice() {
         "../../../fixtures/one_compartment_oral.events.json"
     ))
     .unwrap();
-    let population = data::compile_events(&events.document.records).unwrap();
+    let population = data::compile_event_document(&events.document).unwrap();
     let legacy_plan = legacy.compile().unwrap();
     let current_plan = current.compile().unwrap();
 

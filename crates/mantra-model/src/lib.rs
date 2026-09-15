@@ -16,7 +16,9 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha4";
+pub const MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha5";
+/// Read-only migration input: v1alpha5 without occasion-level random-effect blocks.
+pub const V1ALPHA4_MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha4";
 pub const PREVIOUS_MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha3";
 pub const LEGACY_MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha1";
 
@@ -181,6 +183,192 @@ pub struct RandomEffectBlock {
     pub id: SemanticId,
     pub effects: Vec<SemanticId>,
     pub covariance: Vec<Vec<f64>>,
+    /// The hierarchical level whose units draw these effects. Omitted for subject-level (IIV)
+    /// blocks, so pre-v1alpha5 packages keep their canonical form and semantic hash.
+    #[serde(default, skip_serializing_if = "RandomEffectLevel::is_subject")]
+    pub level: RandomEffectLevel,
+}
+
+/// The level at which a random-effect block is drawn (issue #52).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum RandomEffectLevel {
+    /// One draw per subject (inter-individual variability).
+    #[default]
+    Subject,
+    /// One draw per occasion group within a subject (inter-occasion variability), where occasions
+    /// are defined by an event-triggered rule rather than a dataset occasion column.
+    Occasion(OccasionRule),
+}
+
+impl RandomEffectLevel {
+    pub fn is_subject(&self) -> bool {
+        matches!(self, Self::Subject)
+    }
+}
+
+/// How occasions are delimited and grouped for an occasion-level random-effect block.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OccasionRule {
+    pub trigger: OccasionTrigger,
+    pub sharing: OccasionSharing,
+    /// Required: what happens to records ordered before a subject's first occasion boundary.
+    pub before_first_boundary: PreBoundaryPolicy,
+    /// Required when the trigger or key reads a series or dose tag whose declaration admits
+    /// missing states; forbidden otherwise. Checked against event declarations at binding time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missing_value: Option<OccasionMissingValue>,
+}
+
+/// The event that opens a new occasion. The trigger record, and every record ordered after it,
+/// belong to the new occasion.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum OccasionTrigger {
+    /// Every record of a declared event series.
+    SeriesOccurrence { series: String },
+    /// Every record of a declared event series whose value (or declared missing state) differs
+    /// from the value in force.
+    SeriesChange { series: String },
+    /// Dose records: every dose, every `every_nth` dose (counting from the first), a dose whose
+    /// administration differs from the previous dose, or a dose whose declared tag differs from
+    /// the previous dose. At most one qualifier may be given.
+    Dose {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        every_nth: Option<u32>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        administration_change: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tag_change: Option<String>,
+    },
+}
+
+/// Whether distinct occasions share a random-effect draw.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "mode", rename_all = "snake_case", deny_unknown_fields)]
+pub enum OccasionSharing {
+    /// Every occasion draws its own effects; any key only labels occasions.
+    Independent,
+    /// Occasions whose key is equal share one draw within a subject (for example, one draw per
+    /// formulation). The key must be read from the trigger's own source.
+    PooledByKey { key: OccasionKey },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "source", rename_all = "snake_case", deny_unknown_fields)]
+pub enum OccasionKey {
+    SeriesValue { series: String },
+    DoseTag { tag: String },
+    Administration,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PreBoundaryPolicy {
+    /// Any record before the first boundary is an error.
+    Reject,
+    /// Records before the first boundary form their own (never pooled) occasion.
+    OwnOccasion,
+    /// Records before the first boundary belong to the first triggered occasion.
+    JoinFirst,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OccasionMissingValue {
+    /// A consumed series or tag record in a declared missing state is an error.
+    Reject,
+    /// A declared missing state is a distinct key value, never equal to any level.
+    AsLevel,
+}
+
+impl OccasionRule {
+    /// Validates the rule's internal consistency. Consistency with a dataset's declarations
+    /// (series and tag existence, value types, missingness) is checked when occasions are bound.
+    pub fn validate(&self) -> Result<()> {
+        let trigger_series = match &self.trigger {
+            OccasionTrigger::SeriesOccurrence { series }
+            | OccasionTrigger::SeriesChange { series } => {
+                if series.trim().is_empty() {
+                    return Err(MantraError::Validation(
+                        "occasion trigger series id cannot be empty".into(),
+                    ));
+                }
+                Some(series.as_str())
+            }
+            OccasionTrigger::Dose {
+                every_nth,
+                administration_change,
+                tag_change,
+            } => {
+                let qualifiers = usize::from(every_nth.is_some())
+                    + usize::from(*administration_change)
+                    + usize::from(tag_change.is_some());
+                if qualifiers > 1 {
+                    return Err(MantraError::Validation(
+                        "a dose occasion trigger accepts at most one of every_nth, administration_change, and tag_change".into(),
+                    ));
+                }
+                if every_nth.is_some_and(|n| n < 2) {
+                    return Err(MantraError::Validation(
+                        "dose occasion trigger every_nth must be at least 2; omit it to trigger on every dose".into(),
+                    ));
+                }
+                if tag_change.as_ref().is_some_and(|tag| tag.trim().is_empty()) {
+                    return Err(MantraError::Validation(
+                        "dose occasion trigger tag_change cannot be empty".into(),
+                    ));
+                }
+                None
+            }
+        };
+        if let OccasionSharing::PooledByKey { key } = &self.sharing {
+            let consistent = match (key, &self.trigger) {
+                (OccasionKey::SeriesValue { series }, _) => trigger_series == Some(series.as_str()),
+                (
+                    OccasionKey::DoseTag { tag },
+                    OccasionTrigger::Dose {
+                        tag_change: Some(trigger_tag),
+                        ..
+                    },
+                ) => tag == trigger_tag,
+                (
+                    OccasionKey::Administration,
+                    OccasionTrigger::Dose {
+                        administration_change: true,
+                        ..
+                    },
+                ) => true,
+                _ => false,
+            };
+            if !consistent {
+                return Err(MantraError::Validation(
+                    "pooled occasion key must be read from the trigger's own source (series_value with that series' trigger, dose_tag with tag_change on that tag, administration with administration_change); ordinal dose triggers cannot pool".into(),
+                ));
+            }
+        }
+        let reads_missing_capable_value = matches!(
+            self.trigger,
+            OccasionTrigger::SeriesChange { .. }
+                | OccasionTrigger::Dose {
+                    tag_change: Some(_),
+                    ..
+                }
+        ) || matches!(
+            self.sharing,
+            OccasionSharing::PooledByKey {
+                key: OccasionKey::SeriesValue { .. } | OccasionKey::DoseTag { .. }
+            }
+        );
+        if self.missing_value.is_some() && !reads_missing_capable_value {
+            return Err(MantraError::Validation(
+                "occasion missing_value applies only to rules that read a series value or dose tag"
+                    .into(),
+            ));
+        }
+        Ok(())
+    }
 }
 
 /// A small estimator-independent expression grammar, never embedded executable text.
@@ -1342,7 +1530,12 @@ impl ExecutableModelPlan {
             ));
         }
         let mut model = self.model.clone();
-        model.random_effects[0].covariance = matrix.iter().map(|row| row.to_vec()).collect();
+        let subject = model
+            .random_effects
+            .iter_mut()
+            .find(|block| block.level.is_subject())
+            .ok_or_else(|| MantraError::Validation("model has no subject-level block".into()))?;
+        subject.covariance = matrix.iter().map(|row| row.to_vec()).collect();
         model.compile()
     }
 
@@ -6162,12 +6355,169 @@ pub fn evaluate_likelihood_expression_forward<T: DualNumber>(
     )
 }
 
+/// Collects the ids of `op`-tagged references (`random_effect`, `individual`) in a serialized
+/// expression tree, independent of which expression variants contain them.
+fn collect_expression_references(value: &serde_json::Value, op: &str, out: &mut BTreeSet<String>) {
+    match value {
+        serde_json::Value::Object(object) => {
+            if object.get("op").and_then(serde_json::Value::as_str) == Some(op) {
+                if let Some(id) = object.get("id").and_then(serde_json::Value::as_str) {
+                    out.insert(id.to_owned());
+                }
+            }
+            for child in object.values() {
+                collect_expression_references(child, op, out);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                collect_expression_references(item, op, out);
+            }
+        }
+        _ => {}
+    }
+}
+
 impl ScientificModel {
     pub fn validate(&self) -> Result<()> {
-        self.compile().map(|_| ())
+        match self.occasion_block()? {
+            None => self.compile().map(|_| ()),
+            Some(_) => self.occasion_validation_model()?.compile().map(|_| ()),
+        }
+    }
+
+    /// The occasion-level random-effect block, after validating its grammar (issue #52). At most
+    /// one occasion-level block is supported.
+    pub fn occasion_block(&self) -> Result<Option<&RandomEffectBlock>> {
+        let mut occasion_blocks = self
+            .random_effects
+            .iter()
+            .filter(|block| !block.level.is_subject());
+        let Some(block) = occasion_blocks.next() else {
+            return Ok(None);
+        };
+        if occasion_blocks.next().is_some() {
+            return Err(MantraError::Unsupported(
+                "at most one occasion-level random-effect block is supported".into(),
+            ));
+        }
+        let RandomEffectLevel::Occasion(rule) = &block.level else {
+            unreachable!("filtered to occasion-level blocks");
+        };
+        rule.validate()?;
+        if block.effects.is_empty() {
+            return Err(MantraError::Validation(
+                "random-effect block cannot be empty".into(),
+            ));
+        }
+        validate_covariance(&block.covariance, block.effects.len())?;
+        // Occasion effects vary within a subject's record, so a likelihood expression that reaches
+        // one (directly or through individual parameters) has no defined single value; reject it.
+        let kappa: BTreeSet<String> = block.effects.iter().map(|id| id.0.clone()).collect();
+        let mut dependent: BTreeSet<String> = BTreeSet::new();
+        loop {
+            let before = dependent.len();
+            for parameter in &self.individual_parameters {
+                let value = serde_json::to_value(&parameter.expression)
+                    .map_err(|error| MantraError::Serialization(error.to_string()))?;
+                let mut random = BTreeSet::new();
+                let mut individual = BTreeSet::new();
+                collect_expression_references(&value, "random_effect", &mut random);
+                collect_expression_references(&value, "individual", &mut individual);
+                if random.iter().any(|id| kappa.contains(id))
+                    || individual.iter().any(|id| dependent.contains(id))
+                {
+                    dependent.insert(parameter.id.0.clone());
+                }
+            }
+            if dependent.len() == before {
+                break;
+            }
+        }
+        for endpoint in &self.endpoints {
+            let value = serde_json::to_value(&endpoint.likelihood)
+                .map_err(|error| MantraError::Serialization(error.to_string()))?;
+            let mut random = BTreeSet::new();
+            let mut individual = BTreeSet::new();
+            collect_expression_references(&value, "random_effect", &mut random);
+            collect_expression_references(&value, "individual", &mut individual);
+            if let Some(id) = random
+                .iter()
+                .chain(individual.iter())
+                .find(|id| kappa.contains(*id) || dependent.contains(*id))
+            {
+                return Err(MantraError::Unsupported(format!(
+                    "endpoint {} likelihood reaches occasion-level random effect through {id}; occasion effects are not defined inside likelihood expressions",
+                    endpoint.id.0
+                )));
+            }
+        }
+        Ok(Some(block))
+    }
+
+    /// A validation-only view of a model with an occasion-level block: the occasion effects are
+    /// appended to the subject block with a block-diagonal covariance, so every reference,
+    /// uniqueness, covariance, and zero-point evaluation check runs through the ordinary compiler.
+    /// This is never executed; occasion effects are not subject effects.
+    fn occasion_validation_model(&self) -> Result<ScientificModel> {
+        let occasion = self
+            .occasion_block()?
+            .expect("called only for models with an occasion block")
+            .clone();
+        let mut model = self.clone();
+        model
+            .random_effects
+            .retain(|block| block.level.is_subject());
+        if model.random_effects.len() != 1 {
+            return Err(MantraError::Unsupported(
+                "an occasion-level random-effect block requires exactly one subject-level block"
+                    .into(),
+            ));
+        }
+        let colliding_id = self
+            .parameters
+            .iter()
+            .map(|parameter| &parameter.id)
+            .chain(
+                self.individual_parameters
+                    .iter()
+                    .map(|parameter| &parameter.id),
+            )
+            .chain(std::iter::once(&model.random_effects[0].id))
+            .chain(model.random_effects[0].effects.iter())
+            .any(|id| *id == occasion.id);
+        if colliding_id {
+            return Err(MantraError::Validation(format!(
+                "duplicate identifier {}",
+                occasion.id.0
+            )));
+        }
+        let subject = &mut model.random_effects[0];
+        let q = subject.effects.len();
+        let r = occasion.effects.len();
+        let mut covariance = vec![vec![0.0; q + r]; q + r];
+        for (i, row) in subject.covariance.iter().enumerate() {
+            covariance[i][..row.len()].copy_from_slice(row);
+        }
+        for (i, row) in occasion.covariance.iter().enumerate() {
+            covariance[q + i][q..q + row.len()].copy_from_slice(row);
+        }
+        subject.effects.extend(occasion.effects);
+        subject.covariance = covariance;
+        Ok(model)
     }
 
     pub fn compile(&self) -> Result<ExecutableModelPlan> {
+        if self
+            .random_effects
+            .iter()
+            .any(|block| !block.level.is_subject())
+        {
+            self.validate()?;
+            return Err(MantraError::Unsupported(
+                "occasion-level random-effect execution is not yet enabled (issue #52); the package validates but cannot be compiled for execution".into(),
+            ));
+        }
         let mut identifiers = BTreeSet::new();
         let mut fixed = BTreeMap::new();
         for parameter in &self.parameters {
@@ -7755,7 +8105,7 @@ impl ModelPackage {
         }
         if !self.data_bindings.is_empty() {
             return Err(MantraError::Unsupported(
-                "inline model-package data_bindings are deprecated and non-executable; use a standalone mantra.data-binding/v1alpha1 artifact with `mantra bind-data`"
+                "inline model-package data_bindings are deprecated and non-executable; use a standalone mantra.data-binding/v1alpha2 artifact with `mantra bind-data`"
                     .into(),
             ));
         }
@@ -7855,16 +8205,27 @@ pub fn load_model_package(bytes: &[u8]) -> Result<ModelLoadResult> {
                 migration: None,
             })
         }
-        PREVIOUS_MODEL_PACKAGE_SCHEMA => {
+        V1ALPHA4_MODEL_PACKAGE_SCHEMA | PREVIOUS_MODEL_PACKAGE_SCHEMA => {
+            let from_schema = version.to_owned();
             let mut migrated = value;
             migrated["schema_version"] = serde_json::Value::String(MODEL_PACKAGE_SCHEMA.into());
             let package: ModelPackage = serde_json::from_value(migrated)
                 .map_err(|e| MantraError::Serialization(e.to_string()))?;
+            if package
+                .scientific_model
+                .random_effects
+                .iter()
+                .any(|block| !block.level.is_subject())
+            {
+                return Err(MantraError::Validation(format!(
+                    "{from_schema} packages cannot declare occasion-level random-effect blocks"
+                )));
+            }
             package.validate()?;
             Ok(ModelLoadResult {
                 package,
                 migration: Some(ModelMigration {
-                    from_schema: PREVIOUS_MODEL_PACKAGE_SCHEMA.into(),
+                    from_schema,
                     to_schema: MODEL_PACKAGE_SCHEMA.into(),
                     records_dropped: 0,
                     semantic_changes: Vec::new(),
@@ -8035,6 +8396,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
             id,
             parameters: population_parameters,
             random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
                 id: SemanticId("IIV".into()),
                 effects: eta_ids,
                 covariance: parameters.omega,
@@ -8216,6 +8578,229 @@ mod tests {
     }
 
     #[test]
+    fn v1alpha4_migration_is_a_version_rewrite_and_semantically_stable() {
+        let current_bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.json");
+        let current = load_model_package(current_bytes).unwrap().package;
+        let mut previous: serde_json::Value = serde_json::from_slice(current_bytes).unwrap();
+        previous["schema_version"] = V1ALPHA4_MODEL_PACKAGE_SCHEMA.into();
+        let loaded = load_model_package(&serde_json::to_vec(&previous).unwrap()).unwrap();
+        let migration = loaded.migration.as_ref().unwrap();
+        assert_eq!(migration.from_schema, V1ALPHA4_MODEL_PACKAGE_SCHEMA);
+        assert_eq!(migration.applied_steps, ["upgrade_document_version"]);
+        assert_eq!(loaded.package, current);
+        assert_eq!(
+            loaded.package.semantic_hash().unwrap(),
+            current.semantic_hash().unwrap()
+        );
+    }
+
+    /// Subject-level blocks omit `level`, so every checked-in IIV-only package re-serializes its
+    /// random-effect blocks exactly: semantic hashes cannot move with the v1alpha5 grammar.
+    #[test]
+    fn subject_level_blocks_serialize_without_level_for_every_fixture() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+        let mut checked = 0;
+        for entry in std::fs::read_dir(root).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            if !name.ends_with(".model.json") || name.contains("iov") {
+                continue;
+            }
+            let bytes = std::fs::read(&path).unwrap();
+            let raw: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+            if raw["schema_version"] != MODEL_PACKAGE_SCHEMA {
+                continue;
+            }
+            let package = load_model_package(&bytes).unwrap().package;
+            let reserialized = serde_json::to_value(&package.scientific_model).unwrap();
+            assert_eq!(
+                reserialized["random_effects"], raw["scientific_model"]["random_effects"],
+                "{name}"
+            );
+            assert!(reserialized["random_effects"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|block| block.get("level").is_none()));
+            checked += 1;
+        }
+        assert!(checked >= 15, "only {checked} fixtures checked");
+    }
+
+    fn iov_fixture() -> serde_json::Value {
+        serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ))
+        .unwrap()
+    }
+
+    fn load_value(value: &serde_json::Value) -> Result<ModelLoadResult> {
+        load_model_package(&serde_json::to_vec(value).unwrap())
+    }
+
+    #[test]
+    fn occasion_level_block_validates_but_is_not_yet_executable() {
+        let loaded = load_value(&iov_fixture()).unwrap();
+        let package = loaded.package;
+        let block = package.scientific_model.occasion_block().unwrap().unwrap();
+        assert_eq!(block.effects, [SemanticId("KAPPA_CL".into())]);
+        assert!(package.semantic_hash().is_ok());
+        let error = package.compile().unwrap_err().to_string();
+        assert!(error.contains("occasion-level random-effect execution is not yet enabled"));
+        // The level is part of the canonical scientific model.
+        let serialized = serde_json::to_value(&package.scientific_model).unwrap();
+        assert_eq!(
+            serialized["random_effects"][1]["level"]["occasion"]["sharing"]["mode"],
+            "pooled_by_key"
+        );
+        let mut previous = iov_fixture();
+        previous["schema_version"] = V1ALPHA4_MODEL_PACKAGE_SCHEMA.into();
+        assert!(load_value(&previous)
+            .unwrap_err()
+            .to_string()
+            .contains("cannot declare occasion-level random-effect blocks"));
+    }
+
+    #[test]
+    fn occasion_rules_reject_inconsistent_or_unsupported_structure() {
+        let level = "/scientific_model/random_effects/1/level/occasion";
+        let cases: Vec<(&str, serde_json::Value, &str)> = vec![
+            (
+                "/trigger",
+                serde_json::json!({"kind": "dose", "every_nth": 1}),
+                "every_nth must be at least 2",
+            ),
+            (
+                "/trigger",
+                serde_json::json!({"kind": "dose", "every_nth": 2, "administration_change": true}),
+                "at most one of every_nth",
+            ),
+            (
+                "/trigger",
+                serde_json::json!({"kind": "dose", "every_nth": 2}),
+                "ordinal dose triggers cannot pool",
+            ),
+            (
+                "/sharing",
+                serde_json::json!({"mode": "pooled_by_key", "key": {"source": "dose_tag", "tag": "site"}}),
+                "trigger's own source",
+            ),
+            (
+                "/sharing",
+                serde_json::json!({"mode": "pooled_by_key", "key": {"source": "administration"}}),
+                "trigger's own source",
+            ),
+        ];
+        for (pointer, replacement, expected) in cases {
+            let mut value = iov_fixture();
+            *value.pointer_mut(&format!("{level}{pointer}")).unwrap() = replacement;
+            let error = load_value(&value).unwrap_err().to_string();
+            assert!(error.contains(expected), "{pointer}: {error}");
+        }
+
+        let mut missing_on_ordinal = iov_fixture();
+        *missing_on_ordinal
+            .pointer_mut(&format!("{level}/trigger"))
+            .unwrap() = serde_json::json!({"kind": "dose"});
+        *missing_on_ordinal
+            .pointer_mut(&format!("{level}/sharing"))
+            .unwrap() = serde_json::json!({"mode": "independent"});
+        missing_on_ordinal
+            .pointer_mut(level)
+            .unwrap()
+            .as_object_mut()
+            .unwrap()
+            .insert("missing_value".into(), "as_level".into());
+        assert!(load_value(&missing_on_ordinal)
+            .unwrap_err()
+            .to_string()
+            .contains("missing_value applies only"));
+
+        let mut no_policy = iov_fixture();
+        no_policy
+            .pointer_mut(level)
+            .unwrap()
+            .as_object_mut()
+            .unwrap()
+            .remove("before_first_boundary");
+        assert!(load_value(&no_policy)
+            .unwrap_err()
+            .to_string()
+            .contains("before_first_boundary"));
+
+        let mut two_blocks = iov_fixture();
+        let mut second = two_blocks["scientific_model"]["random_effects"][1].clone();
+        second["id"] = "IOV2".into();
+        second["effects"] = serde_json::json!(["KAPPA_V"]);
+        two_blocks["scientific_model"]["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(second);
+        assert!(load_value(&two_blocks)
+            .unwrap_err()
+            .to_string()
+            .contains("at most one occasion-level"));
+
+        let mut colliding = iov_fixture();
+        colliding["scientific_model"]["random_effects"][1]["effects"] =
+            serde_json::json!(["ETA_CL"]);
+        assert!(load_value(&colliding)
+            .unwrap_err()
+            .to_string()
+            .contains("ETA_CL"));
+
+        let mut no_subject = iov_fixture();
+        no_subject["scientific_model"]["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .remove(0);
+        assert!(load_value(&no_subject)
+            .unwrap_err()
+            .to_string()
+            .contains("requires exactly one subject-level block"));
+
+        let mut indefinite = iov_fixture();
+        indefinite["scientific_model"]["random_effects"][1]["covariance"] =
+            serde_json::json!([[-0.04]]);
+        assert!(load_value(&indefinite).is_err());
+
+        let mut unresolved = iov_fixture();
+        unresolved["scientific_model"]["random_effects"][1]["effects"] =
+            serde_json::json!(["KAPPA_V"]);
+        assert!(load_value(&unresolved)
+            .unwrap_err()
+            .to_string()
+            .contains("KAPPA_CL"));
+    }
+
+    #[test]
+    fn likelihood_expressions_cannot_reach_occasion_effects() {
+        let mut value = iov_fixture();
+        // Transitively: DV likelihood -> CL_REPORT -> CL_i -> KAPPA_CL.
+        value["scientific_model"]["individual_parameters"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "CL_REPORT",
+                "unit": {"symbol": "L/h"},
+                "expression": {"op": "individual", "id": "CL_i"}
+            }));
+        value["scientific_model"]["endpoints"][0]["likelihood"] = serde_json::json!({
+            "kind": "custom",
+            "parameters": ["SIGMA_ADD"],
+            "observed_nll": {"op": "multiply", "args": [
+                {"op": "individual", "id": "CL_REPORT"},
+                {"op": "subtract", "left": {"op": "observation"}, "right": {"op": "prediction"}}
+            ]}
+        });
+        let error = load_value(&value).unwrap_err().to_string();
+        assert!(
+            error.contains("likelihood reaches occasion-level random effect through CL_REPORT"),
+            "{error}"
+        );
+    }
+
+    #[test]
     fn detects_individual_expression_cycles() {
         let mut package = load_model_package(legacy_fixture()).unwrap().package;
         package.scientific_model.individual_parameters[0].expression = Expression::Individual {
@@ -8269,6 +8854,7 @@ mod tests {
                 },
             ],
             random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
                 id: SemanticId("OMEGA".into()),
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
@@ -8409,6 +8995,7 @@ mod tests {
                 role: ParameterRole::Structural,
             }],
             random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
                 id: SemanticId("OMEGA".into()),
                 effects: vec![SemanticId("ETA_KA".into())],
                 covariance: vec![vec![0.09]],
@@ -9602,7 +10189,7 @@ mod tests {
         let error = load_model_package(&serde_json::to_vec(&value).unwrap())
             .unwrap_err()
             .to_string();
-        assert!(error.contains("standalone mantra.data-binding/v1alpha1"));
+        assert!(error.contains("standalone mantra.data-binding/v1alpha2"));
         assert_eq!(empty_hash, package.semantic_hash().unwrap());
     }
 

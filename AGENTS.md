@@ -6,13 +6,20 @@ map, testing philosophy). This file is the tool-agnostic list of invariants.
 - Never call a quantity simply "the FIM" when its expectation, chart, random-effect
   treatment, or approximation is not declared.
 - Missing, censored, excluded, dose, and observed records are distinct states.
+- Per-subject values, including covariates, are explicit typed representations,
+  not an implicit "value of some column at event time" read carried forward
+  from a tabular fitting dataset; time-invariant values are declared once, and
+  time-varying values require an explicit function, event series, or
+  declared-imputation time×value mapping.
+- Missingness and out-of-boundedness are declared explicitly for any value
+  that can take them, never inferred from how source data happens to be coded.
 - Ambiguous simultaneous events are errors; no source record is silently dropped.
 - The production and reference paths may share types, but not scientific algorithms.
 - Model, data binding, analysis request, and runtime policy remain separate artifacts.
 - Lossy model translation is rejected unless a caller explicitly opts in.
 - Estimator failures and failed simulation replicates remain in denominators and reports.
 - Do not claim NONMEM/FOCEI compatibility; the initial objective is `LaplaceContinuous`.
-- The model grammar (`mantra.model-package/v1alpha4`) is the executable contract;
+- The model grammar (`mantra.model-package/v1alpha5`) is the executable contract;
   production algorithms consume compiled `ExecutableModelPlan`s, not source graphs
   or hard-coded fields directly.
 - In Markdown, write display mathematics in `$$` blocks and inline mathematics with
