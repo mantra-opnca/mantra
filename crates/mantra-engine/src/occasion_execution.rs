@@ -21,6 +21,7 @@ use mantra_types::{MantraError, Result};
 
 use crate::latent_prior::LatentPrior;
 use crate::occasions::{kappa_slot_map, lower_for_execution, SubjectOccasionSchedule};
+use crate::ode::{zero_trailing_derivatives, OccasionSecondOrderPass, OccasionSecondOrderRecord};
 use crate::{
     propagate, record_nll_derivatives, Prediction, PredictionRecordState,
     PredictionSecondOrderSensitivity, State, SubjectModeCarrier,
@@ -245,8 +246,8 @@ extravascular dose"
 
 /// Occasion-aware exact second-order sensitivity (issue #52 Stage 2 phase 3b, second order):
 /// each prediction's gradient/Hessian is with respect to the subject's *global* latent vector
-/// `[eta; kappa_group_0; ...]`, dimension `latent.len()`. Currently implements the
-/// one-compartment analytical kernel; `generic_ode` lands in a following commit.
+/// `[eta; kappa_group_0; ...]`, dimension `latent.len()`, for the one-compartment analytical
+/// kernel and `generic_ode`.
 ///
 /// A segment's own cl/v/ka are evaluated once at *local* width `q + r`
 /// (`ExecutableModelPlan::second_order_individual_values_with_kappa`, that group's own kappa
@@ -263,9 +264,46 @@ pub fn simulate_subject_occasion_aware_with_second_order_sensitivities(
     latent: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
+    Ok(occasion_aware_second_order_pass(
+        model,
+        subject,
+        schedule,
+        latent,
+        generic_ode_solver,
+        false,
+    )?
+    .records
+    .into_iter()
+    .map(|record| PredictionSecondOrderSensitivity {
+        prediction: record.prediction,
+        eta_gradient: record.dual.gradient,
+        eta_hessian: record.dual.hessian,
+    })
+    .collect())
+}
+
+/// Both kernels' second-order occasion-aware pass: the full global-width pass
+/// (`washout_truncated = false`, what [`simulate_subject_occasion_aware_with_second_order_sensitivities`]
+/// returns), or `block_elimination`'s washout-truncated pass (`true`, issue #52 Stage 2). The
+/// truncated pass runs every dual at local width `q + r` (`[eta; active group's kappa]`, no
+/// embedding) and, at each switch, after integrating the outgoing occasion, zeroes the carried
+/// state's derivatives in the kappa slots before the entering group reuses them — see
+/// `crate::ode::simulate_subject_ode_occasion_aware_second_order_pass` for the matching
+/// `generic_ode` treatment and the meaning of `dropped_carry_over_sensitivity`.
+pub(crate) fn occasion_aware_second_order_pass(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+    washout_truncated: bool,
+) -> Result<OccasionSecondOrderPass> {
     require_supported_kernel(model)?;
     let (eta, kappa_by_group) = split_latent(model, schedule, latent)?;
     let n = latent.len();
+    let q = model.eta_dimension();
+    let r = model.kappa_dimension();
+    let width = if washout_truncated { q + r } else { n };
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(kernel) => {
             let administration = kernel.administration;
@@ -274,22 +312,27 @@ pub fn simulate_subject_occasion_aware_with_second_order_sensitivities(
                 // See the matching guard in `simulate_subject_occasion_aware`: nothing to seed or
                 // propagate when a subject (post-`structural_marginalization` truncation) has no
                 // records at all.
-                return Ok(Vec::new());
+                return Ok(OccasionSecondOrderPass {
+                    records: Vec::new(),
+                    dropped_carry_over_sensitivity: Vec::new(),
+                });
             }
-            let q = model.eta_dimension();
-            let r = model.kappa_dimension();
             let empty_kappa: [f64; 0] = [];
             let group_kappa = |group: usize| -> &[f64] {
                 kappa_by_group.get(group).copied().unwrap_or(&empty_kappa)
             };
             let embed_value = |value: mantra_model::SecondOrderIndividualValue,
                                slot_map: &[usize]| {
-                SecondOrderDual {
+                let local = SecondOrderDual {
                     value: value.value,
                     gradient: value.eta_gradient,
                     hessian: value.eta_hessian,
+                };
+                if washout_truncated {
+                    local
+                } else {
+                    local.embed(slot_map, n)
                 }
-                .embed(slot_map, n)
             };
             let seed = |group: usize| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
                 let local = model.second_order_individual_values_with_kappa(eta, group_kappa(group))?;
@@ -303,13 +346,15 @@ pub fn simulate_subject_occasion_aware_with_second_order_sensitivities(
             let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
             let (mut cl, mut v, mut ka) = seed(active_group)?;
             let mut state = State {
-                gut: SecondOrderDual::constant(0.0, n),
-                central: SecondOrderDual::constant(0.0, n),
-                infusion_rate: SecondOrderDual::constant(0.0, n),
+                gut: SecondOrderDual::constant(0.0, width),
+                central: SecondOrderDual::constant(0.0, width),
+                infusion_rate: SecondOrderDual::constant(0.0, width),
                 time: 0.0,
             };
             let mut sensitivities = Vec::new();
-            let push = |sensitivities: &mut Vec<PredictionSecondOrderSensitivity>,
+            let mut dropped_carry_over_sensitivity = Vec::new();
+            let push = |sensitivities: &mut Vec<OccasionSecondOrderRecord>,
+                        group: usize,
                         subject: &SubjectEvents,
                         record: &mantra_data::EventRecord,
                         record_state: PredictionRecordState,
@@ -317,7 +362,7 @@ pub fn simulate_subject_occasion_aware_with_second_order_sensitivities(
                         lloq: Option<f64>,
                         exclusion_reason: Option<String>,
                         ratio: &SecondOrderDual| {
-                sensitivities.push(PredictionSecondOrderSensitivity {
+                sensitivities.push(OccasionSecondOrderRecord {
                     prediction: Prediction {
                         subject: subject.subject.clone(),
                         time: record.time,
@@ -328,8 +373,8 @@ pub fn simulate_subject_occasion_aware_with_second_order_sensitivities(
                         lloq,
                         exclusion_reason,
                     },
-                    eta_gradient: ratio.gradient.clone(),
-                    eta_hessian: ratio.hessian.clone(),
+                    dual: ratio.clone(),
+                    group,
                 });
             };
             for (record, &group) in lowered.events.events.iter().zip(&lowered.record_group) {
@@ -339,6 +384,18 @@ pub fn simulate_subject_occasion_aware_with_second_order_sensitivities(
                     // on the whole of its own occasion (including the stretch after its last
                     // record) and reaches later records through carried-over state.
                     propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
+                    if washout_truncated {
+                        let dropped = [&state.gut, &state.central]
+                            .iter()
+                            .map(|dual| {
+                                dual.gradient[q..].iter().map(|g| g * g).sum::<f64>().sqrt()
+                            })
+                            .fold(0.0_f64, f64::max);
+                        dropped_carry_over_sensitivity.push(dropped);
+                        for dual in [&mut state.gut, &mut state.central, &mut state.infusion_rate] {
+                            zero_trailing_derivatives(dual, q);
+                        }
+                    }
                     active_group = group;
                     (cl, v, ka) = seed(active_group)?;
                 }
@@ -354,7 +411,9 @@ pub fn simulate_subject_occasion_aware_with_second_order_sensitivities(
                                 "bolus event used with extravascular model".into(),
                             ));
                         }
-                        state.central = state.central.add(&SecondOrderDual::constant(*amount, n));
+                        state.central = state
+                            .central
+                            .add(&SecondOrderDual::constant(*amount, width));
                     }
                     EventKind::ExtravascularDose { amount } => {
                         if administration != AdministrationRoute::ExtravascularFirstOrder {
@@ -362,7 +421,7 @@ pub fn simulate_subject_occasion_aware_with_second_order_sensitivities(
                                 "extravascular event used with non-extravascular model".into(),
                             ));
                         }
-                        state.gut = state.gut.add(&SecondOrderDual::constant(*amount, n));
+                        state.gut = state.gut.add(&SecondOrderDual::constant(*amount, width));
                     }
                     EventKind::InfusionStart {
                         rate,
@@ -387,7 +446,7 @@ extravascular dose"
                         }
                         state.infusion_rate = state
                             .infusion_rate
-                            .add(&SecondOrderDual::constant(*rate, n));
+                            .add(&SecondOrderDual::constant(*rate, width));
                     }
                     EventKind::InfusionStop { rate, .. } => {
                         if state.infusion_rate.value() + 1e-12 < *rate {
@@ -397,13 +456,14 @@ extravascular dose"
                         }
                         state.infusion_rate = SecondOrderDual::constant(
                             (state.infusion_rate.value() - rate).max(0.0),
-                            n,
+                            width,
                         );
                     }
                     EventKind::Observation { value } => {
                         let ratio = state.central.divide(&v);
                         push(
                             &mut sensitivities,
+                            active_group,
                             subject,
                             record,
                             PredictionRecordState::Observed,
@@ -417,6 +477,7 @@ extravascular dose"
                         let ratio = state.central.divide(&v);
                         push(
                             &mut sensitivities,
+                            active_group,
                             subject,
                             record,
                             PredictionRecordState::Censored,
@@ -430,6 +491,7 @@ extravascular dose"
                         let ratio = state.central.divide(&v);
                         push(
                             &mut sensitivities,
+                            active_group,
                             subject,
                             record,
                             PredictionRecordState::Missing,
@@ -443,6 +505,7 @@ extravascular dose"
                         let ratio = state.central.divide(&v);
                         push(
                             &mut sensitivities,
+                            active_group,
                             subject,
                             record,
                             PredictionRecordState::Excluded,
@@ -454,25 +517,22 @@ extravascular dose"
                     }
                 }
             }
-            Ok(sensitivities)
+            Ok(OccasionSecondOrderPass {
+                records: sensitivities,
+                dropped_carry_over_sensitivity,
+            })
         }
-        CompiledComponent::GenericOde(_) => Ok(
-            crate::ode::simulate_subject_ode_occasion_aware_forward_second_order(
+        CompiledComponent::GenericOde(_) => {
+            crate::ode::simulate_subject_ode_occasion_aware_second_order_pass(
                 model,
                 subject,
                 schedule,
                 latent,
                 generic_ode_solver,
                 crate::telemetry::SolveOrder::Second,
-            )?
-            .into_iter()
-            .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-                prediction,
-                eta_gradient: value.gradient,
-                eta_hessian: value.hessian,
-            })
-            .collect(),
-        ),
+                washout_truncated,
+            )
+        }
         _ => unreachable!("require_supported_kernel already rejected every other kernel"),
     }
 }
@@ -585,6 +645,7 @@ pub fn evaluate_subject_occasion_aware_laplace(
         tolerance,
         max_iterations,
         &DenseDampedCholesky,
+        LineSearchMerit::ObjectiveValue,
     )?;
     let logdet = DenseDampedCholesky.log_determinant(&outcome.carrier.hessian)?;
     Ok(OccasionAwareLaplaceResult {
@@ -639,6 +700,17 @@ pub(crate) struct NewtonModeOutcome {
     pub gradient_norm: f64,
 }
 
+/// What a backtracking step must not increase to be accepted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LineSearchMerit {
+    /// The conditional NLL: right whenever `evaluate`'s gradient is the objective's own gradient.
+    ObjectiveValue,
+    /// The gradient norm: for a search whose "gradient" is an estimating equation with no scalar
+    /// potential (`block_elimination`'s washout-truncated gradient), where the NLL is not a
+    /// valid merit function for its direction.
+    GradientNorm,
+}
+
 /// Plain Newton iteration with a backtracking line search over whatever coordinates `evaluate`
 /// is parameterized by (issue #52 Stage 2): `joint_laplace` searches the full `[eta; kappa]`
 /// vector, `shrink_to_prior_mean` only its identified coordinates, and `linearized_kappa` only
@@ -649,6 +721,7 @@ pub(crate) fn newton_mode_search<F>(
     tolerance: f64,
     max_iterations: usize,
     linear_algebra: &dyn ModeLinearAlgebra,
+    merit: LineSearchMerit,
 ) -> Result<NewtonModeOutcome>
 where
     F: Fn(&[f64]) -> Result<SubjectModeCarrier>,
@@ -666,7 +739,13 @@ where
             break;
         }
         let step = linear_algebra.newton_step(&carrier.hessian, &carrier.gradient)?;
-        let starting_nll = carrier.conditional_nll;
+        let merit_of = |carrier: &SubjectModeCarrier| match merit {
+            LineSearchMerit::ObjectiveValue => carrier.conditional_nll,
+            LineSearchMerit::GradientNorm => {
+                carrier.gradient.iter().map(|g| g * g).sum::<f64>().sqrt()
+            }
+        };
+        let starting_merit = merit_of(&carrier);
         let mut alpha = 1.0_f64;
         loop {
             let candidate: Vec<f64> = point
@@ -683,7 +762,7 @@ where
             // rather than a transient overshoot, so it propagates then.
             match evaluate(&candidate) {
                 Ok(candidate_carrier) => {
-                    if candidate_carrier.conditional_nll <= starting_nll || alpha < 1e-8 {
+                    if merit_of(&candidate_carrier) <= starting_merit || alpha < 1e-8 {
                         point = candidate;
                         carrier = candidate_carrier;
                         break;

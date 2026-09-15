@@ -5350,6 +5350,23 @@ dose it with bolus/infusion instead"
     Ok(predictions)
 }
 
+/// One prediction from [`simulate_subject_ode_occasion_aware_second_order_pass`]: its dual is at
+/// global width `q + r·K` for the full pass, or at local width `q + r` (`[eta; own group's kappa]`)
+/// for the washout-truncated pass, in which case `group` says which kappa block it belongs to.
+pub(crate) struct OccasionSecondOrderRecord {
+    pub prediction: Prediction,
+    pub dual: SecondOrderDual,
+    pub group: usize,
+}
+
+pub(crate) struct OccasionSecondOrderPass {
+    pub records: Vec<OccasionSecondOrderRecord>,
+    /// Washout-truncated pass only: for each occasion switch, the largest gradient norm (in state
+    /// units) of any compartment with respect to the outgoing group's kappa — exactly the
+    /// first-order carry-over sensitivity the truncation discards. Empty for the full pass.
+    pub dropped_carry_over_sensitivity: Vec<f64>,
+}
+
 /// Occasion-aware second-order `generic_ode` sensitivity (issue #52 Stage 2, wiring `joint_laplace`
 /// for the second Stage 2-supported kernel). Mirrors `simulate_subject_ode_forward_second_order`'s
 /// run-batched shape exactly — the same `solve_ode_segment_second_order`/`solve_ode_run_second_order`/
@@ -5368,19 +5385,27 @@ dose it with bolus/infusion instead"
 /// `embed()` call is needed on the way out either: a prediction's `SecondOrderDual` gradient/Hessian
 /// are already indexed against the full `[eta; kappa_group_0; ...]` latent vector.
 ///
-/// An `OccasionSwitch` record itself carries no state mutation beyond the time-advancing
-/// `solve_ode_segment_second_order` call every record gets: only the `random` map changes,
-/// immediately before the switch record's own step, exactly mirroring the value-only sibling and
-/// the one-compartment kernel's own `active_group`/`seed` pattern in `occasion_execution.rs`.
+/// At an `OccasionSwitch` record the state is first advanced to the switch time under the
+/// *outgoing* group's `random` map, and only then is the map rebuilt for the entering group, so
+/// the interval ending at the switch belongs to the group whose occasion it is.
+///
+/// With `washout_truncated = true` this is instead issue #52 Stage 2's `block_elimination`
+/// pass, which departs from (2): it seeds every dual at
+/// local width `q + r` — eta in slots `0..q`, the *active* group's kappa in `q..q+r` — and at each
+/// switch, after advancing under the outgoing group, zeroes every compartment's derivatives in the
+/// kappa slots before the entering group reuses them. That drops exactly the carried-over state's
+/// dependence on earlier groups' kappa: exact when the earlier occasion has washed out, an
+/// approximation (reported per switch) otherwise.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn simulate_subject_ode_occasion_aware_forward_second_order(
+pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
     latent: &[f64],
     solver: GenericOdeSolverPolicy,
     order: telemetry::SolveOrder,
-) -> Result<Vec<(Prediction, SecondOrderDual)>> {
+    washout_truncated: bool,
+) -> Result<OccasionSecondOrderPass> {
     let ode = generic_ode_kernel(model)?;
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
@@ -5394,6 +5419,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward_second_order(
     }
     let eta = &latent[..q];
     let n = latent.len();
+    let width = if washout_truncated { q + r } else { n };
     let n_compartments = ode.compartments.len();
     let endpoint_index = match &model.model.endpoints[0].prediction {
         PredictionSource::Compartment { id } => ode
@@ -5418,7 +5444,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward_second_order(
         .map(|parameter| {
             (
                 parameter.id.clone(),
-                SecondOrderDual::constant(parameter.value, n),
+                SecondOrderDual::constant(parameter.value, width),
             )
         })
         .collect();
@@ -5433,29 +5459,33 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward_second_order(
     let seed_random = |group: usize| -> BTreeMap<SemanticId, SecondOrderDual> {
         let mut random = BTreeMap::new();
         for (index, id) in model.eta_ids.iter().cloned().enumerate() {
-            let mut gradient = vec![0.0; n];
+            let mut gradient = vec![0.0; width];
             gradient[index] = 1.0;
             random.insert(
                 id,
                 SecondOrderDual {
                     value: eta[index],
                     gradient,
-                    hessian: vec![vec![0.0; n]; n],
+                    hessian: vec![vec![0.0; width]; width],
                 },
             );
         }
         if let Some(occasion_block) = &model.occasion_block {
             let kappa = group_kappa(group);
             for (offset, id) in occasion_block.kappa_ids.iter().cloned().enumerate() {
-                let global_index = q + group * r + offset;
-                let mut gradient = vec![0.0; n];
+                let global_index = if washout_truncated {
+                    q + offset
+                } else {
+                    q + group * r + offset
+                };
+                let mut gradient = vec![0.0; width];
                 gradient[global_index] = 1.0;
                 random.insert(
                     id,
                     SecondOrderDual {
                         value: kappa[offset],
                         gradient,
-                        hessian: vec![vec![0.0; n]; n],
+                        hessian: vec![vec![0.0; width]; width],
                     },
                 );
             }
@@ -5464,11 +5494,13 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward_second_order(
     };
 
     let mut state = OdeStateSecondOrder {
-        compartments: vec![SecondOrderDual::constant(0.0, n); n_compartments],
+        compartments: vec![SecondOrderDual::constant(0.0, width); n_compartments],
         infusion_rate: 0.0,
         time: 0.0,
     };
     let mut predictions: Vec<(Prediction, SecondOrderDual)> = Vec::new();
+    let mut prediction_groups: Vec<usize> = Vec::new();
+    let mut dropped_carry_over_sensitivity = Vec::new();
     let lowered = lower_for_execution(subject, schedule)?;
     let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
     let mut random = seed_random(active_group);
@@ -5491,6 +5523,19 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward_second_order(
                 solver.second_order,
                 order,
             )?;
+            if washout_truncated {
+                let mut dropped = 0.0_f64;
+                for compartment in &mut state.compartments {
+                    let norm = compartment.gradient[q..]
+                        .iter()
+                        .map(|g| g * g)
+                        .sum::<f64>()
+                        .sqrt();
+                    dropped = dropped.max(norm);
+                    zero_trailing_derivatives(compartment, q);
+                }
+                dropped_carry_over_sensitivity.push(dropped);
+            }
             active_group = groups[i];
             random = seed_random(active_group);
         }
@@ -5520,6 +5565,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward_second_order(
                     &state,
                     endpoint_index,
                 )?;
+                prediction_groups.push(active_group);
             }
             continue;
         }
@@ -5549,7 +5595,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward_second_order(
                     .position(|id| *id == ode.dose_compartment)
                     .expect("dose_compartment validated at compile time");
                 state.compartments[dose_index] =
-                    state.compartments[dose_index].add(&SecondOrderDual::constant(*amount, n));
+                    state.compartments[dose_index].add(&SecondOrderDual::constant(*amount, width));
             }
             EventKind::ExtravascularDose { .. } => {
                 return Err(MantraError::Validation(
@@ -5578,7 +5624,33 @@ and dose it with bolus/infusion instead"
         }
         i += 1;
     }
-    Ok(predictions)
+    Ok(OccasionSecondOrderPass {
+        records: predictions
+            .into_iter()
+            .zip(prediction_groups)
+            .map(|((prediction, dual), group)| OccasionSecondOrderRecord {
+                prediction,
+                dual,
+                group,
+            })
+            .collect(),
+        dropped_carry_over_sensitivity,
+    })
+}
+
+/// Zeroes `dual`'s gradient entries and Hessian rows/columns at indices `>= keep` (issue #52
+/// Stage 2, washout truncation: slots `keep..` are the outgoing group's kappa).
+pub(crate) fn zero_trailing_derivatives(dual: &mut SecondOrderDual, keep: usize) {
+    for g in &mut dual.gradient[keep..] {
+        *g = 0.0;
+    }
+    for (i, row) in dual.hessian.iter_mut().enumerate() {
+        for (j, cell) in row.iter_mut().enumerate() {
+            if i >= keep || j >= keep {
+                *cell = 0.0;
+            }
+        }
+    }
 }
 
 /// Shared prediction-push logic for every observation-like `EventKind`, the `SecondOrderDual`

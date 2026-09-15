@@ -27,7 +27,7 @@ use mantra_types::Result;
 use crate::occasion_execution::{
     conditional_nll_occasion_aware_gradient_hessian, evaluate_subject_occasion_aware_laplace,
     laplace_nll_from, newton_mode_search, subject_occasion_aware_data_fisher_information,
-    DenseDampedCholesky, ModeLinearAlgebra,
+    DenseDampedCholesky, LineSearchMerit, ModeLinearAlgebra,
 };
 use crate::occasions::SubjectOccasionSchedule;
 use crate::{solve_cholesky, SubjectModeCarrier};
@@ -270,6 +270,7 @@ pub fn evaluate_subject_occasion_aware_shrink_to_prior_mean(
         tolerance,
         max_iterations,
         &DenseDampedCholesky,
+        LineSearchMerit::ObjectiveValue,
     )?;
 
     let mode = projection.lift(&outcome.point);

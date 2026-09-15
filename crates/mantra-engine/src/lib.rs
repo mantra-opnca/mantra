@@ -1,3 +1,4 @@
+pub mod block_elimination;
 pub mod diagnostics;
 #[cfg(test)]
 mod iov_test_support;
