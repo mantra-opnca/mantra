@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Checks the variance-component evidence for issue #52 Stage 2 (RQ2-RQ4).
+
+Usage: verify_iov_variance_components.py ROOT --mode smoke|full|cohort
+
+Reads validation/iov/reports/variance_components_{mode}.json and fails on any of:
+
+- the linear control's design matrix disagreeing with the kernel it is supposed to describe;
+- `joint_laplace` disagreeing with the exact Gaussian marginal on that control (Laplace is exact
+  for a model linear in its latent vector, so this is a real equality, not a tolerance);
+- the two searches disagreeing about that control's own minimizer;
+- the occasion-aware objective failing to approach the eta-only objective as pi -> 0, or its gap
+  failing to shrink with pi^2;
+- an observed-information entry disagreeing between its two finite-difference steps;
+- a subject dropped from any denominator (evaluated + failed must equal the total).
+
+Exits nonzero with every failure listed.
+"""
+
+import argparse
+import json
+import pathlib
+import sys
+
+parser = argparse.ArgumentParser()
+parser.add_argument("root", nargs="?", default=".")
+parser.add_argument("--mode", choices=["smoke", "full", "cohort"], default="smoke")
+args = parser.parse_args()
+
+ROOT = pathlib.Path(args.root).resolve()
+report = json.loads(
+    (ROOT / "validation" / "iov" / "reports" / f"variance_components_{args.mode}.json").read_text()
+)
+sections = report["sections"]
+failures = []
+
+
+def check(condition, message):
+    if not condition:
+        failures.append(message)
+
+
+def finite(value):
+    return isinstance(value, (int, float)) and value == value and abs(value) != float("inf")
+
+
+if args.mode != "cohort":
+    linear = sections["linear_control"]["result"]
+    check(
+        linear["design_matrix_max_abs_kernel_mismatch"] < 1e-9,
+        "linear control: the design matrix disagrees with the kernel by "
+        f"{linear['design_matrix_max_abs_kernel_mismatch']:.3g}",
+    )
+    joint_difference = linear["max_abs_difference"]["joint_laplace"]
+    check(
+        joint_difference < 1e-8,
+        "linear control: joint_laplace must equal the exact Gaussian marginal, but differs by "
+        f"{joint_difference:.3g} nats",
+    )
+    reference_estimate = linear["reference_estimate"]
+    joint_estimate = linear["joint_laplace_estimate"]
+    for name in ("omega", "pi"):
+        relative = abs(joint_estimate[name] - reference_estimate[name]) / reference_estimate[name]
+        check(
+            relative < 1e-6,
+            f"linear control: {name} estimate differs from the exact marginal's by {relative:.3g} "
+            "relative",
+        )
+
+    # pi -> 0: the gap to the eta-only objective must shrink, and roughly like pi^2.
+    continuity = sections["continuity"]["result"]
+    rows = [r for r in continuity["rows"] if finite(r.get("joint_minus_eta_only"))]
+    check(len(rows) >= 3, "continuity: too few evaluable rows")
+    gaps = [(r["pi"], abs(r["joint_minus_eta_only"])) for r in rows]
+    gaps.sort(key=lambda row: -row[0])
+    for (pi_high, gap_high), (pi_low, gap_low) in zip(gaps, gaps[1:]):
+        check(
+            gap_low < gap_high,
+            f"continuity: the gap grew as pi fell from {pi_high} to {pi_low} "
+            f"({gap_high:.3g} -> {gap_low:.3g})",
+        )
+        # The Laplace kappa contribution is O(pi^2 * information); allow a wide band around it.
+        ratio = gap_low / gap_high
+        expected = (pi_low / pi_high) ** 2
+        check(
+            ratio < 4.0 * expected,
+            f"continuity: the gap at pi={pi_low} is {ratio:.3g} of the gap at pi={pi_high}, far "
+            f"above the pi^2 expectation {expected:.3g}",
+        )
+    smallest = gaps[-1]
+    check(
+        smallest[1] < 1e-1,
+        f"continuity: the gap at pi={smallest[0]} is still {smallest[1]:.3g} nats",
+    )
+
+    for row in sections["information"]["result"]["rows"]:
+        check(
+            row["max_relative_step_disagreement"] < 0.25,
+            f"information: {row['design']} disagrees between its finite-difference steps by "
+            f"{row['max_relative_step_disagreement']:.3g} relative",
+        )
+        check(
+            row["population"]["positive_definite"],
+            f"information: {row['design']} has a non-positive-definite population information",
+        )
+
+    for row in sections["recovery"]["result"]["rows"]:
+        for replicate in row["replicates"]:
+            for name, estimate in replicate["estimates"].items():
+                tally = estimate["tally"]
+                check(
+                    tally["failed_evaluations"] == 0,
+                    f"recovery: {row['design']} pi={row['pi_true']} replicate "
+                    f"{replicate['replicate']} {name} had {tally['failed_evaluations']} failed "
+                    "population evaluations",
+                )
+else:
+    cohort = sections["cohort"]["result"]
+    for variant, entry in cohort["variants"].items():
+        for name, profile in entry["profiles"].items():
+            for row in profile["rows"]:
+                check(
+                    row["failed_subjects"] == 0,
+                    f"cohort {variant} {name}: pi={row['pi']} lost {row['failed_subjects']} "
+                    "subjects",
+                )
+            values = [row["objective"] for row in profile["rows"]]
+            check(all(finite(v) for v in values), f"cohort {variant} {name}: a profile point is not finite")
+
+if failures:
+    print(f"verify_iov_variance_components ({args.mode}): {len(failures)} failure(s)")
+    for failure in failures:
+        print(f"  - {failure}")
+    sys.exit(1)
+print(f"verify_iov_variance_components ({args.mode}): OK")

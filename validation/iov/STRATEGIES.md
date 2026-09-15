@@ -12,7 +12,9 @@ exist as a committed document.
 RQ1 asks for objective accuracy and cost versus `K` and sampling density across all five. RQ2–RQ4
 (ω/π recovery bias, individual-vs-population identifiability, and π→0 boundary behavior) and
 Decision Gate 1 (choosing production defaults from the accumulated evidence) apply across all
-five as well — see issue #52's own comment thread for the authoritative RQ text.
+five as well — see issue #52's own comment thread for the authoritative RQ text. RQ2–RQ4 evidence is
+in [README §6](README.md#6-variance-components-ω-and-π-recovery-identifiability-and-π--0-stage-2-rq2rq4);
+it estimates `(ω, π)` at truth θ and σ, since fitting a `Π` block is Stage 4.
 
 ## 1. `joint_laplace` — implemented
 
@@ -241,6 +243,17 @@ nats number with the Laplace `logdet` term included.
   100 iterations (~45 ms, ~150× joint). Two changes:
   - **Fail fast.** A gradient-norm search stops with `LineSearchExhausted` below a `2⁻²⁰`
     backtrack. The composed fallback then costs 0.6–0.7 ms, 2–3× joint.
+  - **The prior trust region.** Each block step is bounded by one prior standard deviation per
+    coordinate, doubling after every step the line search accepts in full. The estimating equation has
+    more than one root on sparse data at large `π`, and an unbounded Jacobian step out of the prior
+    mean could land in a far root's basin, converge there, and be *accepted* by both nats checks —
+    their estimate is local to whatever root was reached. Bounding the first steps keeps the search on
+    the branch that starts at the prior mean; growth keeps the off-profile modes, tens of standard
+    deviations out, reachable in a few iterations. It removes the worst of the far roots (a population
+    π-profile offset of 17 nats at `π = 0.8` becomes 0.5) and changes no accepted value elsewhere:
+    every §2–§5 result regenerates within 3e-9, and the only qualitative change is that the arrow
+    direction now stops on its line search at ×0.5 off-profile instead of converging to a value the
+    fallback was rejecting anyway.
   - **Search direction `LookaheadJacobian`.** Newton on the estimating equation, `J⁻¹F`, with `J`
     being `F`'s Jacobian from a lookahead-1 pass. It is non-symmetric: row blocks for each group's
     own-occasion terms, columns for every live slot. When segment groups increase it is block lower
@@ -331,6 +344,26 @@ The K = 181 acceptance measure (README §5) bears on each remaining choice. It p
   0.15. Its estimate differs from the full-width one by at most 0.006 nats. Nothing here argues for
   gating on the tail or raising the lookahead for Ka; a long-half-life design would still be needed
   to test that.
-- **Still needed before Gate 1:** the RQ2–RQ4 evidence (ω/π recovery bias, individual-vs-population
-  identifiability, π → 0). The cohort's as-is variant, which has true `π = 0`, is a natural π → 0
-  design for it.
+The RQ2–RQ4 evidence (README §6) adds four findings, and still picks nothing:
+
+- **Laplace itself biases the variance components upward, and the bias grows with π.** Against the 3D
+  oracle at K = 2 it is +0.05 nats at π = 0.1 and +0.49 at π = 0.45 (8 subjects). It is monotone in π
+  over that range, so it moves a profile's minimum less than its size suggests, but it bounds what any
+  Laplace-based π̂ can promise — the same limit §4 recorded for the objective itself.
+- **The relative screening threshold breaks the π → 0 limit.** Screening compares data information
+  with `1/π²`, so as π falls every kappa is pinned and the composed objective rises above the exact
+  one (+0.74 nats at π = 0.01 on a 16-dose design where `joint_laplace` is −2.84 from the eta-only
+  objective). `joint_laplace` approaches the eta-only objective from below like π², as it must. A
+  threshold that is scale-free in the data is not scale-free in π, and Gate 1 has to say what happens
+  near the boundary: freeze the threshold in absolute information, floor π, or screen on something
+  else.
+- **The nats tolerance is also the far-root guard.** At 0.1 nats the composed objective keeps block
+  results 7–71 nats wrong at large π; at 0.01 it rejects exactly those. That is a second, independent
+  argument for the tight tolerance, on top of the accumulated-error argument at K = 181.
+- **ω and π are essentially orthogonal where κ sits on a different parameter from η** (|asymptotic
+  correlation| ≤ 0.004 on every design measured so far), and π's information grows with K while ω's
+  does not. Individual subjects can be ill-conditioned where the pooled information is not. The full
+  grid extends this to κ on the *same* parameter as η, which is where confounding should appear.
+
+- **Still needed before Gate 1:** the full RQ2–RQ4 grid (`just iov-variance-components-full`) and its
+  cohort profile (`just iov-variance-components-cohort`), whose smoke slices are recorded in §6.

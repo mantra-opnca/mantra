@@ -1,0 +1,1237 @@
+{
+  "description": "Variance-component evidence (RQ2-RQ4): omega/pi recovery at truth theta and sigma, identifiability in (log omega^2, log pi^2), and pi -> 0 behaviour, for joint_laplace and the composed treatment.",
+  "issue": 52,
+  "mode": "smoke",
+  "sections": {
+    "continuity": {
+      "result": {
+        "description": "Occasion-aware objective as pi -> 0 against the eta-only objective of the same model without its occasion block (omega at truth).",
+        "design": "kappa_on_ka_k16_rich",
+        "eta_only_nll": 1662.845436007757,
+        "rows": [
+          {
+            "composed_minus_eta_only": -168.29223063283075,
+            "composed_tol_0_01_nll": 1494.5532053749262,
+            "joint_laplace_nll": 1494.4910042345928,
+            "joint_minus_eta_only": -168.35443177316415,
+            "pi": 0.1,
+            "tally": {
+              "evaluations": 2,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 3,
+              "non_converged_subject_evaluations": 0
+            }
+          },
+          {
+            "composed_minus_eta_only": -23.931831553852817,
+            "composed_tol_0_01_nll": 1638.913604453904,
+            "joint_laplace_nll": 1638.890796830659,
+            "joint_minus_eta_only": -23.954639177097988,
+            "pi": 0.03,
+            "tally": {
+              "evaluations": 2,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 0,
+              "non_converged_subject_evaluations": 2
+            }
+          },
+          {
+            "composed_minus_eta_only": 0.7417004592232388,
+            "composed_tol_0_01_nll": 1663.5871364669802,
+            "joint_laplace_nll": 1660.0042880525837,
+            "joint_minus_eta_only": -2.8411479551732555,
+            "pi": 0.01,
+            "tally": {
+              "evaluations": 2,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 0,
+              "non_converged_subject_evaluations": 0
+            }
+          },
+          {
+            "composed_minus_eta_only": 0.06693365021260433,
+            "composed_tol_0_01_nll": 1662.9123696579695,
+            "joint_laplace_nll": 1662.5876655048044,
+            "joint_minus_eta_only": -0.2577705029525532,
+            "pi": 0.003,
+            "tally": {
+              "evaluations": 2,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 0,
+              "non_converged_subject_evaluations": 1
+            }
+          },
+          {
+            "composed_minus_eta_only": 0.007438837430527201,
+            "composed_tol_0_01_nll": 1662.8528748451874,
+            "joint_laplace_nll": 1662.816774350169,
+            "joint_minus_eta_only": -0.028661657587917944,
+            "pi": 0.001,
+            "tally": {
+              "evaluations": 2,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 0,
+              "non_converged_subject_evaluations": 2
+            }
+          }
+        ],
+        "subjects": 24
+      },
+      "wall_time_s": 7.842159875
+    },
+    "information": {
+      "result": {
+        "description": "Observed information of the population joint_laplace NLL in (log omega^2, log pi^2) at truth, by central differences (steps 0.1 and 0.2), population and per subject.",
+        "rows": [
+          {
+            "design": "kappa_on_ka_k4_rich",
+            "doses": 4,
+            "max_relative_step_disagreement": 0.030951298041060327,
+            "per_subject_eigenvalues": [
+              [
+                0.10179115027473201,
+                0.6762830659023282
+              ],
+              [
+                0.0695386968799695,
+                1.1040589069794078
+              ],
+              [
+                1.4906256635659254,
+                3.7002878514853945
+              ],
+              [
+                0.49945552167073276,
+                1.1714316510560316
+              ],
+              [
+                0.04196085084363632,
+                0.7878183119612747
+              ],
+              [
+                0.6078644455959172,
+                0.9529797454815752
+              ],
+              [
+                1.1529982722546934,
+                1.1673146149699798
+              ],
+              [
+                0.1319163498300595,
+                1.3007823402525858
+              ],
+              [
+                0.04252592029604685,
+                0.6229084379987561
+              ],
+              [
+                0.009178057974068371,
+                0.5081509351576586
+              ],
+              [
+                0.15502917861924786,
+                0.586320258724893
+              ],
+              [
+                0.07825070839969273,
+                0.8925682297851768
+              ],
+              [
+                0.38787036196512176,
+                1.1970178248298196
+              ],
+              [
+                0.43355473657814897,
+                0.6581587373186113
+              ],
+              [
+                1.138692020439959,
+                1.443283791064163
+              ],
+              [
+                0.30352122887470995,
+                0.8246491698518144
+              ],
+              [
+                0.1098416096739559,
+                0.9463718030206616
+              ],
+              [
+                0.28383204435900933,
+                2.0944637606568857
+              ],
+              [
+                0.10534540298158052,
+                0.7156007061851175
+              ],
+              [
+                0.38528900467904226,
+                2.1063755016818484
+              ],
+              [
+                0.004602919164209185,
+                1.1759541851981692
+              ],
+              [
+                0.08837142345577698,
+                1.5439767744179904
+              ],
+              [
+                0.49568430326898394,
+                1.3037942092492645
+              ],
+              [
+                0.02448074797745803,
+                1.2976660017631243
+              ]
+            ],
+            "pi": 0.3,
+            "placement": "kappa_on_ka",
+            "population": {
+              "asymptotic_correlation_log_omega2_log_pi2": 0.00035769792751363163,
+              "condition_number": 2.738993555771984,
+              "eigenvalues": [
+                9.874431951780219,
+                27.046005482834993
+              ],
+              "matrix": [
+                [
+                  9.874433941711656,
+                  -0.005845532482773305
+                ],
+                [
+                  -0.005845532482773305,
+                  27.046003492903555
+                ]
+              ],
+              "positive_definite": true
+            },
+            "population_step_0_2": {
+              "asymptotic_correlation_log_omega2_log_pi2": 0.00036861987945154115,
+              "condition_number": 2.7282400822911606,
+              "eigenvalues": [
+                9.897879291343463,
+                27.003791012322864
+              ],
+              "matrix": [
+                [
+                  9.897881414481756,
+                  -0.006026459300856321
+                ],
+                [
+                  -0.006026459300856321,
+                  27.003788889184573
+                ]
+              ],
+              "positive_definite": true
+            },
+            "relative_kappa_information": {
+              "below_0_01": 0,
+              "count": 96,
+              "max": 4.499205910293445,
+              "median": 3.2978066256163143
+            },
+            "sampling": "rich",
+            "subjects": 24,
+            "subjects_individually_ill_conditioned": 0,
+            "subjects_individually_indefinite": 0,
+            "tally": {
+              "evaluations": 18,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 0,
+              "non_converged_subject_evaluations": 3
+            }
+          },
+          {
+            "design": "kappa_on_ka_k4_sparse",
+            "doses": 4,
+            "max_relative_step_disagreement": 0.06302880187511022,
+            "per_subject_eigenvalues": [
+              [
+                0.07967239566085155,
+                0.4193606505631551
+              ],
+              [
+                0.021317473845766155,
+                0.179957092362965
+              ],
+              [
+                0.6802326990833499,
+                1.2394036336917482
+              ],
+              [
+                0.5587409223029681,
+                0.569299400338542
+              ],
+              [
+                0.012074915134753561,
+                0.40693262422579607
+              ],
+              [
+                0.3157922583723698,
+                0.7970630326054067
+              ],
+              [
+                0.2407646665732615,
+                1.1130348706384023
+              ],
+              [
+                0.06916899395998577,
+                0.40915509728934113
+              ],
+              [
+                0.011446055054560117,
+                0.36756951716028674
+              ],
+              [
+                0.01899132065650616,
+                0.5696986905585366
+              ],
+              [
+                0.2593858308625334,
+                0.29081272358000454
+              ],
+              [
+                0.09072956042614438,
+                0.35041435937970866
+              ],
+              [
+                0.40803210811562524,
+                0.908153417287332
+              ],
+              [
+                0.17582349066804037,
+                0.32805026473453247
+              ],
+              [
+                0.9236900113727855,
+                1.0010679436646068
+              ],
+              [
+                0.35690972383210223,
+                0.42732755772655057
+              ],
+              [
+                0.07032017733777973,
+                0.13172841884404546
+              ],
+              [
+                0.4054726950452202,
+                0.6343479082564573
+              ],
+              [
+                0.2224097121501959,
+                0.37575019627258355
+              ],
+              [
+                0.3942036092568524,
+                2.1625871789828848
+              ],
+              [
+                0.011122375954842778,
+                0.8326979107483135
+              ],
+              [
+                0.15465593375907322,
+                0.22603506406913026
+              ],
+              [
+                0.33278557858423263,
+                0.5376547250760697
+              ],
+              [
+                0.02056591020763121,
+                0.47903145458389507
+              ]
+            ],
+            "pi": 0.3,
+            "placement": "kappa_on_ka",
+            "population": {
+              "asymptotic_correlation_log_omega2_log_pi2": 0.004017226067000742,
+              "condition_number": 1.0183408496006323,
+              "eigenvalues": [
+                10.202162907683379,
+                10.389279243174348
+              ],
+              "matrix": [
+                [
+                  10.211801024018461,
+                  -0.04135886510976404
+                ],
+                [
+                  -0.04135886510976404,
+                  10.379641126839266
+                ]
+              ],
+              "positive_definite": true
+            },
+            "population_step_0_2": {
+              "asymptotic_correlation_log_omega2_log_pi2": 0.0037703947664994714,
+              "condition_number": 1.011953945999299,
+              "eigenvalues": [
+                10.217027665192695,
+                10.339161462175753
+              ],
+              "matrix": [
+                [
+                  10.230898763881722,
+                  -0.038752065394981314
+                ],
+                [
+                  -0.038752065394981314,
+                  10.325290363486726
+                ]
+              ],
+              "positive_definite": true
+            },
+            "relative_kappa_information": {
+              "below_0_01": 0,
+              "count": 96,
+              "max": 3.8344005980104057,
+              "median": 0.2730279952744516
+            },
+            "sampling": "sparse",
+            "subjects": 24,
+            "subjects_individually_ill_conditioned": 0,
+            "subjects_individually_indefinite": 0,
+            "tally": {
+              "evaluations": 18,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 0,
+              "non_converged_subject_evaluations": 0
+            }
+          },
+          {
+            "design": "kappa_on_ka_k16_rich",
+            "doses": 16,
+            "max_relative_step_disagreement": 0.002473781191477206,
+            "per_subject_eigenvalues": [
+              [
+                0.1653879056959413,
+                4.241356983966719
+              ],
+              [
+                0.05426905980411867,
+                5.404815054855043
+              ],
+              [
+                1.5920834530550625,
+                7.629254279405391
+              ],
+              [
+                0.5718178780613488,
+                3.1832168346587686
+              ],
+              [
+                0.045185211883691956,
+                4.0813429025240975
+              ],
+              [
+                0.5250163878675311,
+                2.9756714784322247
+              ],
+              [
+                1.1468824647718285,
+                4.049378120744825
+              ],
+              [
+                0.16408780004448031,
+                5.675760850462471
+              ],
+              [
+                0.034214558797466044,
+                3.341063156063192
+              ],
+              [
+                0.011886716154753563,
+                3.9712367444947967
+              ],
+              [
+                0.10697584430135265,
+                3.7006210363638337
+              ],
+              [
+                0.046747942459641756,
+                3.776876081457562
+              ],
+              [
+                0.3673373600488343,
+                6.859271446899484
+              ],
+              [
+                0.4620939548564569,
+                4.28748324062782
+              ],
+              [
+                1.1279240142505347,
+                6.748241523499278
+              ],
+              [
+                0.24385219339911535,
+                4.821635307935926
+              ],
+              [
+                0.13171891280770254,
+                4.4860566215458375
+              ],
+              [
+                0.3108784087876768,
+                4.761101046276801
+              ],
+              [
+                0.10227864942814979,
+                3.319652961885616
+              ],
+              [
+                2.2243095155253028,
+                3.3185408432712102
+              ],
+              [
+                0.0021231373672869758,
+                4.977550831531335
+              ],
+              [
+                0.06232326732049476,
+                8.177176321048417
+              ],
+              [
+                0.5139329288392864,
+                5.1175789289641305
+              ],
+              [
+                0.007112140950406465,
+                3.373640233488193
+              ]
+            ],
+            "pi": 0.3,
+            "placement": "kappa_on_ka",
+            "population": {
+              "asymptotic_correlation_log_omega2_log_pi2": -0.0006226142664224716,
+              "condition_number": 11.204897209393561,
+              "eigenvalues": [
+                10.020482797901273,
+                112.27847973898017
+              ],
+              "matrix": [
+                [
+                  10.020487062971737,
+                  0.020883906356594647
+                ],
+                [
+                  0.020883906356594647,
+                  112.27847547390971
+                ]
+              ],
+              "positive_definite": true
+            },
+            "population_step_0_2": {
+              "asymptotic_correlation_log_omega2_log_pi2": -0.0006220164927129994,
+              "condition_number": 11.158684516181594,
+              "eigenvalues": [
+                10.045271286249836,
+                112.09201316271961
+              ],
+              "matrix": [
+                [
+                  10.045275555397557,
+                  0.02087229256884093
+                ],
+                [
+                  0.02087229256884093,
+                  112.0920088935719
+                ]
+              ],
+              "positive_definite": true
+            },
+            "relative_kappa_information": {
+              "below_0_01": 0,
+              "count": 384,
+              "max": 4.4992059150201476,
+              "median": 3.2063061211415875
+            },
+            "sampling": "rich",
+            "subjects": 24,
+            "subjects_individually_ill_conditioned": 1,
+            "subjects_individually_indefinite": 0,
+            "tally": {
+              "evaluations": 18,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 0,
+              "non_converged_subject_evaluations": 0
+            }
+          },
+          {
+            "design": "kappa_on_ka_k16_sparse",
+            "doses": 16,
+            "max_relative_step_disagreement": 0.04446596583696992,
+            "per_subject_eigenvalues": [
+              [
+                0.10175130819571232,
+                2.0695966876720213
+              ],
+              [
+                0.0570812165127742,
+                1.4732282396840577
+              ],
+              [
+                1.5966156103342724,
+                2.47046408564483
+              ],
+              [
+                0.5245856480663393,
+                2.2909311069838005
+              ],
+              [
+                0.02983664904174721,
+                1.8652008611416806
+              ],
+              [
+                0.6368075800958136,
+                2.150073189827003
+              ],
+              [
+                1.0880402996519452,
+                1.2083487019915162
+              ],
+              [
+                0.16731859336124688,
+                1.9173086598370872
+              ],
+              [
+                0.02691799431957642,
+                1.5069032457418516
+              ],
+              [
+                0.012771222287927264,
+                2.15389549588188
+              ],
+              [
+                0.1996832920954249,
+                1.0798897695417264
+              ],
+              [
+                0.08691630679485929,
+                1.3700443913160167
+              ],
+              [
+                0.38195495299921695,
+                1.0513656623104795
+              ],
+              [
+                0.4827184085578825,
+                2.011996607751829
+              ],
+              [
+                1.1175626170767083,
+                2.649392609054976
+              ],
+              [
+                0.27916043722725514,
+                1.866884450932537
+              ],
+              [
+                0.12167179609317708,
+                0.9486967446254697
+              ],
+              [
+                0.3107437450435649,
+                0.7360404192797905
+              ],
+              [
+                0.13191813087927073,
+                1.5497744643757867
+              ],
+              [
+                2.117100606913235,
+                2.18157516336277
+              ],
+              [
+                0.0029669337464408585,
+                2.5690244993243225
+              ],
+              [
+                0.08877164119439096,
+                2.0602386676075994
+              ],
+              [
+                0.6083663867354752,
+                2.2480091189226172
+              ],
+              [
+                0.030422698996514508,
+                1.5509168803514255
+              ]
+            ],
+            "pi": 0.3,
+            "placement": "kappa_on_ka",
+            "population": {
+              "asymptotic_correlation_log_omega2_log_pi2": -0.0011847217499143053,
+              "condition_number": 4.185369210284428,
+              "eigenvalues": [
+                10.256065025014244,
+                42.925418774369604
+              ],
+              "matrix": [
+                [
+                  10.256083939230363,
+                  0.02485789330464172
+                ],
+                [
+                  0.02485789330464172,
+                  42.92539986015348
+                ]
+              ],
+              "positive_definite": true
+            },
+            "population_step_0_2": {
+              "asymptotic_correlation_log_omega2_log_pi2": -0.0012373229040610878,
+              "condition_number": 4.166271223791646,
+              "eigenvalues": [
+                10.280197502398824,
+                42.83009102913897
+              ],
+              "matrix": [
+                [
+                  10.280218211818502,
+                  0.025963223539104963
+                ],
+                [
+                  0.025963223539104963,
+                  42.83007031971929
+                ]
+              ],
+              "positive_definite": true
+            },
+            "relative_kappa_information": {
+              "below_0_01": 0,
+              "count": 384,
+              "max": 3.836055814058337,
+              "median": 0.2729863791532846
+            },
+            "sampling": "sparse",
+            "subjects": 24,
+            "subjects_individually_ill_conditioned": 0,
+            "subjects_individually_indefinite": 0,
+            "tally": {
+              "evaluations": 18,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 0,
+              "non_converged_subject_evaluations": 1
+            }
+          }
+        ]
+      },
+      "wall_time_s": 3.449516459
+    },
+    "linear_control": {
+      "result": {
+        "description": "Model linear in eta and kappa (generic_ode ramp, additive error): Laplace is exact, so the population objective must equal the independent dense Gaussian marginal.",
+        "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
+        "doses": 4,
+        "joint_laplace_estimate": {
+          "evaluations": 70,
+          "objective": 157.2115261243645,
+          "omega": 0.09052338170867354,
+          "pi": 0.13028273960818265,
+          "tally": {
+            "evaluations": 70,
+            "failed_evaluations": 0,
+            "fallback_subject_evaluations": 0,
+            "non_converged_subject_evaluations": 0
+          }
+        },
+        "max_abs_difference": {
+          "composed_tol_0_01": 0.5824954780453027,
+          "joint_laplace": 7.821654435247183e-11
+        },
+        "points": [
+          {
+            "composed_tol_0_01": {
+              "difference": -1.1937117960769683e-12,
+              "laplace_nll": 161.24705199004887,
+              "tally": {
+                "evaluations": 1,
+                "failed_evaluations": 0,
+                "fallback_subject_evaluations": 12,
+                "non_converged_subject_evaluations": 0
+              }
+            },
+            "joint_laplace": {
+              "difference": -1.1937117960769683e-12,
+              "laplace_nll": 161.24705199004887,
+              "tally": {
+                "evaluations": 1,
+                "failed_evaluations": 0,
+                "fallback_subject_evaluations": 0,
+                "non_converged_subject_evaluations": 0
+              }
+            },
+            "omega": 0.2,
+            "pi": 0.15,
+            "reference_nll": 161.24705199005007
+          },
+          {
+            "composed_tol_0_01": {
+              "difference": -8.526512829121202e-14,
+              "laplace_nll": 184.64079726116935,
+              "tally": {
+                "evaluations": 1,
+                "failed_evaluations": 0,
+                "fallback_subject_evaluations": 12,
+                "non_converged_subject_evaluations": 0
+              }
+            },
+            "joint_laplace": {
+              "difference": -8.526512829121202e-14,
+              "laplace_nll": 184.64079726116935,
+              "tally": {
+                "evaluations": 1,
+                "failed_evaluations": 0,
+                "fallback_subject_evaluations": 0,
+                "non_converged_subject_evaluations": 0
+              }
+            },
+            "omega": 0.1,
+            "pi": 0.4,
+            "reference_nll": 184.64079726116944
+          },
+          {
+            "composed_tol_0_01": {
+              "difference": 3.694822225952521e-13,
+              "laplace_nll": 217.994040698097,
+              "tally": {
+                "evaluations": 1,
+                "failed_evaluations": 0,
+                "fallback_subject_evaluations": 12,
+                "non_converged_subject_evaluations": 0
+              }
+            },
+            "joint_laplace": {
+              "difference": 3.694822225952521e-13,
+              "laplace_nll": 217.994040698097,
+              "tally": {
+                "evaluations": 1,
+                "failed_evaluations": 0,
+                "fallback_subject_evaluations": 0,
+                "non_converged_subject_evaluations": 0
+              }
+            },
+            "omega": 0.5,
+            "pi": 0.05,
+            "reference_nll": 217.99404069809663
+          },
+          {
+            "composed_tol_0_01": {
+              "difference": 0.5824954780453027,
+              "laplace_nll": 705.749242067315,
+              "tally": {
+                "evaluations": 1,
+                "failed_evaluations": 0,
+                "fallback_subject_evaluations": 11,
+                "non_converged_subject_evaluations": 0
+              }
+            },
+            "joint_laplace": {
+              "difference": 7.821654435247183e-11,
+              "laplace_nll": 705.1667465893479,
+              "tally": {
+                "evaluations": 1,
+                "failed_evaluations": 0,
+                "fallback_subject_evaluations": 0,
+                "non_converged_subject_evaluations": 0
+              }
+            },
+            "omega": 0.3,
+            "pi": 0.001,
+            "reference_nll": 705.1667465892697
+          }
+        ],
+        "reference_estimate": {
+          "evaluations": 70,
+          "objective": 157.21152612436435,
+          "omega": 0.09052338170867354,
+          "pi": 0.13028273960818265
+        },
+        "subjects": 12
+      },
+      "wall_time_s": 1.4819824160000001
+    },
+    "oracle_profile": {
+      "result": {
+        "description": "K = 2, kappa on Ka, rich sampling: population profile in pi at omega = truth, joint_laplace against the 3D quadrature oracle.",
+        "design": "kappa_on_ka_k2_rich",
+        "laplace_argmin_pi": 0.3,
+        "oracle_argmin_pi": 0.3,
+        "oracle_intervals": 32,
+        "rows": [
+          {
+            "joint_laplace_nll": 75.54763026777488,
+            "laplace_minus_oracle": 0.04712057674439052,
+            "oracle_nll": 75.50050969103049,
+            "pi": 0.1,
+            "tally": {
+              "evaluations": 1,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 0,
+              "non_converged_subject_evaluations": 0
+            }
+          },
+          {
+            "joint_laplace_nll": 70.92861005451425,
+            "laplace_minus_oracle": 0.13726265689081174,
+            "oracle_nll": 70.79134739762344,
+            "pi": 0.2,
+            "tally": {
+              "evaluations": 1,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 0,
+              "non_converged_subject_evaluations": 0
+            }
+          },
+          {
+            "joint_laplace_nll": 70.50144040753344,
+            "laplace_minus_oracle": 0.26849902610031506,
+            "oracle_nll": 70.23294138143312,
+            "pi": 0.3,
+            "tally": {
+              "evaluations": 1,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 0,
+              "non_converged_subject_evaluations": 0
+            }
+          },
+          {
+            "joint_laplace_nll": 72.58779208620163,
+            "laplace_minus_oracle": 0.4865470184269327,
+            "oracle_nll": 72.1012450677747,
+            "pi": 0.45,
+            "tally": {
+              "evaluations": 1,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 0,
+              "non_converged_subject_evaluations": 0
+            }
+          }
+        ],
+        "subjects": 8
+      },
+      "wall_time_s": 0.853648875
+    },
+    "profile_smoothness": {
+      "result": {
+        "description": "Population NLL profile in pi (omega at truth) for every treatment on one dataset; composed offsets from joint and their largest jump between neighbouring grid points.",
+        "design": "kappa_on_ka_k16_sparse",
+        "pi_grid": [
+          0.05000000000000001,
+          0.07071067811865477,
+          0.10000000000000002,
+          0.1414213562373095,
+          0.2,
+          0.28284271247461906,
+          0.39999999999999997,
+          0.565685424949238,
+          0.8
+        ],
+        "profiles": {
+          "composed_tol_0_01": {
+            "max_abs_offset": 0.7604243821206182,
+            "max_neighbour_jump_of_offset": 0.7112574713585786,
+            "offset_vs_joint": [
+              0.7240408889211949,
+              0.7604243821206182,
+              0.049166910762039606,
+              0.016707919251871317,
+              0.03435344467578716,
+              0.04578149710721391,
+              0.05396793488353069,
+              -0.004422841608686667,
+              -0.016611527770407974
+            ],
+            "tally": {
+              "evaluations": 9,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 85,
+              "non_converged_subject_evaluations": 0
+            },
+            "values": [
+              472.6187280473703,
+              460.57542053481836,
+              442.44889400189516,
+              420.93763225361306,
+              400.1318035729378,
+              388.4435220169048,
+              395.94735222565413,
+              427.53294586217265,
+              482.79580275465423
+            ]
+          },
+          "composed_tol_0_1": {
+            "max_abs_offset": 70.88321336583692,
+            "max_neighbour_jump_of_offset": 70.90214680597984,
+            "offset_vs_joint": [
+              0.7245590363389738,
+              0.7671724083950835,
+              0.049166910762039606,
+              0.05308463800224672,
+              0.04675015569574725,
+              0.04272689888421155,
+              -0.018933440142916425,
+              70.88321336583692,
+              15.17560011831091
+            ],
+            "tally": {
+              "evaluations": 9,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 2,
+              "non_converged_subject_evaluations": 0
+            },
+            "values": [
+              472.6192461947881,
+              460.58216856109283,
+              442.44889400189516,
+              420.97400897236344,
+              400.1442002839578,
+              388.4404674186818,
+              395.8744508506277,
+              498.42058206961826,
+              497.98801440073555
+            ]
+          },
+          "joint_laplace": {
+            "tally": {
+              "evaluations": 9,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 0,
+              "non_converged_subject_evaluations": 0
+            },
+            "values": [
+              471.89468715844913,
+              459.81499615269774,
+              442.3997270911331,
+              420.9209243343612,
+              400.09745012826204,
+              388.3977405197976,
+              395.8933842907706,
+              427.53736870378134,
+              482.81241428242464
+            ]
+          }
+        },
+        "subjects": 24
+      },
+      "wall_time_s": 0.421100167
+    },
+    "recovery": {
+      "result": {
+        "description": "Simulation-estimation: (omega, pi) by bounded Nelder-Mead at truth theta and sigma for each treatment; IIV-only omega fit; LRT = 2 (NLL_IIV - NLL_IOV), floored at 0 by continuity (raw value kept).",
+        "pi_min": 0.001,
+        "rows": [
+          {
+            "design": "kappa_on_ka_k4_rich",
+            "doses": 4,
+            "omega_true": 0.3,
+            "pi_true": 0.0,
+            "placement": "kappa_on_ka",
+            "replicates": [
+              {
+                "estimates": {
+                  "composed_tol_0_01": {
+                    "at_pi_bound": false,
+                    "evaluations": 118,
+                    "lrt": 0.0,
+                    "lrt_raw": -0.13843838982654688,
+                    "objective": 261.84369986368836,
+                    "omega": 0.2722550889078923,
+                    "pi": 0.01675209161541537,
+                    "tally": {
+                      "evaluations": 118,
+                      "failed_evaluations": 0,
+                      "fallback_subject_evaluations": 131,
+                      "non_converged_subject_evaluations": 1
+                    },
+                    "wall_time_s": 0.191118875
+                  },
+                  "joint_laplace": {
+                    "at_pi_bound": true,
+                    "evaluations": 80,
+                    "lrt": 0.0,
+                    "lrt_raw": -0.0004757079203727699,
+                    "objective": 261.77471852273527,
+                    "omega": 0.27221720241440567,
+                    "pi": 0.0010000000000000002,
+                    "tally": {
+                      "evaluations": 80,
+                      "failed_evaluations": 0,
+                      "fallback_subject_evaluations": 0,
+                      "non_converged_subject_evaluations": 41
+                    },
+                    "wall_time_s": 6.516018708
+                  }
+                },
+                "iiv_only": {
+                  "objective": 261.7744806687751,
+                  "omega": 0.2722197972803025
+                },
+                "replicate": 0
+              },
+              {
+                "estimates": {
+                  "composed_tol_0_01": {
+                    "at_pi_bound": false,
+                    "evaluations": 66,
+                    "lrt": 0.7910381339657988,
+                    "lrt_raw": 0.7910381339657988,
+                    "objective": 284.52571706157636,
+                    "omega": 0.30182040531937904,
+                    "pi": 0.05658395345705896,
+                    "tally": {
+                      "evaluations": 66,
+                      "failed_evaluations": 0,
+                      "fallback_subject_evaluations": 0,
+                      "non_converged_subject_evaluations": 0
+                    },
+                    "wall_time_s": 0.115402958
+                  },
+                  "joint_laplace": {
+                    "at_pi_bound": false,
+                    "evaluations": 70,
+                    "lrt": 0.8079277794250856,
+                    "lrt_raw": 0.8079277794250856,
+                    "objective": 284.5172722388467,
+                    "omega": 0.3018208585183224,
+                    "pi": 0.05688069692242803,
+                    "tally": {
+                      "evaluations": 70,
+                      "failed_evaluations": 0,
+                      "fallback_subject_evaluations": 0,
+                      "non_converged_subject_evaluations": 21
+                    },
+                    "wall_time_s": 4.721031792
+                  }
+                },
+                "iiv_only": {
+                  "objective": 284.92123612855926,
+                  "omega": 0.30171985872594276
+                },
+                "replicate": 1
+              }
+            ],
+            "sampling": "rich",
+            "subjects": 24
+          },
+          {
+            "design": "kappa_on_ka_k4_rich",
+            "doses": 4,
+            "omega_true": 0.3,
+            "pi_true": 0.3,
+            "placement": "kappa_on_ka",
+            "replicates": [
+              {
+                "estimates": {
+                  "composed_tol_0_01": {
+                    "at_pi_bound": false,
+                    "evaluations": 64,
+                    "lrt": 143.55790114955812,
+                    "lrt_raw": 143.55790114955812,
+                    "objective": 363.12431979482415,
+                    "omega": 0.23452070173120138,
+                    "pi": 0.2736713390660883,
+                    "tally": {
+                      "evaluations": 64,
+                      "failed_evaluations": 0,
+                      "fallback_subject_evaluations": 1,
+                      "non_converged_subject_evaluations": 0
+                    },
+                    "wall_time_s": 0.093018958
+                  },
+                  "joint_laplace": {
+                    "at_pi_bound": false,
+                    "evaluations": 61,
+                    "lrt": 143.66635055378822,
+                    "lrt_raw": 143.66635055378822,
+                    "objective": 363.0700950927091,
+                    "omega": 0.23453857771413514,
+                    "pi": 0.27361523845733643,
+                    "tally": {
+                      "evaluations": 61,
+                      "failed_evaluations": 0,
+                      "fallback_subject_evaluations": 0,
+                      "non_converged_subject_evaluations": 8
+                    },
+                    "wall_time_s": 1.926816458
+                  }
+                },
+                "iiv_only": {
+                  "objective": 434.9032703696032,
+                  "omega": 0.23843721213709881
+                },
+                "replicate": 0
+              },
+              {
+                "estimates": {
+                  "composed_tol_0_01": {
+                    "at_pi_bound": false,
+                    "evaluations": 62,
+                    "lrt": 207.12096360970645,
+                    "lrt_raw": 207.12096360970645,
+                    "objective": 357.5273943401196,
+                    "omega": 0.30887037927659106,
+                    "pi": 0.28958911679225924,
+                    "tally": {
+                      "evaluations": 62,
+                      "failed_evaluations": 0,
+                      "fallback_subject_evaluations": 2,
+                      "non_converged_subject_evaluations": 0
+                    },
+                    "wall_time_s": 0.10559925
+                  },
+                  "joint_laplace": {
+                    "at_pi_bound": false,
+                    "evaluations": 60,
+                    "lrt": 207.17952448278606,
+                    "lrt_raw": 207.17952448278606,
+                    "objective": 357.4981139035798,
+                    "omega": 0.3088728933159751,
+                    "pi": 0.28951099586764356,
+                    "tally": {
+                      "evaluations": 60,
+                      "failed_evaluations": 0,
+                      "fallback_subject_evaluations": 0,
+                      "non_converged_subject_evaluations": 7
+                    },
+                    "wall_time_s": 1.7544402080000001
+                  }
+                },
+                "iiv_only": {
+                  "objective": 461.0878761449728,
+                  "omega": 0.30164955541108773
+                },
+                "replicate": 1
+              }
+            ],
+            "sampling": "rich",
+            "subjects": 24
+          }
+        ]
+      },
+      "wall_time_s": 8.780172667
+    }
+  },
+  "settings": {
+    "max_iterations": 100,
+    "omega_bounds": [
+      0.01,
+      3.0
+    ],
+    "omega_true": 0.3,
+    "pi_max": 3.0,
+    "pi_min": 0.001,
+    "relative_threshold": 0.01,
+    "seed": 20260915,
+    "sigma_prop": 0.1,
+    "threads": 14,
+    "tolerance": 1e-6
+  },
+  "stage": 2,
+  "wall_time_s": 22.828869542
+}

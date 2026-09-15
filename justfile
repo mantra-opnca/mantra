@@ -112,6 +112,9 @@ validation:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_composed_latent_treatment.py .
     cargo run -q --release -p mantra-engine --example iov_large_scale_ka_evidence -- --mode smoke --output validation/iov/reports/large_scale_ka_smoke.json
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_large_scale_ka.py . --mode smoke
+    cargo run -q --release -p mantra-engine --example iov_variance_component_evidence -- --mode smoke --output validation/iov/reports/variance_components_smoke.json
+    python3 validation/scripts/verify_iov_variance_components.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_variance_components.py . --mode smoke
     cargo run -q --release -p mantra-engine --example bounded_variability_validation
     python3 validation/scripts/verify_bounded_variability_oracle.py .
     python3 validation/scripts/plot_bounded_variability.py .
@@ -348,6 +351,25 @@ geometric-uncertainty-full:
 iov-large-scale-ka-full:
     cargo run -q --release -p mantra-engine --example iov_large_scale_ka_evidence -- --mode full --output validation/iov/reports/large_scale_ka_full.json
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_large_scale_ka.py . --mode full
+
+# Variance-component evidence for issue #52 Stage 2 (RQ2-RQ4): omega/pi recovery, identifiability
+# in (log omega^2, log pi^2), and pi -> 0 behaviour, over the full design grid with 50
+# simulation-estimation replicates per cell. `just validation` runs a reduced smoke slice inline
+# instead; each replicate runs a bounded Nelder-Mead over population objectives, so the grid needs
+# many CPU-minutes and stays on demand.
+iov-variance-components-full:
+    cargo run -q --release -p mantra-engine --example iov_variance_component_evidence -- --mode full --output validation/iov/reports/variance_components_full.json
+    python3 validation/scripts/verify_iov_variance_components.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_variance_components.py . --mode full
+
+# The same evidence on the #16 cohort at K = 181 (issue #52 Stage 2): the population NLL profile in
+# pi at the truth theta and Omega, for the checked-in data (true pi = 0) and for the same design
+# resimulated with every-dose Ka IOV. Each `joint_laplace` profile point evaluates 300 subjects at a
+# latent width of 184, so this is on demand.
+iov-variance-components-cohort:
+    cargo run -q --release -p mantra-engine --example iov_variance_component_evidence -- --mode cohort --output validation/iov/reports/variance_components_cohort.json
+    python3 validation/scripts/verify_iov_variance_components.py . --mode cohort
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_variance_components.py . --mode cohort
 
 # Full 4-tier (D=5,8,11,13) x 8-optimizer sweep plus peak-heap memory profiling (issue #75).
 # `just validation` runs a reduced --tiers 1,2 smoke slice inline instead (issue #168) — this is

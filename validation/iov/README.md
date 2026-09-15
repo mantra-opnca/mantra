@@ -12,7 +12,7 @@ reference: [`docs/model-ir.md`](../../docs/model-ir.md); series and dose-tag bin
 | Stage | Scope | Status |
 |---|---|---|
 | 1 | Typed substrate: events v1alpha5 (declared series, dose tags), data-binding v1alpha2 (OCC/series/tag columns lowered to events), model v1alpha5 occasion-level blocks, occasion schedule and `mantra inspect-occasions` | **Complete — evidence below** |
-| 2 | Research: inner-problem dimensionality and identifiability (latent-treatment strategies, recovery, ω/π confounding, π → 0 boundary) → decision gate 1 | **In progress — all five RQ1 latent treatments implemented for both Stage 2-supported kernels, compared on shared designs (§4), and composed into one evaluator whose fallback is gated by a nats-calibrated carry-over check (§5).** The block search now converges off-profile along a lookahead-1 Jacobian direction, or stops within a few iterations along the arrow one. The acceptance scenario, every-dose Ka IOV on all 300 subjects of the #16 cohort (K = 181), is measured (§5). Gate 1 choices, then RQ2–RQ4 (ω/π recovery, identifiability, π → 0), remain before gate 1 — see [`STRATEGIES.md`](STRATEGIES.md) |
+| 2 | Research: inner-problem dimensionality and identifiability (latent-treatment strategies, recovery, ω/π confounding, π → 0 boundary) → decision gate 1 | **In progress — all five RQ1 latent treatments implemented for both Stage 2-supported kernels, compared on shared designs (§4), composed into one evaluator whose fallback is gated by a nats-calibrated carry-over check (§5), and measured on the K = 181 acceptance scenario (§5).** The block search converges off-profile along a lookahead-1 Jacobian direction, bounded by a growing prior trust region. RQ2–RQ4 now have an estimator and their first evidence (§6): ω/π recovery against an exact control and the 3D oracle, identifiability in (log ω², log π²), and π → 0. The full replicate grid and the Gate 1 choices remain — see [`STRATEGIES.md`](STRATEGIES.md) |
 | 3 | Research: shrinkage and EBE diagnostics under IOV (pooled vs per-index vs posterior-variance vs stratified vs geometry-first) → decision gate 2 | Pending |
 | 4 | Production completion across kernels, information, fitting, simulation, diagnostics | Pending |
 
@@ -485,17 +485,20 @@ same zero of the truncated gradient `F`.
 
 | observations | `joint_laplace` | block, arrow direction | block, Jacobian direction | composed (lookahead check), arrow / Jacobian |
 |---|---|---|---|---|
-| × 0.2 | 8 it, 0.27 ms | **stopped** (line search, 1 it) | converged, 22 it, +0.112 nats | fell back (stopped) 0.69 ms / estimate 0.114 → fell back 1.09 ms |
-| × 0.3 | 8, 0.24 | **stopped** (1 it) | 20 it, +0.192 | 0.66 / estimate 0.194, 0.97 |
-| × 0.5 | 8, 0.24 | 14 it, +0.304 | 9 it, +0.304 | estimate 0.304, 0.62 / 0.58 |
-| × 0.7 | 7, 0.25 | 12 it, +0.256 | 9 it, +0.256 | estimate 0.255, 0.56 / 0.55 |
-| × 1 | 6, 0.15 | 11 it, +0.077 | 8 it, +0.077 | estimate 0.075, 0.48 / 0.46 |
-| × 1.5 | 8, 0.17 | 18 it, +1.68 | 8 it, +1.68 | estimate 1.46, 0.66 / 0.42 |
-| × 2 | 9, 0.20 | **stopped** (3 it) | 10 it, +7.08 | 0.64 / estimate 5.68, 0.48 |
-| × 3 | 10, 0.22 | **stopped** (3 it) | 13 it, +14.0 | 0.65 / estimate 9.21, 0.57 |
-| × 5 | 12, 0.27 | **stopped** (3 it) | 14 it, +7.61 | 0.67 / estimate 5.69, 0.64 |
+| × 0.2 | 8 it, 0.30 ms | **stopped** (line search, 1 it) | converged, 22 it, +0.112 nats | fell back (stopped) 0.71 ms / estimate 0.114 → fell back 1.11 ms |
+| × 0.3 | 8, 0.26 | **stopped** (1 it) | 12 it, +0.192 | 0.68 / estimate 0.194, 0.75 |
+| × 0.5 | 8, 0.25 | **stopped** (1 it) | 9 it, +0.304 | 0.66 / estimate 0.304, 0.60 |
+| × 0.7 | 7, 0.27 | 13 it, +0.256 | 10 it, +0.256 | estimate 0.255, 0.58 / 0.56 |
+| × 1 | 6, 0.16 | 11 it, +0.077 | 8 it, +0.077 | estimate 0.075, 0.43 / 0.40 |
+| × 1.5 | 8, 0.18 | 18 it, +1.68 | 9 it, +1.68 | estimate 1.46, 0.64 / 0.44 |
+| × 2 | 9, 0.20 | **stopped** (3 it) | 12 it, +7.08 | 0.66 / estimate 5.68, 0.55 |
+| × 3 | 10, 0.23 | **stopped** (3 it) | 17 it, +14.0 | 0.68 / estimate 9.21, 0.71 |
+| × 5 | 12, 0.27 | **stopped** (3 it) | 20 it, +7.61 | 0.74 / estimate 5.69, 0.83 |
 
-Every composed run returns the `joint_laplace` value, and records why it fell back.
+Every composed run returns the `joint_laplace` value, and records why it fell back. The arrow
+direction stops at × 0.5 and below since the prior trust region landed (§ below): bounding its first
+steps removes the excursion it used to converge from, and the value it used to return there was
+rejected by the check anyway.
 
 **What stalled, and why.** The arrow direction steps along `H_trunc⁻¹F`, where `H_trunc` is the truncated
 Hessian. `H_trunc` is not `F`'s Jacobian, because each kappa also moves the *next* occasion's
@@ -526,6 +529,16 @@ each is required at × 0.2:
 
 Without these, the Newton step from zero heads to a spurious minimum of `‖F‖` (η ≈ −1.1, `‖F‖` ≈ 50),
 the same one Levenberg–Marquardt finds from zero.
+
+**A prior trust region bounds the first steps.** The estimating equation has more than one root on
+sparse data at large `π`. An unbounded Jacobian step out of the prior mean could jump into a far
+root's basin in a single iteration, converge there, and be *kept*: the nats checks estimate the error
+local to whatever root was reached, so at a far root their estimate is small and wrong (§6 measures a
+17-nat population offset built from three such subjects). Each block step is therefore bounded by one
+prior standard deviation per coordinate, doubling after every step the line search accepts in full —
+so the off-profile modes above, tens of standard deviations out, are still reached in a few
+iterations, by walking rather than jumping. No accepted value elsewhere moved: every §2–§5 result
+regenerates within 3e-9.
 
 **Cost on the Ka regimen.** Where both directions converge they reach the same mode to 1e-8. The
 Jacobian direction's wider pass costs up to 1.5× per iteration, and it sometimes saves iterations.
@@ -654,7 +667,142 @@ Summed over kept results, the population objective moves by +0.19 nats (as is, 1
 >   converge on 2 subjects as is (was 29) and on 1 resimulated (was 22), plus one resimulated
 >   subject where the damped Jacobian gives no descent direction (`BlockFailed`).
 
-## 6. Unit and integration tests
+## 6. Variance components: ω and π recovery, identifiability, and π → 0 (Stage 2, RQ2–RQ4)
+
+Everything above evaluates the objective at fixed variance components. This section estimates them.
+
+**The estimator is a research estimator, not production fitting.** θ and σ stay at truth, and only
+`(log ω, log π)` is searched, by a bounded Nelder–Mead over the population sum of per-subject
+occasion-aware Laplace NLLs (`mantra_engine::occasion_population::evaluate_population_occasion_aware`).
+`π` is bounded below by `π_min = 1e-3`, because `Π` must be positive definite; an estimate there is
+recorded as a boundary hit and stays in every denominator. Fitting with a `Π` block — outer gradients,
+its own chart — is Stage 4. Treatments: `joint_laplace`, and composed (structural trimming,
+relative-information screening at 0.01, `block_elimination` along the lookahead Jacobian with the
+lookahead-1 nats check) at nats tolerances 0.01 and 0.1. Evidence settings, not Gate 1 defaults.
+
+Generated by `cargo run -p mantra-engine --example iov_variance_component_evidence`; `just validation`
+runs the smoke slice inline (24 s, [`reports/variance_components_smoke.json`](reports/variance_components_smoke.json)),
+`just iov-variance-components-full` the full design grid with 50 replicates per cell, and
+`just iov-variance-components-cohort` the same profile on the #16 cohort at K = 181. Checked by
+`validation/scripts/verify_iov_variance_components.py`.
+
+### The exact control: a model linear in eta and kappa
+
+`dA/dt = RATE + ETA + KAPPA` with additive error makes the marginal likelihood exactly Gaussian, so
+Laplace is exact and any disagreement is a defect, not an approximation. The independent reference is
+`mantra_reference::marginal_likelihood::reference_gaussian_marginal_loglik`, a dense
+`N(m, diag(σ²) + Z G Zᵀ)` factored by Gaussian elimination with partial pivoting; `Z` is derived from
+the event times alone and checked against the kernel itself (max mismatch 3.7e-13).
+
+- `joint_laplace` equals the exact marginal at every `(ω, π)` tried, to **0.0 nats** — bitwise.
+- Both searches return the same minimizer: `ω̂ = 0.090523`, `π̂ = 0.130283` (12 subjects, K = 4).
+- The composed treatment differs by up to **0.58 nats**, entirely at `π = π_min`, where relative
+  screening pins every kappa. That is screening cost, not Laplace error — see π → 0 below.
+
+![variance-component profiles](assets/variance-components-profiles.png)
+
+### Laplace variance-component bias against the 3D oracle (K = 2)
+
+Eight subjects, κ on Ka, rich sampling, profiled in π at ω = truth against the independent 3D
+quadrature oracle.
+
+| π | oracle NLL | `joint_laplace` | Laplace − oracle |
+|---|---:|---:|---:|
+| 0.10 | 75.5005 | 75.5476 | +0.047 |
+| 0.20 | 70.7913 | 70.9286 | +0.137 |
+| 0.30 | 70.2329 | 70.5014 | +0.268 |
+| 0.45 | 72.1012 | 72.5878 | +0.487 |
+
+Laplace sits **above** the exact marginal, and the gap grows with π — about 0.03 nats per subject at
+π = 0.3. It grows fast enough to matter for a *profile*, but it is monotone in π over this range, so
+both profiles put their minimum at the same grid point (π = 0.3). A bias that is monotone in π shifts
+`π̂` less than its size suggests; the full grid quantifies that with replicates.
+
+### π → 0
+
+The occasion-aware objective must approach the eta-only objective of the same model without its
+occasion block. It does, with a gap that shrinks like π² (16 doses, rich, 24 subjects, ω at truth;
+the eta-only value is 1662.8454):
+
+| π | `joint_laplace` − eta-only | composed (0.01 nats) − eta-only |
+|---|---:|---:|
+| 0.1 | −168.354 | −168.292 |
+| 0.03 | −23.955 | −23.932 |
+| 0.01 | −2.841 | **+0.742** |
+| 0.003 | −0.258 | **+0.067** |
+| 0.001 | −0.029 | **+0.007** |
+
+**`joint_laplace` is continuous into the boundary; the composed treatment is not, and the reason is
+the screening rule.** Screening pins a kappa when `data_information / (Π⁻¹)_ll < threshold`, and
+`(Π⁻¹)_ll = 1/π²`, so as π falls *every* kappa is screened. Below π ≈ 0.01 the composed objective
+therefore turns positive: it is the eta-only objective plus the pinning cost, when the exact value is
+below it. A relative screening threshold is scale-free in the data but not in π, which is exactly
+where a fit searching towards a small π̂ would be misled. This is a Gate 1 choice, not a defect: the
+same rule that makes screening free at π = 0.3 breaks the π → 0 limit.
+
+### Identifiability: information in (log ω², log π²)
+
+Central differences of the population `joint_laplace` NLL at truth (π = 0.3, 24 subjects, κ on Ka),
+with two step sizes reported for agreement.
+
+| design | eigenvalues | condition | ω–π correlation | individually ill-conditioned |
+|---|---|---:|---:|---:|
+| K = 4, rich | 9.87, 27.05 | 2.7 | +0.000 | 0 of 24 |
+| K = 4, sparse | 10.20, 10.39 | 1.0 | +0.004 | 0 |
+| K = 16, rich | 10.02, 112.28 | 11.2 | −0.001 | 1 |
+| K = 16, sparse | 10.26, 42.93 | 4.2 | −0.001 | 0 |
+
+- **ω and π are essentially orthogonal in this parameterization**, on every design tried: |correlation|
+  ≤ 0.004. The ω–π confounding RQ3 asks about does not appear where κ sits on a *different* parameter
+  from η; the full grid also runs κ on the same parameter as η, which is where it should appear if it
+  does.
+- **π's information grows with K, ω's does not.** The smallest eigenvalue is ω's and stays ~10 (24
+  subjects); the largest is π's and scales with the number of occasions and with sampling density.
+![(log ω², log π²) information](assets/variance-components-information.png)
+
+- **Individual subjects are far weaker than the pooled information**, which is the point of RQ3: the
+  per-subject 2×2 contributions are plotted alongside, and a subject can be ill-conditioned while the
+  population is not.
+
+### The composed objective is not smooth in π
+
+Nine-point π profiles on one dataset (16 doses, sparse, 24 subjects), as offsets from `joint_laplace`:
+
+| nats tolerance | max abs offset | largest jump between neighbouring π |
+|---|---:|---:|
+| 0.01 | 0.76 | 0.71 |
+| 0.1 | 70.88 | 70.90 |
+
+- At **small π** both tolerances carry the screening cost above (0.72–0.77 nats at π ≤ 0.07).
+- At **large π** the 0.1 tolerance keeps block results that are 7–71 nats wrong. Those are *far roots*
+  of the estimating equation: with the prior trust region (§5) the search reaches them only on a few
+  subjects, and the lookahead-1 estimate at them is 0.04–1.7 nats — above the 0.01 tolerance, which
+  rejects them, and below 0.1, which keeps them. **The nats tolerance is also the guard against far
+  roots**, and that is a second reason for Gate 1 to prefer the tight one.
+- Either way the population objective moves discontinuously in π as subjects switch carrier, so an
+  outer search over it cannot assume smoothness.
+
+### Recovery (simulation–estimation)
+
+![ω and π recovery](assets/variance-components-recovery.png)
+
+The smoke slice runs two replicates of one design (K = 4, rich, κ on Ka, 24 subjects); the full grid
+runs 50 per cell across both κ placements, K ∈ {4, 16}, rich and sparse, and π_true ∈ {0, 0.1, 0.3}.
+Each replicate also fits ω alone under the misspecified IIV-only model, and reports
+`LRT = 2 (NLL_IIV − NLL_IOV)`.
+
+- **π_true = 0.3:** `π̂ = 0.274` and `0.290`; `ω̂ = 0.235` and `0.309` against ω_true = 0.3. The
+  IIV-only fit absorbs almost nothing into ω (`ω̂_IIV = 0.238`, `0.302`), and the LRT is 144 and 207 —
+  IOV of this size is not subtle.
+- **π_true = 0:** `π̂` lands on the boundary (1e-3) in one replicate and at 0.057 in the other, with
+  LRT 0.0 and 0.81 — consistent with the 50:50 χ²₀:χ²₁ mixture the boundary implies, which the full
+  grid tests properly.
+- **Treatments agree with each other far better than either agrees with truth**: composed at 0.01 nats
+  and `joint_laplace` return `π̂` within 0.0002 of each other at π_true = 0.3, at a fraction of the
+  cost (0.1 s against 1.8–2.2 s per estimate here). The exception is again small π: at π_true = 0 the
+  screening cost keeps composed's `π̂` off the boundary (0.017 against 0.001).
+
+## 7. Unit and integration tests
 
 - `mantra-engine` `occasion_execution::tests` (Stage 2): value/second-order occasion-aware
   simulation matches finite differences for both kernels; a switch changes clearance but state
@@ -686,6 +834,30 @@ Summed over kept results, the population objective moves by +0.19 nats (as is, 1
   carrier bit-for-bit; the truncated Hessian is exactly arrow-shaped where the full one is not;
   under a one-week washout it matches `joint_laplace` to 1e-10; its error and its dropped
   carry-over sensitivity both grow strictly as occasions move closer; `generic_ode` agrees.
+- `mantra-engine` `occasion_execution::tests` (search robustness, Stage 2): a Newton step that no
+  backtracking can evaluate stops the search at its last evaluable point with `StepNotEvaluable`
+  instead of propagating the error; the prior trust region's caps are the prior standard deviations
+  of `[eta; kappa_0; ...]` and scale a step to the tightest of them.
+- `mantra-engine` `block_elimination::tests` (prior trust region): on a sparse six-occasion design at
+  `π = 0.8` the same Jacobian search run unbounded converges to a root 2.9 prior standard deviations
+  out and 8.9 nats from `joint_laplace`, while the bounded search stays on its own branch and within
+  0.006 nats.
+- `mantra-engine` `occasion_population::tests`: the population objective equals a hand loop over
+  subjects for both treatments and is bitwise identical across thread counts; a failing subject is
+  reported and leaves the objective undefined rather than being dropped; a plan with no occasion
+  block is rejected.
+- `mantra-engine` `simulate::tests::occasion_aware`: drawn latents match `Ω ⊕ (I_K ⊗ Π)` in mean and
+  covariance over 4000 replicates, with groups uncorrelated with each other and with eta; records are
+  the occasion-aware predictions at the drawn latent, with noise from the same residual stream the
+  eta-only simulator uses.
+- `mantra-engine`/`mantra-fit`/`mantra-information`/`mantra-geometry` rejection tests: every eta-only
+  entry point (simulation, conditional NLL and its derivatives, subject and population evaluation,
+  stochastic simulation, every optimizer, every information kind, geometry) rejects a plan with an
+  occasion-level block as `Unsupported`, naming issue #52, rather than failing later on an unresolved
+  kappa.
+- `mantra-reference` `marginal_likelihood::tests`: the dense Gaussian marginal reproduces the
+  compound-symmetry closed form for a random intercept, and a hand-expanded bivariate density for a
+  two-latent design with a correlated `G`.
 - `mantra-engine` `block_elimination::tests` (arrow damping): an indefinite arrow matrix gets the
   dense damped Cholesky's step and `logdet` to 1e-10, and a bounded step, where per-block damping
   gave ~1e10.
