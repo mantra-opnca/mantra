@@ -113,6 +113,11 @@ pub fn simulate_subject_occasion_aware(
             let mut predictions = Vec::new();
             for (record, &group) in lowered.events.events.iter().zip(&lowered.record_group) {
                 if group != active_group {
+                    // The interval ending at the switch belongs to the *outgoing* group: integrate
+                    // it under that group's parameters before reseeding, so a group's kappa acts
+                    // on the whole of its own occasion (including the stretch after its last
+                    // record) and reaches later records through carried-over state.
+                    propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
                     active_group = group;
                     (cl, v, ka) = seed(active_group)?;
                 }
@@ -329,6 +334,11 @@ pub fn simulate_subject_occasion_aware_with_second_order_sensitivities(
             };
             for (record, &group) in lowered.events.events.iter().zip(&lowered.record_group) {
                 if group != active_group {
+                    // The interval ending at the switch belongs to the *outgoing* group: integrate
+                    // it under that group's parameters before reseeding, so a group's kappa acts
+                    // on the whole of its own occasion (including the stretch after its last
+                    // record) and reaches later records through carried-over state.
+                    propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
                     active_group = group;
                     (cl, v, ka) = seed(active_group)?;
                 }
@@ -1618,6 +1628,115 @@ mod tests {
                 "record {index}: generic_ode {} vs analytical (scaled by V) {analytic_amount} (relative error {cross_check_error})",
                 prediction.prediction
             );
+        }
+    }
+
+    #[test]
+    fn an_unsampled_occasion_kappa_reaches_later_records_through_carry_over_for_both_kernels() {
+        // Regression test: the interval ending at an occasion switch must be integrated under the
+        // *outgoing* group's parameters. Dose 100 at t=0 (occasion 0, never sampled), dose 100 at
+        // T=8 (occasion 1), samples after T. Independent closed form: amount at T is
+        // 100·exp(-k0·T) + 100, then decays at k1. Reseeding before integrating to T would use k1
+        // on [0, T] and make kappa_0 drop out of every prediction entirely.
+        let _guard = crate::telemetry::test_guard();
+        let (omega, pi) = (0.2, 0.3);
+        let analytic_plan = single_eta_single_kappa_iv_plan(omega, pi);
+        let ode_plan = single_eta_single_kappa_generic_ode_plan(omega, pi);
+        let dose = |time: f64, source_row: usize| mantra_data::EventRecord {
+            subject: SubjectId("s1".into()),
+            time,
+            order: None,
+            source_row,
+            event: EventKind::Dose {
+                administration: DoseAdministration::Iv,
+                amount: Some(100.0),
+                rate: None,
+                duration: None,
+                lag: None,
+                bioavailability: None,
+                tags: BTreeMap::new(),
+            },
+        };
+        let switch_time = 8.0;
+        let sample_times = [9.0, 12.0, 16.0];
+        let mut events = vec![dose(0.0, 0), dose(switch_time, 1)];
+        for (index, &time) in sample_times.iter().enumerate() {
+            events.push(observation(time, 2 + index, 1.0));
+        }
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events,
+        };
+        let schedule = build_subject_schedule(&single_occasion_rule(), &subject).unwrap();
+        assert_eq!(schedule.group_count(), 2);
+        let (eta, kappa_0, kappa_1) = (0.05, 0.4, -0.25);
+        let latent = [eta, kappa_0, kappa_1];
+        let v = 20.0;
+        let k = |kappa: f64| 4.0 * (eta + kappa).exp() / v;
+        let expected_amount = |t: f64| {
+            (100.0 * (-k(kappa_0) * switch_time).exp() + 100.0)
+                * (-k(kappa_1) * (t - switch_time)).exp()
+        };
+        let analytic = simulate_subject_occasion_aware(
+            &analytic_plan,
+            &subject,
+            &schedule,
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
+        let ode = simulate_subject_occasion_aware(
+            &ode_plan,
+            &subject,
+            &schedule,
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
+        for ((time, a), o) in sample_times.iter().zip(&analytic).zip(&ode) {
+            let expected = expected_amount(*time);
+            assert!(
+                (a.prediction * v - expected).abs() < 1e-9 * expected,
+                "t={time}: analytical amount {} vs closed form {expected}",
+                a.prediction * v
+            );
+            assert!(
+                (o.prediction - expected).abs() < 1e-3 * expected,
+                "t={time}: generic_ode amount {} vs closed form {expected}",
+                o.prediction
+            );
+        }
+        // Second-order sensitivities must carry the same dependence: d(pred)/d(kappa_0) nonzero
+        // and equal to the closed form's own derivative.
+        let dk0 = |t: f64| {
+            -k(kappa_0)
+                * switch_time
+                * 100.0
+                * (-k(kappa_0) * switch_time).exp()
+                * (-k(kappa_1) * (t - switch_time)).exp()
+        };
+        for plan in [&analytic_plan, &ode_plan] {
+            let scale = if std::ptr::eq(plan, &analytic_plan) {
+                1.0 / v
+            } else {
+                1.0
+            };
+            let sensitivities = simulate_subject_occasion_aware_with_second_order_sensitivities(
+                plan,
+                &subject,
+                &schedule,
+                &latent,
+                Default::default(),
+            )
+            .unwrap();
+            for (time, sensitivity) in sample_times.iter().zip(&sensitivities) {
+                let expected = dk0(*time) * scale;
+                assert!(
+                    (sensitivity.eta_gradient[1] - expected).abs() < 1e-3 * expected.abs(),
+                    "t={time}: d/dkappa_0 {} vs closed form {expected}",
+                    sensitivity.eta_gradient[1]
+                );
+            }
         }
     }
 

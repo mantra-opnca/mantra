@@ -2448,6 +2448,18 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
     let mut i = 0usize;
     while i < events.len() {
         if groups[i] != active_group {
+            // The interval ending at the switch belongs to the *outgoing* group: integrate it
+            // under that group's parameters before reseeding (see the matching comment in
+            // `occasion_execution::simulate_subject_occasion_aware`).
+            state = solve_ode_segment_value_only(
+                ode,
+                &plan,
+                &state,
+                events[i].time,
+                &fixed,
+                &random,
+                solver.value_only,
+            )?;
             active_group = groups[i];
             random = seed_random(active_group);
         }
@@ -5466,6 +5478,19 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward_second_order(
     let mut i = 0usize;
     while i < events.len() {
         if groups[i] != active_group {
+            // The interval ending at the switch belongs to the *outgoing* group: integrate it
+            // under that group's parameters before reseeding (see the matching comment in
+            // `occasion_execution::simulate_subject_occasion_aware`).
+            state = solve_ode_segment_second_order(
+                ode,
+                &plan,
+                &state,
+                events[i].time,
+                &fixed,
+                &random,
+                solver.second_order,
+                order,
+            )?;
             active_group = groups[i];
             random = seed_random(active_group);
         }

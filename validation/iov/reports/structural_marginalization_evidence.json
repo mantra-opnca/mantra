@@ -88,10 +88,10 @@
     }
   ],
   "multi_group_recovery": {
-    "conditional_nll": -3.5941746883983257,
+    "conditional_nll": -3.4841407574462155,
     "converged": true,
     "full_latent_dimension": 5,
-    "laplace_nll": 1.3803805970176035,
+    "laplace_nll": 1.4256507067895776,
     "marginalized_group_labels": [
       "occasion 3",
       "occasion 4"
@@ -100,10 +100,10 @@
       2,
       3
     ],
-    "recovered_eta": 0.07036572139916521,
+    "recovered_eta": 0.06575962451000084,
     "recovered_kappa": [
-      0.20635334670693348,
-      -0.16677262841990312
+      0.2099475055162514,
+      -0.17295771672937593
     ],
     "reduced_latent_dimension": 3,
     "true_eta": 0.05,

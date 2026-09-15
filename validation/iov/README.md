@@ -167,9 +167,9 @@ Four independent occasions (24h apart, 7 samples each) simulated from known `eta
 | Occasion | True κ | Recovered κ | Shrinkage toward the prior mean |
 |---:|---:|---:|---:|
 | 1 | 0.25 | 0.201 | 20% |
-| 2 | −0.25 | −0.172 | 31% |
-| 3 | 0.15 | 0.120 | 20% |
-| 4 | −0.15 | −0.106 | 29% |
+| 2 | −0.25 | −0.177 | 29% |
+| 3 | 0.15 | 0.132 | 12% |
+| 4 | −0.15 | −0.113 | 25% |
 
 The Newton search converges and recovers each occasion's own sign and rough magnitude without
 confusing occasions with each other, alongside the expected MAP shrinkage toward the occasion-level
