@@ -1,4 +1,5 @@
 pub mod diagnostics;
+pub(crate) mod latent_prior;
 mod mammillary;
 pub mod matrix_exponential;
 mod michaelis_menten;
