@@ -388,7 +388,7 @@ fn kappa_mode_at_fixed_eta(
         tolerance,
         max_iterations,
         &DenseDampedCholesky,
-        LineSearchMerit::ObjectiveValue,
+        LineSearchMerit::ObjectiveValueWithRoundoffSlack,
     )?;
     let full = full_at(&outcome.point)?;
     let m = outcome.point.len();
@@ -434,7 +434,7 @@ struct OuterEvaluation {
 /// For `LinearizationPoint::ConditionalMode` every outer evaluation at eta first solves for
 /// `κ̂(η)` (warm-started from the previous evaluation) and linearizes there, so the outer
 /// objective is `L(η; κ̂(η))`. Its gradient is the total derivative through `κ̂(η)`, using
-/// `dκ̂/dη` from the implicit function theorem. The inner solve runs at `tolerance · 1e-2`, since
+/// `dκ̂/dη` from the implicit function theorem. The inner solve runs at `tolerance · 0.1`, since
 /// that gradient is exact only at an exact inner mode.
 pub fn evaluate_subject_occasion_aware_linearized_kappa(
     model: &ExecutableModelPlan,
@@ -478,7 +478,7 @@ pub fn evaluate_subject_occasion_aware_linearized_kappa(
                     schedule,
                     eta,
                     warm_start.borrow().clone(),
-                    tolerance * 1e-2,
+                    tolerance * 0.1,
                     max_iterations,
                     generic_ode_solver,
                 )?;

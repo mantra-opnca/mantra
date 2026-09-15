@@ -617,11 +617,10 @@ pub struct OccasionAwareLaplaceResult {
 /// the marginal NLL exactly as the eta-only pipeline does: `laplace_nll = conditional_nll(mode) +
 /// 0.5*logdet(H) - 0.5*n*ln(2*pi)`.
 ///
-/// `joint_laplace` **is** this function: it makes no reduction of the latent vector at all. Two of
-/// five planned Stage 2 latent treatments are landed as of this writing — see
-/// `validation/iov/STRATEGIES.md` for all five, including `structural_marginalization`
-/// (`crate::structural_marginalization`), which delegates to this same function on a truncated
-/// subject/schedule rather than duplicating any of this search.
+/// `joint_laplace` **is** this function: it makes no reduction of the latent vector at all. The
+/// other four Stage 2 latent treatments (`crate::structural_marginalization`,
+/// `crate::shrink_to_prior_mean`, `crate::block_elimination`, `crate::linearized_kappa`) share its
+/// Newton loop through [`newton_mode_search`]; `validation/iov/STRATEGIES.md` describes all five.
 pub fn evaluate_subject_occasion_aware_laplace(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -709,6 +708,11 @@ pub(crate) enum LineSearchMerit {
     /// potential (`block_elimination`'s washout-truncated gradient), where the NLL is not a
     /// valid merit function for its direction.
     GradientNorm,
+    /// The conditional NLL, but also accepting a step that raises it by no more than rounding
+    /// noise (`1e-12 · max(1, |NLL|)`) while lowering the gradient norm: for tight inner solves
+    /// (`linearized_kappa`'s kappa mode) whose tolerance sits where an exact decrease is no longer
+    /// representable in the objective.
+    ObjectiveValueWithRoundoffSlack,
 }
 
 /// Plain Newton iteration with a backtracking line search over whatever coordinates `evaluate`
@@ -739,13 +743,19 @@ where
             break;
         }
         let step = linear_algebra.newton_step(&carrier.hessian, &carrier.gradient)?;
-        let merit_of = |carrier: &SubjectModeCarrier| match merit {
-            LineSearchMerit::ObjectiveValue => carrier.conditional_nll,
-            LineSearchMerit::GradientNorm => {
-                carrier.gradient.iter().map(|g| g * g).sum::<f64>().sqrt()
+        let norm_of = |carrier: &SubjectModeCarrier| {
+            carrier.gradient.iter().map(|g| g * g).sum::<f64>().sqrt()
+        };
+        let accept = |candidate: &SubjectModeCarrier, start: &SubjectModeCarrier| match merit {
+            LineSearchMerit::ObjectiveValue => candidate.conditional_nll <= start.conditional_nll,
+            LineSearchMerit::GradientNorm => norm_of(candidate) <= norm_of(start),
+            LineSearchMerit::ObjectiveValueWithRoundoffSlack => {
+                candidate.conditional_nll <= start.conditional_nll
+                    || (candidate.conditional_nll
+                        <= start.conditional_nll + 1e-12 * start.conditional_nll.abs().max(1.0)
+                        && norm_of(candidate) < norm_of(start))
             }
         };
-        let starting_merit = merit_of(&carrier);
         let mut alpha = 1.0_f64;
         loop {
             let candidate: Vec<f64> = point
@@ -762,7 +772,7 @@ where
             // rather than a transient overshoot, so it propagates then.
             match evaluate(&candidate) {
                 Ok(candidate_carrier) => {
-                    if merit_of(&candidate_carrier) <= starting_merit || alpha < 1e-8 {
+                    if accept(&candidate_carrier, &carrier) || alpha < 1e-8 {
                         point = candidate;
                         carrier = candidate_carrier;
                         break;

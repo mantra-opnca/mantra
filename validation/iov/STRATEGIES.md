@@ -60,70 +60,111 @@ of `q + Kr` — evidence in `validation/iov/reports/structural_marginalization_e
 `dimensionality_reduction_vs_trailing_groups` shows the reduced width staying flat as trailing
 non-informative occasions accumulate, while `joint_laplace`'s width grows linearly.
 
-## 3. `shrink_to_prior_mean` — not yet implemented
+## 3. `shrink_to_prior_mean` — implemented
 
-**What it would do:** for a kappa block whose *data* sensitivity is below a numerical threshold
-(not the structural, timeline-only precondition `structural_marginalization` uses, but a
-curvature/identifiability check — e.g. the smallest eigenvalue of that block's data-only Fisher
-contribution), skip estimating it via Newton and instead fix it at its conditional prior mean given
-the informative components, `E[kappa_U | kappa_A] = Π_UA · Π_AA⁻¹ · kappa_A` (or `0` when it is the
-whole block, since kappa's prior has no cross terms with eta by construction). This directly
-adapts `UnidentifiableEtaPolicy::ShrinkToPriorMean` (issue #77,
-`crates/mantra-model/src/lib.rs:8227-8236`), which already implements exactly this conditional-mean
-projection for subject-level eta, from eta blocks to occasion-level kappa blocks.
+**What it does:** screens each *kappa* coordinate by its data-only Fisher information at `latent = 0`
+(`crate::occasion_execution::subject_occasion_aware_data_fisher_information`); a coordinate below
+`identifiability_threshold` is not searched but pinned to its conditional prior mean given the
+searched coordinates. Because `Ω ⊕ (I_K ⊗ Π)` has no cross-block covariance, that mean is computed
+within one occasion group, `κ_U = Π_UA Π_AA⁻¹ κ_A`, and is exactly `0` for a fully screened group.
+Newton runs on the full objective restricted to that linear subspace; the Laplace value uses the
+full-width Hessian at the lifted mode, as #77's eta `ShrinkToPriorMean` does
+(`crate::shrink_to_prior_mean::evaluate_subject_occasion_aware_shrink_to_prior_mean`). Eta is never
+screened here.
 
-**Applicability:** covers `CarryOverOnly` groups (and any `DirectlyObserved` group whose kappa
-happens to be practically, not just structurally, unidentifiable — e.g. one observation on a
-group with a nonlinear model where sensitivity is numerically negligible) that
-`structural_marginalization` cannot touch, at the cost of being an approximation (the true
-posterior is not exactly the prior mean for these groups) rather than an exact reduction.
+**Approximation:** the shrunk coordinates' true posterior mode is not exactly the prior mean, so the
+full gradient at the reported mode is nonzero (`full_gradient_norm`). For a
+`StructurallyNonInformative` group the information is exactly zero, the mode *is* the prior mean,
+and the result agrees with `joint_laplace` and `structural_marginalization` to 1e-8.
 
-**Open design question:** what identifiability threshold and eligibility rule to use per group —
-this is itself part of RQ1's evidence-gathering, not a settled default.
+**Applicability:** any kappa coordinate, including the `CarryOverOnly` groups
+`structural_marginalization` cannot touch, and pooled groups interleaved across a cutoff (no
+record truncation is involved).
 
-## 4. `block_elimination` — not yet implemented
+**Evidence** ([README §4](README.md#4-all-five-latent-treatments-on-shared-designs-stage-2-rq1)):
+the cost of shrinking a group scales with its information *relative to the prior precision*
+`1/π²`, not with the information alone — shrinking groups two orders below `1/π²` cost 0.002 nats
+on a sparse 10-dose regimen; groups comparable to `1/π²` cost 0.4. That makes the ratio, not a raw
+threshold, the natural eligibility rule to decide at Gate 1.
 
-**What it would do:** under washout (an occasion's carried-over state fully decays before the next
-occasion begins), each occasion's likelihood contribution depends on eta and *only its own* kappa
-block, never another occasion's. The joint Hessian is then exactly arrow-structured (each kappa
-block coupled only to the shared eta rows/columns, never to another kappa block), so each block's
-contribution can be eliminated via a Schur complement — solve each occasion's kappa given eta in a
-cheap per-occasion step, then optimize only over eta at the outer level — instead of a dense joint
-Newton over the whole `q + Kr` system.
+## 4. `block_elimination` — implemented (washout-truncated)
 
-**Applicability:** any design where washout can be assumed (or verified) between occasions;
-`LatentPrior`'s own Hessian contribution is already exactly block-diagonal (no cross terms between
-kappa groups, proven by `latent_prior.rs`'s own tests), but the observation-NLL Hessian is
-currently assembled densely (`occasion_execution.rs`'s
-`conditional_nll_occasion_aware_gradient_hessian`) with no sparsity exploited yet — this is new
-math, not a reuse of existing machinery the way `structural_marginalization` is.
+**What it does:** at every occasion switch, after integrating the outgoing occasion, the
+second-order sensitivity pass zeroes the carried state's derivatives with respect to the outgoing
+group's kappa and reuses those dual slots for the entering group, so every dual runs at local width
+`q + r` whatever `K` is (`occasion_aware_second_order_pass(.., washout_truncated = true)`, both
+kernels). Each prediction then depends on eta and its own group's kappa only, and the Hessian is
+exactly arrow-shaped: the Newton step and `logdet` come from a Schur complement
+`S = A − Σ_g B_g D_g⁻¹ B_gᵀ`, `logdet H = logdet S + Σ_g logdet D_g`
+(`crate::block_elimination`).
 
-**Cost target:** `O(K)` per-occasion solves of size `O(r^3)` plus one outer `O(q^3)` solve, instead
-of one `O((q+Kr)^3)` solve — the biggest asymptotic win of the five strategies, if washout holds.
+**Approximation:** only *derivatives* are truncated — prediction values carry the full state — so
+the truncated gradient is not the gradient of any scalar objective. The search therefore solves it
+as an estimating equation (each group's kappa stationary for its own occasion's likelihood terms
+plus the prior, ignoring its effect on later occasions) with a gradient-norm merit function, and
+the Laplace value pairs the exact conditional NLL there with the truncated Hessian's `logdet`.
+Exact when earlier occasions have washed out; otherwise the discarded first-order sensitivity is
+reported per switch (`dropped_carry_over_sensitivity`, state units).
 
-## 5. `linearized_kappa` — not yet implemented
+**Evidence:** matches `joint_laplace` to 1e-10 under a one-week washout; error and dropped
+sensitivity grow together as occasions move closer (+0.26 nats at 12h spacing with ~28 mg dropped,
++0.01 at 36h, indistinguishable from 72h). At K=16 it is already 4× faster than `joint_laplace`
+and is the only strategy whose sensitivity width does not grow with `K`.
 
-**What it would do:** an FO/FOCE-style linearization of the model's dependence on kappa (a Taylor
-expansion of predictions to first order in kappa around a reference point, e.g. `kappa = 0` or the
-eta-conditional mode), turning the kappa integral into a closed-form Gaussian update instead of a
-per-occasion nonlinear Newton re-solve.
+## 5. `linearized_kappa` — implemented (FO and FOCE)
 
-**Applicability:** every occasion, but as an approximation whose quality depends on how nonlinear
-the model's response to kappa actually is — the weakest-guarantee strategy of the five, trading
-approximation error for the largest per-iteration cost reduction as `K` grows (no per-occasion
-re-solve of the nonlinear forward model at all).
+**What it does:** for fixed eta, predictions are linearized in the whole kappa vector at `κ₀`
+(`f ≈ f(η, κ₀) + J(κ − κ₀)`), residual variance is taken at `f(η, κ₀)`, and the kappa integral is
+closed form: `y | η ~ N(f − Jκ₀, diag(R) + J (I_K ⊗ Π) Jᵀ)`. Laplace is then taken over eta alone.
+The eta gradient is exact (it needs `∂f/∂η`, `∂J/∂η`, and for FOCE `∂J/∂κ` — all blocks of the
+ordinary second-order pass); the eta curvature and the `logdet` use the Gaussian marginal's
+*expected* information, since the exact Hessian would need third derivatives
+(`crate::linearized_kappa`).
 
-**Open design question:** genuinely new math (unlike `structural_marginalization` and
-`shrink_to_prior_mean`, this is not a reduction over existing exact machinery) — needs its own
-derivation and finite-difference validation before any evidence-gathering.
+- **FO** (`LinearizationPoint::Zero`): `κ₀ = 0`, no kappa search.
+- **FOCE** (`LinearizationPoint::ConditionalMode`): re-linearizes at `κ₀ = κ̂(η)`, the kappa-only
+  conditional mode, at every eta the outer search evaluates. The outer gradient is the total
+  derivative, `∂L/∂η + (dκ̂/dη)ᵀ ∂L/∂κ₀`, with `dκ̂/dη = −H_κκ⁻¹ H_κη` from the exact joint Hessian
+  (implicit function theorem).
+
+**Rejected FOCE forms (negative results).** Two cheaper forms were implemented and discarded,
+because *any* `κ₀` held fixed while eta moves makes the eta objective badly wrong away from the
+linearization point (at one subject, the fixed-`κ₀` objective read 28.6 / 22.1 / 16.5 nats across
+η = −0.3 / 0 / 0.3, against a true 24.2 / 23.3 / 24.1):
+1. `κ₀` fixed at a `joint_laplace` mode, eta re-optimized: eta drifted (0.057 vs the joint −0.002)
+   and the variant was *less* accurate than FO on sparse designs.
+2. Alternating eta search at fixed `κ₀` and kappa search at fixed eta to a fixed point: drifted to
+   implausible points (η̂ = −0.54, κ₀ = 0.89 on a design whose joint mode is η̂ = −0.03).
+
+**Scope:** additive, proportional, and combined normal residuals only; log-normal and custom
+likelihoods and censored records are explicit `Unsupported` errors (their marginal over linearized
+kappa is not Gaussian in the observation).
+
+**Evidence:** both variants are exact (1e-6) for a model linear in kappa. On nonlinear designs FOCE
+stays within 0.05 nats of the 3D oracle across π and within 0.03–0.08 of `joint_laplace` across
+spacing; FO is off by 0.1–1.1 nats. As implemented, both are *slower* than `joint_laplace` (full
+second-order pass plus dense `N×N` marginal algebra, plus an inner kappa solve for FOCE) — so this
+implementation buys accuracy-vs-model-structure insight, not speed.
 
 ## Decision Gate 1
 
-RQ1's evidence (accuracy and cost, both axes, across designs) feeds a choice of production
-strategy or — more likely, per the issue's own "choose production strategies" (plural) framing —
-a strategy-selection *policy* keyed off each occasion group's informativeness class: e.g.
-`structural_marginalization` for `StructurallyNonInformative` groups, `joint_laplace` or
-`linearized_kappa` for `DirectlyObserved` groups, `shrink_to_prior_mean` or `block_elimination`
-for `CarryOverOnly` groups under washout. That composition is itself an open design question this
-note does not resolve — Decision Gate 1 resolves it once RQ2–RQ4 evidence exists for the
-strategies that need it.
+RQ1 now has accuracy and cost evidence for all five strategies (README §4). What it shows, without
+choosing defaults:
+
+- `structural_marginalization` is exact and never worse than `joint_laplace`; it is a free
+  reduction whenever a trailing structurally non-informative block exists.
+- `shrink_to_prior_mean`'s cost is governed by information relative to `1/π²`; an eligibility rule
+  on that ratio is the open choice.
+- `block_elimination` is the only strategy with a real asymptotic cost advantage, and its
+  approximation is self-reporting (`dropped_carry_over_sensitivity`); a production policy would need
+  a tolerance on that diagnostic, or a fallback to `joint_laplace` above it.
+- `linearized_kappa` FO is not accurate enough on the designs tested to be a default; FOCE is
+  accurate but, as implemented, not cheaper.
+- `joint_laplace` itself can be off by ~0.1 nat where carry-over information is comparable to the
+  prior precision (the gap-24h case), which bounds what any Laplace-based strategy can promise
+  there.
+
+A per-group strategy-selection policy keyed off informativeness class (and, now, relative
+information and dropped carry-over sensitivity) remains the likely shape of the Gate 1 answer, but
+RQ2–RQ4 evidence (ω/π recovery bias, individual-vs-population identifiability, π → 0) is still
+required before choosing it.
