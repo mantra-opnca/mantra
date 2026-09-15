@@ -973,12 +973,10 @@ mod tests {
             .unwrap()
     }
 
-    #[test]
-    fn joint_laplace_agrees_closely_with_an_independent_nested_quadrature_oracle_on_rich_data() {
-        let (omega, pi) = (0.2, 0.15);
-        let plan = single_eta_single_kappa_iv_plan(omega, pi);
-        // One dose (one occasion, K=1), then a rich, well-identified sampling schedule.
-        let subject = SubjectEvents {
+    /// Single dose (one occasion, K=1) followed by `observations` evenly spaced samples on the
+    /// single-eta/single-kappa IV model — the RQ1 "sampling density" axis (issue #52 Stage 2).
+    fn single_occasion_iv_subject(observations: usize) -> SubjectEvents {
+        SubjectEvents {
             subject: SubjectId("s1".into()),
             events: std::iter::once(mantra_data::EventRecord {
                 subject: SubjectId("s1".into()),
@@ -995,8 +993,8 @@ mod tests {
                     tags: BTreeMap::new(),
                 },
             })
-            .chain((1..12).map(|i| {
-                let time = i as f64 * 0.75;
+            .chain((1..=observations).map(|i| {
+                let time = i as f64 * 9.0 / observations as f64;
                 mantra_data::EventRecord {
                     subject: SubjectId("s1".into()),
                     time,
@@ -1004,15 +1002,19 @@ mod tests {
                     source_row: i,
                     // Deterministic, plausible-looking concentrations; the exact values do not
                     // matter for an accuracy comparison between two methods evaluating the *same*
-                    // likelihood, only that the design is dense enough to identify eta and kappa.
+                    // likelihood, only that the design spans a fixed 9h window regardless of how
+                    // many samples fall in it (density varies, span does not).
                     event: EventKind::Observation {
                         value: 5.0 * (-0.2 * time).exp(),
                     },
                 }
             }))
             .collect(),
-        };
-        let rule = OccasionRule {
+        }
+    }
+
+    fn single_occasion_rule() -> OccasionRule {
+        OccasionRule {
             trigger: OccasionTrigger::Dose {
                 every_nth: None,
                 administration_change: false,
@@ -1021,22 +1023,29 @@ mod tests {
             sharing: OccasionSharing::Independent,
             before_first_boundary: PreBoundaryPolicy::OwnOccasion,
             missing_value: None,
-        };
-        let schedule = build_subject_schedule(&rule, &subject).unwrap();
-        assert_eq!(schedule.group_count(), 1);
+        }
+    }
 
+    /// `joint_laplace`'s Laplace NLL against `reference_marginal_loglik_2d`'s independent nested-
+    /// quadrature marginal NLL, for a one-eta/one-kappa/one-occasion subject (issue #52 Stage 2).
+    fn laplace_vs_quadrature(
+        plan: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        schedule: &SubjectOccasionSchedule,
+        omega: f64,
+        pi: f64,
+    ) -> (OccasionAwareLaplaceResult, f64) {
         let laplace =
-            evaluate_subject_occasion_aware_laplace(&plan, &subject, &schedule, 1e-8, 50).unwrap();
+            evaluate_subject_occasion_aware_laplace(plan, subject, schedule, 1e-8, 50).unwrap();
         assert!(laplace.converged, "{:?}", laplace);
-
-        // Independent oracle: reference_marginal_loglik_2d nests two nested 1D Simpson
-        // quadratures over standard-normal (z1, z2), treating (eta, kappa) as the two coordinates
-        // of a diagonal (block-independent) 2x2 covariance — omega and pi are separate blocks, so
-        // their joint Cholesky is exactly diag(omega, pi).
+        // reference_marginal_loglik_2d nests two 1D Simpson quadratures over standard-normal
+        // (z1, z2), treating (eta, kappa) as the two coordinates of a diagonal (block-
+        // independent) 2x2 covariance — omega and pi are separate blocks, so their joint
+        // Cholesky is exactly diag(omega, pi).
         let data_nll = |eta: f64, kappa: f64| -> f64 {
             let latent = [eta, kappa];
             let predictions =
-                simulate_subject_occasion_aware(&plan, &subject, &schedule, &latent).unwrap();
+                simulate_subject_occasion_aware(plan, subject, schedule, &latent).unwrap();
             predictions
                 .iter()
                 .filter_map(|prediction| {
@@ -1054,7 +1063,17 @@ mod tests {
             mantra_reference::marginal_likelihood::reference_marginal_loglik_2d(
                 data_nll, omega_chol, 8.0, 200,
             );
-        let reference_nll = -reference_log_likelihood;
+        (laplace, -reference_log_likelihood)
+    }
+
+    #[test]
+    fn joint_laplace_agrees_closely_with_an_independent_nested_quadrature_oracle_on_rich_data() {
+        let (omega, pi) = (0.2, 0.15);
+        let plan = single_eta_single_kappa_iv_plan(omega, pi);
+        let subject = single_occasion_iv_subject(11);
+        let schedule = build_subject_schedule(&single_occasion_rule(), &subject).unwrap();
+        assert_eq!(schedule.group_count(), 1);
+        let (laplace, reference_nll) = laplace_vs_quadrature(&plan, &subject, &schedule, omega, pi);
 
         // RQ1 evidence: joint_laplace's accuracy against an independent oracle on rich data. The
         // PK prediction is nonlinear in (eta, kappa) (the ODE's exponential elimination), so
@@ -1066,5 +1085,130 @@ mod tests {
             "laplace_nll={}, reference_nll={reference_nll}, relative_error={relative_error}",
             laplace.laplace_nll
         );
+    }
+
+    #[test]
+    fn joint_laplace_accuracy_against_the_oracle_as_sampling_density_thins_rq1() {
+        // RQ1 evidence (issue #52 Stage 2): sweep observations-per-occasion from sparse to rich
+        // over the *same* 9h window, holding omega/pi/design span fixed, and record
+        // joint_laplace's relative error against the independent quadrature oracle at each
+        // density. This is the concrete form of the identifiability question the issue opened
+        // with — does the Laplace approximation itself degrade as an occasion's own data thins,
+        // even before touching estimability of kappa at all.
+        let (omega, pi) = (0.2, 0.15);
+        let plan = single_eta_single_kappa_iv_plan(omega, pi);
+        let mut errors = Vec::new();
+        for observations in [1usize, 2, 4, 11] {
+            let subject = single_occasion_iv_subject(observations);
+            let schedule = build_subject_schedule(&single_occasion_rule(), &subject).unwrap();
+            let (laplace, reference_nll) =
+                laplace_vs_quadrature(&plan, &subject, &schedule, omega, pi);
+            let relative_error = (laplace.laplace_nll - reference_nll).abs() / reference_nll.abs();
+            errors.push((observations, relative_error));
+        }
+        for &(observations, relative_error) in &errors {
+            assert!(
+                relative_error.is_finite() && relative_error < 0.5,
+                "observations={observations}: relative_error={relative_error} (errors={errors:?})"
+            );
+        }
+        // The richest design in the sweep must be at least as accurate as the sparsest — a
+        // plausible wrong implementation (e.g. an under-converged or wrongly-damped Newton search
+        // that happens to work by luck on tiny problems) could easily invert this ordering.
+        let (_, sparsest_error) = errors[0];
+        let (_, richest_error) = errors[errors.len() - 1];
+        assert!(
+            richest_error <= sparsest_error,
+            "richest design should not be less accurate than the sparsest: {errors:?}"
+        );
+    }
+
+    #[test]
+    fn joint_laplace_recovers_known_kappa_across_four_occasions() {
+        // RQ1/RQ2-adjacent evidence (issue #52 Stage 2): with K=4 occasions, no exact oracle
+        // exists yet at this dimension (that is Phase 8/9 scope), so this checks the weaker but
+        // still meaningful property a plausible wrong implementation could violate: simulating at
+        // a *known* kappa per occasion and refitting via joint_laplace recovers each occasion's
+        // own kappa reasonably closely on rich per-occasion data, and does not confuse one
+        // occasion's kappa for another's (a wrong group-index/slot-map bug would show up here as
+        // one kappa's recovered value systematically resembling a different group's true value).
+        let (omega, pi) = (0.15, 0.2);
+        let plan = single_eta_single_kappa_iv_plan(omega, pi);
+        let true_eta: f64 = 0.05;
+        let true_kappa = [0.3, -0.25, 0.15, -0.1];
+        let mut events = Vec::new();
+        let mut row = 0;
+        for (occasion, &kappa) in true_kappa.iter().enumerate() {
+            let base_time = occasion as f64 * 48.0;
+            events.push(mantra_data::EventRecord {
+                subject: SubjectId("s1".into()),
+                time: base_time,
+                order: None,
+                source_row: row,
+                event: EventKind::Dose {
+                    administration: DoseAdministration::Iv,
+                    amount: Some(100.0),
+                    rate: None,
+                    duration: None,
+                    lag: None,
+                    bioavailability: None,
+                    tags: BTreeMap::new(),
+                },
+            });
+            row += 1;
+            let cl = 4.0 * (true_eta + kappa).exp();
+            let (v, dose) = (20.0, 100.0);
+            let k = cl / v;
+            for i in 1..8 {
+                let t = i as f64 * 0.5;
+                events.push(mantra_data::EventRecord {
+                    subject: SubjectId("s1".into()),
+                    time: base_time + t,
+                    order: None,
+                    source_row: row,
+                    event: EventKind::Observation {
+                        value: dose / v * (-k * t).exp(),
+                    },
+                });
+                row += 1;
+            }
+        }
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events,
+        };
+        let schedule = build_subject_schedule(&single_occasion_rule(), &subject).unwrap();
+        assert_eq!(schedule.group_count(), 4);
+        let laplace =
+            evaluate_subject_occasion_aware_laplace(&plan, &subject, &schedule, 1e-8, 100).unwrap();
+        assert!(laplace.converged, "{:?}", laplace);
+        // A MAP mode is expected to shrink somewhat toward the occasion-level prior mean with
+        // only 7 observations per occasion (precise bias characterization is RQ2's later
+        // simulation-estimation sweep, not this sanity check) — the tolerance here is loose
+        // enough to accommodate reasonable shrinkage while still catching a group-index/slot-map
+        // bug, which would show up as a much larger error or as one occasion's kappa resembling a
+        // *different* occasion's true value.
+        assert!(
+            (laplace.mode[0] - true_eta).abs() < 0.05,
+            "eta: {:?}",
+            laplace.mode
+        );
+        for (occasion, &kappa) in true_kappa.iter().enumerate() {
+            let recovered = laplace.mode[1 + occasion];
+            assert!(
+                (recovered - kappa).abs() < 0.1,
+                "occasion {occasion}: recovered {recovered} vs true {kappa}, full mode {:?}",
+                laplace.mode
+            );
+            // Not confused with a neighboring occasion's true kappa.
+            for (other_occasion, &other_kappa) in true_kappa.iter().enumerate() {
+                if other_occasion != occasion {
+                    assert!(
+                        (recovered - kappa).abs() < (recovered - other_kappa).abs() + 1e-6,
+                        "occasion {occasion}: recovered {recovered} is closer to occasion {other_occasion}'s true value {other_kappa} than its own {kappa}"
+                    );
+                }
+            }
+        }
     }
 }
