@@ -228,6 +228,21 @@ pub fn simulate_subject_stochastic(
     };
 
     let predictions = simulate_subject(model, subject, &eta, config.generic_ode_solver)?;
+    add_residual_noise(model, subject, replicate, config, predictions, &eta)
+}
+
+/// Turns one subject's noise-free predictions into simulated records: draws residual noise on the
+/// subject's `"residual_error"` stream (when enabled) and re-derives censoring against each
+/// record's LLOQ. Shared by the eta-only and occasion-aware stochastic simulators so both apply
+/// exactly the same record-state rules.
+fn add_residual_noise(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    replicate: usize,
+    config: &SimulationConfig,
+    predictions: Vec<crate::Prediction>,
+    eta: &[f64],
+) -> Result<Vec<SimulatedRecord>> {
     let mut residual_rng = if config.with_residual_noise {
         Some(KeyedRng::new(
             config.seed,
@@ -272,11 +287,85 @@ pub fn simulate_subject_stochastic(
             simulated_observation,
             record_state,
             lloq: pred.lloq,
-            eta: eta.clone(),
+            eta: eta.to_vec(),
         });
     }
 
     Ok(records)
+}
+
+/// One subject's occasion-aware stochastic simulation (issue #52 Stage 2): the latent vector drawn
+/// for it, `[eta; kappa_group_0; ...; kappa_group_{K-1}]`, and its simulated records.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OccasionAwareSimulatedSubject {
+    pub latent: Vec<f64>,
+    pub records: Vec<SimulatedRecord>,
+}
+
+/// Occasion-aware counterpart of [`simulate_subject_stochastic`] (issue #52 Stage 2): draws
+/// `eta ~ N(0, Ω)` on the same `"random_effects"` stream the eta-only simulator uses, then each
+/// occasion group's `kappa ~ N(0, Π)` independently on its own stream keyed by the group's index
+/// and label, runs `simulate_subject_occasion_aware`, and adds residual noise exactly as the
+/// eta-only simulator does. Sharing the eta and residual streams means an IOV model and the same
+/// model without its occasion block draw identical eta and noise for a given seed, so the two
+/// differ only through kappa.
+pub fn simulate_subject_occasion_aware_stochastic(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &crate::occasions::SubjectOccasionSchedule,
+    replicate: usize,
+    config: &SimulationConfig,
+) -> Result<OccasionAwareSimulatedSubject> {
+    let block = model.occasion_block.as_ref().ok_or_else(|| {
+        MantraError::Validation(
+            "simulate_subject_occasion_aware_stochastic needs an occasion-level block".into(),
+        )
+    })?;
+    let q = model.eta_dimension();
+    let r = model.kappa_dimension();
+    let mut latent = Vec::with_capacity(q + r * schedule.group_count());
+    if config.with_random_effects && q > 0 {
+        let mut eta_rng = KeyedRng::new(
+            config.seed,
+            config.run_id.as_deref(),
+            replicate,
+            &subject.subject.0,
+            "random_effects",
+        );
+        latent.extend(sample_eta(&cholesky(&model.omega)?, &mut eta_rng));
+    } else {
+        latent.extend(std::iter::repeat_n(0.0, q));
+    }
+    let pi_lower = if config.with_random_effects && r > 0 {
+        Some(cholesky(&block.pi)?)
+    } else {
+        None
+    };
+    for group in &schedule.groups {
+        match &pi_lower {
+            Some(lower) => {
+                let purpose = format!("occasion_random_effects:{}:{}", group.index, group.label);
+                let mut kappa_rng = KeyedRng::new(
+                    config.seed,
+                    config.run_id.as_deref(),
+                    replicate,
+                    &subject.subject.0,
+                    &purpose,
+                );
+                latent.extend(sample_eta(lower, &mut kappa_rng));
+            }
+            None => latent.extend(std::iter::repeat_n(0.0, r)),
+        }
+    }
+    let predictions = crate::occasion_execution::simulate_subject_occasion_aware(
+        model,
+        subject,
+        schedule,
+        &latent,
+        config.generic_ode_solver,
+    )?;
+    let records = add_residual_noise(model, subject, replicate, config, predictions, &latent[..q])?;
+    Ok(OccasionAwareSimulatedSubject { latent, records })
 }
 
 /// Executes stochastic population simulation across all replicates and subjects with
@@ -1050,5 +1139,153 @@ mod tests {
             .as_ref()
             .unwrap()
             .contains("all 2 simulation tasks failed"));
+    }
+
+    mod occasion_aware {
+        use super::*;
+        use crate::iov_test_support::{every_dose_rule, oral_ka_iov_plan, oral_qd_subject};
+        use crate::occasion_execution::simulate_subject_occasion_aware;
+        use crate::occasions::build_subject_schedule;
+
+        const PI: f64 = 0.3;
+
+        fn design() -> (
+            ExecutableModelPlan,
+            SubjectEvents,
+            crate::occasions::SubjectOccasionSchedule,
+        ) {
+            let plan = oral_ka_iov_plan(PI);
+            let subject = oral_qd_subject(4, &[(0, 2.0), (1, 4.0), (2, 1.0), (3, 6.0)], 1.0);
+            let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+            assert_eq!(schedule.group_count(), 4);
+            (plan, subject, schedule)
+        }
+
+        fn covariance(samples: &[Vec<f64>], i: usize, j: usize) -> f64 {
+            let n = samples.len() as f64;
+            let mean = |k: usize| samples.iter().map(|s| s[k]).sum::<f64>() / n;
+            let (mi, mj) = (mean(i), mean(j));
+            samples
+                .iter()
+                .map(|s| (s[i] - mi) * (s[j] - mj))
+                .sum::<f64>()
+                / (n - 1.0)
+        }
+
+        /// The drawn latent follows `Ω ⊕ (I_K ⊗ Π)`: eta's covariance matches Ω, each group's
+        /// kappa variance matches π², and groups are uncorrelated with each other and with eta.
+        /// Wrong implementations this targets: one kappa reused for every group (correlation 1),
+        /// kappa drawn on the eta stream (correlated with eta), or Π's variance used as a scale.
+        #[test]
+        fn latent_draws_match_omega_and_independent_pi_blocks() {
+            let (plan, subject, schedule) = design();
+            let config = SimulationConfig {
+                with_residual_noise: false,
+                ..SimulationConfig::default()
+            };
+            let n = 4000;
+            let samples: Vec<Vec<f64>> = (0..n)
+                .map(|replicate| {
+                    simulate_subject_occasion_aware_stochastic(
+                        &plan, &subject, &schedule, replicate, &config,
+                    )
+                    .unwrap()
+                    .latent
+                })
+                .collect();
+            assert_eq!(samples[0].len(), 3 + 4);
+            // Variance estimates have relative sd sqrt(2/n) ≈ 0.022; 0.12 is over 5 sd.
+            for (i, j) in [(0, 0), (1, 1), (2, 2)] {
+                let relative = covariance(&samples, i, j) / plan.omega[i][j] - 1.0;
+                assert!(relative.abs() < 0.12, "omega[{i}][{j}] off by {relative}");
+            }
+            let correlation_01 = covariance(&samples, 0, 1) / (0.09_f64 * 0.04).sqrt();
+            assert!((correlation_01 - 0.3).abs() < 0.1, "{correlation_01}");
+            // Correlations have sd ≈ 1/sqrt(n) ≈ 0.016; 0.08 is 5 sd.
+            for g in 0..4 {
+                let slot = 3 + g;
+                let relative = covariance(&samples, slot, slot) / (PI * PI) - 1.0;
+                assert!(
+                    relative.abs() < 0.12,
+                    "group {g} variance off by {relative}"
+                );
+                for other in 0..slot {
+                    let correlation = covariance(&samples, slot, other)
+                        / (covariance(&samples, slot, slot) * covariance(&samples, other, other))
+                            .sqrt();
+                    assert!(
+                        correlation.abs() < 0.08,
+                        "slot {slot} vs {other}: {correlation}"
+                    );
+                }
+            }
+        }
+
+        /// Records are the occasion-aware kernel's predictions at the drawn latent, noise comes
+        /// from the same residual stream as the eta-only simulator, and switching random effects
+        /// off yields the typical-value predictions exactly.
+        #[test]
+        fn records_are_the_occasion_aware_predictions_at_the_drawn_latent() {
+            let (plan, subject, schedule) = design();
+            let solver = GenericOdeSolverPolicy::default();
+            let noiseless = SimulationConfig {
+                with_residual_noise: false,
+                ..SimulationConfig::default()
+            };
+            let drawn = simulate_subject_occasion_aware_stochastic(
+                &plan, &subject, &schedule, 7, &noiseless,
+            )
+            .unwrap();
+            let expected =
+                simulate_subject_occasion_aware(&plan, &subject, &schedule, &drawn.latent, solver)
+                    .unwrap();
+            assert_eq!(drawn.records.len(), expected.len());
+            for (record, prediction) in drawn.records.iter().zip(&expected) {
+                assert_eq!(record.prediction, prediction.prediction);
+                assert_eq!(record.simulated_observation, Some(prediction.prediction));
+                assert_eq!(record.eta, drawn.latent[..3].to_vec());
+            }
+            // The latent differs from zero, so the kappa draws actually reached the predictions.
+            let typical =
+                simulate_subject_occasion_aware(&plan, &subject, &schedule, &[0.0; 7], solver)
+                    .unwrap();
+            assert!(expected
+                .iter()
+                .zip(&typical)
+                .any(|(a, b)| (a.prediction - b.prediction).abs() > 1e-6));
+
+            let noisy = SimulationConfig::default();
+            let with_noise =
+                simulate_subject_occasion_aware_stochastic(&plan, &subject, &schedule, 7, &noisy)
+                    .unwrap();
+            assert_eq!(
+                with_noise.latent, drawn.latent,
+                "noise must not move the latent draw"
+            );
+            let mut residual_rng =
+                KeyedRng::new(noisy.seed, None, 7, &subject.subject.0, "residual_error");
+            for (record, prediction) in with_noise.records.iter().zip(&expected) {
+                let value = sample_observation_noise(
+                    &plan.residual,
+                    prediction.prediction,
+                    &mut residual_rng,
+                )
+                .unwrap();
+                assert_eq!(record.simulated_observation, Some(value));
+            }
+
+            let fixed = SimulationConfig {
+                with_random_effects: false,
+                with_residual_noise: false,
+                ..SimulationConfig::default()
+            };
+            let at_zero =
+                simulate_subject_occasion_aware_stochastic(&plan, &subject, &schedule, 7, &fixed)
+                    .unwrap();
+            assert_eq!(at_zero.latent, vec![0.0; 7]);
+            for (record, prediction) in at_zero.records.iter().zip(&typical) {
+                assert_eq!(record.prediction, prediction.prediction);
+            }
+        }
     }
 }
