@@ -330,3 +330,116 @@ pub(crate) fn oracle_nll_3d(
 pub(crate) fn relative_error(value: f64, reference: f64) -> f64 {
     (value - reference).abs() / reference.abs()
 }
+
+/// One-compartment first-order oral model shaped like the large-scale design (#16): `CL = 1`,
+/// `V = 10`, `Ka = 0.8`, IIV on CL/V/Ka (`q = 3`) and every-dose independent IOV on Ka only
+/// (`KAPPA_KA`, `r = 1`), proportional error.
+pub(crate) fn oral_ka_iov_plan(pi: f64) -> ExecutableModelPlan {
+    let exp_of = |fixed: &str, effects: &[&str]| {
+        let sum: Vec<serde_json::Value> = effects
+            .iter()
+            .map(|id| json!({"op": "random_effect", "id": id}))
+            .collect();
+        let exponent = if sum.len() == 1 {
+            sum[0].clone()
+        } else {
+            json!({"op": "add", "args": sum})
+        };
+        json!({"op": "multiply", "args": [
+            {"op": "fixed", "id": fixed},
+            {"op": "exp", "arg": exponent}
+        ]})
+    };
+    compile(json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "iov-test-support-oral-ka",
+            "parameters": [
+                {"id": "CL", "value": 1.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                {"id": "V", "value": 10.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                {"id": "Ka", "value": 0.8, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
+                {"id": "SIGMA", "value": 0.1, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
+            ],
+            "random_effects": [
+                {"id": "IIV", "effects": ["ETA_CL", "ETA_V", "ETA_KA"],
+                 "covariance": [[0.09, 0.018, 0.0], [0.018, 0.04, 0.0], [0.0, 0.0, 0.04]]},
+                {
+                    "id": "IOV", "effects": ["KAPPA_KA"], "covariance": [[pi * pi]],
+                    "level": {"occasion": {
+                        "trigger": {"kind": "dose"},
+                        "sharing": {"mode": "independent"},
+                        "before_first_boundary": "own_occasion"
+                    }}
+                }
+            ],
+            "individual_parameters": [
+                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": exp_of("CL", &["ETA_CL"])},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": exp_of("V", &["ETA_V"])},
+                {"id": "Ka_i", "unit": {"symbol": "1/h"}, "expression": exp_of("Ka", &["ETA_KA", "KAPPA_KA"])}
+            ],
+            "components": [
+                {"kind": "one_compartment_linear", "id": "PK", "administration": "extravascular_first_order",
+                 "clearance": "CL_i", "volume": "V_i", "absorption_rate": "Ka_i"}
+            ],
+            "endpoints": [
+                {"id": "DV", "component": "PK", "prediction": "central_concentration",
+                 "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA"}}
+            ]
+        },
+        "data_bindings": [],
+        "capability_requirements": [],
+        "extensions": {}
+    }))
+}
+
+/// `doses` once-daily 100 mg oral doses; samples at the given hours after the given dose indices
+/// (`(dose_index, hours_after)`), with values from the typical oral profile scaled by
+/// `value_scale`. Every dose after the last sampled one is structurally non-informative.
+pub(crate) fn oral_qd_subject(
+    doses: usize,
+    samples: &[(usize, f64)],
+    value_scale: f64,
+) -> SubjectEvents {
+    let (k, ka, v) = (0.1_f64, 0.8_f64, 10.0_f64);
+    let concentration = |t: f64| -> f64 {
+        (0..doses)
+            .map(|d| t - 24.0 * d as f64)
+            .filter(|&dt| dt > 0.0)
+            .map(|dt| 100.0 * ka / (v * (ka - k)) * ((-k * dt).exp() - (-ka * dt).exp()))
+            .sum()
+    };
+    let mut events = Vec::new();
+    for d in 0..doses {
+        let time = 24.0 * d as f64;
+        events.push(EventRecord {
+            subject: SubjectId("s1".into()),
+            time,
+            order: None,
+            source_row: events.len(),
+            event: EventKind::Dose {
+                administration: DoseAdministration::Extravascular,
+                amount: Some(100.0),
+                rate: None,
+                duration: None,
+                lag: None,
+                bioavailability: None,
+                tags: BTreeMap::new(),
+            },
+        });
+        let mut own: Vec<f64> = samples
+            .iter()
+            .filter(|(index, _)| *index == d)
+            .map(|(_, hours)| *hours)
+            .collect();
+        own.sort_by(f64::total_cmp);
+        for hours in own {
+            let t = time + hours;
+            let row = events.len();
+            events.push(observation(t, row, value_scale * concentration(t)));
+        }
+    }
+    SubjectEvents {
+        subject: SubjectId("s1".into()),
+        events,
+    }
+}

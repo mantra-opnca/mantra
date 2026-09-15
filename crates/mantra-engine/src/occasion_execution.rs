@@ -21,7 +21,9 @@ use mantra_types::{MantraError, Result};
 
 use crate::latent_prior::LatentPrior;
 use crate::occasions::{kappa_slot_map, lower_for_execution, SubjectOccasionSchedule};
-use crate::ode::{zero_trailing_derivatives, OccasionSecondOrderPass, OccasionSecondOrderRecord};
+use crate::ode::{
+    zero_trailing_derivatives, CarryOverTracker, OccasionSecondOrderPass, OccasionSecondOrderRecord,
+};
 use crate::{
     propagate, record_nll_derivatives, Prediction, PredictionRecordState,
     PredictionSecondOrderSensitivity, State, SubjectModeCarrier,
@@ -315,6 +317,7 @@ pub(crate) fn occasion_aware_second_order_pass(
                 return Ok(OccasionSecondOrderPass {
                     records: Vec::new(),
                     dropped_carry_over_sensitivity: Vec::new(),
+                    normalized_dropped_carry_over_sensitivity: Vec::new(),
                 });
             }
             let empty_kappa: [f64; 0] = [];
@@ -353,6 +356,7 @@ pub(crate) fn occasion_aware_second_order_pass(
             };
             let mut sensitivities = Vec::new();
             let mut dropped_carry_over_sensitivity = Vec::new();
+            let mut carry_over = CarryOverTracker::default();
             let push = |sensitivities: &mut Vec<OccasionSecondOrderRecord>,
                         group: usize,
                         subject: &SubjectEvents,
@@ -384,17 +388,12 @@ pub(crate) fn occasion_aware_second_order_pass(
                     // on the whole of its own occasion (including the stretch after its last
                     // record) and reaches later records through carried-over state.
                     propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
+                    carry_over.observe([&state.gut, &state.central]);
                     if washout_truncated {
-                        let dropped = [&state.gut, &state.central]
-                            .iter()
-                            .map(|dual| {
-                                dual.gradient[q..].iter().map(|g| g * g).sum::<f64>().sqrt()
-                            })
-                            .fold(0.0_f64, f64::max);
+                        let dropped =
+                            carry_over.drop_at_switch([&mut state.gut, &mut state.central], q);
                         dropped_carry_over_sensitivity.push(dropped);
-                        for dual in [&mut state.gut, &mut state.central, &mut state.infusion_rate] {
-                            zero_trailing_derivatives(dual, q);
-                        }
+                        zero_trailing_derivatives(&mut state.infusion_rate, q);
                     }
                     active_group = group;
                     (cl, v, ka) = seed(active_group)?;
@@ -516,10 +515,12 @@ extravascular dose"
                         );
                     }
                 }
+                carry_over.observe([&state.gut, &state.central]);
             }
             Ok(OccasionSecondOrderPass {
                 records: sensitivities,
                 dropped_carry_over_sensitivity,
+                normalized_dropped_carry_over_sensitivity: carry_over.normalized(),
             })
         }
         CompiledComponent::GenericOde(_) => {

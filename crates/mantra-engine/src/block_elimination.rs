@@ -34,7 +34,10 @@ use crate::occasion_execution::{
     ModeLinearAlgebra,
 };
 use crate::occasions::{kappa_slot_map, SubjectOccasionSchedule};
-use crate::{logdet_from_cholesky, record_nll_derivatives, solve_cholesky, SubjectModeCarrier};
+use crate::{
+    logdet_from_cholesky, record_nll_derivatives, solve_cholesky, PredictionRecordState,
+    SubjectModeCarrier,
+};
 
 /// The `block_elimination` strategy's outcome for one subject (issue #52 Stage 2).
 #[derive(Debug, Clone)]
@@ -55,17 +58,32 @@ pub struct BlockEliminationResult {
     /// outgoing group's kappa that the truncation discarded (state units). All zero means the
     /// truncation was exact for this subject.
     pub dropped_carry_over_sensitivity: Vec<f64>,
+    /// The same per switch, but each compartment's dropped norm divided by that compartment's peak
+    /// `|state|` over the subject: unitless, and zero under washout (`crate::ode::CarryOverTracker`).
+    pub normalized_dropped_carry_over_sensitivity: Vec<f64>,
+}
+
+/// What a washout-truncated pass reports besides its carrier (issue #52 Stage 2).
+#[derive(Debug, Clone)]
+pub(crate) struct WashoutDiagnostics {
+    pub dropped_carry_over_sensitivity: Vec<f64>,
+    pub normalized_dropped_carry_over_sensitivity: Vec<f64>,
+    /// Data-only Fisher information diagonal, full latent width, from the *truncated*
+    /// sensitivities: each kappa coordinate counts only its own occasion's records, so a group
+    /// with no included records of its own has exactly zero here even when it reaches later
+    /// records through carry-over.
+    pub data_information_diagonal: Vec<f64>,
 }
 
 /// Conditional NLL, truncated gradient, and exactly arrow-shaped truncated Hessian over the full
-/// latent vector, plus the pass's dropped carry-over sensitivities.
+/// latent vector, plus the pass's [`WashoutDiagnostics`].
 pub(crate) fn washout_truncated_carrier(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
     latent: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
-) -> Result<(SubjectModeCarrier, Vec<f64>)> {
+) -> Result<(SubjectModeCarrier, WashoutDiagnostics)> {
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
     let n = latent.len();
@@ -80,9 +98,22 @@ pub(crate) fn washout_truncated_carrier(
     let mut observation_nll = 0.0;
     let mut gradient = vec![0.0; n];
     let mut hessian = vec![vec![0.0; n]; n];
+    let mut data_information_diagonal = vec![0.0; n];
     let mut predictions = Vec::with_capacity(pass.records.len());
     for record in &pass.records {
         predictions.push(record.prediction.clone());
+        if !matches!(
+            record.prediction.record_state,
+            PredictionRecordState::Missing | PredictionRecordState::Excluded
+        ) {
+            let weight = model.residual.fisher_weight(record.prediction.prediction);
+            for (&slot, g) in kappa_slot_map(record.group, 0, q, r)
+                .iter()
+                .zip(&record.dual.gradient)
+            {
+                data_information_diagonal[slot] += weight * g * g;
+            }
+        }
         let Some((record_nll, d1, d2)) =
             record_nll_derivatives(&record.prediction, &model.residual)?
         else {
@@ -111,17 +142,23 @@ pub(crate) fn washout_truncated_carrier(
             hessian,
             predictions,
         },
-        pass.dropped_carry_over_sensitivity,
+        WashoutDiagnostics {
+            dropped_carry_over_sensitivity: pass.dropped_carry_over_sensitivity,
+            normalized_dropped_carry_over_sensitivity: pass
+                .normalized_dropped_carry_over_sensitivity,
+            data_information_diagonal,
+        },
     ))
 }
 
-/// Schur-complement linear algebra for an arrow-shaped `(q + r·K)²` matrix: eta block first, then
-/// `K` kappa blocks of size `r` that couple only to the eta block. Entries coupling two different
-/// kappa blocks are never read — callers must supply a matrix where they are zero.
+/// Schur-complement linear algebra for an arrow-shaped matrix: eta block of size `q` first, then
+/// one kappa block per group (sizes `block_sizes`, zero allowed) that couples only to the eta
+/// block. Entries coupling two different kappa blocks are never read — callers must supply a
+/// matrix where they are zero. Variable sizes let a shrink projection remove some coordinates of
+/// a group (issue #52 Stage 2 composition) without losing the arrow shape.
 pub(crate) struct ArrowSchur {
     pub q: usize,
-    pub r: usize,
-    pub k: usize,
+    pub block_sizes: Vec<usize>,
 }
 
 struct ArrowFactors {
@@ -134,29 +171,94 @@ struct ArrowFactors {
 }
 
 impl ArrowSchur {
-    fn block_offset(&self, group: usize) -> usize {
-        self.q + group * self.r
+    /// `k` kappa blocks of size `r` each.
+    pub(crate) fn uniform(q: usize, r: usize, k: usize) -> Self {
+        Self {
+            q,
+            block_sizes: vec![r; k],
+        }
     }
 
+    fn dimension(&self) -> usize {
+        self.q + self.block_sizes.iter().sum::<usize>()
+    }
+
+    fn block_offset(&self, group: usize) -> usize {
+        self.q + self.block_sizes[..group].iter().sum::<usize>()
+    }
+
+    /// Factors `matrix + damping·I` blockwise, falling back exactly as
+    /// `mantra_model::cholesky_with_damping_floor` does for the whole matrix: no damping first, then
+    /// the whole matrix's Gershgorin floor with ×10 backoff. Uniform damping keeps the arrow shape,
+    /// and `matrix + λI` is positive definite exactly when every damped `D_g` and the resulting
+    /// Schur complement are, so the step and `logdet` equal the dense damped Cholesky's. Damping
+    /// each block by its own floor instead would leave a 1×1 indefinite block at `1e-8` and blow the
+    /// step up.
     fn factor(&self, matrix: &[Vec<f64>]) -> Result<ArrowFactors> {
-        let (q, r) = (self.q, self.r);
-        if matrix.len() != q + r * self.k {
+        if matrix.len() != self.dimension() {
             return Err(MantraError::Validation(format!(
-                "arrow matrix has dimension {}, expected q + r·K = {}",
+                "arrow matrix has dimension {}, expected q + Σ block sizes = {}",
                 matrix.len(),
-                q + r * self.k
+                self.dimension()
             )));
         }
+        if let Some(factors) = self.factor_damped(matrix, 0.0)? {
+            return Ok(factors);
+        }
+        let lower_bound = matrix
+            .iter()
+            .enumerate()
+            .map(|(i, row)| {
+                row[i]
+                    - row
+                        .iter()
+                        .enumerate()
+                        .filter(|(j, _)| *j != i)
+                        .map(|(_, value)| value.abs())
+                        .sum::<f64>()
+            })
+            .fold(f64::INFINITY, f64::min);
+        let mut damping = (-lower_bound).max(0.0) + 1e-8;
+        for _ in 0..16 {
+            if let Some(factors) = self.factor_damped(matrix, damping)? {
+                return Ok(factors);
+            }
+            damping = (damping * 10.0).max(1e-8);
+        }
+        Err(MantraError::Numerical(
+            "arrow matrix is not positive definite after damping".into(),
+        ))
+    }
+
+    /// `None` when `matrix + damping·I` is not positive definite.
+    fn factor_damped(&self, matrix: &[Vec<f64>], damping: f64) -> Result<Option<ArrowFactors>> {
+        let q = self.q;
+        let k = self.block_sizes.len();
         let mut s: Vec<Vec<f64>> = (0..q).map(|i| matrix[i][..q].to_vec()).collect();
-        let mut d_lower = Vec::with_capacity(self.k);
-        let mut w = Vec::with_capacity(self.k);
-        for group in 0..self.k {
+        for (i, row) in s.iter_mut().enumerate() {
+            row[i] += damping;
+        }
+        let mut d_lower = Vec::with_capacity(k);
+        let mut w = Vec::with_capacity(k);
+        for group in 0..k {
             let offset = self.block_offset(group);
+            let r = self.block_sizes[group];
+            if r == 0 {
+                // A block screened away entirely: nothing to eliminate.
+                d_lower.push(Vec::new());
+                w.push(vec![Vec::new(); q]);
+                continue;
+            }
             let d: Vec<Vec<f64>> = (0..r)
-                .map(|a| matrix[offset + a][offset..offset + r].to_vec())
+                .map(|a| {
+                    let mut row = matrix[offset + a][offset..offset + r].to_vec();
+                    row[a] += damping;
+                    row
+                })
                 .collect();
-            let mut damping = 0.0;
-            let lower = mantra_model::cholesky_with_damping_floor(&d, &mut damping)?;
+            let Ok(lower) = mantra_model::cholesky(&d) else {
+                return Ok(None);
+            };
             // Column j of W_g solves D_g x = (column j of B_gᵀ) = row j of B_g.
             let columns: Vec<Vec<f64>> = (0..q)
                 .map(|j| solve_cholesky(&lower, &matrix[j][offset..offset + r]))
@@ -173,25 +275,28 @@ impl ArrowSchur {
         let s_lower = if q == 0 {
             Vec::new()
         } else {
-            let mut damping = 0.0;
-            mantra_model::cholesky_with_damping_floor(&s, &mut damping)?
+            match mantra_model::cholesky(&s) {
+                Ok(lower) => lower,
+                Err(_) => return Ok(None),
+            }
         };
-        Ok(ArrowFactors {
+        Ok(Some(ArrowFactors {
             d_lower,
             w,
             s_lower,
-        })
+        }))
     }
 }
 
 impl ModeLinearAlgebra for ArrowSchur {
     fn newton_step(&self, hessian: &[Vec<f64>], gradient: &[f64]) -> Result<Vec<f64>> {
-        let (q, r) = (self.q, self.r);
+        let q = self.q;
         let factors = self.factor(hessian)?;
         let mut rhs_eta = gradient[..q].to_vec();
-        let mut y = Vec::with_capacity(self.k);
-        for group in 0..self.k {
+        let mut y = Vec::with_capacity(self.block_sizes.len());
+        for group in 0..self.block_sizes.len() {
             let offset = self.block_offset(group);
+            let r = self.block_sizes[group];
             let y_g = solve_cholesky(&factors.d_lower[group], &gradient[offset..offset + r])?;
             for (i, value) in rhs_eta.iter_mut().enumerate() {
                 *value -= hessian[i][offset..offset + r]
@@ -253,7 +358,7 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
     let r = model.kappa_dimension();
     let k = schedule.group_count();
     let n = q + r * k;
-    let arrow = ArrowSchur { q, r, k };
+    let arrow = ArrowSchur::uniform(q, r, k);
     let outcome = newton_mode_search(
         |latent| {
             washout_truncated_carrier(model, subject, schedule, latent, generic_ode_solver)
@@ -266,7 +371,7 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
         LineSearchMerit::GradientNorm,
     )?;
     let logdet = arrow.log_determinant(&outcome.carrier.hessian)?;
-    let (_, dropped_carry_over_sensitivity) =
+    let (_, diagnostics) =
         washout_truncated_carrier(model, subject, schedule, &outcome.point, generic_ode_solver)?;
     Ok(BlockEliminationResult {
         laplace_nll: laplace_nll_from(outcome.carrier.conditional_nll, logdet, n),
@@ -277,7 +382,9 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
         gradient_norm: outcome.gradient_norm,
         sensitivity_width: q + r,
         full_latent_dimension: n,
-        dropped_carry_over_sensitivity,
+        dropped_carry_over_sensitivity: diagnostics.dropped_carry_over_sensitivity,
+        normalized_dropped_carry_over_sensitivity: diagnostics
+            .normalized_dropped_carry_over_sensitivity,
     })
 }
 
@@ -357,7 +464,7 @@ mod tests {
             }
         }
         let gradient: Vec<f64> = (0..n).map(|i| (i as f64 * 0.37).sin()).collect();
-        let arrow = ArrowSchur { q, r, k };
+        let arrow = ArrowSchur::uniform(q, r, k);
         let arrow_step = arrow.newton_step(&matrix, &gradient).unwrap();
         let dense_step = DenseDampedCholesky.newton_step(&matrix, &gradient).unwrap();
         for (a, d) in arrow_step.iter().zip(&dense_step) {
@@ -372,6 +479,34 @@ mod tests {
             (arrow_logdet - dense_logdet).abs() < 1e-12,
             "arrow={arrow_logdet} dense={dense_logdet}"
         );
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn an_indefinite_arrow_matrix_is_damped_like_the_dense_cholesky() {
+        // The conditional-mode curvature can be indefinite away from the mode (a residual-weighted
+        // second-derivative term dominating one kappa). Per-block damping would leave the 1×1
+        // block at its Gershgorin floor + 1e-8 and take a ~1e10 step; uniform damping must not.
+        let matrix = vec![
+            vec![1014.9, -67.2, 936.4, 120.7],
+            vec![-67.2, -56.1, 0.0, 0.0],
+            vec![936.4, 0.0, 947.5, 0.0],
+            vec![120.7, 0.0, 0.0, 131.9],
+        ];
+        let gradient = [-134.1, -107.8, 59.3, -85.7];
+        let arrow = ArrowSchur::uniform(1, 1, 3);
+        let arrow_step = arrow.newton_step(&matrix, &gradient).unwrap();
+        let dense_step = DenseDampedCholesky.newton_step(&matrix, &gradient).unwrap();
+        for (a, d) in arrow_step.iter().zip(&dense_step) {
+            assert!(
+                (a - d).abs() < 1e-10 * d.abs().max(1.0),
+                "arrow={arrow_step:?} dense={dense_step:?}"
+            );
+        }
+        assert!(arrow_step.iter().all(|x| x.abs() < 10.0), "{arrow_step:?}");
+        let arrow_logdet = arrow.log_determinant(&matrix).unwrap();
+        let dense_logdet = DenseDampedCholesky.log_determinant(&matrix).unwrap();
+        assert!((arrow_logdet - dense_logdet).abs() < 1e-10);
     }
 
     #[test]
@@ -391,7 +526,7 @@ mod tests {
             Default::default(),
         )
         .unwrap();
-        assert!(dropped.is_empty());
+        assert!(dropped.dropped_carry_over_sensitivity.is_empty());
         assert_eq!(truncated.conditional_nll, full.conditional_nll);
         assert_eq!(truncated.gradient, full.gradient);
         assert_eq!(truncated.hessian, full.hessian);
@@ -414,6 +549,7 @@ mod tests {
             Default::default(),
         )
         .unwrap();
+        let dropped = dropped.dropped_carry_over_sensitivity;
         assert_eq!(dropped.len(), 2);
         assert!(dropped.iter().all(|&d| d > 1.0), "{dropped:?}");
         for a in 1..4 {

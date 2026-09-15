@@ -1,4 +1,5 @@
 pub mod block_elimination;
+pub mod composed_latent_treatment;
 pub mod diagnostics;
 #[cfg(test)]
 mod iov_test_support;

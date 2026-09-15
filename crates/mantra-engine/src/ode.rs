@@ -5365,6 +5365,104 @@ pub(crate) struct OccasionSecondOrderPass {
     /// units) of any compartment with respect to the outgoing group's kappa — exactly the
     /// first-order carry-over sensitivity the truncation discards. Empty for the full pass.
     pub dropped_carry_over_sensitivity: Vec<f64>,
+    /// Washout-truncated pass only: for each switch, the largest over compartments of that
+    /// compartment's dropped first- *and* second-order derivatives (the larger of the gradient norm
+    /// and the Hessian Frobenius norm over the kappa slots) divided by its peak `|state|` over the
+    /// whole pass — a unitless fraction that falls to zero under washout. See [`CarryOverTracker`].
+    pub normalized_dropped_carry_over_sensitivity: Vec<f64>,
+}
+
+/// Collects the washout truncation's dropped carry-over sensitivity per switch and per compartment,
+/// together with each compartment's peak `|state|` over the pass (issue #52 Stage 2).
+///
+/// Both orders are counted because the truncation discards both: the carried state's gradient and
+/// its Hessian rows/columns in the outgoing kappa slots. The second order matters on its own. For
+/// first-order loss it is `|k·T·(k·T − 1)|·s` against the gradient's `k·T·s`, and it enters the
+/// Laplace `logdet` through the residual-weighted curvature term, so a first-order-only diagnostic
+/// under-reports where the data disagree with the typical profile.
+///
+/// The normalization is by the *peak*, not by the state at the switch: for first-order loss
+/// `s = A·exp(−k·e^κ·T)`, `(∂s/∂κ)/s = −k·e^κ·T` grows as the occasion washes out, so an at-switch
+/// ratio would flag exactly the switches the truncation handles best. The peak is taken over the
+/// snapshots the pass visits (after every record, and at every switch), so a sparsely sampled
+/// compartment can under-estimate it — which only makes the normalized value larger (conservative).
+#[derive(Debug, Default)]
+pub(crate) struct CarryOverTracker {
+    peaks: Vec<f64>,
+    per_switch: Vec<Vec<f64>>,
+}
+
+impl CarryOverTracker {
+    pub(crate) fn observe<'a>(
+        &mut self,
+        compartments: impl IntoIterator<Item = &'a SecondOrderDual>,
+    ) {
+        for (index, compartment) in compartments.into_iter().enumerate() {
+            if self.peaks.len() <= index {
+                self.peaks.resize(index + 1, 0.0);
+            }
+            self.peaks[index] = self.peaks[index].max(compartment.value.abs());
+        }
+    }
+
+    /// Records the switch's dropped derivatives (slots `q..`) and zeroes them. Returns the largest
+    /// raw dropped *gradient* norm (`dropped_carry_over_sensitivity`'s established meaning).
+    pub(crate) fn drop_at_switch<'a>(
+        &mut self,
+        compartments: impl IntoIterator<Item = &'a mut SecondOrderDual>,
+        q: usize,
+    ) -> f64 {
+        let mut first_order = Vec::new();
+        let mut both_orders = Vec::new();
+        for compartment in compartments {
+            let gradient_norm = compartment.gradient[q..]
+                .iter()
+                .map(|g| g * g)
+                .sum::<f64>()
+                .sqrt();
+            let hessian_norm = compartment
+                .hessian
+                .iter()
+                .enumerate()
+                .flat_map(|(i, row)| {
+                    row.iter()
+                        .enumerate()
+                        .filter(move |(j, _)| i >= q || *j >= q)
+                        .map(|(_, h)| h * h)
+                })
+                .sum::<f64>()
+                .sqrt();
+            first_order.push(gradient_norm);
+            both_orders.push(gradient_norm.max(hessian_norm));
+            zero_trailing_derivatives(compartment, q);
+        }
+        self.per_switch.push(both_orders);
+        first_order.into_iter().fold(0.0_f64, f64::max)
+    }
+
+    /// The normalized per-switch values. A compartment with zero peak can only have dropped a zero
+    /// sensitivity; anything else is reported as infinite rather than hidden.
+    pub(crate) fn normalized(&self) -> Vec<f64> {
+        self.per_switch
+            .iter()
+            .map(|norms| {
+                norms
+                    .iter()
+                    .enumerate()
+                    .map(|(index, &norm)| {
+                        let peak = self.peaks.get(index).copied().unwrap_or(0.0);
+                        if norm == 0.0 {
+                            0.0
+                        } else if peak == 0.0 {
+                            f64::INFINITY
+                        } else {
+                            norm / peak
+                        }
+                    })
+                    .fold(0.0_f64, f64::max)
+            })
+            .collect()
+    }
 }
 
 /// Occasion-aware second-order `generic_ode` sensitivity (issue #52 Stage 2, wiring `joint_laplace`
@@ -5501,6 +5599,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass(
     let mut predictions: Vec<(Prediction, SecondOrderDual)> = Vec::new();
     let mut prediction_groups: Vec<usize> = Vec::new();
     let mut dropped_carry_over_sensitivity = Vec::new();
+    let mut carry_over = CarryOverTracker::default();
     let lowered = lower_for_execution(subject, schedule)?;
     let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
     let mut random = seed_random(active_group);
@@ -5523,17 +5622,9 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass(
                 solver.second_order,
                 order,
             )?;
+            carry_over.observe(&state.compartments);
             if washout_truncated {
-                let mut dropped = 0.0_f64;
-                for compartment in &mut state.compartments {
-                    let norm = compartment.gradient[q..]
-                        .iter()
-                        .map(|g| g * g)
-                        .sum::<f64>()
-                        .sqrt();
-                    dropped = dropped.max(norm);
-                    zero_trailing_derivatives(compartment, q);
-                }
+                let dropped = carry_over.drop_at_switch(&mut state.compartments, q);
                 dropped_carry_over_sensitivity.push(dropped);
             }
             active_group = groups[i];
@@ -5558,6 +5649,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass(
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
+                carry_over.observe(&state.compartments);
                 push_second_order_prediction(
                     &mut predictions,
                     subject,
@@ -5622,8 +5714,10 @@ and dose it with bolus/infusion instead"
                 unreachable!("observation-like records are consumed by the run loop above")
             }
         }
+        carry_over.observe(&state.compartments);
         i += 1;
     }
+    let normalized_dropped_carry_over_sensitivity = carry_over.normalized();
     Ok(OccasionSecondOrderPass {
         records: predictions
             .into_iter()
@@ -5635,6 +5729,7 @@ and dose it with bolus/infusion instead"
             })
             .collect(),
         dropped_carry_over_sensitivity,
+        normalized_dropped_carry_over_sensitivity,
     })
 }
 

@@ -1,0 +1,1145 @@
+//! Composition of the Stage 2 occasion-level latent treatments for issue #52 (inter-occasion
+//! variability): `structural_marginalization`, then `shrink_to_prior_mean` screening, then either
+//! `block_elimination` (with a tolerance-gated fallback) or full-width `joint_laplace`.
+//!
+//! The five strategies (`validation/iov/STRATEGIES.md`) each run alone. The scenario IOV is meant
+//! to serve — every-dose IOV added to a large regimen with no hand tuning — needs them stacked:
+//!
+//! 1. **Structural trimming (exact).** The subject's trailing `StructurallyNonInformative` groups
+//!    are cut away (`crate::occasions::truncate_for_marginalization`). Their net contribution to
+//!    the Laplace value is exactly zero, so this changes cost only.
+//! 2. **Screening.** A kappa coordinate is pinned to its conditional prior mean when its data
+//!    information *relative to its prior precision* `(Π⁻¹)_ll` falls below a threshold. With the
+//!    block carrier, the information comes from the washout-truncated pass itself, so it counts only
+//!    the coordinate's own occasion — which is exactly what that carrier can use: a `CarryOverOnly`
+//!    group already has zero truncated gradient beyond the prior, so `block_elimination` keeps it at
+//!    the prior mean whether or not it is screened.
+//! 3. **Carrier.** `block_elimination` runs at dual width `q + r`. Its washout truncation is
+//!    judged by the largest *normalized* dropped carry-over sensitivity (`crate::ode::
+//!    CarryOverTracker`); above the caller's tolerance, or when the block search does not converge
+//!    or fails, the same trimmed subject is re-run at full width (screened with full-width
+//!    information, then `joint_laplace`). The block attempt is kept in the result either way.
+//!
+//! No threshold or tolerance has a default: those are Decision Gate 1's to choose.
+
+use mantra_data::SubjectEvents;
+use mantra_model::{cholesky, ExecutableModelPlan};
+use mantra_types::{MantraError, Result};
+
+use crate::block_elimination::{
+    evaluate_subject_occasion_aware_block_elimination, washout_truncated_carrier,
+};
+use crate::occasion_execution::{
+    conditional_nll_occasion_aware_gradient_hessian, evaluate_subject_occasion_aware_laplace,
+    laplace_nll_from, subject_occasion_aware_data_fisher_information, LineSearchMerit,
+};
+use crate::occasions::{
+    find_marginalizable_boundary, truncate_for_marginalization, SubjectOccasionSchedule,
+};
+use crate::shrink_to_prior_mean::{
+    fully_shrunk_groups, shrunk_coordinate_labels, shrunk_mode_search, ShrinkCurvature,
+};
+use crate::solve_cholesky;
+
+/// How the composed treatment handles a subject (issue #52 Stage 2). Every field is explicit.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ComposedLatentTreatmentPolicy {
+    /// Trim the trailing structurally non-informative groups before searching.
+    pub structural_marginalization: bool,
+    /// Pin a kappa coordinate to its conditional prior mean when
+    /// `data_information / (Π⁻¹)_ll < threshold`. `None` screens nothing.
+    pub shrink_relative_information_threshold: Option<f64>,
+    pub carry_over: CarryOverTreatment,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum CarryOverTreatment {
+    /// Full-width `joint_laplace` (exact carry-over, cost growing with `K`).
+    Joint,
+    /// `block_elimination`, falling back to `Joint` when the largest normalized dropped carry-over
+    /// sensitivity exceeds the tolerance or the block search does not converge.
+    BlockElimination {
+        normalized_dropped_sensitivity_tolerance: f64,
+    },
+}
+
+/// Which search produced the reported value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ComposedCarrier {
+    Joint,
+    BlockElimination,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum FallbackReason {
+    DroppedSensitivityAboveTolerance { max_normalized: f64 },
+    BlockNotConverged,
+    BlockFailed { error: String },
+}
+
+/// The `block_elimination` stage of a composed evaluation, reported whether or not it was used.
+#[derive(Debug, Clone)]
+pub struct BlockAttempt {
+    /// `None` when the attempt failed with an error.
+    pub laplace_nll: Option<f64>,
+    pub converged: bool,
+    pub iterations: usize,
+    pub dropped_carry_over_sensitivity: Vec<f64>,
+    pub normalized_dropped_carry_over_sensitivity: Vec<f64>,
+    pub error: Option<String>,
+}
+
+impl BlockAttempt {
+    /// The largest normalized dropped sensitivity; NaN if any switch reported NaN (never hidden).
+    pub fn max_normalized_dropped_carry_over_sensitivity(&self) -> f64 {
+        self.normalized_dropped_carry_over_sensitivity
+            .iter()
+            .copied()
+            .fold(0.0, |max, value| {
+                if max.is_nan() || value.is_nan() {
+                    f64::NAN
+                } else {
+                    max.max(value)
+                }
+            })
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ComposedLatentTreatmentResult {
+    /// Full width `[eta; kappa_group_0; ...; kappa_group_{K-1}]` of the untrimmed subject:
+    /// marginalized groups at 0, shrunk coordinates at their conditional prior mean.
+    pub mode: Vec<f64>,
+    pub conditional_nll: f64,
+    pub laplace_nll: f64,
+    pub carrier: ComposedCarrier,
+    pub fallback: Option<FallbackReason>,
+    pub block_attempt: Option<BlockAttempt>,
+    pub marginalized_groups: Vec<usize>,
+    pub marginalized_group_labels: Vec<String>,
+    /// Set when structural trimming was requested but the subject's design does not allow it
+    /// (a pooled group interleaved across the cutoff); the evaluation then runs untrimmed, which is
+    /// exact, only more expensive.
+    pub structural_marginalization_skipped: Option<String>,
+    /// Global latent indices pinned rather than searched, ascending.
+    pub shrunk_coordinates: Vec<usize>,
+    pub shrunk_coordinate_labels: Vec<String>,
+    pub fully_shrunk_groups: Vec<usize>,
+    /// `data_information / (Π⁻¹)_ll` for every kappa coordinate of the trimmed problem, from the
+    /// reported carrier's own pass (truncated for the block carrier). Empty when nothing was
+    /// screened.
+    pub relative_information: Vec<f64>,
+    /// `q + r·K`.
+    pub full_latent_dimension: usize,
+    /// `q + r·K'` after structural trimming.
+    pub reduced_latent_dimension: usize,
+    /// Width of the Newton search after screening.
+    pub searched_latent_dimension: usize,
+    /// Dual width of the reported carrier's sensitivity pass.
+    pub sensitivity_width: usize,
+    pub iterations: usize,
+    pub converged: bool,
+    /// Gradient norm in the searched coordinates (the convergence criterion).
+    pub reduced_gradient_norm: f64,
+    /// Full-width gradient norm at `mode` for the reported carrier (the truncated gradient for the
+    /// block carrier): nonzero when screening moved the point off that carrier's own stationary point.
+    pub full_gradient_norm: f64,
+}
+
+/// One carrier's outcome on the trimmed subject.
+struct PathOutcome {
+    mode: Vec<f64>,
+    conditional_nll: f64,
+    laplace_nll: f64,
+    shrunk: Vec<usize>,
+    relative_information: Vec<f64>,
+    searched_dimension: usize,
+    iterations: usize,
+    converged: bool,
+    reduced_gradient_norm: f64,
+    full_gradient_norm: f64,
+    dropped: Vec<f64>,
+    normalized_dropped: Vec<f64>,
+}
+
+/// Runs the composed treatment for one subject (issue #52 Stage 2). `schedule` must come from the
+/// model's own occasion rule.
+#[allow(clippy::too_many_arguments)]
+pub fn evaluate_subject_occasion_aware_composed(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    policy: &ComposedLatentTreatmentPolicy,
+    tolerance: f64,
+    max_iterations: usize,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<ComposedLatentTreatmentResult> {
+    if let Some(threshold) = policy.shrink_relative_information_threshold {
+        if threshold.is_nan() || threshold < 0.0 {
+            return Err(MantraError::Validation(format!(
+                "shrink relative information threshold must be a non-negative number, got {threshold}"
+            )));
+        }
+    }
+    if let CarryOverTreatment::BlockElimination {
+        normalized_dropped_sensitivity_tolerance,
+    } = policy.carry_over
+    {
+        if normalized_dropped_sensitivity_tolerance.is_nan()
+            || normalized_dropped_sensitivity_tolerance < 0.0
+        {
+            return Err(MantraError::Validation(format!(
+                "normalized dropped sensitivity tolerance must be a non-negative number, got \
+{normalized_dropped_sensitivity_tolerance}"
+            )));
+        }
+    }
+    let q = model.eta_dimension();
+    let r = model.kappa_dimension();
+    let full_latent_dimension = q + r * schedule.group_count();
+
+    let mut marginalized_groups = Vec::new();
+    let mut structural_marginalization_skipped = None;
+    let mut trimmed = None;
+    if policy.structural_marginalization {
+        match (
+            find_marginalizable_boundary(schedule),
+            &model.occasion_block,
+        ) {
+            (Ok(Some(boundary)), Some(block)) => {
+                let (truncated_subject, truncated_schedule) =
+                    truncate_for_marginalization(subject, &block.rule, &boundary)?;
+                marginalized_groups = boundary.marginalized_groups;
+                trimmed = Some((truncated_subject, truncated_schedule));
+            }
+            (Ok(_), _) => {}
+            (Err(error), _) => structural_marginalization_skipped = Some(error.to_string()),
+        }
+    }
+    let marginalized_group_labels = marginalized_groups
+        .iter()
+        .map(|&group| schedule.groups[group].label.clone())
+        .collect();
+    let (subject, schedule) = match &trimmed {
+        Some((subject, schedule)) => (subject, schedule),
+        None => (subject, schedule),
+    };
+    let reduced_latent_dimension = q + r * schedule.group_count();
+    let prior_precision = kappa_prior_precision_diagonal(model)?;
+
+    let mut fallback = None;
+    let mut block_attempt = None;
+    let mut chosen = None;
+    if let CarryOverTreatment::BlockElimination {
+        normalized_dropped_sensitivity_tolerance,
+    } = policy.carry_over
+    {
+        match block_path(
+            model,
+            subject,
+            schedule,
+            policy.shrink_relative_information_threshold,
+            &prior_precision,
+            tolerance,
+            max_iterations,
+            generic_ode_solver,
+        ) {
+            Ok(outcome) => {
+                let attempt = BlockAttempt {
+                    laplace_nll: Some(outcome.laplace_nll),
+                    converged: outcome.converged,
+                    iterations: outcome.iterations,
+                    dropped_carry_over_sensitivity: outcome.dropped.clone(),
+                    normalized_dropped_carry_over_sensitivity: outcome.normalized_dropped.clone(),
+                    error: None,
+                };
+                let max_normalized = attempt.max_normalized_dropped_carry_over_sensitivity();
+                if !outcome.converged {
+                    fallback = Some(FallbackReason::BlockNotConverged);
+                } else if max_normalized.is_nan()
+                    || max_normalized > normalized_dropped_sensitivity_tolerance
+                {
+                    fallback =
+                        Some(FallbackReason::DroppedSensitivityAboveTolerance { max_normalized });
+                } else {
+                    chosen = Some((ComposedCarrier::BlockElimination, outcome));
+                }
+                block_attempt = Some(attempt);
+            }
+            Err(error) => {
+                fallback = Some(FallbackReason::BlockFailed {
+                    error: error.to_string(),
+                });
+                block_attempt = Some(BlockAttempt {
+                    laplace_nll: None,
+                    converged: false,
+                    iterations: 0,
+                    dropped_carry_over_sensitivity: Vec::new(),
+                    normalized_dropped_carry_over_sensitivity: Vec::new(),
+                    error: Some(error.to_string()),
+                });
+            }
+        }
+    }
+    let (carrier, outcome) = match chosen {
+        Some(chosen) => chosen,
+        None => (
+            ComposedCarrier::Joint,
+            joint_path(
+                model,
+                subject,
+                schedule,
+                policy.shrink_relative_information_threshold,
+                &prior_precision,
+                tolerance,
+                max_iterations,
+                generic_ode_solver,
+            )?,
+        ),
+    };
+
+    let mut mode = outcome.mode;
+    mode.resize(full_latent_dimension, 0.0);
+    Ok(ComposedLatentTreatmentResult {
+        mode,
+        conditional_nll: outcome.conditional_nll,
+        laplace_nll: outcome.laplace_nll,
+        carrier,
+        fallback,
+        block_attempt,
+        marginalized_groups,
+        marginalized_group_labels,
+        structural_marginalization_skipped,
+        shrunk_coordinate_labels: shrunk_coordinate_labels(model, schedule, &outcome.shrunk),
+        fully_shrunk_groups: fully_shrunk_groups(model, schedule.group_count(), &outcome.shrunk),
+        shrunk_coordinates: outcome.shrunk,
+        relative_information: outcome.relative_information,
+        full_latent_dimension,
+        reduced_latent_dimension,
+        searched_latent_dimension: outcome.searched_dimension,
+        sensitivity_width: match carrier {
+            ComposedCarrier::Joint => reduced_latent_dimension,
+            ComposedCarrier::BlockElimination => q + r,
+        },
+        iterations: outcome.iterations,
+        converged: outcome.converged,
+        reduced_gradient_norm: outcome.reduced_gradient_norm,
+        full_gradient_norm: outcome.full_gradient_norm,
+    })
+}
+
+/// `(Π⁻¹)_ll` for each kappa coordinate `l`; empty without an occasion block.
+fn kappa_prior_precision_diagonal(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
+    let Some(block) = &model.occasion_block else {
+        return Ok(Vec::new());
+    };
+    let r = block.pi.len();
+    let lower = cholesky(&block.pi)?;
+    (0..r)
+        .map(|l| {
+            let mut unit = vec![0.0; r];
+            unit[l] = 1.0;
+            Ok(solve_cholesky(&lower, &unit)?[l])
+        })
+        .collect()
+}
+
+/// Relative information for every kappa coordinate, and the global indices it screens out.
+fn screen(
+    q: usize,
+    prior_precision: &[f64],
+    information_diagonal: &[f64],
+    threshold: f64,
+) -> (Vec<f64>, Vec<usize>) {
+    let r = prior_precision.len();
+    let relative: Vec<f64> = information_diagonal[q..]
+        .iter()
+        .enumerate()
+        .map(|(offset, information)| information / prior_precision[offset % r])
+        .collect();
+    let shrunk = relative
+        .iter()
+        .enumerate()
+        .filter(|(_, &value)| value < threshold)
+        .map(|(offset, _)| q + offset)
+        .collect();
+    (relative, shrunk)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn block_path(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    threshold: Option<f64>,
+    prior_precision: &[f64],
+    tolerance: f64,
+    max_iterations: usize,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<PathOutcome> {
+    let q = model.eta_dimension();
+    let n = q + model.kappa_dimension() * schedule.group_count();
+    let mut relative_information = Vec::new();
+    let mut shrunk = Vec::new();
+    if let Some(threshold) = threshold {
+        let (_, diagnostics) =
+            washout_truncated_carrier(model, subject, schedule, &vec![0.0; n], generic_ode_solver)?;
+        (relative_information, shrunk) = screen(
+            q,
+            prior_precision,
+            &diagnostics.data_information_diagonal,
+            threshold,
+        );
+    }
+    if shrunk.is_empty() {
+        let block = evaluate_subject_occasion_aware_block_elimination(
+            model,
+            subject,
+            schedule,
+            tolerance,
+            max_iterations,
+            generic_ode_solver,
+        )?;
+        return Ok(PathOutcome {
+            mode: block.mode,
+            conditional_nll: block.conditional_nll,
+            laplace_nll: block.laplace_nll,
+            shrunk,
+            relative_information,
+            searched_dimension: n,
+            iterations: block.iterations,
+            converged: block.converged,
+            reduced_gradient_norm: block.gradient_norm,
+            full_gradient_norm: block.gradient_norm,
+            dropped: block.dropped_carry_over_sensitivity,
+            normalized_dropped: block.normalized_dropped_carry_over_sensitivity,
+        });
+    }
+    let search = shrunk_mode_search(
+        model,
+        schedule.group_count(),
+        &shrunk,
+        |latent| washout_truncated_carrier(model, subject, schedule, latent, generic_ode_solver),
+        ShrinkCurvature::Arrow,
+        LineSearchMerit::GradientNorm,
+        tolerance,
+        max_iterations,
+    )?;
+    Ok(PathOutcome {
+        conditional_nll: search.carrier.conditional_nll,
+        laplace_nll: laplace_nll_from(search.carrier.conditional_nll, search.logdet, n),
+        mode: search.mode,
+        shrunk,
+        relative_information,
+        searched_dimension: search.reduced_latent_dimension,
+        iterations: search.iterations,
+        converged: search.converged,
+        reduced_gradient_norm: search.reduced_gradient_norm,
+        full_gradient_norm: search.full_gradient_norm,
+        dropped: search.extra.dropped_carry_over_sensitivity,
+        normalized_dropped: search.extra.normalized_dropped_carry_over_sensitivity,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn joint_path(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    threshold: Option<f64>,
+    prior_precision: &[f64],
+    tolerance: f64,
+    max_iterations: usize,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<PathOutcome> {
+    let q = model.eta_dimension();
+    let n = q + model.kappa_dimension() * schedule.group_count();
+    let mut relative_information = Vec::new();
+    let mut shrunk = Vec::new();
+    if let Some(threshold) = threshold {
+        let information = subject_occasion_aware_data_fisher_information(
+            model,
+            subject,
+            schedule,
+            &vec![0.0; n],
+            generic_ode_solver,
+        )?;
+        let diagonal: Vec<f64> = (0..n).map(|i| information[i][i]).collect();
+        (relative_information, shrunk) = screen(q, prior_precision, &diagonal, threshold);
+    }
+    if shrunk.is_empty() {
+        let joint = evaluate_subject_occasion_aware_laplace(
+            model,
+            subject,
+            schedule,
+            tolerance,
+            max_iterations,
+            generic_ode_solver,
+        )?;
+        return Ok(PathOutcome {
+            mode: joint.mode,
+            conditional_nll: joint.conditional_nll,
+            laplace_nll: joint.laplace_nll,
+            shrunk,
+            relative_information,
+            searched_dimension: n,
+            iterations: joint.iterations,
+            converged: joint.converged,
+            reduced_gradient_norm: joint.gradient_norm,
+            full_gradient_norm: joint.gradient_norm,
+            dropped: Vec::new(),
+            normalized_dropped: Vec::new(),
+        });
+    }
+    let search = shrunk_mode_search(
+        model,
+        schedule.group_count(),
+        &shrunk,
+        |latent| {
+            conditional_nll_occasion_aware_gradient_hessian(
+                model,
+                subject,
+                schedule,
+                latent,
+                generic_ode_solver,
+            )
+            .map(|carrier| (carrier, ()))
+        },
+        ShrinkCurvature::Dense,
+        LineSearchMerit::ObjectiveValue,
+        tolerance,
+        max_iterations,
+    )?;
+    Ok(PathOutcome {
+        conditional_nll: search.carrier.conditional_nll,
+        laplace_nll: laplace_nll_from(search.carrier.conditional_nll, search.logdet, n),
+        mode: search.mode,
+        shrunk,
+        relative_information,
+        searched_dimension: search.reduced_latent_dimension,
+        iterations: search.iterations,
+        converged: search.converged,
+        reduced_gradient_norm: search.reduced_gradient_norm,
+        full_gradient_norm: search.full_gradient_norm,
+        dropped: Vec::new(),
+        normalized_dropped: Vec::new(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::block_elimination::{ArrowSchur, BlockEliminationResult};
+    use crate::iov_test_support::*;
+    use crate::occasion_execution::{
+        DenseDampedCholesky, ModeLinearAlgebra, OccasionAwareLaplaceResult,
+    };
+    use crate::occasions::{build_subject_schedule, OccasionInformativeness};
+    use crate::shrink_to_prior_mean::{
+        evaluate_subject_occasion_aware_shrink_to_prior_mean, KappaShrinkProjection,
+    };
+    use crate::structural_marginalization::evaluate_subject_occasion_aware_structural_marginalization;
+
+    const PI: f64 = 0.3;
+
+    fn clearance_plan(kernel: Kernel) -> ExecutableModelPlan {
+        iv_iov_plan(kernel, 0.2, &[vec![PI * PI]], Residual::Proportional(0.1))
+    }
+
+    fn policy(
+        structural: bool,
+        threshold: Option<f64>,
+        carry_over: CarryOverTreatment,
+    ) -> ComposedLatentTreatmentPolicy {
+        ComposedLatentTreatmentPolicy {
+            structural_marginalization: structural,
+            shrink_relative_information_threshold: threshold,
+            carry_over,
+        }
+    }
+
+    fn block_with(tolerance: f64) -> CarryOverTreatment {
+        CarryOverTreatment::BlockElimination {
+            normalized_dropped_sensitivity_tolerance: tolerance,
+        }
+    }
+
+    fn composed(
+        plan: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        schedule: &SubjectOccasionSchedule,
+        policy: &ComposedLatentTreatmentPolicy,
+    ) -> ComposedLatentTreatmentResult {
+        evaluate_subject_occasion_aware_composed(
+            plan,
+            subject,
+            schedule,
+            policy,
+            1e-6,
+            50,
+            Default::default(),
+        )
+        .unwrap()
+    }
+
+    fn joint(
+        plan: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        schedule: &SubjectOccasionSchedule,
+    ) -> OccasionAwareLaplaceResult {
+        let result = evaluate_subject_occasion_aware_laplace(
+            plan,
+            subject,
+            schedule,
+            1e-6,
+            50,
+            Default::default(),
+        )
+        .unwrap();
+        assert!(result.converged, "{result:?}");
+        result
+    }
+
+    fn block(
+        plan: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        schedule: &SubjectOccasionSchedule,
+    ) -> BlockEliminationResult {
+        let result = evaluate_subject_occasion_aware_block_elimination(
+            plan,
+            subject,
+            schedule,
+            1e-6,
+            50,
+            Default::default(),
+        )
+        .unwrap();
+        assert!(result.converged, "{result:?}");
+        result
+    }
+
+    /// Unsampled dose at 0 (`CarryOverOnly`), two sampled daily occasions, then two trailing
+    /// unsampled doses (`StructurallyNonInformative`): K = 5.
+    fn mixed_subject() -> SubjectEvents {
+        let mut records = vec![(0.0, Some(100.0)), (24.0, Some(100.0))];
+        records.extend((1..=4).map(|i| (24.0 + 2.0 * i as f64, None)));
+        records.push((48.0, Some(100.0)));
+        records.extend((1..=4).map(|i| (48.0 + 2.0 * i as f64, None)));
+        records.extend([(72.0, Some(100.0)), (96.0, Some(100.0))]);
+        subject_from(&records, 1.0)
+    }
+
+    #[test]
+    fn degenerate_policies_reproduce_each_strategy_bit_for_bit() {
+        let plan = clearance_plan(Kernel::Analytical);
+        let subject = mixed_subject();
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        assert_eq!(
+            schedule
+                .groups
+                .iter()
+                .map(|group| group.informativeness)
+                .collect::<Vec<_>>(),
+            vec![
+                OccasionInformativeness::CarryOverOnly,
+                OccasionInformativeness::DirectlyObserved,
+                OccasionInformativeness::DirectlyObserved,
+                OccasionInformativeness::StructurallyNonInformative,
+                OccasionInformativeness::StructurallyNonInformative,
+            ]
+        );
+
+        let plain = composed(
+            &plan,
+            &subject,
+            &schedule,
+            &policy(false, None, CarryOverTreatment::Joint),
+        );
+        let reference = joint(&plan, &subject, &schedule);
+        assert_eq!(plain.laplace_nll, reference.laplace_nll);
+        assert_eq!(plain.mode, reference.mode);
+        assert_eq!(plain.carrier, ComposedCarrier::Joint);
+        assert!(plain.block_attempt.is_none() && plain.fallback.is_none());
+
+        let structural = composed(
+            &plan,
+            &subject,
+            &schedule,
+            &policy(true, None, CarryOverTreatment::Joint),
+        );
+        let reference = evaluate_subject_occasion_aware_structural_marginalization(
+            &plan,
+            &subject,
+            &every_dose_rule(),
+            &schedule,
+            1e-6,
+            50,
+            Default::default(),
+        )
+        .unwrap();
+        assert_eq!(structural.laplace_nll, reference.laplace_nll);
+        assert_eq!(structural.mode, reference.mode);
+        assert_eq!(structural.marginalized_groups, vec![3, 4]);
+        assert_eq!(structural.reduced_latent_dimension, 4);
+
+        let unscreened_block = composed(
+            &plan,
+            &subject,
+            &schedule,
+            &policy(false, None, block_with(f64::INFINITY)),
+        );
+        let reference = block(&plan, &subject, &schedule);
+        assert_eq!(unscreened_block.carrier, ComposedCarrier::BlockElimination);
+        assert_eq!(unscreened_block.laplace_nll, reference.laplace_nll);
+        assert_eq!(unscreened_block.mode, reference.mode);
+        assert_eq!(unscreened_block.sensitivity_width, 2);
+
+        // Absolute threshold 1 on information is relative threshold π² on information / (1/π²).
+        let screened = composed(
+            &plan,
+            &subject,
+            &schedule,
+            &policy(false, Some(PI * PI), CarryOverTreatment::Joint),
+        );
+        let reference = evaluate_subject_occasion_aware_shrink_to_prior_mean(
+            &plan,
+            &subject,
+            &schedule,
+            1.0,
+            1e-6,
+            50,
+            Default::default(),
+        )
+        .unwrap();
+        assert!(!reference.shrunk_coordinates.is_empty());
+        assert_eq!(screened.shrunk_coordinates, reference.shrunk_coordinates);
+        assert_eq!(screened.laplace_nll, reference.laplace_nll);
+        assert_eq!(screened.mode, reference.mode);
+    }
+
+    #[test]
+    fn block_carrier_keeps_a_carry_over_only_group_at_the_prior_mean() {
+        let plan = clearance_plan(Kernel::Analytical);
+        // Group 0 leaves ~55% of its dose behind at the second dose: real carry-over information.
+        let subject = carry_over_subject(12.0, 6);
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        assert_eq!(
+            schedule.groups[0].informativeness,
+            OccasionInformativeness::CarryOverOnly
+        );
+        let (_, diagnostics) =
+            washout_truncated_carrier(&plan, &subject, &schedule, &[0.0; 3], Default::default())
+                .unwrap();
+        assert_eq!(diagnostics.data_information_diagonal[1], 0.0);
+        assert!(diagnostics.data_information_diagonal[2] > 1.0);
+        // The full-width information does see it.
+        let full = subject_occasion_aware_data_fisher_information(
+            &plan,
+            &subject,
+            &schedule,
+            &[0.0; 3],
+            Default::default(),
+        )
+        .unwrap();
+        assert!(full[1][1] > 1.0, "{}", full[1][1]);
+
+        let unscreened = block(&plan, &subject, &schedule);
+        assert_eq!(unscreened.mode[1], 0.0);
+        let screened = composed(
+            &plan,
+            &subject,
+            &schedule,
+            &policy(false, Some(1e-3), block_with(f64::INFINITY)),
+        );
+        assert_eq!(
+            screened.carrier,
+            ComposedCarrier::BlockElimination,
+            "{screened:?}"
+        );
+        assert_eq!(screened.shrunk_coordinates, vec![1]);
+        assert_eq!(screened.fully_shrunk_groups, vec![0]);
+        assert_eq!(screened.searched_latent_dimension, 2);
+        assert!(
+            (screened.laplace_nll - unscreened.laplace_nll).abs() < 1e-10,
+            "screened={} unscreened={}",
+            screened.laplace_nll,
+            unscreened.laplace_nll
+        );
+    }
+
+    #[test]
+    fn structural_then_block_matches_joint_laplace_under_washout() {
+        let plan = clearance_plan(Kernel::Analytical);
+        // Three weekly sampled occasions, then two trailing unsampled weekly doses.
+        let mut records = Vec::new();
+        for occasion in 0..5 {
+            let start = 168.0 * occasion as f64;
+            records.push((start, Some(100.0)));
+            if occasion < 3 {
+                records.extend((1..=5).map(|i| (start + 1.8 * i as f64, None)));
+            }
+        }
+        let subject = subject_from(&records, 1.0);
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let result = composed(
+            &plan,
+            &subject,
+            &schedule,
+            &policy(true, Some(0.01), block_with(1e-6)),
+        );
+        let reference = joint(&plan, &subject, &schedule);
+        assert_eq!(result.carrier, ComposedCarrier::BlockElimination);
+        assert!(result.fallback.is_none());
+        assert_eq!(result.marginalized_groups, vec![3, 4]);
+        assert_eq!(result.full_latent_dimension, 6);
+        assert_eq!(result.reduced_latent_dimension, 4);
+        assert_eq!(result.sensitivity_width, 2);
+        assert!(result.shrunk_coordinates.is_empty());
+        assert!(
+            relative_error(result.laplace_nll, reference.laplace_nll) < 1e-10,
+            "composed={} joint={}",
+            result.laplace_nll,
+            reference.laplace_nll
+        );
+        for (c, j) in result.mode.iter().zip(&reference.mode) {
+            assert!(
+                (c - j).abs() < 1e-6,
+                "{:?} vs {:?}",
+                result.mode,
+                reference.mode
+            );
+        }
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn a_partial_group_shrink_keeps_the_arrow_algebra_exact() {
+        let pi = vec![vec![0.09, 0.03], vec![0.03, 0.04]];
+        let plan = iv_iov_plan(Kernel::Analytical, 0.2, &pi, Residual::Proportional(0.1));
+        let subject = repeated_occasions_subject(3, 24.0, 4);
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let latent = [0.05, 0.1, -0.05, -0.2, 0.1, 0.15, -0.1];
+        let (carrier, _) =
+            washout_truncated_carrier(&plan, &subject, &schedule, &latent, Default::default())
+                .unwrap();
+        // KAPPA_V of group 0 (partial), all of group 1, nothing of group 2.
+        let projection = KappaShrinkProjection::new(&plan, 3, &[2, 3, 4]).unwrap();
+        assert_eq!(projection.searched_block_sizes(), vec![1, 0, 2]);
+        let hessian = projection.project_curvature(&carrier.hessian);
+        let gradient = projection.project_gradient(&carrier.gradient);
+        // The group-0 and group-2 blocks stay decoupled.
+        for a in 1..2 {
+            for b in 2..4 {
+                assert_eq!(hessian[a][b], 0.0);
+                assert_eq!(hessian[b][a], 0.0);
+            }
+        }
+        let arrow = ArrowSchur {
+            q: 1,
+            block_sizes: projection.searched_block_sizes(),
+        };
+        let arrow_step = arrow.newton_step(&hessian, &gradient).unwrap();
+        let dense_step = DenseDampedCholesky
+            .newton_step(&hessian, &gradient)
+            .unwrap();
+        for (a, d) in arrow_step.iter().zip(&dense_step) {
+            assert!(
+                (a - d).abs() < 1e-12,
+                "arrow={arrow_step:?} dense={dense_step:?}"
+            );
+        }
+        let arrow_logdet = arrow.log_determinant(&hessian).unwrap();
+        let dense_logdet = DenseDampedCholesky.log_determinant(&hessian).unwrap();
+        assert!((arrow_logdet - dense_logdet).abs() < 1e-12);
+        // The shrunk KAPPA_V follows its conditional prior mean given KAPPA_CL.
+        let lifted = projection.lift(&[0.05, 0.1, 0.15, -0.1]);
+        assert_eq!(lifted[3..5], [0.0, 0.0]);
+        assert!((lifted[2] - 0.03 / 0.09 * 0.1).abs() < 1e-15);
+    }
+
+    fn two_sampled_occasions(gap: f64, amount: f64) -> SubjectEvents {
+        let mut records = vec![(0.0, Some(amount))];
+        records.extend((1..=4).map(|i| (2.0 * i as f64, None)));
+        records.push((gap, Some(amount)));
+        records.extend((1..=4).map(|i| (gap + 2.0 * i as f64, None)));
+        subject_from(&records, amount / 100.0)
+    }
+
+    fn switch_diagnostics(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> (f64, f64) {
+        let schedule = build_subject_schedule(&every_dose_rule(), subject).unwrap();
+        let (_, diagnostics) =
+            washout_truncated_carrier(plan, subject, &schedule, &[0.0; 3], Default::default())
+                .unwrap();
+        assert_eq!(diagnostics.dropped_carry_over_sensitivity.len(), 1);
+        (
+            diagnostics.dropped_carry_over_sensitivity[0],
+            diagnostics.normalized_dropped_carry_over_sensitivity[0],
+        )
+    }
+
+    #[test]
+    fn normalized_dropped_sensitivity_is_unitless_and_falls_with_washout() {
+        let plan = clearance_plan(Kernel::Analytical);
+        let (raw, normalized) = switch_diagnostics(&plan, &two_sampled_occasions(24.0, 100.0));
+        let (raw_scaled, normalized_scaled) =
+            switch_diagnostics(&plan, &two_sampled_occasions(24.0, 100_000.0));
+        assert!(relative_error(raw_scaled, 1000.0 * raw) < 1e-12);
+        assert!(relative_error(normalized_scaled, normalized) < 1e-12);
+
+        let k = 4.0 / 20.0;
+        let mut previous_normalized = f64::INFINITY;
+        let mut previous_at_switch = 0.0;
+        for gap in [12.0, 24.0, 48.0, 96.0] {
+            let (raw, normalized) = switch_diagnostics(&plan, &two_sampled_occasions(gap, 100.0));
+            assert!(
+                normalized < previous_normalized,
+                "gap={gap}: {normalized} !< {previous_normalized}"
+            );
+            // The peak is right after the second dose, 100·(1 + e), e = exp(−k·gap). At κ = 0 the
+            // dropped gradient is k·gap·100e and the dropped Hessian (κκ plus both η–κ entries, all
+            // equal for CL = CL·exp(η + κ)) has Frobenius norm √3·|k·gap·(k·gap − 1)|·100e.
+            let (kt, e) = (k * gap, (-k * gap).exp());
+            let expected = kt.max(3.0_f64.sqrt() * (kt * (kt - 1.0)).abs()) * e / (1.0 + e);
+            assert!(
+                relative_error(normalized, expected) < 1e-9,
+                "gap={gap}: {normalized} vs {expected}"
+            );
+            // The rejected alternative — dividing by the state at the switch — is k·gap and grows
+            // with washout: it would flag exactly the switches the truncation handles best.
+            let at_switch = raw / (100.0 * (-k * gap).exp());
+            assert!(relative_error(at_switch, k * gap) < 1e-9);
+            assert!(at_switch > previous_at_switch);
+            previous_normalized = normalized;
+            previous_at_switch = at_switch;
+        }
+    }
+
+    #[test]
+    fn falls_back_to_joint_above_the_tolerance_and_not_below_it() {
+        let plan = clearance_plan(Kernel::Analytical);
+        let close = repeated_occasions_subject(3, 12.0, 4);
+        let schedule = build_subject_schedule(&every_dose_rule(), &close).unwrap();
+        let fell_back = composed(
+            &plan,
+            &close,
+            &schedule,
+            &policy(true, Some(0.01), block_with(1e-2)),
+        );
+        let joint_path = composed(
+            &plan,
+            &close,
+            &schedule,
+            &policy(true, Some(0.01), CarryOverTreatment::Joint),
+        );
+        assert_eq!(fell_back.carrier, ComposedCarrier::Joint);
+        let attempt = fell_back.block_attempt.as_ref().unwrap();
+        let max_normalized = attempt.max_normalized_dropped_carry_over_sensitivity();
+        assert!(max_normalized > 0.1, "{max_normalized}");
+        assert_eq!(
+            fell_back.fallback,
+            Some(FallbackReason::DroppedSensitivityAboveTolerance { max_normalized })
+        );
+        assert_eq!(fell_back.laplace_nll, joint_path.laplace_nll);
+        assert_eq!(fell_back.mode, joint_path.mode);
+        // The block value it rejected really was worse.
+        assert!(
+            (attempt.laplace_nll.unwrap() - joint_path.laplace_nll).abs() > 1e-3,
+            "{attempt:?}"
+        );
+
+        let far = repeated_occasions_subject(3, 72.0, 4);
+        let schedule = build_subject_schedule(&every_dose_rule(), &far).unwrap();
+        let kept = composed(
+            &plan,
+            &far,
+            &schedule,
+            &policy(true, Some(0.01), block_with(1e-2)),
+        );
+        assert_eq!(kept.carrier, ComposedCarrier::BlockElimination);
+        assert!(kept.fallback.is_none());
+        assert!(
+            kept.block_attempt
+                .as_ref()
+                .unwrap()
+                .max_normalized_dropped_carry_over_sensitivity()
+                < 1e-3
+        );
+    }
+
+    #[test]
+    fn dropped_curvature_alone_can_trigger_the_fallback() {
+        let plan = clearance_plan(Kernel::Analytical);
+        // An unsampled dose, then six samples 20% above the typical profile 36h later. The carried
+        // gradient is small (k·T·e^{−kT} ≈ 0.005 of the peak), but the dropped curvature is k·T
+        // times larger and, weighted by those residuals, moves the Laplace logdet.
+        let mut records = vec![(0.0, Some(100.0)), (36.0, Some(100.0))];
+        records.extend((1..=6).map(|i| (36.0 + 1.5 * i as f64, None)));
+        let subject = subject_from(&records, 1.2);
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let reference = joint(&plan, &subject, &schedule);
+        let unscreened = block(&plan, &subject, &schedule);
+        assert!(
+            (unscreened.laplace_nll - reference.laplace_nll).abs() > 0.03,
+            "block={} joint={}",
+            unscreened.laplace_nll,
+            reference.laplace_nll
+        );
+        let first_order_only = unscreened.dropped_carry_over_sensitivity[0] / 100.0;
+        assert!(first_order_only < 0.01, "{first_order_only}");
+        let result = composed(
+            &plan,
+            &subject,
+            &schedule,
+            &policy(true, Some(0.01), block_with(0.01)),
+        );
+        assert!(matches!(
+            result.fallback,
+            Some(FallbackReason::DroppedSensitivityAboveTolerance { max_normalized }) if max_normalized > 0.01
+        ));
+        assert_eq!(result.carrier, ComposedCarrier::Joint);
+    }
+
+    #[test]
+    fn a_non_converged_block_search_falls_back_and_is_recorded() {
+        let plan = clearance_plan(Kernel::Analytical);
+        let subject = repeated_occasions_subject(3, 72.0, 4);
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let result = evaluate_subject_occasion_aware_composed(
+            &plan,
+            &subject,
+            &schedule,
+            &policy(false, None, block_with(f64::INFINITY)),
+            1e-6,
+            1,
+            Default::default(),
+        )
+        .unwrap();
+        assert_eq!(result.fallback, Some(FallbackReason::BlockNotConverged));
+        assert!(!result.block_attempt.unwrap().converged);
+        assert_eq!(result.carrier, ComposedCarrier::Joint);
+        // The fallback shares the iteration cap, and its own non-convergence is reported too.
+        assert!(!result.converged);
+    }
+
+    #[test]
+    fn rejects_invalid_policy_numbers() {
+        let plan = clearance_plan(Kernel::Analytical);
+        let subject = repeated_occasions_subject(1, 24.0, 4);
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        for bad in [
+            policy(false, Some(f64::NAN), CarryOverTreatment::Joint),
+            policy(false, Some(-1.0), CarryOverTreatment::Joint),
+            policy(false, None, block_with(f64::NAN)),
+        ] {
+            assert!(evaluate_subject_occasion_aware_composed(
+                &plan,
+                &subject,
+                &schedule,
+                &bad,
+                1e-6,
+                50,
+                Default::default()
+            )
+            .is_err());
+        }
+    }
+
+    #[test]
+    fn generic_ode_agrees_with_the_analytical_kernel() {
+        let _guard = crate::telemetry::test_guard();
+        let analytical = clearance_plan(Kernel::Analytical);
+        let ode = clearance_plan(Kernel::GenericOde);
+        let mut records = Vec::new();
+        for occasion in 0..4 {
+            let start = 24.0 * occasion as f64;
+            records.push((start, Some(100.0)));
+            if occasion < 3 {
+                records.extend((1..=4).map(|i| (start + 2.0 * i as f64, None)));
+            }
+        }
+        let subject = subject_from(&records, 1.0);
+        let mut ode_subject = subject.clone();
+        for event in &mut ode_subject.events {
+            if let mantra_data::EventKind::Observation { value } = &mut event.event {
+                *value *= 20.0;
+            }
+        }
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let choice = policy(true, Some(0.01), block_with(1.0));
+        let a = composed(&analytical, &subject, &schedule, &choice);
+        let o = composed(&ode, &ode_subject, &schedule, &choice);
+        assert_eq!(a.carrier, ComposedCarrier::BlockElimination);
+        assert_eq!(o.carrier, ComposedCarrier::BlockElimination);
+        assert_eq!(a.marginalized_groups, o.marginalized_groups);
+        assert_eq!(a.shrunk_coordinates, o.shrunk_coordinates);
+        for (x, y) in a.mode.iter().zip(&o.mode) {
+            assert!(
+                (x - y).abs() < 1e-4,
+                "analytical={:?} ode={:?}",
+                a.mode,
+                o.mode
+            );
+        }
+        let shifted = o.laplace_nll - 12.0 * 20.0_f64.ln();
+        assert!((a.laplace_nll - shifted).abs() < 1e-3);
+        let normalized = |result: &ComposedLatentTreatmentResult| {
+            result
+                .block_attempt
+                .as_ref()
+                .unwrap()
+                .normalized_dropped_carry_over_sensitivity
+                .clone()
+        };
+        for (x, y) in normalized(&a).iter().zip(&normalized(&o)) {
+            assert!((x - y).abs() < 1e-3 * x.abs().max(1e-3), "{x} vs {y}");
+        }
+    }
+
+    #[test]
+    fn every_dose_oral_ka_iov_composes_close_to_joint_laplace() {
+        let plan = oral_ka_iov_plan(0.3);
+        // Ten daily doses: dense sampling after dose 0, troughs before doses 3 and 6, then three
+        // trailing unsampled doses.
+        let mut samples: Vec<(usize, f64)> = [0.5, 1.0, 2.0, 4.0, 8.0, 12.0]
+            .iter()
+            .map(|&h| (0, h))
+            .collect();
+        samples.extend([(2, 23.5), (5, 23.5), (6, 3.0)]);
+        let subject = oral_qd_subject(10, &samples, 1.1);
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let reference = joint(&plan, &subject, &schedule);
+        let result = composed(
+            &plan,
+            &subject,
+            &schedule,
+            &policy(true, Some(0.01), block_with(f64::INFINITY)),
+        );
+        assert_eq!(
+            result.carrier,
+            ComposedCarrier::BlockElimination,
+            "{result:?}"
+        );
+        assert!(result.converged);
+        assert_eq!(result.marginalized_groups, vec![7, 8, 9]);
+        assert_eq!(result.sensitivity_width, 4);
+        let max_normalized = result
+            .block_attempt
+            .as_ref()
+            .unwrap()
+            .max_normalized_dropped_carry_over_sensitivity();
+        // Ka's effect does not wash out with the gut: the central amount left at the next dose still
+        // depends on how fast the previous dose was absorbed (the carried gradient is ~1.8% of the
+        // peak, the carried curvature ~5.6%). The diagnostic reports it — above a 1% tolerance —
+        // yet the Laplace value moves by under a millinat here: the normalized diagnostic is a
+        // conservative, design-dependent proxy, not a nats bound.
+        assert!(
+            (0.02..0.1).contains(&max_normalized),
+            "max_normalized={max_normalized}"
+        );
+        let error = (result.laplace_nll - reference.laplace_nll).abs();
+        assert!(error < 5e-3, "error={error}");
+        // Troughs carry about a sixth of the prior precision; the rich day about ten times it.
+        assert_eq!(result.shrunk_coordinates.len(), 3);
+        assert!(result.relative_information[0] > 5.0);
+    }
+}

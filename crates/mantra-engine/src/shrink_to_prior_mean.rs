@@ -24,6 +24,7 @@ use mantra_data::SubjectEvents;
 use mantra_model::{cholesky, ExecutableModelPlan};
 use mantra_types::Result;
 
+use crate::block_elimination::ArrowSchur;
 use crate::occasion_execution::{
     conditional_nll_occasion_aware_gradient_hessian, evaluate_subject_occasion_aware_laplace,
     laplace_nll_from, newton_mode_search, subject_occasion_aware_data_fisher_information,
@@ -61,10 +62,27 @@ pub struct ShrinkToPriorMeanResult {
 
 /// The linear lift `latent = T · searched` from the identified coordinates to the full latent
 /// vector: identity rows for identified coordinates, conditional-mean rows for shrunk ones.
+///
+/// `T` is block diagonal — the eta block is the identity, and each group's kappa block mixes only
+/// within that group — so it is stored per block. Projecting an arrow-shaped Hessian therefore
+/// yields an arrow-shaped one again, with block sizes [`Self::searched_block_sizes`].
 #[derive(Debug, Clone)]
 pub(crate) struct KappaShrinkProjection {
-    /// `n × n_A`.
-    lift_matrix: Vec<Vec<f64>>,
+    blocks: Vec<LiftBlock>,
+}
+
+#[derive(Debug, Clone)]
+struct LiftBlock {
+    full_offset: usize,
+    searched_offset: usize,
+    /// `full block size × searched block size`.
+    lift: Vec<Vec<f64>>,
+}
+
+impl LiftBlock {
+    fn searched_size(&self) -> usize {
+        self.lift.first().map_or(0, Vec::len)
+    }
 }
 
 impl KappaShrinkProjection {
@@ -76,31 +94,37 @@ impl KappaShrinkProjection {
     ) -> Result<Self> {
         let q = model.eta_dimension();
         let r = model.kappa_dimension();
-        let n = q + r * group_count;
-        let identified: Vec<usize> = (0..n).filter(|index| !shrunk.contains(index)).collect();
-        let column_of = |index: usize| identified.iter().position(|&a| a == index);
-        let mut lift_matrix = vec![vec![0.0; identified.len()]; n];
-        for (column, &a) in identified.iter().enumerate() {
-            lift_matrix[a][column] = 1.0;
-        }
-        if r > 0 {
-            let pi = &model
-                .occasion_block
-                .as_ref()
-                .expect("r > 0 implies an occasion block")
-                .pi;
-            for group in 0..group_count {
-                let offset = q + group * r;
-                let local_shrunk: Vec<usize> = (0..r)
-                    .filter(|local| shrunk.contains(&(offset + local)))
-                    .collect();
-                let local_identified: Vec<usize> = (0..r)
-                    .filter(|local| !shrunk.contains(&(offset + local)))
-                    .collect();
-                if local_shrunk.is_empty() || local_identified.is_empty() {
-                    // Nothing shrunk, or the whole group shrunk: its conditional mean is exactly 0.
-                    continue;
-                }
+        let identity = |size: usize| -> Vec<Vec<f64>> {
+            (0..size)
+                .map(|i| (0..size).map(|j| if i == j { 1.0 } else { 0.0 }).collect())
+                .collect()
+        };
+        let mut blocks = vec![LiftBlock {
+            full_offset: 0,
+            searched_offset: 0,
+            lift: identity(q),
+        }];
+        let mut searched_offset = q;
+        for group in 0..group_count {
+            let offset = q + group * r;
+            let local_identified: Vec<usize> = (0..r)
+                .filter(|local| !shrunk.contains(&(offset + local)))
+                .collect();
+            let mut lift = vec![vec![0.0; local_identified.len()]; r];
+            for (column, &a) in local_identified.iter().enumerate() {
+                lift[a][column] = 1.0;
+            }
+            let local_shrunk: Vec<usize> = (0..r)
+                .filter(|local| shrunk.contains(&(offset + local)))
+                .collect();
+            // Nothing shrunk, or the whole group shrunk (its conditional mean is exactly 0): the
+            // lift is already complete. Otherwise shrunk rows get `Π_UA Π_AA⁻¹`.
+            if !local_shrunk.is_empty() && !local_identified.is_empty() {
+                let pi = &model
+                    .occasion_block
+                    .as_ref()
+                    .expect("r > 0 implies an occasion block")
+                    .pi;
                 let pi_aa: Vec<Vec<f64>> = local_identified
                     .iter()
                     .map(|&a| local_identified.iter().map(|&b| pi[a][b]).collect())
@@ -108,70 +132,93 @@ impl KappaShrinkProjection {
                 let pi_aa_lower = cholesky(&pi_aa)?;
                 for &u in &local_shrunk {
                     let rhs: Vec<f64> = local_identified.iter().map(|&a| pi[u][a]).collect();
-                    let weights = solve_cholesky(&pi_aa_lower, &rhs)?;
-                    for (&a, weight) in local_identified.iter().zip(weights) {
-                        let column = column_of(offset + a).expect("identified");
-                        lift_matrix[offset + u][column] = weight;
+                    lift[u] = solve_cholesky(&pi_aa_lower, &rhs)?;
+                }
+            }
+            let block = LiftBlock {
+                full_offset: offset,
+                searched_offset,
+                lift,
+            };
+            searched_offset += block.searched_size();
+            blocks.push(block);
+        }
+        Ok(Self { blocks })
+    }
+
+    pub(crate) fn searched_dimension(&self) -> usize {
+        self.blocks.iter().map(LiftBlock::searched_size).sum()
+    }
+
+    /// Searched width of each kappa group's block, in group order (the eta block excluded).
+    pub(crate) fn searched_block_sizes(&self) -> Vec<usize> {
+        self.blocks[1..]
+            .iter()
+            .map(LiftBlock::searched_size)
+            .collect()
+    }
+
+    pub(crate) fn lift(&self, searched: &[f64]) -> Vec<f64> {
+        let mut full = Vec::new();
+        for block in &self.blocks {
+            let x = &searched[block.searched_offset..block.searched_offset + block.searched_size()];
+            full.extend(
+                block
+                    .lift
+                    .iter()
+                    .map(|row| row.iter().zip(x).map(|(t, x)| t * x).sum::<f64>()),
+            );
+        }
+        full
+    }
+
+    /// `Tᵀ g`.
+    pub(crate) fn project_gradient(&self, gradient: &[f64]) -> Vec<f64> {
+        let mut projected = Vec::with_capacity(self.searched_dimension());
+        for block in &self.blocks {
+            let g = &gradient[block.full_offset..block.full_offset + block.lift.len()];
+            projected.extend((0..block.searched_size()).map(|column| {
+                block
+                    .lift
+                    .iter()
+                    .zip(g)
+                    .map(|(row, g)| row[column] * g)
+                    .sum::<f64>()
+            }));
+        }
+        projected
+    }
+
+    /// `Tᵀ H T`, block by block.
+    pub(crate) fn project_curvature(&self, hessian: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        let m = self.searched_dimension();
+        let mut projected = vec![vec![0.0; m]; m];
+        for left in &self.blocks {
+            for right in &self.blocks {
+                // H_lr T_r: left full rows × right searched columns.
+                let h_t: Vec<Vec<f64>> = (0..left.lift.len())
+                    .map(|i| {
+                        let row = &hessian[left.full_offset + i]
+                            [right.full_offset..right.full_offset + right.lift.len()];
+                        (0..right.searched_size())
+                            .map(|column| {
+                                row.iter()
+                                    .zip(&right.lift)
+                                    .map(|(h, t)| h * t[column])
+                                    .sum::<f64>()
+                            })
+                            .collect()
+                    })
+                    .collect();
+                for a in 0..left.searched_size() {
+                    for b in 0..right.searched_size() {
+                        projected[left.searched_offset + a][right.searched_offset + b] =
+                            left.lift.iter().zip(&h_t).map(|(t, ht)| t[a] * ht[b]).sum();
                     }
                 }
             }
         }
-        Ok(Self { lift_matrix })
-    }
-
-    pub(crate) fn searched_dimension(&self) -> usize {
-        self.lift_matrix.first().map_or(0, Vec::len)
-    }
-
-    pub(crate) fn lift(&self, searched: &[f64]) -> Vec<f64> {
-        self.lift_matrix
-            .iter()
-            .map(|row| row.iter().zip(searched).map(|(t, x)| t * x).sum())
-            .collect()
-    }
-
-    /// `Tᵀ g`.
-    fn project_gradient(&self, gradient: &[f64]) -> Vec<f64> {
-        (0..self.searched_dimension())
-            .map(|column| {
-                self.lift_matrix
-                    .iter()
-                    .zip(gradient)
-                    .map(|(row, g)| row[column] * g)
-                    .sum()
-            })
-            .collect()
-    }
-
-    /// `Tᵀ H T`.
-    fn project_curvature(&self, hessian: &[Vec<f64>]) -> Vec<Vec<f64>> {
-        let m = self.searched_dimension();
-        let h_t: Vec<Vec<f64>> = hessian
-            .iter()
-            .map(|row| {
-                (0..m)
-                    .map(|column| {
-                        row.iter()
-                            .zip(&self.lift_matrix)
-                            .map(|(h, t)| h * t[column])
-                            .sum()
-                    })
-                    .collect()
-            })
-            .collect();
-        (0..m)
-            .map(|a| {
-                (0..m)
-                    .map(|b| {
-                        self.lift_matrix
-                            .iter()
-                            .zip(&h_t)
-                            .map(|(t, ht)| t[a] * ht[b])
-                            .sum()
-                    })
-                    .collect()
-            })
-            .collect()
+        projected
     }
 }
 
@@ -231,34 +278,145 @@ pub fn evaluate_subject_occasion_aware_shrink_to_prior_mean(
         });
     }
 
-    let kappa_ids = &model
-        .occasion_block
-        .as_ref()
-        .expect("a shrunk kappa coordinate implies an occasion block")
-        .kappa_ids;
-    let shrunk_coordinate_labels = shrunk_coordinates
+    let shrunk_coordinate_labels = shrunk_coordinate_labels(model, schedule, &shrunk_coordinates);
+    let fully_shrunk_groups = fully_shrunk_groups(model, group_count, &shrunk_coordinates);
+    let search = shrunk_mode_search(
+        model,
+        group_count,
+        &shrunk_coordinates,
+        |latent| {
+            conditional_nll_occasion_aware_gradient_hessian(
+                model,
+                subject,
+                schedule,
+                latent,
+                generic_ode_solver,
+            )
+            .map(|carrier| (carrier, ()))
+        },
+        ShrinkCurvature::Dense,
+        LineSearchMerit::ObjectiveValue,
+        tolerance,
+        max_iterations,
+    )?;
+    Ok(ShrinkToPriorMeanResult {
+        mode: search.mode,
+        shrunk_coordinates,
+        shrunk_coordinate_labels,
+        fully_shrunk_groups,
+        data_information_diagonal,
+        reduced_latent_dimension: search.reduced_latent_dimension,
+        full_latent_dimension: n,
+        conditional_nll: search.carrier.conditional_nll,
+        laplace_nll: laplace_nll_from(search.carrier.conditional_nll, search.logdet, n),
+        iterations: search.iterations,
+        converged: search.converged,
+        reduced_gradient_norm: search.reduced_gradient_norm,
+        full_gradient_norm: search.full_gradient_norm,
+    })
+}
+
+/// `<kappa id>@<group label>` for each global kappa coordinate index.
+pub(crate) fn shrunk_coordinate_labels(
+    model: &ExecutableModelPlan,
+    schedule: &SubjectOccasionSchedule,
+    shrunk: &[usize],
+) -> Vec<String> {
+    let q = model.eta_dimension();
+    let r = model.kappa_dimension();
+    let Some(occasion_block) = model.occasion_block.as_ref() else {
+        return Vec::new();
+    };
+    shrunk
         .iter()
         .map(|&index| {
             let group = (index - q) / r;
             let local = (index - q) % r;
-            format!("{}@{}", kappa_ids[local].0, schedule.groups[group].label)
+            format!(
+                "{}@{}",
+                occasion_block.kappa_ids[local].0, schedule.groups[group].label
+            )
         })
-        .collect();
-    let fully_shrunk_groups = (0..group_count)
-        .filter(|group| (0..r).all(|local| shrunk_coordinates.contains(&(q + group * r + local))))
-        .collect();
+        .collect()
+}
 
-    let projection = KappaShrinkProjection::new(model, group_count, &shrunk_coordinates)?;
+/// Groups every one of whose kappa coordinates is in `shrunk`.
+pub(crate) fn fully_shrunk_groups(
+    model: &ExecutableModelPlan,
+    group_count: usize,
+    shrunk: &[usize],
+) -> Vec<usize> {
+    let q = model.eta_dimension();
+    let r = model.kappa_dimension();
+    if shrunk.is_empty() {
+        return Vec::new();
+    }
+    (0..group_count)
+        .filter(|group| (0..r).all(|local| shrunk.contains(&(q + group * r + local))))
+        .collect()
+}
+
+/// Which linear algebra a shrunk search uses: dense for the full-width carrier, arrow-structured
+/// for the washout-truncated one (issue #52 Stage 2 composition).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ShrinkCurvature {
+    Dense,
+    Arrow,
+}
+
+/// A Newton search restricted to the identified coordinates, lifted back to full width.
+pub(crate) struct ShrunkModeSearch<X> {
+    pub mode: Vec<f64>,
+    /// The full-width carrier at `mode`, and whatever else the evaluation reported there.
+    pub carrier: SubjectModeCarrier,
+    pub extra: X,
+    /// `logdet` of the full-width curvature at `mode`.
+    pub logdet: f64,
+    pub reduced_latent_dimension: usize,
+    pub iterations: usize,
+    pub converged: bool,
+    pub reduced_gradient_norm: f64,
+    pub full_gradient_norm: f64,
+}
+
+/// The shared core of `shrink_to_prior_mean` and the composed treatment: builds the conditional-
+/// prior-mean lift for `shrunk`, searches the projected objective of `evaluate_full` (a full-width
+/// carrier, plus any extra report `X`), and evaluates the full-width carrier and `logdet` at the
+/// lifted mode.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn shrunk_mode_search<F, X>(
+    model: &ExecutableModelPlan,
+    group_count: usize,
+    shrunk: &[usize],
+    evaluate_full: F,
+    curvature: ShrinkCurvature,
+    merit: LineSearchMerit,
+    tolerance: f64,
+    max_iterations: usize,
+) -> Result<ShrunkModeSearch<X>>
+where
+    F: Fn(&[f64]) -> Result<(SubjectModeCarrier, X)>,
+{
+    let q = model.eta_dimension();
+    let r = model.kappa_dimension();
+    let projection = KappaShrinkProjection::new(model, group_count, shrunk)?;
     let reduced_latent_dimension = projection.searched_dimension();
+    let (searched_algebra, full_algebra): (Box<dyn ModeLinearAlgebra>, Box<dyn ModeLinearAlgebra>) =
+        match curvature {
+            ShrinkCurvature::Dense => {
+                (Box::new(DenseDampedCholesky), Box::new(DenseDampedCholesky))
+            }
+            ShrinkCurvature::Arrow => (
+                Box::new(ArrowSchur {
+                    q,
+                    block_sizes: projection.searched_block_sizes(),
+                }),
+                Box::new(ArrowSchur::uniform(q, r, group_count)),
+            ),
+        };
     let outcome = newton_mode_search(
         |searched| {
-            let full = conditional_nll_occasion_aware_gradient_hessian(
-                model,
-                subject,
-                schedule,
-                &projection.lift(searched),
-                generic_ode_solver,
-            )?;
+            let (full, _) = evaluate_full(&projection.lift(searched))?;
             Ok(SubjectModeCarrier {
                 conditional_nll: full.conditional_nll,
                 gradient: projection.project_gradient(&full.gradient),
@@ -269,30 +427,19 @@ pub fn evaluate_subject_occasion_aware_shrink_to_prior_mean(
         vec![0.0; reduced_latent_dimension],
         tolerance,
         max_iterations,
-        &DenseDampedCholesky,
-        LineSearchMerit::ObjectiveValue,
+        searched_algebra.as_ref(),
+        merit,
     )?;
-
     let mode = projection.lift(&outcome.point);
-    let full = conditional_nll_occasion_aware_gradient_hessian(
-        model,
-        subject,
-        schedule,
-        &mode,
-        generic_ode_solver,
-    )?;
-    let logdet = DenseDampedCholesky.log_determinant(&full.hessian)?;
-    let full_gradient_norm = full.gradient.iter().map(|g| g * g).sum::<f64>().sqrt();
-    Ok(ShrinkToPriorMeanResult {
+    let (carrier, extra) = evaluate_full(&mode)?;
+    let logdet = full_algebra.log_determinant(&carrier.hessian)?;
+    let full_gradient_norm = carrier.gradient.iter().map(|g| g * g).sum::<f64>().sqrt();
+    Ok(ShrunkModeSearch {
         mode,
-        shrunk_coordinates,
-        shrunk_coordinate_labels,
-        fully_shrunk_groups,
-        data_information_diagonal,
+        carrier,
+        extra,
+        logdet,
         reduced_latent_dimension,
-        full_latent_dimension: n,
-        conditional_nll: full.conditional_nll,
-        laplace_nll: laplace_nll_from(full.conditional_nll, logdet, n),
         iterations: outcome.iterations,
         converged: outcome.converged,
         reduced_gradient_norm: outcome.gradient_norm,
