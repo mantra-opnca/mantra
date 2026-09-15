@@ -1,0 +1,242 @@
+{
+  "schema_version": "mantra.occasion-schedule/v1alpha1",
+  "model_id": "oral-one-compartment-iov-formulation",
+  "block_id": "IOV",
+  "effects": [
+    "KAPPA_CL"
+  ],
+  "rule": {
+    "trigger": {
+      "kind": "dose",
+      "tag_change": "formulation"
+    },
+    "sharing": {
+      "mode": "pooled_by_key",
+      "key": {
+        "source": "dose_tag",
+        "tag": "formulation"
+      }
+    },
+    "before_first_boundary": "reject"
+  },
+  "summary": {
+    "subjects": 3,
+    "total_groups": 5,
+    "total_occasions": 7,
+    "subjects_by_group_count": {
+      "1": 1,
+      "2": 2
+    },
+    "groups_by_informativeness": {
+      "directly_observed": 5
+    }
+  },
+  "warnings": [],
+  "subjects": [
+    {
+      "subject": "subject-1",
+      "occasions": [
+        {
+          "ordinal": 0,
+          "group": 0,
+          "label": "tablet",
+          "trigger_source_row": 0,
+          "start_time": 0.0
+        },
+        {
+          "ordinal": 1,
+          "group": 1,
+          "label": "solution",
+          "trigger_source_row": 4,
+          "start_time": 168.0
+        },
+        {
+          "ordinal": 2,
+          "group": 0,
+          "label": "tablet",
+          "trigger_source_row": 7,
+          "start_time": 336.0
+        }
+      ],
+      "groups": [
+        {
+          "index": 0,
+          "key": "level:tablet",
+          "label": "tablet",
+          "occasions": [
+            0,
+            2
+          ],
+          "record_count": 8,
+          "dose_count": 2,
+          "included_observation_count": 4,
+          "informativeness": "directly_observed"
+        },
+        {
+          "index": 1,
+          "key": "level:solution",
+          "label": "solution",
+          "occasions": [
+            1
+          ],
+          "record_count": 4,
+          "dose_count": 1,
+          "included_observation_count": 2,
+          "informativeness": "directly_observed"
+        }
+      ],
+      "record_group": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0
+      ],
+      "record_occasion": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2
+      ],
+      "unconsumed_series": {
+        "period": 3
+      }
+    },
+    {
+      "subject": "subject-2",
+      "occasions": [
+        {
+          "ordinal": 0,
+          "group": 0,
+          "label": "solution",
+          "trigger_source_row": 9,
+          "start_time": 0.0
+        },
+        {
+          "ordinal": 1,
+          "group": 1,
+          "label": "tablet",
+          "trigger_source_row": 11,
+          "start_time": 168.0
+        },
+        {
+          "ordinal": 2,
+          "group": 0,
+          "label": "solution",
+          "trigger_source_row": 13,
+          "start_time": 336.0
+        }
+      ],
+      "groups": [
+        {
+          "index": 0,
+          "key": "level:solution",
+          "label": "solution",
+          "occasions": [
+            0,
+            2
+          ],
+          "record_count": 5,
+          "dose_count": 2,
+          "included_observation_count": 1,
+          "informativeness": "directly_observed"
+        },
+        {
+          "index": 1,
+          "key": "level:tablet",
+          "label": "tablet",
+          "occasions": [
+            1
+          ],
+          "record_count": 3,
+          "dose_count": 1,
+          "included_observation_count": 1,
+          "informativeness": "directly_observed"
+        }
+      ],
+      "record_group": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "record_occasion": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        2
+      ],
+      "unconsumed_series": {
+        "period": 3
+      }
+    },
+    {
+      "subject": "subject-3",
+      "occasions": [
+        {
+          "ordinal": 0,
+          "group": 0,
+          "label": "tablet",
+          "trigger_source_row": 14,
+          "start_time": 0.0
+        }
+      ],
+      "groups": [
+        {
+          "index": 0,
+          "key": "level:tablet",
+          "label": "tablet",
+          "occasions": [
+            0
+          ],
+          "record_count": 6,
+          "dose_count": 2,
+          "included_observation_count": 1,
+          "informativeness": "directly_observed"
+        }
+      ],
+      "record_group": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "record_occasion": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "unconsumed_series": {
+        "period": 2
+      }
+    }
+  ]
+}

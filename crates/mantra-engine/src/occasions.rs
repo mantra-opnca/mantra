@@ -1,0 +1,1056 @@
+//! Occasion schedules for occasion-level random effects (issue #52).
+//!
+//! An occasion-level block's rule is resolved against a subject's *compiled* record order
+//! `(time, order, source_row)` — before dose lowering, because lag moves a dose's action and
+//! lowering synthesizes infusion stops that are not source records. The trigger record and every
+//! record ordered after it belong to the new occasion; a record at the same timestamp but ordered
+//! before the trigger stays in the previous occasion.
+//!
+//! The schedule also classifies every occasion group structurally, from the timeline alone and
+//! without fitting: a group with no included observation at or after its first record cannot
+//! influence any likelihood term, which is the exact precondition for marginalizing its effects
+//! analytically rather than estimating them.
+
+use mantra_data::{
+    series_event_counts, DeclaredValueType, DoseAdministration, EventDeclarations, EventKind,
+    SegmentedPopulation, SeriesValue, SubjectEvents,
+};
+use mantra_model::{
+    OccasionKey, OccasionMissingValue, OccasionRule, OccasionSharing, OccasionTrigger,
+    PreBoundaryPolicy, RandomEffectBlock, RandomEffectLevel, ScientificModel,
+};
+use mantra_types::{MantraError, Result, SubjectId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+pub const OCCASION_SCHEDULE_SCHEMA: &str = "mantra.occasion-schedule/v1alpha1";
+
+/// Label of the group formed by records before a subject's first boundary under
+/// `before_first_boundary: own_occasion`.
+pub const BEFORE_FIRST_BOUNDARY_LABEL: &str = "<before_first_boundary>";
+
+/// What the timeline alone says about whether a group's effects can reach the likelihood.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum OccasionInformativeness {
+    /// No included (observed or censored) observation is ordered at or after the group's first
+    /// record, so its effects cannot affect any likelihood term.
+    StructurallyNonInformative,
+    /// The group contains no included observation, but later observations exist; its effects
+    /// can reach the likelihood only through carried-over state or doses.
+    CarryOverOnly,
+    /// The group contains at least one included observation.
+    DirectlyObserved,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Occasion {
+    /// Zero-based occasion ordinal within the subject.
+    pub ordinal: usize,
+    /// The group whose effects this occasion uses.
+    pub group: usize,
+    pub label: String,
+    /// Source row of the trigger record; `None` for the pre-boundary occasion.
+    pub trigger_source_row: Option<usize>,
+    pub start_time: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OccasionGroup {
+    pub index: usize,
+    /// The pooling key, for pooled groups.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    pub label: String,
+    pub occasions: Vec<usize>,
+    pub record_count: usize,
+    pub dose_count: usize,
+    /// Observed or censored records (missing and excluded records contribute no likelihood).
+    pub included_observation_count: usize,
+    pub informativeness: OccasionInformativeness,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectOccasionSchedule {
+    pub subject: SubjectId,
+    pub occasions: Vec<Occasion>,
+    pub groups: Vec<OccasionGroup>,
+    /// The group of each compiled record, parallel to the subject's compiled events.
+    pub record_group: Vec<usize>,
+    /// The occasion of each compiled record, parallel to the subject's compiled events.
+    pub record_occasion: Vec<usize>,
+    /// Series events of series the rule does not read, retained and counted.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub unconsumed_series: BTreeMap<String, usize>,
+}
+
+impl SubjectOccasionSchedule {
+    /// The number of occasion groups, i.e. the number of occasion effect vectors the subject draws.
+    pub fn group_count(&self) -> usize {
+        self.groups.len()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DesignWarning {
+    pub code: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OccasionScheduleSummary {
+    pub subjects: usize,
+    pub total_groups: usize,
+    pub total_occasions: usize,
+    /// Number of subjects by group count K.
+    pub subjects_by_group_count: BTreeMap<usize, usize>,
+    pub groups_by_informativeness: BTreeMap<OccasionInformativeness, usize>,
+}
+
+/// The `mantra inspect-occasions` report: the resolved schedule for every subject plus
+/// design-level warnings. It describes the data-and-rule structure only; it makes no claim about
+/// estimability beyond what the timeline structurally implies.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OccasionScheduleReport {
+    pub schema_version: String,
+    pub model_id: String,
+    pub block_id: String,
+    pub effects: Vec<String>,
+    pub rule: OccasionRule,
+    pub summary: OccasionScheduleSummary,
+    pub warnings: Vec<DesignWarning>,
+    pub subjects: Vec<SubjectOccasionSchedule>,
+}
+
+fn occasion_rule(block: &RandomEffectBlock) -> &OccasionRule {
+    match &block.level {
+        RandomEffectLevel::Occasion(rule) => rule,
+        RandomEffectLevel::Subject => unreachable!("occasion_block returns occasion-level blocks"),
+    }
+}
+
+/// The series or dose tag a rule reads a value from, if any.
+fn read_series(rule: &OccasionRule) -> Option<&str> {
+    match (&rule.trigger, &rule.sharing) {
+        (OccasionTrigger::SeriesChange { series }, _) => Some(series),
+        (
+            _,
+            OccasionSharing::PooledByKey {
+                key: OccasionKey::SeriesValue { series },
+            },
+        ) => Some(series),
+        _ => None,
+    }
+}
+
+fn read_tag(rule: &OccasionRule) -> Option<&str> {
+    match &rule.trigger {
+        OccasionTrigger::Dose {
+            tag_change: Some(tag),
+            ..
+        } => Some(tag),
+        _ => None,
+    }
+}
+
+/// Checks a rule against the event declarations it will read (existence, value types, and the
+/// explicit missing-value policy).
+pub fn validate_rule_against_declarations(
+    rule: &OccasionRule,
+    declarations: &EventDeclarations,
+) -> Result<()> {
+    let trigger_series = match &rule.trigger {
+        OccasionTrigger::SeriesOccurrence { series } | OccasionTrigger::SeriesChange { series } => {
+            Some(series.as_str())
+        }
+        OccasionTrigger::Dose { .. } => None,
+    };
+    if let Some(series) = trigger_series {
+        let declaration = declarations.series(series).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "occasion rule reads series '{series}', which the event document does not declare"
+            ))
+        })?;
+        let value_read = matches!(rule.trigger, OccasionTrigger::SeriesChange { .. })
+            || matches!(rule.sharing, OccasionSharing::PooledByKey { .. });
+        match &declaration.value {
+            DeclaredValueType::Marker if value_read => {
+                return Err(MantraError::Validation(format!(
+                    "occasion rule reads the value of marker series '{series}', which carries none"
+                )));
+            }
+            DeclaredValueType::Numeric { .. }
+                if matches!(rule.sharing, OccasionSharing::PooledByKey { .. }) =>
+            {
+                return Err(MantraError::Validation(format!(
+                    "occasion rule pools by numeric series '{series}'; numeric equality is not an occasion key"
+                )));
+            }
+            _ => {}
+        }
+    }
+    if let Some(tag) = read_tag(rule) {
+        if declarations.dose_tag(tag).is_none() {
+            return Err(MantraError::Validation(format!(
+                "occasion rule reads dose tag '{tag}', which the event document does not declare"
+            )));
+        }
+    }
+    let missing_capable = read_series(rule)
+        .and_then(|series| declarations.series(series))
+        .is_some_and(|declaration| declaration.missingness.allows_missing())
+        || read_tag(rule)
+            .and_then(|tag| declarations.dose_tag(tag))
+            .is_some_and(|declaration| declaration.missingness.allows_missing());
+    if missing_capable && rule.missing_value.is_none() {
+        return Err(MantraError::Validation(
+            "occasion rule reads a series or dose tag whose declaration admits missing states, so it must declare missing_value".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn series_key(
+    value: &Option<SeriesValue>,
+    missing: &Option<String>,
+    rule: &OccasionRule,
+    source_row: usize,
+) -> Result<String> {
+    match (value, missing) {
+        (Some(SeriesValue::Level(level)), None) => Ok(format!("level:{level}")),
+        // Exact bit equality: a numeric change trigger compares the declared value, never a
+        // tolerance-rounded one.
+        (Some(SeriesValue::Number(number)), None) => Ok(format!("number:{:016x}", number.to_bits())),
+        (None, Some(state)) => match rule.missing_value {
+            Some(OccasionMissingValue::AsLevel) => Ok(format!("missing:{state}")),
+            _ => Err(MantraError::Validation(format!(
+                "source row {source_row}: occasion rule reads a declared missing state '{state}' under missing_value: reject"
+            ))),
+        },
+        _ => Ok("marker".into()),
+    }
+}
+
+fn display_key(key: &str) -> String {
+    key.strip_prefix("level:")
+        .map(str::to_owned)
+        .or_else(|| {
+            key.strip_prefix("missing:")
+                .map(|state| format!("missing({state})"))
+        })
+        .or_else(|| {
+            key.strip_prefix("number:")
+                .and_then(|bits| u64::from_str_radix(bits, 16).ok())
+                .map(|bits| f64::from_bits(bits).to_string())
+        })
+        .unwrap_or_else(|| key.to_owned())
+}
+
+fn administration_key(administration: DoseAdministration) -> String {
+    match administration {
+        DoseAdministration::Iv => "administration:iv".into(),
+        DoseAdministration::Extravascular => "administration:extravascular".into(),
+    }
+}
+
+/// Resolves one subject's occasion schedule.
+pub fn build_subject_schedule(
+    rule: &OccasionRule,
+    subject: &SubjectEvents,
+) -> Result<SubjectOccasionSchedule> {
+    // Pass 1: triggers and their keys, in compiled order.
+    let mut triggers: Vec<(usize, Option<String>)> = Vec::new();
+    let mut in_force: Option<String> = None;
+    let mut dose_ordinal = 0usize;
+    let mut previous_dose_key: Option<String> = None;
+    for (index, record) in subject.events.iter().enumerate() {
+        match (&rule.trigger, &record.event) {
+            (
+                OccasionTrigger::SeriesOccurrence { series },
+                EventKind::SeriesEvent {
+                    series: record_series,
+                    value,
+                    missing,
+                },
+            ) if record_series == series => {
+                let key = match rule.sharing {
+                    OccasionSharing::PooledByKey { .. } => {
+                        Some(series_key(value, missing, rule, record.source_row)?)
+                    }
+                    OccasionSharing::Independent => None,
+                };
+                triggers.push((index, key));
+            }
+            (
+                OccasionTrigger::SeriesChange { series },
+                EventKind::SeriesEvent {
+                    series: record_series,
+                    value,
+                    missing,
+                },
+            ) if record_series == series => {
+                let key = series_key(value, missing, rule, record.source_row)?;
+                if in_force.as_ref() != Some(&key) {
+                    in_force = Some(key.clone());
+                    triggers.push((index, Some(key)));
+                }
+            }
+            (
+                OccasionTrigger::Dose {
+                    every_nth,
+                    administration_change,
+                    tag_change,
+                },
+                EventKind::Dose {
+                    administration,
+                    tags,
+                    ..
+                },
+            ) => {
+                let ordinal = dose_ordinal;
+                dose_ordinal += 1;
+                if let Some(n) = every_nth {
+                    if ordinal % *n as usize == 0 {
+                        triggers.push((index, None));
+                    }
+                } else if *administration_change {
+                    let key = administration_key(*administration);
+                    if previous_dose_key.as_ref() != Some(&key) {
+                        previous_dose_key = Some(key.clone());
+                        triggers.push((index, Some(key)));
+                    }
+                } else if let Some(tag) = tag_change {
+                    let value = tags.get(tag).ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "source row {}: dose lacks tag '{tag}' read by the occasion rule",
+                            record.source_row
+                        ))
+                    })?;
+                    let key = match value {
+                        mantra_data::DoseTagValue::Missing { missing } => {
+                            series_key(&None, &Some(missing.clone()), rule, record.source_row)?
+                        }
+                        level => level.key(),
+                    };
+                    if previous_dose_key.as_ref() != Some(&key) {
+                        previous_dose_key = Some(key.clone());
+                        triggers.push((index, Some(key)));
+                    }
+                } else {
+                    triggers.push((index, None));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    // Pass 2: occasions, including the explicit pre-boundary policy. Only doses and observations
+    // need an occasion: a series event before the first boundary carries no state action or
+    // likelihood term, so it joins the first occasion without invoking the policy.
+    let first_trigger = triggers.first().map(|(index, _)| *index);
+    let needs_occasion =
+        |record: &mantra_data::EventRecord| !matches!(record.event, EventKind::SeriesEvent { .. });
+    let pre_boundary_rows: Vec<usize> = subject
+        .events
+        .iter()
+        .take(first_trigger.unwrap_or(subject.events.len()))
+        .filter(|record| needs_occasion(record))
+        .map(|record| record.source_row)
+        .collect();
+    let has_pre_boundary_records = !pre_boundary_rows.is_empty();
+    if first_trigger.is_none() && !has_pre_boundary_records && !subject.events.is_empty() {
+        return Err(MantraError::Validation(format!(
+            "subject {} has only series events, so no occasion can be formed",
+            subject.subject.0
+        )));
+    }
+    let own_pre_boundary = has_pre_boundary_records
+        && match rule.before_first_boundary {
+            PreBoundaryPolicy::Reject => {
+                let rows: Vec<String> = pre_boundary_rows.iter().map(usize::to_string).collect();
+                return Err(MantraError::Validation(format!(
+                    "subject {} has records before its first occasion boundary (source rows {}) under before_first_boundary: reject",
+                    subject.subject.0,
+                    rows.join(", ")
+                )));
+            }
+            PreBoundaryPolicy::JoinFirst if first_trigger.is_none() => {
+                return Err(MantraError::Validation(format!(
+                    "subject {} has no occasion boundary to join under before_first_boundary: join_first",
+                    subject.subject.0
+                )));
+            }
+            PreBoundaryPolicy::JoinFirst => false,
+            PreBoundaryPolicy::OwnOccasion => true,
+        };
+
+    let mut occasions: Vec<Occasion> = Vec::new();
+    let mut groups: Vec<OccasionGroup> = Vec::new();
+    let mut group_by_key: BTreeMap<String, usize> = BTreeMap::new();
+    let new_group = |key: Option<String>, label: String, groups: &mut Vec<OccasionGroup>| {
+        groups.push(OccasionGroup {
+            index: groups.len(),
+            key,
+            label,
+            occasions: Vec::new(),
+            record_count: 0,
+            dose_count: 0,
+            included_observation_count: 0,
+            informativeness: OccasionInformativeness::StructurallyNonInformative,
+        });
+        groups.len() - 1
+    };
+    if own_pre_boundary {
+        let group = new_group(None, BEFORE_FIRST_BOUNDARY_LABEL.into(), &mut groups);
+        occasions.push(Occasion {
+            ordinal: 0,
+            group,
+            label: BEFORE_FIRST_BOUNDARY_LABEL.into(),
+            trigger_source_row: None,
+            start_time: subject.events[0].time,
+        });
+    }
+    let pooled = matches!(rule.sharing, OccasionSharing::PooledByKey { .. });
+    for (trigger, key) in &triggers {
+        let record = &subject.events[*trigger];
+        let ordinal = occasions.len();
+        let label = key
+            .as_deref()
+            .map(display_key)
+            .unwrap_or_else(|| format!("occasion {}", ordinal + 1));
+        let group = if pooled {
+            let key = key.clone().expect("pooled triggers carry keys");
+            match group_by_key.get(&key) {
+                Some(group) => *group,
+                None => {
+                    let group = new_group(Some(key.clone()), label.clone(), &mut groups);
+                    group_by_key.insert(key, group);
+                    group
+                }
+            }
+        } else {
+            new_group(None, label.clone(), &mut groups)
+        };
+        occasions.push(Occasion {
+            ordinal,
+            group,
+            label,
+            trigger_source_row: Some(record.source_row),
+            start_time: record.time,
+        });
+    }
+
+    // Pass 3: record assignment and structural classification.
+    let mut record_occasion = Vec::with_capacity(subject.events.len());
+    let mut next_trigger = 0usize;
+    let mut current: Option<usize> = if own_pre_boundary { Some(0) } else { None };
+    let trigger_offset = usize::from(own_pre_boundary);
+    for index in 0..subject.events.len() {
+        if next_trigger < triggers.len() && triggers[next_trigger].0 == index {
+            current = Some(next_trigger + trigger_offset);
+            next_trigger += 1;
+        }
+        // `current` is unset before the first trigger only under join_first or when the
+        // pre-boundary records are series events; both join the first occasion.
+        record_occasion.push(current.unwrap_or(trigger_offset));
+    }
+    let record_group: Vec<usize> = record_occasion
+        .iter()
+        .map(|occasion| occasions[*occasion].group)
+        .collect();
+    for (occasion, entry) in occasions.iter().enumerate() {
+        groups[entry.group].occasions.push(occasion);
+    }
+    let included = |event: &EventKind| {
+        matches!(
+            event,
+            EventKind::Observation { .. } | EventKind::CensoredObservation { .. }
+        )
+    };
+    let last_included = subject
+        .events
+        .iter()
+        .rposition(|record| included(&record.event));
+    for (index, record) in subject.events.iter().enumerate() {
+        let group = &mut groups[record_group[index]];
+        group.record_count += 1;
+        if matches!(record.event, EventKind::Dose { .. }) {
+            group.dose_count += 1;
+        }
+        if included(&record.event) {
+            group.included_observation_count += 1;
+        }
+    }
+    for group in &mut groups {
+        let first_record = record_group.iter().position(|g| *g == group.index);
+        group.informativeness = if group.included_observation_count > 0 {
+            OccasionInformativeness::DirectlyObserved
+        } else if first_record
+            .zip(last_included)
+            .is_some_and(|(first, last)| last >= first)
+        {
+            OccasionInformativeness::CarryOverOnly
+        } else {
+            OccasionInformativeness::StructurallyNonInformative
+        };
+    }
+
+    let read = match &rule.trigger {
+        OccasionTrigger::SeriesOccurrence { series } | OccasionTrigger::SeriesChange { series } => {
+            Some(series.as_str())
+        }
+        OccasionTrigger::Dose { .. } => None,
+    };
+    let unconsumed_series = series_event_counts(subject)
+        .into_iter()
+        .filter(|(series, _)| Some(series.as_str()) != read)
+        .collect();
+    Ok(SubjectOccasionSchedule {
+        subject: subject.subject.clone(),
+        occasions,
+        groups,
+        record_group,
+        record_occasion,
+        unconsumed_series,
+    })
+}
+
+/// Resolves the occasion schedule of every subject for a model's occasion-level block.
+pub fn build_occasion_schedule_report(
+    model: &ScientificModel,
+    population: &SegmentedPopulation,
+) -> Result<OccasionScheduleReport> {
+    let block = model.occasion_block()?.ok_or_else(|| {
+        MantraError::Validation(format!(
+            "model {} declares no occasion-level random-effect block",
+            model.id.0
+        ))
+    })?;
+    let rule = occasion_rule(block);
+    validate_rule_against_declarations(rule, &population.declarations)?;
+    let subjects = population
+        .subjects
+        .iter()
+        .map(|subject| build_subject_schedule(rule, subject))
+        .collect::<Result<Vec<_>>>()?;
+
+    let mut subjects_by_group_count = BTreeMap::new();
+    let mut groups_by_informativeness = BTreeMap::new();
+    let mut total_groups = 0;
+    let mut total_occasions = 0;
+    for schedule in &subjects {
+        *subjects_by_group_count
+            .entry(schedule.group_count())
+            .or_insert(0) += 1;
+        total_groups += schedule.group_count();
+        total_occasions += schedule.occasions.len();
+        for group in &schedule.groups {
+            *groups_by_informativeness
+                .entry(group.informativeness)
+                .or_insert(0) += 1;
+        }
+    }
+    let mut warnings = Vec::new();
+    if !subjects.is_empty() && subjects.iter().all(|schedule| schedule.group_count() <= 1) {
+        warnings.push(DesignWarning {
+            code: "single_group_per_subject".into(),
+            message: "every subject has at most one occasion group, so each occasion effect is confounded with the subject effect on the same parameter: within-subject variability is not separable from between-subject variability in this design".into(),
+        });
+    }
+    let non_informative = groups_by_informativeness
+        .get(&OccasionInformativeness::StructurallyNonInformative)
+        .copied()
+        .unwrap_or(0);
+    if non_informative > 0 {
+        warnings.push(DesignWarning {
+            code: "structurally_non_informative_groups".into(),
+            message: format!(
+                "{non_informative} of {total_groups} occasion groups have no observation at or after their first record; their effects cannot reach the likelihood"
+            ),
+        });
+    }
+    let carry_over = groups_by_informativeness
+        .get(&OccasionInformativeness::CarryOverOnly)
+        .copied()
+        .unwrap_or(0);
+    if carry_over > 0 {
+        warnings.push(DesignWarning {
+            code: "carry_over_only_groups".into(),
+            message: format!(
+                "{carry_over} of {total_groups} occasion groups contain no observation and reach the likelihood only through carried-over state or doses"
+            ),
+        });
+    }
+    Ok(OccasionScheduleReport {
+        schema_version: OCCASION_SCHEDULE_SCHEMA.into(),
+        model_id: model.id.0.clone(),
+        block_id: block.id.0.clone(),
+        effects: block.effects.iter().map(|id| id.0.clone()).collect(),
+        rule: rule.clone(),
+        summary: OccasionScheduleSummary {
+            subjects: subjects.len(),
+            total_groups,
+            total_occasions,
+            subjects_by_group_count,
+            groups_by_informativeness,
+        },
+        warnings,
+        subjects,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_data::{DoseTagValue, EventRecord};
+
+    fn record(source_row: usize, time: f64, order: Option<i32>, event: EventKind) -> EventRecord {
+        EventRecord {
+            subject: SubjectId("s1".into()),
+            time,
+            order,
+            source_row,
+            event,
+        }
+    }
+
+    fn dose(administration: DoseAdministration, formulation: Option<&str>) -> EventKind {
+        let mut tags = BTreeMap::new();
+        if let Some(formulation) = formulation {
+            tags.insert(
+                "formulation".to_owned(),
+                DoseTagValue::Level(formulation.into()),
+            );
+        }
+        EventKind::Dose {
+            administration,
+            amount: Some(100.0),
+            rate: None,
+            duration: None,
+            lag: None,
+            bioavailability: None,
+            tags,
+        }
+    }
+
+    fn observed() -> EventKind {
+        EventKind::Observation { value: 1.0 }
+    }
+
+    fn period(level: &str) -> EventKind {
+        EventKind::SeriesEvent {
+            series: "period".into(),
+            value: Some(SeriesValue::Level(level.into())),
+            missing: None,
+        }
+    }
+
+    fn rule(
+        trigger: OccasionTrigger,
+        sharing: OccasionSharing,
+        before_first_boundary: PreBoundaryPolicy,
+    ) -> OccasionRule {
+        OccasionRule {
+            trigger,
+            sharing,
+            before_first_boundary,
+            missing_value: None,
+        }
+    }
+
+    fn subject(events: Vec<EventRecord>) -> SubjectEvents {
+        SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events,
+        }
+    }
+
+    fn every_dose() -> OccasionTrigger {
+        OccasionTrigger::Dose {
+            every_nth: None,
+            administration_change: false,
+            tag_change: None,
+        }
+    }
+
+    /// Formulations A, B, A with one observation after each dose.
+    fn formulation_timeline() -> SubjectEvents {
+        use DoseAdministration::Extravascular as Ev;
+        subject(vec![
+            record(0, 0.0, None, dose(Ev, Some("tablet"))),
+            record(1, 1.0, None, observed()),
+            record(2, 24.0, None, dose(Ev, Some("solution"))),
+            record(3, 25.0, None, observed()),
+            record(4, 48.0, None, dose(Ev, Some("tablet"))),
+            record(5, 49.0, None, observed()),
+        ])
+    }
+
+    #[test]
+    fn pooled_tag_rule_shares_a_group_when_a_key_returns_but_independent_does_not() {
+        let tag_change = OccasionTrigger::Dose {
+            every_nth: None,
+            administration_change: false,
+            tag_change: Some("formulation".into()),
+        };
+        let pooled = build_subject_schedule(
+            &rule(
+                tag_change.clone(),
+                OccasionSharing::PooledByKey {
+                    key: OccasionKey::DoseTag {
+                        tag: "formulation".into(),
+                    },
+                },
+                PreBoundaryPolicy::Reject,
+            ),
+            &formulation_timeline(),
+        )
+        .unwrap();
+        assert_eq!(pooled.occasions.len(), 3);
+        assert_eq!(pooled.group_count(), 2);
+        assert_eq!(pooled.record_group, [0, 0, 1, 1, 0, 0]);
+        assert_eq!(pooled.groups[0].label, "tablet");
+        assert_eq!(pooled.groups[0].occasions, [0, 2]);
+        let independent = build_subject_schedule(
+            &rule(
+                tag_change,
+                OccasionSharing::Independent,
+                PreBoundaryPolicy::Reject,
+            ),
+            &formulation_timeline(),
+        )
+        .unwrap();
+        assert_eq!(independent.group_count(), 3);
+        assert_eq!(independent.record_group, [0, 0, 1, 1, 2, 2]);
+    }
+
+    #[test]
+    fn observation_order_relative_to_a_simultaneous_trigger_decides_its_occasion() {
+        use DoseAdministration::Iv;
+        let timeline = |observation_order: i32| {
+            subject(vec![
+                record(0, 0.0, Some(1), dose(Iv, None)),
+                record(1, 12.0, Some(observation_order), observed()),
+                record(2, 12.0, Some(1), dose(Iv, None)),
+            ])
+        };
+        let every = rule(
+            every_dose(),
+            OccasionSharing::Independent,
+            PreBoundaryPolicy::Reject,
+        );
+        // Compiled order sorts by (time, order): a trough ordered before the dose stays in
+        // occasion 1; ordered after, it opens occasion 2 with the dose.
+        let mut before = timeline(0);
+        before
+            .events
+            .sort_by_key(|record| (record.time as i64, record.order));
+        assert_eq!(
+            build_subject_schedule(&every, &before)
+                .unwrap()
+                .record_group,
+            [0, 0, 1]
+        );
+        let mut after = timeline(2);
+        after
+            .events
+            .sort_by_key(|record| (record.time as i64, record.order));
+        assert_eq!(
+            build_subject_schedule(&every, &after).unwrap().record_group,
+            [0, 1, 1]
+        );
+    }
+
+    #[test]
+    fn every_nth_counts_doses_from_the_first() {
+        use DoseAdministration::Iv;
+        let events = (0..5)
+            .flat_map(|k| {
+                [
+                    record(2 * k, 12.0 * k as f64, None, dose(Iv, None)),
+                    record(2 * k + 1, 12.0 * k as f64 + 1.0, None, observed()),
+                ]
+            })
+            .collect();
+        let schedule = build_subject_schedule(
+            &rule(
+                OccasionTrigger::Dose {
+                    every_nth: Some(2),
+                    administration_change: false,
+                    tag_change: None,
+                },
+                OccasionSharing::Independent,
+                PreBoundaryPolicy::Reject,
+            ),
+            &subject(events),
+        )
+        .unwrap();
+        // Doses 1, 3, 5 open occasions.
+        assert_eq!(schedule.record_group, [0, 0, 0, 0, 1, 1, 1, 1, 2, 2]);
+    }
+
+    #[test]
+    fn administration_change_triggers_only_on_route_changes() {
+        use DoseAdministration::{Extravascular as Ev, Iv};
+        let schedule = build_subject_schedule(
+            &rule(
+                OccasionTrigger::Dose {
+                    every_nth: None,
+                    administration_change: true,
+                    tag_change: None,
+                },
+                OccasionSharing::PooledByKey {
+                    key: OccasionKey::Administration,
+                },
+                PreBoundaryPolicy::Reject,
+            ),
+            &subject(vec![
+                record(0, 0.0, None, dose(Iv, None)),
+                record(1, 12.0, None, dose(Iv, None)),
+                record(2, 24.0, None, dose(Ev, None)),
+                record(3, 36.0, None, dose(Iv, None)),
+                record(4, 37.0, None, observed()),
+            ]),
+        )
+        .unwrap();
+        assert_eq!(schedule.occasions.len(), 3);
+        assert_eq!(schedule.record_group, [0, 0, 1, 0, 0]);
+    }
+
+    #[test]
+    fn pre_boundary_policies_are_explicit() {
+        use DoseAdministration::Iv;
+        let timeline = subject(vec![
+            record(0, 0.0, None, observed()),
+            record(1, 1.0, None, dose(Iv, None)),
+            record(2, 2.0, None, observed()),
+        ]);
+        let with = |policy| {
+            build_subject_schedule(
+                &rule(every_dose(), OccasionSharing::Independent, policy),
+                &timeline,
+            )
+        };
+        assert!(with(PreBoundaryPolicy::Reject)
+            .unwrap_err()
+            .to_string()
+            .contains("source rows 0"));
+        let own = with(PreBoundaryPolicy::OwnOccasion).unwrap();
+        assert_eq!(own.record_group, [0, 1, 1]);
+        assert_eq!(own.groups[0].label, BEFORE_FIRST_BOUNDARY_LABEL);
+        let join = with(PreBoundaryPolicy::JoinFirst).unwrap();
+        assert_eq!(join.record_group, [0, 0, 0]);
+        assert_eq!(join.group_count(), 1);
+
+        // A series event ordered before the first dose needs no occasion of its own.
+        let series_first = subject(vec![
+            record(0, 0.0, Some(0), period("A")),
+            record(1, 0.0, Some(1), dose(Iv, None)),
+            record(2, 1.0, None, observed()),
+        ]);
+        let schedule = build_subject_schedule(
+            &rule(
+                every_dose(),
+                OccasionSharing::Independent,
+                PreBoundaryPolicy::Reject,
+            ),
+            &series_first,
+        )
+        .unwrap();
+        assert_eq!(schedule.record_group, [0, 0, 0]);
+        assert_eq!(schedule.unconsumed_series["period"], 1);
+
+        let no_trigger = subject(vec![record(0, 0.0, None, observed())]);
+        let without = |policy| {
+            build_subject_schedule(
+                &rule(every_dose(), OccasionSharing::Independent, policy),
+                &no_trigger,
+            )
+        };
+        assert!(without(PreBoundaryPolicy::Reject).is_err());
+        assert!(without(PreBoundaryPolicy::JoinFirst)
+            .unwrap_err()
+            .to_string()
+            .contains("no occasion boundary to join"));
+        assert_eq!(
+            without(PreBoundaryPolicy::OwnOccasion)
+                .unwrap()
+                .group_count(),
+            1
+        );
+    }
+
+    #[test]
+    fn series_change_ignores_repeated_values_and_occurrence_does_not() {
+        use DoseAdministration::Iv;
+        let timeline = subject(vec![
+            record(0, 0.0, Some(0), period("A")),
+            record(1, 0.0, Some(1), dose(Iv, None)),
+            record(2, 1.0, None, observed()),
+            record(3, 24.0, Some(0), period("A")),
+            record(4, 24.0, Some(1), dose(Iv, None)),
+            record(5, 30.0, None, period("B")),
+            record(6, 31.0, None, observed()),
+        ]);
+        let series = |trigger| {
+            build_subject_schedule(
+                &rule(
+                    trigger,
+                    OccasionSharing::Independent,
+                    PreBoundaryPolicy::Reject,
+                ),
+                &timeline,
+            )
+            .unwrap()
+        };
+        let change = series(OccasionTrigger::SeriesChange {
+            series: "period".into(),
+        });
+        assert_eq!(change.record_group, [0, 0, 0, 0, 0, 1, 1]);
+        assert_eq!(change.groups[1].label, "B");
+        let occurrence = series(OccasionTrigger::SeriesOccurrence {
+            series: "period".into(),
+        });
+        assert_eq!(occurrence.record_group, [0, 0, 0, 1, 1, 2, 2]);
+    }
+
+    #[test]
+    fn informativeness_is_classified_from_the_timeline() {
+        use DoseAdministration::Iv;
+        let schedule = build_subject_schedule(
+            &rule(
+                every_dose(),
+                OccasionSharing::Independent,
+                PreBoundaryPolicy::Reject,
+            ),
+            &subject(vec![
+                record(0, 0.0, None, dose(Iv, None)),
+                record(1, 12.0, None, dose(Iv, None)),
+                record(2, 13.0, None, EventKind::MissingObservation),
+                record(3, 24.0, None, dose(Iv, None)),
+                record(4, 25.0, None, observed()),
+                record(5, 48.0, None, dose(Iv, None)),
+                record(6, 49.0, None, EventKind::CensoredObservation { lloq: 0.1 }),
+                record(7, 72.0, None, dose(Iv, None)),
+                record(8, 73.0, None, EventKind::MissingObservation),
+            ]),
+        )
+        .unwrap();
+        let classes: Vec<_> = schedule
+            .groups
+            .iter()
+            .map(|group| group.informativeness)
+            .collect();
+        use OccasionInformativeness::*;
+        // A missing observation is not included: occasion 2 reaches the likelihood only through
+        // carried-over drug, and occasion 5 cannot reach it at all.
+        assert_eq!(
+            classes,
+            [
+                CarryOverOnly,
+                CarryOverOnly,
+                DirectlyObserved,
+                DirectlyObserved,
+                StructurallyNonInformative
+            ]
+        );
+    }
+
+    #[test]
+    fn missing_states_follow_the_declared_policy() {
+        let timeline = subject(vec![
+            record(0, 0.0, None, period("A")),
+            record(
+                1,
+                5.0,
+                None,
+                EventKind::SeriesEvent {
+                    series: "period".into(),
+                    value: None,
+                    missing: Some("unrecorded".into()),
+                },
+            ),
+            record(2, 6.0, None, observed()),
+        ]);
+        let mut change = rule(
+            OccasionTrigger::SeriesChange {
+                series: "period".into(),
+            },
+            OccasionSharing::PooledByKey {
+                key: OccasionKey::SeriesValue {
+                    series: "period".into(),
+                },
+            },
+            PreBoundaryPolicy::Reject,
+        );
+        change.missing_value = Some(OccasionMissingValue::Reject);
+        assert!(build_subject_schedule(&change, &timeline)
+            .unwrap_err()
+            .to_string()
+            .contains("missing_value: reject"));
+        change.missing_value = Some(OccasionMissingValue::AsLevel);
+        let schedule = build_subject_schedule(&change, &timeline).unwrap();
+        assert_eq!(schedule.group_count(), 2);
+        assert_eq!(schedule.groups[1].label, "missing(unrecorded)");
+
+        let declarations: EventDeclarations = serde_json::from_value(serde_json::json!({
+            "series": [{"id": "period", "value": {"type": "categorical", "levels": ["A", "B"]},
+                        "missingness": {"policy": "explicit_states", "states": ["unrecorded"]}},
+                       {"id": "visit", "value": {"type": "marker"}, "missingness": {"policy": "forbidden"}},
+                       {"id": "weight", "value": {"type": "numeric", "unit": "kg"}, "missingness": {"policy": "forbidden"}}]
+        }))
+        .unwrap();
+        change.missing_value = None;
+        assert!(validate_rule_against_declarations(&change, &declarations)
+            .unwrap_err()
+            .to_string()
+            .contains("must declare missing_value"));
+        let marker_change = rule(
+            OccasionTrigger::SeriesChange {
+                series: "visit".into(),
+            },
+            OccasionSharing::Independent,
+            PreBoundaryPolicy::Reject,
+        );
+        assert!(
+            validate_rule_against_declarations(&marker_change, &declarations)
+                .unwrap_err()
+                .to_string()
+                .contains("marker series")
+        );
+        let numeric_pool = rule(
+            OccasionTrigger::SeriesChange {
+                series: "weight".into(),
+            },
+            OccasionSharing::PooledByKey {
+                key: OccasionKey::SeriesValue {
+                    series: "weight".into(),
+                },
+            },
+            PreBoundaryPolicy::Reject,
+        );
+        assert!(
+            validate_rule_against_declarations(&numeric_pool, &declarations)
+                .unwrap_err()
+                .to_string()
+                .contains("numeric equality")
+        );
+        let undeclared = rule(
+            OccasionTrigger::SeriesOccurrence {
+                series: "arm".into(),
+            },
+            OccasionSharing::Independent,
+            PreBoundaryPolicy::Reject,
+        );
+        assert!(validate_rule_against_declarations(&undeclared, &declarations).is_err());
+    }
+}

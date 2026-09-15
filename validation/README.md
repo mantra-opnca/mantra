@@ -19,6 +19,7 @@ scientific invariants.
 | [`population/`](population/) | Eta modes, Hessian status, Laplace decomposition, reduction invariance | Every commit/nightly |
 | [`diagnostics/`](diagnostics/) | Empirical Bayes shrinkage, exact CWRES linearization, decorrelated simulation NPDE, and Fisher-Rao geometry | Every commit |
 | [`bounded_variability/`](bounded_variability/) | Bounded-domain dispersion/IOV decomposition and SHASH Rao-gated product-manifold diagnostics with exact-derivative fitting and interval coverage | Every commit |
+| [`iov/`](iov/) | Event-triggered inter-occasion variability (issue #52): occasion schedules from dose/series rules with independent vs pooled sharing and explicit pre-boundary policy, structural informativeness, independent Python oracle with mutation sensitivity over 1,988 cases; research stages on identifiability and shrinkage pending | Every commit |
 | [`simulation/`](simulation/) | Bitwise reproducible keyed ChaCha8 stochastic simulation and empirical moment recovery | Every commit |
 | [`geometry/`](geometry/) | Declared information spectra/rank, record contributions, weak-direction probes, chart pullbacks, SPD retractions | Every commit |
 | [`error-handling/`](error-handling/) | Opt-in per-subject failure capture, adversarial subject rejection, partial population recovery, and total-failure reporting | Every commit |

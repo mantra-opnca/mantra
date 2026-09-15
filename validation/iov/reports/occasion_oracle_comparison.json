@@ -1,0 +1,404 @@
+{
+  "schema_version": "mantra.iov-occasion-oracle-comparison/v1alpha1",
+  "seed": 20260914,
+  "total_cases": 1988,
+  "agreeing_cases": 1988,
+  "mismatches": [],
+  "mutation_sensitivity": [
+    {
+      "mutation": "sharing_swapped",
+      "disagreeing_cases": 796
+    },
+    {
+      "mutation": "change_as_occurrence",
+      "disagreeing_cases": 64
+    },
+    {
+      "mutation": "nth_off_by_one",
+      "disagreeing_cases": 270
+    },
+    {
+      "mutation": "policy_swapped",
+      "disagreeing_cases": 792
+    },
+    {
+      "mutation": "trigger_in_previous_occasion",
+      "disagreeing_cases": 1147
+    },
+    {
+      "mutation": "missing_counts_as_included",
+      "disagreeing_cases": 76
+    }
+  ],
+  "by_rule": [
+    {
+      "category": "complex",
+      "rule": "sparse/administration_pooled",
+      "cases": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "groups": 2,
+      "agree": 1
+    },
+    {
+      "category": "complex",
+      "rule": "sparse/every_2nd_dose_join_first",
+      "cases": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "groups": 5,
+      "agree": 1
+    },
+    {
+      "category": "complex",
+      "rule": "sparse/every_dose_own_baseline",
+      "cases": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "groups": 10,
+      "agree": 1
+    },
+    {
+      "category": "complex",
+      "rule": "sparse/every_dose_reject_baseline",
+      "cases": 1,
+      "accepted": 0,
+      "rejected": 1,
+      "groups": 0,
+      "agree": 1
+    },
+    {
+      "category": "complex",
+      "rule": "sparse/formulation_pooled",
+      "cases": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "groups": 4,
+      "agree": 1
+    },
+    {
+      "category": "randomized",
+      "rule": "administration_change/independent/join_first",
+      "cases": 60,
+      "accepted": 58,
+      "rejected": 2,
+      "groups": 114,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "administration_change/independent/own_occasion",
+      "cases": 60,
+      "accepted": 60,
+      "rejected": 0,
+      "groups": 144,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "administration_change/independent/reject",
+      "cases": 60,
+      "accepted": 30,
+      "rejected": 30,
+      "groups": 71,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "administration_change/pooled/join_first",
+      "cases": 60,
+      "accepted": 58,
+      "rejected": 2,
+      "groups": 85,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "administration_change/pooled/own_occasion",
+      "cases": 60,
+      "accepted": 60,
+      "rejected": 0,
+      "groups": 115,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "administration_change/pooled/reject",
+      "cases": 60,
+      "accepted": 30,
+      "rejected": 30,
+      "groups": 49,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "every_2nd_dose/independent/join_first",
+      "cases": 60,
+      "accepted": 58,
+      "rejected": 2,
+      "groups": 130,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "every_2nd_dose/independent/own_occasion",
+      "cases": 60,
+      "accepted": 60,
+      "rejected": 0,
+      "groups": 160,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "every_2nd_dose/independent/reject",
+      "cases": 60,
+      "accepted": 30,
+      "rejected": 30,
+      "groups": 77,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "every_3rd_dose/independent/join_first",
+      "cases": 60,
+      "accepted": 58,
+      "rejected": 2,
+      "groups": 97,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "every_3rd_dose/independent/own_occasion",
+      "cases": 60,
+      "accepted": 60,
+      "rejected": 0,
+      "groups": 127,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "every_3rd_dose/independent/reject",
+      "cases": 60,
+      "accepted": 30,
+      "rejected": 30,
+      "groups": 56,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "every_dose/independent/join_first",
+      "cases": 60,
+      "accepted": 58,
+      "rejected": 2,
+      "groups": 234,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "every_dose/independent/own_occasion",
+      "cases": 60,
+      "accepted": 60,
+      "rejected": 0,
+      "groups": 264,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "every_dose/independent/reject",
+      "cases": 60,
+      "accepted": 30,
+      "rejected": 30,
+      "groups": 140,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "formulation_change/independent/join_first",
+      "cases": 60,
+      "accepted": 58,
+      "rejected": 2,
+      "groups": 173,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "formulation_change/independent/own_occasion",
+      "cases": 60,
+      "accepted": 60,
+      "rejected": 0,
+      "groups": 203,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "formulation_change/independent/reject",
+      "cases": 60,
+      "accepted": 30,
+      "rejected": 30,
+      "groups": 101,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "formulation_change/pooled/join_first",
+      "cases": 60,
+      "accepted": 58,
+      "rejected": 2,
+      "groups": 133,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "formulation_change/pooled/own_occasion",
+      "cases": 60,
+      "accepted": 60,
+      "rejected": 0,
+      "groups": 163,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "formulation_change/pooled/reject",
+      "cases": 60,
+      "accepted": 30,
+      "rejected": 30,
+      "groups": 74,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "period_change/independent/join_first",
+      "cases": 60,
+      "accepted": 48,
+      "rejected": 12,
+      "groups": 82,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "period_change/independent/own_occasion",
+      "cases": 60,
+      "accepted": 60,
+      "rejected": 0,
+      "groups": 128,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "period_change/independent/reject",
+      "cases": 60,
+      "accepted": 14,
+      "rejected": 46,
+      "groups": 28,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "period_change/pooled/join_first",
+      "cases": 60,
+      "accepted": 48,
+      "rejected": 12,
+      "groups": 79,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "period_change/pooled/own_occasion",
+      "cases": 60,
+      "accepted": 60,
+      "rejected": 0,
+      "groups": 125,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "period_change/pooled/reject",
+      "cases": 60,
+      "accepted": 14,
+      "rejected": 46,
+      "groups": 26,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "period_occurrence/independent/join_first",
+      "cases": 60,
+      "accepted": 48,
+      "rejected": 12,
+      "groups": 99,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "period_occurrence/independent/own_occasion",
+      "cases": 60,
+      "accepted": 60,
+      "rejected": 0,
+      "groups": 145,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "period_occurrence/independent/reject",
+      "cases": 60,
+      "accepted": 14,
+      "rejected": 46,
+      "groups": 35,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "period_occurrence/pooled/join_first",
+      "cases": 60,
+      "accepted": 48,
+      "rejected": 12,
+      "groups": 79,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "period_occurrence/pooled/own_occasion",
+      "cases": 60,
+      "accepted": 60,
+      "rejected": 0,
+      "groups": 125,
+      "agree": 60
+    },
+    {
+      "category": "randomized",
+      "rule": "period_occurrence/pooled/reject",
+      "cases": 60,
+      "accepted": 14,
+      "rejected": 46,
+      "groups": 26,
+      "agree": 60
+    },
+    {
+      "category": "simple",
+      "rule": "crossover/period_change_independent",
+      "cases": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "groups": 3,
+      "agree": 1
+    },
+    {
+      "category": "simple",
+      "rule": "crossover/period_change_pooled",
+      "cases": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "groups": 2,
+      "agree": 1
+    },
+    {
+      "category": "simple",
+      "rule": "washout/every_dose",
+      "cases": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "groups": 2,
+      "agree": 1
+    }
+  ]
+}

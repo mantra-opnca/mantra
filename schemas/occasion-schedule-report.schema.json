@@ -1,0 +1,517 @@
+{
+  "$defs": {
+    "DesignWarning": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "Occasion": {
+      "additionalProperties": false,
+      "properties": {
+        "group": {
+          "description": "The group whose effects this occasion uses.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "ordinal": {
+          "description": "Zero-based occasion ordinal within the subject.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start_time": {
+          "format": "double",
+          "type": "number"
+        },
+        "trigger_source_row": {
+          "description": "Source row of the trigger record; `None` for the pre-boundary occasion.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ordinal",
+        "group",
+        "label",
+        "start_time"
+      ],
+      "type": "object"
+    },
+    "OccasionGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "dose_count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "included_observation_count": {
+          "description": "Observed or censored records (missing and excluded records contribute no likelihood).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "informativeness": {
+          "$ref": "#/$defs/OccasionInformativeness"
+        },
+        "key": {
+          "description": "The pooling key, for pooled groups.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "occasions": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "record_count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "index",
+        "label",
+        "occasions",
+        "record_count",
+        "dose_count",
+        "included_observation_count",
+        "informativeness"
+      ],
+      "type": "object"
+    },
+    "OccasionInformativeness": {
+      "description": "What the timeline alone says about whether a group's effects can reach the likelihood.",
+      "oneOf": [
+        {
+          "const": "structurally_non_informative",
+          "description": "No included (observed or censored) observation is ordered at or after the group's first\nrecord, so its effects cannot affect any likelihood term.",
+          "type": "string"
+        },
+        {
+          "const": "carry_over_only",
+          "description": "The group contains no included observation, but later observations exist; its effects\ncan reach the likelihood only through carried-over state or doses.",
+          "type": "string"
+        },
+        {
+          "const": "directly_observed",
+          "description": "The group contains at least one included observation.",
+          "type": "string"
+        }
+      ]
+    },
+    "OccasionKey": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "series": {
+              "type": "string"
+            },
+            "source": {
+              "const": "series_value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "series"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "dose_tag",
+              "type": "string"
+            },
+            "tag": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "tag"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "administration",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OccasionMissingValue": {
+      "oneOf": [
+        {
+          "const": "reject",
+          "description": "A consumed series or tag record in a declared missing state is an error.",
+          "type": "string"
+        },
+        {
+          "const": "as_level",
+          "description": "A declared missing state is a distinct key value, never equal to any level.",
+          "type": "string"
+        }
+      ]
+    },
+    "OccasionRule": {
+      "additionalProperties": false,
+      "description": "How occasions are delimited and grouped for an occasion-level random-effect block.",
+      "properties": {
+        "before_first_boundary": {
+          "$ref": "#/$defs/PreBoundaryPolicy",
+          "description": "Required: what happens to records ordered before a subject's first occasion boundary."
+        },
+        "missing_value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OccasionMissingValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Required when the trigger or key reads a series or dose tag whose declaration admits\nmissing states; forbidden otherwise. Checked against event declarations at binding time."
+        },
+        "sharing": {
+          "$ref": "#/$defs/OccasionSharing"
+        },
+        "trigger": {
+          "$ref": "#/$defs/OccasionTrigger"
+        }
+      },
+      "required": [
+        "trigger",
+        "sharing",
+        "before_first_boundary"
+      ],
+      "type": "object"
+    },
+    "OccasionScheduleSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "groups_by_informativeness": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subjects_by_group_count": {
+          "additionalProperties": false,
+          "description": "Number of subjects by group count K.",
+          "patternProperties": {
+            "^\\d+$": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "total_groups": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total_occasions": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "subjects",
+        "total_groups",
+        "total_occasions",
+        "subjects_by_group_count",
+        "groups_by_informativeness"
+      ],
+      "type": "object"
+    },
+    "OccasionSharing": {
+      "description": "Whether distinct occasions share a random-effect draw.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every occasion draws its own effects; any key only labels occasions.",
+          "properties": {
+            "mode": {
+              "const": "independent",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Occasions whose key is equal share one draw within a subject (for example, one draw per\nformulation). The key must be read from the trigger's own source.",
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/OccasionKey"
+            },
+            "mode": {
+              "const": "pooled_by_key",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode",
+            "key"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OccasionTrigger": {
+      "description": "The event that opens a new occasion. The trigger record, and every record ordered after it,\nbelong to the new occasion.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every record of a declared event series.",
+          "properties": {
+            "kind": {
+              "const": "series_occurrence",
+              "type": "string"
+            },
+            "series": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "series"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Every record of a declared event series whose value (or declared missing state) differs\nfrom the value in force.",
+          "properties": {
+            "kind": {
+              "const": "series_change",
+              "type": "string"
+            },
+            "series": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "series"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Dose records: every dose, every `every_nth` dose (counting from the first), a dose whose\nadministration differs from the previous dose, or a dose whose declared tag differs from\nthe previous dose. At most one qualifier may be given.",
+          "properties": {
+            "administration_change": {
+              "type": "boolean"
+            },
+            "every_nth": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "dose",
+              "type": "string"
+            },
+            "tag_change": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PreBoundaryPolicy": {
+      "oneOf": [
+        {
+          "const": "reject",
+          "description": "Any record before the first boundary is an error.",
+          "type": "string"
+        },
+        {
+          "const": "own_occasion",
+          "description": "Records before the first boundary form their own (never pooled) occasion.",
+          "type": "string"
+        },
+        {
+          "const": "join_first",
+          "description": "Records before the first boundary belong to the first triggered occasion.",
+          "type": "string"
+        }
+      ]
+    },
+    "SubjectOccasionSchedule": {
+      "additionalProperties": false,
+      "properties": {
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/OccasionGroup"
+          },
+          "type": "array"
+        },
+        "occasions": {
+          "items": {
+            "$ref": "#/$defs/Occasion"
+          },
+          "type": "array"
+        },
+        "record_group": {
+          "description": "The group of each compiled record, parallel to the subject's compiled events.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "record_occasion": {
+          "description": "The occasion of each compiled record, parallel to the subject's compiled events.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "unconsumed_series": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Series events of series the rule does not read, retained and counted.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "subject",
+        "occasions",
+        "groups",
+        "record_group",
+        "record_occasion"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.occasion-schedule/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The `mantra inspect-occasions` report: the resolved schedule for every subject plus\ndesign-level warnings. It describes the data-and-rule structure only; it makes no claim about\nestimability beyond what the timeline structurally implies.",
+  "properties": {
+    "block_id": {
+      "type": "string"
+    },
+    "effects": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "model_id": {
+      "type": "string"
+    },
+    "rule": {
+      "$ref": "#/$defs/OccasionRule"
+    },
+    "schema_version": {
+      "const": "mantra.occasion-schedule/v1alpha1"
+    },
+    "subjects": {
+      "items": {
+        "$ref": "#/$defs/SubjectOccasionSchedule"
+      },
+      "type": "array"
+    },
+    "summary": {
+      "$ref": "#/$defs/OccasionScheduleSummary"
+    },
+    "warnings": {
+      "items": {
+        "$ref": "#/$defs/DesignWarning"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "model_id",
+    "block_id",
+    "effects",
+    "rule",
+    "summary",
+    "warnings",
+    "subjects"
+  ],
+  "title": "MANTRA occasion schedule for an occasion-level random-effect rule",
+  "type": "object"
+}

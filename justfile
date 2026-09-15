@@ -97,6 +97,11 @@ validation:
     cargo run -q --release -p mantra-engine --example diagnostics_independent_oracle_validation
     python3 validation/scripts/verify_diagnostics_oracle.py .
     python3 validation/scripts/plot_diagnostics.py .
+    cargo run -q --release -p mantra-cli -- bind-data fixtures/one_compartment_oral_iov.csv --binding fixtures/one_compartment_oral_iov.binding.json --output fixtures/one_compartment_oral_iov.events.json
+    cargo run -q --release -p mantra-cli -- inspect-occasions fixtures/one_compartment_oral_iov_formulation.model.json fixtures/one_compartment_oral_iov.events.json --output validation/iov/reports/formulation_occasion_schedule.json
+    cargo run -q --release -p mantra-engine --example iov_occasion_gallery
+    python3 validation/scripts/verify_iov_occasion_oracle.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_occasions.py .
     cargo run -q --release -p mantra-engine --example bounded_variability_validation
     python3 validation/scripts/verify_bounded_variability_oracle.py .
     python3 validation/scripts/plot_bounded_variability.py .
