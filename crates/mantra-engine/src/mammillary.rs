@@ -1007,8 +1007,8 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                 lag,
                 bioavailability,
             }),
-            EventKind::SeriesEvent { .. } => {
-                unreachable!("series events are removed before execution")
+            EventKind::SeriesEvent { .. } | EventKind::OccasionSwitch { .. } => {
+                unreachable!("series events and occasion switches are removed before execution")
             }
             EventKind::Dose { .. } => {
                 return Err(MantraError::Validation(

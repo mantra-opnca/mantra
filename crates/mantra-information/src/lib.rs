@@ -232,6 +232,7 @@ fn classify_record_state(event: &EventKind) -> (&'static str, bool) {
         EventKind::InfusionStart { .. } => ("infusion_start", false),
         EventKind::InfusionStop { .. } => ("infusion_stop", false),
         EventKind::SeriesEvent { .. } => ("series_event", false),
+        EventKind::OccasionSwitch { .. } => ("occasion_switch", false),
     }
 }
 

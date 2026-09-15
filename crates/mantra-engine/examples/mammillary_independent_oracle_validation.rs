@@ -419,8 +419,10 @@ fn validate_three_compartment() -> FixtureReport {
         }
         time = record.time;
         match record.event {
-            EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
-                unreachable!("doses and series events are lowered above")
+            EventKind::Dose { .. }
+            | EventKind::SeriesEvent { .. }
+            | EventKind::OccasionSwitch { .. } => {
+                unreachable!("doses, series events, and occasion switches are lowered above")
             }
             EventKind::InfusionStart { rate, .. } => infusion_rate += rate,
             EventKind::InfusionStop { rate, .. } => infusion_rate -= rate,
@@ -694,8 +696,10 @@ fn oracle_depot_state_trajectory(
         }
         time = record.time;
         match record.event {
-            EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
-                unreachable!("doses and series events are lowered above")
+            EventKind::Dose { .. }
+            | EventKind::SeriesEvent { .. }
+            | EventKind::OccasionSwitch { .. } => {
+                unreachable!("doses, series events, and occasion switches are lowered above")
             }
             EventKind::ExtravascularDose { amount } | EventKind::BolusDose { amount } => {
                 for (index, fraction) in route_bolus(amount) {

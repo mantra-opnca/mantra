@@ -12,8 +12,8 @@
 //! analytically rather than estimating them.
 
 use mantra_data::{
-    series_event_counts, DeclaredValueType, DoseAdministration, EventDeclarations, EventKind,
-    SegmentedPopulation, SeriesValue, SubjectEvents,
+    lower_doses_for_execution, series_event_counts, DeclaredValueType, DoseAdministration,
+    EventDeclarations, EventKind, EventRecord, SegmentedPopulation, SeriesValue, SubjectEvents,
 };
 use mantra_model::{
     OccasionKey, OccasionMissingValue, OccasionRule, OccasionSharing, OccasionTrigger,
@@ -644,6 +644,82 @@ pub fn build_occasion_schedule_report(
     })
 }
 
+/// A subject's execution-lowered event stream, with each lowered record's active occasion group
+/// (issue #52 Stage 2). `events.len() == record_group.len()`; `record_group[i]` is the group
+/// active *at* `events[i]` (a switch record's own entry is the group it switches into).
+#[derive(Debug, Clone, PartialEq)]
+pub struct LoweredSubject {
+    pub events: SubjectEvents,
+    pub record_group: Vec<usize>,
+}
+
+/// Lowers `subject`'s dose records for execution — exactly [`lower_doses_for_execution`]'s own
+/// sort and dose-boundary expansion — and additionally inserts a runtime-only
+/// `EventKind::OccasionSwitch { group }` immediately before the first lowered record of each
+/// occasion group.
+///
+/// `schedule` must have been resolved from `subject`'s own *compiled, pre-lowering* records
+/// (`build_subject_schedule`'s own contract): this function looks up each lowered record's group
+/// by its `source_row`, which lowering always preserves 1:1 from the compiled record it descends
+/// from (a finite dose's `InfusionStart` and synthesized `InfusionStop` both carry their source
+/// dose's own `source_row`), so no separate time-based recomputation of boundaries is needed here
+/// — the already-sorted lowered stream is walked once, and a switch is inserted at every point the
+/// group looked up this way changes between consecutive lowered records.
+///
+/// No switch precedes the very first lowered record: kernel execution starts in that record's own
+/// group implicitly (see `mantra_engine::occasion_execution`, issue #52 Stage 2 phase 3).
+pub fn lower_for_execution(
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+) -> Result<LoweredSubject> {
+    if subject.events.len() != schedule.record_group.len() {
+        return Err(MantraError::Validation(format!(
+            "subject {}: schedule was not resolved from this exact compiled record list ({} records vs {} schedule entries)",
+            subject.subject.0,
+            subject.events.len(),
+            schedule.record_group.len()
+        )));
+    }
+    let group_by_source_row: BTreeMap<usize, usize> = subject
+        .events
+        .iter()
+        .zip(schedule.record_group.iter())
+        .map(|(record, &group)| (record.source_row, group))
+        .collect();
+    let lowered = lower_doses_for_execution(subject)?;
+    let mut events = Vec::with_capacity(lowered.events.len());
+    let mut record_group = Vec::with_capacity(lowered.events.len());
+    let mut active: Option<usize> = None;
+    for record in lowered.events {
+        let group = *group_by_source_row.get(&record.source_row).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "subject {}: lowered record at source row {} has no occasion schedule entry",
+                subject.subject.0, record.source_row
+            ))
+        })?;
+        if active.is_some_and(|current| current != group) {
+            events.push(EventRecord {
+                subject: record.subject.clone(),
+                time: record.time,
+                order: record.order,
+                source_row: record.source_row,
+                event: EventKind::OccasionSwitch { group },
+            });
+            record_group.push(group);
+        }
+        active = Some(group);
+        record_group.push(group);
+        events.push(record);
+    }
+    Ok(LoweredSubject {
+        events: SubjectEvents {
+            subject: subject.subject.clone(),
+            events,
+        },
+        record_group,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -688,6 +764,161 @@ mod tests {
         .unwrap();
         assert_eq!(schedule.group_count(), 2);
         assert_eq!(subject_latent_width(&schedule, 4, 3, 2), 4 + 3 + 2 * 2);
+    }
+
+    #[test]
+    fn lower_for_execution_inserts_a_switch_before_the_second_groups_first_record_only() {
+        use DoseAdministration::Iv;
+        let compiled = subject(vec![
+            record(0, 0.0, None, dose(Iv, None)),
+            record(1, 1.0, None, observed()),
+            record(2, 12.0, None, dose(Iv, None)),
+            record(3, 13.0, None, observed()),
+        ]);
+        let schedule = build_subject_schedule(
+            &rule(
+                every_dose(),
+                OccasionSharing::Independent,
+                PreBoundaryPolicy::Reject,
+            ),
+            &compiled,
+        )
+        .unwrap();
+        assert_eq!(schedule.record_group, [0, 0, 1, 1]);
+        let lowered = lower_for_execution(&compiled, &schedule).unwrap();
+        let kinds: Vec<(&str, usize)> = lowered
+            .events
+            .events
+            .iter()
+            .zip(&lowered.record_group)
+            .map(|(record, &group)| match &record.event {
+                EventKind::BolusDose { .. } => ("bolus_dose", group),
+                EventKind::Observation { .. } => ("observed", group),
+                EventKind::OccasionSwitch { group } => ("switch", *group),
+                other => panic!("unexpected {other:?}"),
+            })
+            .collect();
+        // No switch before the very first record; exactly one switch, immediately before the
+        // second group's first (bolus) record, carrying group 1.
+        assert_eq!(
+            kinds,
+            [
+                ("bolus_dose", 0),
+                ("observed", 0),
+                ("switch", 1),
+                ("bolus_dose", 1),
+                ("observed", 1),
+            ]
+        );
+    }
+
+    #[test]
+    fn lower_for_execution_places_the_switch_before_a_finite_doses_infusion_start() {
+        use DoseAdministration::Iv;
+        // A finite (rate+duration) dose lowers to InfusionStart/InfusionStop, both carrying the
+        // same source_row as the compiled dose record; the switch must precede InfusionStart.
+        let finite_dose = EventKind::Dose {
+            administration: Iv,
+            amount: None,
+            rate: Some(10.0),
+            duration: Some(5.0),
+            lag: None,
+            bioavailability: None,
+            tags: BTreeMap::new(),
+        };
+        let compiled = subject(vec![
+            record(0, 0.0, None, dose(Iv, None)),
+            record(1, 1.0, None, observed()),
+            record(2, 12.0, None, finite_dose),
+            record(3, 20.0, None, observed()),
+        ]);
+        let schedule = build_subject_schedule(
+            &rule(
+                every_dose(),
+                OccasionSharing::Independent,
+                PreBoundaryPolicy::Reject,
+            ),
+            &compiled,
+        )
+        .unwrap();
+        let lowered = lower_for_execution(&compiled, &schedule).unwrap();
+        let kinds: Vec<&str> = lowered
+            .events
+            .events
+            .iter()
+            .map(|record| match &record.event {
+                EventKind::BolusDose { .. } => "bolus_dose",
+                EventKind::Observation { .. } => "observed",
+                EventKind::InfusionStart { .. } => "infusion_start",
+                EventKind::InfusionStop { .. } => "infusion_stop",
+                EventKind::OccasionSwitch { .. } => "switch",
+                other => panic!("unexpected {other:?}"),
+            })
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                "bolus_dose",
+                "observed",
+                "switch",
+                "infusion_start",
+                "infusion_stop",
+                "observed"
+            ]
+        );
+        // Both the switch and InfusionStart/Stop carry the finite dose's own source_row (2).
+        let group1_rows: Vec<usize> = lowered.events.events[2..5]
+            .iter()
+            .map(|record| record.source_row)
+            .collect();
+        assert_eq!(group1_rows, [2, 2, 2]);
+        assert_eq!(lowered.record_group, [0, 0, 1, 1, 1, 1]);
+    }
+
+    #[test]
+    fn lower_for_execution_matches_ordinary_lowering_when_there_is_no_occasion_boundary_change() {
+        use DoseAdministration::Iv;
+        let compiled = subject(vec![
+            record(0, 0.0, None, dose(Iv, None)),
+            record(1, 1.0, None, observed()),
+        ]);
+        let schedule = build_subject_schedule(
+            &rule(
+                every_dose(),
+                OccasionSharing::Independent,
+                PreBoundaryPolicy::OwnOccasion,
+            ),
+            &compiled,
+        )
+        .unwrap();
+        assert_eq!(schedule.group_count(), 1);
+        let lowered = lower_for_execution(&compiled, &schedule).unwrap();
+        let plain = mantra_data::lower_doses_for_execution(&compiled).unwrap();
+        assert_eq!(lowered.events, plain);
+        assert!(lowered.record_group.iter().all(|&group| group == 0));
+    }
+
+    #[test]
+    fn lower_for_execution_rejects_a_schedule_resolved_from_a_different_record_list() {
+        use DoseAdministration::Iv;
+        let compiled = subject(vec![record(0, 0.0, None, dose(Iv, None))]);
+        let schedule = build_subject_schedule(
+            &rule(
+                every_dose(),
+                OccasionSharing::Independent,
+                PreBoundaryPolicy::Reject,
+            ),
+            &compiled,
+        )
+        .unwrap();
+        let different = subject(vec![
+            record(0, 0.0, None, dose(Iv, None)),
+            record(1, 1.0, None, observed()),
+        ]);
+        assert!(lower_for_execution(&different, &schedule)
+            .unwrap_err()
+            .to_string()
+            .contains("was not resolved from this exact compiled record list"));
     }
 
     fn record(source_row: usize, time: f64, order: Option<i32>, event: EventKind) -> EventRecord {

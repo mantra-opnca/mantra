@@ -142,8 +142,10 @@ one_compartment_michaelis_menten component"
         }
         time = record.time;
         match record.event {
-            EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
-                unreachable!("unified doses and series events are lowered before execution")
+            EventKind::Dose { .. }
+            | EventKind::SeriesEvent { .. }
+            | EventKind::OccasionSwitch { .. } => {
+                unreachable!("unified doses, series events, and occasion switches are lowered before execution")
             }
             EventKind::BolusDose { amount } => {
                 central = central.add(&T::constant(amount, dimension));

@@ -96,6 +96,16 @@ pub enum EventKind {
         #[serde(default = "default_dose_administration_iv")]
         administration: DoseAdministration,
     },
+    /// Runtime-only marker inserted by `mantra_engine::occasions::lower_for_execution` at an
+    /// occasion boundary (issue #52 Stage 2): carries no state action — state carries over
+    /// exactly — and signals that the segment starting here uses occasion group `group`'s kappa.
+    /// Unlike `InfusionStart`/`InfusionStop`, this never appears in any serialized document, past
+    /// or present: it is not in the deserializer's `kind` allow-list at all, so any document
+    /// naming it is rejected with "unknown event kind" rather than accepted as legacy input.
+    #[schemars(skip)]
+    OccasionSwitch {
+        group: usize,
+    },
     Observation {
         value: f64,
     },
@@ -1098,6 +1108,9 @@ impl EventPriorities {
             | EventKind::ExcludedObservation { .. } => self.observation,
             // Series events lowered from a row take that row's resolved order.
             EventKind::SeriesEvent { .. } => None,
+            // Never produced by CSV binding: OccasionSwitch is inserted by execution-time
+            // lowering, well after any binding-derived event priority would apply.
+            EventKind::OccasionSwitch { .. } => None,
         }
     }
 }
@@ -1723,6 +1736,7 @@ fn event_state(event: &EventKind) -> &'static str {
         EventKind::MissingObservation => "missing",
         EventKind::ExcludedObservation { .. } => "excluded",
         EventKind::SeriesEvent { .. } => "series_event",
+        EventKind::OccasionSwitch { .. } => "occasion_switch",
     }
 }
 
