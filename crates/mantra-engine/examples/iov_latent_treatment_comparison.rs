@@ -26,7 +26,7 @@
 use mantra_data::{DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_engine::block_elimination::evaluate_subject_occasion_aware_block_elimination;
 use mantra_engine::composed_latent_treatment::{
-    evaluate_subject_occasion_aware_composed, CarryOverTreatment, ComposedCarrier,
+    evaluate_subject_occasion_aware_composed, CarryOverCheck, CarryOverTreatment, ComposedCarrier,
     ComposedLatentTreatmentPolicy,
 };
 use mantra_engine::linearized_kappa::{
@@ -344,7 +344,9 @@ fn run_all(
         structural_marginalization: true,
         shrink_relative_information_threshold: Some(COMPOSED_RELATIVE_THRESHOLD),
         carry_over: CarryOverTreatment::BlockElimination {
-            normalized_dropped_sensitivity_tolerance: COMPOSED_TOLERANCE,
+            check: CarryOverCheck::NormalizedSensitivity {
+                tolerance: COMPOSED_TOLERANCE,
+            },
         },
     };
     let (micros, result) = timed(repeats, || {

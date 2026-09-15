@@ -15,19 +15,21 @@
 //!    group already has zero truncated gradient beyond the prior, so `block_elimination` keeps it at
 //!    the prior mean whether or not it is screened.
 //! 3. **Carrier.** `block_elimination` runs at dual width `q + r`. Its washout truncation is
-//!    judged by the largest *normalized* dropped carry-over sensitivity (`crate::ode::
-//!    CarryOverTracker`); above the caller's tolerance, or when the block search does not converge
-//!    or fails, the same trimmed subject is re-run at full width (screened with full-width
+//!    judged by a [`CarryOverCheck`]: either the largest *normalized* dropped carry-over
+//!    sensitivity (`crate::ode::CarryOverTracker`), or an estimate of the truncation's error in
+//!    nats from a less-truncated carrier evaluated at the block mode ([`CarryOverErrorEstimate`]).
+//!    Above the caller's tolerance, or when the block search or the check does not converge or
+//!    fails, the same trimmed subject is re-run at full width (screened with full-width
 //!    information, then `joint_laplace`). The block attempt is kept in the result either way.
 //!
 //! No threshold or tolerance has a default: those are Decision Gate 1's to choose.
 
 use mantra_data::SubjectEvents;
-use mantra_model::{cholesky, ExecutableModelPlan};
+use mantra_model::{cholesky, cholesky_with_damping_floor, ExecutableModelPlan};
 use mantra_types::{MantraError, Result};
 
 use crate::block_elimination::{
-    evaluate_subject_occasion_aware_block_elimination, washout_truncated_carrier,
+    evaluate_subject_occasion_aware_block_elimination, truncated_carrier, washout_truncated_carrier,
 };
 use crate::occasion_execution::{
     conditional_nll_occasion_aware_gradient_hessian, evaluate_subject_occasion_aware_laplace,
@@ -37,9 +39,10 @@ use crate::occasions::{
     find_marginalizable_boundary, truncate_for_marginalization, SubjectOccasionSchedule,
 };
 use crate::shrink_to_prior_mean::{
-    fully_shrunk_groups, shrunk_coordinate_labels, shrunk_mode_search, ShrinkCurvature,
+    fully_shrunk_groups, shrunk_coordinate_labels, shrunk_mode_search, KappaShrinkProjection,
+    ShrinkCurvature,
 };
-use crate::solve_cholesky;
+use crate::{logdet_from_cholesky, solve_cholesky};
 
 /// How the composed treatment handles a subject (issue #52 Stage 2). Every field is explicit.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -56,11 +59,64 @@ pub struct ComposedLatentTreatmentPolicy {
 pub enum CarryOverTreatment {
     /// Full-width `joint_laplace` (exact carry-over, cost growing with `K`).
     Joint,
-    /// `block_elimination`, falling back to `Joint` when the largest normalized dropped carry-over
-    /// sensitivity exceeds the tolerance or the block search does not converge.
-    BlockElimination {
-        normalized_dropped_sensitivity_tolerance: f64,
-    },
+    /// `block_elimination`, falling back to `Joint` when `check` rejects the block result or the
+    /// block search does not converge.
+    BlockElimination { check: CarryOverCheck },
+}
+
+/// How a converged `block_elimination` result is judged before it is kept (issue #52 Stage 2).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum CarryOverCheck {
+    /// The largest normalized dropped carry-over sensitivity must not exceed `tolerance`. A state
+    /// sensitivity, not calibrated to nats (`validation/iov/README.md` §5).
+    NormalizedSensitivity { tolerance: f64 },
+    /// `|estimated nats error| <= nats_tolerance`, estimated from the full-width carrier at the
+    /// block mode: exact derivatives, at about one `joint_laplace` iteration's cost.
+    FullWidthOneStep { nats_tolerance: f64 },
+    /// The same estimate from a lookahead-1 truncated carrier (dual width `q + 2r`, cost still
+    /// independent of `K`): it sees carry-over into the next occasion segment only.
+    LookaheadOneStep { nats_tolerance: f64 },
+}
+
+impl CarryOverCheck {
+    fn tolerance(self) -> f64 {
+        match self {
+            CarryOverCheck::NormalizedSensitivity { tolerance } => tolerance,
+            CarryOverCheck::FullWidthOneStep { nats_tolerance }
+            | CarryOverCheck::LookaheadOneStep { nats_tolerance } => nats_tolerance,
+        }
+    }
+}
+
+/// A likelihood-scale estimate of `block_elimination`'s error at its mode `x_b` (issue #52
+/// Stage 2): with `(g, H)` from a less-truncated carrier at `x_b` and `H₀` the block's own truncated
+/// Hessian,
+///
+/// `L_block − L_joint ≈ ½ gᵀH⁻¹g + ½ (logdet H₀ − logdet H)`.
+///
+/// The first term is the objective still to gain by a Newton step from `x_b` (the block search
+/// zeroes the *truncated* gradient, not this one); the second is the `logdet` error of the dropped
+/// curvature. Both are second-order local estimates, not bounds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CarryOverErrorEstimate {
+    /// Lookahead depth of the check carrier; covering every occasion segment for the full-width
+    /// check, 1 for the lookahead check.
+    pub lookahead: usize,
+    /// `½ gᵀH⁻¹g` over the free coordinates.
+    pub newton_decrement_nats: f64,
+    /// `½ (logdet H₀ − logdet H)`, both full-width.
+    pub logdet_nats: f64,
+    /// Their sum.
+    pub estimated_nats_error: f64,
+    /// Coordinates the decrement moves: those searched by the block carrier or left unscreened
+    /// under the check carrier's own relative information at `x_b`.
+    pub free_dimension: usize,
+    /// Diagonal damping the check's factorizations needed; nonzero means `H` was not positive
+    /// definite, and the estimate is not trusted.
+    pub damping: f64,
+    /// The check pass's own largest normalized dropped sensitivity (what even it discards); zero
+    /// for the full-width check.
+    pub tail_normalized_dropped_carry_over_sensitivity: f64,
 }
 
 /// Which search produced the reported value.
@@ -73,6 +129,9 @@ pub enum ComposedCarrier {
 #[derive(Debug, Clone, PartialEq)]
 pub enum FallbackReason {
     DroppedSensitivityAboveTolerance { max_normalized: f64 },
+    EstimatedErrorAboveTolerance { estimated_nats_error: f64 },
+    CheckCurvatureIndefinite { damping: f64 },
+    CheckFailed { error: String },
     BlockNotConverged,
     BlockFailed { error: String },
 }
@@ -86,6 +145,8 @@ pub struct BlockAttempt {
     pub iterations: usize,
     pub dropped_carry_over_sensitivity: Vec<f64>,
     pub normalized_dropped_carry_over_sensitivity: Vec<f64>,
+    /// The nats-scale check's estimate, when the policy asked for one and the block converged.
+    pub carry_over_estimate: Option<CarryOverErrorEstimate>,
     pub error: Option<String>,
 }
 
@@ -181,16 +242,11 @@ pub fn evaluate_subject_occasion_aware_composed(
             )));
         }
     }
-    if let CarryOverTreatment::BlockElimination {
-        normalized_dropped_sensitivity_tolerance,
-    } = policy.carry_over
-    {
-        if normalized_dropped_sensitivity_tolerance.is_nan()
-            || normalized_dropped_sensitivity_tolerance < 0.0
-        {
+    if let CarryOverTreatment::BlockElimination { check } = policy.carry_over {
+        let tolerance = check.tolerance();
+        if tolerance.is_nan() || tolerance < 0.0 {
             return Err(MantraError::Validation(format!(
-                "normalized dropped sensitivity tolerance must be a non-negative number, got \
-{normalized_dropped_sensitivity_tolerance}"
+                "carry-over check tolerance must be a non-negative number, got {tolerance}"
             )));
         }
     }
@@ -230,10 +286,7 @@ pub fn evaluate_subject_occasion_aware_composed(
     let mut fallback = None;
     let mut block_attempt = None;
     let mut chosen = None;
-    if let CarryOverTreatment::BlockElimination {
-        normalized_dropped_sensitivity_tolerance,
-    } = policy.carry_over
-    {
+    if let CarryOverTreatment::BlockElimination { check } = policy.carry_over {
         match block_path(
             model,
             subject,
@@ -245,23 +298,50 @@ pub fn evaluate_subject_occasion_aware_composed(
             generic_ode_solver,
         ) {
             Ok(outcome) => {
-                let attempt = BlockAttempt {
+                let mut attempt = BlockAttempt {
                     laplace_nll: Some(outcome.laplace_nll),
                     converged: outcome.converged,
                     iterations: outcome.iterations,
                     dropped_carry_over_sensitivity: outcome.dropped.clone(),
                     normalized_dropped_carry_over_sensitivity: outcome.normalized_dropped.clone(),
+                    carry_over_estimate: None,
                     error: None,
                 };
                 let max_normalized = attempt.max_normalized_dropped_carry_over_sensitivity();
+                let estimate_depth = match check {
+                    CarryOverCheck::NormalizedSensitivity { .. } => None,
+                    CarryOverCheck::FullWidthOneStep { .. } => Some(covering_lookahead(schedule)),
+                    CarryOverCheck::LookaheadOneStep { .. } => Some(1),
+                };
+                let tolerance = check.tolerance();
                 if !outcome.converged {
                     fallback = Some(FallbackReason::BlockNotConverged);
-                } else if max_normalized.is_nan()
-                    || max_normalized > normalized_dropped_sensitivity_tolerance
-                {
+                } else if let Some(lookahead) = estimate_depth {
+                    match estimate_carry_over_error(
+                        model,
+                        subject,
+                        schedule,
+                        &outcome,
+                        policy.shrink_relative_information_threshold,
+                        &prior_precision,
+                        lookahead,
+                        generic_ode_solver,
+                    ) {
+                        Ok(estimate) => {
+                            fallback = estimate_rejection(&estimate, tolerance);
+                            attempt.carry_over_estimate = Some(estimate);
+                        }
+                        Err(error) => {
+                            fallback = Some(FallbackReason::CheckFailed {
+                                error: error.to_string(),
+                            });
+                        }
+                    }
+                } else if max_normalized.is_nan() || max_normalized > tolerance {
                     fallback =
                         Some(FallbackReason::DroppedSensitivityAboveTolerance { max_normalized });
-                } else {
+                }
+                if outcome.converged && fallback.is_none() {
                     chosen = Some((ComposedCarrier::BlockElimination, outcome));
                 }
                 block_attempt = Some(attempt);
@@ -276,6 +356,7 @@ pub fn evaluate_subject_occasion_aware_composed(
                     iterations: 0,
                     dropped_carry_over_sensitivity: Vec::new(),
                     normalized_dropped_carry_over_sensitivity: Vec::new(),
+                    carry_over_estimate: None,
                     error: Some(error.to_string()),
                 });
             }
@@ -325,6 +406,110 @@ pub fn evaluate_subject_occasion_aware_composed(
         converged: outcome.converged,
         reduced_gradient_norm: outcome.reduced_gradient_norm,
         full_gradient_norm: outcome.full_gradient_norm,
+    })
+}
+
+/// A lookahead depth that keeps every occasion segment of `schedule` live, so the truncated pass is
+/// the full one (a subject has at most one segment per occasion).
+fn covering_lookahead(schedule: &SubjectOccasionSchedule) -> usize {
+    schedule.occasions.len().saturating_sub(1)
+}
+
+/// Why a nats-scale estimate rejects the block result, if it does. An estimate whose curvature
+/// needed damping is never trusted, whatever the tolerance.
+fn estimate_rejection(estimate: &CarryOverErrorEstimate, tolerance: f64) -> Option<FallbackReason> {
+    let error = estimate.estimated_nats_error;
+    if estimate.damping > 0.0 {
+        Some(FallbackReason::CheckCurvatureIndefinite {
+            damping: estimate.damping,
+        })
+    } else if error.is_nan() || error.abs() > tolerance {
+        Some(FallbackReason::EstimatedErrorAboveTolerance {
+            estimated_nats_error: error,
+        })
+    } else {
+        None
+    }
+}
+
+/// [`CarryOverErrorEstimate`] for a converged block outcome on the (trimmed) subject.
+#[allow(clippy::too_many_arguments)]
+fn estimate_carry_over_error(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    block: &PathOutcome,
+    threshold: Option<f64>,
+    prior_precision: &[f64],
+    lookahead: usize,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<CarryOverErrorEstimate> {
+    let q = model.eta_dimension();
+    let n = block.mode.len();
+    let (carrier, diagnostics) = truncated_carrier(
+        model,
+        subject,
+        schedule,
+        &block.mode,
+        generic_ode_solver,
+        lookahead,
+    )?;
+    // The block's own logdet, recovered from its Laplace value: `L = f + ½logdet − ½n·ln 2π`.
+    let block_logdet = 2.0 * (block.laplace_nll - block.conditional_nll)
+        + n as f64 * (2.0 * std::f64::consts::PI).ln();
+    // A coordinate stays pinned only if both the block carrier and the check carrier screen it;
+    // the check sees information the truncation hid (a carry-over-only group's), so it can free
+    // coordinates, and then the decrement measures what pinning them costs.
+    let pinned: Vec<usize> = match threshold {
+        Some(threshold) => {
+            let (_, check_screened) = screen(
+                q,
+                prior_precision,
+                &diagnostics.data_information_diagonal,
+                threshold,
+            );
+            block
+                .shrunk
+                .iter()
+                .copied()
+                .filter(|index| check_screened.contains(index))
+                .collect()
+        }
+        None => Vec::new(),
+    };
+    let projection = KappaShrinkProjection::new(model, schedule.group_count(), &pinned)?;
+    let free_gradient = projection.project_gradient(&carrier.gradient);
+    let free_hessian = projection.project_curvature(&carrier.hessian);
+    let mut damping = 0.0;
+    let free_lower = cholesky_with_damping_floor(&free_hessian, &mut damping)?;
+    let step = solve_cholesky(&free_lower, &free_gradient)?;
+    let newton_decrement_nats = 0.5
+        * free_gradient
+            .iter()
+            .zip(&step)
+            .map(|(g, s)| g * s)
+            .sum::<f64>();
+    let mut full_damping = 0.0;
+    let full_lower = cholesky_with_damping_floor(&carrier.hessian, &mut full_damping)?;
+    let logdet_nats = 0.5 * (block_logdet - logdet_from_cholesky(&full_lower));
+    Ok(CarryOverErrorEstimate {
+        lookahead,
+        newton_decrement_nats,
+        logdet_nats,
+        estimated_nats_error: newton_decrement_nats + logdet_nats,
+        free_dimension: projection.searched_dimension(),
+        damping: damping.max(full_damping),
+        tail_normalized_dropped_carry_over_sensitivity: diagnostics
+            .normalized_dropped_carry_over_sensitivity
+            .iter()
+            .copied()
+            .fold(0.0, |max, value| {
+                if max.is_nan() || value.is_nan() {
+                    f64::NAN
+                } else {
+                    max.max(value)
+                }
+            }),
     })
 }
 
@@ -558,9 +743,51 @@ mod tests {
         }
     }
 
+    fn nats_check(check: CarryOverCheck) -> CarryOverTreatment {
+        CarryOverTreatment::BlockElimination { check }
+    }
+
+    fn full_width(nats_tolerance: f64) -> CarryOverTreatment {
+        nats_check(CarryOverCheck::FullWidthOneStep { nats_tolerance })
+    }
+
+    fn lookahead_one(nats_tolerance: f64) -> CarryOverTreatment {
+        nats_check(CarryOverCheck::LookaheadOneStep { nats_tolerance })
+    }
+
+    fn estimate_of(result: &ComposedLatentTreatmentResult) -> CarryOverErrorEstimate {
+        result
+            .block_attempt
+            .as_ref()
+            .and_then(|attempt| attempt.carry_over_estimate.clone())
+            .expect("a converged block attempt with a nats check carries an estimate")
+    }
+
+    fn block_error(result: &ComposedLatentTreatmentResult, reference: f64) -> f64 {
+        result.block_attempt.as_ref().unwrap().laplace_nll.unwrap() - reference
+    }
+
+    /// An unsampled dose, then six samples 20% above the typical profile 36h later.
+    fn off_profile_carry_over_subject() -> SubjectEvents {
+        let mut records = vec![(0.0, Some(100.0)), (36.0, Some(100.0))];
+        records.extend((1..=6).map(|i| (36.0 + 1.5 * i as f64, None)));
+        subject_from(&records, 1.2)
+    }
+
+    fn every_dose_ka_subject() -> SubjectEvents {
+        // Ten daily doses: dense sampling after dose 0, troughs before doses 3 and 6, then three
+        // trailing unsampled doses.
+        let mut samples: Vec<(usize, f64)> = [0.5, 1.0, 2.0, 4.0, 8.0, 12.0]
+            .iter()
+            .map(|&h| (0, h))
+            .collect();
+        samples.extend([(2, 23.5), (5, 23.5), (6, 3.0)]);
+        oral_qd_subject(10, &samples, 1.1)
+    }
+
     fn block_with(tolerance: f64) -> CarryOverTreatment {
         CarryOverTreatment::BlockElimination {
-            normalized_dropped_sensitivity_tolerance: tolerance,
+            check: CarryOverCheck::NormalizedSensitivity { tolerance },
         }
     }
 
@@ -1030,6 +1257,20 @@ mod tests {
             policy(false, Some(f64::NAN), CarryOverTreatment::Joint),
             policy(false, Some(-1.0), CarryOverTreatment::Joint),
             policy(false, None, block_with(f64::NAN)),
+            policy(
+                false,
+                None,
+                nats_check(CarryOverCheck::FullWidthOneStep {
+                    nats_tolerance: -1e-3,
+                }),
+            ),
+            policy(
+                false,
+                None,
+                nats_check(CarryOverCheck::LookaheadOneStep {
+                    nats_tolerance: f64::NAN,
+                }),
+            ),
         ] {
             assert!(evaluate_subject_occasion_aware_composed(
                 &plan,
@@ -1093,19 +1334,22 @@ mod tests {
         for (x, y) in normalized(&a).iter().zip(&normalized(&o)) {
             assert!((x - y).abs() < 1e-3 * x.abs().max(1e-3), "{x} vs {y}");
         }
+        for check in [full_width(f64::INFINITY), lookahead_one(f64::INFINITY)] {
+            let choice = policy(true, Some(0.01), check);
+            let a = estimate_of(&composed(&analytical, &subject, &schedule, &choice));
+            let o = estimate_of(&composed(&ode, &ode_subject, &schedule, &choice));
+            assert!(a.estimated_nats_error.abs() > 1e-3, "{a:?}");
+            assert!(
+                (a.estimated_nats_error - o.estimated_nats_error).abs() < 1e-4,
+                "{check:?}: analytical={a:?} ode={o:?}"
+            );
+        }
     }
 
     #[test]
     fn every_dose_oral_ka_iov_composes_close_to_joint_laplace() {
         let plan = oral_ka_iov_plan(0.3);
-        // Ten daily doses: dense sampling after dose 0, troughs before doses 3 and 6, then three
-        // trailing unsampled doses.
-        let mut samples: Vec<(usize, f64)> = [0.5, 1.0, 2.0, 4.0, 8.0, 12.0]
-            .iter()
-            .map(|&h| (0, h))
-            .collect();
-        samples.extend([(2, 23.5), (5, 23.5), (6, 3.0)]);
-        let subject = oral_qd_subject(10, &samples, 1.1);
+        let subject = every_dose_ka_subject();
         let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
         let reference = joint(&plan, &subject, &schedule);
         let result = composed(
@@ -1141,5 +1385,191 @@ mod tests {
         // Troughs carry about a sixth of the prior precision; the rich day about ten times it.
         assert_eq!(result.shrunk_coordinates.len(), 3);
         assert!(result.relative_information[0] > 5.0);
+    }
+
+    #[test]
+    fn nats_estimates_vanish_under_washout_and_track_the_actual_error_as_occasions_close() {
+        let plan = clearance_plan(Kernel::Analytical);
+        for spacing in [168.0, 36.0, 24.0, 12.0] {
+            let subject = repeated_occasions_subject(3, spacing, 4);
+            let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+            let reference = joint(&plan, &subject, &schedule).laplace_nll;
+            for check in [full_width(f64::INFINITY), lookahead_one(f64::INFINITY)] {
+                let result = composed(&plan, &subject, &schedule, &policy(false, None, check));
+                assert_eq!(result.carrier, ComposedCarrier::BlockElimination);
+                let actual = block_error(&result, reference);
+                let estimate = estimate_of(&result);
+                assert_eq!(estimate.damping, 0.0);
+                if spacing == 168.0 {
+                    assert!(actual.abs() < 1e-9, "actual={actual}");
+                    assert!(estimate.estimated_nats_error.abs() < 1e-9, "{estimate:?}");
+                    continue;
+                }
+                // Within 10% of the actual error, from 0.002 nats (36h) to 0.16 (12h).
+                assert!(
+                    (estimate.estimated_nats_error - actual).abs() < 0.1 * actual.abs(),
+                    "spacing={spacing} {check:?}: actual={actual} {estimate:?}"
+                );
+                // Neither term alone would do: at 24h the decrement is ~0.5% of the error, and at
+                // 12h the logdet term alone misses ~30% of it.
+                assert!(
+                    (estimate.newton_decrement_nats - actual).abs() > 0.5 * actual.abs()
+                        || spacing != 24.0,
+                    "{estimate:?}"
+                );
+                assert!(
+                    (estimate.logdet_nats - actual).abs() > 0.25 * actual.abs() || spacing != 12.0,
+                    "{estimate:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn with_two_segments_the_lookahead_estimate_is_the_full_width_estimate() {
+        let plan = clearance_plan(Kernel::Analytical);
+        for subject in [
+            off_profile_carry_over_subject(),
+            carry_over_subject(24.0, 4),
+        ] {
+            let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+            let full = estimate_of(&composed(
+                &plan,
+                &subject,
+                &schedule,
+                &policy(false, None, full_width(f64::INFINITY)),
+            ));
+            let lookahead = estimate_of(&composed(
+                &plan,
+                &subject,
+                &schedule,
+                &policy(false, None, lookahead_one(f64::INFINITY)),
+            ));
+            assert_eq!(full.lookahead, 1);
+            assert!(
+                relative_error(lookahead.estimated_nats_error, full.estimated_nats_error) < 1e-10,
+                "full={full:?} lookahead={lookahead:?}"
+            );
+            assert!(full.estimated_nats_error.abs() > 1e-3, "{full:?}");
+        }
+    }
+
+    #[test]
+    fn a_nats_check_keeps_the_every_dose_ka_block_result_that_the_normalized_check_rejects() {
+        let plan = oral_ka_iov_plan(0.3);
+        let subject = every_dose_ka_subject();
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let reference = joint(&plan, &subject, &schedule).laplace_nll;
+        let normalized = composed(
+            &plan,
+            &subject,
+            &schedule,
+            &policy(true, Some(0.01), block_with(0.01)),
+        );
+        assert!(matches!(
+            normalized.fallback,
+            Some(FallbackReason::DroppedSensitivityAboveTolerance { .. })
+        ));
+        for check in [full_width(0.01), lookahead_one(0.01)] {
+            let result = composed(&plan, &subject, &schedule, &policy(true, Some(0.01), check));
+            assert_eq!(
+                result.carrier,
+                ComposedCarrier::BlockElimination,
+                "{check:?}"
+            );
+            assert!(result.fallback.is_none());
+            let actual = result.laplace_nll - reference;
+            let estimate = estimate_of(&result);
+            // The block value sits slightly *below* joint here; the estimate has the same sign
+            // and size.
+            assert!(
+                actual < 0.0 && estimate.estimated_nats_error < 0.0,
+                "{actual} {estimate:?}"
+            );
+            assert!(
+                (estimate.estimated_nats_error - actual).abs() < 3e-4,
+                "{check:?}: actual={actual} {estimate:?}"
+            );
+        }
+        // The lookahead check discards carry-over two doses back, and reports how much.
+        let lookahead = estimate_of(&composed(
+            &plan,
+            &subject,
+            &schedule,
+            &policy(true, Some(0.01), lookahead_one(0.01)),
+        ));
+        assert!(lookahead.tail_normalized_dropped_carry_over_sensitivity > 0.0);
+        assert_eq!(
+            estimate_of(&composed(
+                &plan,
+                &subject,
+                &schedule,
+                &policy(true, Some(0.01), full_width(0.01))
+            ))
+            .tail_normalized_dropped_carry_over_sensitivity,
+            0.0
+        );
+    }
+
+    #[test]
+    fn a_nats_check_rejects_the_off_profile_carry_over_design_and_targets_the_screened_joint() {
+        let plan = clearance_plan(Kernel::Analytical);
+        let subject = off_profile_carry_over_subject();
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let screened_joint = composed(
+            &plan,
+            &subject,
+            &schedule,
+            &policy(true, Some(0.01), CarryOverTreatment::Joint),
+        );
+        let unscreened_joint = joint(&plan, &subject, &schedule);
+        for check in [full_width(0.01), lookahead_one(0.01)] {
+            let result = composed(&plan, &subject, &schedule, &policy(true, Some(0.01), check));
+            let estimate = estimate_of(&result);
+            assert!(matches!(
+                result.fallback,
+                Some(FallbackReason::EstimatedErrorAboveTolerance { estimated_nats_error })
+                    if estimated_nats_error > 0.01
+            ));
+            assert_eq!(result.carrier, ComposedCarrier::Joint);
+            assert_eq!(result.laplace_nll, screened_joint.laplace_nll);
+            // The estimate is of the gap to what the fallback would return (screened joint, which
+            // pins the carry-over-only group too), not to unscreened joint.
+            let to_screened = block_error(&result, screened_joint.laplace_nll);
+            let to_unscreened = block_error(&result, unscreened_joint.laplace_nll);
+            assert!((to_unscreened - to_screened).abs() > 5e-3);
+            assert!(
+                (estimate.estimated_nats_error - to_screened).abs() < 1e-3,
+                "estimate={estimate:?} to_screened={to_screened} to_unscreened={to_unscreened}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_estimate_needing_damping_is_never_trusted() {
+        let estimate = |damping: f64, error: f64| CarryOverErrorEstimate {
+            lookahead: 1,
+            newton_decrement_nats: error,
+            logdet_nats: 0.0,
+            estimated_nats_error: error,
+            free_dimension: 3,
+            damping,
+            tail_normalized_dropped_carry_over_sensitivity: 0.0,
+        };
+        assert_eq!(estimate_rejection(&estimate(0.0, 1e-4), 1e-3), None);
+        assert_eq!(
+            estimate_rejection(&estimate(1e-6, 1e-12), f64::INFINITY),
+            Some(FallbackReason::CheckCurvatureIndefinite { damping: 1e-6 })
+        );
+        assert_eq!(
+            estimate_rejection(&estimate(0.0, -2e-3), 1e-3),
+            Some(FallbackReason::EstimatedErrorAboveTolerance {
+                estimated_nats_error: -2e-3
+            })
+        );
+        assert!(matches!(
+            estimate_rejection(&estimate(0.0, f64::NAN), f64::INFINITY),
+            Some(FallbackReason::EstimatedErrorAboveTolerance { .. })
+        ));
     }
 }
