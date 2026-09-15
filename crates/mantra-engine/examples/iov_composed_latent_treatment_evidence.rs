@@ -1,6 +1,8 @@
 //! Composition evidence for issue #52 Stage 2: `composed_latent_treatment` (structural trimming →
 //! screening on information relative to the prior precision → `block_elimination`, falling back
-//! to `joint_laplace` above a tolerance on normalized dropped carry-over sensitivity).
+//! to `joint_laplace` when a carry-over check rejects the block result). Three checks are compared:
+//! the normalized dropped carry-over sensitivity, and two nats-scale error estimates at the block
+//! mode (full-width, and lookahead-1).
 //!
 //! Sections:
 //! A. **Every-dose oral Ka regimen** — the large-scale design's one-compartment oral model
@@ -11,10 +13,12 @@
 //!    latents with deterministic noise. Every strategy is compared against `joint_laplace` on the
 //!    same subject.
 //! B. **Relative-information threshold sweep** on the K = 30 subjects (block carrier, no fallback).
-//! C. **Diagnostic calibration** — how the normalized dropped sensitivity relates to the actual
-//!    `|block_elimination − joint_laplace|` in nats — across the section A subjects and two IV
-//!    clearance designs (occasion spacing, and a carry-over gap with off-profile data), and what
-//!    each fallback tolerance would have done on those cases.
+//! C. **Check calibration** — how each check's value relates to the actual error of the composed
+//!    block attempt against what the fallback would return (`joint_laplace` on the same trimmed,
+//!    screened subject) — across the section A subjects and two IV clearance designs (occasion
+//!    spacing, and a carry-over gap with off-profile data), and what each tolerance would have done.
+//! D. **Off-profile robustness** — IV occasions whose data sit far from the typical profile, where
+//!    the block search can fail to converge; every such case is counted with its cost.
 //!
 //! Failures and non-convergence are recorded, never dropped. Wall times are minima over repeats
 //! and vary by machine; every other number is deterministic.
@@ -25,8 +29,9 @@
 use mantra_data::{DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_engine::block_elimination::evaluate_subject_occasion_aware_block_elimination;
 use mantra_engine::composed_latent_treatment::{
-    evaluate_subject_occasion_aware_composed, CarryOverCheck, CarryOverTreatment, ComposedCarrier,
-    ComposedLatentTreatmentPolicy, ComposedLatentTreatmentResult,
+    evaluate_subject_occasion_aware_composed, CarryOverCheck, CarryOverErrorEstimate,
+    CarryOverTreatment, ComposedCarrier, ComposedLatentTreatmentPolicy,
+    ComposedLatentTreatmentResult,
 };
 use mantra_engine::occasion_execution::{
     evaluate_subject_occasion_aware_laplace, simulate_subject_occasion_aware,
@@ -49,6 +54,7 @@ const MAX_ITERATIONS: usize = 100;
 /// Evidence settings, not Gate 1 defaults.
 const RELATIVE_THRESHOLD: f64 = 0.01;
 const FALLBACK_TOLERANCE: f64 = 0.01;
+const NATS_TOLERANCE: f64 = 0.01;
 const TRUE_ETA: [f64; 3] = [0.15, -0.1, 0.2];
 
 fn compile(package: Value) -> ExecutableModelPlan {
@@ -287,12 +293,32 @@ fn timed<T>(repeats: usize, mut run: impl FnMut() -> T) -> (f64, T) {
 }
 
 fn policy(threshold: f64, tolerance: f64) -> ComposedLatentTreatmentPolicy {
+    policy_with(
+        threshold,
+        CarryOverTreatment::BlockElimination {
+            check: CarryOverCheck::NormalizedSensitivity { tolerance },
+        },
+    )
+}
+
+fn policy_with(threshold: f64, carry_over: CarryOverTreatment) -> ComposedLatentTreatmentPolicy {
     ComposedLatentTreatmentPolicy {
         structural_marginalization: true,
         shrink_relative_information_threshold: Some(threshold),
-        carry_over: CarryOverTreatment::BlockElimination {
-            check: CarryOverCheck::NormalizedSensitivity { tolerance },
-        },
+        carry_over,
+    }
+}
+
+fn estimate_json(estimate: Option<&CarryOverErrorEstimate>) -> Value {
+    match estimate {
+        Some(e) => json!({
+            "estimated_nats_error": e.estimated_nats_error,
+            "newton_decrement_nats": e.newton_decrement_nats, "logdet_nats": e.logdet_nats,
+            "lookahead": e.lookahead, "free_dimension": e.free_dimension, "damping": e.damping,
+            "tail_normalized_dropped_carry_over_sensitivity":
+                e.tail_normalized_dropped_carry_over_sensitivity,
+        }),
+        None => Value::Null,
     }
 }
 
@@ -315,6 +341,8 @@ fn composed_json(
             "block_attempt_iterations": r.block_attempt.as_ref().map(|a| a.iterations),
             "max_normalized_dropped_carry_over_sensitivity":
                 r.block_attempt.as_ref().map(|a| a.max_normalized_dropped_carry_over_sensitivity()),
+            "carry_over_estimate":
+                estimate_json(r.block_attempt.as_ref().and_then(|a| a.carry_over_estimate.as_ref())),
             "marginalized_count": r.marginalized_groups.len(),
             "shrunk_count": r.shrunk_coordinates.len(),
             "full_width": r.full_latent_dimension, "reduced_width": r.reduced_latent_dimension,
@@ -331,7 +359,7 @@ fn compare(
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
     repeats: usize,
-) -> (Vec<Value>, Option<(f64, f64, bool)>) {
+) -> (Vec<Value>, Option<Value>) {
     let n = plan.eta_dimension() + plan.kappa_dimension() * schedule.group_count();
     let mut records = Vec::new();
     let (millis, joint) = timed(repeats, || {
@@ -391,31 +419,54 @@ fn compare(
             Default::default(),
         )
     });
-    let mut calibration = None;
     records.push(match block {
-        Ok(r) => {
-            let normalized = r
+        Ok(r) => json!({
+            "strategy": "block_elimination", "laplace_nll": r.laplace_nll,
+            "delta_vs_joint": r.laplace_nll - reference, "converged": r.converged,
+            "iterations": r.iterations, "wall_time_ms": millis,
+            "searched_width": n, "dual_width": r.sensitivity_width,
+            "max_normalized_dropped_carry_over_sensitivity": r
                 .normalized_dropped_carry_over_sensitivity
                 .iter()
                 .copied()
-                .fold(0.0, f64::max);
-            calibration = Some((normalized, (r.laplace_nll - reference).abs(), r.converged));
-            json!({
-                "strategy": "block_elimination", "laplace_nll": r.laplace_nll,
-                "delta_vs_joint": r.laplace_nll - reference, "converged": r.converged,
-                "iterations": r.iterations, "wall_time_ms": millis,
-                "searched_width": n, "dual_width": r.sensitivity_width,
-                "max_normalized_dropped_carry_over_sensitivity": normalized,
-            })
-        }
+                .fold(0.0, f64::max),
+        }),
         Err(e) => json!({"strategy": "block_elimination", "error": e.to_string()}),
     });
 
-    for (name, tolerance) in [
-        ("composed", FALLBACK_TOLERANCE),
-        ("composed_no_fallback", f64::INFINITY),
-    ] {
-        let choice = policy(RELATIVE_THRESHOLD, tolerance);
+    let block_check = |check| CarryOverTreatment::BlockElimination { check };
+    let variants = [
+        ("composed_joint", CarryOverTreatment::Joint),
+        (
+            "composed",
+            block_check(CarryOverCheck::NormalizedSensitivity {
+                tolerance: FALLBACK_TOLERANCE,
+            }),
+        ),
+        (
+            "composed_full_width_check",
+            block_check(CarryOverCheck::FullWidthOneStep {
+                nats_tolerance: NATS_TOLERANCE,
+            }),
+        ),
+        (
+            "composed_lookahead_check",
+            block_check(CarryOverCheck::LookaheadOneStep {
+                nats_tolerance: NATS_TOLERANCE,
+            }),
+        ),
+        (
+            "composed_no_fallback",
+            block_check(CarryOverCheck::NormalizedSensitivity {
+                tolerance: f64::INFINITY,
+            }),
+        ),
+    ];
+    let mut screened_joint = f64::NAN;
+    let mut block_attempt = None;
+    let mut estimates: BTreeMap<&str, Option<CarryOverErrorEstimate>> = BTreeMap::new();
+    for (name, carry_over) in variants {
+        let choice = policy_with(RELATIVE_THRESHOLD, carry_over);
         let (millis, result) = timed(repeats, || {
             evaluate_subject_occasion_aware_composed(
                 plan,
@@ -427,8 +478,37 @@ fn compare(
                 Default::default(),
             )
         });
+        if let Ok(r) = &result {
+            match name {
+                "composed_joint" => screened_joint = r.laplace_nll,
+                "composed" => block_attempt = r.block_attempt.clone(),
+                "composed_full_width_check" | "composed_lookahead_check" => {
+                    estimates.insert(
+                        name,
+                        r.block_attempt
+                            .as_ref()
+                            .and_then(|a| a.carry_over_estimate.clone()),
+                    );
+                }
+                _ => {}
+            }
+        }
         records.push(composed_json(name, result, millis, reference));
     }
+    // Calibration: the composed block attempt against what its fallback would return.
+    let calibration = block_attempt.map(|attempt| {
+        let estimate = |name: &str| estimates.get(name).cloned().flatten();
+        json!({
+            "block_converged": attempt.converged,
+            "block_laplace_nll": attempt.laplace_nll,
+            "screened_joint_laplace_nll": screened_joint,
+            "block_error_nats": attempt.laplace_nll.map(|value| value - screened_joint),
+            "max_normalized_dropped_carry_over_sensitivity":
+                attempt.max_normalized_dropped_carry_over_sensitivity(),
+            "full_width_estimate": estimate_json(estimate("composed_full_width_check").as_ref()),
+            "lookahead_estimate": estimate_json(estimate("composed_lookahead_check").as_ref()),
+        })
+    });
     (records, calibration)
 }
 
@@ -462,13 +542,10 @@ fn main() {
             let repeats = if k >= 60 { 1 } else { 3 };
             let (strategies, calibration) = compare(&oral, &subject, &schedule, repeats);
             print_case(&format!("A {design} K={k}"), &strategies);
-            if let Some((normalized, error, converged)) = calibration {
-                calibration_points.push(json!({
-                    "family": "oral_ka_every_dose", "case": format!("{design} K={k}"),
-                    "max_normalized_dropped_carry_over_sensitivity": normalized,
-                    "abs_block_error_nats": error,
-                    "block_converged": converged,
-                }));
+            if let Some(mut point) = calibration {
+                point["family"] = json!("oral_ka_every_dose");
+                point["case"] = json!(format!("{design} K={k}"));
+                calibration_points.push(point);
             }
             regimen_cases.push(json!({
                 "design": design, "occasions": k,
@@ -534,13 +611,10 @@ fn main() {
         let schedule = build_subject_schedule(&rule(), &subject).unwrap();
         let (strategies, calibration) = compare(&iv, &subject, &schedule, 1);
         print_case(&format!("C spacing={spacing}"), &strategies);
-        if let Some((normalized, error, converged)) = calibration {
-            calibration_points.push(json!({
-                "family": "iv_clearance_spacing", "case": format!("spacing {spacing}h"),
-                "max_normalized_dropped_carry_over_sensitivity": normalized,
-                "abs_block_error_nats": error,
-                "block_converged": converged,
-            }));
+        if let Some(mut point) = calibration {
+            point["family"] = json!("iv_clearance_spacing");
+            point["case"] = json!(format!("spacing {spacing}h"));
+            calibration_points.push(point);
         }
     }
     for gap in [6.0, 12.0, 18.0, 24.0, 36.0, 48.0, 72.0] {
@@ -556,67 +630,124 @@ fn main() {
         let schedule = build_subject_schedule(&rule(), &subject).unwrap();
         let (strategies, calibration) = compare(&iv, &subject, &schedule, 1);
         print_case(&format!("C gap={gap}"), &strategies);
-        if let Some((normalized, error, converged)) = calibration {
-            calibration_points.push(json!({
-                "family": "iv_clearance_carry_over_gap", "case": format!("gap {gap}h"),
-                "max_normalized_dropped_carry_over_sensitivity": normalized,
-                "abs_block_error_nats": error,
-                "block_converged": converged,
-            }));
+        if let Some(mut point) = calibration {
+            point["family"] = json!("iv_clearance_carry_over_gap");
+            point["case"] = json!(format!("gap {gap}h"));
+            calibration_points.push(point);
         }
     }
-    // A non-converged block result would fall back regardless of the tolerance; it is counted,
-    // not used as a calibration point.
+    // A non-converged block result would fall back regardless of the check; it is counted, not used
+    // as a calibration point.
     let not_converged = calibration_points
         .iter()
         .filter(|p| !p["block_converged"].as_bool().unwrap())
         .count();
-    let points: Vec<(f64, f64)> = calibration_points
+    let converged: Vec<&Value> = calibration_points
         .iter()
         .filter(|p| p["block_converged"].as_bool().unwrap())
-        .map(|p| {
-            (
+        .collect();
+    // (check value, |actual error|) per converged point, for each check; a missing estimate (a
+    // failed check) is NaN, which every tolerance rejects.
+    let check_values = |select: &dyn Fn(&Value) -> f64| -> Vec<(f64, f64)> {
+        converged
+            .iter()
+            .map(|p| (select(p), p["block_error_nats"].as_f64().unwrap().abs()))
+            .collect()
+    };
+    // (check name, (check value, |actual error|) per point, tolerances to sweep).
+    type CheckSweep<'a> = (&'a str, Vec<(f64, f64)>, Vec<f64>);
+    let checks: Vec<CheckSweep> = vec![
+        (
+            "normalized_sensitivity",
+            check_values(&|p| {
                 p["max_normalized_dropped_carry_over_sensitivity"]
                     .as_f64()
-                    .unwrap(),
-                p["abs_block_error_nats"].as_f64().unwrap(),
-            )
-        })
-        .collect();
-    let tolerance_sweep: Vec<Value> = [1e-4, 1e-3, 3e-3, 1e-2, 3e-2, 0.1, 0.3, 1.0]
-        .iter()
-        .map(|&tolerance| {
-            let kept: Vec<f64> = points
-                .iter()
-                .filter(|(normalized, _)| *normalized <= tolerance)
-                .map(|(_, error)| *error)
-                .collect();
-            let worst_kept = kept.iter().copied().fold(0.0, f64::max);
-            let rejected_below_1e_2 = points
-                .iter()
-                .filter(|(normalized, error)| *normalized > tolerance && *error < 1e-2)
-                .count();
-            println!(
-                "C tolerance={tolerance}: kept {}/{} converged block results, worst kept error \
-{worst_kept:.4} nats, {rejected_below_1e_2} rejected despite < 0.01 nats",
-                kept.len(),
-                points.len()
-            );
-            json!({
-                "tolerance": tolerance, "converged_cases": points.len(),
-                "block_not_converged": not_converged, "kept_block": kept.len(),
-                "fell_back": points.len() - kept.len(), "worst_kept_abs_error_nats": worst_kept,
-                "fell_back_despite_error_below_0_01_nats": rejected_below_1e_2,
+                    .unwrap_or(f64::NAN)
+            }),
+            vec![1e-4, 1e-3, 3e-3, 1e-2, 3e-2, 0.1, 0.3, 1.0],
+        ),
+        (
+            "full_width_one_step",
+            check_values(&|p| {
+                p["full_width_estimate"]["estimated_nats_error"]
+                    .as_f64()
+                    .map_or(f64::NAN, f64::abs)
+            }),
+            vec![1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2, 0.1],
+        ),
+        (
+            "lookahead_one_step",
+            check_values(&|p| {
+                p["lookahead_estimate"]["estimated_nats_error"]
+                    .as_f64()
+                    .map_or(f64::NAN, f64::abs)
+            }),
+            vec![1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2, 0.1],
+        ),
+    ];
+    let mut tolerance_sweeps = serde_json::Map::new();
+    for (check, points, tolerances) in checks {
+        let rows: Vec<Value> = tolerances
+            .iter()
+            .map(|&tolerance| {
+                let keeps = |value: f64| value <= tolerance;
+                let kept: Vec<f64> = points
+                    .iter()
+                    .filter(|(value, _)| keeps(*value))
+                    .map(|(_, error)| *error)
+                    .collect();
+                let worst_kept = kept.iter().copied().fold(0.0, f64::max);
+                let rejected_below_1e_2 = points
+                    .iter()
+                    .filter(|(value, error)| !keeps(*value) && *error < 1e-2)
+                    .count();
+                let kept_above_tolerance = kept.iter().filter(|&&error| error > tolerance).count();
+                println!(
+                    "C {check} tolerance={tolerance}: kept {}/{} converged block results, worst kept \
+error {worst_kept:.4} nats, {rejected_below_1e_2} rejected despite < 0.01 nats, \
+{kept_above_tolerance} kept above the tolerance",
+                    kept.len(),
+                    points.len()
+                );
+                json!({
+                    "tolerance": tolerance, "converged_cases": points.len(),
+                    "block_not_converged": not_converged, "kept_block": kept.len(),
+                    "fell_back": points.len() - kept.len(), "worst_kept_abs_error_nats": worst_kept,
+                    "fell_back_despite_error_below_0_01_nats": rejected_below_1e_2,
+                    "kept_despite_error_above_tolerance": kept_above_tolerance,
+                })
             })
-        })
-        .collect();
+            .collect();
+        tolerance_sweeps.insert(check.to_owned(), Value::Array(rows));
+    }
+
+    // --- D: off-profile robustness --------------------------------------------------------------
+    let mut robustness = Vec::new();
+    for scale in [0.2, 0.5, 2.0, 5.0] {
+        let samples: Vec<(usize, f64)> = (0..3)
+            .flat_map(|d| (1..=4).map(move |i| (d, 2.25 * i as f64)))
+            .collect();
+        let placeholder = regimen(3, 12.0, DoseAdministration::Iv, &samples);
+        let mut subject = simulate_values(&iv, placeholder, &[0.1, 0.25, -0.2, 0.1], 0.05, 1.0);
+        for event in &mut subject.events {
+            if let EventKind::Observation { value } = &mut event.event {
+                *value *= scale;
+            }
+        }
+        let schedule = build_subject_schedule(&rule(), &subject).unwrap();
+        let (strategies, _) = compare(&iv, &subject, &schedule, 1);
+        print_case(&format!("D observations x{scale}"), &strategies);
+        robustness.push(json!({"observation_scale": scale, "spacing_hours": 12.0,
+                               "strategies": strategies}));
+    }
 
     let report = json!({
-        "schema_version": "mantra.iov-composed-latent-treatment-evidence/v1alpha1",
+        "schema_version": "mantra.iov-composed-latent-treatment-evidence/v1alpha2",
         "settings": {
             "tolerance": TOLERANCE, "max_iterations": MAX_ITERATIONS,
             "relative_information_threshold": RELATIVE_THRESHOLD,
             "normalized_dropped_sensitivity_tolerance": FALLBACK_TOLERANCE,
+            "nats_tolerance": NATS_TOLERANCE,
             "note": "evidence settings, not Decision Gate 1 defaults",
         },
         "oral_ka_regimen": {
@@ -626,10 +757,12 @@ fn main() {
             "cases": regimen_cases,
         },
         "threshold_sweep": threshold_sweep,
-        "diagnostic_calibration": {
+        "check_calibration": {
+            "reference": "joint_laplace on the same trimmed, screened subject (the fallback's value)",
             "points": calibration_points,
-            "tolerance_sweep": tolerance_sweep,
+            "tolerance_sweeps": tolerance_sweeps,
         },
+        "off_profile_robustness": robustness,
     });
     let path = root.join("validation/iov/reports/composed_latent_treatment_evidence.json");
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();

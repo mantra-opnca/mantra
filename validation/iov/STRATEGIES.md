@@ -160,9 +160,9 @@ default:
    and it uses the same lift as `shrink_to_prior_mean`, now stored block-diagonally so that
    projecting an arrow Hessian keeps it arrow-shaped with per-group block sizes.
 3. Carrier. `block_elimination` searches the screened coordinates with the arrow solve. When it
-   fails, does not converge, or its largest normalized dropped carry-over sensitivity exceeds the
-   tolerance, the same trimmed subject is screened with *full-width* information and solved by
-   `joint_laplace`. The block attempt stays in the result.
+   fails, does not converge, or its `CarryOverCheck` rejects it, the same trimmed subject is
+   screened with *full-width* information and solved by `joint_laplace`. The block attempt stays in
+   the result. The three checks are described below.
 
 **Screening and the block carrier agree by construction.** With the block carrier, information is
 read off the washout-truncated pass, so each kappa coordinate counts only its own occasion's
@@ -185,6 +185,33 @@ Two alternatives were rejected on derivation and test:
   later by off-profile data, the gradient-only value is 0.005 while `block_elimination` is 0.056
   nats from `joint_laplace`. The Hessian term raises the diagnostic to 0.07.
 
+**The nats-scale checks.** At the block mode `x_b`, a less-truncated carrier gives `(g, H)`, and the
+block's own truncated Hessian is `H₀`. Then
+
+`L_block − L_fallback ≈ ½ gᵀH⁻¹g + ½ (logdet H₀ − logdet H)`.
+
+- **First term:** the objective still to gain by a Newton step. The block search zeroes the
+  *truncated* gradient, not `g`.
+- **Second term:** the `logdet` error of the dropped curvature.
+- **Free coordinates.** The decrement moves every coordinate that either the block carrier searched
+  or the check carrier's own relative information (at `x_b`) leaves unscreened. It projects through
+  the same conditional-mean lift. The estimate therefore targets the *screened* fallback that would
+  actually replace the block value.
+- **Damping.** If either factorization needs damping, the estimate is never trusted.
+
+The two checks differ only in the carrier:
+- **`FullWidthOneStep`:** the exact full-width carrier. Its cost is about one `joint_laplace`
+  iteration, growing as `K²`.
+- **`LookaheadOneStep`:** a truncated pass with **lookahead 1**. At each switch it drops only the
+  oldest kappa block and shifts the rest one block older (`DerivativeScope::Truncated { lookahead }`,
+  dual width `q + (L+1)r`). Each kappa's carry-over into the next segment is kept, and the Hessian
+  is bordered block-tridiagonal. The cost stays independent of `K`, and the pass reports the
+  normalized sensitivity it still drops (carry-over two segments back) as a tail indicator.
+
+**Rejected alternative:** weighting the dropped state sensitivity by downstream residual-weighted
+sensitivities. It needs the same extra derivatives as lookahead 1, and it still does not produce a
+nats number with the Laplace `logdet` term included.
+
 **Evidence** ([README §5](README.md#5-composed-latent-treatment-stage-2)):
 
 - **Speed on the target scenario.** Every-dose oral Ka IOV (large-scale model, `q = 3`, `r = 1`) at
@@ -192,14 +219,27 @@ Two alternatives were rejected on derivation and test:
   trimming gives 2.7× on sparse subjects. Screening at relative thresholds ≤ 0.1 removes exactly the
   zero-information groups (searched width 63 → 6–14) at no cost. Shrinking sparse samples (relative
   0.15–0.27) costs ~0.1 nats.
-- **The fallback diagnostic is not calibrated to nats.** Normalized values of 0.05–0.3 correspond to
-  0.0004 nats (Ka), 0.009 (IV CL, 24 h spacing), and 0.29 (IV CL, off-profile carry-over gap).
+- **The normalized diagnostic is not calibrated to nats.** Normalized values of 0.05–0.3 correspond
+  to 0.001 nats (Ka), 0.009 (IV CL, 24 h spacing), and 0.25 (IV CL, off-profile carry-over gap).
   Consequences:
   - At tolerance 0.01 every Ka subject falls back and pays for block *and* joint, keeping 3 of 20
     calibration cases.
-  - At 0.1 it keeps 13, but accepts a 0.056-nat error.
+  - At 0.1 it keeps 13, but accepts a 0.049-nat error.
   - No tolerance separates the families. A state sensitivity cannot know how strongly the likelihood
     weights the later records, or how far their residuals sit from zero.
+- **Both nats estimates are calibrated.**
+  - Below 0.1 nats they fall within ~10% of the actual error, with the right sign.
+  - Above that they are conservative: up to 3× high at 0.2–0.3 nats.
+  - At 0.01 nats both keep 13 of 20 (worst kept 0.0093) with no false fallbacks.
+  - Lookahead-1's sweep equals full-width's at every tolerance.
+  - On the Ka subjects both keep every block result. Lookahead adds 10–25% to the block cost (17–20×
+    faster than joint at K = 60), while full-width leaves 5.6×.
+- **`block_elimination` does not converge on strongly off-profile data** (observations × 0.2, × 2,
+  × 5 on 12 h IV occasions), while `joint_laplace` converges in 8–12 iterations.
+  - The composed fallback handles it correctly: each case is recorded and the joint value is
+    returned.
+  - The cost is high: the block search spends its full 100-iteration budget first, so composed runs
+    ~150× slower than joint on those subjects.
 - **Fix in `block_elimination`.** Per-block damping of an indefinite arrow Hessian took ~1e10 steps
   that the gradient-norm merit accepted. The arrow solve now damps uniformly, exactly like the dense
   damped Cholesky. See README §5.
@@ -224,14 +264,20 @@ choosing defaults:
 
 - Composition works mechanically, and on the every-dose Ka scenario the block carrier is both fast
   and accurate. Structural trimming and relative-information screening (≤ 0.1) are free.
-- The one piece that does not hold up is the fallback test. A peak-normalized state sensitivity is
-  a coarse screen, not a nats bound, and at any single tolerance it either discards the Ka speed-up
-  or accepts a 0.056-nat error on an off-profile carry-over design. A likelihood-scale check is
-  needed for the fallback to be "no fuss". Candidates:
-  - a full-width Newton decrement at the block mode, about one `joint_laplace` iteration;
-  - weighting the dropped sensitivity by the downstream records' residual-weighted sensitivity.
+- The fallback test now has a calibrated form. The peak-normalized state sensitivity either
+  discards the Ka speed-up or accepts a 0.049-nat error. The lookahead-1 nats estimate keeps every
+  Ka block result, rejects every case above its tolerance, and keeps the cost independent of `K`. The
+  full-width estimate is equally accurate on these cases, but it pays a `K²` pass. It is the natural
+  *reference* check, not the default candidate.
+- **Lookahead-1's known blind spot** is carry-over reaching two or more segments ahead, for example
+  a half-life several dosing intervals long. Its pass reports that tail (0.006 normalized on Ka, 0.085
+  on 12 h IV spacing, where the estimate was still within 2%). Deciding whether and how to gate on
+  the tail, or to raise the lookahead adaptively, is a Gate 1 choice.
 
-A per-group strategy-selection policy keyed off informativeness class, relative information and a
-carry-over check remains the likely shape of the Gate 1 answer. Before choosing it, Gate 1 still
-needs two things: a calibrated carry-over check, and the RQ2–RQ4 evidence (ω/π recovery bias,
-individual-vs-population identifiability, π → 0).
+A per-group strategy-selection policy keyed off informativeness class, relative information, and a
+nats-scale carry-over check remains the likely shape of the Gate 1 answer. Before choosing it, Gate 1
+still needs three things:
+- a block search that converges (or gives up quickly) on off-profile subjects, where it currently
+  spends its whole iteration budget before falling back;
+- a choice of nats tolerance and tail handling;
+- the RQ2–RQ4 evidence (ω/π recovery bias, individual-vs-population identifiability, π → 0).

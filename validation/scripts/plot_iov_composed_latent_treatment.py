@@ -5,8 +5,9 @@ Reads validation/iov/reports/composed_latent_treatment_evidence.json.
 
 Outputs (each .png and .svg) under validation/iov/assets/:
 - composed-oral-ka.png           cost and accuracy vs K on the every-dose oral Ka regimen
-- composed-calibration.png       normalized dropped sensitivity vs actual block error, and what
-                                 each fallback tolerance would do
+- composed-calibration.png       each carry-over check's value vs the actual block error: the
+                                 normalized dropped sensitivity, and the two nats-scale estimates
+- composed-check-sweep.png       what each check's tolerance would do on the calibration cases
 - composed-threshold.png         relative-information screening on the K=30 subjects
 """
 
@@ -38,8 +39,15 @@ STRATEGIES = [
     ("joint_laplace", "joint_laplace", "#3987e5", "o"),
     ("structural_marginalization", "structural_marginalization", "#d95926", "s"),
     ("block_elimination", "block_elimination", "#c98500", "D"),
-    ("composed", "composed (tolerance 0.01)", "#9b7bf0", "X"),
+    ("composed", "composed (normalized check 0.01)", "#9b7bf0", "X"),
+    ("composed_full_width_check", "composed (full-width check 0.01 nats)", "#e0559b", "P"),
+    ("composed_lookahead_check", "composed (lookahead check 0.01 nats)", "#5bb8d4", "v"),
     ("composed_no_fallback", "composed (no fallback)", "#199e70", "^"),
+]
+CHECKS = [
+    ("normalized_sensitivity", "normalized dropped sensitivity", "tolerance (unitless)"),
+    ("full_width_one_step", "full-width estimate", "tolerance (nats)"),
+    ("lookahead_one_step", "lookahead-1 estimate", "tolerance (nats)"),
 ]
 FAMILIES = [
     ("oral_ka_every_dose", "oral, every-dose Ka IOV", "#9b7bf0", "X"),
@@ -115,43 +123,68 @@ fig.suptitle("Every-dose oral Ka IOV, one-compartment, q = 3, r = 1", color=TEXT
 fig.tight_layout(rect=(0, 0, 1, 0.86))
 save(fig, "composed-oral-ka")
 
-# --- Figure 2: diagnostic calibration ---------------------------------------------------------
-section = report["diagnostic_calibration"]
-fig, (scatter_ax, sweep_ax) = plt.subplots(1, 2, figsize=(11.5, 4.6),
-                                           gridspec_kw={"width_ratios": [3, 2]})
+# --- Figure 2: check calibration --------------------------------------------------------------
+section = report["check_calibration"]
+fig, (scatter_ax, estimate_ax) = plt.subplots(1, 2, figsize=(11.5, 4.8))
 for family, label, color, marker in FAMILIES:
     points = [p for p in section["points"] if p["family"] == family and p["block_converged"]]
+    errors = [max(abs(p["block_error_nats"]), 1e-7) for p in points]
     scatter_ax.scatter([max(p["max_normalized_dropped_carry_over_sensitivity"], 1e-5) for p in points],
-                       [max(p["abs_block_error_nats"], 1e-6) for p in points],
-                       color=color, marker=marker, s=40, label=label, zorder=3)
+                       errors, color=color, marker=marker, s=40, label=label, zorder=3)
+    for key, filled in [("full_width_estimate", False), ("lookahead_estimate", True)]:
+        pairs = [(max(abs(p[key]["estimated_nats_error"]), 1e-7), e)
+                 for p, e in zip(points, errors) if p[key] is not None]
+        estimate_ax.scatter([e for _, e in pairs], [x for x, _ in pairs],
+                            facecolors=color if filled else "none", edgecolors=color, marker=marker,
+                            s=40 if filled else 90, linewidths=1.3, zorder=3)
 tolerance = report["settings"]["normalized_dropped_sensitivity_tolerance"]
 scatter_ax.axvline(tolerance, color=MUTED, linestyle="--", linewidth=1)
-scatter_ax.text(tolerance * 1.15, 2e-6, f"tolerance {tolerance}", color=MUTED, fontsize=9)
+scatter_ax.text(tolerance * 1.15, 2e-7, f"tolerance {tolerance}", color=MUTED, fontsize=9)
 scatter_ax.set_xscale("log")
 scatter_ax.set_yscale("log")
 style(scatter_ax, "max normalized dropped sensitivity (log; floor 1e-5)",
-      "|block_elimination − joint_laplace| (nats, log)", "The diagnostic vs the error it stands for")
-scatter_ax.legend(loc="upper left", frameon=True, labelcolor=TEXT, fontsize=9)
-sweep = section["tolerance_sweep"]
-tolerances = [row["tolerance"] for row in sweep]
-sweep_ax.plot(tolerances, [row["kept_block"] for row in sweep], "o-", color="#3987e5", linewidth=2,
-              label="block results kept")
-sweep_ax.plot(tolerances, [row["fell_back_despite_error_below_0_01_nats"] for row in sweep], "s--",
-              color="#d95926", linewidth=2, label="fell back although < 0.01 nats")
-sweep_ax.set_xscale("log")
-style(sweep_ax, "fallback tolerance (log)", f"cases (of {sweep[0]['converged_cases']})",
-      "What each tolerance would do")
-worst_ax = sweep_ax.twinx()
-worst_ax.plot(tolerances, [row["worst_kept_abs_error_nats"] for row in sweep], "^:", color="#9b7bf0",
-              linewidth=2, label="worst kept error (nats, right)")
-worst_ax.set_ylabel("worst kept error (nats)", color=TEXT)
-worst_ax.tick_params(colors=MUTED)
-lines = sweep_ax.get_legend_handles_labels()
-lines2 = worst_ax.get_legend_handles_labels()
-sweep_ax.legend(lines[0] + lines2[0], lines[1] + lines2[1], loc="upper left", frameon=True,
-                labelcolor=TEXT, fontsize=8)
+      "|block − fallback value| (nats, log; floor 1e-7)", "State-scale check: no single tolerance")
+scatter_ax.legend(loc="upper left", frameon=True, labelcolor=TEXT, fontsize=8)
+line = [1e-7, 1.0]
+estimate_ax.plot(line, line, color=MUTED, linewidth=1, linestyle=":")
+nats = report["settings"]["nats_tolerance"]
+estimate_ax.axhline(nats, color=MUTED, linestyle="--", linewidth=1)
+estimate_ax.axvline(nats, color=MUTED, linestyle="--", linewidth=1)
+estimate_ax.text(1.3e-7, nats * 1.3, f"tolerance {nats} nats", color=MUTED, fontsize=9)
+estimate_ax.set_xscale("log")
+estimate_ax.set_yscale("log")
+style(estimate_ax, "actual |block − fallback value| (nats, log)",
+      "|estimated error| (nats, log)", "Nats-scale checks (hollow full-width, filled lookahead-1)")
 fig.tight_layout()
 save(fig, "composed-calibration")
+
+# --- Figure 2b: tolerance sweeps per check ------------------------------------------------------
+sweeps = section["tolerance_sweeps"]
+fig, axes = plt.subplots(1, 3, figsize=(12.5, 4.0), sharey=True)
+for ax, (key, title, xlabel) in zip(axes, CHECKS):
+    rows = sweeps[key]
+    tolerances = [row["tolerance"] for row in rows]
+    ax.plot(tolerances, [row["kept_block"] for row in rows], "o-", color="#3987e5", linewidth=2,
+            label="block results kept")
+    ax.plot(tolerances, [row["fell_back_despite_error_below_0_01_nats"] for row in rows], "s--",
+            color="#d95926", linewidth=2, label="fell back although < 0.01 nats")
+    ax.set_xscale("log")
+    style(ax, f"{xlabel} (log)", f"cases (of {rows[0]['converged_cases']})" if ax is axes[0] else "",
+          title)
+    worst = ax.twinx()
+    worst.plot(tolerances, [row["worst_kept_abs_error_nats"] for row in rows], "^:",
+               color="#9b7bf0", linewidth=2, label="worst kept error (nats, right)")
+    worst.set_yscale("symlog", linthresh=1e-3)
+    worst.set_ylim(0, 0.5)
+    worst.tick_params(colors=MUTED)
+    if ax is axes[-1]:
+        worst.set_ylabel("worst kept error (nats, symlog)", color=TEXT)
+lines = axes[0].get_legend_handles_labels()
+lines2 = worst.get_legend_handles_labels()
+fig.legend(lines[0] + lines2[0], lines[1] + lines2[1], loc="upper center", ncol=3, frameon=False,
+           labelcolor=TEXT, bbox_to_anchor=(0.5, 1.06))
+fig.tight_layout(rect=(0, 0, 1, 0.94))
+save(fig, "composed-check-sweep")
 
 # --- Figure 3: relative-information threshold ---------------------------------------------------
 fig, (count_ax, delta_ax) = plt.subplots(1, 2, figsize=(11.0, 4.2))
