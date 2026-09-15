@@ -211,7 +211,7 @@ fig, (time_ax, width_ax) = plt.subplots(1, 2, figsize=(11.5, 4.4))
 plot_series(time_ax, ks, cases, lambda case, key: by_strategy(case, "wall_time_us")[key] / 1000.0)
 time_ax.set_xscale("log", base=2)
 time_ax.set_yscale("log")
-style(time_ax, "occasions K (log₂)", "wall time per subject (ms, log; min of 5)",
+style(time_ax, "occasions K (log₂)", "wall time per subject (ms, log; min of 3)",
       "Cost per subject evaluation")
 plot_series(width_ax, ks, cases, lambda case, key: by_strategy(case, "dual_width")[key])
 width_ax.set_xscale("log", base=2)

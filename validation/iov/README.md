@@ -260,12 +260,12 @@ likelihood only through the amount it leaves behind; its data information (right
 
 | gap (h) | joint | structural | shrink (thr 1) | block | FO | FOCE |
 |---:|---:|---:|---:|---:|---:|---:|
-| 6 | +0.027 | +0.027 | +0.027 | −0.055 | −0.106 | −0.013 |
-| 9 | +0.037 | +0.037 | +0.037 | −0.184 | −0.350 | −0.007 |
-| 12 | +0.048 | +0.048 | +0.048 | −0.063 | −0.322 | +0.025 |
-| 18 | +0.037 | +0.037 | +0.037 | +0.152 | −0.132 | +0.125 |
-| 24 | −0.100 | −0.100 | −0.033 | +0.169 | −0.376 | +0.179† |
-| 36 | +0.017 | +0.017 | +0.024 | +0.073 | −0.677 | +0.093 |
+| 6 | +0.027 | +0.027 | +0.027 | −0.056 | −0.107 | −0.014 |
+| 9 | +0.043 | +0.043 | +0.043 | −0.178 | −0.345 | −0.002 |
+| 12 | +0.046 | +0.046 | +0.046 | −0.066 | −0.325 | +0.023 |
+| 18 | +0.034 | +0.034 | +0.034 | +0.148 | −0.136 | +0.121 |
+| 24 | −0.099 | −0.099 | −0.032 | +0.170 | −0.375 | +0.180† |
+| 36 | +0.019 | +0.019 | +0.026 | +0.075 | −0.675 | +0.095 |
 
 `laplace_nll − oracle`, nats. `structural_marginalization` has nothing to marginalize here (no group
 is structurally non-informative), so it reproduces `joint_laplace`; `shrink_to_prior_mean` engages
@@ -291,9 +291,9 @@ in κ at 0 breaks down; FOCE stays within 0.03–0.08.
 ![latent treatments vs pi](assets/latent-treatment-pi.png)
 
 With both occasions sampled and far from any carry-over, `joint_laplace`, `structural_marginalization`,
-`shrink_to_prior_mean`, and `block_elimination` coincide (0.013–0.026 nats from the oracle). FOCE is
-within 0.05 at every π and within 0.006 from π ≥ 0.3. FO's error is not monotone in π (−0.35 at
-π=0.05, +0.10–0.15 beyond): it depends on how far the fixed κ=0 expansion point sits from where the
+`shrink_to_prior_mean`, and `block_elimination` coincide (0.013–0.022 nats from the oracle). FOCE is
+within 0.05 at every π and within 0.004 from π ≥ 0.3. FO's error is not monotone in π (−0.35 at
+π=0.05, +0.10–0.11 beyond): it depends on how far the fixed κ=0 expansion point sits from where the
 data put kappa relative to the prior's width.
 
 ### `shrink_to_prior_mean` threshold on a sparse 10-dose regimen
@@ -318,16 +318,16 @@ Decision Gate 1's eligibility rule, not yet a default.
 
 ### Cost vs number of occasions
 
-Occasions 24h apart, three samples each; wall time is the minimum of five runs (machine-dependent;
+Occasions 24h apart, three samples each; wall time is the minimum of three runs (machine-dependent;
 every other number in the report is deterministic).
 
 ![latent treatment cost vs K](assets/latent-treatment-cost.png)
 
 | K | joint | structural | shrink | block | FO | FOCE |
 |---:|---:|---:|---:|---:|---:|---:|
-| 1 | 0.02 ms | 0.02 | 0.02 | 0.02 | 0.07 | 0.08 |
-| 4 | 0.18 | 0.18 | 0.19 | 0.16 | 0.60 | 0.64 |
-| 16 | 2.90 | 2.87 | 3.13 | 0.68 | 8.3 | 9.3 |
+| 1 | 0.02 ms | 0.02 | 0.02 | 0.02 | 0.08 | 0.08 |
+| 4 | 0.20 | 0.20 | 0.23 | 0.18 | 0.67 | 0.70 |
+| 16 | 2.99 | 2.91 | 3.25 | 0.72 | 8.0 | 9.4 |
 
 `block_elimination` is the only strategy whose sensitivity width stays flat (`q + r = 2`) as `K`
 grows, and at K=16 it is already 4× faster than `joint_laplace`. Both `linearized_kappa` variants
@@ -404,4 +404,4 @@ buys no speed.
 
 Regenerate with `just validation` (the schedule gallery, the oracle, the `joint_laplace`,
 `structural_marginalization`, and cross-strategy comparison examples, and every figure run inline;
-the comparison's 3D quadrature oracles dominate, at about a minute in release).
+the comparison's 3D quadrature oracles dominate, at about fifteen seconds in release).

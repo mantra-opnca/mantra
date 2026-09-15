@@ -49,6 +49,12 @@ const MAX_ITERATIONS: usize = 100;
 /// `shrink_to_prior_mean`'s threshold in sections A–C and E: well above a washed-out carry-over
 /// group's information and well below a sampled group's.
 const SHRINK_THRESHOLD: f64 = 1.0;
+/// Simpson panels per axis for the 3D oracle, chosen by convergence: the carry-over designs agree
+/// with 96–160 panels to ~5e-3 nats at 48, while the pi sweep's narrower posteriors are still off by
+/// up to 0.07 at 48 and 0.02 at 72, and converge to ~4e-3 against 128 only at 96. The pi sweep is
+/// kept to four values so the example stays near ten seconds of the `just validation` budget.
+const CARRY_OVER_INTERVALS: usize = 48;
+const PI_SWEEP_INTERVALS: usize = 96;
 
 /// Independent reimplementation of the `proportional_normal` per-record NLL (a binary example
 /// cannot call the production crate-private `record_nll_derivatives`).
@@ -182,6 +188,7 @@ fn oracle_nll_3d(
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
     pi: f64,
+    intervals: usize,
 ) -> f64 {
     let data_nll = |eta: f64, kappa_0: f64, kappa_1: f64| -> f64 {
         simulate_subject_occasion_aware(
@@ -204,7 +211,7 @@ fn oracle_nll_3d(
         data_nll,
         [[OMEGA, 0.0, 0.0], [0.0, pi, 0.0], [0.0, 0.0, pi]],
         8.0,
-        96,
+        intervals,
     )
 }
 
@@ -380,7 +387,7 @@ fn main() {
         }
         let subject = subject(&records, &[1.0, 1.2]);
         let schedule = build_subject_schedule(&rule, &subject).unwrap();
-        let oracle = oracle_nll_3d(&plan_a, &subject, &schedule, pi_a);
+        let oracle = oracle_nll_3d(&plan_a, &subject, &schedule, pi_a, CARRY_OVER_INTERVALS);
         let strategies = run_all(&plan_a, &subject, &schedule, SHRINK_THRESHOLD, 1);
         summarize(&format!("A gap={gap}"), &strategies, oracle);
         carry_over.push(json!({
@@ -411,11 +418,11 @@ fn main() {
 
     // --- C: pi sweep, K=2 occasions disagreeing with the typical profile, vs the 3D oracle ----
     let mut pi_sweep = Vec::new();
-    for pi in [0.05, 0.1, 0.2, 0.3, 0.4, 0.5] {
+    for pi in [0.05, 0.1, 0.3, 0.5] {
         let plan_c = plan(pi);
         let subject = repeated_occasions(2, 72.0, 3, &[1.35, 0.7]);
         let schedule = build_subject_schedule(&rule, &subject).unwrap();
-        let oracle = oracle_nll_3d(&plan_c, &subject, &schedule, pi);
+        let oracle = oracle_nll_3d(&plan_c, &subject, &schedule, pi, PI_SWEEP_INTERVALS);
         let strategies = run_all(&plan_c, &subject, &schedule, SHRINK_THRESHOLD, 1);
         summarize(&format!("C pi={pi}"), &strategies, oracle);
         pi_sweep.push(json!({
@@ -504,7 +511,7 @@ fn main() {
             .collect();
         let subject = repeated_occasions(k, 24.0, 3, &scale);
         let schedule = build_subject_schedule(&rule, &subject).unwrap();
-        let strategies = run_all(&plan_e, &subject, &schedule, SHRINK_THRESHOLD, 5);
+        let strategies = run_all(&plan_e, &subject, &schedule, SHRINK_THRESHOLD, 3);
         let times: Vec<String> = strategies
             .iter()
             .map(|r| {
@@ -534,7 +541,7 @@ fn main() {
             "cases": threshold_sweep,
         },
         "cost_vs_occasions": {"pi": 0.3, "spacing_hours": 24.0, "samples_per_occasion": 3,
-                               "timing": "minimum of 5 runs, machine-dependent", "cases": cost_sweep},
+                               "timing": "minimum of 3 runs, machine-dependent", "cases": cost_sweep},
     });
     let path = root.join("validation/iov/reports/latent_treatment_comparison.json");
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
