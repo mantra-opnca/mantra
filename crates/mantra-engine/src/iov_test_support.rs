@@ -27,6 +27,8 @@ pub(crate) enum Kernel {
 pub(crate) enum Residual {
     Proportional(f64),
     Additive(f64),
+    /// `(sigma_add, sigma_prop)`.
+    Combined(f64, f64),
     LogNormal(f64),
 }
 
@@ -39,6 +41,13 @@ fn residual_json(residual: Residual) -> (serde_json::Value, serde_json::Value) {
         Residual::Additive(sigma) => (
             json!({"id": "SIGMA", "value": sigma, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}),
             json!({"kind": "additive_normal", "sigma_add": "SIGMA"}),
+        ),
+        Residual::Combined(sigma_add, sigma_prop) => (
+            json!([
+                {"id": "SIGMA", "value": sigma_add, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"},
+                {"id": "SIGMA_PROP", "value": sigma_prop, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
+            ]),
+            json!({"kind": "combined_normal", "sigma_add": "SIGMA", "sigma_prop": "SIGMA_PROP"}),
         ),
         Residual::LogNormal(sigma) => (
             json!({"id": "SIGMA", "value": sigma, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}),
@@ -78,7 +87,15 @@ pub(crate) fn iv_iov_plan(
     } else {
         json!({"op": "fixed", "id": "V"})
     };
-    let (sigma_parameter, likelihood) = residual_json(residual);
+    let (sigma_parameters, likelihood) = residual_json(residual);
+    let mut parameters = vec![
+        json!({"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"}),
+        json!({"id": "V", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"}),
+    ];
+    match sigma_parameters {
+        serde_json::Value::Array(values) => parameters.extend(values),
+        value => parameters.push(value),
+    }
     let (component, prediction) = match kernel {
         Kernel::Analytical => (
             json!({"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus",
@@ -99,11 +116,7 @@ pub(crate) fn iv_iov_plan(
         "schema_version": "mantra.model-package/v1alpha5",
         "scientific_model": {
             "id": "iov-test-support-iv",
-            "parameters": [
-                {"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
-                {"id": "V", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
-                sigma_parameter
-            ],
+            "parameters": parameters,
             "random_effects": [
                 {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[omega * omega]]},
                 {

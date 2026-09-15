@@ -3,6 +3,7 @@ pub mod diagnostics;
 #[cfg(test)]
 mod iov_test_support;
 pub(crate) mod latent_prior;
+pub mod linearized_kappa;
 mod mammillary;
 pub mod matrix_exponential;
 mod michaelis_menten;

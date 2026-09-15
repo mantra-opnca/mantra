@@ -235,6 +235,78 @@ pub fn reference_marginal_loglik_2d<F: Fn(f64, f64) -> f64>(
     -baseline + shifted_expectation.ln()
 }
 
+/// Per-axis quadrature windows for [`reference_marginal_loglik_3d`], centred on the located mode
+/// and sized from a finite-difference Hessian's inverse diagonal (the posterior's marginal
+/// variances under a local Gaussian approximation). Falls back to the full `[-truncation,
+/// truncation]` domain on every axis when that Hessian is not positive definite.
+fn marginal_windows_3d<F: Fn(f64, f64, f64) -> f64>(
+    g: &F,
+    mode: [f64; 3],
+    g_mode: f64,
+    truncation: f64,
+) -> [(f64, f64); 3] {
+    let h = (truncation * 1e-4).max(1e-2);
+    let at = |offsets: [f64; 3]| {
+        g(
+            mode[0] + offsets[0],
+            mode[1] + offsets[1],
+            mode[2] + offsets[2],
+        )
+    };
+    let mut hessian = [[0.0_f64; 3]; 3];
+    for i in 0..3 {
+        let mut plus = [0.0; 3];
+        plus[i] = h;
+        let mut minus = [0.0; 3];
+        minus[i] = -h;
+        hessian[i][i] = (at(plus) - 2.0 * g_mode + at(minus)) / (h * h);
+        for j in (i + 1)..3 {
+            let mut pp = [0.0; 3];
+            pp[i] = h;
+            pp[j] = h;
+            let mut pm = pp;
+            pm[j] = -h;
+            let mut mp = pp;
+            mp[i] = -h;
+            let mut mm = [0.0; 3];
+            mm[i] = -h;
+            mm[j] = -h;
+            let value = (at(pp) - at(pm) - at(mp) + at(mm)) / (4.0 * h * h);
+            hessian[i][j] = value;
+            hessian[j][i] = value;
+        }
+    }
+    let full = [(-truncation, truncation); 3];
+    // Explicit 3x3 inverse via cofactors (no shared linear-algebra dependency with production).
+    let m = &hessian;
+    let cofactor =
+        |r0: usize, r1: usize, c0: usize, c1: usize| m[r0][c0] * m[r1][c1] - m[r0][c1] * m[r1][c0];
+    let det = m[0][0] * cofactor(1, 2, 1, 2) - m[0][1] * cofactor(1, 2, 0, 2)
+        + m[0][2] * cofactor(1, 2, 0, 1);
+    let inverse_diagonal = [
+        cofactor(1, 2, 1, 2) / det,
+        cofactor(0, 2, 0, 2) / det,
+        cofactor(0, 1, 0, 1) / det,
+    ];
+    let leading_minors_positive = m[0][0] > 0.0 && cofactor(0, 1, 0, 1) > 0.0 && det > 0.0;
+    if !(det.is_finite() && leading_minors_positive) {
+        return full;
+    }
+    let mut windows = full;
+    for axis in 0..3 {
+        let variance = inverse_diagonal[axis];
+        if !(variance.is_finite() && variance > 0.0) {
+            return full;
+        }
+        let half_width = (12.0 * variance.sqrt()).clamp(0.25, truncation);
+        windows[axis] = (
+            (mode[axis] - half_width).max(-truncation),
+            (mode[axis] + half_width).min(truncation),
+        );
+    }
+    windows
+}
+
 /// Three-random-effect counterpart of [`reference_marginal_loglik_2d`] (issue #52 Stage 2): the
 /// smallest oracle that covers one subject-level eta plus two occasion-level kappa groups, which is
 /// the smallest design where a Stage 2 latent-treatment approximation (shrinking, washout
@@ -263,7 +335,9 @@ pub fn reference_marginal_loglik_3d<F: Fn(f64, f64, f64) -> f64>(
 
     let mut z = [0.0_f64; 3];
     let mut baseline = g(z[0], z[1], z[2]);
-    for _ in 0..6 {
+    // Alternating coordinate search converges slowly along a correlated ridge (e.g. an eta and a
+    // kappa that enter a prediction through the same sum), so sweep more than the 2D oracle does.
+    for _ in 0..40 {
         z[0] = golden_section_minimize(&|v| g(v, z[1], z[2]), -truncation, truncation, 40).0;
         z[1] = golden_section_minimize(&|v| g(z[0], v, z[2]), -truncation, truncation, 40).0;
         let (new_z3, new_baseline) =
@@ -272,9 +346,12 @@ pub fn reference_marginal_loglik_3d<F: Fn(f64, f64, f64) -> f64>(
         baseline = new_baseline;
     }
 
-    let (z1_lo, z1_hi) = adaptive_window(&|v| g(v, z[1], z[2]), z[0], baseline, truncation);
-    let (z2_lo, z2_hi) = adaptive_window(&|v| g(z[0], v, z[2]), z[1], baseline, truncation);
-    let (z3_lo, z3_hi) = adaptive_window(&|v| g(z[0], z[1], v), z[2], baseline, truncation);
+    // Size each axis's window from the posterior's *marginal* spread `sqrt((H⁻¹)_ii)`, not the
+    // conditional `1/sqrt(H_ii)` the 1D/2D oracles use: for a strongly correlated posterior the
+    // conditional width along an axis is much narrower than the range the other coordinates'
+    // mass actually sweeps that axis through, and a conditional-width window silently truncates it.
+    let windows = marginal_windows_3d(&g, z, baseline, truncation);
+    let [(z1_lo, z1_hi), (z2_lo, z2_hi), (z3_lo, z3_hi)] = windows;
 
     let shifted_expectation = reference_simpson_normal_expectation_on_interval(
         |z1| {
