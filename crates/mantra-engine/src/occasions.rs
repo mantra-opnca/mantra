@@ -644,6 +644,94 @@ pub fn build_occasion_schedule_report(
     })
 }
 
+/// A subject's own trailing block of occasion groups whose effects cannot reach any likelihood
+/// term (issue #52 Stage 2, `structural_marginalization`): see
+/// [`find_marginalizable_boundary`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct MarginalizationBoundary {
+    /// Index into `subject.events`/`schedule.record_group`: every record at or after this index
+    /// belongs to a marginalized group; every record before it does not.
+    pub record_boundary: usize,
+    /// Marginalized groups' original indices, ascending.
+    pub marginalized_groups: Vec<usize>,
+}
+
+/// Finds `schedule`'s marginalizable trailing block of `StructurallyNonInformative` groups, if
+/// any (issue #52 Stage 2, `structural_marginalization`). `StructurallyNonInformative` groups
+/// are always a trailing suffix of the *occasion timeline* (informativeness is classified from a
+/// single forward pass over the subject's last included observation, so nothing after it can
+/// un-classify a group once no later included observation exists) — but under
+/// `OccasionSharing::PooledByKey` they are not always a trailing suffix of the subject's own
+/// *records*: a pooled group can own an earlier, directly-observed occasion and a later occasion
+/// (pooled back to the same group index) interleaved among the otherwise-marginalizable trailing
+/// groups. Truncating in that case would either drop a still-informative record or desync
+/// [`build_subject_schedule`]'s adjacency-sensitive trigger detection (`tag_change`,
+/// `administration_change`, and `every_nth` all depend on what immediately precedes a kept
+/// dose), so this function verifies the trailing-suffix property explicitly and returns an
+/// error rather than guessing when it does not hold.
+///
+/// Returns `Ok(None)` when no group is `StructurallyNonInformative`.
+pub fn find_marginalizable_boundary(
+    schedule: &SubjectOccasionSchedule,
+) -> Result<Option<MarginalizationBoundary>> {
+    let marginalized_groups: Vec<usize> = schedule
+        .groups
+        .iter()
+        .filter(|group| {
+            group.informativeness == OccasionInformativeness::StructurallyNonInformative
+        })
+        .map(|group| group.index)
+        .collect();
+    if marginalized_groups.is_empty() {
+        return Ok(None);
+    }
+    let record_boundary = schedule
+        .record_group
+        .iter()
+        .position(|group| marginalized_groups.contains(group))
+        .expect(
+            "a StructurallyNonInformative group always owns at least the record that introduced it",
+        );
+    let interleaved = schedule.record_group[record_boundary..]
+        .iter()
+        .any(|group| !marginalized_groups.contains(group));
+    if interleaved {
+        return Err(MantraError::Unsupported(format!(
+            "subject {}: occasion groups {marginalized_groups:?} are structurally non-informative \
+but their records are interleaved with a still-informative group's later records (a pooled group \
+can own occasions on both sides of the cutoff) — structural_marginalization requires the \
+non-informative groups to form a genuine trailing suffix of the subject's own records, which this \
+subject's design does not",
+            schedule.subject.0
+        )));
+    }
+    Ok(Some(MarginalizationBoundary {
+        record_boundary,
+        marginalized_groups,
+    }))
+}
+
+/// Drops every record `boundary` attributed to a marginalized group from `subject`'s own
+/// compiled event list and rebuilds a schedule over the smaller list via `rule` (needed because
+/// `SubjectOccasionSchedule` does not retain the rule that produced it). Safe and well-defined
+/// exactly because `boundary` already proved this is a genuine trailing-suffix cut:
+/// `build_subject_schedule`'s trigger detection (issue #52 Stage 2) is a single forward scan
+/// that only ever consults earlier state, so re-running it on an exact prefix of the original
+/// record list reproduces bit-identical groups, labels, and informativeness for every surviving
+/// group.
+pub fn truncate_for_marginalization(
+    subject: &SubjectEvents,
+    rule: &OccasionRule,
+    boundary: &MarginalizationBoundary,
+) -> Result<(SubjectEvents, SubjectOccasionSchedule)> {
+    let truncated = SubjectEvents {
+        subject: subject.subject.clone(),
+        events: subject.events[..boundary.record_boundary].to_vec(),
+    };
+    let schedule = build_subject_schedule(rule, &truncated)?;
+    Ok((truncated, schedule))
+}
+
 /// A subject's execution-lowered event stream, with each lowered record's active occasion group
 /// (issue #52 Stage 2). `events.len() == record_group.len()`; `record_group[i]` is the group
 /// active *at* `events[i]` (a switch record's own entry is the group it switches into).
@@ -1360,5 +1448,132 @@ mod tests {
             PreBoundaryPolicy::Reject,
         );
         assert!(validate_rule_against_declarations(&undeclared, &declarations).is_err());
+    }
+
+    /// Same timeline as `informativeness_is_classified_from_the_timeline`: independent sharing,
+    /// 5 groups, the last of which (dose at t=72, only a missing observation after it) is
+    /// `StructurallyNonInformative` and forms a genuine trailing suffix of the record list.
+    fn trailing_non_informative_timeline() -> SubjectEvents {
+        use DoseAdministration::Iv;
+        subject(vec![
+            record(0, 0.0, None, dose(Iv, None)),
+            record(1, 12.0, None, dose(Iv, None)),
+            record(2, 13.0, None, EventKind::MissingObservation),
+            record(3, 24.0, None, dose(Iv, None)),
+            record(4, 25.0, None, observed()),
+            record(5, 48.0, None, dose(Iv, None)),
+            record(6, 49.0, None, EventKind::CensoredObservation { lloq: 0.1 }),
+            record(7, 72.0, None, dose(Iv, None)),
+            record(8, 73.0, None, EventKind::MissingObservation),
+        ])
+    }
+
+    fn independent_reject_rule() -> OccasionRule {
+        rule(
+            every_dose(),
+            OccasionSharing::Independent,
+            PreBoundaryPolicy::Reject,
+        )
+    }
+
+    #[test]
+    fn find_marginalizable_boundary_identifies_the_trailing_non_informative_group() {
+        let schedule = build_subject_schedule(
+            &independent_reject_rule(),
+            &trailing_non_informative_timeline(),
+        )
+        .unwrap();
+        let boundary = find_marginalizable_boundary(&schedule).unwrap().unwrap();
+        assert_eq!(boundary.marginalized_groups, vec![4]);
+        // Group 4's first (and only) record is source row 7 at index 7.
+        assert_eq!(boundary.record_boundary, 7);
+    }
+
+    #[test]
+    fn find_marginalizable_boundary_returns_none_when_every_group_is_informative() {
+        let schedule = build_subject_schedule(
+            &independent_reject_rule(),
+            &subject(vec![
+                record(0, 0.0, None, dose(DoseAdministration::Iv, None)),
+                record(1, 1.0, None, observed()),
+            ]),
+        )
+        .unwrap();
+        assert!(find_marginalizable_boundary(&schedule).unwrap().is_none());
+    }
+
+    #[test]
+    fn find_marginalizable_boundary_returns_none_when_the_subject_has_no_occasions() {
+        let schedule =
+            build_subject_schedule(&independent_reject_rule(), &subject(Vec::new())).unwrap();
+        assert_eq!(schedule.group_count(), 0);
+        assert!(find_marginalizable_boundary(&schedule).unwrap().is_none());
+    }
+
+    #[test]
+    fn find_marginalizable_boundary_rejects_a_pooled_group_interleaved_with_the_marginalizable_suffix(
+    ) {
+        // Formulations A, B, A pooled by tag: only the first A dose is observed, so group 0
+        // ("tablet") is DirectlyObserved overall, but group 1 ("solution") is
+        // StructurallyNonInformative — and its records (indices 2-3) sit strictly before group
+        // 0's second occasion (indices 4-5), which is exactly the interleaving this function
+        // must reject rather than silently truncate.
+        use DoseAdministration::Extravascular as Ev;
+        let tag_change = OccasionTrigger::Dose {
+            every_nth: None,
+            administration_change: false,
+            tag_change: Some("formulation".into()),
+        };
+        let pooled_rule = rule(
+            tag_change,
+            OccasionSharing::PooledByKey {
+                key: OccasionKey::DoseTag {
+                    tag: "formulation".into(),
+                },
+            },
+            PreBoundaryPolicy::Reject,
+        );
+        let timeline = subject(vec![
+            record(0, 0.0, None, dose(Ev, Some("tablet"))),
+            record(1, 1.0, None, observed()),
+            record(2, 24.0, None, dose(Ev, Some("solution"))),
+            record(3, 25.0, None, EventKind::MissingObservation),
+            record(4, 48.0, None, dose(Ev, Some("tablet"))),
+            record(5, 49.0, None, EventKind::MissingObservation),
+        ]);
+        let schedule = build_subject_schedule(&pooled_rule, &timeline).unwrap();
+        assert_eq!(schedule.record_group, [0, 0, 1, 1, 0, 0]);
+        use OccasionInformativeness::*;
+        assert_eq!(
+            schedule
+                .groups
+                .iter()
+                .map(|g| g.informativeness)
+                .collect::<Vec<_>>(),
+            [DirectlyObserved, StructurallyNonInformative]
+        );
+        let error = find_marginalizable_boundary(&schedule)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("interleaved"), "{error}");
+    }
+
+    #[test]
+    fn truncate_for_marginalization_reproduces_the_original_schedule_for_survivors() {
+        let subject_events = trailing_non_informative_timeline();
+        let full = build_subject_schedule(&independent_reject_rule(), &subject_events).unwrap();
+        let boundary = find_marginalizable_boundary(&full).unwrap().unwrap();
+        let (truncated_subject, truncated_schedule) =
+            truncate_for_marginalization(&subject_events, &independent_reject_rule(), &boundary)
+                .unwrap();
+        assert_eq!(truncated_subject.events, subject_events.events[..7]);
+        assert_eq!(truncated_schedule.group_count(), 4);
+        assert_eq!(truncated_schedule.groups, full.groups[..4]);
+        assert_eq!(truncated_schedule.record_group, full.record_group[..7]);
+        assert_eq!(
+            truncated_schedule.record_occasion,
+            full.record_occasion[..7]
+        );
+        assert_eq!(truncated_schedule.occasions, full.occasions[..4]);
     }
 }

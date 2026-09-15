@@ -12,6 +12,7 @@ mod rodas4_jet;
 mod rodas4_jet_primal;
 mod shared_block_solver;
 pub mod simulate;
+pub mod structural_marginalization;
 pub mod telemetry;
 mod transit_absorption;
 pub mod variability;

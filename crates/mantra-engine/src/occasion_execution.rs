@@ -77,6 +77,16 @@ pub fn simulate_subject_occasion_aware(
         CompiledComponent::OneCompartmentLinear(kernel) => {
             let administration = kernel.administration;
             let lowered = lower_for_execution(subject, schedule)?;
+            if lowered.events.events.is_empty() {
+                // A subject with no records at all (issue #52 Stage 2, `structural_marginalization`
+                // can truncate a subject down to this) has nothing to seed or propagate — the
+                // eager `seed(active_group)` below would otherwise call
+                // `individual_values_with_kappa` with an empty kappa slice even though the model
+                // itself declares a nonzero `kappa_dimension()`, which is a spurious dimension
+                // mismatch, not a real error: there is no group to seed because there is nothing to
+                // simulate.
+                return Ok(Vec::new());
+            }
             let empty_kappa: [f64; 0] = [];
             let group_kappa = |group: usize| -> &[f64] {
                 kappa_by_group.get(group).copied().unwrap_or(&empty_kappa)
@@ -255,6 +265,12 @@ pub fn simulate_subject_occasion_aware_with_second_order_sensitivities(
         CompiledComponent::OneCompartmentLinear(kernel) => {
             let administration = kernel.administration;
             let lowered = lower_for_execution(subject, schedule)?;
+            if lowered.events.events.is_empty() {
+                // See the matching guard in `simulate_subject_occasion_aware`: nothing to seed or
+                // propagate when a subject (post-`structural_marginalization` truncation) has no
+                // records at all.
+                return Ok(Vec::new());
+            }
             let q = model.eta_dimension();
             let r = model.kappa_dimension();
             let empty_kappa: [f64; 0] = [];
@@ -531,9 +547,11 @@ pub struct OccasionAwareLaplaceResult {
 /// the marginal NLL exactly as the eta-only pipeline does: `laplace_nll = conditional_nll(mode) +
 /// 0.5*logdet(H) - 0.5*n*ln(2*pi)`.
 ///
-/// `joint_laplace` **is** this function: it makes no reduction of the latent vector at all (every
-/// other Stage 2 strategy is a later, alternate path over a subset of these same coordinates or a
-/// different objective entirely — see the plan's "cross-cutting note on the five strategies").
+/// `joint_laplace` **is** this function: it makes no reduction of the latent vector at all. Two of
+/// five planned Stage 2 latent treatments are landed as of this writing — see
+/// `validation/iov/STRATEGIES.md` for all five, including `structural_marginalization`
+/// (`crate::structural_marginalization`), which delegates to this same function on a truncated
+/// subject/schedule rather than duplicating any of this search.
 pub fn evaluate_subject_occasion_aware_laplace(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,

@@ -1,0 +1,118 @@
+{
+  "accuracy_vs_sampling_density": [
+    {
+      "converged": true,
+      "full_latent_dimension": 3,
+      "joint_laplace_laplace_nll": -0.032486196477620854,
+      "joint_laplace_relative_agreement": 1.3670089391843318e-14,
+      "laplace_nll": -0.0324861964776213,
+      "observations": 1,
+      "reduced_latent_dimension": 2,
+      "reference_nll": -0.04979355357708015,
+      "relative_error": 0.3475822843747667
+    },
+    {
+      "converged": true,
+      "full_latent_dimension": 3,
+      "joint_laplace_laplace_nll": -0.601270246304503,
+      "joint_laplace_relative_agreement": 1.4771700831015718e-15,
+      "laplace_nll": -0.6012702463045021,
+      "observations": 2,
+      "reduced_latent_dimension": 2,
+      "reference_nll": -0.6134649947308941,
+      "relative_error": 0.01987847478036041
+    },
+    {
+      "converged": true,
+      "full_latent_dimension": 3,
+      "joint_laplace_laplace_nll": -1.7591625005232783,
+      "joint_laplace_relative_agreement": 2.524435404449358e-16,
+      "laplace_nll": -1.7591625005232787,
+      "observations": 4,
+      "reduced_latent_dimension": 2,
+      "reference_nll": -1.7667195060036691,
+      "relative_error": 0.004277422338243378
+    },
+    {
+      "converged": true,
+      "full_latent_dimension": 3,
+      "joint_laplace_laplace_nll": -6.1093201051936745,
+      "joint_laplace_relative_agreement": 1.4538089417594344e-16,
+      "laplace_nll": -6.109320105193674,
+      "observations": 11,
+      "reduced_latent_dimension": 2,
+      "reference_nll": -6.101986751096629,
+      "relative_error": 0.0012017977744260306
+    }
+  ],
+  "dimensionality_reduction_vs_trailing_groups": [
+    {
+      "full_latent_dimension": 2,
+      "joint_laplace_iterations": 4,
+      "laplace_nll_relative_agreement": 0.0,
+      "reduced_latent_dimension": 2,
+      "structural_marginalization_iterations": 4,
+      "trailing_non_informative_occasions": 0
+    },
+    {
+      "full_latent_dimension": 3,
+      "joint_laplace_iterations": 4,
+      "laplace_nll_relative_agreement": 1.2384368631120987e-16,
+      "reduced_latent_dimension": 2,
+      "structural_marginalization_iterations": 4,
+      "trailing_non_informative_occasions": 1
+    },
+    {
+      "full_latent_dimension": 4,
+      "joint_laplace_iterations": 4,
+      "laplace_nll_relative_agreement": 4.953747452448398e-16,
+      "reduced_latent_dimension": 2,
+      "structural_marginalization_iterations": 4,
+      "trailing_non_informative_occasions": 2
+    },
+    {
+      "full_latent_dimension": 6,
+      "joint_laplace_iterations": 4,
+      "laplace_nll_relative_agreement": 2.4768737262241984e-16,
+      "reduced_latent_dimension": 2,
+      "structural_marginalization_iterations": 4,
+      "trailing_non_informative_occasions": 4
+    },
+    {
+      "full_latent_dimension": 10,
+      "joint_laplace_iterations": 4,
+      "laplace_nll_relative_agreement": 9.9074949048968e-16,
+      "reduced_latent_dimension": 2,
+      "structural_marginalization_iterations": 4,
+      "trailing_non_informative_occasions": 8
+    }
+  ],
+  "multi_group_recovery": {
+    "conditional_nll": -3.5941746883983257,
+    "converged": true,
+    "full_latent_dimension": 5,
+    "laplace_nll": 1.3803805970176035,
+    "marginalized_group_labels": [
+      "occasion 3",
+      "occasion 4"
+    ],
+    "marginalized_groups": [
+      2,
+      3
+    ],
+    "recovered_eta": 0.07036572139916521,
+    "recovered_kappa": [
+      0.20635334670693348,
+      -0.16677262841990312
+    ],
+    "reduced_latent_dimension": 3,
+    "true_eta": 0.05,
+    "true_kappa": [
+      0.25,
+      -0.25
+    ]
+  },
+  "omega": 0.2,
+  "pi": 0.15,
+  "schema_version": "mantra.iov-structural-marginalization-evidence/v1alpha1"
+}
