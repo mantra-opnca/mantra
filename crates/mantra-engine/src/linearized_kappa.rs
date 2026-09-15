@@ -147,7 +147,7 @@ fn linearized_marginal(
         schedule,
         &latent,
         generic_ode_solver,
-        false,
+        crate::ode::DerivativeScope::Full,
     )?;
 
     // Per included observation: residual e_i = y_i − μ_i, J rows, dμ/dη, dJ/dη, R, dR/dη.

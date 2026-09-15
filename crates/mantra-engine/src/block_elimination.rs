@@ -2,7 +2,8 @@
 //! (inter-occasion variability).
 //!
 //! **Washout truncation.** At each occasion switch, the second-order sensitivity pass
-//! (`crate::occasion_execution::occasion_aware_second_order_pass` with `washout_truncated = true`)
+//! (`crate::occasion_execution::occasion_aware_second_order_pass` with
+//! `DerivativeScope::Truncated { lookahead: 0 }`)
 //! drops the carried-over state's derivatives with respect to the outgoing group's kappa, and runs
 //! every dual at local width `q + r` instead of the full `q + r·K`. Each prediction then depends on
 //! eta and *its own* group's kappa only. That is exact when the earlier occasion has washed out by
@@ -33,7 +34,8 @@ use crate::occasion_execution::{
     laplace_nll_from, newton_mode_search, occasion_aware_second_order_pass, LineSearchMerit,
     ModeLinearAlgebra,
 };
-use crate::occasions::{kappa_slot_map, SubjectOccasionSchedule};
+use crate::occasions::SubjectOccasionSchedule;
+use crate::ode::DerivativeScope;
 use crate::{
     logdet_from_cholesky, record_nll_derivatives, solve_cholesky, PredictionRecordState,
     SubjectModeCarrier,
@@ -76,13 +78,30 @@ pub(crate) struct WashoutDiagnostics {
 }
 
 /// Conditional NLL, truncated gradient, and exactly arrow-shaped truncated Hessian over the full
-/// latent vector, plus the pass's [`WashoutDiagnostics`].
+/// latent vector, plus the pass's [`WashoutDiagnostics`]: [`truncated_carrier`] at lookahead 0.
 pub(crate) fn washout_truncated_carrier(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
     latent: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<(SubjectModeCarrier, WashoutDiagnostics)> {
+    truncated_carrier(model, subject, schedule, latent, generic_ode_solver, 0)
+}
+
+/// Conditional NLL, gradient, and Hessian over the full latent vector from a truncated pass
+/// (`DerivativeScope::Truncated { lookahead }`), plus that pass's diagnostics. Each record's local
+/// slots map to global indices through its live segments; a pooled group appearing in two live
+/// segments accumulates both, which is the chain rule for a shared coordinate. At lookahead 0 the
+/// Hessian is arrow-shaped; at lookahead 1, for groups that never recur, it is block-tridiagonal
+/// in the kappa blocks with an eta border.
+pub(crate) fn truncated_carrier(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+    lookahead: usize,
 ) -> Result<(SubjectModeCarrier, WashoutDiagnostics)> {
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
@@ -93,7 +112,7 @@ pub(crate) fn washout_truncated_carrier(
         schedule,
         latent,
         generic_ode_solver,
-        true,
+        DerivativeScope::Truncated { lookahead },
     )?;
     let mut observation_nll = 0.0;
     let mut gradient = vec![0.0; n];
@@ -102,15 +121,27 @@ pub(crate) fn washout_truncated_carrier(
     let mut predictions = Vec::with_capacity(pass.records.len());
     for record in &pass.records {
         predictions.push(record.prediction.clone());
+        let slots: Vec<(usize, usize)> = record
+            .global_slots(q, r)
+            .into_iter()
+            .enumerate()
+            .filter_map(|(local, global)| global.map(|global| (local, global)))
+            .collect();
         if !matches!(
             record.prediction.record_state,
             PredictionRecordState::Missing | PredictionRecordState::Excluded
         ) {
             let weight = model.residual.fisher_weight(record.prediction.prediction);
-            for (&slot, g) in kappa_slot_map(record.group, 0, q, r)
-                .iter()
-                .zip(&record.dual.gradient)
-            {
+            // A coordinate's sensitivity is the sum over every live slot it owns.
+            let mut merged: Vec<(usize, f64)> = Vec::with_capacity(slots.len());
+            for &(local, global) in &slots {
+                let g = record.dual.gradient[local];
+                match merged.iter_mut().find(|(index, _)| *index == global) {
+                    Some((_, total)) => *total += g,
+                    None => merged.push((global, g)),
+                }
+            }
+            for (slot, g) in merged {
                 data_information_diagonal[slot] += weight * g * g;
             }
         }
@@ -120,10 +151,9 @@ pub(crate) fn washout_truncated_carrier(
             continue;
         };
         observation_nll += record_nll;
-        let slots = kappa_slot_map(record.group, 0, q, r);
-        for (i, &si) in slots.iter().enumerate() {
+        for &(i, si) in &slots {
             gradient[si] += d1 * record.dual.gradient[i];
-            for (j, &sj) in slots.iter().enumerate() {
+            for &(j, sj) in &slots {
                 hessian[si][sj] += d2 * record.dual.gradient[i] * record.dual.gradient[j]
                     + d1 * record.dual.hessian[i][j];
             }
@@ -397,6 +427,8 @@ mod tests {
         DenseDampedCholesky, OccasionAwareLaplaceResult,
     };
     use crate::occasions::build_subject_schedule;
+    use crate::ode::shift_kappa_blocks;
+    use mantra_model::SecondOrderDual;
 
     fn block(
         plan: &ExecutableModelPlan,
@@ -563,6 +595,273 @@ mod tests {
         }
         // Values are never truncated.
         assert_eq!(truncated.conditional_nll, full.conditional_nll);
+    }
+
+    fn assert_carriers_match(
+        truncated: &SubjectModeCarrier,
+        full: &SubjectModeCarrier,
+        relative: f64,
+        context: &str,
+    ) {
+        let close = |a: f64, b: f64| (a - b).abs() <= relative * a.abs().max(b.abs()).max(1.0);
+        assert_eq!(truncated.conditional_nll, full.conditional_nll, "{context}");
+        for (i, (a, b)) in truncated.gradient.iter().zip(&full.gradient).enumerate() {
+            assert!(
+                close(*a, *b),
+                "{context}: gradient[{i}] truncated={a} full={b}"
+            );
+        }
+        for (i, (row_a, row_b)) in truncated.hessian.iter().zip(&full.hessian).enumerate() {
+            for (j, (a, b)) in row_a.iter().zip(row_b).enumerate() {
+                assert!(
+                    close(*a, *b),
+                    "{context}: hessian[{i}][{j}] truncated={a} full={b}"
+                );
+            }
+        }
+    }
+
+    fn full_carrier(
+        plan: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        schedule: &SubjectOccasionSchedule,
+        latent: &[f64],
+    ) -> SubjectModeCarrier {
+        conditional_nll_occasion_aware_gradient_hessian(
+            plan,
+            subject,
+            schedule,
+            latent,
+            Default::default(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn shifting_kappa_blocks_is_the_explicit_block_permutation_and_reduces_to_zeroing_one_block() {
+        let (q, r, blocks) = (2, 2, 3);
+        let width = q + r * blocks;
+        let entry = |i: usize, j: usize| ((i * 7 + j * 3) as f64 * 0.31).sin() + (i + j) as f64;
+        let dual = SecondOrderDual {
+            value: 1.5,
+            gradient: (0..width).map(|i| (i as f64 * 0.7).cos()).collect(),
+            hessian: (0..width)
+                .map(|i| (0..width).map(|j| entry(i.min(j), i.max(j))).collect())
+                .collect(),
+        };
+        let mut shifted = dual.clone();
+        shift_kappa_blocks(&mut shifted, q, r);
+        // Explicit reference: new block b holds old block b + 1; the last block is zero.
+        let old = |i: usize| -> Option<usize> {
+            if i < q {
+                Some(i)
+            } else if i + r < width {
+                Some(i + r)
+            } else {
+                None
+            }
+        };
+        assert_eq!(shifted.value, dual.value);
+        for i in 0..width {
+            let expected = old(i).map_or(0.0, |o| dual.gradient[o]);
+            assert_eq!(shifted.gradient[i], expected, "gradient[{i}]");
+            for j in 0..width {
+                let expected = match (old(i), old(j)) {
+                    (Some(oi), Some(oj)) => dual.hessian[oi][oj],
+                    _ => 0.0,
+                };
+                assert_eq!(shifted.hessian[i][j], expected, "hessian[{i}][{j}]");
+            }
+        }
+        // A single kappa block: exactly the original washout drop.
+        let single = SecondOrderDual {
+            value: dual.value,
+            gradient: dual.gradient[..q + r].to_vec(),
+            hessian: dual.hessian[..q + r]
+                .iter()
+                .map(|row| row[..q + r].to_vec())
+                .collect(),
+        };
+        let mut shifted_single = single.clone();
+        shift_kappa_blocks(&mut shifted_single, q, r);
+        let mut zeroed = single;
+        crate::ode::zero_trailing_derivatives(&mut zeroed, q);
+        assert_eq!(shifted_single.gradient, zeroed.gradient);
+        assert_eq!(shifted_single.hessian, zeroed.hessian);
+    }
+
+    #[test]
+    fn a_lookahead_covering_every_segment_equals_the_full_carrier() {
+        let _guard = crate::telemetry::test_guard();
+        // 12h spacing: strong carry-over, so any slot or shift mistake shows. Two kappa per group
+        // (r = 2) so the shift moves whole blocks, not single slots.
+        let two_kappa = |kernel| {
+            iv_iov_plan(
+                kernel,
+                0.2,
+                &[vec![0.09, 0.01], vec![0.01, 0.04]],
+                Residual::Proportional(0.1),
+            )
+        };
+        for kernel in [Kernel::Analytical, Kernel::GenericOde] {
+            for (occasions, lookahead) in [(2, 1), (3, 2)] {
+                let plan = two_kappa(kernel);
+                let subject = repeated_occasions_subject(occasions, 12.0, 3);
+                let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+                let latent: Vec<f64> = (0..1 + 2 * occasions)
+                    .map(|i| 0.1 * ((i as f64) * 1.3).sin())
+                    .collect();
+                let (truncated, diagnostics) = truncated_carrier(
+                    &plan,
+                    &subject,
+                    &schedule,
+                    &latent,
+                    Default::default(),
+                    lookahead,
+                )
+                .unwrap();
+                let full = full_carrier(&plan, &subject, &schedule, &latent);
+                assert_carriers_match(
+                    &truncated,
+                    &full,
+                    1e-12,
+                    &format!("{kernel:?} K={occasions} lookahead={lookahead}"),
+                );
+                // Nothing reached the dropped oldest block yet.
+                assert!(diagnostics
+                    .dropped_carry_over_sensitivity
+                    .iter()
+                    .all(|&d| d == 0.0));
+            }
+        }
+    }
+
+    fn tagged_iv_dose(time: f64, source_row: usize, formulation: &str) -> mantra_data::EventRecord {
+        let mut record = dose(time, source_row, 100.0);
+        if let mantra_data::EventKind::Dose { tags, .. } = &mut record.event {
+            tags.insert(
+                "formulation".to_owned(),
+                mantra_data::DoseTagValue::Level(formulation.into()),
+            );
+        }
+        record
+    }
+
+    #[test]
+    fn a_pooled_group_in_two_live_segments_accumulates_both_derivatives() {
+        use mantra_model::{OccasionKey, OccasionRule, OccasionSharing, OccasionTrigger};
+        let plan = clearance_plan(Kernel::Analytical);
+        let rule = OccasionRule {
+            trigger: OccasionTrigger::Dose {
+                every_nth: None,
+                administration_change: false,
+                tag_change: Some("formulation".into()),
+            },
+            sharing: OccasionSharing::PooledByKey {
+                key: OccasionKey::DoseTag {
+                    tag: "formulation".into(),
+                },
+            },
+            before_first_boundary: mantra_model::PreBoundaryPolicy::Reject,
+            missing_value: None,
+        };
+        // tablet, solution, tablet 12h apart: segments A, B, A with carry-over through all three.
+        let mut events = Vec::new();
+        for (segment, formulation) in ["tablet", "solution", "tablet"].iter().enumerate() {
+            let start = 12.0 * segment as f64;
+            events.push(tagged_iv_dose(start, events.len(), formulation));
+            for i in 1..=3 {
+                let time = start + 3.0 * i as f64;
+                events.push(observation(
+                    time,
+                    events.len(),
+                    5.0 * (-0.2 * 3.0 * i as f64).exp(),
+                ));
+            }
+        }
+        let subject = SubjectEvents {
+            subject: mantra_types::SubjectId("s1".into()),
+            events,
+        };
+        let schedule = build_subject_schedule(&rule, &subject).unwrap();
+        assert_eq!(schedule.group_count(), 2);
+        let latent = [0.1, 0.25, -0.15];
+        let full = full_carrier(&plan, &subject, &schedule, &latent);
+        // Lookahead 2 keeps all three segments live; the tablet group owns two of them.
+        let (covering, _) =
+            truncated_carrier(&plan, &subject, &schedule, &latent, Default::default(), 2).unwrap();
+        assert_carriers_match(&covering, &full, 1e-12, "pooled, lookahead 2");
+        // Lookahead 1 drops the first tablet segment's carry-over into the last one, so the
+        // tablet coordinate is visibly (not negligibly) different there.
+        let (short, _) =
+            truncated_carrier(&plan, &subject, &schedule, &latent, Default::default(), 1).unwrap();
+        assert!(
+            (short.gradient[1] - full.gradient[1]).abs() > 1e-6,
+            "short={} full={}",
+            short.gradient[1],
+            full.gradient[1]
+        );
+    }
+
+    #[test]
+    fn lookahead_one_keeps_the_adjacent_coupling_and_drops_only_the_next() {
+        let plan = clearance_plan(Kernel::Analytical);
+        let subject = repeated_occasions_subject(4, 12.0, 4);
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let latent = [0.1, 0.2, -0.1, 0.05, 0.15];
+        let full = full_carrier(&plan, &subject, &schedule, &latent);
+        let (arrow, _) =
+            truncated_carrier(&plan, &subject, &schedule, &latent, Default::default(), 0).unwrap();
+        let (banded, diagnostics) =
+            truncated_carrier(&plan, &subject, &schedule, &latent, Default::default(), 1).unwrap();
+        assert_eq!(diagnostics.dropped_carry_over_sensitivity.len(), 3);
+        // The first switch has nothing old enough to drop; later ones drop two-segment carry-over.
+        assert_eq!(diagnostics.dropped_carry_over_sensitivity[0], 0.0);
+        assert!(diagnostics.dropped_carry_over_sensitivity[1] > 0.0);
+        let kappa = |group: usize| 1 + group;
+        for a in 0..4 {
+            for b in 0..4 {
+                let (i, j) = (kappa(a), kappa(b));
+                match a.abs_diff(b) {
+                    0 => {}
+                    1 => {
+                        assert_eq!(arrow.hessian[i][j], 0.0);
+                        assert!(full.hessian[i][j].abs() > 1e-6);
+                        assert!(banded.hessian[i][j].abs() > 1e-6);
+                    }
+                    _ => {
+                        assert_eq!(banded.hessian[i][j], 0.0, "kappa {a} vs {b}");
+                        assert!(full.hessian[i][j].abs() > 0.0, "full kappa {a} vs {b}");
+                    }
+                }
+            }
+        }
+        // Within the band, one more segment of carry-over leaves a much smaller error.
+        let band_error = |carrier: &SubjectModeCarrier| {
+            let mut worst = 0.0_f64;
+            for i in 0..5 {
+                worst = worst.max((carrier.gradient[i] - full.gradient[i]).abs());
+                for j in 0..5 {
+                    if i == 0 || j == 0 || i.abs_diff(j) <= 1 {
+                        worst = worst.max((carrier.hessian[i][j] - full.hessian[i][j]).abs());
+                    }
+                }
+            }
+            worst
+        };
+        let (arrow_error, banded_error) = (band_error(&arrow), band_error(&banded));
+        assert!(
+            banded_error < 0.2 * arrow_error,
+            "arrow={arrow_error} banded={banded_error}"
+        );
+        // Under a one-week washout lookahead 1 is the full carrier.
+        let washout = repeated_occasions_subject(4, 168.0, 4);
+        let schedule = build_subject_schedule(&every_dose_rule(), &washout).unwrap();
+        let full = full_carrier(&plan, &washout, &schedule, &latent);
+        let (banded, _) =
+            truncated_carrier(&plan, &washout, &schedule, &latent, Default::default(), 1).unwrap();
+        assert_carriers_match(&banded, &full, 1e-10, "washout, lookahead 1");
     }
 
     #[test]

@@ -5356,7 +5356,63 @@ dose it with bolus/infusion instead"
 pub(crate) struct OccasionSecondOrderRecord {
     pub prediction: Prediction,
     pub dual: SecondOrderDual,
-    pub group: usize,
+    /// Truncated passes only: the group owning each kappa slot block of `dual`, oldest first and
+    /// the active group last (`lookahead + 1` entries; `None` before that many segments exist).
+    /// Empty for the full pass, whose duals are already indexed globally.
+    pub live_groups: Vec<Option<usize>>,
+}
+
+impl OccasionSecondOrderRecord {
+    /// For a truncated pass's record: the global latent index of each local dual slot, or `None`
+    /// for a kappa slot with no segment yet (its derivatives are exactly zero).
+    pub(crate) fn global_slots(&self, q: usize, r: usize) -> Vec<Option<usize>> {
+        let mut slots: Vec<Option<usize>> = (0..q).map(Some).collect();
+        for group in &self.live_groups {
+            slots.extend((0..r).map(|offset| group.map(|group| q + group * r + offset)));
+        }
+        slots
+    }
+}
+
+/// Which derivatives an occasion-aware second-order pass keeps (issue #52 Stage 2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DerivativeScope {
+    /// Every dual at the subject's global width `q + r·K`: exact carry-over.
+    Full,
+    /// Every dual at local width `q + (lookahead + 1)·r`: `[eta; kappa of the last lookahead + 1
+    /// occasion segments]`, oldest first. At each switch the oldest segment's derivatives are
+    /// dropped (and reported), the rest shift one block older, and the entering group takes the
+    /// last block. `lookahead = 0` is `block_elimination`'s washout truncation; `lookahead = 1`
+    /// keeps each kappa's carry-over into exactly one further segment.
+    Truncated { lookahead: usize },
+}
+
+impl DerivativeScope {
+    pub(crate) fn width(self, q: usize, r: usize, n: usize) -> usize {
+        match self {
+            DerivativeScope::Full => n,
+            DerivativeScope::Truncated { lookahead } => q + (lookahead + 1) * r,
+        }
+    }
+}
+
+/// The groups owning a truncated pass's kappa slot blocks, oldest first (issue #52 Stage 2).
+#[derive(Debug, Clone)]
+pub(crate) struct LiveSegments {
+    pub groups: Vec<Option<usize>>,
+}
+
+impl LiveSegments {
+    pub(crate) fn new(lookahead: usize, first_group: usize) -> Self {
+        let mut groups = vec![None; lookahead];
+        groups.push(Some(first_group));
+        Self { groups }
+    }
+
+    pub(crate) fn enter(&mut self, group: usize) {
+        self.groups.remove(0);
+        self.groups.push(Some(group));
+    }
 }
 
 pub(crate) struct OccasionSecondOrderPass {
@@ -5405,17 +5461,21 @@ impl CarryOverTracker {
         }
     }
 
-    /// Records the switch's dropped derivatives (slots `q..`) and zeroes them. Returns the largest
-    /// raw dropped *gradient* norm (`dropped_carry_over_sensitivity`'s established meaning).
+    /// Records the switch's dropped derivatives — the oldest kappa slot block `q..q + r` — and
+    /// shifts the remaining kappa blocks one block older, leaving the last block zero for the
+    /// entering group ([`shift_kappa_blocks`]). Returns the largest raw dropped *gradient* norm
+    /// (`dropped_carry_over_sensitivity`'s established meaning).
     pub(crate) fn drop_at_switch<'a>(
         &mut self,
         compartments: impl IntoIterator<Item = &'a mut SecondOrderDual>,
         q: usize,
+        r: usize,
     ) -> f64 {
+        let oldest = |i: usize| i >= q && i < q + r;
         let mut first_order = Vec::new();
         let mut both_orders = Vec::new();
         for compartment in compartments {
-            let gradient_norm = compartment.gradient[q..]
+            let gradient_norm = compartment.gradient[q..q + r]
                 .iter()
                 .map(|g| g * g)
                 .sum::<f64>()
@@ -5427,14 +5487,14 @@ impl CarryOverTracker {
                 .flat_map(|(i, row)| {
                     row.iter()
                         .enumerate()
-                        .filter(move |(j, _)| i >= q || *j >= q)
+                        .filter(move |(j, _)| oldest(i) || oldest(*j))
                         .map(|(_, h)| h * h)
                 })
                 .sum::<f64>()
                 .sqrt();
             first_order.push(gradient_norm);
             both_orders.push(gradient_norm.max(hessian_norm));
-            zero_trailing_derivatives(compartment, q);
+            shift_kappa_blocks(compartment, q, r);
         }
         self.per_switch.push(both_orders);
         first_order.into_iter().fold(0.0_f64, f64::max)
@@ -5487,13 +5547,14 @@ impl CarryOverTracker {
 /// *outgoing* group's `random` map, and only then is the map rebuilt for the entering group, so
 /// the interval ending at the switch belongs to the group whose occasion it is.
 ///
-/// With `washout_truncated = true` this is instead issue #52 Stage 2's `block_elimination`
-/// pass, which departs from (2): it seeds every dual at
-/// local width `q + r` — eta in slots `0..q`, the *active* group's kappa in `q..q+r` — and at each
-/// switch, after advancing under the outgoing group, zeroes every compartment's derivatives in the
-/// kappa slots before the entering group reuses them. That drops exactly the carried-over state's
-/// dependence on earlier groups' kappa: exact when the earlier occasion has washed out, an
-/// approximation (reported per switch) otherwise.
+/// With `DerivativeScope::Truncated { lookahead }` this is instead issue #52 Stage 2's truncated
+/// pass, which departs from (2): it seeds every dual at local width `q + (lookahead + 1)·r` — eta
+/// in slots `0..q`, the last `lookahead + 1` segments' kappa after it, the *active* group's last —
+/// and at each switch, after advancing under the outgoing group, drops every compartment's
+/// derivatives in the oldest kappa block and shifts the rest one block older before the entering
+/// group takes the last block. With `lookahead = 0` (`block_elimination`) that drops exactly the
+/// carried-over state's dependence on earlier groups' kappa: exact when the earlier occasion has
+/// washed out, an approximation (reported per switch) otherwise.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass(
     model: &ExecutableModelPlan,
@@ -5502,7 +5563,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass(
     latent: &[f64],
     solver: GenericOdeSolverPolicy,
     order: telemetry::SolveOrder,
-    washout_truncated: bool,
+    scope: DerivativeScope,
 ) -> Result<OccasionSecondOrderPass> {
     let ode = generic_ode_kernel(model)?;
     let q = model.eta_dimension();
@@ -5517,7 +5578,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass(
     }
     let eta = &latent[..q];
     let n = latent.len();
-    let width = if washout_truncated { q + r } else { n };
+    let width = scope.width(q, r, n);
     let n_compartments = ode.compartments.len();
     let endpoint_index = match &model.model.endpoints[0].prediction {
         PredictionSource::Compartment { id } => ode
@@ -5571,8 +5632,8 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass(
         if let Some(occasion_block) = &model.occasion_block {
             let kappa = group_kappa(group);
             for (offset, id) in occasion_block.kappa_ids.iter().cloned().enumerate() {
-                let global_index = if washout_truncated {
-                    q + offset
+                let global_index = if let DerivativeScope::Truncated { lookahead } = scope {
+                    q + lookahead * r + offset
                 } else {
                     q + group * r + offset
                 };
@@ -5597,12 +5658,18 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass(
         time: 0.0,
     };
     let mut predictions: Vec<(Prediction, SecondOrderDual)> = Vec::new();
-    let mut prediction_groups: Vec<usize> = Vec::new();
+    let mut prediction_live_groups: Vec<Vec<Option<usize>>> = Vec::new();
     let mut dropped_carry_over_sensitivity = Vec::new();
     let mut carry_over = CarryOverTracker::default();
     let lowered = lower_for_execution(subject, schedule)?;
     let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
     let mut random = seed_random(active_group);
+    let mut live = match scope {
+        DerivativeScope::Full => None,
+        DerivativeScope::Truncated { lookahead } => {
+            Some(LiveSegments::new(lookahead, active_group))
+        }
+    };
 
     let events = &lowered.events.events;
     let groups = &lowered.record_group;
@@ -5623,9 +5690,10 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass(
                 order,
             )?;
             carry_over.observe(&state.compartments);
-            if washout_truncated {
-                let dropped = carry_over.drop_at_switch(&mut state.compartments, q);
+            if let Some(live) = &mut live {
+                let dropped = carry_over.drop_at_switch(&mut state.compartments, q, r);
                 dropped_carry_over_sensitivity.push(dropped);
+                live.enter(groups[i]);
             }
             active_group = groups[i];
             random = seed_random(active_group);
@@ -5657,7 +5725,11 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass(
                     &state,
                     endpoint_index,
                 )?;
-                prediction_groups.push(active_group);
+                prediction_live_groups.push(
+                    live.as_ref()
+                        .map(|live| live.groups.clone())
+                        .unwrap_or_default(),
+                );
             }
             continue;
         }
@@ -5721,20 +5793,54 @@ and dose it with bolus/infusion instead"
     Ok(OccasionSecondOrderPass {
         records: predictions
             .into_iter()
-            .zip(prediction_groups)
-            .map(|((prediction, dual), group)| OccasionSecondOrderRecord {
-                prediction,
-                dual,
-                group,
-            })
+            .zip(prediction_live_groups)
+            .map(
+                |((prediction, dual), live_groups)| OccasionSecondOrderRecord {
+                    prediction,
+                    dual,
+                    live_groups,
+                },
+            )
             .collect(),
         dropped_carry_over_sensitivity,
         normalized_dropped_carry_over_sensitivity,
     })
 }
 
-/// Zeroes `dual`'s gradient entries and Hessian rows/columns at indices `>= keep` (issue #52
-/// Stage 2, washout truncation: slots `keep..` are the outgoing group's kappa).
+/// Drops `dual`'s oldest kappa block (`q..q + r`) and moves every later kappa block one block
+/// older, in gradient and Hessian rows/columns alike; the last block becomes zero and the eta
+/// block is untouched (issue #52 Stage 2, truncated passes). With a single kappa block this is
+/// exactly [`zero_trailing_derivatives`]`(dual, q)`.
+pub(crate) fn shift_kappa_blocks(dual: &mut SecondOrderDual, q: usize, r: usize) {
+    let width = dual.gradient.len();
+    let source = |i: usize| if i < q { i } else { i + r };
+    // Every source index is >= its destination, and rows/columns are visited in increasing
+    // order, so each source entry is read before it is overwritten.
+    for i in q..width {
+        dual.gradient[i] = if i + r < width {
+            dual.gradient[i + r]
+        } else {
+            0.0
+        };
+    }
+    for i in 0..width {
+        for j in 0..width {
+            let (si, sj) = (source(i), source(j));
+            if si == i && sj == j {
+                continue;
+            }
+            dual.hessian[i][j] = if si < width && sj < width {
+                dual.hessian[si][sj]
+            } else {
+                0.0
+            };
+        }
+    }
+}
+
+/// Zeroes `dual`'s gradient entries and Hessian rows/columns at indices `>= keep`: the washout
+/// truncation's original single-block drop, kept as the test reference for [`shift_kappa_blocks`].
+#[cfg(test)]
 pub(crate) fn zero_trailing_derivatives(dual: &mut SecondOrderDual, keep: usize) {
     for g in &mut dual.gradient[keep..] {
         *g = 0.0;

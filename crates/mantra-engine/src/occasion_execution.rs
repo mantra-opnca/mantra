@@ -22,7 +22,8 @@ use mantra_types::{MantraError, Result};
 use crate::latent_prior::LatentPrior;
 use crate::occasions::{kappa_slot_map, lower_for_execution, SubjectOccasionSchedule};
 use crate::ode::{
-    zero_trailing_derivatives, CarryOverTracker, OccasionSecondOrderPass, OccasionSecondOrderRecord,
+    shift_kappa_blocks, CarryOverTracker, DerivativeScope, LiveSegments, OccasionSecondOrderPass,
+    OccasionSecondOrderRecord,
 };
 use crate::{
     propagate, record_nll_derivatives, Prediction, PredictionRecordState,
@@ -272,7 +273,7 @@ pub fn simulate_subject_occasion_aware_with_second_order_sensitivities(
         schedule,
         latent,
         generic_ode_solver,
-        false,
+        DerivativeScope::Full,
     )?
     .records
     .into_iter()
@@ -285,11 +286,13 @@ pub fn simulate_subject_occasion_aware_with_second_order_sensitivities(
 }
 
 /// Both kernels' second-order occasion-aware pass: the full global-width pass
-/// (`washout_truncated = false`, what [`simulate_subject_occasion_aware_with_second_order_sensitivities`]
-/// returns), or `block_elimination`'s washout-truncated pass (`true`, issue #52 Stage 2). The
-/// truncated pass runs every dual at local width `q + r` (`[eta; active group's kappa]`, no
-/// embedding) and, at each switch, after integrating the outgoing occasion, zeroes the carried
-/// state's derivatives in the kappa slots before the entering group reuses them — see
+/// (`DerivativeScope::Full`, what [`simulate_subject_occasion_aware_with_second_order_sensitivities`]
+/// returns), or a truncated pass (`DerivativeScope::Truncated { lookahead }`, issue #52 Stage 2;
+/// `lookahead = 0` is `block_elimination`'s washout truncation). The truncated pass runs every dual
+/// at local width `q + (lookahead + 1)·r` (`[eta; kappa of the last lookahead + 1 segments]`, the
+/// active group last) and, at each switch, after integrating the outgoing occasion, drops the
+/// carried state's derivatives in the oldest kappa block and shifts the rest one block older
+/// before the entering group takes the last one — see
 /// `crate::ode::simulate_subject_ode_occasion_aware_second_order_pass` for the matching
 /// `generic_ode` treatment and the meaning of `dropped_carry_over_sensitivity`.
 pub(crate) fn occasion_aware_second_order_pass(
@@ -298,14 +301,14 @@ pub(crate) fn occasion_aware_second_order_pass(
     schedule: &SubjectOccasionSchedule,
     latent: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
-    washout_truncated: bool,
+    scope: DerivativeScope,
 ) -> Result<OccasionSecondOrderPass> {
     require_supported_kernel(model)?;
     let (eta, kappa_by_group) = split_latent(model, schedule, latent)?;
     let n = latent.len();
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
-    let width = if washout_truncated { q + r } else { n };
+    let width = scope.width(q, r, n);
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(kernel) => {
             let administration = kernel.administration;
@@ -331,10 +334,15 @@ pub(crate) fn occasion_aware_second_order_pass(
                     gradient: value.eta_gradient,
                     hessian: value.eta_hessian,
                 };
-                if washout_truncated {
-                    local
-                } else {
-                    local.embed(slot_map, n)
+                match scope {
+                    DerivativeScope::Full => local.embed(slot_map, n),
+                    DerivativeScope::Truncated { lookahead: 0 } => local,
+                    DerivativeScope::Truncated { lookahead } => {
+                        let active: Vec<usize> = (0..q)
+                            .chain(q + lookahead * r..q + (lookahead + 1) * r)
+                            .collect();
+                        local.embed(&active, width)
+                    }
                 }
             };
             let seed = |group: usize| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
@@ -357,8 +365,14 @@ pub(crate) fn occasion_aware_second_order_pass(
             let mut sensitivities = Vec::new();
             let mut dropped_carry_over_sensitivity = Vec::new();
             let mut carry_over = CarryOverTracker::default();
+            let mut live = match scope {
+                DerivativeScope::Full => None,
+                DerivativeScope::Truncated { lookahead } => {
+                    Some(LiveSegments::new(lookahead, active_group))
+                }
+            };
             let push = |sensitivities: &mut Vec<OccasionSecondOrderRecord>,
-                        group: usize,
+                        live: &Option<LiveSegments>,
                         subject: &SubjectEvents,
                         record: &mantra_data::EventRecord,
                         record_state: PredictionRecordState,
@@ -378,7 +392,10 @@ pub(crate) fn occasion_aware_second_order_pass(
                         exclusion_reason,
                     },
                     dual: ratio.clone(),
-                    group,
+                    live_groups: live
+                        .as_ref()
+                        .map(|live| live.groups.clone())
+                        .unwrap_or_default(),
                 });
             };
             for (record, &group) in lowered.events.events.iter().zip(&lowered.record_group) {
@@ -389,11 +406,12 @@ pub(crate) fn occasion_aware_second_order_pass(
                     // record) and reaches later records through carried-over state.
                     propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
                     carry_over.observe([&state.gut, &state.central]);
-                    if washout_truncated {
+                    if let Some(live) = &mut live {
                         let dropped =
-                            carry_over.drop_at_switch([&mut state.gut, &mut state.central], q);
+                            carry_over.drop_at_switch([&mut state.gut, &mut state.central], q, r);
                         dropped_carry_over_sensitivity.push(dropped);
-                        zero_trailing_derivatives(&mut state.infusion_rate, q);
+                        shift_kappa_blocks(&mut state.infusion_rate, q, r);
+                        live.enter(group);
                     }
                     active_group = group;
                     (cl, v, ka) = seed(active_group)?;
@@ -462,7 +480,7 @@ extravascular dose"
                         let ratio = state.central.divide(&v);
                         push(
                             &mut sensitivities,
-                            active_group,
+                            &live,
                             subject,
                             record,
                             PredictionRecordState::Observed,
@@ -476,7 +494,7 @@ extravascular dose"
                         let ratio = state.central.divide(&v);
                         push(
                             &mut sensitivities,
-                            active_group,
+                            &live,
                             subject,
                             record,
                             PredictionRecordState::Censored,
@@ -490,7 +508,7 @@ extravascular dose"
                         let ratio = state.central.divide(&v);
                         push(
                             &mut sensitivities,
-                            active_group,
+                            &live,
                             subject,
                             record,
                             PredictionRecordState::Missing,
@@ -504,7 +522,7 @@ extravascular dose"
                         let ratio = state.central.divide(&v);
                         push(
                             &mut sensitivities,
-                            active_group,
+                            &live,
                             subject,
                             record,
                             PredictionRecordState::Excluded,
@@ -531,7 +549,7 @@ extravascular dose"
                 latent,
                 generic_ode_solver,
                 crate::telemetry::SolveOrder::Second,
-                washout_truncated,
+                scope,
             )
         }
         _ => unreachable!("require_supported_kernel already rejected every other kernel"),
