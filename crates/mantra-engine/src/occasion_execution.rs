@@ -620,6 +620,14 @@ pub fn evaluate_subject_occasion_aware_laplace(
 
 #[cfg(test)]
 mod tests {
+    // The `generic_ode_*` tests below drive `GenericOde` plans through
+    // `simulate_subject_occasion_aware`/`..._with_second_order_sensitivities`, which route through
+    // `ode::simulate_subject_ode_occasion_aware_forward*` and record into `crate::telemetry`'s
+    // process-global counters exactly like `ode::tests`' own `GenericOde`-driving tests do. Issue
+    // #173: those tests take `telemetry::test_guard()` for the whole test to serialize against
+    // `ode::tests`' telemetry-reading tests; this module's `generic_ode_*` tests must do the same,
+    // or an occasion-aware solve running here concurrently can inflate `ode::tests`' "exactly one
+    // solve was batched" assertions with unrelated activity.
     use super::*;
     use crate::occasions::build_subject_schedule;
     use crate::simulate_subject;
@@ -1430,6 +1438,7 @@ mod tests {
 
     #[test]
     fn generic_ode_k_zero_reproduces_the_plain_generic_ode_simulation_bit_for_bit() {
+        let _guard = crate::telemetry::test_guard();
         let plan = single_eta_generic_ode_plan_no_occasion(0.2);
         let subject = single_occasion_iv_subject(6);
         let rule = OccasionRule {
@@ -1478,6 +1487,7 @@ mod tests {
         // own occasion-aware predictions on the identical scientific model — a completely
         // different numerical pathway (diffsol BDF integration vs. closed-form propagate)
         // computing the same dynamics.
+        let _guard = crate::telemetry::test_guard();
         let (omega, pi) = (0.2, 0.15);
         let ode_plan = single_eta_single_kappa_generic_ode_plan(omega, pi);
         let analytic_plan = single_eta_single_kappa_iv_plan(omega, pi);
@@ -1661,6 +1671,7 @@ mod tests {
     #[test]
     fn generic_ode_second_order_sensitivities_match_finite_differences_of_the_value_only_simulation(
     ) {
+        let _guard = crate::telemetry::test_guard();
         let (omega, pi) = (0.2, 0.15);
         let plan = single_eta_single_kappa_generic_ode_plan(omega, pi);
         let subject = generic_ode_two_occasion_iv_subject();
@@ -1792,6 +1803,7 @@ mod tests {
         // a cross-check between two independent numerical pathways (diffsol BDF vs. closed-form
         // propagate), not against ground truth. It should then also, transitively, agree with the
         // independent nested-quadrature oracle the analytical kernel's own oracle test uses.
+        let _guard = crate::telemetry::test_guard();
         let (omega, pi) = (0.2, 0.15);
         let ode_plan = single_eta_single_kappa_generic_ode_plan(omega, pi);
         let analytic_plan = single_eta_single_kappa_iv_plan(omega, pi);

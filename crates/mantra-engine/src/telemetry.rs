@@ -473,10 +473,25 @@ pub fn snapshot() -> TelemetrySnapshot {
 }
 
 /// Guards the process-global counters above so tests that call `enable`/`reset`/`snapshot` don't
-/// race each other — used by this module's own tests and by `ode::tests`' batching-regression
-/// tests (issue #124), which are the only other place in this crate that touches telemetry state.
+/// race each other — used by this module's own tests, by `ode::tests`' batching-regression tests
+/// (issue #124), and by `occasion_execution::tests`' `generic_ode` occasion-aware tests (issue
+/// #173), which are the only other places in this crate that touch telemetry state.
 #[cfg(test)]
 pub(crate) static TEST_SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Locks [`TEST_SERIAL`], recovering from a poisoned mutex instead of panicking (issue #173): a
+/// single unrelated test panic while holding the guard used to poison it permanently, so every
+/// later test in the same run that took the guard purely defensively (never touching the counters
+/// itself) panicked too — turning one real failure into a cascade of unrelated-looking ones. The
+/// counters this guards are already only ever read/written under the lock, so inheriting a
+/// possibly-torn state from a panicked holder is a non-issue: the next caller's own `reset()`
+/// clears it before use.
+#[cfg(test)]
+pub(crate) fn test_guard() -> std::sync::MutexGuard<'static, ()> {
+    TEST_SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 #[cfg(test)]
 mod tests {
@@ -492,7 +507,7 @@ mod tests {
 
     #[test]
     fn disabled_recording_leaves_every_counter_at_zero() {
-        let _guard = TEST_SERIAL.lock().unwrap();
+        let _guard = test_guard();
         reset();
         disable();
         record_segment_solve(SolveOrder::Second, 14, 1, stats(200, 400), 1_000);
@@ -509,7 +524,7 @@ mod tests {
 
     #[test]
     fn snapshot_separates_orders_and_derives_the_newton_discriminator() {
-        let _guard = TEST_SERIAL.lock().unwrap();
+        let _guard = test_guard();
         reset();
         enable();
         // Two second-order solves: 100 accepted steps and 25 rejected, 250 Newton iterations.
@@ -568,7 +583,7 @@ mod tests {
 
     #[test]
     fn reset_clears_counters_but_not_the_enabled_flag() {
-        let _guard = TEST_SERIAL.lock().unwrap();
+        let _guard = test_guard();
         reset();
         enable();
         record_segment_solve(SolveOrder::First, 6, 1, stats(10, 20), 2_000);

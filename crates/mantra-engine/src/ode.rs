@@ -6650,13 +6650,19 @@ fn push_observation_prediction(
 
 #[cfg(test)]
 mod tests {
-    // Every test here acquires `telemetry::TEST_SERIAL` first (issue #124): two tests below turn
-    // solver telemetry on for their duration to assert observation-run batching by solve count,
-    // and `crate::telemetry`'s counters are process-global — without this, any other test in this
-    // module running its own `GenericOde` solve concurrently (`cargo test`'s default) would get
-    // silently counted into that window. Taking the same lock everywhere, not just in the two
-    // telemetry-reading tests, is what actually rules that out: it forces every test whose solve
-    // could otherwise land inside that window to wait its turn instead.
+    // Every test here acquires `telemetry::test_guard()` first (issue #124): a few tests below
+    // turn solver telemetry on for their duration to assert observation-run batching by solve
+    // count, and `crate::telemetry`'s counters are process-global — without this, any other test
+    // in this module running its own `GenericOde` solve concurrently (`cargo test`'s default)
+    // would get silently counted into that window. Taking the same lock everywhere, not just in
+    // the telemetry-reading tests, is what actually rules that out: it forces every test whose
+    // solve could otherwise land inside that window to wait its turn instead.
+    //
+    // `occasion_execution::tests` has its own `GenericOde`-driving tests and must take the same
+    // lock for the same reason (issue #173 found it hadn't, which is what let an occasion-aware
+    // solve running here concurrently inflate this module's own batching-count assertions).
+    // `test_guard()` (not a bare `.lock().unwrap()`) also recovers from mutex poisoning, so one
+    // unrelated panic while holding the guard doesn't cascade into every later test that took it.
     use super::*;
     use crate::{
         simulate_subject, simulate_subject_with_joint_second_order_sensitivities,
@@ -7139,7 +7145,7 @@ mod tests {
 
     #[test]
     fn generic_ode_bolus_matches_closed_form_and_finite_difference_sensitivities() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -7260,7 +7266,7 @@ mod tests {
     /// tolerance-widths, one of them is wrong.
     #[test]
     fn generic_ode_value_only_path_matches_sensitivity_path_value_within_solver_tolerance() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -7302,7 +7308,7 @@ mod tests {
     /// closed-form *value* check above, since only the *sensitivity* was affected.
     #[test]
     fn generic_ode_bolus_real_domain_fixed_effect_sensitivity_matches_finite_difference() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model_real_cl(cl, v);
@@ -7363,7 +7369,7 @@ mod tests {
 
     #[test]
     fn generic_ode_infusion_segments_match_closed_form() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let k = cl / v;
@@ -7430,7 +7436,7 @@ mod tests {
 
     #[test]
     fn generic_ode_rejects_extravascular_event() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         let plan = one_compartment_generic_ode_model(4.0, 20.0);
         let records = vec![EventRecord {
             subject: SubjectId("s1".into()),
@@ -7446,7 +7452,7 @@ mod tests {
 
     #[test]
     fn generic_ode_conditional_mode_supports_damped_newton_and_fisher_scoring_consistently() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         // `crate::evaluate_subject` is the only conditional-mode entry point for `GenericOde`
         // models now (issue #35 removed this module's own near-duplicate); it must agree with
         // itself across `EtaOptimizerMode`s exactly as it already does for the analytical kernel.
@@ -7618,7 +7624,7 @@ mod tests {
 
     #[test]
     fn damped_newton_converges_on_genuinely_stiff_conditional_mode() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         // Issue #150: `DampedNewton` used to stall (3/5 seeds) or diverge (1/5 seeds) on this
         // fixture, exhausting `eta_max_iterations` far from the true, independently-confirmed
         // conditional mode `eta~=3.007425` (only seed `0.5` converged before the fix, per
@@ -7654,7 +7660,7 @@ mod tests {
 
     #[test]
     fn damped_newton_converges_across_stiff_schedule_variants() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         // Folds in #149's deferred "question 3" (does DampedNewton's stall generalize beyond the
         // exact `mm_stiff` truth schedule?) at effectively zero extra investigation cost: these
         // three variants and their stationary points were already independently confirmed PD by
@@ -7813,7 +7819,7 @@ mod tests {
 
     #[test]
     fn damped_newton_converges_on_exchangeable_decoy_etas() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         // Issue #154: before the `damped_newton_direction` fix (only compute the Gershgorin
         // damping floor as a fallback when the current damping actually fails, instead of
         // unconditionally forcing damping up to it every call), this stalled at `q=3` and `q=4`
@@ -7847,7 +7853,7 @@ mod tests {
 
     #[test]
     fn generic_ode_eta_hessian_matches_analytical_kernel_at_fixed_eta() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         // Same physical ODE, two independent component executors: `GenericOde` (diffsol,
         // forward-over-forward augmented sensitivities under test) and `OneCompartmentLinear`
         // (closed-form `SecondOrderDual` propagation, already validated). Their endpoints are
@@ -7939,7 +7945,7 @@ mod tests {
 
     #[test]
     fn generic_ode_joint_second_order_hessian_matches_analytical_kernel_at_fixed_point() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         // The joint `[fixed_log; eta]` sibling of
         // `generic_ode_eta_hessian_matches_analytical_kernel_at_fixed_eta`. The same
         // `prediction_analytical = prediction_ode / V` relationship holds here too, but *only* for
@@ -8032,7 +8038,7 @@ mod tests {
     /// bypass or a panic.
     #[test]
     fn generic_ode_rodas4_jet_rejects_out_of_order_events_like_every_other_method() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -8095,7 +8101,7 @@ mod tests {
     /// mirroring `generic_ode_rodas4_jet_second_order_matches_bdf_and_rodas4` one order down.
     #[test]
     fn generic_ode_rodas4_jet_first_order_matches_bdf_and_rodas4() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -8162,7 +8168,7 @@ mod tests {
     /// the predicted value.
     #[test]
     fn generic_ode_rodas4_jet_second_order_matches_bdf_and_rodas4() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -8224,7 +8230,7 @@ mod tests {
     /// derivative order (value through fourth) instead of just value/gradient/Hessian.
     #[test]
     fn generic_ode_rodas4_jet_higher_order_matches_bdf() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -8281,7 +8287,7 @@ mod tests {
     /// agree with `bdf` at one specific tolerance.
     #[test]
     fn generic_ode_rodas4_jet_higher_order_converges_to_analytical_kernel_as_tolerance_tightens() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let ode_plan = one_compartment_generic_ode_model(cl, v);
@@ -8389,7 +8395,7 @@ mod tests {
     /// `mm_stiff`'s nonlinear-but-not-stiff-by-eigenvalue-separation timescale transition.
     #[test]
     fn generic_ode_rodas4_jet_matches_matrix_exponential_oracle_on_stiff_linear_system() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         let k_ab = 50.0;
         let k_b_elim = 0.5;
         let eta: Vec<f64> = vec![0.15];
@@ -8455,7 +8461,7 @@ mod tests {
 
     #[test]
     fn generic_ode_joint_higher_order_dual_matches_analytical_kernel_at_fixed_point() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         // The `HigherOrderDual` (third-/fourth-order, issue #30 milestone 3) sibling of
         // `generic_ode_joint_second_order_hessian_matches_analytical_kernel_at_fixed_point` — same
         // `[CL; eta]` sub-block restriction, same `/ v` scaling rationale (`V`'s own direction is
@@ -8559,7 +8565,7 @@ mod tests {
 
     #[test]
     fn generic_ode_eta_hessian_matches_closed_form_and_finite_difference() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         let cl = 4.0;
         let v = 20.0;
         let plan = one_compartment_generic_ode_model(cl, v);
@@ -8637,7 +8643,7 @@ mod tests {
     /// wrong implementation that reverted to per-record solving; only counting solves catches that.
     #[test]
     fn generic_ode_first_order_batches_an_observation_run_into_one_solve() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         crate::telemetry::reset();
         crate::telemetry::enable();
 
@@ -8680,7 +8686,7 @@ mod tests {
     /// so its entire observation run after the bolus must batch into one solve.
     #[test]
     fn generic_ode_second_order_batches_an_observation_run_into_one_solve() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         crate::telemetry::reset();
         crate::telemetry::enable();
 
@@ -8725,7 +8731,7 @@ mod tests {
     /// (#124).
     #[test]
     fn generic_ode_value_only_batches_an_observation_run_into_one_solve() {
-        let _guard = crate::telemetry::TEST_SERIAL.lock().unwrap();
+        let _guard = crate::telemetry::test_guard();
         crate::telemetry::reset();
         crate::telemetry::enable();
 
