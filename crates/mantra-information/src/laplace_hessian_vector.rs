@@ -1228,6 +1228,7 @@ mod tests {
                 },
             ],
             random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
                 id: sid("OMEGA"),
                 effects: vec![sid("ETA_CL")],
                 covariance: vec![vec![0.04]],
@@ -1377,6 +1378,7 @@ mod tests {
                 })
                 .collect();
         mantra_data::SegmentedPopulation {
+            declarations: Default::default(),
             subjects,
             total_records: 0,
         }
@@ -1771,6 +1773,7 @@ mod tests {
             .unwrap();
 
         let population = mantra_data::SegmentedPopulation {
+            declarations: Default::default(),
             subjects: vec![subject],
             total_records: 0,
         };
@@ -1797,6 +1800,7 @@ mod tests {
         let dense =
             subject_laplace_implicit_function_theorem_closure(&model, &subject, &policy).unwrap();
         let population = mantra_data::SegmentedPopulation {
+            declarations: Default::default(),
             subjects: vec![subject],
             total_records: 0,
         };

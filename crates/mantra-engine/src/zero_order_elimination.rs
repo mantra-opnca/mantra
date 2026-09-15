@@ -117,7 +117,9 @@ one_compartment_zero_order_elimination component"
         }
         time = record.time;
         match record.event {
-            EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),
+            EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
+                unreachable!("unified doses and series events are lowered before execution")
+            }
             EventKind::BolusDose { amount } => {
                 central = central.add(&T::constant(amount, dimension));
             }

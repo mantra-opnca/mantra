@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.events/v1alpha4",
+  "schema_version": "mantra.events/v1alpha5",
   "units": {"time":"h","amount":"mg","concentration":"mg/L"},
   "records": [
     {"subject":"subject-1","time":0.0,"order":0,"source_row":0,"kind":"dose","administration":"extravascular","amount":100.0},

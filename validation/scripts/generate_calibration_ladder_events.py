@@ -28,7 +28,7 @@ def write_events(name: str, subjects: list[dict]) -> None:
             records.append(record)
             row += 1
     document = {
-        "schema_version": "mantra.events/v1alpha4",
+        "schema_version": "mantra.events/v1alpha5",
         "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
         "records": records,
     }

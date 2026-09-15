@@ -2357,7 +2357,9 @@ fn apply_ode_boundary_effect(
     record: &mantra_data::EventRecord,
 ) -> Result<()> {
     match record.event {
-        EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),
+        EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
+            unreachable!("unified doses and series events are lowered before execution")
+        }
         EventKind::BolusDose { amount } => {
             let dose_index = ode
                 .compartments
@@ -2426,6 +2428,9 @@ fn push_forward_value_prediction(
         | EventKind::ExtravascularDose { .. }
         | EventKind::InfusionStart { .. }
         | EventKind::InfusionStop { .. } => return Ok(()),
+        EventKind::SeriesEvent { .. } => {
+            unreachable!("series events are lowered before execution")
+        }
     };
     let dual = state.compartments[endpoint_index].clone();
     predictions.push((
@@ -3182,6 +3187,9 @@ fn value_only_prediction(
         | EventKind::ExtravascularDose { .. }
         | EventKind::InfusionStart { .. }
         | EventKind::InfusionStop { .. } => return None,
+        EventKind::SeriesEvent { .. } => {
+            unreachable!("series events are lowered before execution")
+        }
     };
     Some(Prediction {
         subject: subject.subject.clone(),
@@ -3324,8 +3332,8 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
             | EventKind::InfusionStop { .. } => {
                 boundary_events.push((record.time, record.event.clone()));
             }
-            EventKind::Dose { .. } => {
-                unreachable!("unified doses are lowered before execution")
+            EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
+                unreachable!("unified doses and series events are lowered before execution")
             }
             EventKind::Observation { .. }
             | EventKind::CensoredObservation { .. }
@@ -5113,7 +5121,9 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
             order,
         )?;
         match record.event {
-            EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),
+            EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
+                unreachable!("unified doses and series events are lowered before execution")
+            }
             EventKind::BolusDose { amount } => {
                 let dose_index = ode
                     .compartments
@@ -6145,7 +6155,9 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
             solver.higher_order,
         )?;
         match record.event {
-            EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),
+            EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
+                unreachable!("unified doses and series events are lowered before execution")
+            }
             EventKind::BolusDose { amount } => {
                 let dose_index = ode
                     .compartments
@@ -6301,6 +6313,7 @@ mod tests {
                 },
             ],
             random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
                 id: SemanticId("OMEGA".into()),
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
@@ -6401,6 +6414,7 @@ mod tests {
                 },
             ],
             random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
                 id: SemanticId("OMEGA".into()),
                 effects: vec![SemanticId("ETA_K".into())],
                 covariance: vec![vec![0.09]],
@@ -6518,6 +6532,7 @@ mod tests {
                 },
             ],
             random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
                 id: SemanticId("OMEGA".into()),
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
@@ -6623,6 +6638,7 @@ mod tests {
                 },
             ],
             random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
                 id: SemanticId("OMEGA".into()),
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
@@ -7099,6 +7115,7 @@ mod tests {
                 },
             ],
             random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
                 id: SemanticId("OMEGA".into()),
                 effects: vec![SemanticId("ETA_VMAX".into())],
                 covariance: vec![vec![0.04]],
@@ -7338,6 +7355,7 @@ mod tests {
                 },
             ],
             random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
                 id: SemanticId("OMEGA".into()),
                 effects: eta_ids,
                 covariance,

@@ -155,6 +155,7 @@ fn measure_point(spec: SyntheticChainSpec) -> SweepPoint {
     let plan = synthetic_chain_model(spec);
     let subject = self_consistent_subject(&plan, 100.0);
     let population = SegmentedPopulation {
+        declarations: Default::default(),
         subjects: vec![subject],
         total_records: 0,
     };

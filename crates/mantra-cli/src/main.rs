@@ -98,6 +98,14 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Resolve a model's occasion-level rule against an event document: per-subject occasions,
+    /// groups, structural informativeness, and design warnings (issue #52).
+    InspectOccasions {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     Simulate {
         model: PathBuf,
         events: PathBuf,
@@ -431,6 +439,13 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "occasion-schedule-report.schema.json",
+            contract_schema::<engine::occasions::OccasionScheduleReport>(
+                engine::occasions::OCCASION_SCHEDULE_SCHEMA,
+                "MANTRA occasion schedule for an occasion-level random-effect rule",
+            )?,
+        ),
+        (
             "diagnostics-report.schema.json",
             contract_schema::<engine::PopulationDiagnostics>(
                 engine::DIAGNOSTICS_REPORT_SCHEMA,
@@ -489,11 +504,12 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 10] = [
+        let cases: [(&str, &[&str]); 11] = [
             (
                 "model-package.schema.json",
                 &[
                     "fixtures/one_compartment_oral.model.json",
+                    "fixtures/one_compartment_oral_iov_formulation.model.json",
                     "validation/basic/fixtures/simple_initial.model.json",
                     "validation/basic/fixtures/simple_truth.model.json",
                 ],
@@ -502,12 +518,16 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                 "events.schema.json",
                 &[
                     "fixtures/one_compartment_oral.events.json",
+                    "fixtures/one_compartment_oral_iov.events.json",
                     "validation/basic/fixtures/simple_population.events.json",
                 ],
             ),
             (
                 "data-binding.schema.json",
-                &["fixtures/one_compartment_oral.binding.json"],
+                &[
+                    "fixtures/one_compartment_oral.binding.json",
+                    "fixtures/one_compartment_oral_iov.binding.json",
+                ],
             ),
             (
                 "data-binding-report.schema.json",
@@ -536,6 +556,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "simulation-report.schema.json",
                 &["validation/simulation/reports/oral_simulation_replicates.json"],
+            ),
+            (
+                "occasion-schedule-report.schema.json",
+                &["validation/iov/reports/formulation_occasion_schedule.json"],
             ),
             (
                 "parameter-uncertainty-request.schema.json",
@@ -573,7 +597,7 @@ fn load(
         .map_err(anyhow::Error::msg)?
         .package;
     let events = load_events(events_path)?;
-    let population = data::compile_events(&events.document.records).map_err(anyhow::Error::msg)?;
+    let population = data::compile_event_document(&events.document).map_err(anyhow::Error::msg)?;
     Ok((package, population))
 }
 
@@ -627,7 +651,7 @@ fn run(cli: Cli) -> Result<()> {
         Command::ValidateData { events, output } => {
             let events = load_events(&events)?;
             let population =
-                data::compile_events(&events.document.records).map_err(anyhow::Error::msg)?;
+                data::compile_event_document(&events.document).map_err(anyhow::Error::msg)?;
             write_json(&population, output.as_deref())?;
         }
         Command::InspectModel {
@@ -639,6 +663,19 @@ fn run(cli: Cli) -> Result<()> {
             let migration = loaded.migration;
             let package = loaded.package;
             let report = json!({"schema_version":package.schema_version,"scientific_model":package.scientific_model.id,"semantic_hash":package.semantic_hash().map_err(anyhow::Error::msg)?,"capability_requirements":package.capability_requirements,"migration":migration});
+            write_json(&report, output.as_deref())?;
+        }
+        Command::InspectOccasions {
+            model: source,
+            events,
+            output,
+        } => {
+            let (package, population) = load(&source, &events)?;
+            let report = engine::occasions::build_occasion_schedule_report(
+                &package.scientific_model,
+                &population,
+            )
+            .map_err(anyhow::Error::msg)?;
             write_json(&report, output.as_deref())?;
         }
         Command::Simulate {

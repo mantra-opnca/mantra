@@ -156,7 +156,9 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         current_time = record.time;
 
         match record.event {
-            EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),
+            EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
+                unreachable!("unified doses and series events are lowered before execution")
+            }
             EventKind::ExtravascularDose { amount } | EventKind::BolusDose { amount } => {
                 historical_doses.push((record.time, amount));
             }
@@ -356,7 +358,7 @@ mod tests {
 
     fn make_test_plan(periph: bool, shape: TransitShape) -> ExecutableModelPlan {
         let pkg_str = r#"{
-            "schema_version": "mantra.model-package/v1alpha4",
+            "schema_version": "mantra.model-package/v1alpha5",
             "scientific_model": {
                 "id": "m1",
                 "parameters": [

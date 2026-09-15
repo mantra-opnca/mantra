@@ -231,6 +231,7 @@ fn classify_record_state(event: &EventKind) -> (&'static str, bool) {
         EventKind::ExtravascularDose { .. } => ("extravascular_dose", false),
         EventKind::InfusionStart { .. } => ("infusion_start", false),
         EventKind::InfusionStop { .. } => ("infusion_stop", false),
+        EventKind::SeriesEvent { .. } => ("series_event", false),
     }
 }
 
@@ -300,6 +301,9 @@ where
                     EventKind::MissingObservation => labels.missing_treatment,
                     EventKind::ExcludedObservation { .. } => {
                         "excluded by declared source reason; explicit zero direct contribution"
+                    }
+                    EventKind::SeriesEvent { .. } => {
+                        "series event; zero direct contribution; affects predictions only through declared occasion rules"
                     }
                     _ => "zero direct contribution; affects downstream predictions",
                 };

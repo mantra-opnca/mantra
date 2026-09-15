@@ -20,6 +20,78 @@
       ],
       "type": "object"
     },
+    "DeclaredValueType": {
+      "description": "The value carried by each record of a declared event series.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The record's occurrence is the information; it carries no value.",
+          "properties": {
+            "type": {
+              "const": "marker",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value from a declared, finite set of levels.",
+          "properties": {
+            "levels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": {
+              "const": "categorical",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "levels"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A finite number in a declared canonical unit, optionally restricted to a closed interval.\nA value outside the declared bounds is an error, never clamped.",
+          "properties": {
+            "lower": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": {
+              "const": "numeric",
+              "type": "string"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "upper": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "unit"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "DoseAdministration": {
       "description": "The scientific administration route of a canonical dose. Whether an IV dose is\ninstantaneous or finite-duration is determined by its common amount/rate/duration\nfields, not by a different event kind.",
       "enum": [
@@ -27,6 +99,49 @@
         "extravascular"
       ],
       "type": "string"
+    },
+    "DoseTagDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared categorical dose attribute such as a formulation. Every dose record must carry\nevery declared tag, either as a declared level or as an explicit declared missing state.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "levels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        }
+      },
+      "required": [
+        "id",
+        "levels",
+        "missingness"
+      ],
+      "type": "object"
+    },
+    "DoseTagValue": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "properties": {
+            "missing": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "missing"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "A dose tag's value: a declared level, or an explicit declared missing state."
     },
     "EventRecord": {
       "oneOf": [
@@ -73,11 +188,51 @@
                 "number",
                 "null"
               ]
+            },
+            "tags": {
+              "additionalProperties": {
+                "$ref": "#/$defs/DoseTagValue"
+              },
+              "description": "Declared categorical dose attributes (issue #52), validated against the document's\n`dose_tags` declarations.",
+              "type": "object"
             }
           },
           "required": [
             "kind",
             "administration"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An occurrence or value change of a declared event series (issues #52/#60). It carries no\nstate action; occasion rules consume it, and it is never an implicit column read.",
+          "properties": {
+            "kind": {
+              "const": "series_event",
+              "type": "string"
+            },
+            "missing": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "series": {
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SeriesValue"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "series"
           ],
           "type": "object"
         },
@@ -180,12 +335,90 @@
       ],
       "type": "object",
       "unevaluatedProperties": false
+    },
+    "MissingnessDeclaration": {
+      "description": "How a missing value is represented. There is no default: a declaration must say whether\nmissingness is impossible or which explicit missing states records may carry.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "policy": {
+              "const": "forbidden",
+              "type": "string"
+            }
+          },
+          "required": [
+            "policy"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "policy": {
+              "const": "explicit_states",
+              "type": "string"
+            },
+            "states": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "policy",
+            "states"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SeriesDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared event series. This is the event-series substrate for time-varying per-subject\nvalues: in this landing only occasion rules consume series, and model expressions cannot\nreference series values (issue #60).",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
+      ],
+      "type": "object"
+    },
+    "SeriesValue": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "A series record's value as written on the wire: a level (string) or a number."
     }
   },
-  "$id": "mantra.events/v1alpha4",
+  "$id": "mantra.events/v1alpha5",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "dose_tags": {
+      "description": "Declared categorical dose tags (issue #52).",
+      "items": {
+        "$ref": "#/$defs/DoseTagDeclaration"
+      },
+      "type": "array"
+    },
     "records": {
       "items": {
         "$ref": "#/$defs/EventRecord"
@@ -193,7 +426,14 @@
       "type": "array"
     },
     "schema_version": {
-      "const": "mantra.events/v1alpha4"
+      "const": "mantra.events/v1alpha5"
+    },
+    "series": {
+      "description": "Declared event series (issues #52/#60).",
+      "items": {
+        "$ref": "#/$defs/SeriesDeclaration"
+      },
+      "type": "array"
     },
     "units": {
       "anyOf": [

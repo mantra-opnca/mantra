@@ -1,7 +1,7 @@
 {
-  "schema_version": "mantra.data-binding-report/v1alpha1",
+  "schema_version": "mantra.data-binding-report/v1alpha2",
   "status": "success",
-  "profile_hash": "243525a487a432fcf2bd566c5f1f7c8e831a0248bd4b3b9866233cf3670cff9f",
+  "profile_hash": "57efa78070d05196370b474a5b7292065c256337f84b3cd0ca842c079c9b95ea",
   "source_hash": "e3c12829e290862872f9b952c6e9017609a99df1b2338827b39b8663845e61cc",
   "semantic_event_fingerprint": "e0c537972c6f94c81b629d7b37d01ac589f09a8f85a9f5d0ca3ab12ee33977e3",
   "source_record_count": 14,

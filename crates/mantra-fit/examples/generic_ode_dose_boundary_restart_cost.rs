@@ -95,6 +95,7 @@ fn base_model() -> ScientificModel {
             },
         ],
         random_effects: vec![RandomEffectBlock {
+            level: Default::default(),
             id: SemanticId("OMEGA".into()),
             effects: vec![SemanticId("ETA_CL".into())],
             covariance: vec![vec![TRUTH_OMEGA]],
@@ -190,6 +191,7 @@ fn population(interval_hours: f64) -> SegmentedPopulation {
                 order: Some(0),
                 source_row,
                 event: EventKind::Dose {
+                    tags: Default::default(),
                     administration: DoseAdministration::Iv,
                     amount: Some(DOSE_AMOUNT),
                     rate: None,
@@ -252,6 +254,7 @@ fn interleaved_population(interval_hours: f64) -> SegmentedPopulation {
                 order: Some(0),
                 source_row,
                 event: EventKind::Dose {
+                    tags: Default::default(),
                     administration: DoseAdministration::Iv,
                     amount: Some(DOSE_AMOUNT),
                     rate: None,

@@ -1,8 +1,9 @@
 # Executable CSV data bindings
 
-`mantra.data-binding/v1alpha1` is a standalone executable artifact. It maps common
-long-form pharmacometric CSV columns to `mantra.events/v1alpha4` without becoming part of
-the scientific model package or its semantic hash.
+`mantra.data-binding/v1alpha2` is a standalone executable artifact. It maps common
+long-form pharmacometric CSV columns to `mantra.events/v1alpha5` without becoming part of
+the scientific model package or its semantic hash. `v1alpha1` profiles remain read-only
+inputs; they bind identically and cannot declare series or dose-tag columns.
 
 The profile declares column roles, EVID classes, boolean MDV/CENS codes, route and
 compartment codes, simultaneous-event priorities, and multiplicative unit conversions.
@@ -28,9 +29,39 @@ source-row layout but includes canonical units, multiplicity, event order, route
 and observation states. A fatal binding emits no partial event document and exits nonzero;
 the failure report is still written when requested.
 
+## Declared series and dose-tag columns
+
+A v1alpha2 profile may bind source columns to **declared event series** (`series_columns`) and
+**declared categorical dose tags** (`dose_tag_columns`), issue #52. Each binding carries its full
+declaration — value type (`marker`, `categorical` levels, or `numeric` unit and bounds) and an
+explicit missingness policy — and those declarations are written into the event document header.
+
+- **Series columns are lowered, never read as running values.** For each subject, in time then
+  source-row order, a `series_event` is emitted at the first row and at every change of value
+  (for a marker series, at every row the declared `occurrence` mapping marks). Rows repeating
+  the value in force emit nothing and are counted in the report's `series_lowering` entries.
+- **An `OCC` column is bound this way.** `OCC` remains a rejected semantic column unless a series
+  binding maps it. Reusing an earlier OCC value is lowered as a change back to that level; whether
+  those occasions share a random effect is the model's occasion rule (`pooled_by_key` versus
+  `independent`), not a binding decision.
+- **Codes are declared.** `level_codes` and `missing_codes` map source codes (including the blank
+  cell `""`) to declared levels and declared missing states. An unmapped code, or a blank cell
+  without a declared missing code, is fatal. Numeric series require a unit conversion whose
+  canonical unit equals the declared unit, and bounds violations are fatal.
+- **Dose tags** are read from dose rows only; every dose must resolve every declared tag.
+- **Ordering.** A value read from a row is in force for that row's record and every later
+  record. The emitted series event takes its row's resolved order (from the order column or the
+  dose/observation priority) and sorts immediately before the row's own record, so a predose
+  trough explicitly ordered before a dose at the same timestamp stays in the earlier occasion.
+  Where that order is absent and the timestamp mixes series events with actions or
+  observations, the ambiguity is fatal.
+
 The executable G0 scope is deliberately limited to one continuous endpoint and the existing
-one-component kernels. Covariates, occasions, resets, ADDL/SS, multiple endpoints, nominal
+one-component kernels. Covariates, resets, ADDL/SS, multiple endpoints, nominal
 time derivations, offset conversions, and other unsupported semantics are rejected rather
-than partially interpreted. The model package's retained inline `data_bindings` field is a
+than partially interpreted. Future covariate support must follow the per-subject value
+invariants in `AGENTS.md` (issue #60): time-invariant values declared once, time-varying
+values via an explicit function, event series, or declared-imputation mapping — never an
+implicit per-row column read. The model package's retained inline `data_bindings` field is a
 deprecated wire-compatibility placeholder; nonempty values are non-executable and direct the
 caller to this standalone artifact.

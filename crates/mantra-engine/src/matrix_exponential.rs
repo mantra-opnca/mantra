@@ -564,7 +564,9 @@ pub fn simulate_subject_forward<T: DualNumber>(
         }
 
         match &record.event {
-            EventKind::Dose { .. } => unreachable!("unified doses are lowered before execution"),
+            EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
+                unreachable!("unified doses and series events are lowered before execution")
+            }
             EventKind::BolusDose { amount } => {
                 let dose_const = T::constant(*amount, dim);
                 amounts[dose_idx] = amounts[dose_idx].add(&dose_const);

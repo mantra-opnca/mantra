@@ -42,7 +42,7 @@ def package(identifier, values, omega, mixed=False):
         ],
     }
     return {
-        "schema_version": "mantra.model-package/v1alpha4",
+        "schema_version": "mantra.model-package/v1alpha5",
         "scientific_model": {
             "id": identifier,
             "parameters": [
@@ -84,7 +84,7 @@ def main():
         for time in TIMES:
             records.append({"subject": subject, "time": time, "order": None, "source_row": source_row, "kind": "observation", "value": 1.0})
             source_row += 1
-    template = {"schema_version": "mantra.events/v1alpha4", "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": records}
+    template = {"schema_version": "mantra.events/v1alpha5", "units": {"time": "h", "amount": "mg", "concentration": "mg/L"}, "records": records}
     template_path = FIXTURES / "template.events.json"
     simulation_path = FIXTURES / "simulation.json"
     template_path.write_text(json.dumps(template, indent=2) + "\n")

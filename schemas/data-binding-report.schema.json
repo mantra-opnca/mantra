@@ -95,6 +95,74 @@
       ],
       "type": "object"
     },
+    "SeriesLoweringEntry": {
+      "additionalProperties": false,
+      "description": "One series event emitted by binding, with the source rows whose unchanged values it covers.",
+      "properties": {
+        "missing": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "description": "`initial`, `change`, or `occurrence`.",
+          "type": "string"
+        },
+        "series": {
+          "type": "string"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "unchanged_rows": {
+          "description": "Later source rows of this subject carrying the same value, covered by this event.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SeriesValue"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "subject",
+        "series",
+        "source_row",
+        "time",
+        "reason",
+        "unchanged_rows"
+      ],
+      "type": "object"
+    },
+    "SeriesValue": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "A series record's value as written on the wire: a level (string) or a number."
+    },
     "Status": {
       "enum": [
         "ok",
@@ -106,7 +174,7 @@
       "type": "string"
     }
   },
-  "$id": "mantra.data-binding-report/v1alpha1",
+  "$id": "mantra.data-binding-report/v1alpha2",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -137,13 +205,20 @@
       "type": "string"
     },
     "schema_version": {
-      "const": "mantra.data-binding-report/v1alpha1"
+      "const": "mantra.data-binding-report/v1alpha2"
     },
     "semantic_event_fingerprint": {
       "type": [
         "string",
         "null"
       ]
+    },
+    "series_lowering": {
+      "description": "Series events emitted from declared series columns. Reusing an OCC value later in a subject\nis a value change back to an earlier level; whether those occasions share a random effect is\nthe model's `pooled_by_key` versus `independent` occasion rule, not a binding decision.",
+      "items": {
+        "$ref": "#/$defs/SeriesLoweringEntry"
+      },
+      "type": "array"
     },
     "source_hash": {
       "type": "string"

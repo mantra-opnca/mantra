@@ -128,6 +128,7 @@ pub fn construct_replicate_population(
     Ok(SegmentedPopulation {
         subjects,
         total_records: template.total_records,
+        declarations: template.declarations.clone(),
     })
 }
 

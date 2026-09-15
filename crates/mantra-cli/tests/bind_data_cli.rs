@@ -36,10 +36,10 @@ fn bind_data_writes_events_and_versioned_report() {
     assert!(status.success());
     let events: Value = serde_json::from_slice(&fs::read(events).unwrap()).unwrap();
     let report: Value = serde_json::from_slice(&fs::read(report).unwrap()).unwrap();
-    assert_eq!(events["schema_version"], "mantra.events/v1alpha4");
+    assert_eq!(events["schema_version"], "mantra.events/v1alpha5");
     assert_eq!(
         report["schema_version"],
-        "mantra.data-binding-report/v1alpha1"
+        "mantra.data-binding-report/v1alpha2"
     );
     assert_eq!(report["status"], "success");
 }

@@ -1,5 +1,5 @@
 {
-  "schema_version": "mantra.data-binding/v1alpha1",
+  "schema_version": "mantra.data-binding/v1alpha2",
   "id": "one-compartment-oral-long-form",
   "columns": {
     "id": "ID",

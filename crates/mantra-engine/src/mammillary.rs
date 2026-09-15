@@ -966,7 +966,17 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         depots.is_empty() && administration == Some(AdministrationRoute::Infusion);
     let mut predictions = Vec::new();
     let lowered = if absorption.is_some() {
-        subject.clone()
+        // Absorption histories consume the unified dose record directly; series events carry no
+        // state action and are consumed by occasion rules, exactly as in lowered execution.
+        mantra_data::SubjectEvents {
+            subject: subject.subject.clone(),
+            events: subject
+                .events
+                .iter()
+                .filter(|record| !matches!(record.event, EventKind::SeriesEvent { .. }))
+                .cloned()
+                .collect(),
+        }
     } else {
         mantra_data::lower_doses_for_execution(subject)?
     };
@@ -988,6 +998,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                 duration,
                 lag,
                 bioavailability,
+                ..
             } if absorption.is_some() => dose_histories.push(DoseHistory {
                 time: record.time,
                 amount,
@@ -996,6 +1007,9 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                 lag,
                 bioavailability,
             }),
+            EventKind::SeriesEvent { .. } => {
+                unreachable!("series events are removed before execution")
+            }
             EventKind::Dose { .. } => {
                 return Err(MantraError::Validation(
                     "dose administration is incompatible with the mammillary absorption model"

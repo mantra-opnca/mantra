@@ -175,6 +175,131 @@
       ],
       "type": "object"
     },
+    "DeclaredValueType": {
+      "description": "The value carried by each record of a declared event series.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The record's occurrence is the information; it carries no value.",
+          "properties": {
+            "type": {
+              "const": "marker",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value from a declared, finite set of levels.",
+          "properties": {
+            "levels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": {
+              "const": "categorical",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "levels"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A finite number in a declared canonical unit, optionally restricted to a closed interval.\nA value outside the declared bounds is an error, never clamped.",
+          "properties": {
+            "lower": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": {
+              "const": "numeric",
+              "type": "string"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "upper": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "unit"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DoseTagColumnBinding": {
+      "additionalProperties": false,
+      "description": "Binds one source column to a declared categorical dose tag. Only dose rows read the column.",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "declaration": {
+          "$ref": "#/$defs/DoseTagDeclaration"
+        },
+        "level_codes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "missing_codes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "column",
+        "declaration"
+      ],
+      "type": "object"
+    },
+    "DoseTagDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared categorical dose attribute such as a formulation. Every dose record must carry\nevery declared tag, either as a declared level or as an explicit declared missing state.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "levels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        }
+      },
+      "required": [
+        "id",
+        "levels",
+        "missingness"
+      ],
+      "type": "object"
+    },
     "EventPriorities": {
       "additionalProperties": false,
       "properties": {
@@ -197,6 +322,44 @@
       },
       "type": "object"
     },
+    "MissingnessDeclaration": {
+      "description": "How a missing value is represented. There is no default: a declaration must say whether\nmissingness is impossible or which explicit missing states records may carry.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "policy": {
+              "const": "forbidden",
+              "type": "string"
+            }
+          },
+          "required": [
+            "policy"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "policy": {
+              "const": "explicit_states",
+              "type": "string"
+            },
+            "states": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "policy",
+            "states"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "MultiplicativeUnitConversion": {
       "additionalProperties": false,
       "properties": {
@@ -217,9 +380,83 @@
         "factor"
       ],
       "type": "object"
+    },
+    "SeriesColumnBinding": {
+      "additionalProperties": false,
+      "description": "Binds one source column to a declared event series (issue #52). The column is never read as a\nrunning per-row value by execution: binding lowers it to `series_event` records at each\nsubject's first row and at every value change (or, for a marker series, at each declared\noccurrence row). An `OCC` column is bound this way.",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "declaration": {
+          "$ref": "#/$defs/SeriesDeclaration"
+        },
+        "level_codes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Source code to declared level. When empty, a categorical cell must spell a declared level.",
+          "type": "object"
+        },
+        "missing_codes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Source code (including the empty cell, `\"\"`) to declared missing state. A blank cell with no\ndeclared missing code is an error, never an inferred missing value.",
+          "type": "object"
+        },
+        "occurrence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BooleanStateMapping"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Required for, and only for, a marker series: which codes mark an occurrence."
+        },
+        "unit_conversion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MultiplicativeUnitConversion"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Required for, and only for, a numeric series; its canonical unit must equal the declared unit."
+        }
+      },
+      "required": [
+        "column",
+        "declaration"
+      ],
+      "type": "object"
+    },
+    "SeriesDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared event series. This is the event-series substrate for time-varying per-subject\nvalues: in this landing only occasion rules consume series, and model expressions cannot\nreference series values (issue #60).",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
+      ],
+      "type": "object"
     }
   },
-  "$id": "mantra.data-binding/v1alpha1",
+  "$id": "mantra.data-binding/v1alpha2",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -254,6 +491,13 @@
         }
       ],
       "default": null
+    },
+    "dose_tag_columns": {
+      "description": "Declared dose-tag columns (`mantra.data-binding/v1alpha2`).",
+      "items": {
+        "$ref": "#/$defs/DoseTagColumnBinding"
+      },
+      "type": "array"
     },
     "event_codes": {
       "additionalProperties": {
@@ -290,7 +534,14 @@
       "type": "object"
     },
     "schema_version": {
-      "const": "mantra.data-binding/v1alpha1"
+      "const": "mantra.data-binding/v1alpha2"
+    },
+    "series_columns": {
+      "description": "Declared event-series columns (`mantra.data-binding/v1alpha2`).",
+      "items": {
+        "$ref": "#/$defs/SeriesColumnBinding"
+      },
+      "type": "array"
     },
     "units": {
       "$ref": "#/$defs/BindingUnits"

@@ -1,13 +1,13 @@
 {
-  "schema_version": "mantra.data-binding-report/v1alpha1",
+  "schema_version": "mantra.data-binding-report/v1alpha2",
   "status": "success",
-  "profile_hash": "fd3500443d6d92fcee4108ed2acee91b0c31d9f7b9b05a066d94efe1e86af04e",
+  "profile_hash": "f0d612e0880b228ffc7e36a22cbf897262ac7346a9757717b1a45d7c01033f3a",
   "source_hash": "d589b1ad8a13f03a7ccc748d7be98d09c89d43af9f51e1a846494980da5b36ed",
-  "semantic_event_fingerprint": "5d5c67ad3f82822b9f325094655b2cd49c36b5077a24f2468f5b4ba0dff9a57b",
+  "semantic_event_fingerprint": "e8c95e9a783745e5f815fea2d16275ec1dd986da1d54809c326aa1b5211f5499",
   "source_record_count": 56401,
   "canonical_record_count": 56401,
   "state_counts": {
-    "extravascular_dose": 54300,
+    "dose": 54300,
     "observed": 2101
   },
   "diagnostics": [],

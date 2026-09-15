@@ -2,10 +2,20 @@
 
 Executable fixtures in `mantra-data` and `mantra-engine` cover:
 
-- deterministic migration from v1alpha1-v1alpha3 inputs to `mantra.events/v1alpha4`, replacing
-  legacy route-specific dose kinds with one `dose` contract while retaining source rows;
+- deterministic migration from v1alpha1-v1alpha4 inputs to `mantra.events/v1alpha5`, replacing
+  legacy route-specific dose kinds with one `dose` contract while retaining source rows; v1alpha4
+  upgrades by version rewrite alone and older documents cannot carry series or dose tags;
+- declared event series (marker, categorical, numeric with bounds) and categorical dose tags
+  (issue #52): undeclared series/levels/tags, absent tags, undeclared missing states, missing
+  states colliding with levels, and out-of-bounds values are fatal; simultaneous series events
+  need explicit order relative to actions and observations, and one series cannot change twice
+  at one timestamp;
 - exact compilation of the checked-in long-form oral CSV through the standalone
-  `mantra.data-binding/v1alpha1` profile to the canonical oral event fixture;
+  `mantra.data-binding/v1alpha2` profile (and the read-only v1alpha1 form) to the canonical
+  oral event fixture;
+- lowering of a bound `OCC` column to series events at value changes only (including a return to
+  an earlier level and a declared blank-cell missing state), per-row dose-tag resolution, and
+  rejection of unmapped codes, undeclared blanks, unordered ties, and unbound `OCC` columns;
 - semantic fingerprints that ignore CSV row layout while retaining multiplicity, explicit
   event order, units, values, routes, and observation states;
 - zero-based source-row lineage and explicit derivations for amount/rate/duration calculations;

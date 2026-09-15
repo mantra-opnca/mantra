@@ -6,12 +6,23 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const EVENTS_SCHEMA: &str = "mantra.events/v1alpha4";
+pub mod declared_values;
+pub use declared_values::{
+    DeclaredValueType, DoseTagDeclaration, DoseTagValue, EventDeclarations, MissingnessDeclaration,
+    SeriesDeclaration, SeriesValue,
+};
+
+pub const EVENTS_SCHEMA: &str = "mantra.events/v1alpha5";
+/// Read-only migration input: identical to v1alpha5 without series declarations, series events,
+/// or dose tags, so it upgrades by version rewrite alone.
+pub const V1ALPHA4_EVENTS_SCHEMA: &str = "mantra.events/v1alpha4";
 pub const PREVIOUS_EVENTS_SCHEMA: &str = "mantra.events/v1alpha3";
 pub const OLDER_EVENTS_SCHEMA: &str = "mantra.events/v1alpha2";
 pub const LEGACY_EVENTS_SCHEMA: &str = "mantra.events/v1alpha1";
-pub const DATA_BINDING_SCHEMA: &str = "mantra.data-binding/v1alpha1";
-pub const DATA_BINDING_REPORT_SCHEMA: &str = "mantra.data-binding-report/v1alpha1";
+pub const DATA_BINDING_SCHEMA: &str = "mantra.data-binding/v1alpha2";
+/// Read-only binding input: v1alpha2 without series or dose-tag column bindings.
+pub const PREVIOUS_DATA_BINDING_SCHEMA: &str = "mantra.data-binding/v1alpha1";
+pub const DATA_BINDING_REPORT_SCHEMA: &str = "mantra.data-binding-report/v1alpha2";
 
 /// The scientific administration route of a canonical dose. Whether an IV dose is
 /// instantaneous or finite-duration is determined by its common amount/rate/duration
@@ -42,6 +53,19 @@ pub enum EventKind {
         lag: Option<f64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         bioavailability: Option<f64>,
+        /// Declared categorical dose attributes (issue #52), validated against the document's
+        /// `dose_tags` declarations.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        tags: BTreeMap<String, DoseTagValue>,
+    },
+    /// An occurrence or value change of a declared event series (issues #52/#60). It carries no
+    /// state action; occasion rules consume it, and it is never an implicit column read.
+    SeriesEvent {
+        series: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        value: Option<SeriesValue>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        missing: Option<String>,
     },
     /// Legacy migration input only. Current documents serialize `Dose`.
     #[schemars(skip)]
@@ -94,8 +118,16 @@ impl EventKind {
                 duration,
                 lag,
                 bioavailability,
+                tags,
                 ..
             } => {
+                for key in tags.keys() {
+                    if key.trim().is_empty() {
+                        return Err(MantraError::Validation(
+                            "dose tag keys cannot be empty".into(),
+                        ));
+                    }
+                }
                 for (name, value) in [
                     ("amount", *amount),
                     ("rate", *rate),
@@ -137,6 +169,23 @@ impl EventKind {
                             "inconsistent dose amount/rate/duration triple".into(),
                         ));
                     }
+                }
+                Ok(())
+            }
+            Self::SeriesEvent {
+                series,
+                value,
+                missing,
+            } => {
+                if series.trim().is_empty() {
+                    return Err(MantraError::Validation(
+                        "series event requires a nonempty series id".into(),
+                    ));
+                }
+                if value.is_some() && missing.is_some() {
+                    return Err(MantraError::Validation(format!(
+                        "series '{series}' event cannot carry both a value and a missing state"
+                    )));
                 }
                 Ok(())
             }
@@ -182,8 +231,20 @@ impl EventKind {
         )
     }
 
+    fn is_series_event(&self) -> bool {
+        matches!(self, Self::SeriesEvent { .. })
+    }
+
     fn is_action(&self) -> bool {
-        !self.is_observation()
+        !self.is_observation() && !self.is_series_event()
+    }
+
+    fn has_declared_values(&self) -> bool {
+        match self {
+            Self::SeriesEvent { .. } => true,
+            Self::Dose { tags, .. } => !tags.is_empty(),
+            _ => false,
+        }
     }
 }
 
@@ -229,6 +290,7 @@ impl<'de> Deserialize<'de> for EventRecord {
             "censored_observation" => Some("lloq"),
             "missing_observation" => None,
             "excluded_observation" => None,
+            "series_event" => None,
             _ => {
                 return Err(serde::de::Error::custom(format!(
                     "unknown event kind {kind}"
@@ -249,7 +311,10 @@ impl<'de> Deserialize<'de> for EventRecord {
                             | "duration"
                             | "lag"
                             | "bioavailability"
+                            | "tags"
                     ))
+                || (kind == "series_event"
+                    && matches!(key.as_str(), "series" | "value" | "missing"))
                 || (kind == "excluded_observation" && matches!(key.as_str(), "value" | "reason"));
             if !permitted {
                 return Err(serde::de::Error::custom(format!(
@@ -275,6 +340,12 @@ pub struct CanonicalEventDocument {
     pub schema_version: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub units: Option<CanonicalEventUnits>,
+    /// Declared event series (issues #52/#60).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub series: Vec<SeriesDeclaration>,
+    /// Declared categorical dose tags (issue #52).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dose_tags: Vec<DoseTagDeclaration>,
     pub records: Vec<EventRecord>,
 }
 
@@ -316,10 +387,32 @@ impl CanonicalEventDocument {
                 "current event documents must use the unified dose event".into(),
             ));
         }
+        let declarations = self.declarations();
+        declarations.validate()?;
         for record in &self.records {
             record.event.validate()?;
+            validate_declared_values(&declarations, &record.event)?;
         }
         Ok(())
+    }
+
+    pub fn declarations(&self) -> EventDeclarations {
+        EventDeclarations {
+            series: self.series.clone(),
+            dose_tags: self.dose_tags.clone(),
+        }
+    }
+}
+
+fn validate_declared_values(declarations: &EventDeclarations, event: &EventKind) -> Result<()> {
+    match event {
+        EventKind::SeriesEvent {
+            series,
+            value,
+            missing,
+        } => declarations.validate_series_record(series, value.as_ref(), missing.as_deref()),
+        EventKind::Dose { tags, .. } => declarations.validate_dose_tags(tags),
+        _ => Ok(()),
     }
 }
 
@@ -339,6 +432,7 @@ fn migrate_legacy_dose_events(records: Vec<EventRecord>) -> Result<Vec<EventReco
                     duration: None,
                     lag: None,
                     bioavailability: None,
+                    tags: BTreeMap::new(),
                 };
                 migrated.push(record);
             }
@@ -350,6 +444,7 @@ fn migrate_legacy_dose_events(records: Vec<EventRecord>) -> Result<Vec<EventReco
                     duration: None,
                     lag: None,
                     bioavailability: None,
+                    tags: BTreeMap::new(),
                 };
                 migrated.push(record);
             }
@@ -384,6 +479,7 @@ fn migrate_legacy_dose_events(records: Vec<EventRecord>) -> Result<Vec<EventReco
                         duration: Some(duration),
                         lag: None,
                         bioavailability: None,
+                        tags: BTreeMap::new(),
                     };
                     migrated.push(start);
                     starts[0].1 -= consumed;
@@ -434,7 +530,7 @@ pub struct EventLoadResult {
     pub migration: EventMigrationProvenance,
 }
 
-/// Loads v1alpha4 or deterministically migrates the read-only v1alpha1-v1alpha3 inputs.
+/// Loads v1alpha5 or deterministically migrates the read-only v1alpha1-v1alpha4 inputs.
 pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
     let value: serde_json::Value = serde_json::from_slice(bytes)
         .map_err(|error| MantraError::Serialization(error.to_string()))?;
@@ -442,9 +538,12 @@ pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
         serde_json::Value::Array(_) => {
             let records: Vec<EventRecord> = serde_json::from_value(value)
                 .map_err(|error| MantraError::Serialization(error.to_string()))?;
+            reject_declared_values_in_legacy_records(&records, LEGACY_EVENTS_SCHEMA)?;
             let document = CanonicalEventDocument {
                 schema_version: EVENTS_SCHEMA.into(),
                 units: None,
+                series: Vec::new(),
+                dose_tags: Vec::new(),
                 records: migrate_legacy_dose_events(records)?,
             };
             document.validate_version()?;
@@ -469,44 +568,76 @@ pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
                 })?;
             if !matches!(
                 version,
-                EVENTS_SCHEMA | PREVIOUS_EVENTS_SCHEMA | OLDER_EVENTS_SCHEMA
+                EVENTS_SCHEMA
+                    | V1ALPHA4_EVENTS_SCHEMA
+                    | PREVIOUS_EVENTS_SCHEMA
+                    | OLDER_EVENTS_SCHEMA
             ) {
                 return Err(MantraError::Validation(format!(
                     "unsupported events schema version {version}"
                 )));
             }
             let source_version = version.to_owned();
-            let is_previous = version != EVENTS_SCHEMA;
+            let is_current = version == EVENTS_SCHEMA;
+            let is_legacy_dose_form =
+                matches!(version, PREVIOUS_EVENTS_SCHEMA | OLDER_EVENTS_SCHEMA);
             let mut migrated = value;
-            if is_previous {
+            if !is_current {
                 migrated["schema_version"] = serde_json::Value::String(EVENTS_SCHEMA.into());
             }
             let mut document: CanonicalEventDocument = serde_json::from_value(migrated)
                 .map_err(|error| MantraError::Serialization(error.to_string()))?;
-            if is_previous {
+            if !is_current {
+                // Series declarations, series events, and dose tags were introduced in v1alpha5; an
+                // older document carrying them is malformed rather than silently upgraded.
+                if !document.series.is_empty() || !document.dose_tags.is_empty() {
+                    return Err(MantraError::Validation(format!(
+                        "{source_version} documents cannot declare series or dose tags"
+                    )));
+                }
+                reject_declared_values_in_legacy_records(&document.records, &source_version)?;
+            }
+            if is_legacy_dose_form {
                 document.records = migrate_legacy_dose_events(document.records)?;
             }
             document.validate_version()?;
+            let applied_steps = if is_current {
+                Vec::new()
+            } else if is_legacy_dose_form {
+                vec![
+                    "upgrade_document_version".into(),
+                    "unify_legacy_dose_events".into(),
+                ]
+            } else {
+                vec!["upgrade_document_version".into()]
+            };
             Ok(EventLoadResult {
                 migration: EventMigrationProvenance {
                     source_version,
                     target_version: EVENTS_SCHEMA.into(),
-                    applied_steps: if is_previous {
-                        vec![
-                            "upgrade_document_version".into(),
-                            "unify_legacy_dose_events".into(),
-                        ]
-                    } else {
-                        Vec::new()
-                    },
+                    applied_steps,
                 },
                 document,
             })
         }
         _ => Err(MantraError::Serialization(
-            "event document must be a v1alpha4/v1alpha3/v1alpha2 object or v1alpha1 array".into(),
+            "event document must be a v1alpha5/v1alpha4/v1alpha3/v1alpha2 object or v1alpha1 array"
+                .into(),
         )),
     }
+}
+
+fn reject_declared_values_in_legacy_records(records: &[EventRecord], version: &str) -> Result<()> {
+    if let Some(record) = records
+        .iter()
+        .find(|record| record.event.has_declared_values())
+    {
+        return Err(MantraError::Validation(format!(
+            "{version} documents cannot contain series events or dose tags (source row {})",
+            record.source_row
+        )));
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -519,6 +650,10 @@ pub struct SubjectEvents {
 /// Lowers the unified scientific dose record into the boundary actions used by the current
 /// numerical executors. This representation is runtime-private: schemas and serialized event
 /// documents never expose start/stop actions.
+///
+/// Series events carry no state action, so they do not appear in the lowered stream; they remain
+/// in the compiled population, where occasion rules consume them and [`series_event_counts`]
+/// reports them.
 pub fn lower_doses_for_execution(subject: &SubjectEvents) -> Result<SubjectEvents> {
     let mut events = Vec::with_capacity(subject.events.len());
     for record in &subject.events {
@@ -529,9 +664,12 @@ pub fn lower_doses_for_execution(subject: &SubjectEvents) -> Result<SubjectEvent
             duration,
             lag,
             bioavailability,
+            ..
         } = record.event
         else {
-            events.push(record.clone());
+            if !record.event.is_series_event() {
+                events.push(record.clone());
+            }
             continue;
         };
         let lag = lag.unwrap_or(0.0);
@@ -608,6 +746,22 @@ pub fn lower_doses_for_execution(subject: &SubjectEvents) -> Result<SubjectEvent
 pub struct SegmentedPopulation {
     pub subjects: Vec<SubjectEvents>,
     pub total_records: usize,
+    /// The declarations the records were validated against; empty for populations without series
+    /// or dose tags, so existing serialized populations are unchanged.
+    #[serde(default, skip_serializing_if = "EventDeclarations::is_empty")]
+    pub declarations: EventDeclarations,
+}
+
+/// Per-series record counts for one subject, reporting series events that the lowered execution
+/// stream does not carry.
+pub fn series_event_counts(subject: &SubjectEvents) -> BTreeMap<String, usize> {
+    let mut counts = BTreeMap::new();
+    for record in &subject.events {
+        if let EventKind::SeriesEvent { series, .. } = &record.event {
+            *counts.entry(series.clone()).or_insert(0) += 1;
+        }
+    }
+    counts
 }
 
 impl SegmentedPopulation {
@@ -625,11 +779,37 @@ impl SegmentedPopulation {
         SegmentedPopulation {
             subjects,
             total_records,
+            declarations: self.declarations.clone(),
         }
     }
 }
 
+/// Compiles records that carry no declared values. Series events and dose tags are only valid
+/// against their document's declarations; use [`compile_event_document`] for those.
 pub fn compile_events(records: &[EventRecord]) -> Result<SegmentedPopulation> {
+    if let Some(record) = records
+        .iter()
+        .find(|record| record.event.has_declared_values())
+    {
+        return Err(MantraError::Validation(format!(
+            "series events and dose tags require their document declarations (source row {}); compile the event document instead",
+            record.source_row
+        )));
+    }
+    compile_records(records, EventDeclarations::default())
+}
+
+/// Validates an event document, including its series and dose-tag declarations, and compiles its
+/// records.
+pub fn compile_event_document(document: &CanonicalEventDocument) -> Result<SegmentedPopulation> {
+    document.validate_version()?;
+    compile_records(&document.records, document.declarations())
+}
+
+fn compile_records(
+    records: &[EventRecord],
+    declarations: EventDeclarations,
+) -> Result<SegmentedPopulation> {
     let mut grouped: BTreeMap<SubjectId, Vec<EventRecord>> = BTreeMap::new();
     for record in records {
         if !record.time.is_finite() || record.time < 0.0 {
@@ -652,6 +832,9 @@ pub fn compile_events(records: &[EventRecord]) -> Result<SegmentedPopulation> {
                 .total_cmp(&b.time)
                 .then_with(|| a.order.unwrap_or(0).cmp(&b.order.unwrap_or(0)))
                 .then_with(|| a.source_row.cmp(&b.source_row))
+                // A series event lowered from a source row takes that row's order and precedes the
+                // row's own record: the value read from a row is in force for that row.
+                .then_with(|| b.event.is_series_event().cmp(&a.event.is_series_event()))
         });
         let mut start = 0;
         while start < events.len() {
@@ -661,16 +844,41 @@ pub fn compile_events(records: &[EventRecord]) -> Result<SegmentedPopulation> {
                 end += 1;
             }
             let slice = &events[start..end];
-            let mixed = slice.iter().any(|e| e.event.is_action())
-                && slice.iter().any(|e| e.event.is_observation());
+            let classes = [
+                slice.iter().any(|e| e.event.is_action()),
+                slice.iter().any(|e| e.event.is_observation()),
+                slice.iter().any(|e| e.event.is_series_event()),
+            ];
+            let mixed = classes.iter().filter(|present| **present).count() > 1;
             if mixed && slice.iter().any(|e| e.order.is_none()) {
+                let message = if classes[2] {
+                    "ambiguous series-event ordering relative to actions or observations"
+                } else {
+                    "ambiguous action/observation ordering"
+                };
                 return Err(MantraError::Validation(format!(
-                    "subject {} has ambiguous action/observation ordering at time {}",
+                    "subject {} has {message} at time {}",
                     subject.0, time
                 )));
             }
+            let mut series_at_time = BTreeSet::new();
+            for record in slice {
+                if let EventKind::SeriesEvent { series, .. } = &record.event {
+                    if !series_at_time.insert(series.as_str()) {
+                        return Err(MantraError::Validation(format!(
+                            "subject {} has simultaneous events of series '{series}' at time {}",
+                            subject.0, time
+                        )));
+                    }
+                }
+            }
             for pair in slice.windows(2) {
-                if pair[0].order.is_some() && pair[0].order == pair[1].order {
+                let same_row_series_event = pair[0].source_row == pair[1].source_row
+                    && pair[0].event.is_series_event() != pair[1].event.is_series_event();
+                if pair[0].order.is_some()
+                    && pair[0].order == pair[1].order
+                    && !same_row_series_event
+                {
                     return Err(MantraError::Validation(format!(
                         "subject {} has duplicate explicit event order at time {}",
                         subject.0, time
@@ -684,6 +892,7 @@ pub fn compile_events(records: &[EventRecord]) -> Result<SegmentedPopulation> {
     Ok(SegmentedPopulation {
         subjects,
         total_records: records.len(),
+        declarations,
     })
 }
 
@@ -887,8 +1096,255 @@ impl EventPriorities {
             | EventKind::CensoredObservation { .. }
             | EventKind::MissingObservation
             | EventKind::ExcludedObservation { .. } => self.observation,
+            // Series events lowered from a row take that row's resolved order.
+            EventKind::SeriesEvent { .. } => None,
         }
     }
+}
+
+/// Binds one source column to a declared event series (issue #52). The column is never read as a
+/// running per-row value by execution: binding lowers it to `series_event` records at each
+/// subject's first row and at every value change (or, for a marker series, at each declared
+/// occurrence row). An `OCC` column is bound this way.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SeriesColumnBinding {
+    pub column: String,
+    pub declaration: SeriesDeclaration,
+    /// Source code to declared level. When empty, a categorical cell must spell a declared level.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub level_codes: BTreeMap<String, String>,
+    /// Source code (including the empty cell, `""`) to declared missing state. A blank cell with no
+    /// declared missing code is an error, never an inferred missing value.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub missing_codes: BTreeMap<String, String>,
+    /// Required for, and only for, a marker series: which codes mark an occurrence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occurrence: Option<BooleanStateMapping>,
+    /// Required for, and only for, a numeric series; its canonical unit must equal the declared unit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit_conversion: Option<MultiplicativeUnitConversion>,
+}
+
+/// Binds one source column to a declared categorical dose tag. Only dose rows read the column.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DoseTagColumnBinding {
+    pub column: String,
+    pub declaration: DoseTagDeclaration,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub level_codes: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub missing_codes: BTreeMap<String, String>,
+}
+
+fn validate_code_maps(
+    context: &str,
+    level_codes: &BTreeMap<String, String>,
+    missing_codes: &BTreeMap<String, String>,
+    levels: &[String],
+    missingness: &MissingnessDeclaration,
+) -> Result<()> {
+    for (code, level) in level_codes {
+        if !levels.contains(level) {
+            return Err(MantraError::Validation(format!(
+                "{context} maps code '{code}' to undeclared level '{level}'"
+            )));
+        }
+    }
+    for (code, state) in missing_codes {
+        let admitted = matches!(missingness, MissingnessDeclaration::ExplicitStates { states } if states.contains(state));
+        if !admitted {
+            return Err(MantraError::Validation(format!(
+                "{context} maps code '{code}' to undeclared missing state '{state}'"
+            )));
+        }
+        if level_codes.contains_key(code) {
+            return Err(MantraError::Validation(format!(
+                "{context} maps code '{code}' to both a level and a missing state"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn categorical_cell(
+    context: &str,
+    raw: &str,
+    level_codes: &BTreeMap<String, String>,
+    missing_codes: &BTreeMap<String, String>,
+    levels: &[String],
+) -> Result<std::result::Result<String, String>> {
+    if let Some(state) = missing_codes.get(raw) {
+        return Ok(Err(state.clone()));
+    }
+    if raw.is_empty() {
+        return Err(MantraError::Validation(format!(
+            "{context} cell is blank and no missing code declares its meaning"
+        )));
+    }
+    if level_codes.is_empty() {
+        if levels.iter().any(|level| level == raw) {
+            Ok(Ok(raw.to_owned()))
+        } else {
+            Err(MantraError::Validation(format!(
+                "{context} has undeclared code '{raw}'"
+            )))
+        }
+    } else {
+        level_codes
+            .get(raw)
+            .cloned()
+            .map(Ok)
+            .ok_or_else(|| MantraError::Validation(format!("{context} has unmapped code '{raw}'")))
+    }
+}
+
+impl SeriesColumnBinding {
+    fn validate(&self) -> Result<()> {
+        let context = format!("series column '{}'", self.column);
+        match &self.declaration.value {
+            DeclaredValueType::Marker => {
+                if self.occurrence.is_none()
+                    || self.unit_conversion.is_some()
+                    || !self.level_codes.is_empty()
+                    || !self.missing_codes.is_empty()
+                {
+                    return Err(MantraError::Validation(format!(
+                        "{context} binds a marker series and requires only an occurrence mapping"
+                    )));
+                }
+                self.occurrence
+                    .as_ref()
+                    .expect("checked")
+                    .validate(&context)?;
+            }
+            DeclaredValueType::Categorical { levels } => {
+                if self.occurrence.is_some() || self.unit_conversion.is_some() {
+                    return Err(MantraError::Validation(format!(
+                        "{context} binds a categorical series and cannot declare an occurrence mapping or unit conversion"
+                    )));
+                }
+                validate_code_maps(
+                    &context,
+                    &self.level_codes,
+                    &self.missing_codes,
+                    levels,
+                    &self.declaration.missingness,
+                )?;
+            }
+            DeclaredValueType::Numeric { unit, .. } => {
+                let conversion = self.unit_conversion.as_ref().ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "{context} binds a numeric series and requires a unit conversion"
+                    ))
+                })?;
+                conversion.validate(&context)?;
+                if &conversion.canonical_unit != unit {
+                    return Err(MantraError::Validation(format!(
+                        "{context} conversion canonical unit must equal the declared unit '{unit}'"
+                    )));
+                }
+                if self.occurrence.is_some() || !self.level_codes.is_empty() {
+                    return Err(MantraError::Validation(format!(
+                        "{context} binds a numeric series and cannot declare an occurrence mapping or level codes"
+                    )));
+                }
+                validate_code_maps(
+                    &context,
+                    &BTreeMap::new(),
+                    &self.missing_codes,
+                    &[],
+                    &self.declaration.missingness,
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Parses one cell: `None` for a marker row that is not an occurrence, otherwise the value or
+    /// declared missing state the row carries.
+    fn parse(&self, raw: &str) -> Result<Option<(Option<SeriesValue>, Option<String>)>> {
+        let raw = raw.trim();
+        let context = format!("series column '{}'", self.column);
+        match &self.declaration.value {
+            DeclaredValueType::Marker => Ok(self
+                .occurrence
+                .as_ref()
+                .expect("validated")
+                .parse(raw, &context)?
+                .then_some((None, None))),
+            DeclaredValueType::Categorical { levels } => Ok(Some(
+                match categorical_cell(
+                    &context,
+                    raw,
+                    &self.level_codes,
+                    &self.missing_codes,
+                    levels,
+                )? {
+                    Ok(level) => (Some(SeriesValue::Level(level)), None),
+                    Err(state) => (None, Some(state)),
+                },
+            )),
+            DeclaredValueType::Numeric { .. } => {
+                if let Some(state) = self.missing_codes.get(raw) {
+                    return Ok(Some((None, Some(state.clone()))));
+                }
+                let value = parse_number(raw, &context, true)?.expect("required value");
+                let value = self
+                    .unit_conversion
+                    .as_ref()
+                    .expect("validated")
+                    .apply(value, &context)?;
+                Ok(Some((Some(SeriesValue::Number(value)), None)))
+            }
+        }
+    }
+}
+
+impl DoseTagColumnBinding {
+    fn validate(&self) -> Result<()> {
+        validate_code_maps(
+            &format!("dose tag column '{}'", self.column),
+            &self.level_codes,
+            &self.missing_codes,
+            &self.declaration.levels,
+            &self.declaration.missingness,
+        )
+    }
+
+    fn parse(&self, raw: &str) -> Result<DoseTagValue> {
+        Ok(
+            match categorical_cell(
+                &format!("dose tag column '{}'", self.column),
+                raw.trim(),
+                &self.level_codes,
+                &self.missing_codes,
+                &self.declaration.levels,
+            )? {
+                Ok(level) => DoseTagValue::Level(level),
+                Err(missing) => DoseTagValue::Missing { missing },
+            },
+        )
+    }
+}
+
+/// One series event emitted by binding, with the source rows whose unchanged values it covers.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SeriesLoweringEntry {
+    pub subject: SubjectId,
+    pub series: String,
+    pub source_row: usize,
+    pub time: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<SeriesValue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missing: Option<String>,
+    /// `initial`, `change`, or `occurrence`.
+    pub reason: String,
+    /// Later source rows of this subject carrying the same value, covered by this event.
+    pub unchanged_rows: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -911,22 +1367,71 @@ pub struct DataBindingProfile {
     #[serde(default)]
     pub event_priorities: EventPriorities,
     pub units: BindingUnits,
+    /// Declared event-series columns (`mantra.data-binding/v1alpha2`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub series_columns: Vec<SeriesColumnBinding>,
+    /// Declared dose-tag columns (`mantra.data-binding/v1alpha2`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dose_tag_columns: Vec<DoseTagColumnBinding>,
 }
 
 impl DataBindingProfile {
+    pub fn declarations(&self) -> EventDeclarations {
+        EventDeclarations {
+            series: self
+                .series_columns
+                .iter()
+                .map(|binding| binding.declaration.clone())
+                .collect(),
+            dose_tags: self
+                .dose_tag_columns
+                .iter()
+                .map(|binding| binding.declaration.clone())
+                .collect(),
+        }
+    }
+
     pub fn validate(&self) -> Result<()> {
-        if self.schema_version != DATA_BINDING_SCHEMA {
-            return Err(MantraError::Validation(format!(
-                "unsupported data-binding schema {}",
-                self.schema_version
-            )));
+        match self.schema_version.as_str() {
+            DATA_BINDING_SCHEMA => {}
+            PREVIOUS_DATA_BINDING_SCHEMA => {
+                if !self.series_columns.is_empty() || !self.dose_tag_columns.is_empty() {
+                    return Err(MantraError::Validation(
+                        "series and dose-tag column bindings require mantra.data-binding/v1alpha2"
+                            .into(),
+                    ));
+                }
+            }
+            _ => {
+                return Err(MantraError::Validation(format!(
+                    "unsupported data-binding schema {}",
+                    self.schema_version
+                )))
+            }
+        }
+        self.declarations().validate()?;
+        for binding in &self.series_columns {
+            binding.validate()?;
+        }
+        for binding in &self.dose_tag_columns {
+            binding.validate()?;
         }
         if self.id.trim().is_empty() || self.event_codes.is_empty() {
             return Err(MantraError::Validation(
                 "binding id and event_codes cannot be empty".into(),
             ));
         }
-        let names = self.columns.names();
+        let mut names = self.columns.names();
+        names.extend(
+            self.series_columns
+                .iter()
+                .map(|binding| binding.column.as_str()),
+        );
+        names.extend(
+            self.dose_tag_columns
+                .iter()
+                .map(|binding| binding.column.as_str()),
+        );
         if names.iter().any(|name| name.trim().is_empty()) {
             return Err(MantraError::Validation(
                 "column names cannot be empty".into(),
@@ -1068,6 +1573,11 @@ pub struct DataBindingReport {
     pub diagnostics: Vec<Diagnostic>,
     pub conversions: Vec<ConversionSummary>,
     pub lineage: Vec<BindingLineage>,
+    /// Series events emitted from declared series columns. Reusing an OCC value later in a subject
+    /// is a value change back to an earlier level; whether those occasions share a random effect is
+    /// the model's `pooled_by_key` versus `independent` occasion rule, not a binding decision.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub series_lowering: Vec<SeriesLoweringEntry>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1113,6 +1623,7 @@ fn failed_outcome(
             }],
             conversions: Vec::new(),
             lineage: Vec::new(),
+            series_lowering: Vec::new(),
         },
     }
 }
@@ -1211,6 +1722,7 @@ fn event_state(event: &EventKind) -> &'static str {
         EventKind::CensoredObservation { .. } => "censored",
         EventKind::MissingObservation => "missing",
         EventKind::ExcludedObservation { .. } => "excluded",
+        EventKind::SeriesEvent { .. } => "series_event",
     }
 }
 
@@ -1233,7 +1745,16 @@ fn semantic_fingerprint(document: &CanonicalEventDocument) -> Result<String> {
         let right = serde_json_canonicalizer::to_string(right).unwrap_or_default();
         left.cmp(&right)
     });
-    let semantics = serde_json::json!({"units": document.units, "records": records});
+    let semantics = if document.series.is_empty() && document.dose_tags.is_empty() {
+        serde_json::json!({"units": document.units, "records": records})
+    } else {
+        serde_json::json!({
+            "units": document.units,
+            "series": document.series,
+            "dose_tags": document.dose_tags,
+            "records": records,
+        })
+    };
     serde_json_canonicalizer::to_vec(&semantics)
         .map(|bytes| sha256(&bytes))
         .map_err(|error| MantraError::Serialization(error.to_string()))
@@ -1278,9 +1799,14 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
     const UNSUPPORTED_SEMANTIC_COLUMNS: [&str; 7] =
         ["ADDL", "SS", "II", "RESET", "OCC", "DVID", "NOMTIME"];
     if let Some(header) = headers.iter().find(|header| {
-        UNSUPPORTED_SEMANTIC_COLUMNS
+        let bound_as_series = profile
+            .series_columns
             .iter()
-            .any(|unsupported| header.eq_ignore_ascii_case(unsupported))
+            .any(|binding| binding.column == *header);
+        !bound_as_series
+            && UNSUPPORTED_SEMANTIC_COLUMNS
+                .iter()
+                .any(|unsupported| header.eq_ignore_ascii_case(unsupported))
     }) {
         return failed_outcome(
             profile_hash,
@@ -1289,7 +1815,23 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
             format!("unsupported G0 source semantic column '{header}'"),
         );
     }
-    for name in profile.columns.names() {
+    let bound_columns = profile
+        .columns
+        .names()
+        .into_iter()
+        .chain(
+            profile
+                .series_columns
+                .iter()
+                .map(|binding| binding.column.as_str()),
+        )
+        .chain(
+            profile
+                .dose_tag_columns
+                .iter()
+                .map(|binding| binding.column.as_str()),
+        );
+    for name in bound_columns {
         if !indices.contains_key(name) {
             return failed_outcome(
                 profile_hash,
@@ -1301,6 +1843,18 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
     }
 
     let mut records = Vec::new();
+    // (subject, time, source_row, series index, parsed cell) for every row of a series column.
+    type SeriesCell = (Option<SeriesValue>, Option<String>);
+    // (subject, time, source_row, series index, row order, parsed cell).
+    type LoweredSeriesCell = (
+        SubjectId,
+        f64,
+        usize,
+        usize,
+        Option<i32>,
+        Option<SeriesCell>,
+    );
+    let mut series_cells: Vec<LoweredSeriesCell> = Vec::new();
     let mut derivations: BTreeMap<usize, Vec<String>> = BTreeMap::new();
     let mut source_count = 0usize;
     let mut conversion_counts = [0usize; 4];
@@ -1317,6 +1871,7 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                 )
             }
         };
+        let mut row_series: Vec<(f64, usize, Option<SeriesCell>)> = Vec::new();
         let compiled = (|| -> Result<Vec<CompiledRowEvent>> {
             let subject = value_at(&record, &indices, &profile.columns.id)?.trim();
             if subject.is_empty() {
@@ -1333,6 +1888,10 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
             }
             let time = profile.units.time.apply(time, "TIME")?;
             conversion_counts[0] += 1;
+            for (index, binding) in profile.series_columns.iter().enumerate() {
+                let cell = binding.parse(value_at(&record, &indices, &binding.column)?)?;
+                row_series.push((time, index, cell));
+            }
             let order = parse_number(
                 optional_value(&record, &indices, &profile.columns.order)?,
                 "event order",
@@ -1417,6 +1976,16 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                     output.push((event, time, order, None));
                 }
                 BindingRowClass::Dose => {
+                    let tags = profile
+                        .dose_tag_columns
+                        .iter()
+                        .map(|binding| {
+                            Ok((
+                                binding.declaration.id.clone(),
+                                binding.parse(value_at(&record, &indices, &binding.column)?)?,
+                            ))
+                        })
+                        .collect::<Result<BTreeMap<_, _>>>()?;
                     if cens || !reason.is_empty() {
                         return Err(MantraError::Validation(
                             "dose row cannot be censored or carry an observation exclusion reason"
@@ -1473,6 +2042,7 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                                 duration: None,
                                 lag: None,
                                 bioavailability: None,
+                                tags: tags.clone(),
                             },
                             time,
                             order.or(profile.event_priorities.infusion_start),
@@ -1539,6 +2109,7 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                                 duration: Some(duration),
                                 lag: None,
                                 bioavailability: None,
+                                tags: tags.clone(),
                             },
                             time,
                             order.or(profile.event_priorities.infusion_start),
@@ -1553,6 +2124,7 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                                 duration: None,
                                 lag: None,
                                 bioavailability: None,
+                                tags: tags.clone(),
                             },
                             BindingRoute::Extravascular => EventKind::Dose {
                                 administration: DoseAdministration::Extravascular,
@@ -1561,6 +2133,7 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                                 duration: None,
                                 lag: None,
                                 bioavailability: None,
+                                tags: tags.clone(),
                             },
                             BindingRoute::Infusion | BindingRoute::ExtravascularInfusion => {
                                 unreachable!()
@@ -1600,6 +2173,10 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
             Ok(subject) => SubjectId(subject.trim().into()),
             Err(error) => return failed_outcome(profile_hash, source_hash, source_count, error),
         };
+        let row_order = compiled.first().and_then(|(_, _, order, _)| *order);
+        for (time, index, cell) in row_series {
+            series_cells.push((subject.clone(), time, source_row, index, row_order, cell));
+        }
         for (event, time, order, _) in compiled {
             records.push(EventRecord {
                 subject: subject.clone(),
@@ -1611,10 +2188,89 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
         }
     }
 
-    let population = match compile_events(&records) {
+    // Lower each series column to events at a subject's first row and each value change, in
+    // time then source-row order. Rows repeating the in-force value emit nothing but are counted.
+    series_cells.sort_by(|left, right| {
+        left.0
+            .cmp(&right.0)
+            .then_with(|| left.3.cmp(&right.3))
+            .then_with(|| left.1.total_cmp(&right.1))
+            .then_with(|| left.4.unwrap_or(0).cmp(&right.4.unwrap_or(0)))
+            .then_with(|| left.2.cmp(&right.2))
+    });
+    let mut series_lowering: Vec<SeriesLoweringEntry> = Vec::new();
+    let mut previous: Option<(SubjectId, usize, SeriesCell)> = None;
+    for (subject, time, source_row, index, row_order, cell) in series_cells {
+        let binding = &profile.series_columns[index];
+        let Some(cell) = cell else {
+            continue;
+        };
+        let is_marker = matches!(binding.declaration.value, DeclaredValueType::Marker);
+        let same_stream = previous
+            .as_ref()
+            .is_some_and(|(prev_subject, prev_index, _)| {
+                *prev_subject == subject && *prev_index == index
+            });
+        let reason = if is_marker {
+            "occurrence"
+        } else if !same_stream {
+            "initial"
+        } else if previous
+            .as_ref()
+            .is_some_and(|(_, _, prev_cell)| *prev_cell == cell)
+        {
+            if let Some(entry) = series_lowering.last_mut() {
+                entry.unchanged_rows += 1;
+            }
+            continue;
+        } else {
+            "change"
+        };
+        let event = EventKind::SeriesEvent {
+            series: binding.declaration.id.clone(),
+            value: cell.0.clone(),
+            missing: cell.1.clone(),
+        };
+        derivations.entry(source_row).or_default().push(format!(
+            "series '{}' {reason} event emitted from column '{}'",
+            binding.declaration.id, binding.column
+        ));
+        records.push(EventRecord {
+            subject: subject.clone(),
+            time,
+            order: row_order,
+            source_row,
+            event,
+        });
+        series_lowering.push(SeriesLoweringEntry {
+            subject: subject.clone(),
+            series: binding.declaration.id.clone(),
+            source_row,
+            time,
+            value: cell.0.clone(),
+            missing: cell.1.clone(),
+            reason: reason.into(),
+            unchanged_rows: 0,
+        });
+        previous = Some((subject, index, cell));
+    }
+
+    let declarations = profile.declarations();
+    for record in &records {
+        if let Err(error) = validate_declared_values(&declarations, &record.event) {
+            return failed_outcome(
+                profile_hash,
+                source_hash,
+                source_count,
+                format!("data row {}: {error}", record.source_row),
+            );
+        }
+    }
+    let population = match compile_records(&records, declarations) {
         Ok(population) => population,
         Err(error) => return failed_outcome(profile_hash, source_hash, source_count, error),
     };
+    let population_declarations = population.declarations;
     let records: Vec<_> = population
         .subjects
         .into_iter()
@@ -1627,6 +2283,8 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
             amount: profile.units.amount.canonical_unit.clone(),
             concentration: profile.units.concentration.canonical_unit.clone(),
         }),
+        series: population_declarations.series,
+        dose_tags: population_declarations.dose_tags,
         records,
     };
     let mut state_counts = BTreeMap::new();
@@ -1687,6 +2345,7 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
             diagnostics: Vec::new(),
             conversions,
             lineage,
+            series_lowering,
         },
     }
 }
@@ -1818,6 +2477,7 @@ mod tests {
                     duration: Some(4.0),
                     lag: None,
                     bioavailability: None,
+                    tags: BTreeMap::new(),
                 },
             )],
         };
@@ -1996,20 +2656,248 @@ s1,3,1,100,,,,0,0,,0\n";
 
     #[test]
     fn current_dose_rejects_inconsistent_common_fields_and_legacy_kind() {
-        let inconsistent = br#"{"schema_version":"mantra.events/v1alpha4","records":[
+        let inconsistent = br#"{"schema_version":"mantra.events/v1alpha5","records":[
             {"subject":"s1","time":0.0,"order":0,"source_row":0,"kind":"dose","administration":"iv","amount":100.0,"rate":40.0,"duration":2.0}
         ]}"#;
         assert!(load_event_document(inconsistent)
             .unwrap_err()
             .to_string()
             .contains("inconsistent dose amount/rate/duration"));
-        let legacy_current = br#"{"schema_version":"mantra.events/v1alpha4","records":[
+        let legacy_current = br#"{"schema_version":"mantra.events/v1alpha5","records":[
             {"subject":"s1","time":0.0,"order":0,"source_row":0,"kind":"infusion_start","rate":10.0}
         ]}"#;
         assert!(load_event_document(legacy_current)
             .unwrap_err()
             .to_string()
             .contains("unified dose event"));
+    }
+
+    fn declared_document(records: &str) -> Vec<u8> {
+        format!(
+            r#"{{"schema_version":"mantra.events/v1alpha5",
+            "series":[
+                {{"id":"period","value":{{"type":"categorical","levels":["A","B"]}},"missingness":{{"policy":"explicit_states","states":["not_recorded"]}}}},
+                {{"id":"visit","value":{{"type":"marker"}},"missingness":{{"policy":"forbidden"}}}},
+                {{"id":"weight","value":{{"type":"numeric","unit":"kg","lower":1.0,"upper":400.0}},"missingness":{{"policy":"forbidden"}}}}
+            ],
+            "dose_tags":[
+                {{"id":"formulation","levels":["tablet","solution"],"missingness":{{"policy":"explicit_states","states":["unknown"]}}}}
+            ],
+            "records":[{records}]}}"#
+        )
+        .into_bytes()
+    }
+
+    const TAGGED_DOSE: &str = r#"{"subject":"s1","time":0.0,"order":1,"source_row":1,"kind":"dose","administration":"extravascular","amount":100.0,"tags":{"formulation":"tablet"}}"#;
+
+    #[test]
+    fn v1alpha4_document_upgrades_by_version_rewrite_only() {
+        let previous = load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.v1alpha4.json"
+        ))
+        .unwrap();
+        let current = load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        assert_eq!(previous.migration.source_version, V1ALPHA4_EVENTS_SCHEMA);
+        assert_eq!(
+            previous.migration.applied_steps,
+            ["upgrade_document_version"]
+        );
+        assert_eq!(previous.document, current.document);
+    }
+
+    #[test]
+    fn declared_series_and_dose_tags_compile_with_their_declarations() {
+        let bytes = declared_document(&format!(
+            r#"{{"subject":"s1","time":0.0,"order":0,"source_row":0,"kind":"series_event","series":"period","value":"A"}},
+            {TAGGED_DOSE},
+            {{"subject":"s1","time":1.0,"order":null,"source_row":2,"kind":"observation","value":3.0}},
+            {{"subject":"s1","time":12.0,"order":null,"source_row":3,"kind":"series_event","series":"period","missing":"not_recorded"}},
+            {{"subject":"s1","time":13.0,"order":null,"source_row":4,"kind":"series_event","series":"visit"}},
+            {{"subject":"s1","time":14.0,"order":null,"source_row":5,"kind":"series_event","series":"weight","value":72.5}}"#
+        ));
+        let loaded = load_event_document(&bytes).unwrap();
+        let population = compile_event_document(&loaded.document).unwrap();
+        assert_eq!(population.declarations.series.len(), 3);
+        assert_eq!(population.total_records, 6);
+        let subject = &population.subjects[0];
+        assert_eq!(
+            series_event_counts(subject),
+            BTreeMap::from([
+                ("period".to_owned(), 2),
+                ("visit".to_owned(), 1),
+                ("weight".to_owned(), 1)
+            ])
+        );
+        let lowered = lower_doses_for_execution(subject).unwrap();
+        assert_eq!(lowered.events.len(), 2);
+        assert!(lowered
+            .events
+            .iter()
+            .all(|record| !matches!(record.event, EventKind::SeriesEvent { .. })));
+        let round_trip = serde_json::to_vec(&loaded.document).unwrap();
+        assert_eq!(
+            load_event_document(&round_trip).unwrap().document,
+            loaded.document
+        );
+        // Records carrying declared values are never compiled without their declarations.
+        assert!(compile_events(&loaded.document.records)
+            .unwrap_err()
+            .to_string()
+            .contains("require their document declarations"));
+    }
+
+    #[test]
+    fn declared_values_reject_undeclared_or_inferred_states() {
+        let cases = [
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"series_event","series":"arm","value":"A"}"#,
+                "undeclared series 'arm'",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"series_event","series":"period","value":"C"}"#,
+                "undeclared level 'C'",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"series_event","series":"period"}"#,
+                "requires a value or an explicit declared missing state",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"series_event","series":"period","missing":"blank"}"#,
+                "undeclared missing state 'blank'",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"series_event","series":"period","value":"A","missing":"not_recorded"}"#,
+                "both a value and a missing state",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"series_event","series":"visit","value":"A"}"#,
+                "marker and cannot carry",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"series_event","series":"weight","value":900.0}"#,
+                "outside its declared bounds",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"series_event","series":"weight","value":"heavy"}"#,
+                "numeric and requires a number",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"dose","administration":"iv","amount":1.0}"#,
+                "lacks declared tag 'formulation'",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"dose","administration":"iv","amount":1.0,"tags":{"formulation":"capsule"}}"#,
+                "undeclared level 'capsule'",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"dose","administration":"iv","amount":1.0,"tags":{"formulation":{"missing":"n/a"}}}"#,
+                "undeclared missing state 'n/a'",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"dose","administration":"iv","amount":1.0,"tags":{"formulation":"tablet","site":"arm"}}"#,
+                "undeclared tag 'site'",
+            ),
+        ];
+        for (record, expected) in cases {
+            let error = load_event_document(&declared_document(record))
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains(expected), "{record}: {error}");
+        }
+    }
+
+    #[test]
+    fn invalid_declarations_are_rejected() {
+        let cases = [
+            (
+                r#"[{"id":"visit","value":{"type":"marker"},"missingness":{"policy":"explicit_states","states":["x"]}}]"#,
+                "missingness must be forbidden",
+            ),
+            (
+                r#"[{"id":"period","value":{"type":"categorical","levels":["A","A"]},"missingness":{"policy":"forbidden"}}]"#,
+                "duplicate label 'A'",
+            ),
+            (
+                r#"[{"id":"period","value":{"type":"categorical","levels":["A","NA"]},"missingness":{"policy":"explicit_states","states":["NA"]}}]"#,
+                "collides with a declared level",
+            ),
+            (
+                r#"[{"id":"w","value":{"type":"numeric","unit":"kg","lower":5.0,"upper":1.0},"missingness":{"policy":"forbidden"}}]"#,
+                "lower bound must be below",
+            ),
+            (
+                r#"[{"id":"p","value":{"type":"categorical","levels":["A"]}}]"#,
+                "missingness",
+            ),
+        ];
+        for (series, expected) in cases {
+            let bytes = format!(
+                r#"{{"schema_version":"mantra.events/v1alpha5","series":{series},"records":[]}}"#
+            );
+            let error = load_event_document(bytes.as_bytes())
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains(expected), "{series}: {error}");
+        }
+    }
+
+    #[test]
+    fn older_documents_cannot_carry_declared_values() {
+        let series = br#"{"schema_version":"mantra.events/v1alpha4","series":[{"id":"visit","value":{"type":"marker"},"missingness":{"policy":"forbidden"}}],"records":[]}"#;
+        assert!(load_event_document(series)
+            .unwrap_err()
+            .to_string()
+            .contains("cannot declare series or dose tags"));
+        let record = br#"{"schema_version":"mantra.events/v1alpha4","records":[{"subject":"s1","time":0.0,"order":null,"source_row":3,"kind":"series_event","series":"visit"}]}"#;
+        assert!(load_event_document(record)
+            .unwrap_err()
+            .to_string()
+            .contains("cannot contain series events or dose tags (source row 3)"));
+    }
+
+    #[test]
+    fn simultaneous_series_events_require_explicit_order_and_are_unique_per_series() {
+        let ambiguous = declared_document(
+            r#"{"subject":"s1","time":2.0,"order":null,"source_row":0,"kind":"series_event","series":"visit"},
+            {"subject":"s1","time":2.0,"order":null,"source_row":1,"kind":"observation","value":1.0}"#,
+        );
+        let document = load_event_document(&ambiguous).unwrap().document;
+        assert!(compile_event_document(&document)
+            .unwrap_err()
+            .to_string()
+            .contains("ambiguous series-event ordering"));
+        let ambiguous_with_dose = declared_document(&format!(
+            r#"{{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"series_event","series":"visit"}},
+            {}"#,
+            TAGGED_DOSE.replace(r#""order":1"#, r#""order":null"#)
+        ));
+        let document = load_event_document(&ambiguous_with_dose).unwrap().document;
+        assert!(compile_event_document(&document)
+            .unwrap_err()
+            .to_string()
+            .contains("ambiguous series-event ordering"));
+        let ordered = declared_document(
+            r#"{"subject":"s1","time":2.0,"order":1,"source_row":0,"kind":"series_event","series":"visit"},
+            {"subject":"s1","time":2.0,"order":0,"source_row":1,"kind":"observation","value":1.0}"#,
+        );
+        let document = load_event_document(&ordered).unwrap().document;
+        let population = compile_event_document(&document).unwrap();
+        assert!(matches!(
+            population.subjects[0].events[0].event,
+            EventKind::Observation { .. }
+        ));
+        let duplicate = declared_document(
+            r#"{"subject":"s1","time":2.0,"order":0,"source_row":0,"kind":"series_event","series":"period","value":"A"},
+            {"subject":"s1","time":2.0,"order":1,"source_row":1,"kind":"series_event","series":"period","value":"B"}"#,
+        );
+        let document = load_event_document(&duplicate).unwrap().document;
+        assert!(compile_event_document(&document)
+            .unwrap_err()
+            .to_string()
+            .contains("simultaneous events of series 'period'"));
     }
 
     fn oral_profile() -> DataBindingProfile {
@@ -2034,6 +2922,228 @@ s1,3,1,100,,,,0,0,,0\n";
         .unwrap()
         .document;
         assert_eq!(outcome.document.unwrap(), expected);
+    }
+
+    fn occasion_profile(extra: &str) -> Vec<u8> {
+        let mut profile: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.binding.json"
+        ))
+        .unwrap();
+        profile["columns"].as_object_mut().unwrap().remove("order");
+        profile["event_priorities"] = serde_json::json!({"dose": 0, "observation": 1});
+        profile["series_columns"] = serde_json::json!([{
+            "column": "OCC",
+            "declaration": {
+                "id": "occasion",
+                "value": {"type": "categorical", "levels": ["first", "second"]},
+                "missingness": {"policy": "explicit_states", "states": ["unrecorded"]}
+            },
+            "level_codes": {"1": "first", "2": "second"},
+            "missing_codes": {"": "unrecorded"}
+        }]);
+        profile["dose_tag_columns"] = serde_json::json!([{
+            "column": "FORM",
+            "declaration": {
+                "id": "formulation",
+                "levels": ["tablet", "solution"],
+                "missingness": {"policy": "forbidden"}
+            },
+            "level_codes": {"T": "tablet", "S": "solution"}
+        }]);
+        let extra: serde_json::Value = serde_json::from_str(extra).unwrap();
+        for (key, value) in extra.as_object().unwrap() {
+            profile[key] = value.clone();
+        }
+        serde_json::to_vec(&profile).unwrap()
+    }
+
+    const OCCASION_CSV: &str = "ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,OCC,FORM
+s1,0,1,100,,1,0,,1,T
+s1,1,0,,2.0,0,0,,1,
+s1,2,0,,1.5,0,0,,1,
+s1,24,1,100,,1,0,,2,S
+s1,25,0,,2.2,0,0,,2,
+s1,48,1,100,,1,0,,1,T
+s1,49,0,,2.1,0,0,,,
+s2,0,1,100,,1,0,,2,S
+s2,1,0,,1.8,0,0,,2,
+";
+
+    #[test]
+    fn occ_column_lowers_to_series_events_at_value_changes_only() {
+        let outcome = bind_csv_profile_bytes(&occasion_profile("{}"), OCCASION_CSV.as_bytes());
+        assert_eq!(
+            outcome.report.status,
+            BindingReportStatus::Success,
+            "{:?}",
+            outcome.report.diagnostics
+        );
+        let document = outcome.document.unwrap();
+        assert_eq!(document.series.len(), 1);
+        assert_eq!(document.dose_tags.len(), 1);
+        type EmittedSeries = (String, f64, usize, Option<SeriesValue>, Option<String>);
+        let series: Vec<EmittedSeries> = document
+            .records
+            .iter()
+            .filter_map(|record| match &record.event {
+                EventKind::SeriesEvent { value, missing, .. } => Some((
+                    record.subject.0.clone(),
+                    record.time,
+                    record.source_row,
+                    value.clone(),
+                    missing.clone(),
+                )),
+                _ => None,
+            })
+            .collect();
+        let level = |label: &str| Some(SeriesValue::Level(label.into()));
+        assert_eq!(
+            series,
+            vec![
+                ("s1".into(), 0.0, 0, level("first"), None),
+                ("s1".into(), 24.0, 3, level("second"), None),
+                ("s1".into(), 48.0, 5, level("first"), None),
+                ("s1".into(), 49.0, 6, None, Some("unrecorded".into())),
+                ("s2".into(), 0.0, 7, level("second"), None),
+            ]
+        );
+        // Every emitted event precedes its row's dose/observation at the same timestamp.
+        let s1 = &compile_event_document(&document).unwrap().subjects[0];
+        assert!(matches!(s1.events[0].event, EventKind::SeriesEvent { .. }));
+        assert!(matches!(s1.events[1].event, EventKind::Dose { .. }));
+        let tags: Vec<String> = document
+            .records
+            .iter()
+            .filter_map(|record| match &record.event {
+                EventKind::Dose { tags, .. } => Some(tags["formulation"].key()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            tags,
+            [
+                "level:tablet",
+                "level:solution",
+                "level:tablet",
+                "level:solution"
+            ]
+        );
+        let unchanged: Vec<usize> = outcome
+            .report
+            .series_lowering
+            .iter()
+            .map(|entry| entry.unchanged_rows)
+            .collect();
+        assert_eq!(unchanged, [2, 1, 0, 0, 1]);
+        assert_eq!(outcome.report.series_lowering[1].reason, "change");
+        assert!(outcome.report.lineage[3]
+            .derivations
+            .iter()
+            .any(|derivation| derivation.contains("series 'occasion' change")));
+        assert_eq!(outcome.report.state_counts["series_event"], 5);
+    }
+
+    #[test]
+    fn series_value_read_from_a_row_is_in_force_for_that_row_only_onward() {
+        // A trough at the dose time is explicitly ordered before the dose. The dose row opens the
+        // second OCC level, so the lowered series event must sort after the trough and before the
+        // dose, whatever the source-row layout.
+        let mut profile: serde_json::Value =
+            serde_json::from_slice(&occasion_profile("{}")).unwrap();
+        profile["columns"]["order"] = "ORDER".into();
+        let header = "ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,OCC,FORM,ORDER";
+        let rows = [
+            "s1,0,1,100,,1,0,,1,T,1",
+            "s1,1,0,,2.0,0,0,,1,,",
+            "s1,24,1,100,,1,0,,2,S,1",
+            "s1,24,0,,0.4,0,0,,1,,0",
+            "s1,25,0,,2.2,0,0,,2,,",
+        ];
+        for layout in [
+            rows.to_vec(),
+            vec![rows[0], rows[1], rows[3], rows[2], rows[4]],
+        ] {
+            let csv = format!("{header}\n{}\n", layout.join("\n"));
+            let outcome =
+                bind_csv_profile_bytes(&serde_json::to_vec(&profile).unwrap(), csv.as_bytes());
+            assert_eq!(
+                outcome.report.status,
+                BindingReportStatus::Success,
+                "{:?}",
+                outcome.report.diagnostics
+            );
+            let population = compile_event_document(&outcome.document.unwrap()).unwrap();
+            let kinds: Vec<&str> = population.subjects[0]
+                .events
+                .iter()
+                .map(|record| event_state(&record.event))
+                .collect();
+            assert_eq!(
+                kinds,
+                [
+                    "series_event",
+                    "dose",
+                    "observed",
+                    "observed",
+                    "series_event",
+                    "dose",
+                    "observed"
+                ]
+            );
+            assert_eq!(population.subjects[0].events[3].time, 24.0);
+        }
+    }
+
+    #[test]
+    fn series_and_tag_columns_reject_undeclared_or_inferred_values() {
+        let unmapped = OCCASION_CSV.replace("s1,25,0,,2.2,0,0,,2,", "s1,25,0,,2.2,0,0,,3,");
+        let outcome = bind_csv_profile_bytes(&occasion_profile("{}"), unmapped.as_bytes());
+        assert!(outcome.report.diagnostics[0]
+            .message
+            .contains("unmapped code '3'"));
+        let blank_tag = OCCASION_CSV.replace("s1,24,1,100,,1,0,,2,S", "s1,24,1,100,,1,0,,2,");
+        let outcome = bind_csv_profile_bytes(&occasion_profile("{}"), blank_tag.as_bytes());
+        assert!(outcome.report.diagnostics[0]
+            .message
+            .contains("blank and no missing code"));
+        assert!(outcome.document.is_none());
+        let unordered = occasion_profile(r#"{"event_priorities": {}}"#);
+        let outcome = bind_csv_profile_bytes(&unordered, OCCASION_CSV.as_bytes());
+        assert!(outcome.report.diagnostics[0]
+            .message
+            .contains("ambiguous series-event ordering"));
+        let mut unmapped_occ: serde_json::Value =
+            serde_json::from_slice(&occasion_profile("{}")).unwrap();
+        unmapped_occ["series_columns"] = serde_json::json!([]);
+        let outcome = bind_csv_profile_bytes(
+            &serde_json::to_vec(&unmapped_occ).unwrap(),
+            OCCASION_CSV.as_bytes(),
+        );
+        assert!(outcome.report.diagnostics[0]
+            .message
+            .contains("unsupported G0 source semantic column 'OCC'"));
+        let previous = occasion_profile(r#"{"schema_version": "mantra.data-binding/v1alpha1"}"#);
+        let outcome = bind_csv_profile_bytes(&previous, OCCASION_CSV.as_bytes());
+        assert!(outcome.report.diagnostics[0]
+            .message
+            .contains("require mantra.data-binding/v1alpha2"));
+    }
+
+    #[test]
+    fn previous_binding_profile_is_a_read_only_input() {
+        let mut profile: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.binding.json"
+        ))
+        .unwrap();
+        profile["schema_version"] = PREVIOUS_DATA_BINDING_SCHEMA.into();
+        let source = include_bytes!("../../../fixtures/one_compartment_oral.csv");
+        let previous = bind_csv_profile_bytes(&serde_json::to_vec(&profile).unwrap(), source);
+        let current = bind_csv(&oral_profile(), source);
+        assert_eq!(previous.document, current.document);
+        assert_eq!(
+            previous.report.semantic_event_fingerprint,
+            current.report.semantic_event_fingerprint
+        );
     }
 
     #[test]
