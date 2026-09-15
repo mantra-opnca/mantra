@@ -9,6 +9,7 @@ mod mammillary;
 pub mod matrix_exponential;
 mod michaelis_menten;
 pub mod occasion_execution;
+pub mod occasion_population;
 pub mod occasions;
 pub mod ode;
 pub mod rng;
