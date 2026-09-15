@@ -12,7 +12,7 @@ reference: [`docs/model-ir.md`](../../docs/model-ir.md); series and dose-tag bin
 | Stage | Scope | Status |
 |---|---|---|
 | 1 | Typed substrate: events v1alpha5 (declared series, dose tags), data-binding v1alpha2 (OCC/series/tag columns lowered to events), model v1alpha5 occasion-level blocks, occasion schedule and `mantra inspect-occasions` | **Complete — evidence below** |
-| 2 | Research: inner-problem dimensionality and identifiability (latent-treatment strategies, recovery, ω/π confounding, π → 0 boundary) → decision gate 1 | **In progress — all five RQ1 latent treatments implemented for both Stage 2-supported kernels, compared on shared designs (§4), and composed into one evaluator whose fallback is gated by a nats-calibrated carry-over check (§5).** Off-profile block convergence, then RQ2–RQ4 (ω/π recovery, identifiability, π → 0) remain before gate 1 — see [`STRATEGIES.md`](STRATEGIES.md) |
+| 2 | Research: inner-problem dimensionality and identifiability (latent-treatment strategies, recovery, ω/π confounding, π → 0 boundary) → decision gate 1 | **In progress — all five RQ1 latent treatments implemented for both Stage 2-supported kernels, compared on shared designs (§4), and composed into one evaluator whose fallback is gated by a nats-calibrated carry-over check (§5).** The block search now converges off-profile along a lookahead-1 Jacobian direction, or stops within a few iterations along the arrow one. Gate 1 choices, then RQ2–RQ4 (ω/π recovery, identifiability, π → 0), remain before gate 1 — see [`STRATEGIES.md`](STRATEGIES.md) |
 | 3 | Research: shrinkage and EBE diagnostics under IOV (pooled vs per-index vs posterior-variance vs stratified vs geometry-first) → decision gate 2 | Pending |
 | 4 | Production completion across kernels, information, fitting, simulation, diagnostics | Pending |
 
@@ -480,23 +480,67 @@ occasion spacing, and an unsampled dose followed by off-profile data.
 ### Off-profile robustness
 
 Three IV occasions 12 h apart (the spacing case above), with every observation scaled away from the
-model's profile:
+model's profile. The block search runs along either of two directions (below); both look for the
+same zero of the truncated gradient `F`.
 
-| observations | `joint_laplace` | `block_elimination` | composed (lookahead check) |
-|---|---|---|---|
-| × 0.2 | 8 iterations, 0.3 ms | **not converged** (100 iterations), 46 ms | fell back: `BlockNotConverged`, 45 ms |
-| × 0.5 | 8, 0.3 ms | converged, 14 iterations, +0.30 nats | fell back: estimate 0.304 nats, 0.6 ms |
-| × 2 | 9, 0.2 ms | **not converged**, 44 ms | fell back: `BlockNotConverged`, 44 ms |
-| × 5 | 12, 0.3 ms | **not converged**, 44 ms | fell back: `BlockNotConverged`, 45 ms |
+| observations | `joint_laplace` | block, arrow direction | block, Jacobian direction | composed (lookahead check), arrow / Jacobian |
+|---|---|---|---|---|
+| × 0.2 | 8 it, 0.27 ms | **stopped** (line search, 1 it) | converged, 22 it, +0.112 nats | fell back (stopped) 0.69 ms / estimate 0.114 → fell back 1.09 ms |
+| × 0.3 | 8, 0.24 | **stopped** (1 it) | 20 it, +0.192 | 0.66 / estimate 0.194, 0.97 |
+| × 0.5 | 8, 0.24 | 14 it, +0.304 | 9 it, +0.304 | estimate 0.304, 0.62 / 0.58 |
+| × 0.7 | 7, 0.25 | 12 it, +0.256 | 9 it, +0.256 | estimate 0.255, 0.56 / 0.55 |
+| × 1 | 6, 0.15 | 11 it, +0.077 | 8 it, +0.077 | estimate 0.075, 0.48 / 0.46 |
+| × 1.5 | 8, 0.17 | 18 it, +1.68 | 8 it, +1.68 | estimate 1.46, 0.66 / 0.42 |
+| × 2 | 9, 0.20 | **stopped** (3 it) | 10 it, +7.08 | 0.64 / estimate 5.68, 0.48 |
+| × 3 | 10, 0.22 | **stopped** (3 it) | 13 it, +14.0 | 0.65 / estimate 9.21, 0.57 |
+| × 5 | 12, 0.27 | **stopped** (3 it) | 14 it, +7.61 | 0.67 / estimate 5.69, 0.64 |
 
-The fallback always returns the `joint_laplace` value, and each non-convergence is recorded. The
-costs, though, are real:
-- **Iterations.** The block search's gradient-norm merit stalls and spends its whole iteration budget
-  on data only 2× off the typical profile. That cost is paid before the fallback even starts.
-- **Speed.** On such subjects composed is ~150× *slower* than `joint_laplace`.
+Every composed run returns the `joint_laplace` value, and records why it fell back.
 
-The target scenario cannot afford this, because a sparse population always has some subjects far
-off-profile. It is an open Gate 1 input (see [`STRATEGIES.md`](STRATEGIES.md)).
+**What stalled, and why.** The arrow direction steps along `H_trunc⁻¹F`, where `H_trunc` is the truncated
+Hessian. `H_trunc` is not `F`'s Jacobian, because each kappa also moves the *next* occasion's
+records through carry-over in the prediction values. Off-profile the residual-weighted cross terms
+dominate, and `H_trunc⁻¹F` stops being a descent direction for `‖F‖`. At × 0.2 the truncated Hessian
+is indefinite at the start (damping 770), and no step along it lowers `‖F‖` at all. Before this
+change, the line search then force-accepted a ~1e-8 step and repeated that 100 times (~45 ms). Two
+fixes landed:
+
+- **Fail fast.** A gradient-norm search now stops with `LineSearchExhausted` once backtracking passes
+  `2⁻²⁰`. It no longer force-accepts. The composed fallback is then 0.6–0.7 ms against ~45 ms,
+  2–3× `joint_laplace` instead of ~150×.
+- **`BlockSearchDirection::LookaheadJacobian`.** The step is `J⁻¹F`, where `J` is `F`'s Jacobian from a
+  lookahead-1 pass (dual width `q + 2r`). It keeps `F` itself, and so the root, the mode and the
+  Laplace value, exactly. It converges on every scale above.
+
+**Converging does not rescue these subjects.** `F` has a root at every scale (confirmed independently
+with finite-difference Levenberg–Marquardt). But off-profile that root sits 0.1–14 nats from
+`joint_laplace`, so the nats check rightly rejects it. The Jacobian direction's value is that the
+*calibrated* check decides, with an estimate of the error (within 2% below 0.3 nats). A
+non-convergence no longer decides. It costs about the same as failing fast.
+
+**Globalization the Jacobian direction needs.** Both mechanisms were checked by removing them, and
+each is required at × 0.2:
+
+- the step is damped (`J + λI`) until `Fᵀs > 0`, where `s` is the step;
+- a step is accepted when it lowers either `‖F‖` or the NLL.
+
+Without these, the Newton step from zero heads to a spurious minimum of `‖F‖` (η ≈ −1.1, `‖F‖` ≈ 50),
+the same one Levenberg–Marquardt finds from zero.
+
+**Cost on the Ka regimen.** Where both directions converge they reach the same mode to 1e-8. The
+Jacobian direction's wider pass costs up to 1.5× per iteration, and it sometimes saves iterations.
+
+| design | K | `joint_laplace` | block, arrow / Jacobian | composed (lookahead check), arrow / Jacobian |
+|---|---:|---:|---:|---:|
+| rich | 15 | 6.1 ms | 2.1 / 2.2 | 1.9 / 2.2 |
+| sparse | 15 | 4.3 | 1.2 / 0.7 | 1.0 / 0.6 |
+| rich | 30 | 16.2 | 2.3 / 2.6 | 2.8 / 3.1 |
+| sparse | 30 | 14.1 | 2.2 / 1.8 | 1.9 / 1.5 |
+| rich | 60 | 90.5 | 3.8 / 5.7 | 5.2 / 7.0 |
+| sparse | 60 | 78.0 | 4.4 / 3.5 | 3.9 / 2.9 |
+
+K = 60 timings are single runs. The Jacobian direction leaves composed 13–27× faster than `joint_laplace`
+at K = 60.
 
 ## 6. Unit and integration tests
 
@@ -562,6 +606,23 @@ off-profile. It is an open Gate 1 input (see [`STRATEGIES.md`](STRATEGIES.md)).
   two segments accumulates both derivatives (lookahead 2 equals the full carrier, lookahead 1 visibly
   does not); lookahead 1 keeps adjacent kappa coupling, zeroes coupling two segments apart exactly,
   cuts the band error by more than 5× against lookahead 0, and equals the full carrier under washout.
+- `mantra-engine` `block_elimination::tests` and `composed_latent_treatment::tests` (search
+  directions):
+  - **Jacobian carrier.** It keeps the truncated NLL and gradient, to 1e-12 on the analytical kernel
+    and 1e-8 on `generic_ode`. Its Jacobian matches finite differences of `F` to 1e-6 when lookahead 1
+    covers every segment, and is non-symmetric there. With three occasions it is more than 5×
+    closer to them than the arrow Hessian. Under a one-week washout it equals the arrow Hessian.
+  - **Linear algebra.** The structured bordered block-triangular solve equals a dense LU. A pooled
+    group recurring after a newer one takes the dense solve and reaches the arrow direction's mode
+    to 1e-8. The Jacobian has no `logdet`.
+  - **Off-profile searches.** On × 0.2, × 2 and × 5 data, the arrow search stops with
+    `LineSearchExhausted`, and the composed fallback follows within 5 iterations (it used to spend
+    all 100). The Jacobian direction converges in ≤ 25 iterations to an independently verified zero
+    of `F`, 0.05+ nats from joint. Composed with it then falls back on the nats estimate rather than
+    on non-convergence. Both return the joint value exactly.
+  - **Where both converge.** On every-dose Ka and 24 h IV, including a screened composed search, the
+    two directions agree to 1e-8 in the mode and 1e-9 in the Laplace value.
+  - **Kernels.** `generic_ode` agrees with the analytical kernel.
 - `mantra-engine` `linearized_kappa::tests`: FO and FOCE both match an independent closed-form
   Gaussian marginal to 1e-6 for a model exactly linear in kappa; both outer gradients (fixed
   reference, and FOCE's total derivative through `κ̂(η)`) match finite differences, and dropping

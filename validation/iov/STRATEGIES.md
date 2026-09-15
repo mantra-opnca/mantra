@@ -234,12 +234,27 @@ nats number with the Laplace `logdet` term included.
   - Lookahead-1's sweep equals full-width's at every tolerance.
   - On the Ka subjects both keep every block result. Lookahead adds 10–25% to the block cost (17–20×
     faster than joint at K = 60), while full-width leaves 5.6×.
-- **`block_elimination` does not converge on strongly off-profile data** (observations × 0.2, × 2,
-  × 5 on 12 h IV occasions), while `joint_laplace` converges in 8–12 iterations.
-  - The composed fallback handles it correctly: each case is recorded and the joint value is
-    returned.
-  - The cost is high: the block search spends its full 100-iteration budget first, so composed runs
-    ~150× slower than joint on those subjects.
+- **Off-profile, the arrow-direction block search stalls, and converging would not help.** On 12 h
+  IV occasions with observations × 0.2–× 5, the arrow step `H_trunc⁻¹F` is not a descent direction
+  for `‖F‖`. `H_trunc` omits how each kappa moves the next occasion's records through carry-over, and
+  residual-weighted cross terms dominate off-profile. The search used to force-accept ~1e-8 steps for
+  100 iterations (~45 ms, ~150× joint). Two changes:
+  - **Fail fast.** A gradient-norm search stops with `LineSearchExhausted` below a `2⁻²⁰`
+    backtrack. The composed fallback then costs 0.6–0.7 ms, 2–3× joint.
+  - **Search direction `LookaheadJacobian`.** Newton on the estimating equation, `J⁻¹F`, with `J`
+    being `F`'s Jacobian from a lookahead-1 pass. It is non-symmetric: row blocks for each group's
+    own-occasion terms, columns for every live slot. When segment groups increase it is block lower
+    triangular with an eta border, solved by forward substitution and a `q × q` Schur complement;
+    otherwise by dense LU. `F`, and so the root and the Laplace value, are unchanged, and it converges
+    at every scale tested (8–22 iterations). It needs two globalization rules, each shown necessary
+    by removal: damp `J + λI` until `Fᵀs > 0`, and accept a step that lowers either `‖F‖` or the
+    NLL. Without them the step from zero at × 0.2 finds a spurious `‖F‖` minimum.
+  - **Negative result.** `F` has a root at every scale (confirmed by finite-difference
+    Levenberg–Marquardt), but it lies 0.1–14 nats from `joint_laplace`. So these subjects fall back
+    either way. The Jacobian direction makes the calibrated check decide, with estimates within 2%
+    below 0.3 nats and 5.7 against an actual 7.1 at × 2, rather than non-convergence. On the Ka
+    regimen the two directions reach the same mode, and the Jacobian's `q + 2r` pass costs 0.6–1.5×
+    the arrow block time. Composed stays 13–27× faster than joint at K = 60.
 - **Fix in `block_elimination`.** Per-block damping of an indefinite arrow Hessian took ~1e10 steps
   that the gradient-norm merit accepted. The arrow solve now damps uniformly, exactly like the dense
   damped Cholesky. See README §5.
@@ -277,7 +292,10 @@ choosing defaults:
 A per-group strategy-selection policy keyed off informativeness class, relative information, and a
 nats-scale carry-over check remains the likely shape of the Gate 1 answer. Before choosing it, Gate 1
 still needs three things:
-- a block search that converges (or gives up quickly) on off-profile subjects, where it currently
-  spends its whole iteration budget before falling back;
 - a choice of nats tolerance and tail handling;
+- a choice of block search direction. Off-profile subjects no longer cost a full iteration budget:
+  the arrow direction stops within 1–3 iterations, and the Jacobian direction converges so that the
+  nats check decides. On Ka both reach the same mode at similar cost. The open question is whether
+  a converged-and-estimated rejection is worth up to ~1.5× per iteration where the arrow direction
+  would also have converged;
 - the RQ2–RQ4 evidence (ω/π recovery bias, individual-vs-population identifiability, π → 0).
