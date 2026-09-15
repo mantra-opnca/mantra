@@ -29,7 +29,9 @@ use mantra_model::{cholesky, cholesky_with_damping_floor, ExecutableModelPlan};
 use mantra_types::{MantraError, Result};
 
 use crate::block_elimination::{
-    evaluate_subject_occasion_aware_block_elimination, truncated_carrier, washout_truncated_carrier,
+    direction_sensitivity_width, evaluate_subject_occasion_aware_block_elimination,
+    segment_groups_increase, truncated_carrier, truncated_gradient_jacobian_carrier,
+    washout_truncated_carrier, BlockSearchDirection,
 };
 use crate::occasion_execution::{
     conditional_nll_occasion_aware_gradient_hessian, evaluate_subject_occasion_aware_laplace,
@@ -41,7 +43,7 @@ use crate::occasions::{
 };
 use crate::shrink_to_prior_mean::{
     fully_shrunk_groups, shrunk_coordinate_labels, shrunk_mode_search, KappaShrinkProjection,
-    ShrinkCurvature,
+    SearchCarrier, ShrinkCurvature,
 };
 use crate::{logdet_from_cholesky, solve_cholesky};
 
@@ -60,9 +62,12 @@ pub struct ComposedLatentTreatmentPolicy {
 pub enum CarryOverTreatment {
     /// Full-width `joint_laplace` (exact carry-over, cost growing with `K`).
     Joint,
-    /// `block_elimination`, falling back to `Joint` when `check` rejects the block result or the
-    /// block search does not converge.
-    BlockElimination { check: CarryOverCheck },
+    /// `block_elimination` searching along `direction`, falling back to `Joint` when `check`
+    /// rejects the block result or the block search does not converge.
+    BlockElimination {
+        check: CarryOverCheck,
+        direction: BlockSearchDirection,
+    },
 }
 
 /// How a converged `block_elimination` result is judged before it is kept (issue #52 Stage 2).
@@ -246,7 +251,7 @@ pub fn evaluate_subject_occasion_aware_composed(
             )));
         }
     }
-    if let CarryOverTreatment::BlockElimination { check } = policy.carry_over {
+    if let CarryOverTreatment::BlockElimination { check, .. } = policy.carry_over {
         let tolerance = check.tolerance();
         if tolerance.is_nan() || tolerance < 0.0 {
             return Err(MantraError::Validation(format!(
@@ -290,11 +295,12 @@ pub fn evaluate_subject_occasion_aware_composed(
     let mut fallback = None;
     let mut block_attempt = None;
     let mut chosen = None;
-    if let CarryOverTreatment::BlockElimination { check } = policy.carry_over {
+    if let CarryOverTreatment::BlockElimination { check, direction } = policy.carry_over {
         match block_path(
             model,
             subject,
             schedule,
+            direction,
             policy.shrink_relative_information_threshold,
             &prior_precision,
             tolerance,
@@ -408,7 +414,12 @@ pub fn evaluate_subject_occasion_aware_composed(
         searched_latent_dimension: outcome.searched_dimension,
         sensitivity_width: match carrier {
             ComposedCarrier::Joint => reduced_latent_dimension,
-            ComposedCarrier::BlockElimination => q + r,
+            ComposedCarrier::BlockElimination => match policy.carry_over {
+                CarryOverTreatment::BlockElimination { direction, .. } => {
+                    direction_sensitivity_width(direction, q, r)
+                }
+                CarryOverTreatment::Joint => q + r,
+            },
         },
         iterations: outcome.iterations,
         converged: outcome.converged,
@@ -564,6 +575,7 @@ fn block_path(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
+    direction: BlockSearchDirection,
     threshold: Option<f64>,
     prior_precision: &[f64],
     tolerance: f64,
@@ -589,6 +601,7 @@ fn block_path(
             model,
             subject,
             schedule,
+            direction,
             tolerance,
             max_iterations,
             generic_ode_solver,
@@ -609,12 +622,25 @@ fn block_path(
             normalized_dropped: block.normalized_dropped_carry_over_sensitivity,
         });
     }
+    let jacobian_search = |latent: &[f64]| {
+        truncated_gradient_jacobian_carrier(model, subject, schedule, latent, generic_ode_solver)
+    };
+    let (evaluate_search, curvature): (Option<SearchCarrier>, _) = match direction {
+        BlockSearchDirection::TruncatedHessian => (None, ShrinkCurvature::Arrow),
+        BlockSearchDirection::LookaheadJacobian => (
+            Some(&jacobian_search),
+            ShrinkCurvature::ArrowWithJacobianSearch {
+                structured: segment_groups_increase(schedule),
+            },
+        ),
+    };
     let search = shrunk_mode_search(
         model,
         schedule.group_count(),
         &shrunk,
         |latent| washout_truncated_carrier(model, subject, schedule, latent, generic_ode_solver),
-        ShrinkCurvature::Arrow,
+        evaluate_search,
+        curvature,
         LineSearchMerit::GradientNorm,
         tolerance,
         max_iterations,
@@ -705,6 +731,7 @@ fn joint_path(
             )
             .map(|carrier| (carrier, ()))
         },
+        None,
         ShrinkCurvature::Dense,
         LineSearchMerit::ObjectiveValue,
         tolerance,
@@ -760,7 +787,10 @@ mod tests {
     }
 
     fn nats_check(check: CarryOverCheck) -> CarryOverTreatment {
-        CarryOverTreatment::BlockElimination { check }
+        CarryOverTreatment::BlockElimination {
+            check,
+            direction: BlockSearchDirection::TruncatedHessian,
+        }
     }
 
     fn full_width(nats_tolerance: f64) -> CarryOverTreatment {
@@ -804,6 +834,7 @@ mod tests {
     fn block_with(tolerance: f64) -> CarryOverTreatment {
         CarryOverTreatment::BlockElimination {
             check: CarryOverCheck::NormalizedSensitivity { tolerance },
+            direction: BlockSearchDirection::TruncatedHessian,
         }
     }
 
@@ -852,6 +883,7 @@ mod tests {
             plan,
             subject,
             schedule,
+            BlockSearchDirection::TruncatedHessian,
             1e-6,
             50,
             Default::default(),
@@ -1308,6 +1340,99 @@ mod tests {
             .unwrap();
             assert_eq!(result.laplace_nll, joint.laplace_nll, "scale {scale}");
         }
+    }
+
+    #[test]
+    fn the_jacobian_direction_lets_the_nats_check_reject_off_profile_block_results() {
+        let plan = clearance_plan(Kernel::Analytical);
+        let jacobian_lookahead = CarryOverTreatment::BlockElimination {
+            check: CarryOverCheck::LookaheadOneStep {
+                nats_tolerance: 0.01,
+            },
+            direction: BlockSearchDirection::LookaheadJacobian,
+        };
+        for scale in [0.2, 2.0, 5.0] {
+            let subject = off_profile_iv_subject(&plan, scale);
+            let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+            let result = evaluate_subject_occasion_aware_composed(
+                &plan,
+                &subject,
+                &schedule,
+                &policy(false, None, jacobian_lookahead),
+                1e-6,
+                100,
+                Default::default(),
+            )
+            .unwrap();
+            let attempt = result.block_attempt.as_ref().unwrap();
+            assert_eq!(attempt.termination, Some(SearchTermination::Converged));
+            // The block search now reaches its root, and the calibrated check (not
+            // non-convergence) is what rejects it.
+            assert!(
+                matches!(
+                    result.fallback,
+                    Some(FallbackReason::EstimatedErrorAboveTolerance { estimated_nats_error })
+                        if estimated_nats_error > 0.1
+                ),
+                "scale {scale}: {:?}",
+                result.fallback
+            );
+            assert_eq!(result.carrier, ComposedCarrier::Joint);
+            let reference = evaluate_subject_occasion_aware_laplace(
+                &plan,
+                &subject,
+                &schedule,
+                1e-6,
+                100,
+                Default::default(),
+            )
+            .unwrap();
+            assert_eq!(result.laplace_nll, reference.laplace_nll, "scale {scale}");
+        }
+    }
+
+    #[test]
+    fn a_screened_block_search_finds_the_same_mode_along_either_direction() {
+        let plan = oral_ka_iov_plan(0.3);
+        let subject = every_dose_ka_subject();
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let run = |direction| {
+            evaluate_subject_occasion_aware_composed(
+                &plan,
+                &subject,
+                &schedule,
+                &policy(
+                    true,
+                    Some(0.01),
+                    CarryOverTreatment::BlockElimination {
+                        check: CarryOverCheck::LookaheadOneStep {
+                            nats_tolerance: 0.01,
+                        },
+                        direction,
+                    },
+                ),
+                1e-10,
+                50,
+                Default::default(),
+            )
+            .unwrap()
+        };
+        let arrow = run(BlockSearchDirection::TruncatedHessian);
+        let jacobian = run(BlockSearchDirection::LookaheadJacobian);
+        for result in [&arrow, &jacobian] {
+            assert_eq!(
+                result.carrier,
+                ComposedCarrier::BlockElimination,
+                "{result:?}"
+            );
+            assert_eq!(result.shrunk_coordinates.len(), 3);
+        }
+        assert_eq!(arrow.sensitivity_width, 4);
+        assert_eq!(jacobian.sensitivity_width, 5);
+        for (a, b) in arrow.mode.iter().zip(&jacobian.mode) {
+            assert!((a - b).abs() < 1e-8, "{a} vs {b}");
+        }
+        assert!((arrow.laplace_nll - jacobian.laplace_nll).abs() < 1e-9);
     }
 
     #[test]

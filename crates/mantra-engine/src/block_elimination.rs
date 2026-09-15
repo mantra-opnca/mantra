@@ -54,7 +54,8 @@ pub struct BlockEliminationResult {
     pub termination: SearchTermination,
     /// Norm of the *truncated* gradient at `mode` (the convergence criterion).
     pub gradient_norm: f64,
-    /// `q + r`: the dual width every sensitivity propagated at.
+    /// The widest dual the search propagated: `q + r` for [`BlockSearchDirection::TruncatedHessian`],
+    /// `q + 2r` for [`BlockSearchDirection::LookaheadJacobian`].
     pub sensitivity_width: usize,
     /// `q + r·K`.
     pub full_latent_dimension: usize,
@@ -374,14 +375,29 @@ impl ModeLinearAlgebra for ArrowSchur {
     }
 }
 
-/// Runs `block_elimination` for one subject (issue #52 Stage 2): an arrow-eliminated Newton
-/// search for a zero of the washout-truncated gradient (gradient-norm merit), then the Laplace
-/// value from the exact conditional NLL there and the truncated Hessian's Schur-complement
-/// `logdet`.
+/// How `block_elimination` steps towards the zero of its washout-truncated gradient `F`
+/// (issue #52 Stage 2). Both search for the same point, so a converged search reports the same
+/// mode and Laplace value (up to the search tolerance) whichever is used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BlockSearchDirection {
+    /// `H_trunc⁻¹ F`, with `H_trunc` the arrow-shaped truncated Hessian: dual width `q + r`. It is
+    /// not `F`'s Jacobian — it drops how each kappa moves later occasions' records through
+    /// carry-over — so on data far from the model's profile it can fail to lower `‖F‖` at all.
+    TruncatedHessian,
+    /// `J⁻¹ F`, with `J` `F`'s Jacobian from a lookahead-1 pass (dual width `q + 2r`,
+    /// [`truncated_gradient_jacobian_carrier`]): it keeps each kappa's carry-over into the next
+    /// occasion segment and misses only carry-over two or more segments ahead.
+    LookaheadJacobian,
+}
+
+/// Runs `block_elimination` for one subject (issue #52 Stage 2): a Newton search for a zero of the
+/// washout-truncated gradient (gradient-norm merit, step from `direction`), then the Laplace value
+/// from the exact conditional NLL there and the truncated Hessian's Schur-complement `logdet`.
 pub fn evaluate_subject_occasion_aware_block_elimination(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
+    direction: BlockSearchDirection,
     tolerance: f64,
     max_iterations: usize,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
@@ -391,34 +407,319 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
     let k = schedule.group_count();
     let n = q + r * k;
     let arrow = ArrowSchur::uniform(q, r, k);
-    let outcome = newton_mode_search(
-        |latent| {
-            washout_truncated_carrier(model, subject, schedule, latent, generic_ode_solver)
-                .map(|(carrier, _)| carrier)
-        },
-        vec![0.0; n],
-        tolerance,
-        max_iterations,
-        &arrow,
-        LineSearchMerit::GradientNorm,
-    )?;
-    let logdet = arrow.log_determinant(&outcome.carrier.hessian)?;
-    let (_, diagnostics) =
+    let outcome = match direction {
+        BlockSearchDirection::TruncatedHessian => newton_mode_search(
+            |latent| {
+                washout_truncated_carrier(model, subject, schedule, latent, generic_ode_solver)
+                    .map(|(carrier, _)| carrier)
+            },
+            vec![0.0; n],
+            tolerance,
+            max_iterations,
+            &arrow,
+            LineSearchMerit::GradientNorm,
+        )?,
+        BlockSearchDirection::LookaheadJacobian => newton_mode_search(
+            |latent| {
+                truncated_gradient_jacobian_carrier(
+                    model,
+                    subject,
+                    schedule,
+                    latent,
+                    generic_ode_solver,
+                )
+            },
+            vec![0.0; n],
+            tolerance,
+            max_iterations,
+            &EstimatingEquationJacobian::uniform(schedule, q, r),
+            LineSearchMerit::GradientNormOrObjectiveValue,
+        )?,
+    };
+    // The Laplace value always pairs the exact NLL with the arrow `logdet` of the truncated Hessian,
+    // re-evaluated at the mode (for `TruncatedHessian` this is the search's own last carrier).
+    let (carrier, diagnostics) =
         washout_truncated_carrier(model, subject, schedule, &outcome.point, generic_ode_solver)?;
+    let logdet = arrow.log_determinant(&carrier.hessian)?;
     Ok(BlockEliminationResult {
-        laplace_nll: laplace_nll_from(outcome.carrier.conditional_nll, logdet, n),
-        conditional_nll: outcome.carrier.conditional_nll,
+        laplace_nll: laplace_nll_from(carrier.conditional_nll, logdet, n),
+        conditional_nll: carrier.conditional_nll,
         mode: outcome.point,
         iterations: outcome.iterations,
         converged: outcome.converged,
         termination: outcome.termination,
         gradient_norm: outcome.gradient_norm,
-        sensitivity_width: q + r,
+        sensitivity_width: direction_sensitivity_width(direction, q, r),
         full_latent_dimension: n,
         dropped_carry_over_sensitivity: diagnostics.dropped_carry_over_sensitivity,
         normalized_dropped_carry_over_sensitivity: diagnostics
             .normalized_dropped_carry_over_sensitivity,
     })
+}
+
+/// The widest dual a block search with `direction` propagates.
+pub(crate) fn direction_sensitivity_width(
+    direction: BlockSearchDirection,
+    q: usize,
+    r: usize,
+) -> usize {
+    match direction {
+        BlockSearchDirection::TruncatedHessian => q + r,
+        BlockSearchDirection::LookaheadJacobian => q + 2 * r,
+    }
+}
+
+/// The exact conditional NLL, the washout-truncated gradient `F` (as `gradient`), and `F`'s
+/// Jacobian from a lookahead-1 pass (as `hessian`, **not symmetric**) over the full latent vector
+/// (issue #52 Stage 2).
+///
+/// `F` sums each record's derivative over the eta slots and its *own* group's kappa slots only,
+/// exactly as the lookahead-0 pass does (the own block of a truncated dual never depends on the
+/// lookahead). Its Jacobian row for such a slot differentiates that same term with respect to every
+/// live slot, `Σ d2·s_a·s_b + d1·s_ab`, so it also sees the previous segment's kappa through
+/// carry-over, which the arrow Hessian drops. The prior is added to both. Only carry-over two or
+/// more segments back is missing.
+pub(crate) fn truncated_gradient_jacobian_carrier(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<SubjectModeCarrier> {
+    let q = model.eta_dimension();
+    let r = model.kappa_dimension();
+    let n = latent.len();
+    let pass = occasion_aware_second_order_pass(
+        model,
+        subject,
+        schedule,
+        latent,
+        generic_ode_solver,
+        DerivativeScope::Truncated { lookahead: 1 },
+    )?;
+    let mut observation_nll = 0.0;
+    let mut gradient = vec![0.0; n];
+    let mut jacobian = vec![vec![0.0; n]; n];
+    let mut predictions = Vec::with_capacity(pass.records.len());
+    for record in &pass.records {
+        predictions.push(record.prediction.clone());
+        let own_start = q + r * record.live_groups.len().saturating_sub(1);
+        let slots: Vec<(usize, usize)> = record
+            .global_slots(q, r)
+            .into_iter()
+            .enumerate()
+            .filter_map(|(local, global)| global.map(|global| (local, global)))
+            .collect();
+        let Some((record_nll, d1, d2)) =
+            record_nll_derivatives(&record.prediction, &model.residual)?
+        else {
+            continue;
+        };
+        observation_nll += record_nll;
+        for &(i, si) in slots.iter().filter(|(i, _)| *i < q || *i >= own_start) {
+            gradient[si] += d1 * record.dual.gradient[i];
+            for &(j, sj) in &slots {
+                jacobian[si][sj] += d2 * record.dual.gradient[i] * record.dual.gradient[j]
+                    + d1 * record.dual.hessian[i][j];
+            }
+        }
+    }
+    let prior = LatentPrior::new(model, schedule.group_count())?;
+    let prior_nll = prior.nll(latent)?;
+    for (g, p) in gradient.iter_mut().zip(prior.gradient(latent)?) {
+        *g += p;
+    }
+    prior.hessian_add_into(&mut jacobian)?;
+    Ok(SubjectModeCarrier {
+        conditional_nll: observation_nll + prior_nll,
+        gradient,
+        hessian: jacobian,
+        predictions,
+    })
+}
+
+/// Linear algebra for the Newton step `J⁻¹F` of [`truncated_gradient_jacobian_carrier`]'s
+/// non-symmetric Jacobian: eta block of size `q` first, then one kappa block per group (sizes
+/// `block_sizes`, zero allowed).
+///
+/// When each occasion segment's group is newer than the one before it (`structured`), a record's
+/// row block only reaches earlier kappa blocks, so the kappa part `D` is block lower triangular
+/// and the step is a forward substitution over the blocks plus a `q × q` Schur complement
+/// `S = A − B D⁻¹ C`: cost linear in the block count up to the forward sums. Otherwise (a pooled
+/// group recurring after a newer one) it is a dense LU of the whole matrix. Both solve the same
+/// system. A singular matrix is retried as `J + λI` with the arrow solve's damping schedule.
+///
+/// It has no `logdet`: `J` is a search direction, not a curvature.
+pub(crate) struct EstimatingEquationJacobian {
+    pub q: usize,
+    pub block_sizes: Vec<usize>,
+    pub structured: bool,
+}
+
+impl EstimatingEquationJacobian {
+    pub(crate) fn uniform(schedule: &SubjectOccasionSchedule, q: usize, r: usize) -> Self {
+        Self {
+            q,
+            block_sizes: vec![r; schedule.group_count()],
+            structured: segment_groups_increase(schedule),
+        }
+    }
+
+    fn block_offset(&self, group: usize) -> usize {
+        self.q + self.block_sizes[..group].iter().sum::<usize>()
+    }
+
+    /// `None` when `matrix + damping·I` is numerically singular.
+    fn solve_damped(&self, matrix: &[Vec<f64>], rhs: &[f64], damping: f64) -> Option<Vec<f64>> {
+        let n = rhs.len();
+        let damped = |i: usize, j: usize| matrix[i][j] + if i == j { damping } else { 0.0 };
+        if !self.structured {
+            let full: Vec<Vec<f64>> = (0..n)
+                .map(|i| (0..n).map(|j| damped(i, j)).collect())
+                .collect();
+            return lu_solve(&full, rhs);
+        }
+        let q = self.q;
+        let k = self.block_sizes.len();
+        // Forward substitution of D X = Y column by column, for Y = rhs_κ and each column of C.
+        let forward = |columns: &[Vec<f64>]| -> Option<Vec<Vec<f64>>> {
+            let mut solved: Vec<Vec<f64>> = vec![Vec::with_capacity(n - q); columns.len()];
+            for group in 0..k {
+                let offset = self.block_offset(group);
+                let size = self.block_sizes[group];
+                if size == 0 {
+                    continue;
+                }
+                let block: Vec<Vec<f64>> = (0..size)
+                    .map(|a| (0..size).map(|b| damped(offset + a, offset + b)).collect())
+                    .collect();
+                for (column, out) in columns.iter().zip(solved.iter_mut()) {
+                    let local: Vec<f64> = (0..size)
+                        .map(|a| {
+                            column[offset - q + a]
+                                - (q..offset)
+                                    .map(|j| matrix[offset + a][j] * out[j - q])
+                                    .sum::<f64>()
+                        })
+                        .collect();
+                    out.extend(lu_solve(&block, &local)?);
+                }
+            }
+            Some(solved)
+        };
+        let mut columns: Vec<Vec<f64>> = (0..q)
+            .map(|j| (q..n).map(|i| matrix[i][j]).collect())
+            .collect();
+        columns.push(rhs[q..].to_vec());
+        let solved = forward(&columns)?;
+        let (y, z) = solved.split_at(q);
+        let z = &z[0];
+        let b_dot = |i: usize, vector: &[f64]| -> f64 {
+            (q..n).map(|j| matrix[i][j] * vector[j - q]).sum()
+        };
+        let schur: Vec<Vec<f64>> = (0..q)
+            .map(|i| (0..q).map(|j| damped(i, j) - b_dot(i, &y[j])).collect())
+            .collect();
+        let eta_rhs: Vec<f64> = (0..q).map(|i| rhs[i] - b_dot(i, z)).collect();
+        let eta = lu_solve(&schur, &eta_rhs)?;
+        let mut step = eta.clone();
+        step.extend((0..n - q).map(|a| z[a] - (0..q).map(|j| y[j][a] * eta[j]).sum::<f64>()));
+        Some(step)
+    }
+}
+
+impl ModeLinearAlgebra for EstimatingEquationJacobian {
+    fn newton_step(&self, jacobian: &[Vec<f64>], gradient: &[f64]) -> Result<Vec<f64>> {
+        let descends =
+            |step: &[f64]| gradient.iter().zip(step).map(|(g, s)| g * s).sum::<f64>() > 0.0;
+        if let Some(step) = self.solve_damped(jacobian, gradient, 0.0) {
+            if descends(&step) {
+                return Ok(step);
+            }
+        }
+        let scale = jacobian
+            .iter()
+            .flatten()
+            .fold(0.0_f64, |max, value| max.max(value.abs()));
+        let mut damping = 1e-8 * scale.max(1.0);
+        for _ in 0..24 {
+            if let Some(step) = self.solve_damped(jacobian, gradient, damping) {
+                if descends(&step) {
+                    return Ok(step);
+                }
+            }
+            damping *= 10.0;
+        }
+        Err(MantraError::Numerical(
+            "estimating-equation Jacobian gives no descent direction after damping".into(),
+        ))
+    }
+
+    fn log_determinant(&self, _jacobian: &[Vec<f64>]) -> Result<f64> {
+        Err(MantraError::Validation(
+            "an estimating-equation Jacobian is a search direction, not a curvature: it has no \
+             Laplace logdet"
+                .into(),
+        ))
+    }
+}
+
+/// Whether every occasion segment of `schedule` uses a newer group than the segment before it.
+pub(crate) fn segment_groups_increase(schedule: &SubjectOccasionSchedule) -> bool {
+    schedule
+        .occasions
+        .windows(2)
+        .all(|pair| pair[0].group < pair[1].group)
+}
+
+/// Gaussian elimination with partial pivoting; `None` when a pivot is below `1e-14` of the
+/// matrix's largest entry (or the matrix is all zero, or a value is not finite).
+fn lu_solve(matrix: &[Vec<f64>], rhs: &[f64]) -> Option<Vec<f64>> {
+    let n = rhs.len();
+    if n == 0 {
+        return Some(Vec::new());
+    }
+    let scale = matrix
+        .iter()
+        .flatten()
+        .fold(0.0_f64, |max, value| max.max(value.abs()));
+    if !scale.is_finite() || scale == 0.0 {
+        return None;
+    }
+    let mut rows: Vec<Vec<f64>> = matrix
+        .iter()
+        .zip(rhs)
+        .map(|(row, value)| {
+            let mut augmented = row.clone();
+            augmented.push(*value);
+            augmented
+        })
+        .collect();
+    for column in 0..n {
+        let pivot =
+            (column..n).max_by(|&a, &b| rows[a][column].abs().total_cmp(&rows[b][column].abs()))?;
+        if rows[pivot][column].abs() <= 1e-14 * scale {
+            return None;
+        }
+        rows.swap(column, pivot);
+        let (upper, lower) = rows.split_at_mut(column + 1);
+        let pivot_row = &upper[column];
+        for row in lower.iter_mut() {
+            let factor = row[column] / pivot_row[column];
+            for (cell, pivot_cell) in row[column..].iter_mut().zip(&pivot_row[column..]) {
+                *cell -= factor * pivot_cell;
+            }
+        }
+    }
+    let mut solution = vec![0.0; n];
+    for i in (0..n).rev() {
+        let tail: f64 = (i + 1..n).map(|j| rows[i][j] * solution[j]).sum();
+        solution[i] = (rows[i][n] - tail) / rows[i][i];
+    }
+    solution
+        .iter()
+        .all(|value| value.is_finite())
+        .then_some(solution)
 }
 
 #[cfg(test)]
@@ -442,6 +743,7 @@ mod tests {
             plan,
             subject,
             schedule,
+            BlockSearchDirection::TruncatedHessian,
             1e-6,
             50,
             Default::default(),
@@ -924,6 +1226,423 @@ mod tests {
             previous_error > 1e-4,
             "12h spacing should be visibly approximate"
         );
+    }
+
+    fn block_along(
+        plan: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        schedule: &SubjectOccasionSchedule,
+        direction: BlockSearchDirection,
+        tolerance: f64,
+    ) -> BlockEliminationResult {
+        evaluate_subject_occasion_aware_block_elimination(
+            plan,
+            subject,
+            schedule,
+            direction,
+            tolerance,
+            100,
+            Default::default(),
+        )
+        .unwrap()
+    }
+
+    /// Central finite differences of the washout-truncated gradient `F`, column by column.
+    fn finite_difference_jacobian(
+        plan: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        schedule: &SubjectOccasionSchedule,
+        latent: &[f64],
+    ) -> Vec<Vec<f64>> {
+        let n = latent.len();
+        let h = 1e-5;
+        let f = |point: &[f64]| {
+            washout_truncated_carrier(plan, subject, schedule, point, Default::default())
+                .unwrap()
+                .0
+                .gradient
+        };
+        let mut jacobian = vec![vec![0.0; n]; n];
+        for column in 0..n {
+            let mut plus = latent.to_vec();
+            plus[column] += h;
+            let mut minus = latent.to_vec();
+            minus[column] -= h;
+            let (f_plus, f_minus) = (f(&plus), f(&minus));
+            for (row, cells) in jacobian.iter_mut().enumerate() {
+                cells[column] = (f_plus[row] - f_minus[row]) / (2.0 * h);
+            }
+        }
+        jacobian
+    }
+
+    fn max_abs_difference(a: &[Vec<f64>], b: &[Vec<f64>]) -> f64 {
+        a.iter()
+            .flatten()
+            .zip(b.iter().flatten())
+            .fold(0.0, |max, (x, y)| max.max((x - y).abs()))
+    }
+
+    #[test]
+    fn the_jacobian_carrier_keeps_the_truncated_nll_and_gradient() {
+        for kernel in [Kernel::Analytical, Kernel::GenericOde] {
+            let plan = clearance_plan(kernel);
+            let subject = off_profile_iv_subject(&plan, 2.0);
+            let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+            let latent = [-0.3, 0.2, -0.1, 0.4];
+            let jacobian = truncated_gradient_jacobian_carrier(
+                &plan,
+                &subject,
+                &schedule,
+                &latent,
+                Default::default(),
+            )
+            .unwrap();
+            let (arrow, _) =
+                washout_truncated_carrier(&plan, &subject, &schedule, &latent, Default::default())
+                    .unwrap();
+            let relative = match kernel {
+                Kernel::Analytical => 1e-12,
+                Kernel::GenericOde => 1e-8,
+            };
+            let close = |a: f64, b: f64| (a - b).abs() <= relative * a.abs().max(b.abs()).max(1.0);
+            assert!(
+                close(jacobian.conditional_nll, arrow.conditional_nll),
+                "{kernel:?}"
+            );
+            for (a, b) in jacobian.gradient.iter().zip(&arrow.gradient) {
+                assert!(close(*a, *b), "{kernel:?}: jacobian F={a} arrow F={b}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_jacobian_is_exact_when_lookahead_one_covers_every_segment_and_beats_the_arrow_hessian_otherwise(
+    ) {
+        let plan = clearance_plan(Kernel::Analytical);
+        // Two occasions: a lookahead of one covers every segment, so `J` is F's exact Jacobian.
+        let subject = off_profile_iv_subject(&plan, 2.0);
+        let mut two = subject.clone();
+        two.events.retain(|event| event.time < 24.0);
+        let schedule = build_subject_schedule(&every_dose_rule(), &two).unwrap();
+        assert_eq!(schedule.group_count(), 2);
+        let latent = [-0.3, 0.2, -0.1];
+        let jacobian = truncated_gradient_jacobian_carrier(
+            &plan,
+            &two,
+            &schedule,
+            &latent,
+            Default::default(),
+        )
+        .unwrap()
+        .hessian;
+        let reference = finite_difference_jacobian(&plan, &two, &schedule, &latent);
+        let scale = reference
+            .iter()
+            .flatten()
+            .fold(0.0_f64, |m, v| m.max(v.abs()));
+        assert!(
+            max_abs_difference(&jacobian, &reference) < 1e-6 * scale,
+            "J={jacobian:?} FD={reference:?}"
+        );
+        // `F`'s Jacobian is genuinely non-symmetric here: κ₀ moves occasion 1's records, κ₁ never
+        // moves occasion 0's.
+        assert_eq!(jacobian[1][2], 0.0);
+        assert!(jacobian[2][1].abs() > 1e-3 * scale, "{jacobian:?}");
+
+        // Three occasions: carry-over two segments back is missing, but J is still far closer to
+        // F's Jacobian than the arrow Hessian.
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let latent = [-0.3, 0.2, -0.1, 0.4];
+        let jacobian = truncated_gradient_jacobian_carrier(
+            &plan,
+            &subject,
+            &schedule,
+            &latent,
+            Default::default(),
+        )
+        .unwrap()
+        .hessian;
+        let (arrow, _) =
+            washout_truncated_carrier(&plan, &subject, &schedule, &latent, Default::default())
+                .unwrap();
+        let reference = finite_difference_jacobian(&plan, &subject, &schedule, &latent);
+        let jacobian_error = max_abs_difference(&jacobian, &reference);
+        let arrow_error = max_abs_difference(&arrow.hessian, &reference);
+        assert!(
+            jacobian_error * 5.0 < arrow_error,
+            "jacobian error {jacobian_error}, arrow error {arrow_error}"
+        );
+    }
+
+    #[test]
+    fn under_washout_the_jacobian_is_the_arrow_hessian() {
+        let plan = clearance_plan(Kernel::Analytical);
+        let subject = repeated_occasions_subject(3, 168.0, 4);
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let latent = [0.2, -0.3, 0.1, 0.25];
+        let jacobian = truncated_gradient_jacobian_carrier(
+            &plan,
+            &subject,
+            &schedule,
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
+        let (arrow, _) =
+            washout_truncated_carrier(&plan, &subject, &schedule, &latent, Default::default())
+                .unwrap();
+        // Carry-over is ~1e-14 of a dose; the largest entries are O(10²).
+        assert_carriers_match(&jacobian, &arrow, 1e-8, "one-week washout");
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn the_structured_jacobian_solve_equals_a_dense_lu_of_the_same_matrix() {
+        // Bordered, block lower-triangular, non-symmetric; block sizes 2, 0, 1, 2.
+        let q = 2;
+        let block_sizes = vec![2, 0, 1, 2];
+        let n = q + block_sizes.iter().sum::<usize>();
+        let offsets = [2, 4, 4, 5];
+        let block_of = |index: usize| {
+            (0..block_sizes.len())
+                .rev()
+                .find(|&g| block_sizes[g] > 0 && index >= offsets[g])
+        };
+        let mut matrix = vec![vec![0.0; n]; n];
+        for i in 0..n {
+            for j in 0..n {
+                let entry = ((i * 5 + j * 3) as f64 * 0.37).sin();
+                let keep = match (block_of(i), block_of(j)) {
+                    (Some(row), Some(column)) => column <= row,
+                    _ => true,
+                };
+                if keep {
+                    matrix[i][j] = entry;
+                }
+            }
+            matrix[i][i] += if i < q { 6.0 } else { 4.0 };
+        }
+        let rhs: Vec<f64> = (0..n).map(|i| (i as f64 * 0.9).cos()).collect();
+        let dense_reference = lu_solve(&matrix, &rhs).unwrap();
+        // The undamped step must already descend, or `newton_step` would damp it.
+        assert!(
+            rhs.iter()
+                .zip(&dense_reference)
+                .map(|(g, s)| g * s)
+                .sum::<f64>()
+                > 0.0
+        );
+        let structured = EstimatingEquationJacobian {
+            q,
+            block_sizes: block_sizes.clone(),
+            structured: true,
+        }
+        .newton_step(&matrix, &rhs)
+        .unwrap();
+        let dense = EstimatingEquationJacobian {
+            q,
+            block_sizes,
+            structured: false,
+        }
+        .newton_step(&matrix, &rhs)
+        .unwrap();
+        for i in 0..n {
+            let residual: f64 = (0..n).map(|j| matrix[i][j] * structured[j]).sum::<f64>() - rhs[i];
+            assert!(residual.abs() < 1e-12, "row {i}: residual {residual}");
+            assert!((structured[i] - dense[i]).abs() < 1e-12);
+            assert!((structured[i] - dense_reference[i]).abs() < 1e-12);
+        }
+        assert!(EstimatingEquationJacobian {
+            q,
+            block_sizes: vec![2, 0, 1, 2],
+            structured: true
+        }
+        .log_determinant(&matrix)
+        .is_err());
+    }
+
+    #[test]
+    fn a_pooled_group_recurring_after_a_newer_one_uses_the_dense_solve() {
+        use mantra_model::{OccasionKey, OccasionRule, OccasionSharing, OccasionTrigger};
+        let plan = clearance_plan(Kernel::Analytical);
+        let rule = OccasionRule {
+            trigger: OccasionTrigger::Dose {
+                every_nth: None,
+                administration_change: false,
+                tag_change: Some("formulation".into()),
+            },
+            sharing: OccasionSharing::PooledByKey {
+                key: OccasionKey::DoseTag {
+                    tag: "formulation".into(),
+                },
+            },
+            before_first_boundary: mantra_model::PreBoundaryPolicy::Reject,
+            missing_value: None,
+        };
+        let mut events = Vec::new();
+        for (segment, formulation) in ["tablet", "solution", "tablet"].iter().enumerate() {
+            let start = 12.0 * segment as f64;
+            events.push(tagged_iv_dose(start, events.len(), formulation));
+            for i in 1..=3 {
+                events.push(observation(
+                    start + 3.0 * i as f64,
+                    events.len(),
+                    5.0 * (-0.2 * 3.0 * i as f64).exp(),
+                ));
+            }
+        }
+        let subject = SubjectEvents {
+            subject: mantra_types::SubjectId("s1".into()),
+            events,
+        };
+        let schedule = build_subject_schedule(&rule, &subject).unwrap();
+        assert!(!segment_groups_increase(&schedule));
+        assert!(!EstimatingEquationJacobian::uniform(&schedule, 1, 1).structured);
+        let jacobian = block_along(
+            &plan,
+            &subject,
+            &schedule,
+            BlockSearchDirection::LookaheadJacobian,
+            1e-9,
+        );
+        let arrow = block_along(
+            &plan,
+            &subject,
+            &schedule,
+            BlockSearchDirection::TruncatedHessian,
+            1e-9,
+        );
+        assert!(
+            jacobian.converged && arrow.converged,
+            "{jacobian:?} {arrow:?}"
+        );
+        for (a, b) in jacobian.mode.iter().zip(&arrow.mode) {
+            assert!((a - b).abs() < 1e-8, "{:?} {:?}", jacobian.mode, arrow.mode);
+        }
+    }
+
+    #[test]
+    fn the_jacobian_direction_converges_off_profile_where_the_arrow_search_stalls() {
+        let plan = clearance_plan(Kernel::Analytical);
+        for scale in [0.2, 2.0, 5.0] {
+            let subject = off_profile_iv_subject(&plan, scale);
+            let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+            let arrow = block_along(
+                &plan,
+                &subject,
+                &schedule,
+                BlockSearchDirection::TruncatedHessian,
+                1e-6,
+            );
+            assert_eq!(
+                arrow.termination,
+                SearchTermination::LineSearchExhausted,
+                "scale {scale}"
+            );
+            let result = block_along(
+                &plan,
+                &subject,
+                &schedule,
+                BlockSearchDirection::LookaheadJacobian,
+                1e-6,
+            );
+            assert!(result.converged, "scale {scale}: {result:?}");
+            assert!(result.iterations <= 25, "scale {scale}: {result:?}");
+            assert_eq!(result.sensitivity_width, 3);
+            // A genuine zero of the truncated gradient, checked on an independent evaluation.
+            let (carrier, _) = washout_truncated_carrier(
+                &plan,
+                &subject,
+                &schedule,
+                &result.mode,
+                Default::default(),
+            )
+            .unwrap();
+            let residual = carrier.gradient.iter().map(|g| g * g).sum::<f64>().sqrt();
+            assert!(residual <= 1e-6, "scale {scale}: |F| = {residual}");
+            // It is the truncation's root, not joint's mode: off-profile, the truncation is a poor
+            // approximation (0.1 nats at ×0.2, several nats at ×2 and ×5).
+            let joint = joint(&plan, &subject, &schedule);
+            let error = result.laplace_nll - joint.laplace_nll;
+            assert!(error > 0.05, "scale {scale}: error {error}");
+        }
+    }
+
+    #[test]
+    fn both_directions_find_the_same_mode_where_the_arrow_search_converges() {
+        let ka_plan = oral_ka_iov_plan(0.3);
+        let mut samples: Vec<(usize, f64)> = [0.5, 1.0, 2.0, 4.0, 8.0, 12.0]
+            .iter()
+            .map(|&h| (0, h))
+            .collect();
+        samples.extend([(4, 23.5), (9, 23.5), (14, 3.0)]);
+        let ka_subject = oral_qd_subject(15, &samples, 1.1);
+        let iv_plan = clearance_plan(Kernel::Analytical);
+        let iv_subject = repeated_occasions_subject(3, 24.0, 4);
+        for (label, plan, subject) in [
+            ("every-dose Ka K=15", &ka_plan, &ka_subject),
+            ("IV 24h", &iv_plan, &iv_subject),
+        ] {
+            let schedule = build_subject_schedule(&every_dose_rule(), subject).unwrap();
+            let arrow = block_along(
+                plan,
+                subject,
+                &schedule,
+                BlockSearchDirection::TruncatedHessian,
+                1e-10,
+            );
+            let jacobian = block_along(
+                plan,
+                subject,
+                &schedule,
+                BlockSearchDirection::LookaheadJacobian,
+                1e-10,
+            );
+            assert!(arrow.converged && jacobian.converged, "{label}");
+            for (a, b) in arrow.mode.iter().zip(&jacobian.mode) {
+                assert!((a - b).abs() < 1e-8, "{label}: {a} vs {b}");
+            }
+            assert!(
+                (arrow.laplace_nll - jacobian.laplace_nll).abs() < 1e-9,
+                "{label}: {} vs {}",
+                arrow.laplace_nll,
+                jacobian.laplace_nll
+            );
+        }
+    }
+
+    #[test]
+    fn the_jacobian_direction_agrees_across_kernels() {
+        let _guard = crate::telemetry::test_guard();
+        let analytical = clearance_plan(Kernel::Analytical);
+        let ode = clearance_plan(Kernel::GenericOde);
+        let subject = off_profile_iv_subject(&analytical, 2.0);
+        let ode_subject = off_profile_iv_subject(&ode, 2.0);
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let a = block_along(
+            &analytical,
+            &subject,
+            &schedule,
+            BlockSearchDirection::LookaheadJacobian,
+            1e-6,
+        );
+        let o = block_along(
+            &ode,
+            &ode_subject,
+            &schedule,
+            BlockSearchDirection::LookaheadJacobian,
+            1e-6,
+        );
+        assert!(a.converged && o.converged, "{a:?} {o:?}");
+        for (x, y) in a.mode.iter().zip(&o.mode) {
+            assert!(
+                (x - y).abs() < 1e-4,
+                "analytical={:?} ode={:?}",
+                a.mode,
+                o.mode
+            );
+        }
     }
 
     #[test]

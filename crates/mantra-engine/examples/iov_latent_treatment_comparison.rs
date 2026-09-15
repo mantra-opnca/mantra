@@ -24,7 +24,9 @@
 //! `validation/scripts/plot_iov_latent_treatments.py` renders it.
 
 use mantra_data::{DoseAdministration, EventKind, EventRecord, SubjectEvents};
-use mantra_engine::block_elimination::evaluate_subject_occasion_aware_block_elimination;
+use mantra_engine::block_elimination::{
+    evaluate_subject_occasion_aware_block_elimination, BlockSearchDirection,
+};
 use mantra_engine::composed_latent_treatment::{
     evaluate_subject_occasion_aware_composed, CarryOverCheck, CarryOverTreatment, ComposedCarrier,
     ComposedLatentTreatmentPolicy,
@@ -323,6 +325,7 @@ fn run_all(
             plan,
             subject,
             schedule,
+            BlockSearchDirection::TruncatedHessian,
             TOLERANCE,
             MAX_ITERATIONS,
             Default::default(),
@@ -347,6 +350,7 @@ fn run_all(
             check: CarryOverCheck::NormalizedSensitivity {
                 tolerance: COMPOSED_TOLERANCE,
             },
+            direction: BlockSearchDirection::TruncatedHessian,
         },
     };
     let (micros, result) = timed(repeats, || {

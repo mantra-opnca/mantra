@@ -24,7 +24,7 @@ use mantra_data::SubjectEvents;
 use mantra_model::{cholesky, ExecutableModelPlan};
 use mantra_types::Result;
 
-use crate::block_elimination::ArrowSchur;
+use crate::block_elimination::{ArrowSchur, EstimatingEquationJacobian};
 use crate::occasion_execution::{
     conditional_nll_occasion_aware_gradient_hessian, evaluate_subject_occasion_aware_laplace,
     laplace_nll_from, newton_mode_search, subject_occasion_aware_data_fisher_information,
@@ -294,6 +294,7 @@ pub fn evaluate_subject_occasion_aware_shrink_to_prior_mean(
             )
             .map(|carrier| (carrier, ()))
         },
+        None,
         ShrinkCurvature::Dense,
         LineSearchMerit::ObjectiveValue,
         tolerance,
@@ -357,11 +358,14 @@ pub(crate) fn fully_shrunk_groups(
 }
 
 /// Which linear algebra a shrunk search uses: dense for the full-width carrier, arrow-structured
-/// for the washout-truncated one (issue #52 Stage 2 composition).
+/// for the washout-truncated one (issue #52 Stage 2 composition). `ArrowWithJacobianSearch`
+/// searches with [`crate::block_elimination::EstimatingEquationJacobian`] steps on the carrier
+/// the caller's `evaluate_search` returns, and keeps the arrow `logdet` at the lifted mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ShrinkCurvature {
     Dense,
     Arrow,
+    ArrowWithJacobianSearch { structured: bool },
 }
 
 /// A Newton search restricted to the identified coordinates, lifted back to full width.
@@ -380,16 +384,21 @@ pub(crate) struct ShrunkModeSearch<X> {
     pub full_gradient_norm: f64,
 }
 
+/// A search-only carrier evaluation for [`shrunk_mode_search`].
+pub(crate) type SearchCarrier<'a> = &'a dyn Fn(&[f64]) -> Result<SubjectModeCarrier>;
+
 /// The shared core of `shrink_to_prior_mean` and the composed treatment: builds the conditional-
 /// prior-mean lift for `shrunk`, searches the projected objective of `evaluate_full` (a full-width
-/// carrier, plus any extra report `X`), and evaluates the full-width carrier and `logdet` at the
-/// lifted mode.
+/// carrier, plus any extra report `X`) — or of `evaluate_search` when given, whose full-width
+/// "Hessian" may be a non-symmetric Jacobian — and evaluates `evaluate_full`'s carrier and
+/// `logdet` at the lifted mode. The projection `Tᵀ M T` is the chain rule for either.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn shrunk_mode_search<F, X>(
     model: &ExecutableModelPlan,
     group_count: usize,
     shrunk: &[usize],
     evaluate_full: F,
+    evaluate_search: Option<SearchCarrier>,
     curvature: ShrinkCurvature,
     merit: LineSearchMerit,
     tolerance: f64,
@@ -414,10 +423,22 @@ where
                 }),
                 Box::new(ArrowSchur::uniform(q, r, group_count)),
             ),
+            ShrinkCurvature::ArrowWithJacobianSearch { structured } => (
+                Box::new(EstimatingEquationJacobian {
+                    q,
+                    block_sizes: projection.searched_block_sizes(),
+                    structured,
+                }),
+                Box::new(ArrowSchur::uniform(q, r, group_count)),
+            ),
         };
     let outcome = newton_mode_search(
         |searched| {
-            let (full, _) = evaluate_full(&projection.lift(searched))?;
+            let lifted = projection.lift(searched);
+            let full = match evaluate_search {
+                Some(evaluate_search) => evaluate_search(&lifted)?,
+                None => evaluate_full(&lifted)?.0,
+            };
             Ok(SubjectModeCarrier {
                 conditional_nll: full.conditional_nll,
                 gradient: projection.project_gradient(&full.gradient),

@@ -18,7 +18,11 @@
 //!    screened subject) — across the section A subjects and two IV clearance designs (occasion
 //!    spacing, and a carry-over gap with off-profile data), and what each tolerance would have done.
 //! D. **Off-profile robustness** — IV occasions whose data sit far from the typical profile, where
-//!    the block search can fail to converge; every such case is counted with its cost.
+//!    the arrow-direction block search can stop without converging; every such case is counted with
+//!    its cost and termination reason.
+//!
+//! Every section runs `block_elimination` along both search directions (the arrow Hessian and the
+//! lookahead-1 Jacobian of the truncated gradient), and the composed lookahead check with each.
 //!
 //! Failures and non-convergence are recorded, never dropped. Wall times are minima over repeats
 //! and vary by machine; every other number is deterministic.
@@ -27,7 +31,9 @@
 //! `validation/scripts/plot_iov_composed_latent_treatment.py` renders it.
 
 use mantra_data::{DoseAdministration, EventKind, EventRecord, SubjectEvents};
-use mantra_engine::block_elimination::evaluate_subject_occasion_aware_block_elimination;
+use mantra_engine::block_elimination::{
+    evaluate_subject_occasion_aware_block_elimination, BlockSearchDirection,
+};
 use mantra_engine::composed_latent_treatment::{
     evaluate_subject_occasion_aware_composed, CarryOverCheck, CarryOverErrorEstimate,
     CarryOverTreatment, ComposedCarrier, ComposedLatentTreatmentPolicy,
@@ -297,6 +303,7 @@ fn policy(threshold: f64, tolerance: f64) -> ComposedLatentTreatmentPolicy {
         threshold,
         CarryOverTreatment::BlockElimination {
             check: CarryOverCheck::NormalizedSensitivity { tolerance },
+            direction: BlockSearchDirection::TruncatedHessian,
         },
     )
 }
@@ -339,6 +346,10 @@ fn composed_json(
             "fallback": r.fallback.as_ref().map(|reason| format!("{reason:?}")),
             "block_attempt_laplace_nll": r.block_attempt.as_ref().and_then(|a| a.laplace_nll),
             "block_attempt_iterations": r.block_attempt.as_ref().map(|a| a.iterations),
+            "block_attempt_termination": r
+                .block_attempt
+                .as_ref()
+                .and_then(|a| a.termination.map(|t| format!("{t:?}"))),
             "max_normalized_dropped_carry_over_sensitivity":
                 r.block_attempt.as_ref().map(|a| a.max_normalized_dropped_carry_over_sensitivity()),
             "carry_over_estimate":
@@ -409,32 +420,45 @@ fn compare(
         Err(e) => json!({"strategy": "structural_marginalization", "error": e.to_string()}),
     });
 
-    let (millis, block) = timed(repeats, || {
-        evaluate_subject_occasion_aware_block_elimination(
-            plan,
-            subject,
-            schedule,
-            TOLERANCE,
-            MAX_ITERATIONS,
-            Default::default(),
-        )
-    });
-    records.push(match block {
-        Ok(r) => json!({
-            "strategy": "block_elimination", "laplace_nll": r.laplace_nll,
-            "delta_vs_joint": r.laplace_nll - reference, "converged": r.converged,
-            "iterations": r.iterations, "wall_time_ms": millis,
-            "searched_width": n, "dual_width": r.sensitivity_width,
-            "max_normalized_dropped_carry_over_sensitivity": r
-                .normalized_dropped_carry_over_sensitivity
-                .iter()
-                .copied()
-                .fold(0.0, f64::max),
-        }),
-        Err(e) => json!({"strategy": "block_elimination", "error": e.to_string()}),
-    });
+    for (name, direction) in [
+        ("block_elimination", BlockSearchDirection::TruncatedHessian),
+        (
+            "block_elimination_jacobian",
+            BlockSearchDirection::LookaheadJacobian,
+        ),
+    ] {
+        let (millis, block) = timed(repeats, || {
+            evaluate_subject_occasion_aware_block_elimination(
+                plan,
+                subject,
+                schedule,
+                direction,
+                TOLERANCE,
+                MAX_ITERATIONS,
+                Default::default(),
+            )
+        });
+        records.push(match block {
+            Ok(r) => json!({
+                "strategy": name, "laplace_nll": r.laplace_nll,
+                "delta_vs_joint": r.laplace_nll - reference, "converged": r.converged,
+                "termination": format!("{:?}", r.termination),
+                "iterations": r.iterations, "wall_time_ms": millis,
+                "searched_width": n, "dual_width": r.sensitivity_width,
+                "max_normalized_dropped_carry_over_sensitivity": r
+                    .normalized_dropped_carry_over_sensitivity
+                    .iter()
+                    .copied()
+                    .fold(0.0, f64::max),
+            }),
+            Err(e) => json!({"strategy": name, "error": e.to_string()}),
+        });
+    }
 
-    let block_check = |check| CarryOverTreatment::BlockElimination { check };
+    let block_check = |check| CarryOverTreatment::BlockElimination {
+        check,
+        direction: BlockSearchDirection::TruncatedHessian,
+    };
     let variants = [
         ("composed_joint", CarryOverTreatment::Joint),
         (
@@ -454,6 +478,15 @@ fn compare(
             block_check(CarryOverCheck::LookaheadOneStep {
                 nats_tolerance: NATS_TOLERANCE,
             }),
+        ),
+        (
+            "composed_lookahead_check_jacobian",
+            CarryOverTreatment::BlockElimination {
+                check: CarryOverCheck::LookaheadOneStep {
+                    nats_tolerance: NATS_TOLERANCE,
+                },
+                direction: BlockSearchDirection::LookaheadJacobian,
+            },
         ),
         (
             "composed_no_fallback",
@@ -723,7 +756,7 @@ error {worst_kept:.4} nats, {rejected_below_1e_2} rejected despite < 0.01 nats, 
 
     // --- D: off-profile robustness --------------------------------------------------------------
     let mut robustness = Vec::new();
-    for scale in [0.2, 0.5, 2.0, 5.0] {
+    for scale in [0.2, 0.3, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0, 5.0] {
         let samples: Vec<(usize, f64)> = (0..3)
             .flat_map(|d| (1..=4).map(move |i| (d, 2.25 * i as f64)))
             .collect();
@@ -735,14 +768,14 @@ error {worst_kept:.4} nats, {rejected_below_1e_2} rejected despite < 0.01 nats, 
             }
         }
         let schedule = build_subject_schedule(&rule(), &subject).unwrap();
-        let (strategies, _) = compare(&iv, &subject, &schedule, 1);
+        let (strategies, _) = compare(&iv, &subject, &schedule, 3);
         print_case(&format!("D observations x{scale}"), &strategies);
         robustness.push(json!({"observation_scale": scale, "spacing_hours": 12.0,
                                "strategies": strategies}));
     }
 
     let report = json!({
-        "schema_version": "mantra.iov-composed-latent-treatment-evidence/v1alpha2",
+        "schema_version": "mantra.iov-composed-latent-treatment-evidence/v1alpha3",
         "settings": {
             "tolerance": TOLERANCE, "max_iterations": MAX_ITERATIONS,
             "relative_information_threshold": RELATIVE_THRESHOLD,

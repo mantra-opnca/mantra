@@ -750,6 +750,10 @@ pub(crate) enum LineSearchMerit {
     /// (`linearized_kappa`'s kappa mode) whose tolerance sits where an exact decrease is no longer
     /// representable in the objective.
     ObjectiveValueWithRoundoffSlack,
+    /// Either the gradient norm or the NLL: for an estimating-equation search whose gradient is
+    /// close to the objective's own far from its root, so a step towards lower NLL is progress even
+    /// when it does not yet lower the gradient norm.
+    GradientNormOrObjectiveValue,
 }
 
 /// Plain Newton iteration with a backtracking line search over whatever coordinates `evaluate`
@@ -786,6 +790,10 @@ where
         let accept = |candidate: &SubjectModeCarrier, start: &SubjectModeCarrier| match merit {
             LineSearchMerit::ObjectiveValue => candidate.conditional_nll <= start.conditional_nll,
             LineSearchMerit::GradientNorm => norm_of(candidate) <= norm_of(start),
+            LineSearchMerit::GradientNormOrObjectiveValue => {
+                norm_of(candidate) <= norm_of(start)
+                    || candidate.conditional_nll <= start.conditional_nll
+            }
             LineSearchMerit::ObjectiveValueWithRoundoffSlack => {
                 candidate.conditional_nll <= start.conditional_nll
                     || (candidate.conditional_nll
@@ -812,8 +820,10 @@ where
             // the only thing that keeps an estimating-equation search honest, and force-accepting a
             // step that raises it just repeats the same failing direction from nearly the same
             // point until the iteration budget runs out.
-            let exhausted =
-                merit == LineSearchMerit::GradientNorm && alpha < GRADIENT_NORM_BACKTRACK_FLOOR;
+            let exhausted = matches!(
+                merit,
+                LineSearchMerit::GradientNorm | LineSearchMerit::GradientNormOrObjectiveValue
+            ) && alpha < GRADIENT_NORM_BACKTRACK_FLOOR;
             if exhausted {
                 termination = SearchTermination::LineSearchExhausted;
                 break 'iterations;
