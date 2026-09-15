@@ -15,12 +15,16 @@
 use mantra_data::{DoseAdministration, EventKind, SubjectEvents};
 use mantra_model::{
     AdministrationRoute, CompiledComponent, DualNumber, ExecutableModelPlan, ForwardValue,
+    SecondOrderDual,
 };
 use mantra_types::{MantraError, Result};
 
-use crate::occasions::lower_for_execution;
-use crate::occasions::SubjectOccasionSchedule;
-use crate::{propagate, Prediction, PredictionRecordState, State};
+use crate::latent_prior::LatentPrior;
+use crate::occasions::{kappa_slot_map, lower_for_execution, SubjectOccasionSchedule};
+use crate::{
+    propagate, record_nll_derivatives, Prediction, PredictionRecordState,
+    PredictionSecondOrderSensitivity, State, SubjectModeCarrier,
+};
 
 fn require_supported_kernel(model: &ExecutableModelPlan) -> Result<()> {
     match &model.kernel {
@@ -214,6 +218,351 @@ extravascular dose"
         )),
         _ => unreachable!("require_supported_kernel already rejected every other kernel"),
     }
+}
+
+/// Occasion-aware exact second-order sensitivity (issue #52 Stage 2 phase 3b, second order):
+/// each prediction's gradient/Hessian is with respect to the subject's *global* latent vector
+/// `[eta; kappa_group_0; ...]`, dimension `latent.len()`. Currently implements the
+/// one-compartment analytical kernel; `generic_ode` lands in a following commit.
+///
+/// A segment's own cl/v/ka are evaluated once at *local* width `q + r`
+/// (`ExecutableModelPlan::second_order_individual_values_with_kappa`, that group's own kappa
+/// alongside eta) and immediately `.embed()`-ed (issue #52 Stage 2 phase 1) into the shared
+/// global width via that group's `kappa_slot_map`, so `propagate`'s state (also seeded at global
+/// width from the start) and every arithmetic operation inside it run at one consistent
+/// dimension for the whole subject — carried-over state's derivative with respect to an earlier
+/// occasion's kappa is exactly preserved across a later switch, rather than being reset to a
+/// fresh local width each segment.
+pub fn simulate_subject_occasion_aware_with_second_order_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    latent: &[f64],
+) -> Result<Vec<PredictionSecondOrderSensitivity>> {
+    require_supported_kernel(model)?;
+    let (eta, kappa_by_group) = split_latent(model, schedule, latent)?;
+    let n = latent.len();
+    match &model.kernel {
+        CompiledComponent::OneCompartmentLinear(kernel) => {
+            let administration = kernel.administration;
+            let lowered = lower_for_execution(subject, schedule)?;
+            let q = model.eta_dimension();
+            let r = model.kappa_dimension();
+            let empty_kappa: [f64; 0] = [];
+            let group_kappa = |group: usize| -> &[f64] {
+                kappa_by_group.get(group).copied().unwrap_or(&empty_kappa)
+            };
+            let embed_value = |value: mantra_model::SecondOrderIndividualValue,
+                               slot_map: &[usize]| {
+                SecondOrderDual {
+                    value: value.value,
+                    gradient: value.eta_gradient,
+                    hessian: value.eta_hessian,
+                }
+                .embed(slot_map, n)
+            };
+            let seed = |group: usize| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
+                let local = model.second_order_individual_values_with_kappa(eta, group_kappa(group))?;
+                let slot_map = kappa_slot_map(group, 0, q, r);
+                Ok((
+                    embed_value(local.clearance, &slot_map),
+                    embed_value(local.volume, &slot_map),
+                    local.absorption_rate.map(|value| embed_value(value, &slot_map)),
+                ))
+            };
+            let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
+            let (mut cl, mut v, mut ka) = seed(active_group)?;
+            let mut state = State {
+                gut: SecondOrderDual::constant(0.0, n),
+                central: SecondOrderDual::constant(0.0, n),
+                infusion_rate: SecondOrderDual::constant(0.0, n),
+                time: 0.0,
+            };
+            let mut sensitivities = Vec::new();
+            let push = |sensitivities: &mut Vec<PredictionSecondOrderSensitivity>,
+                        subject: &SubjectEvents,
+                        record: &mantra_data::EventRecord,
+                        record_state: PredictionRecordState,
+                        observation: Option<f64>,
+                        lloq: Option<f64>,
+                        exclusion_reason: Option<String>,
+                        ratio: &SecondOrderDual| {
+                sensitivities.push(PredictionSecondOrderSensitivity {
+                    prediction: Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: ratio.value,
+                        record_state,
+                        observation,
+                        lloq,
+                        exclusion_reason,
+                    },
+                    eta_gradient: ratio.gradient.clone(),
+                    eta_hessian: ratio.hessian.clone(),
+                });
+            };
+            for (record, &group) in lowered.events.events.iter().zip(&lowered.record_group) {
+                if group != active_group {
+                    active_group = group;
+                    (cl, v, ka) = seed(active_group)?;
+                }
+                propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
+                match &record.event {
+                    EventKind::OccasionSwitch { .. } => {}
+                    EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
+                        unreachable!("lowered before this point")
+                    }
+                    EventKind::BolusDose { amount } => {
+                        if administration == AdministrationRoute::ExtravascularFirstOrder {
+                            return Err(MantraError::Validation(
+                                "bolus event used with extravascular model".into(),
+                            ));
+                        }
+                        state.central = state.central.add(&SecondOrderDual::constant(*amount, n));
+                    }
+                    EventKind::ExtravascularDose { amount } => {
+                        if administration != AdministrationRoute::ExtravascularFirstOrder {
+                            return Err(MantraError::Validation(
+                                "extravascular event used with non-extravascular model".into(),
+                            ));
+                        }
+                        state.gut = state.gut.add(&SecondOrderDual::constant(*amount, n));
+                    }
+                    EventKind::InfusionStart {
+                        rate,
+                        administration: event_administration,
+                    } => {
+                        match event_administration {
+                            DoseAdministration::Iv => {
+                                if administration != AdministrationRoute::Infusion {
+                                    return Err(MantraError::Validation(
+                                        "infusion event used with non-infusion model".into(),
+                                    ));
+                                }
+                            }
+                            DoseAdministration::Extravascular => {
+                                return Err(MantraError::Validation(
+                                    "finite-duration extravascular dose is not supported for \
+one_compartment_linear (no zero-order absorption kernel); use an iv infusion or an instantaneous \
+extravascular dose"
+                                        .into(),
+                                ))
+                            }
+                        }
+                        state.infusion_rate = state
+                            .infusion_rate
+                            .add(&SecondOrderDual::constant(*rate, n));
+                    }
+                    EventKind::InfusionStop { rate, .. } => {
+                        if state.infusion_rate.value() + 1e-12 < *rate {
+                            return Err(MantraError::Validation(
+                                "infusion stop exceeds active rate".into(),
+                            ));
+                        }
+                        state.infusion_rate = SecondOrderDual::constant(
+                            (state.infusion_rate.value() - rate).max(0.0),
+                            n,
+                        );
+                    }
+                    EventKind::Observation { value } => {
+                        let ratio = state.central.divide(&v);
+                        push(
+                            &mut sensitivities,
+                            subject,
+                            record,
+                            PredictionRecordState::Observed,
+                            Some(*value),
+                            None,
+                            None,
+                            &ratio,
+                        );
+                    }
+                    EventKind::CensoredObservation { lloq } => {
+                        let ratio = state.central.divide(&v);
+                        push(
+                            &mut sensitivities,
+                            subject,
+                            record,
+                            PredictionRecordState::Censored,
+                            None,
+                            Some(*lloq),
+                            None,
+                            &ratio,
+                        );
+                    }
+                    EventKind::MissingObservation => {
+                        let ratio = state.central.divide(&v);
+                        push(
+                            &mut sensitivities,
+                            subject,
+                            record,
+                            PredictionRecordState::Missing,
+                            None,
+                            None,
+                            None,
+                            &ratio,
+                        );
+                    }
+                    EventKind::ExcludedObservation { value, reason } => {
+                        let ratio = state.central.divide(&v);
+                        push(
+                            &mut sensitivities,
+                            subject,
+                            record,
+                            PredictionRecordState::Excluded,
+                            *value,
+                            None,
+                            Some(reason.clone()),
+                            &ratio,
+                        );
+                    }
+                }
+            }
+            Ok(sensitivities)
+        }
+        CompiledComponent::GenericOde(_) => Err(MantraError::Unsupported(
+            "occasion-aware generic_ode sensitivities land in a following Stage 2 commit".into(),
+        )),
+        _ => unreachable!("require_supported_kernel already rejected every other kernel"),
+    }
+}
+
+/// Occasion-aware exact gradient and Hessian of the per-subject conditional-mode objective with
+/// respect to the subject's global latent vector `[eta; kappa_group_0; ...]` (issue #52 Stage 2
+/// phase 4, `joint_laplace`'s core): the same chain-rule assembly as
+/// `conditional_nll_gradient_hessian_internal`, but built from
+/// `simulate_subject_occasion_aware_with_second_order_sensitivities` and `LatentPrior` (phase 2)
+/// in place of the eta-only sensitivity pass and the plain `Omega`-only prior.
+#[allow(clippy::needless_range_loop)]
+pub(crate) fn conditional_nll_occasion_aware_gradient_hessian(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    latent: &[f64],
+) -> Result<SubjectModeCarrier> {
+    let n = latent.len();
+    let sensitivities = simulate_subject_occasion_aware_with_second_order_sensitivities(
+        model, subject, schedule, latent,
+    )?;
+    let mut observation_nll_val = 0.0;
+    let mut gradient = vec![0.0; n];
+    let mut hessian = vec![vec![0.0; n]; n];
+    let mut predictions = Vec::with_capacity(sensitivities.len());
+    for sensitivity in &sensitivities {
+        predictions.push(sensitivity.prediction.clone());
+        let Some((record_nll, d1, d2)) =
+            record_nll_derivatives(&sensitivity.prediction, &model.residual)?
+        else {
+            continue;
+        };
+        observation_nll_val += record_nll;
+        for i in 0..n {
+            gradient[i] += d1 * sensitivity.eta_gradient[i];
+            for j in 0..n {
+                hessian[i][j] += d2 * sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j]
+                    + d1 * sensitivity.eta_hessian[i][j];
+            }
+        }
+    }
+    let prior = LatentPrior::new(model, schedule.group_count())?;
+    let prior_nll = prior.nll(latent)?;
+    let prior_gradient = prior.gradient(latent)?;
+    for (g, p) in gradient.iter_mut().zip(&prior_gradient) {
+        *g += p;
+    }
+    prior.hessian_add_into(&mut hessian)?;
+    Ok(SubjectModeCarrier {
+        conditional_nll: observation_nll_val + prior_nll,
+        gradient,
+        hessian,
+        predictions,
+    })
+}
+
+/// The `joint_laplace` strategy's outcome for one subject (issue #52 Stage 2 phase 4's thin
+/// vertical slice): the joint conditional mode over `[eta; kappa]`, its conditional NLL, and the
+/// resulting Laplace approximation of the marginal NLL.
+#[derive(Debug, Clone)]
+pub struct OccasionAwareLaplaceResult {
+    pub mode: Vec<f64>,
+    pub conditional_nll: f64,
+    pub laplace_nll: f64,
+    pub iterations: usize,
+    pub converged: bool,
+    pub gradient_norm: f64,
+}
+
+/// Finds the joint conditional mode over the subject's full latent vector `[eta;
+/// kappa_group_0; ...]` by plain Newton iteration with a backtracking line search and a Cholesky-
+/// damping-floor fallback for a non-positive-definite Hessian (`mantra_model::
+/// cholesky_with_damping_floor`, the same tool the #77 identifiability/subspace-projection code
+/// already relies on) — deliberately *not* the full production damped-Newton/trust-region search
+/// (`damped_newton_eta_search`), which stays scoped to the eta-only pipeline until `joint_laplace`
+/// graduates past Stage 2's research decision gate. Then evaluates the Laplace approximation of
+/// the marginal NLL exactly as the eta-only pipeline does: `laplace_nll = conditional_nll(mode) +
+/// 0.5*logdet(H) - 0.5*n*ln(2*pi)`.
+///
+/// `joint_laplace` **is** this function: it makes no reduction of the latent vector at all (every
+/// other Stage 2 strategy is a later, alternate path over a subset of these same coordinates or a
+/// different objective entirely — see the plan's "cross-cutting note on the five strategies").
+pub fn evaluate_subject_occasion_aware_laplace(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    tolerance: f64,
+    max_iterations: usize,
+) -> Result<OccasionAwareLaplaceResult> {
+    let n = model.eta_dimension() + model.kappa_dimension() * schedule.group_count();
+    let mut point = vec![0.0; n];
+    let mut carrier =
+        conditional_nll_occasion_aware_gradient_hessian(model, subject, schedule, &point)?;
+    let mut iterations = 0;
+    let mut converged = false;
+    let mut gradient_norm = 0.0;
+    for iteration in 0..max_iterations {
+        iterations = iteration + 1;
+        gradient_norm = carrier.gradient.iter().map(|g| g * g).sum::<f64>().sqrt();
+        if gradient_norm <= tolerance {
+            converged = true;
+            break;
+        }
+        let mut damping = 0.0;
+        let lower = mantra_model::cholesky_with_damping_floor(&carrier.hessian, &mut damping)?;
+        let step = crate::solve_cholesky(&lower, &carrier.gradient)?;
+        let starting_nll = carrier.conditional_nll;
+        let mut alpha = 1.0_f64;
+        loop {
+            let candidate: Vec<f64> = point
+                .iter()
+                .zip(&step)
+                .map(|(p, s)| p - alpha * s)
+                .collect();
+            let candidate_carrier = conditional_nll_occasion_aware_gradient_hessian(
+                model, subject, schedule, &candidate,
+            )?;
+            if candidate_carrier.conditional_nll <= starting_nll || alpha < 1e-8 {
+                point = candidate;
+                carrier = candidate_carrier;
+                break;
+            }
+            alpha *= 0.5;
+        }
+    }
+    let mut final_damping = 0.0;
+    let final_lower =
+        mantra_model::cholesky_with_damping_floor(&carrier.hessian, &mut final_damping)?;
+    let logdet = crate::logdet_from_cholesky(&final_lower);
+    let laplace_nll =
+        carrier.conditional_nll + 0.5 * logdet - 0.5 * n as f64 * (2.0 * std::f64::consts::PI).ln();
+    Ok(OccasionAwareLaplaceResult {
+        mode: point,
+        conditional_nll: carrier.conditional_nll,
+        laplace_nll,
+        iterations,
+        converged,
+        gradient_norm,
+    })
 }
 
 #[cfg(test)]
@@ -424,6 +773,298 @@ mod tests {
                 .unwrap_err()
                 .to_string()
                 .contains("latent dimension")
+        );
+    }
+
+    #[test]
+    fn second_order_sensitivities_match_finite_differences_of_the_value_only_simulation() {
+        let plan = iov_plan();
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                tagged_dose(0.0, "tablet"),
+                observation(1.0, 1, 0.0),
+                observation(6.0, 2, 0.0),
+                tagged_dose(48.0, "solution"),
+                observation(49.0, 4, 0.0),
+                observation(54.0, 5, 0.0),
+            ],
+        };
+        let schedule = build_subject_schedule(&formulation_rule(), &subject).unwrap();
+        assert_eq!(schedule.group_count(), 2);
+        let latent = [0.05, -0.1, 0.03, 0.2, -0.15];
+        let n = latent.len();
+        let sensitivities = simulate_subject_occasion_aware_with_second_order_sensitivities(
+            &plan, &subject, &schedule, &latent,
+        )
+        .unwrap();
+        let value_at = |latent: &[f64]| -> Vec<f64> {
+            simulate_subject_occasion_aware(&plan, &subject, &schedule, latent)
+                .unwrap()
+                .into_iter()
+                .map(|p| p.prediction)
+                .collect()
+        };
+        let step = 1e-6;
+        for i in 0..n {
+            let mut plus = latent;
+            let mut minus = latent;
+            plus[i] += step;
+            minus[i] -= step;
+            let values_plus = value_at(&plus);
+            let values_minus = value_at(&minus);
+            for (record_index, sensitivity) in sensitivities.iter().enumerate() {
+                let fd = (values_plus[record_index] - values_minus[record_index]) / (2.0 * step);
+                assert!(
+                    (sensitivity.eta_gradient[i] - fd).abs() < 1e-5,
+                    "record {record_index}, coordinate {i}: {} vs fd {fd}",
+                    sensitivity.eta_gradient[i]
+                );
+            }
+        }
+        // The Hessian is checked via a second finite difference of the gradient itself.
+        for i in 0..n {
+            let mut plus = latent;
+            let mut minus = latent;
+            plus[i] += step;
+            minus[i] -= step;
+            let plus_sensitivities =
+                simulate_subject_occasion_aware_with_second_order_sensitivities(
+                    &plan, &subject, &schedule, &plus,
+                )
+                .unwrap();
+            let minus_sensitivities =
+                simulate_subject_occasion_aware_with_second_order_sensitivities(
+                    &plan, &subject, &schedule, &minus,
+                )
+                .unwrap();
+            for record_index in 0..sensitivities.len() {
+                for j in 0..n {
+                    let fd = (plus_sensitivities[record_index].eta_gradient[j]
+                        - minus_sensitivities[record_index].eta_gradient[j])
+                        / (2.0 * step);
+                    assert!(
+                        (sensitivities[record_index].eta_hessian[i][j] - fd).abs() < 1e-3,
+                        "record {record_index}, ({i},{j}): {} vs fd {fd}",
+                        sensitivities[record_index].eta_hessian[i][j]
+                    );
+                }
+            }
+        }
+        // Occasion 1's predictions (indices 0-1) are *exactly* independent of kappa_1 (global
+        // slot 4): kappa_1's own group does not exist yet at t=1/6, so its dual never carries a
+        // nonzero derivative before the switch that introduces it, by construction of `embed`.
+        for record_index in [0, 1] {
+            assert_eq!(sensitivities[record_index].eta_gradient[4], 0.0);
+        }
+        // Occasion 2's predictions (indices 2-3) are only *nearly* independent of kappa_0 (slot
+        // 3): a genuine one-compartment carry-over from occasion 1's leftover drug persists (this
+        // is real pharmacokinetics, not a bug — exact zero here would actually indicate the state
+        // was wrongly reset at the switch instead of carried over), just small after ~14
+        // elimination half-lives of washout.
+        for record_index in [2, 3] {
+            assert!(
+                sensitivities[record_index].eta_gradient[3].abs() < 1e-2,
+                "carry-over sensitivity should be small, not exactly zero: {}",
+                sensitivities[record_index].eta_gradient[3]
+            );
+        }
+    }
+
+    #[test]
+    fn conditional_nll_gradient_hessian_matches_finite_differences_of_the_nll_itself() {
+        let plan = iov_plan();
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                tagged_dose(0.0, "tablet"),
+                observation(1.0, 1, 2.4),
+                tagged_dose(48.0, "solution"),
+                observation(49.0, 3, 2.6),
+            ],
+        };
+        let schedule = build_subject_schedule(&formulation_rule(), &subject).unwrap();
+        let latent = [0.05, -0.1, 0.03, 0.2, -0.15];
+        let n = latent.len();
+        let nll_at = |latent: &[f64]| -> f64 {
+            conditional_nll_occasion_aware_gradient_hessian(&plan, &subject, &schedule, latent)
+                .unwrap()
+                .conditional_nll
+        };
+        let carrier =
+            conditional_nll_occasion_aware_gradient_hessian(&plan, &subject, &schedule, &latent)
+                .unwrap();
+        let step = 1e-6;
+        for i in 0..n {
+            let mut plus = latent;
+            let mut minus = latent;
+            plus[i] += step;
+            minus[i] -= step;
+            let fd = (nll_at(&plus) - nll_at(&minus)) / (2.0 * step);
+            assert!(
+                (carrier.gradient[i] - fd).abs() < 1e-4,
+                "coordinate {i}: {} vs fd {fd}",
+                carrier.gradient[i]
+            );
+        }
+        // Cross-group Hessian blocks are only *nearly* zero here (the t=49 record's carry-over
+        // sensitivity to kappa_0 is small but real, per the same reasoning as
+        // `second_order_sensitivities_...`'s carry-over check above); LatentPrior's own
+        // contribution is exactly block-diagonal (covered directly by latent_prior's own tests),
+        // so this residual is entirely the data term's genuine carry-over.
+        assert!(carrier.hessian[3][4].abs() < 1e-2);
+        assert!(carrier.hessian[4][3].abs() < 1e-2);
+        assert_eq!(
+            carrier.hessian[3][4], carrier.hessian[4][3],
+            "Hessian must stay symmetric"
+        );
+    }
+
+    /// A minimal one-eta, one-kappa, single-occasion IV bolus model — built inline rather than as
+    /// a checked-in fixture, since this is the exact 2-random-effect shape
+    /// `reference_marginal_loglik_2d` is designed for (issue #52 Stage 2's RQ1 thin vertical
+    /// slice: `joint_laplace` end to end against an independent nested-quadrature oracle).
+    fn single_eta_single_kappa_iv_plan(omega: f64, pi: f64) -> ExecutableModelPlan {
+        let package = serde_json::json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": {
+                "id": "iv-one-eta-one-kappa",
+                "parameters": [
+                    {"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                    {"id": "V", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                    {"id": "SIGMA_PROP", "value": 0.1, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
+                ],
+                "random_effects": [
+                    {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[omega * omega]]},
+                    {
+                        "id": "IOV", "effects": ["KAPPA_CL"], "covariance": [[pi * pi]],
+                        "level": {"occasion": {
+                            "trigger": {"kind": "dose"},
+                            "sharing": {"mode": "independent"},
+                            "before_first_boundary": "own_occasion"
+                        }}
+                    }
+                ],
+                "individual_parameters": [
+                    {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                        {"op": "fixed", "id": "CL"},
+                        {"op": "exp", "arg": {"op": "add", "args": [
+                            {"op": "random_effect", "id": "ETA_CL"},
+                            {"op": "random_effect", "id": "KAPPA_CL"}
+                        ]}}
+                    ]}},
+                    {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+                ],
+                "components": [
+                    {"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus", "clearance": "CL_i", "volume": "V_i"}
+                ],
+                "endpoints": [
+                    {"id": "DV", "component": "PK", "prediction": "central_concentration", "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}
+                ]
+            },
+            "data_bindings": [],
+            "capability_requirements": [],
+            "extensions": {}
+        });
+        mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    }
+
+    #[test]
+    fn joint_laplace_agrees_closely_with_an_independent_nested_quadrature_oracle_on_rich_data() {
+        let (omega, pi) = (0.2, 0.15);
+        let plan = single_eta_single_kappa_iv_plan(omega, pi);
+        // One dose (one occasion, K=1), then a rich, well-identified sampling schedule.
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: std::iter::once(mantra_data::EventRecord {
+                subject: SubjectId("s1".into()),
+                time: 0.0,
+                order: None,
+                source_row: 0,
+                event: EventKind::Dose {
+                    administration: DoseAdministration::Iv,
+                    amount: Some(100.0),
+                    rate: None,
+                    duration: None,
+                    lag: None,
+                    bioavailability: None,
+                    tags: BTreeMap::new(),
+                },
+            })
+            .chain((1..12).map(|i| {
+                let time = i as f64 * 0.75;
+                mantra_data::EventRecord {
+                    subject: SubjectId("s1".into()),
+                    time,
+                    order: None,
+                    source_row: i,
+                    // Deterministic, plausible-looking concentrations; the exact values do not
+                    // matter for an accuracy comparison between two methods evaluating the *same*
+                    // likelihood, only that the design is dense enough to identify eta and kappa.
+                    event: EventKind::Observation {
+                        value: 5.0 * (-0.2 * time).exp(),
+                    },
+                }
+            }))
+            .collect(),
+        };
+        let rule = OccasionRule {
+            trigger: OccasionTrigger::Dose {
+                every_nth: None,
+                administration_change: false,
+                tag_change: None,
+            },
+            sharing: OccasionSharing::Independent,
+            before_first_boundary: PreBoundaryPolicy::OwnOccasion,
+            missing_value: None,
+        };
+        let schedule = build_subject_schedule(&rule, &subject).unwrap();
+        assert_eq!(schedule.group_count(), 1);
+
+        let laplace =
+            evaluate_subject_occasion_aware_laplace(&plan, &subject, &schedule, 1e-8, 50).unwrap();
+        assert!(laplace.converged, "{:?}", laplace);
+
+        // Independent oracle: reference_marginal_loglik_2d nests two nested 1D Simpson
+        // quadratures over standard-normal (z1, z2), treating (eta, kappa) as the two coordinates
+        // of a diagonal (block-independent) 2x2 covariance — omega and pi are separate blocks, so
+        // their joint Cholesky is exactly diag(omega, pi).
+        let data_nll = |eta: f64, kappa: f64| -> f64 {
+            let latent = [eta, kappa];
+            let predictions =
+                simulate_subject_occasion_aware(&plan, &subject, &schedule, &latent).unwrap();
+            predictions
+                .iter()
+                .filter_map(|prediction| {
+                    record_nll_derivatives(prediction, &plan.residual)
+                        .unwrap()
+                        .map(|(nll, _, _)| nll)
+                })
+                .sum()
+        };
+        let omega_chol = [[omega, 0.0], [0.0, pi]];
+        // reference_marginal_loglik_2d returns the marginal *log-likelihood* log p(y)
+        // (log(E[exp(-g)])), not an NLL — negate it to compare against laplace_nll's NLL
+        // convention (matching evaluate_subject_detailed_inner's own laplace_nll sign).
+        let reference_log_likelihood =
+            mantra_reference::marginal_likelihood::reference_marginal_loglik_2d(
+                data_nll, omega_chol, 8.0, 200,
+            );
+        let reference_nll = -reference_log_likelihood;
+
+        // RQ1 evidence: joint_laplace's accuracy against an independent oracle on rich data. The
+        // PK prediction is nonlinear in (eta, kappa) (the ODE's exponential elimination), so
+        // agreement is close but not machine-precision — that exactness is reserved for Phase 8's
+        // purpose-built linear "integrator" oracle, where Laplace is exact by construction.
+        let relative_error = (laplace.laplace_nll - reference_nll).abs() / reference_nll.abs();
+        assert!(
+            relative_error < 0.01,
+            "laplace_nll={}, reference_nll={reference_nll}, relative_error={relative_error}",
+            laplace.laplace_nll
         );
     }
 }

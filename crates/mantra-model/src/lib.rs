@@ -1419,6 +1419,21 @@ pub struct ExecutableModelPlan {
     pub individual_parameter_definitions: BTreeMap<SemanticId, Expression>,
 }
 
+/// A `SecondOrderDual` seeded as coordinate `index` of a `dimension`-wide space: `value` at that
+/// value, the standard basis vector for the gradient, zero Hessian — shared by
+/// `second_order_individual_values` and its occasion-aware sibling
+/// `second_order_individual_values_with_kappa` so both build the identical seeded-coordinate
+/// shape regardless of whether `index` names an eta or a kappa slot.
+fn seeded_second_order_dual(value: f64, index: usize, dimension: usize) -> SecondOrderDual {
+    let mut gradient = vec![0.0; dimension];
+    gradient[index] = 1.0;
+    SecondOrderDual {
+        value,
+        gradient,
+        hessian: vec![vec![0.0; dimension]; dimension],
+    }
+}
+
 impl ExecutableModelPlan {
     pub fn eta_dimension(&self) -> usize {
         self.eta_ids.len()
@@ -1911,8 +1926,73 @@ impl ExecutableModelPlan {
                 self.eta_ids.len()
             )));
         }
-        let kernel = self.analytical_kernel()?;
         let dimension = self.eta_ids.len();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| (id, seeded_second_order_dual(eta[index], index, dimension)))
+            .collect();
+        self.second_order_individual_values_from_random(&random, dimension)
+    }
+
+    /// Occasion-aware sibling of `second_order_individual_values` (issue #52 Stage 2): exact
+    /// gradient and Hessian of each compiled individual parameter in the *local*
+    /// `[eta; kappa_local]` coordinate (dimension `q + r`) — one occasion group's own kappa
+    /// alongside eta, mirroring `individual_values_with_kappa`'s scope exactly. Fixed effects are
+    /// held constant, matching `second_order_individual_values`'s own scope (the conditional-mode
+    /// objective, not the population-level closure). Callers embed the result into the subject's
+    /// shared global latent width via `mantra_engine::occasions::kappa_slot_map` and
+    /// `SecondOrderDual::embed` before combining segments, since two different groups' local
+    /// coordinates are not the same global coordinate.
+    pub fn second_order_individual_values_with_kappa(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+    ) -> Result<SecondOrderIndividualValues> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        if kappa.len() != self.kappa_dimension() {
+            return Err(MantraError::Validation(format!(
+                "kappa dimension {} does not match the compiled occasion-level block's dimension {}",
+                kappa.len(),
+                self.kappa_dimension()
+            )));
+        }
+        let dimension = self.eta_ids.len() + kappa.len();
+        let mut random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| (id, seeded_second_order_dual(eta[index], index, dimension)))
+            .collect();
+        if let Some(occasion_block) = &self.occasion_block {
+            let offset = self.eta_ids.len();
+            random.extend(occasion_block.kappa_ids.iter().cloned().enumerate().map(
+                |(index, id)| {
+                    (
+                        id,
+                        seeded_second_order_dual(kappa[index], offset + index, dimension),
+                    )
+                },
+            ));
+        }
+        self.second_order_individual_values_from_random(&random, dimension)
+    }
+
+    fn second_order_individual_values_from_random(
+        &self,
+        random: &BTreeMap<SemanticId, SecondOrderDual>,
+        dimension: usize,
+    ) -> Result<SecondOrderIndividualValues> {
+        let kernel = self.analytical_kernel()?;
         let fixed: BTreeMap<_, _> = self
             .model
             .parameters
@@ -1924,24 +2004,6 @@ impl ExecutableModelPlan {
                 )
             })
             .collect();
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut gradient = vec![0.0; dimension];
-                gradient[index] = 1.0;
-                (
-                    id,
-                    SecondOrderDual {
-                        value: eta[index],
-                        gradient,
-                        hessian: vec![vec![0.0; dimension]; dimension],
-                    },
-                )
-            })
-            .collect();
         let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
@@ -1950,7 +2012,7 @@ impl ExecutableModelPlan {
             &kernel.clearance,
             definitions,
             &fixed,
-            &random,
+            random,
             &state,
             &mut cache,
             &mut visiting,
@@ -1959,7 +2021,7 @@ impl ExecutableModelPlan {
             &kernel.volume,
             definitions,
             &fixed,
-            &random,
+            random,
             &state,
             &mut cache,
             &mut visiting,
@@ -1972,7 +2034,7 @@ impl ExecutableModelPlan {
                     id,
                     definitions,
                     &fixed,
-                    &random,
+                    random,
                     &state,
                     &mut cache,
                     &mut visiting,
@@ -8978,6 +9040,58 @@ mod tests {
         ));
         let plan = load_value(&ode_value).unwrap().package.compile().unwrap();
         assert_eq!(plan.kappa_dimension(), 1);
+    }
+
+    #[test]
+    fn second_order_individual_values_with_kappa_matches_finite_differences() {
+        let plan = load_value(&iov_fixture())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let eta = [0.1, -0.2, 0.05];
+        let kappa = [0.15];
+        let dual = plan
+            .second_order_individual_values_with_kappa(&eta, &kappa)
+            .unwrap();
+        // dimension = q(3) + r(1) = 4; last coordinate is the kappa slot.
+        assert_eq!(dual.clearance.eta_gradient.len(), 4);
+        let step = 1e-6;
+        let clearance_at = |eta: &[f64], kappa: &[f64]| {
+            plan.individual_values_with_kappa(eta, kappa)
+                .unwrap()
+                .clearance
+        };
+        // Finite-difference the joint [eta; kappa] gradient against the (much simpler) plain
+        // f64 evaluator, an independent check that never touches SecondOrderDual at all.
+        let coordinates: Vec<(usize, bool)> = vec![(0, false), (1, false), (2, false), (0, true)];
+        for (i, (index, is_kappa)) in coordinates.iter().enumerate() {
+            let mut eta_plus = eta;
+            let mut eta_minus = eta;
+            let mut kappa_plus = kappa;
+            let mut kappa_minus = kappa;
+            if *is_kappa {
+                kappa_plus[*index] += step;
+                kappa_minus[*index] -= step;
+            } else {
+                eta_plus[*index] += step;
+                eta_minus[*index] -= step;
+            }
+            let fd = (clearance_at(&eta_plus, &kappa_plus)
+                - clearance_at(&eta_minus, &kappa_minus))
+                / (2.0 * step);
+            assert!(
+                (dual.clearance.eta_gradient[i] - fd).abs() < 1e-4,
+                "coordinate {i}: {} vs fd {fd}",
+                dual.clearance.eta_gradient[i]
+            );
+        }
+        // CL_i = CL*exp(eta_cl + kappa), so d2/d(kappa)^2 = CL_i itself (exponential fixed point).
+        assert!((dual.clearance.eta_hessian[3][3] - dual.clearance.value).abs() < 1e-9);
+        // Rejects the wrong kappa shape, exactly like the plain (f64) sibling.
+        assert!(plan
+            .second_order_individual_values_with_kappa(&eta, &[])
+            .is_err());
     }
 
     #[test]

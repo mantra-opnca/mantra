@@ -13,21 +13,15 @@
 //! recomputations — or, worse, drops the `K·` multiplier entirely — fails a test, not just a
 //! benchmark.
 //!
-//! This type only holds the prior; it is not yet wired into any engine call site (`eta_prior_nll`
-//! and friends are untouched). Wiring happens where Stage 2's later phases actually need it
-//! (piecewise kernel execution and the occasion-aware inner conditional-mode search), so there is
-//! no speculative edit to a call site with no caller yet.
+//! `eta_prior_nll` and friends are deliberately untouched (that "no speculative call-site edits"
+//! phase-2 discipline is now satisfied): `mantra_engine::occasion_execution::
+//! conditional_nll_occasion_aware_gradient_hessian` is this type's first caller.
 
 use mantra_model::{cholesky, ExecutableModelPlan};
 use mantra_types::Result;
 
 use crate::{logdet_from_cholesky, solve_cholesky};
 
-// Issue #52 Stage 2 phase 2: this type has no caller yet — wiring lands in the phase that
-// actually needs it (piecewise kernel execution and the occasion-aware inner conditional-mode
-// search), per the plan's "no speculative call-site edits" discipline. `#[allow(dead_code)]`
-// is temporary and must be removed once that wiring lands.
-#[allow(dead_code)]
 pub(crate) struct LatentPrior {
     omega_lower: Vec<Vec<f64>>,
     pi_lower: Vec<Vec<f64>>,
@@ -36,7 +30,6 @@ pub(crate) struct LatentPrior {
     k: usize,
 }
 
-#[allow(dead_code)]
 fn quadratic_form(lower: &[Vec<f64>], x: &[f64]) -> Result<f64> {
     let solved = solve_cholesky(lower, x)?;
     Ok(x.iter().zip(solved).map(|(a, b)| a * b).sum())
@@ -45,7 +38,6 @@ fn quadratic_form(lower: &[Vec<f64>], x: &[f64]) -> Result<f64> {
 /// Adds `lower`'s implied inverse (`(L Lᵀ)⁻¹`) into the `dim×dim` diagonal block of `hessian`
 /// starting at `(offset, offset)`, leaving every other entry untouched — used once for the
 /// `Ω⁻¹` block and once per occasion group for its `Π⁻¹` block.
-#[allow(dead_code)]
 fn add_inverse_block(hessian: &mut [Vec<f64>], lower: &[Vec<f64>], offset: usize) -> Result<()> {
     let dim = lower.len();
     for a in 0..dim {
@@ -59,7 +51,6 @@ fn add_inverse_block(hessian: &mut [Vec<f64>], lower: &[Vec<f64>], offset: usize
     Ok(())
 }
 
-#[allow(dead_code)]
 impl LatentPrior {
     /// Builds the prior for a subject with `k` occasion groups (that subject's own
     /// `SubjectOccasionSchedule::group_count()`). `k` may be `0` regardless of whether
