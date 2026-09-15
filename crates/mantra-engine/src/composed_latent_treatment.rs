@@ -34,6 +34,7 @@ use crate::block_elimination::{
 use crate::occasion_execution::{
     conditional_nll_occasion_aware_gradient_hessian, evaluate_subject_occasion_aware_laplace,
     laplace_nll_from, subject_occasion_aware_data_fisher_information, LineSearchMerit,
+    SearchTermination,
 };
 use crate::occasions::{
     find_marginalizable_boundary, truncate_for_marginalization, SubjectOccasionSchedule,
@@ -132,7 +133,7 @@ pub enum FallbackReason {
     EstimatedErrorAboveTolerance { estimated_nats_error: f64 },
     CheckCurvatureIndefinite { damping: f64 },
     CheckFailed { error: String },
-    BlockNotConverged,
+    BlockNotConverged { termination: SearchTermination },
     BlockFailed { error: String },
 }
 
@@ -142,6 +143,8 @@ pub struct BlockAttempt {
     /// `None` when the attempt failed with an error.
     pub laplace_nll: Option<f64>,
     pub converged: bool,
+    /// `None` when the attempt failed with an error.
+    pub termination: Option<SearchTermination>,
     pub iterations: usize,
     pub dropped_carry_over_sensitivity: Vec<f64>,
     pub normalized_dropped_carry_over_sensitivity: Vec<f64>,
@@ -217,6 +220,7 @@ struct PathOutcome {
     searched_dimension: usize,
     iterations: usize,
     converged: bool,
+    termination: SearchTermination,
     reduced_gradient_norm: f64,
     full_gradient_norm: f64,
     dropped: Vec<f64>,
@@ -301,6 +305,7 @@ pub fn evaluate_subject_occasion_aware_composed(
                 let mut attempt = BlockAttempt {
                     laplace_nll: Some(outcome.laplace_nll),
                     converged: outcome.converged,
+                    termination: Some(outcome.termination),
                     iterations: outcome.iterations,
                     dropped_carry_over_sensitivity: outcome.dropped.clone(),
                     normalized_dropped_carry_over_sensitivity: outcome.normalized_dropped.clone(),
@@ -315,7 +320,9 @@ pub fn evaluate_subject_occasion_aware_composed(
                 };
                 let tolerance = check.tolerance();
                 if !outcome.converged {
-                    fallback = Some(FallbackReason::BlockNotConverged);
+                    fallback = Some(FallbackReason::BlockNotConverged {
+                        termination: outcome.termination,
+                    });
                 } else if let Some(lookahead) = estimate_depth {
                     match estimate_carry_over_error(
                         model,
@@ -353,6 +360,7 @@ pub fn evaluate_subject_occasion_aware_composed(
                 block_attempt = Some(BlockAttempt {
                     laplace_nll: None,
                     converged: false,
+                    termination: None,
                     iterations: 0,
                     dropped_carry_over_sensitivity: Vec::new(),
                     normalized_dropped_carry_over_sensitivity: Vec::new(),
@@ -594,6 +602,7 @@ fn block_path(
             searched_dimension: n,
             iterations: block.iterations,
             converged: block.converged,
+            termination: block.termination,
             reduced_gradient_norm: block.gradient_norm,
             full_gradient_norm: block.gradient_norm,
             dropped: block.dropped_carry_over_sensitivity,
@@ -619,6 +628,7 @@ fn block_path(
         searched_dimension: search.reduced_latent_dimension,
         iterations: search.iterations,
         converged: search.converged,
+        termination: search.termination,
         reduced_gradient_norm: search.reduced_gradient_norm,
         full_gradient_norm: search.full_gradient_norm,
         dropped: search.extra.dropped_carry_over_sensitivity,
@@ -670,6 +680,11 @@ fn joint_path(
             searched_dimension: n,
             iterations: joint.iterations,
             converged: joint.converged,
+            termination: if joint.converged {
+                SearchTermination::Converged
+            } else {
+                SearchTermination::IterationLimit
+            },
             reduced_gradient_norm: joint.gradient_norm,
             full_gradient_norm: joint.gradient_norm,
             dropped: Vec::new(),
@@ -704,6 +719,7 @@ fn joint_path(
         searched_dimension: search.reduced_latent_dimension,
         iterations: search.iterations,
         converged: search.converged,
+        termination: search.termination,
         reduced_gradient_norm: search.reduced_gradient_norm,
         full_gradient_norm: search.full_gradient_norm,
         dropped: Vec::new(),
@@ -1241,11 +1257,57 @@ mod tests {
             Default::default(),
         )
         .unwrap();
-        assert_eq!(result.fallback, Some(FallbackReason::BlockNotConverged));
+        assert_eq!(
+            result.fallback,
+            Some(FallbackReason::BlockNotConverged {
+                termination: SearchTermination::IterationLimit
+            })
+        );
         assert!(!result.block_attempt.unwrap().converged);
         assert_eq!(result.carrier, ComposedCarrier::Joint);
         // The fallback shares the iteration cap, and its own non-convergence is reported too.
         assert!(!result.converged);
+    }
+
+    #[test]
+    fn a_stalled_block_search_stops_on_its_exhausted_line_search_and_falls_back_quickly() {
+        let plan = clearance_plan(Kernel::Analytical);
+        for scale in [0.2, 2.0, 5.0] {
+            let subject = off_profile_iv_subject(&plan, scale);
+            let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+            let result = evaluate_subject_occasion_aware_composed(
+                &plan,
+                &subject,
+                &schedule,
+                &policy(false, None, lookahead_one(0.01)),
+                1e-6,
+                100,
+                Default::default(),
+            )
+            .unwrap();
+            let attempt = result.block_attempt.as_ref().unwrap();
+            // Before the fix each of these spent the whole 100-iteration budget.
+            assert_eq!(
+                result.fallback,
+                Some(FallbackReason::BlockNotConverged {
+                    termination: SearchTermination::LineSearchExhausted
+                }),
+                "scale {scale}"
+            );
+            assert!(attempt.iterations <= 5, "scale {scale}: {attempt:?}");
+            assert_eq!(result.carrier, ComposedCarrier::Joint);
+            assert!(result.converged);
+            let joint = evaluate_subject_occasion_aware_laplace(
+                &plan,
+                &subject,
+                &schedule,
+                1e-6,
+                100,
+                Default::default(),
+            )
+            .unwrap();
+            assert_eq!(result.laplace_nll, joint.laplace_nll, "scale {scale}");
+        }
     }
 
     #[test]

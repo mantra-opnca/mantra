@@ -32,7 +32,7 @@ use mantra_types::{MantraError, Result};
 use crate::latent_prior::LatentPrior;
 use crate::occasion_execution::{
     laplace_nll_from, newton_mode_search, occasion_aware_second_order_pass, LineSearchMerit,
-    ModeLinearAlgebra,
+    ModeLinearAlgebra, SearchTermination,
 };
 use crate::occasions::SubjectOccasionSchedule;
 use crate::ode::DerivativeScope;
@@ -50,6 +50,8 @@ pub struct BlockEliminationResult {
     pub laplace_nll: f64,
     pub iterations: usize,
     pub converged: bool,
+    /// Why the search stopped; a gradient-norm search can also stop on an exhausted line search.
+    pub termination: SearchTermination,
     /// Norm of the *truncated* gradient at `mode` (the convergence criterion).
     pub gradient_norm: f64,
     /// `q + r`: the dual width every sensitivity propagated at.
@@ -409,6 +411,7 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
         mode: outcome.point,
         iterations: outcome.iterations,
         converged: outcome.converged,
+        termination: outcome.termination,
         gradient_norm: outcome.gradient_norm,
         sensitivity_width: q + r,
         full_latent_dimension: n,

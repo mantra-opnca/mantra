@@ -28,7 +28,7 @@ use crate::block_elimination::ArrowSchur;
 use crate::occasion_execution::{
     conditional_nll_occasion_aware_gradient_hessian, evaluate_subject_occasion_aware_laplace,
     laplace_nll_from, newton_mode_search, subject_occasion_aware_data_fisher_information,
-    DenseDampedCholesky, LineSearchMerit, ModeLinearAlgebra,
+    DenseDampedCholesky, LineSearchMerit, ModeLinearAlgebra, SearchTermination,
 };
 use crate::occasions::SubjectOccasionSchedule;
 use crate::{solve_cholesky, SubjectModeCarrier};
@@ -375,6 +375,7 @@ pub(crate) struct ShrunkModeSearch<X> {
     pub reduced_latent_dimension: usize,
     pub iterations: usize,
     pub converged: bool,
+    pub termination: SearchTermination,
     pub reduced_gradient_norm: f64,
     pub full_gradient_norm: f64,
 }
@@ -442,6 +443,7 @@ where
         reduced_latent_dimension,
         iterations: outcome.iterations,
         converged: outcome.converged,
+        termination: outcome.termination,
         reduced_gradient_norm: outcome.gradient_norm,
         full_gradient_norm,
     })

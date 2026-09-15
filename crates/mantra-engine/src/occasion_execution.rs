@@ -716,7 +716,25 @@ pub(crate) struct NewtonModeOutcome {
     pub iterations: usize,
     pub converged: bool,
     pub gradient_norm: f64,
+    pub termination: SearchTermination,
 }
+
+/// Why a Newton mode search stopped (issue #52 Stage 2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SearchTermination {
+    /// The gradient norm reached the tolerance.
+    Converged,
+    /// The iteration budget ran out first.
+    IterationLimit,
+    /// A gradient-norm search found no step along its direction that lowers the merit
+    /// ([`LineSearchMerit::GradientNorm`] only): the direction is not a descent direction for the
+    /// gradient norm there, and further iterations would repeat it from the same point.
+    LineSearchExhausted,
+}
+
+/// Smallest backtracking factor a [`LineSearchMerit::GradientNorm`] search tries before it stops
+/// with [`SearchTermination::LineSearchExhausted`] (`2⁻²⁰`).
+const GRADIENT_NORM_BACKTRACK_FLOOR: f64 = 1.0 / 1_048_576.0;
 
 /// What a backtracking step must not increase to be accepted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -752,13 +770,13 @@ where
     let mut point = start;
     let mut carrier = evaluate(&point)?;
     let mut iterations = 0;
-    let mut converged = false;
+    let mut termination = SearchTermination::IterationLimit;
     let mut gradient_norm = 0.0;
-    for iteration in 0..max_iterations {
+    'iterations: for iteration in 0..max_iterations {
         iterations = iteration + 1;
         gradient_norm = carrier.gradient.iter().map(|g| g * g).sum::<f64>().sqrt();
         if gradient_norm <= tolerance {
-            converged = true;
+            termination = SearchTermination::Converged;
             break;
         }
         let step = linear_algebra.newton_step(&carrier.hessian, &carrier.gradient)?;
@@ -789,6 +807,17 @@ where
             // alpha and try again, rather than propagating the error immediately. Only once alpha
             // has already shrunk below the floor and the solve *still* fails is the error genuine
             // rather than a transient overshoot, so it propagates then.
+            //
+            // A gradient-norm search instead stops at its own floor without moving: its merit is
+            // the only thing that keeps an estimating-equation search honest, and force-accepting a
+            // step that raises it just repeats the same failing direction from nearly the same
+            // point until the iteration budget runs out.
+            let exhausted =
+                merit == LineSearchMerit::GradientNorm && alpha < GRADIENT_NORM_BACKTRACK_FLOOR;
+            if exhausted {
+                termination = SearchTermination::LineSearchExhausted;
+                break 'iterations;
+            }
             match evaluate(&candidate) {
                 Ok(candidate_carrier) => {
                     if accept(&candidate_carrier, &carrier) || alpha < 1e-8 {
@@ -810,8 +839,9 @@ where
         point,
         carrier,
         iterations,
-        converged,
+        converged: termination == SearchTermination::Converged,
         gradient_norm,
+        termination,
     })
 }
 

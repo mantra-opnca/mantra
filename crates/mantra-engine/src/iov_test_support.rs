@@ -292,6 +292,45 @@ pub(crate) fn repeated_occasions_subject(
     subject_from(&records, 1.0)
 }
 
+/// Three IV occasions 12 h apart, four samples each at 2.25–9 h, with values simulated from `plan`
+/// at the latent `[0.1, 0.25, -0.2, 0.1]` (deterministic ±5% noise) and then scaled by
+/// `value_scale`: off the model's profile for any scale far from 1, with ~9% carry-over per switch
+/// on the `iv_iov_plan` clearance model.
+pub(crate) fn off_profile_iv_subject(
+    plan: &ExecutableModelPlan,
+    value_scale: f64,
+) -> SubjectEvents {
+    let mut records = Vec::new();
+    for occasion in 0..3 {
+        let start = 12.0 * occasion as f64;
+        records.push((start, Some(100.0)));
+        records.extend((1..=4).map(|i| (start + 2.25 * i as f64, None)));
+    }
+    let mut subject = subject_from(&records, 1.0);
+    let schedule = crate::occasions::build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+    let predictions = simulate_subject_occasion_aware(
+        plan,
+        &subject,
+        &schedule,
+        &[0.1, 0.25, -0.2, 0.1],
+        Default::default(),
+    )
+    .unwrap();
+    let mut index = 0.0_f64;
+    for event in &mut subject.events {
+        if let EventKind::Observation { value } = &mut event.event {
+            let prediction = predictions
+                .iter()
+                .find(|prediction| prediction.source_row == event.source_row)
+                .unwrap()
+                .prediction;
+            *value = value_scale * prediction * (1.0 + 0.05 * (2.3 * index + 1.0).sin());
+            index += 1.0;
+        }
+    }
+    subject
+}
+
 /// Data-only conditional NLL `-log p(y | latent)`, independent of every strategy's own objective.
 pub(crate) fn data_nll(
     plan: &ExecutableModelPlan,
