@@ -1,7 +1,9 @@
 //! RQ1 evidence for issue #52 Stage 2: all five occasion-level latent-treatment strategies —
 //! `joint_laplace`, `structural_marginalization`, `shrink_to_prior_mean`, `block_elimination`,
-//! and `linearized_kappa` (FO and FOCE) — on shared designs, for the one-compartment IV kernel
-//! with `CL_i = CL·exp(ETA_CL + KAPPA_CL)` and proportional error.
+//! and `linearized_kappa` (FO and FOCE) — plus their composition (`composed_latent_treatment`:
+//! structural trimming → relative-information screening → `block_elimination` with a fallback to
+//! `joint_laplace`) on shared designs, for the one-compartment IV kernel with
+//! `CL_i = CL·exp(ETA_CL + KAPPA_CL)` and proportional error.
 //!
 //! Sections:
 //! A. **Carry-over gap** (K=2): an unsampled dose, then a sampled dose `gap` hours later. Group 0
@@ -23,6 +25,10 @@
 
 use mantra_data::{DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_engine::block_elimination::evaluate_subject_occasion_aware_block_elimination;
+use mantra_engine::composed_latent_treatment::{
+    evaluate_subject_occasion_aware_composed, CarryOverTreatment, ComposedCarrier,
+    ComposedLatentTreatmentPolicy,
+};
 use mantra_engine::linearized_kappa::{
     evaluate_subject_occasion_aware_linearized_kappa, LinearizationPoint,
 };
@@ -49,6 +55,11 @@ const MAX_ITERATIONS: usize = 100;
 /// `shrink_to_prior_mean`'s threshold in sections A–C and E: well above a washed-out carry-over
 /// group's information and well below a sampled group's.
 const SHRINK_THRESHOLD: f64 = 1.0;
+/// The composed treatment's screening threshold on information relative to the prior precision,
+/// and its fallback tolerance on normalized dropped carry-over sensitivity. Evidence settings, not
+/// Gate 1 defaults.
+const COMPOSED_RELATIVE_THRESHOLD: f64 = 0.01;
+const COMPOSED_TOLERANCE: f64 = 0.01;
 /// Simpson panels per axis for the 3D oracle, chosen by convergence: the carry-over designs agree
 /// with 96–160 panels to ~5e-3 nats at 48, while the pi sweep's narrower posteriors are still off by
 /// up to 0.07 at 48 and 0.02 at 72, and converge to ~4e-3 against 128 only at 96. The pi sweep is
@@ -329,6 +340,43 @@ fn run_all(
         Err(e) => failure("block_elimination", e),
     });
 
+    let policy = ComposedLatentTreatmentPolicy {
+        structural_marginalization: true,
+        shrink_relative_information_threshold: Some(COMPOSED_RELATIVE_THRESHOLD),
+        carry_over: CarryOverTreatment::BlockElimination {
+            normalized_dropped_sensitivity_tolerance: COMPOSED_TOLERANCE,
+        },
+    };
+    let (micros, result) = timed(repeats, || {
+        evaluate_subject_occasion_aware_composed(
+            plan,
+            subject,
+            schedule,
+            &policy,
+            TOLERANCE,
+            MAX_ITERATIONS,
+            Default::default(),
+        )
+    });
+    records.push(match result {
+        Ok(r) => json!({
+            "strategy": "composed", "laplace_nll": r.laplace_nll, "converged": r.converged,
+            "iterations": r.iterations, "searched_width": r.searched_latent_dimension,
+            "dual_width": r.sensitivity_width, "wall_time_us": micros, "eta": r.mode[0],
+            "carrier": match r.carrier {
+                ComposedCarrier::Joint => "joint_laplace",
+                ComposedCarrier::BlockElimination => "block_elimination",
+            },
+            "fell_back": r.fallback.is_some(),
+            "fallback": r.fallback.as_ref().map(|reason| format!("{reason:?}")),
+            "marginalized_groups": r.marginalized_groups,
+            "shrunk_coordinates": r.shrunk_coordinates,
+            "max_normalized_dropped_carry_over_sensitivity": r.block_attempt.as_ref()
+                .map(|attempt| attempt.max_normalized_dropped_carry_over_sensitivity()),
+        }),
+        Err(e) => failure("composed", e),
+    });
+
     for (name, point) in [
         ("linearized_kappa_fo", LinearizationPoint::Zero),
         ("linearized_kappa_foce", LinearizationPoint::ConditionalMode),
@@ -529,7 +577,11 @@ fn main() {
     let report = json!({
         "schema_version": "mantra.iov-latent-treatment-comparison/v1alpha1",
         "model": {"omega": OMEGA, "sigma_prop": SIGMA_PROP, "tolerance": TOLERANCE,
-                  "shrink_threshold": SHRINK_THRESHOLD},
+                  "shrink_threshold": SHRINK_THRESHOLD,
+                  "composed": {"structural_marginalization": true,
+                               "shrink_relative_information_threshold": COMPOSED_RELATIVE_THRESHOLD,
+                               "carry_over": "block_elimination",
+                               "normalized_dropped_sensitivity_tolerance": COMPOSED_TOLERANCE}},
         "carry_over_gap": {"pi": pi_a, "reference": "3D quadrature oracle", "cases": carry_over},
         "occasion_spacing": {"pi": pi_b, "reference": "joint_laplace", "cases": spacing_sweep},
         "pi_sweep": {"reference": "3D quadrature oracle", "cases": pi_sweep},

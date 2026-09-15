@@ -1,4 +1,4 @@
-# The five Stage 2 latent-treatment strategies (issue #52)
+# The five Stage 2 latent-treatment strategies and their composition (issue #52)
 
 Stage 2 ("research: inner-problem dimensionality and identifiability", scoped to the
 one-compartment analytical kernel and `generic_ode` only) evaluates a subject's conditional-mode
@@ -146,6 +146,64 @@ spacing; FO is off by 0.1–1.1 nats. As implemented, both are *slower* than `jo
 second-order pass plus dense `N×N` marginal algebra, plus an inner kappa solve for FOCE) — so this
 implementation buys accuracy-vs-model-structure insight, not speed.
 
+## Composition — implemented
+
+**What it does:** `crate::composed_latent_treatment::evaluate_subject_occasion_aware_composed` runs the
+strategies as one pipeline. The policy (`ComposedLatentTreatmentPolicy`) is fully explicit and has no
+default:
+
+1. `structural_marginalization`'s trimming, when requested. If the design forbids it (a pooled
+   group interleaved across the cutoff), the reason is reported and the subject runs untrimmed —
+   exact, only slower.
+2. Screening. A kappa coordinate is pinned to its conditional prior mean when
+   `data_information_ll / (Π⁻¹)_ll < threshold`. This is the relative form §3's evidence pointed to,
+   and it uses the same lift as `shrink_to_prior_mean`, now stored block-diagonally so that
+   projecting an arrow Hessian keeps it arrow-shaped with per-group block sizes.
+3. Carrier. `block_elimination` searches the screened coordinates with the arrow solve. When it
+   fails, does not converge, or its largest normalized dropped carry-over sensitivity exceeds the
+   tolerance, the same trimmed subject is screened with *full-width* information and solved by
+   `joint_laplace`. The block attempt stays in the result.
+
+**Screening and the block carrier agree by construction.** With the block carrier, information is
+read off the washout-truncated pass, so each kappa coordinate counts only its own occasion's
+records. A `CarryOverOnly` group then has exactly zero information, but that changes nothing: its
+truncated gradient is prior-only, so `block_elimination` holds it at κ = 0 with `B_g = 0` and
+`D_g = Π⁻¹`, and its net Laplace contribution is zero. The carry-over information the truncation
+discards is not what screening decides; it is what the dropped-sensitivity diagnostic measures.
+
+**The normalized diagnostic.** The pass reports, per switch, the dropped derivatives of each carried
+compartment with respect to the outgoing kappa. That is the gradient norm and, separately, the
+Frobenius norm of the Hessian entries in the kappa slots (including η–κ). The larger of the two is
+divided by the compartment's peak `|state|` over the subject (`crate::ode::CarryOverTracker`).
+Two alternatives were rejected on derivation and test:
+
+- **Dividing by the state at the switch.** For first-order loss `s = A·exp(−k·e^κ·T)`, `(∂s/∂κ)/s =
+  −k·e^κ·T` *grows* with washout, flagging exactly the switches the truncation handles best.
+- **The gradient alone.** The dropped curvature is `|kT(kT − 1)|·s` against the gradient's `kT·s`.
+  It reaches the Laplace `logdet` through the residual-weighted second-derivative term, so it
+  matters most where data disagree with the typical profile. On an unsampled dose followed 36 h
+  later by off-profile data, the gradient-only value is 0.005 while `block_elimination` is 0.056
+  nats from `joint_laplace`. The Hessian term raises the diagnostic to 0.07.
+
+**Evidence** ([README §5](README.md#5-composed-latent-treatment-stage-2)):
+
+- **Speed on the target scenario.** Every-dose oral Ka IOV (large-scale model, `q = 3`, `r = 1`) at
+  K = 60: `block_elimination` is 18–25× faster than `joint_laplace` and within 0.005 nats. Structural
+  trimming gives 2.7× on sparse subjects. Screening at relative thresholds ≤ 0.1 removes exactly the
+  zero-information groups (searched width 63 → 6–14) at no cost. Shrinking sparse samples (relative
+  0.15–0.27) costs ~0.1 nats.
+- **The fallback diagnostic is not calibrated to nats.** Normalized values of 0.05–0.3 correspond to
+  0.0004 nats (Ka), 0.009 (IV CL, 24 h spacing), and 0.29 (IV CL, off-profile carry-over gap).
+  Consequences:
+  - At tolerance 0.01 every Ka subject falls back and pays for block *and* joint, keeping 3 of 20
+    calibration cases.
+  - At 0.1 it keeps 13, but accepts a 0.056-nat error.
+  - No tolerance separates the families. A state sensitivity cannot know how strongly the likelihood
+    weights the later records, or how far their residuals sit from zero.
+- **Fix in `block_elimination`.** Per-block damping of an indefinite arrow Hessian took ~1e10 steps
+  that the gradient-norm merit accepted. The arrow solve now damps uniformly, exactly like the dense
+  damped Cholesky. See README §5.
+
 ## Decision Gate 1
 
 RQ1 now has accuracy and cost evidence for all five strategies (README §4). What it shows, without
@@ -164,7 +222,16 @@ choosing defaults:
   prior precision (the gap-24h case), which bounds what any Laplace-based strategy can promise
   there.
 
-A per-group strategy-selection policy keyed off informativeness class (and, now, relative
-information and dropped carry-over sensitivity) remains the likely shape of the Gate 1 answer, but
-RQ2–RQ4 evidence (ω/π recovery bias, individual-vs-population identifiability, π → 0) is still
-required before choosing it.
+- Composition works mechanically, and on the every-dose Ka scenario the block carrier is both fast
+  and accurate. Structural trimming and relative-information screening (≤ 0.1) are free.
+- The one piece that does not hold up is the fallback test. A peak-normalized state sensitivity is
+  a coarse screen, not a nats bound, and at any single tolerance it either discards the Ka speed-up
+  or accepts a 0.056-nat error on an off-profile carry-over design. A likelihood-scale check is
+  needed for the fallback to be "no fuss". Candidates:
+  - a full-width Newton decrement at the block mode, about one `joint_laplace` iteration;
+  - weighting the dropped sensitivity by the downstream records' residual-weighted sensitivity.
+
+A per-group strategy-selection policy keyed off informativeness class, relative information and a
+carry-over check remains the likely shape of the Gate 1 answer. Before choosing it, Gate 1 still
+needs two things: a calibrated carry-over check, and the RQ2–RQ4 evidence (ω/π recovery bias,
+individual-vs-population identifiability, π → 0).

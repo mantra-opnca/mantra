@@ -108,6 +108,8 @@ validation:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_structural_marginalization.py .
     cargo run -q --release -p mantra-engine --example iov_latent_treatment_comparison
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_latent_treatments.py .
+    cargo run -q --release -p mantra-engine --example iov_composed_latent_treatment_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_composed_latent_treatment.py .
     cargo run -q --release -p mantra-engine --example bounded_variability_validation
     python3 validation/scripts/verify_bounded_variability_oracle.py .
     python3 validation/scripts/plot_bounded_variability.py .

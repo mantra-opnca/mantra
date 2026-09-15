@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-strategy RQ1 figures for issue #52 Stage 2 (all five latent treatments).
+"""Cross-strategy RQ1 figures for issue #52 Stage 2 (all five latent treatments and their composition).
 
 Reads validation/iov/reports/latent_treatment_comparison.json.
 
@@ -42,6 +42,7 @@ STRATEGIES = [
     ("block_elimination", "block_elimination", "#c98500", "D"),
     ("linearized_kappa_fo", "linearized_kappa (FO)", "#d55181", "v"),
     ("linearized_kappa_foce", "linearized_kappa (FOCE)", "#008300", "P"),
+    ("composed", "composed (structural → shrink → block, fallback)", "#9b7bf0", "X"),
 ]
 
 plt.rcParams.update(
