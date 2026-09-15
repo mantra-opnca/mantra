@@ -246,6 +246,7 @@ pub fn simulate_subject_occasion_aware_with_second_order_sensitivities(
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
     latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
     require_supported_kernel(model)?;
     let (eta, kappa_by_group) = split_latent(model, schedule, latent)?;
@@ -429,9 +430,23 @@ extravascular dose"
             }
             Ok(sensitivities)
         }
-        CompiledComponent::GenericOde(_) => Err(MantraError::Unsupported(
-            "occasion-aware generic_ode sensitivities land in a following Stage 2 commit".into(),
-        )),
+        CompiledComponent::GenericOde(_) => Ok(
+            crate::ode::simulate_subject_ode_occasion_aware_forward_second_order(
+                model,
+                subject,
+                schedule,
+                latent,
+                generic_ode_solver,
+                crate::telemetry::SolveOrder::Second,
+            )?
+            .into_iter()
+            .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+                prediction,
+                eta_gradient: value.gradient,
+                eta_hessian: value.hessian,
+            })
+            .collect(),
+        ),
         _ => unreachable!("require_supported_kernel already rejected every other kernel"),
     }
 }
@@ -448,10 +463,15 @@ pub(crate) fn conditional_nll_occasion_aware_gradient_hessian(
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
     latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<SubjectModeCarrier> {
     let n = latent.len();
     let sensitivities = simulate_subject_occasion_aware_with_second_order_sensitivities(
-        model, subject, schedule, latent,
+        model,
+        subject,
+        schedule,
+        latent,
+        generic_ode_solver,
     )?;
     let mut observation_nll_val = 0.0;
     let mut gradient = vec![0.0; n];
@@ -520,11 +540,17 @@ pub fn evaluate_subject_occasion_aware_laplace(
     schedule: &SubjectOccasionSchedule,
     tolerance: f64,
     max_iterations: usize,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<OccasionAwareLaplaceResult> {
     let n = model.eta_dimension() + model.kappa_dimension() * schedule.group_count();
     let mut point = vec![0.0; n];
-    let mut carrier =
-        conditional_nll_occasion_aware_gradient_hessian(model, subject, schedule, &point)?;
+    let mut carrier = conditional_nll_occasion_aware_gradient_hessian(
+        model,
+        subject,
+        schedule,
+        &point,
+        generic_ode_solver,
+    )?;
     let mut iterations = 0;
     let mut converged = false;
     let mut gradient_norm = 0.0;
@@ -546,13 +572,32 @@ pub fn evaluate_subject_occasion_aware_laplace(
                 .zip(&step)
                 .map(|(p, s)| p - alpha * s)
                 .collect();
-            let candidate_carrier = conditional_nll_occasion_aware_gradient_hessian(
-                model, subject, schedule, &candidate,
-            )?;
-            if candidate_carrier.conditional_nll <= starting_nll || alpha < 1e-8 {
-                point = candidate;
-                carrier = candidate_carrier;
-                break;
+            // A full (or nearly-full) Newton step can overshoot into a region the analytic
+            // one-compartment kernel would happily evaluate (it is closed-form for any finite
+            // eta/kappa) but that drives `generic_ode`'s BDF solver unstable — a solver failure at
+            // a candidate is treated the same as "this step made the objective worse": shrink
+            // alpha and try again, rather than propagating the error immediately. Only once alpha
+            // has already shrunk below the floor and the solve *still* fails is the error genuine
+            // rather than a transient overshoot, so it propagates then.
+            match conditional_nll_occasion_aware_gradient_hessian(
+                model,
+                subject,
+                schedule,
+                &candidate,
+                generic_ode_solver,
+            ) {
+                Ok(candidate_carrier) => {
+                    if candidate_carrier.conditional_nll <= starting_nll || alpha < 1e-8 {
+                        point = candidate;
+                        carrier = candidate_carrier;
+                        break;
+                    }
+                }
+                Err(error) => {
+                    if alpha < 1e-8 {
+                        return Err(error);
+                    }
+                }
             }
             alpha *= 0.5;
         }
@@ -814,7 +859,11 @@ mod tests {
         let latent = [0.05, -0.1, 0.03, 0.2, -0.15];
         let n = latent.len();
         let sensitivities = simulate_subject_occasion_aware_with_second_order_sensitivities(
-            &plan, &subject, &schedule, &latent,
+            &plan,
+            &subject,
+            &schedule,
+            &latent,
+            Default::default(),
         )
         .unwrap();
         let value_at = |latent: &[f64]| -> Vec<f64> {
@@ -849,12 +898,20 @@ mod tests {
             minus[i] -= step;
             let plus_sensitivities =
                 simulate_subject_occasion_aware_with_second_order_sensitivities(
-                    &plan, &subject, &schedule, &plus,
+                    &plan,
+                    &subject,
+                    &schedule,
+                    &plus,
+                    Default::default(),
                 )
                 .unwrap();
             let minus_sensitivities =
                 simulate_subject_occasion_aware_with_second_order_sensitivities(
-                    &plan, &subject, &schedule, &minus,
+                    &plan,
+                    &subject,
+                    &schedule,
+                    &minus,
+                    Default::default(),
                 )
                 .unwrap();
             for record_index in 0..sensitivities.len() {
@@ -906,13 +963,24 @@ mod tests {
         let latent = [0.05, -0.1, 0.03, 0.2, -0.15];
         let n = latent.len();
         let nll_at = |latent: &[f64]| -> f64 {
-            conditional_nll_occasion_aware_gradient_hessian(&plan, &subject, &schedule, latent)
-                .unwrap()
-                .conditional_nll
+            conditional_nll_occasion_aware_gradient_hessian(
+                &plan,
+                &subject,
+                &schedule,
+                latent,
+                Default::default(),
+            )
+            .unwrap()
+            .conditional_nll
         };
-        let carrier =
-            conditional_nll_occasion_aware_gradient_hessian(&plan, &subject, &schedule, &latent)
-                .unwrap();
+        let carrier = conditional_nll_occasion_aware_gradient_hessian(
+            &plan,
+            &subject,
+            &schedule,
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
         let step = 1e-6;
         for i in 0..n {
             let mut plus = latent;
@@ -1116,8 +1184,15 @@ mod tests {
         omega: f64,
         pi: f64,
     ) -> (OccasionAwareLaplaceResult, f64) {
-        let laplace =
-            evaluate_subject_occasion_aware_laplace(plan, subject, schedule, 1e-8, 50).unwrap();
+        let laplace = evaluate_subject_occasion_aware_laplace(
+            plan,
+            subject,
+            schedule,
+            1e-8,
+            50,
+            Default::default(),
+        )
+        .unwrap();
         assert!(laplace.converged, "{:?}", laplace);
         // reference_marginal_loglik_2d nests two 1D Simpson quadratures over standard-normal
         // (z1, z2), treating (eta, kappa) as the two coordinates of a diagonal (block-
@@ -1266,8 +1341,15 @@ mod tests {
         };
         let schedule = build_subject_schedule(&single_occasion_rule(), &subject).unwrap();
         assert_eq!(schedule.group_count(), 4);
-        let laplace =
-            evaluate_subject_occasion_aware_laplace(&plan, &subject, &schedule, 1e-8, 100).unwrap();
+        let laplace = evaluate_subject_occasion_aware_laplace(
+            &plan,
+            &subject,
+            &schedule,
+            1e-8,
+            100,
+            Default::default(),
+        )
+        .unwrap();
         assert!(laplace.converged, "{:?}", laplace);
         // A MAP mode is expected to shrink somewhat toward the occasion-level prior mean with
         // only 7 observations per occasion (precise bias characterization is RQ2's later
@@ -1509,5 +1591,268 @@ mod tests {
                 prediction.prediction
             );
         }
+    }
+
+    fn generic_ode_two_occasion_iv_subject() -> SubjectEvents {
+        SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                mantra_data::EventRecord {
+                    subject: SubjectId("s1".into()),
+                    time: 0.0,
+                    order: None,
+                    source_row: 0,
+                    event: EventKind::Dose {
+                        administration: DoseAdministration::Iv,
+                        amount: Some(100.0),
+                        rate: None,
+                        duration: None,
+                        lag: None,
+                        bioavailability: None,
+                        tags: BTreeMap::new(),
+                    },
+                },
+                mantra_data::EventRecord {
+                    subject: SubjectId("s1".into()),
+                    time: 1.0,
+                    order: None,
+                    source_row: 1,
+                    event: EventKind::Observation { value: 0.0 },
+                },
+                mantra_data::EventRecord {
+                    subject: SubjectId("s1".into()),
+                    time: 48.0,
+                    order: None,
+                    source_row: 2,
+                    event: EventKind::Dose {
+                        administration: DoseAdministration::Iv,
+                        amount: Some(100.0),
+                        rate: None,
+                        duration: None,
+                        lag: None,
+                        bioavailability: None,
+                        tags: BTreeMap::new(),
+                    },
+                },
+                mantra_data::EventRecord {
+                    subject: SubjectId("s1".into()),
+                    time: 49.0,
+                    order: None,
+                    source_row: 3,
+                    event: EventKind::Observation { value: 0.0 },
+                },
+            ],
+        }
+    }
+
+    fn generic_ode_two_occasion_rule() -> OccasionRule {
+        OccasionRule {
+            trigger: OccasionTrigger::Dose {
+                every_nth: None,
+                administration_change: false,
+                tag_change: None,
+            },
+            sharing: OccasionSharing::Independent,
+            before_first_boundary: PreBoundaryPolicy::Reject,
+            missing_value: None,
+        }
+    }
+
+    #[test]
+    fn generic_ode_second_order_sensitivities_match_finite_differences_of_the_value_only_simulation(
+    ) {
+        let (omega, pi) = (0.2, 0.15);
+        let plan = single_eta_single_kappa_generic_ode_plan(omega, pi);
+        let subject = generic_ode_two_occasion_iv_subject();
+        let schedule = build_subject_schedule(&generic_ode_two_occasion_rule(), &subject).unwrap();
+        assert_eq!(schedule.group_count(), 2);
+        let latent = [0.05, 0.3, -0.2];
+        let n = latent.len();
+
+        let sensitivities = simulate_subject_occasion_aware_with_second_order_sensitivities(
+            &plan,
+            &subject,
+            &schedule,
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
+        let value_at = |latent: &[f64]| -> Vec<f64> {
+            simulate_subject_occasion_aware(&plan, &subject, &schedule, latent, Default::default())
+                .unwrap()
+                .into_iter()
+                .map(|p| p.prediction)
+                .collect()
+        };
+        // A perturbed re-simulation through the whole diffsol path, matching this file's other
+        // generic_ode gradient cross-checks (`generic_ode_bolus_matches_closed_form_and_finite_
+        // difference_sensitivities`'s own `h=1e-4`/`1e-3` relative convention) rather than the
+        // one-compartment kernel's tighter closed-form tolerance, since diffsol's own BDF solver
+        // tolerance — not exact arithmetic — is the limiting factor here.
+        let h = 1e-4;
+        for i in 0..n {
+            let mut plus = latent;
+            let mut minus = latent;
+            plus[i] += h;
+            minus[i] -= h;
+            let values_plus = value_at(&plus);
+            let values_minus = value_at(&minus);
+            for (record_index, sensitivity) in sensitivities.iter().enumerate() {
+                let fd = (values_plus[record_index] - values_minus[record_index]) / (2.0 * h);
+                let exact = sensitivity.eta_gradient[i];
+                let scale = exact.abs().max(1.0);
+                assert!(
+                    (exact - fd).abs() / scale < 1e-3,
+                    "record {record_index}, coordinate {i}: {exact} vs fd {fd}"
+                );
+            }
+        }
+        // The Hessian is checked via a second finite difference of the gradient itself — looser
+        // tolerance than the value-gradient check above, since compounding two finite differences
+        // also compounds diffsol's own BDF solver tolerance twice over.
+        let h2 = 1e-3;
+        for i in 0..n {
+            let mut plus = latent;
+            let mut minus = latent;
+            plus[i] += h2;
+            minus[i] -= h2;
+            let plus_sensitivities =
+                simulate_subject_occasion_aware_with_second_order_sensitivities(
+                    &plan,
+                    &subject,
+                    &schedule,
+                    &plus,
+                    Default::default(),
+                )
+                .unwrap();
+            let minus_sensitivities =
+                simulate_subject_occasion_aware_with_second_order_sensitivities(
+                    &plan,
+                    &subject,
+                    &schedule,
+                    &minus,
+                    Default::default(),
+                )
+                .unwrap();
+            for record_index in 0..sensitivities.len() {
+                for j in 0..n {
+                    let fd = (plus_sensitivities[record_index].eta_gradient[j]
+                        - minus_sensitivities[record_index].eta_gradient[j])
+                        / (2.0 * h2);
+                    let exact = sensitivities[record_index].eta_hessian[i][j];
+                    let scale = exact.abs().max(1.0);
+                    assert!(
+                        (exact - fd).abs() / scale < 1e-2,
+                        "record {record_index}, ({i},{j}): {exact} vs fd {fd}"
+                    );
+                }
+            }
+        }
+        // Occasion 1's prediction (index 0, t=1) is exactly independent of kappa_1 (global slot
+        // 2): kappa_1's own group does not exist yet at t=1, so its dual never carries a nonzero
+        // derivative before the switch that introduces it — here by direct construction of the
+        // global-width `random` map (rebuilt only at the switch), rather than `embed()`'s zero-
+        // fill as in the one-compartment kernel's analogous check, but the same exact-zero claim.
+        assert_eq!(sensitivities[0].eta_gradient[2], 0.0);
+        assert_eq!(sensitivities[0].eta_hessian[2][2], 0.0);
+    }
+
+    /// `single_occasion_iv_subject`, rescaled from concentration to raw compartment amount by a
+    /// factor of `V=20.0` — the scale `single_eta_single_kappa_generic_ode_plan`'s endpoint
+    /// predicts in (it reads the compartment's raw amount, unlike the analytical kernel's
+    /// `central/V` endpoint). The `proportional_normal` likelihood both plans share is scale-
+    /// invariant under a common positive rescaling of `(observation, prediction)` together, so
+    /// this produces a statistically equivalent fit problem to `single_occasion_iv_subject` at the
+    /// same design — needed because reusing `single_occasion_iv_subject` unmodified against the
+    /// `generic_ode` plan (as first tried) silently produces a ~20x-scale residual and a wildly
+    /// wrong joint mode, not a wiring bug in the occasion-aware sensitivities themselves.
+    fn single_occasion_ode_subject(observations: usize) -> SubjectEvents {
+        let concentration_subject = single_occasion_iv_subject(observations);
+        SubjectEvents {
+            subject: concentration_subject.subject,
+            events: concentration_subject
+                .events
+                .into_iter()
+                .map(|mut record| {
+                    if let EventKind::Observation { value } = &mut record.event {
+                        *value *= 20.0;
+                    }
+                    record
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn generic_ode_joint_laplace_matches_the_analytical_kernel_and_the_quadrature_oracle() {
+        // RQ1 evidence, generic_ode (issue #52 Stage 2, wiring `joint_laplace` for the second
+        // Stage 2-supported kernel): joint_laplace's mode/NLL for the ODE-integrated kernel should
+        // closely track the analytical kernel's own joint_laplace result on the *same* scientific
+        // model (dA/dt = -(CL_i/V_i)*A is exactly the one-compartment IV kernel's own dynamics) —
+        // a cross-check between two independent numerical pathways (diffsol BDF vs. closed-form
+        // propagate), not against ground truth. It should then also, transitively, agree with the
+        // independent nested-quadrature oracle the analytical kernel's own oracle test uses.
+        let (omega, pi) = (0.2, 0.15);
+        let ode_plan = single_eta_single_kappa_generic_ode_plan(omega, pi);
+        let analytic_plan = single_eta_single_kappa_iv_plan(omega, pi);
+        let ode_subject = single_occasion_ode_subject(11);
+        let analytic_subject = single_occasion_iv_subject(11);
+        let ode_schedule = build_subject_schedule(&single_occasion_rule(), &ode_subject).unwrap();
+        let analytic_schedule =
+            build_subject_schedule(&single_occasion_rule(), &analytic_subject).unwrap();
+        assert_eq!(ode_schedule.group_count(), 1);
+        assert_eq!(analytic_schedule.group_count(), 1);
+
+        let ode_laplace = evaluate_subject_occasion_aware_laplace(
+            &ode_plan,
+            &ode_subject,
+            &ode_schedule,
+            1e-8,
+            50,
+            Default::default(),
+        )
+        .unwrap();
+        assert!(ode_laplace.converged, "{:?}", ode_laplace);
+        let analytic_laplace = evaluate_subject_occasion_aware_laplace(
+            &analytic_plan,
+            &analytic_subject,
+            &analytic_schedule,
+            1e-8,
+            50,
+            Default::default(),
+        )
+        .unwrap();
+        assert!(analytic_laplace.converged, "{:?}", analytic_laplace);
+
+        // The joint *mode* is the meaningful cross-kernel comparison: `proportional_normal`'s
+        // residual ratio `(obs-pred)/(sigma_prop*pred)` is invariant under rescaling
+        // `(obs, pred)` by the same positive constant `V`, so the mode that best fits amount-scale
+        // data must match the mode that best fits the same design's concentration-scale data.
+        // `laplace_nll` itself is deliberately *not* compared directly here: the likelihood's
+        // `log(sigma_prop*pred)` normalizing term picks up an additive `log(V)` shift per
+        // observation under that same rescaling (only the residual ratio is invariant, not the
+        // normalizing constant), so an absolute-NLL comparison across the two unit conventions
+        // would be comparing two different, only offset-related quantities.
+        for (i, (a, b)) in ode_laplace
+            .mode
+            .iter()
+            .zip(&analytic_laplace.mode)
+            .enumerate()
+        {
+            assert!(
+                (a - b).abs() < 1e-2,
+                "mode[{i}]: generic_ode {a} vs analytical {b}"
+            );
+        }
+
+        let (laplace, reference_nll) =
+            laplace_vs_quadrature(&ode_plan, &ode_subject, &ode_schedule, omega, pi);
+        let oracle_relative_error =
+            (laplace.laplace_nll - reference_nll).abs() / reference_nll.abs();
+        assert!(
+            oracle_relative_error < 0.02,
+            "laplace_nll={}, reference_nll={reference_nll}, relative_error={oracle_relative_error}",
+            laplace.laplace_nll
+        );
     }
 }

@@ -102,6 +102,8 @@ validation:
     cargo run -q --release -p mantra-engine --example iov_occasion_gallery
     python3 validation/scripts/verify_iov_occasion_oracle.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_occasions.py .
+    cargo run -q --release -p mantra-engine --example iov_joint_laplace_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_joint_laplace.py .
     cargo run -q --release -p mantra-engine --example bounded_variability_validation
     python3 validation/scripts/verify_bounded_variability_oracle.py .
     python3 validation/scripts/plot_bounded_variability.py .

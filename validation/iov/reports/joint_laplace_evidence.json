@@ -1,0 +1,176 @@
+{
+  "accuracy_vs_sampling_density": [
+    {
+      "analytic": {
+        "converged": true,
+        "iterations": 4,
+        "laplace_nll": -0.0324861964776213,
+        "mode": [
+          0.0033354635611828973,
+          0.0018761982531653794
+        ],
+        "reference_nll": -0.04979355357708015,
+        "relative_error": 0.3475822843747667
+      },
+      "generic_ode": {
+        "converged": true,
+        "iterations": 4,
+        "laplace_nll": 2.9632460600765658,
+        "mode": [
+          0.0033354656567860367,
+          0.0018761994319421455
+        ],
+        "reference_nll": 2.9459386882181073,
+        "relative_error": 0.005874993912017578
+      },
+      "observations": 1
+    },
+    {
+      "analytic": {
+        "converged": true,
+        "iterations": 4,
+        "laplace_nll": -0.6012702463045021,
+        "mode": [
+          0.004032940235528377,
+          0.0022685288824847117
+        ],
+        "reference_nll": -0.6134649947308941,
+        "relative_error": 0.01987847478036041
+      },
+      "generic_ode": {
+        "converged": true,
+        "iterations": 4,
+        "laplace_nll": 5.390194284855455,
+        "mode": [
+          0.004032942126810251,
+          0.0022685299463307655
+        ],
+        "reference_nll": 5.3779994735178605,
+        "relative_error": 0.0022675367295299496
+      },
+      "observations": 2
+    },
+    {
+      "analytic": {
+        "converged": true,
+        "iterations": 4,
+        "laplace_nll": -1.7591625005232787,
+        "mode": [
+          0.004532724703201466,
+          0.002549657645550824
+        ],
+        "reference_nll": -1.7667195060036691,
+        "relative_error": 0.004277422338243378
+      },
+      "generic_ode": {
+        "converged": true,
+        "iterations": 4,
+        "laplace_nll": 10.223766579726721,
+        "mode": [
+          0.004532726305107773,
+          0.0025496585466231224
+        ],
+        "reference_nll": 10.216209515952194,
+        "relative_error": 0.0007397130768243548
+      },
+      "observations": 4
+    },
+    {
+      "analytic": {
+        "converged": true,
+        "iterations": 4,
+        "laplace_nll": -6.109320105193674,
+        "mode": [
+          0.004942385298085989,
+          0.0027800917301733677
+        ],
+        "reference_nll": -6.101986751096629,
+        "relative_error": 0.0012017977744260306
+      },
+      "generic_ode": {
+        "converged": true,
+        "iterations": 6,
+        "laplace_nll": 26.84373488785233,
+        "mode": [
+          0.004942386923229209,
+          0.0027800926443164297
+        ],
+        "reference_nll": 26.851068126470626,
+        "relative_error": 0.00027310789216108353
+      },
+      "observations": 11
+    }
+  ],
+  "cross_kernel_mode_agreement": [
+    {
+      "analytic_mode": [
+        0.0033354635611828973,
+        0.0018761982531653794
+      ],
+      "generic_ode_mode": [
+        0.0033354656567860367,
+        0.0018761994319421455
+      ],
+      "max_abs_mode_difference": 2.095603139368879e-9,
+      "observations": 1
+    },
+    {
+      "analytic_mode": [
+        0.004032940235528377,
+        0.0022685288824847117
+      ],
+      "generic_ode_mode": [
+        0.004032942126810251,
+        0.0022685299463307655
+      ],
+      "max_abs_mode_difference": 1.8912818741667614e-9,
+      "observations": 2
+    },
+    {
+      "analytic_mode": [
+        0.004532724703201466,
+        0.002549657645550824
+      ],
+      "generic_ode_mode": [
+        0.004532726305107773,
+        0.0025496585466231224
+      ],
+      "max_abs_mode_difference": 1.6019063072553186e-9,
+      "observations": 4
+    },
+    {
+      "analytic_mode": [
+        0.004942385298085989,
+        0.0027800917301733677
+      ],
+      "generic_ode_mode": [
+        0.004942386923229209,
+        0.0027800926443164297
+      ],
+      "max_abs_mode_difference": 1.6251432205169336e-9,
+      "observations": 11
+    }
+  ],
+  "multi_occasion_recovery": {
+    "conditional_nll": -7.667001727716516,
+    "converged": true,
+    "laplace_nll": 1.2042764376940758,
+    "recovered_eta": 0.07697859293633075,
+    "recovered_kappa": [
+      0.20082919206056019,
+      -0.1718170363833709,
+      0.1202617752102365,
+      -0.10597347236073985
+    ],
+    "true_eta": 0.05,
+    "true_kappa": [
+      0.25,
+      -0.25,
+      0.15,
+      -0.15
+    ]
+  },
+  "omega": 0.2,
+  "pi": 0.15,
+  "schema_version": "mantra.iov-joint-laplace-evidence/v1alpha1"
+}

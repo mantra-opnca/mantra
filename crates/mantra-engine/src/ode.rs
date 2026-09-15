@@ -5338,6 +5338,224 @@ dose it with bolus/infusion instead"
     Ok(predictions)
 }
 
+/// Occasion-aware second-order `generic_ode` sensitivity (issue #52 Stage 2, wiring `joint_laplace`
+/// for the second Stage 2-supported kernel). Mirrors `simulate_subject_ode_forward_second_order`'s
+/// run-batched shape exactly — the same `solve_ode_segment_second_order`/`solve_ode_run_second_order`/
+/// `push_second_order_prediction` primitives, unchanged — except: (1) it walks
+/// `mantra_engine::occasions::lower_for_execution`'s switch-annotated stream instead of the plain
+/// `mantra_data::lower_doses_for_execution` one, exactly like
+/// `simulate_subject_ode_occasion_aware_forward`'s value-only sibling; and (2) every `SecondOrderDual`
+/// is seeded at the subject's *global* latent width `n = latent.len() = q + r·K` from the start
+/// (fixed effects held constant with a zero `n`-wide gradient/Hessian, eta at its own fixed global
+/// slot for the whole subject, and the *active group's* kappa at its own global slot, rebuilt
+/// whenever the active group changes) — unlike the one-compartment kernel, there is no local-width
+/// seed-then-embed step here, since a `generic_ode` component's derivative expressions reference
+/// `Expression::RandomEffect{id}` directly by id and the existing evaluator already resolves whatever
+/// id is in scope in the `random` map, exactly as `simulate_subject_ode_occasion_aware_forward`'s own
+/// doc comment explains for the value-only case. Because seeding is already at global width, no
+/// `embed()` call is needed on the way out either: a prediction's `SecondOrderDual` gradient/Hessian
+/// are already indexed against the full `[eta; kappa_group_0; ...]` latent vector.
+///
+/// An `OccasionSwitch` record itself carries no state mutation beyond the time-advancing
+/// `solve_ode_segment_second_order` call every record gets: only the `random` map changes,
+/// immediately before the switch record's own step, exactly mirroring the value-only sibling and
+/// the one-compartment kernel's own `active_group`/`seed` pattern in `occasion_execution.rs`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn simulate_subject_ode_occasion_aware_forward_second_order(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    latent: &[f64],
+    solver: GenericOdeSolverPolicy,
+    order: telemetry::SolveOrder,
+) -> Result<Vec<(Prediction, SecondOrderDual)>> {
+    let ode = generic_ode_kernel(model)?;
+    let q = model.eta_dimension();
+    let r = model.kappa_dimension();
+    let k = schedule.group_count();
+    if latent.len() != q + r * k {
+        return Err(MantraError::Validation(format!(
+            "latent dimension {} does not match [eta; kappa] dimension {} (q={q}, r={r}, K={k})",
+            latent.len(),
+            q + r * k
+        )));
+    }
+    let eta = &latent[..q];
+    let n = latent.len();
+    let n_compartments = ode.compartments.len();
+    let endpoint_index = match &model.model.endpoints[0].prediction {
+        PredictionSource::Compartment { id } => ode
+            .compartments
+            .iter()
+            .position(|c| c == id)
+            .ok_or_else(|| {
+                MantraError::Validation("endpoint references unresolved compartment".into())
+            })?,
+        PredictionSource::CentralConcentration => {
+            return Err(MantraError::Unsupported(
+                "central_concentration prediction requires a one_compartment_linear component"
+                    .into(),
+            ))
+        }
+    };
+    let plan = Rc::new(model.clone());
+    let fixed: BTreeMap<SemanticId, SecondOrderDual> = model
+        .model
+        .parameters
+        .iter()
+        .map(|parameter| {
+            (
+                parameter.id.clone(),
+                SecondOrderDual::constant(parameter.value, n),
+            )
+        })
+        .collect();
+    let empty_kappa: [f64; 0] = [];
+    let group_kappa = |group: usize| -> &[f64] {
+        if r == 0 || group >= k {
+            &empty_kappa
+        } else {
+            &latent[q + group * r..q + (group + 1) * r]
+        }
+    };
+    let seed_random = |group: usize| -> BTreeMap<SemanticId, SecondOrderDual> {
+        let mut random = BTreeMap::new();
+        for (index, id) in model.eta_ids.iter().cloned().enumerate() {
+            let mut gradient = vec![0.0; n];
+            gradient[index] = 1.0;
+            random.insert(
+                id,
+                SecondOrderDual {
+                    value: eta[index],
+                    gradient,
+                    hessian: vec![vec![0.0; n]; n],
+                },
+            );
+        }
+        if let Some(occasion_block) = &model.occasion_block {
+            let kappa = group_kappa(group);
+            for (offset, id) in occasion_block.kappa_ids.iter().cloned().enumerate() {
+                let global_index = q + group * r + offset;
+                let mut gradient = vec![0.0; n];
+                gradient[global_index] = 1.0;
+                random.insert(
+                    id,
+                    SecondOrderDual {
+                        value: kappa[offset],
+                        gradient,
+                        hessian: vec![vec![0.0; n]; n],
+                    },
+                );
+            }
+        }
+        random
+    };
+
+    let mut state = OdeStateSecondOrder {
+        compartments: vec![SecondOrderDual::constant(0.0, n); n_compartments],
+        infusion_rate: 0.0,
+        time: 0.0,
+    };
+    let mut predictions: Vec<(Prediction, SecondOrderDual)> = Vec::new();
+    let lowered = lower_for_execution(subject, schedule)?;
+    let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
+    let mut random = seed_random(active_group);
+
+    let events = &lowered.events.events;
+    let groups = &lowered.record_group;
+    let mut i = 0usize;
+    while i < events.len() {
+        if groups[i] != active_group {
+            active_group = groups[i];
+            random = seed_random(active_group);
+        }
+        let run_start = i;
+        while i < events.len() && groups[i] == active_group && is_observation_like(&events[i].event)
+        {
+            i += 1;
+        }
+        if i > run_start {
+            let targets: Vec<f64> = events[run_start..i].iter().map(|r| r.time).collect();
+            let run_states = solve_ode_run_second_order(
+                ode,
+                &plan,
+                &state,
+                &targets,
+                &fixed,
+                &random,
+                solver.second_order,
+                order,
+            )?;
+            for (record, run_state) in events[run_start..i].iter().zip(run_states) {
+                state = run_state;
+                push_second_order_prediction(
+                    &mut predictions,
+                    subject,
+                    record,
+                    &state,
+                    endpoint_index,
+                )?;
+            }
+            continue;
+        }
+
+        let record = &events[i];
+        state = solve_ode_segment_second_order(
+            ode,
+            &plan,
+            &state,
+            record.time,
+            &fixed,
+            &random,
+            solver.second_order,
+            order,
+        )?;
+        match &record.event {
+            EventKind::OccasionSwitch { .. } => {}
+            EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
+                unreachable!(
+                    "unified doses, series events, and occasion switches are lowered before execution"
+                )
+            }
+            EventKind::BolusDose { amount } => {
+                let dose_index = ode
+                    .compartments
+                    .iter()
+                    .position(|id| *id == ode.dose_compartment)
+                    .expect("dose_compartment validated at compile time");
+                state.compartments[dose_index] =
+                    state.compartments[dose_index].add(&SecondOrderDual::constant(*amount, n));
+            }
+            EventKind::ExtravascularDose { .. } => {
+                return Err(MantraError::Validation(
+                    "extravascular event used with a generic_ode model; declare a depot compartment \
+and dose it with bolus/infusion instead"
+                        .into(),
+                ));
+            }
+            EventKind::InfusionStart { rate, .. } => {
+                state.infusion_rate += rate;
+            }
+            EventKind::InfusionStop { rate, .. } => {
+                if state.infusion_rate + 1e-12 < *rate {
+                    return Err(MantraError::Validation(
+                        "infusion stop exceeds active rate".into(),
+                    ));
+                }
+                state.infusion_rate = (state.infusion_rate - rate).max(0.0);
+            }
+            EventKind::Observation { .. }
+            | EventKind::CensoredObservation { .. }
+            | EventKind::MissingObservation
+            | EventKind::ExcludedObservation { .. } => {
+                unreachable!("observation-like records are consumed by the run loop above")
+            }
+        }
+        i += 1;
+    }
+    Ok(predictions)
+}
+
 /// Shared prediction-push logic for every observation-like `EventKind`, the `SecondOrderDual`
 /// sibling of `push_observation_prediction`/`push_forward_value_prediction` (this file's own
 /// "duplicate rather than genericize" convention).
