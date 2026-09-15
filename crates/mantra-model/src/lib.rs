@@ -1631,18 +1631,66 @@ impl ExecutableModelPlan {
                 self.eta_ids.len()
             )));
         }
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .zip(eta.iter().copied())
+            .collect();
+        self.individual_values_from_random(&random)
+    }
+
+    /// Occasion-aware sibling of `individual_values` (issue #52 Stage 2): evaluates clearance,
+    /// volume, and absorption rate with one occasion group's kappa in scope alongside eta. `kappa`
+    /// must be empty when the model has no occasion-level block, and must match its
+    /// `kappa_dimension()` otherwise — there is no partial or default-kappa evaluation.
+    pub fn individual_values_with_kappa(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+    ) -> Result<IndividualValues> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        if kappa.len() != self.kappa_dimension() {
+            return Err(MantraError::Validation(format!(
+                "kappa dimension {} does not match the compiled occasion-level block's dimension {}",
+                kappa.len(),
+                self.kappa_dimension()
+            )));
+        }
+        let mut random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .zip(eta.iter().copied())
+            .collect();
+        if let Some(occasion_block) = &self.occasion_block {
+            random.extend(
+                occasion_block
+                    .kappa_ids
+                    .iter()
+                    .cloned()
+                    .zip(kappa.iter().copied()),
+            );
+        }
+        self.individual_values_from_random(&random)
+    }
+
+    fn individual_values_from_random(
+        &self,
+        random: &BTreeMap<SemanticId, f64>,
+    ) -> Result<IndividualValues> {
         let kernel = self.analytical_kernel()?;
         let fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
             .map(|parameter| (parameter.id.clone(), parameter.value))
-            .collect();
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .zip(eta.iter().copied())
             .collect();
         let definitions = &self.individual_parameter_definitions;
         let mut cache = BTreeMap::new();
@@ -1651,7 +1699,7 @@ impl ExecutableModelPlan {
             &kernel.clearance,
             definitions,
             &fixed,
-            &random,
+            random,
             &mut cache,
             &mut visiting,
         )?;
@@ -1659,7 +1707,7 @@ impl ExecutableModelPlan {
             &kernel.volume,
             definitions,
             &fixed,
-            &random,
+            random,
             &mut cache,
             &mut visiting,
         )?;
@@ -1667,7 +1715,7 @@ impl ExecutableModelPlan {
             .absorption_rate
             .as_ref()
             .map(|id| {
-                evaluate_individual(id, definitions, &fixed, &random, &mut cache, &mut visiting)
+                evaluate_individual(id, definitions, &fixed, random, &mut cache, &mut visiting)
             })
             .transpose()?;
         if !clearance.is_finite() || clearance <= 0.0 || !volume.is_finite() || volume <= 0.0 {
@@ -8930,6 +8978,48 @@ mod tests {
         ));
         let plan = load_value(&ode_value).unwrap().package.compile().unwrap();
         assert_eq!(plan.kappa_dimension(), 1);
+    }
+
+    #[test]
+    fn individual_values_with_kappa_folds_kappa_into_the_expression_and_rejects_the_wrong_shape() {
+        let plan = load_value(&iov_fixture())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        // CL_i = CL * exp(ETA_CL + KAPPA_CL), CL = 4.0; eta order is [ETA_CL, ETA_V, ETA_KA].
+        let eta = [0.1, -0.2, 0.05];
+        let kappa = [0.2];
+        let values = plan.individual_values_with_kappa(&eta, &kappa).unwrap();
+        assert!((values.clearance - 4.0 * (0.1_f64 + 0.2).exp()).abs() < 1e-12);
+        // Zero kappa reproduces the plain exp(eta) value CL_i would have with no occasion effect.
+        let zero_kappa = plan.individual_values_with_kappa(&eta, &[0.0]).unwrap();
+        assert!((zero_kappa.clearance - 4.0 * 0.1_f64.exp()).abs() < 1e-12);
+        // individual_values itself cannot evaluate CL_i at all here, since CL_i references
+        // KAPPA_CL and individual_values never puts kappa in scope — the occasion-aware sibling
+        // exists precisely because eta-only evaluation is not merely incomplete but outright
+        // fails once an individual parameter reaches an occasion effect.
+        assert!(plan.individual_values(&eta).is_err());
+        // Wrong-shaped kappa is rejected explicitly, not silently truncated or padded.
+        assert!(plan.individual_values_with_kappa(&eta, &[]).is_err());
+        assert!(plan
+            .individual_values_with_kappa(&eta, &[0.1, 0.2])
+            .is_err());
+        // A model with no occasion block requires an empty kappa slice.
+        let no_occasion = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let no_occasion_eta = [0.1, -0.2, 0.05];
+        assert!(no_occasion
+            .individual_values_with_kappa(&no_occasion_eta, &[])
+            .is_ok());
+        assert!(no_occasion
+            .individual_values_with_kappa(&no_occasion_eta, &[0.1])
+            .is_err());
     }
 
     #[test]
