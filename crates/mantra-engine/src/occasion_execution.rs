@@ -726,13 +726,14 @@ pub enum SearchTermination {
     Converged,
     /// The iteration budget ran out first.
     IterationLimit,
-    /// A gradient-norm search found no step along its direction that lowers the merit
-    /// ([`LineSearchMerit::GradientNorm`] only): the direction is not a descent direction for the
-    /// gradient norm there, and further iterations would repeat it from the same point.
+    /// A gradient-norm or either-or search found no step along its direction that its merit accepts
+    /// ([`LineSearchMerit::GradientNorm`] and [`LineSearchMerit::GradientNormOrObjectiveValue`]
+    /// only): further iterations would repeat the direction from the same point.
     LineSearchExhausted,
 }
 
-/// Smallest backtracking factor a [`LineSearchMerit::GradientNorm`] search tries before it stops
+/// Smallest backtracking factor a [`LineSearchMerit::GradientNorm`] or
+/// [`LineSearchMerit::GradientNormOrObjectiveValue`] search tries before it stops
 /// with [`SearchTermination::LineSearchExhausted`] (`2⁻²⁰`).
 const GRADIENT_NORM_BACKTRACK_FLOOR: f64 = 1.0 / 1_048_576.0;
 
@@ -754,9 +755,19 @@ pub(crate) enum LineSearchMerit {
     ObjectiveValueWithRoundoffSlack,
     /// Either the gradient norm or the NLL: for an estimating-equation search whose gradient is
     /// close to the objective's own far from its root, so a step towards lower NLL is progress even
-    /// when it does not yet lower the gradient norm.
+    /// when it does not yet lower the gradient norm. Neither criterion is monotone along such a
+    /// search, so a step is also refused when it returns to a point already accepted (both values
+    /// within [`REVISIT_RELATIVE_TOLERANCE`]): an every-dose Ka subject at K = 181 otherwise accepted
+    /// an exact three-step cycle (NLL 99 → 2710 → 3832 → 99, each step lowering one of the two)
+    /// until its iteration budget ran out. A stronger guard (a Fletcher–Leyffer filter, or requiring
+    /// a record-low NLL) was tried and rejected: the off-profile searches this merit exists for
+    /// (`block_elimination::tests`, observations × 0.2) need to pass back above earlier values.
     GradientNormOrObjectiveValue,
 }
+
+/// How close, relative to magnitude, both the gradient norm and the NLL of a candidate must be to an
+/// accepted point's for [`LineSearchMerit::GradientNormOrObjectiveValue`] to treat it as a revisit.
+const REVISIT_RELATIVE_TOLERANCE: f64 = 1e-6;
 
 /// Plain Newton iteration with a backtracking line search over whatever coordinates `evaluate`
 /// is parameterized by (issue #52 Stage 2): `joint_laplace` searches the full `[eta; kappa]`
@@ -778,6 +789,10 @@ where
     let mut iterations = 0;
     let mut termination = SearchTermination::IterationLimit;
     let mut gradient_norm = 0.0;
+    let norm_of =
+        |carrier: &SubjectModeCarrier| carrier.gradient.iter().map(|g| g * g).sum::<f64>().sqrt();
+    // Every accepted (gradient norm, NLL) pair, so the either-or merit can refuse a revisit.
+    let mut accepted = vec![(norm_of(&carrier), carrier.conditional_nll)];
     'iterations: for iteration in 0..max_iterations {
         iterations = iteration + 1;
         gradient_norm = carrier.gradient.iter().map(|g| g * g).sum::<f64>().sqrt();
@@ -786,15 +801,22 @@ where
             break;
         }
         let step = linear_algebra.newton_step(&carrier.hessian, &carrier.gradient)?;
-        let norm_of = |carrier: &SubjectModeCarrier| {
-            carrier.gradient.iter().map(|g| g * g).sum::<f64>().sqrt()
-        };
         let accept = |candidate: &SubjectModeCarrier, start: &SubjectModeCarrier| match merit {
             LineSearchMerit::ObjectiveValue => candidate.conditional_nll <= start.conditional_nll,
             LineSearchMerit::GradientNorm => norm_of(candidate) <= norm_of(start),
             LineSearchMerit::GradientNormOrObjectiveValue => {
-                norm_of(candidate) <= norm_of(start)
-                    || candidate.conditional_nll <= start.conditional_nll
+                let norm = norm_of(candidate);
+                let nll = candidate.conditional_nll;
+                // The norm is compared purely relatively (it shrinks by orders near the root, where
+                // an absolute floor would call every converging step a revisit); the NLL relative to
+                // at least 1.
+                let revisits = |&(n, l): &(f64, f64)| {
+                    (norm - n).abs() <= REVISIT_RELATIVE_TOLERANCE * norm.max(n)
+                        && (nll - l).abs()
+                            <= REVISIT_RELATIVE_TOLERANCE * nll.abs().max(l.abs()).max(1.0)
+                };
+                (norm <= norm_of(start) || nll <= start.conditional_nll)
+                    && !accepted.iter().any(revisits)
             }
             LineSearchMerit::ObjectiveValueWithRoundoffSlack => {
                 candidate.conditional_nll <= start.conditional_nll
@@ -833,6 +855,10 @@ where
             match evaluate(&candidate) {
                 Ok(candidate_carrier) => {
                     if accept(&candidate_carrier, &carrier) || alpha < 1e-8 {
+                        accepted.push((
+                            norm_of(&candidate_carrier),
+                            candidate_carrier.conditional_nll,
+                        ));
                         point = candidate;
                         carrier = candidate_carrier;
                         break;
@@ -2254,6 +2280,64 @@ mod tests {
             "laplace_nll={}, reference_nll={reference_nll}, relative_error={oracle_relative_error}",
             laplace.laplace_nll
         );
+    }
+
+    /// Three points the Newton step visits in turn, `0 → 1 → 2 → 0`, with (‖F‖, NLL) values from an
+    /// every-dose Ka subject at K = 181 whose Jacobian block search cycled until its budget ran out:
+    /// each step lowers one of the two against the point it leaves, so "lowers either" accepts every
+    /// step forever. The revisit guard refuses the return to `(443, 99)`, and the search stops on
+    /// its exhausted line search within the first cycle. Off the
+    /// three points every candidate is far worse in both.
+    #[test]
+    fn the_either_or_merit_refuses_to_revisit_a_cycle_that_lowers_one_criterion_at_a_time() {
+        let evaluations = std::cell::Cell::new(0usize);
+        let run = |merit| {
+            evaluations.set(0);
+            newton_mode_search(
+                |x| {
+                    evaluations.set(evaluations.get() + 1);
+                    // (gradient, curvature, NLL): the step `g/h` sends 0 → 1 → 2 → 0.
+                    let near = |target: f64| (x[0] - target).abs() < 1e-9;
+                    let (gradient, hessian, nll) = if near(0.0) {
+                        (-443.0, 443.0, 99.0)
+                    } else if near(1.0) {
+                        (-246.0, 246.0, 2710.0)
+                    } else if near(2.0) {
+                        (226.0, 113.0, 3832.0)
+                    } else {
+                        (1e6, 1.0, 1e6)
+                    };
+                    Ok(SubjectModeCarrier {
+                        conditional_nll: nll,
+                        gradient: vec![gradient],
+                        hessian: vec![vec![hessian]],
+                        predictions: Vec::new(),
+                    })
+                },
+                vec![0.0],
+                1e-6,
+                100,
+                &DenseDampedCholesky,
+                merit,
+            )
+            .unwrap()
+        };
+        let record = run(LineSearchMerit::GradientNormOrObjectiveValue);
+        assert_eq!(record.termination, SearchTermination::LineSearchExhausted);
+        assert_eq!(record.iterations, 3);
+        assert!((record.point[0] - 2.0).abs() < 1e-9);
+        assert!(evaluations.get() < 30, "{}", evaluations.get());
+        // The premise: every step of the cycle lowers ‖F‖ or the NLL against the point it leaves,
+        // so a merit comparing only with the current point would accept all three forever.
+        let cycle = [
+            (443.0, 99.0),
+            (246.0, 2710.0),
+            (226.0, 3832.0),
+            (443.0, 99.0),
+        ];
+        for pair in cycle.windows(2) {
+            assert!(pair[1].0 <= pair[0].0 || pair[1].1 <= pair[0].1);
+        }
     }
 
     /// A stiff 1D quadratic whose NLL is recomputed with rounding noise: near the mode the value comes

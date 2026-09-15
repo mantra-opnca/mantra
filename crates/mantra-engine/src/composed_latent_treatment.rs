@@ -625,13 +625,18 @@ fn block_path(
     let jacobian_search = |latent: &[f64]| {
         truncated_gradient_jacobian_carrier(model, subject, schedule, latent, generic_ode_solver)
     };
-    let (evaluate_search, curvature): (Option<SearchCarrier>, _) = match direction {
-        BlockSearchDirection::TruncatedHessian => (None, ShrinkCurvature::Arrow),
+    // Each direction keeps the merit its unscreened search uses (`block_elimination`): the Jacobian
+    // direction needs a step lowering ‖F‖ or the NLL.
+    let (evaluate_search, curvature, merit): (Option<SearchCarrier>, _, _) = match direction {
+        BlockSearchDirection::TruncatedHessian => {
+            (None, ShrinkCurvature::Arrow, LineSearchMerit::GradientNorm)
+        }
         BlockSearchDirection::LookaheadJacobian => (
             Some(&jacobian_search),
             ShrinkCurvature::ArrowWithJacobianSearch {
                 structured: segment_groups_increase(schedule),
             },
+            LineSearchMerit::GradientNormOrObjectiveValue,
         ),
     };
     let search = shrunk_mode_search(
@@ -641,7 +646,7 @@ fn block_path(
         |latent| washout_truncated_carrier(model, subject, schedule, latent, generic_ode_solver),
         evaluate_search,
         curvature,
-        LineSearchMerit::GradientNorm,
+        merit,
         tolerance,
         max_iterations,
     )?;
@@ -1388,6 +1393,70 @@ mod tests {
             )
             .unwrap();
             assert_eq!(result.laplace_nll, reference.laplace_nll, "scale {scale}");
+        }
+    }
+
+    /// The same off-profile subjects behind a leading unsampled dose two days earlier: its group has
+    /// zero truncated information, so screening pins it and the block search runs through the
+    /// screened path rather than the unscreened `block_elimination` entry point. That path must use
+    /// the Jacobian direction's own globalization (a step lowering ‖F‖ or the NLL). Under
+    /// the plain gradient-norm merit it stopped at iteration 0 on these data, and on 22–29 of the
+    /// 300 subjects of the every-dose Ka large-scale cohort (`validation/iov/README.md` §5).
+    #[test]
+    fn a_screened_jacobian_block_search_keeps_its_globalization_off_profile() {
+        let plan = clearance_plan(Kernel::Analytical);
+        let jacobian_lookahead = CarryOverTreatment::BlockElimination {
+            check: CarryOverCheck::LookaheadOneStep {
+                nats_tolerance: 0.01,
+            },
+            direction: BlockSearchDirection::LookaheadJacobian,
+        };
+        for scale in [0.2, 2.0, 5.0] {
+            let shifted = off_profile_iv_subject(&plan, scale);
+            let mut events = vec![dose(0.0, 0, 100.0)];
+            events.extend(shifted.events.into_iter().map(|mut event| {
+                event.time += 48.0;
+                event.source_row += 1;
+                event
+            }));
+            let subject = SubjectEvents {
+                subject: shifted.subject,
+                events,
+            };
+            let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+            let result = evaluate_subject_occasion_aware_composed(
+                &plan,
+                &subject,
+                &schedule,
+                &policy(false, Some(0.01), jacobian_lookahead),
+                1e-6,
+                100,
+                Default::default(),
+            )
+            .unwrap();
+            assert_eq!(result.shrunk_coordinates, vec![1], "scale {scale}");
+            let attempt = result.block_attempt.as_ref().unwrap();
+            assert_eq!(
+                attempt.termination,
+                Some(SearchTermination::Converged),
+                "scale {scale}: {:?}",
+                result.fallback
+            );
+            // Converged off-profile roots still sit far from joint: the check rejects them (or
+            // refuses to trust its own indefinite curvature), never non-convergence.
+            assert!(
+                matches!(
+                    result.fallback,
+                    Some(FallbackReason::EstimatedErrorAboveTolerance { estimated_nats_error })
+                        if estimated_nats_error > 0.1
+                ) || matches!(
+                    result.fallback,
+                    Some(FallbackReason::CheckCurvatureIndefinite { .. })
+                ),
+                "scale {scale}: {:?}",
+                result.fallback
+            );
+            assert_eq!(result.carrier, ComposedCarrier::Joint);
         }
     }
 
