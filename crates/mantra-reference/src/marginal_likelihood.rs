@@ -134,6 +134,81 @@ pub fn reference_normal_intercept_marginal_loglik(
     -0.5 * n * (2.0 * std::f64::consts::PI).ln() - 0.5 * log_det - 0.5 * quadratic_form
 }
 
+/// Exact marginal log-likelihood of a model linear in its latent vector with independent normal
+/// residuals, $y \sim \mathcal{N}(m, \operatorname{diag}(s) + Z G Z^\top)$: the exact control for
+/// issue #52's variance-component evidence, where a model linear in eta and kappa makes Laplace
+/// exact. `z[i][j]` is `∂y_i/∂latent_j`, `g` the latent covariance and `residual_variance[i]` the
+/// residual variance of record `i`.
+///
+/// Independent of `mantra-engine`'s Cholesky-based Laplace path: the covariance is factored by
+/// Gaussian elimination with partial pivoting, which never assumes positive definiteness and
+/// returns `NaN` when a pivot vanishes.
+pub fn reference_gaussian_marginal_loglik(
+    y: &[f64],
+    mean: &[f64],
+    residual_variance: &[f64],
+    z: &[Vec<f64>],
+    g: &[Vec<f64>],
+) -> f64 {
+    let n = y.len();
+    assert!(mean.len() == n && residual_variance.len() == n && z.len() == n);
+    let latent = g.len();
+    let mut matrix: Vec<Vec<f64>> = (0..n)
+        .map(|i| {
+            (0..n)
+                .map(|j| {
+                    let mut value = 0.0;
+                    for a in 0..latent {
+                        for b in 0..latent {
+                            value += z[i][a] * g[a][b] * z[j][b];
+                        }
+                    }
+                    if i == j {
+                        value + residual_variance[i]
+                    } else {
+                        value
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    let mut rhs: Vec<f64> = y.iter().zip(mean).map(|(yi, mi)| yi - mi).collect();
+    let deviations = rhs.clone();
+    let mut log_det = 0.0;
+    for column in 0..n {
+        let pivot = (column..n)
+            .max_by(|&a, &b| matrix[a][column].abs().total_cmp(&matrix[b][column].abs()))
+            .unwrap();
+        if matrix[pivot][column] == 0.0 {
+            return f64::NAN;
+        }
+        matrix.swap(column, pivot);
+        rhs.swap(column, pivot);
+        let diagonal = matrix[column][column];
+        // A row swap flips the determinant's sign; the covariance's determinant is positive, so
+        // only the magnitudes enter the log.
+        log_det += diagonal.abs().ln();
+        for row in column + 1..n {
+            let factor = matrix[row][column] / diagonal;
+            if factor != 0.0 {
+                let (upper, lower) = matrix.split_at_mut(row);
+                for (target, source) in lower[0][column..].iter_mut().zip(&upper[column][column..])
+                {
+                    *target -= factor * source;
+                }
+                rhs[row] -= factor * rhs[column];
+            }
+        }
+    }
+    let mut solution = vec![0.0; n];
+    for row in (0..n).rev() {
+        let tail: f64 = (row + 1..n).map(|k| matrix[row][k] * solution[k]).sum();
+        solution[row] = (rhs[row] - tail) / matrix[row][row];
+    }
+    let quadratic_form: f64 = deviations.iter().zip(&solution).map(|(d, s)| d * s).sum();
+    -0.5 * n as f64 * (2.0 * std::f64::consts::PI).ln() - 0.5 * log_det - 0.5 * quadratic_form
+}
+
 /// Numerically stable `log(E_z[exp(-g(z))])` for `z ~ N(0, 1)`, via Simpson's rule under a
 /// standard-normal weight, windowed around `g`'s own located minimizer for both numerical
 /// stability (the shift) and actual quadrature accuracy (the window) — see this module's doc for
@@ -380,6 +455,51 @@ pub fn reference_marginal_loglik_3d<F: Fn(f64, f64, f64) -> f64>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A random intercept is `Z = 1`, `G = ω²`: the elimination must reproduce the compound-symmetry
+    /// closed form (a wrong log-determinant or a dropped off-diagonal term fails this).
+    #[test]
+    fn gaussian_marginal_matches_the_normal_intercept_closed_form() {
+        let y = [1.3, 0.2, -0.7, 2.1, 0.9];
+        let (theta, omega, sigma) = (0.4, 0.8, 0.5);
+        let z: Vec<Vec<f64>> = y.iter().map(|_| vec![1.0]).collect();
+        let value = reference_gaussian_marginal_loglik(
+            &y,
+            &[theta; 5],
+            &[sigma * sigma; 5],
+            &z,
+            &[vec![omega * omega]],
+        );
+        let expected = reference_normal_intercept_marginal_loglik(&y, theta, omega, sigma);
+        assert!((value - expected).abs() < 1e-12, "{value} vs {expected}");
+    }
+
+    /// A two-latent design with a slope, occasion-style columns and a correlated `G`, checked
+    /// against the bivariate normal density written out by hand for n = 2.
+    #[test]
+    fn gaussian_marginal_matches_a_hand_expanded_bivariate_density() {
+        let y = [0.9, 2.4];
+        let mean = [1.0, 2.0];
+        let residual = [0.04, 0.09];
+        let z = vec![vec![1.0, 0.5], vec![2.0, 0.0]];
+        let g = vec![vec![0.25, 0.05], vec![0.05, 0.16]];
+        let entry = |i: usize, j: usize| -> f64 {
+            let mut value = 0.0;
+            for a in 0..2 {
+                for b in 0..2 {
+                    value += z[i][a] * g[a][b] * z[j][b];
+                }
+            }
+            value + if i == j { residual[i] } else { 0.0 }
+        };
+        let (v00, v01, v11) = (entry(0, 0), entry(0, 1), entry(1, 1));
+        let det = v00 * v11 - v01 * v01;
+        let (d0, d1) = (y[0] - mean[0], y[1] - mean[1]);
+        let quadratic = (v11 * d0 * d0 - 2.0 * v01 * d0 * d1 + v00 * d1 * d1) / det;
+        let expected = -(2.0 * std::f64::consts::PI).ln() - 0.5 * det.ln() - 0.5 * quadratic;
+        let value = reference_gaussian_marginal_loglik(&y, &mean, &residual, &z, &g);
+        assert!((value - expected).abs() < 1e-12, "{value} vs {expected}");
+    }
 
     #[test]
     fn normal_intercept_closed_form_matches_direct_multivariate_normal_density() {
