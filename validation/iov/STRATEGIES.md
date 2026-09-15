@@ -255,6 +255,30 @@ nats number with the Laplace `logdet` term included.
     below 0.3 nats and 5.7 against an actual 7.1 at × 2, rather than non-convergence. On the Ka
     regimen the two directions reach the same mode, and the Jacobian's `q + 2r` pass costs 0.6–1.5×
     the arrow block time. Composed stays 13–27× faster than joint at K = 60.
+- **At K = 181 on the #16 cohort** (every-dose Ka, 300 subjects, data as is and resimulated with
+  `π = 0.3`; [README §5](README.md#every-dose-ka-on-the-large-scale-cohort-k--181)):
+  - **Speed.** `block_elimination` takes 7–12 ms against 0.9–1.4 s for `joint_laplace`. Composed with
+    the Jacobian direction keeps the block result on 271 (as is) and 283 (resimulated) of 300 subjects.
+    Summed over the population it is 8× and 17× faster than joint, and nearly all of the remaining
+    time is fallbacks.
+  - **Convergence off the zero start.** On data that are on-profile, the arrow direction still stops
+    on its line search for 35 and 50 subjects (mostly monthly-trough Study 2). The Jacobian direction
+    converges on 298 and 298.
+  - **Accumulated error.** Kept block errors are 0.002–0.003 nats at the median on sparse subjects,
+    but 0.007–0.010 on rich ones (p90 0.015–0.023), mostly from the dropped curvature's `logdet`
+    added up over informative switches. A 0.01-nat per-subject tolerance therefore rejects 25 and 14
+    of the 50 rich subjects.
+  - **Calibration holds.** Lookahead-1 estimates have a median relative error of 5% and p90 of 18–19%
+    (for `0.002 < |error| < 0.1`), and every misclassification sits within 0.0025 nats of the
+    tolerance. Far off, the estimate can undershoot badly (0.60 against a 64-nat spurious root), but
+    it still rejects.
+  - **Three search defects found and fixed.**
+    - The screened fallback backtracked on rounding noise (11 s → 1.5 s), fixed with the roundoff
+      slack.
+    - The screened block path dropped the Jacobian direction's merit.
+    - The either-or merit accepted an exact three-step cycle. A step returning to an accepted
+      (`‖F‖`, NLL) pair is now refused. A Fletcher–Leyffer filter and a record-low NLL requirement
+      were both rejected, because they break the × 0.2 off-profile convergence.
 - **Fix in `block_elimination`.** Per-block damping of an indefinite arrow Hessian took ~1e10 steps
   that the gradient-norm merit accepted. The arrow solve now damps uniformly, exactly like the dense
   damped Cholesky. See README §5.
@@ -289,13 +313,24 @@ choosing defaults:
   on 12 h IV spacing, where the estimate was still within 2%). Deciding whether and how to gate on
   the tail, or to raise the lookahead adaptively, is a Gate 1 choice.
 
-A per-group strategy-selection policy keyed off informativeness class, relative information, and a
-nats-scale carry-over check remains the likely shape of the Gate 1 answer. Before choosing it, Gate 1
-still needs three things:
-- a choice of nats tolerance and tail handling;
-- a choice of block search direction. Off-profile subjects no longer cost a full iteration budget:
-  the arrow direction stops within 1–3 iterations, and the Jacobian direction converges so that the
-  nats check decides. On Ka both reach the same mode at similar cost. The open question is whether
-  a converged-and-estimated rejection is worth up to ~1.5× per iteration where the arrow direction
-  would also have converged;
-- the RQ2–RQ4 evidence (ω/π recovery bias, individual-vs-population identifiability, π → 0).
+The K = 181 acceptance measure (README §5) bears on each remaining choice. It picks none of them:
+
+- **Search direction.** The evidence now favours the Jacobian direction on the target scenario itself,
+  not only off-profile. The arrow direction fails to converge from the zero start on 12–17% of cohort
+  subjects, and each of those pays for the block attempt *and* the full-width fallback. The Jacobian
+  direction converges on all but 2 subjects per variant, at ~1.2× the arrow direction's per-subject
+  time where both converge.
+- **Nats tolerance.** A per-subject absolute tolerance does not scale with `K`. The block error adds up
+  over informative switches, so at 0.01 nats about half of the rich subjects fall back. Those are the
+  subjects where the full-width path costs most. Summed over kept results, the population objective
+  moved by +0.19 nats (as is) and −0.02 (resimulated), against a total of 1104.6. So the choice is
+  between a per-subject tolerance scaled by what the subject contributes, and a population-level
+  budget. The tolerance also caps what a fit can see: screening alone at relative information 0.01
+  moves the population objective by +0.61 and +0.38 nats.
+- **Tail handling.** Across the cohort, lookahead-1's tail indicator has median 0.021 and maximum
+  0.15. Its estimate differs from the full-width one by at most 0.006 nats. Nothing here argues for
+  gating on the tail or raising the lookahead for Ka; a long-half-life design would still be needed
+  to test that.
+- **Still needed before Gate 1:** the RQ2–RQ4 evidence (ω/π recovery bias, individual-vs-population
+  identifiability, π → 0). The cohort's as-is variant, which has true `π = 0`, is a natural π → 0
+  design for it.

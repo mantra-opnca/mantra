@@ -110,6 +110,8 @@ validation:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_latent_treatments.py .
     cargo run -q --release -p mantra-engine --example iov_composed_latent_treatment_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_composed_latent_treatment.py .
+    cargo run -q --release -p mantra-engine --example iov_large_scale_ka_evidence -- --mode smoke --output validation/iov/reports/large_scale_ka_smoke.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_large_scale_ka.py . --mode smoke
     cargo run -q --release -p mantra-engine --example bounded_variability_validation
     python3 validation/scripts/verify_bounded_variability_oracle.py .
     python3 validation/scripts/plot_bounded_variability.py .
@@ -338,6 +340,14 @@ geometric-uncertainty-full:
     cargo run -q --release -p mantra-cli -- uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/geometric_uncertainty/fixtures/observed_affine.uncertainty-request.json --output validation/geometric_uncertainty/reports/positive_observed_affine.json
     python3 validation/scripts/verify_geometric_uncertainty_oracle.py . --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_geometric_uncertainty.py . --mode full
+
+# Every-dose Ka IOV (K = 181) on all 300 subjects of the #16 large-scale cohort, for both the
+# checked-in data and data resimulated with Ka IOV, through every Stage 2 latent treatment (issue
+# #52). `just validation` runs a two-subject smoke slice inline instead; the full run needs several
+# CPU-minutes of full-width `joint_laplace` references, so it stays on demand.
+iov-large-scale-ka-full:
+    cargo run -q --release -p mantra-engine --example iov_large_scale_ka_evidence -- --mode full --output validation/iov/reports/large_scale_ka_full.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_large_scale_ka.py . --mode full
 
 # Full 4-tier (D=5,8,11,13) x 8-optimizer sweep plus peak-heap memory profiling (issue #75).
 # `just validation` runs a reduced --tiers 1,2 smoke slice inline instead (issue #168) — this is
