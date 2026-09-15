@@ -124,6 +124,7 @@ pub fn fit_with_optimizer(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
+    mantra_engine::reject_occasion_level_random_effects(initial, "fit_with_optimizer")?;
     validate_eta_predictor_policy(optimizer, policy)?;
     let run = || match optimizer {
         OptimizerKind::NaturalGradient => fit_natural_gradient(initial, population, policy, config),
@@ -1490,6 +1491,7 @@ pub fn fit_natural_gradient(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
+    mantra_engine::reject_occasion_level_random_effects(initial, "fit_natural_gradient")?;
     run_descent(
         initial,
         population,
@@ -1539,6 +1541,7 @@ pub fn fit_euclidean(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
+    mantra_engine::reject_occasion_level_random_effects(initial, "fit_euclidean")?;
     run_descent(
         initial,
         population,
@@ -1582,6 +1585,7 @@ pub fn fit_fisher(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
+    mantra_engine::reject_occasion_level_random_effects(initial, "fit_fisher")?;
     run_descent(
         initial,
         population,
@@ -1637,6 +1641,47 @@ mod tests {
         load_model_package, AdministrationRoute, ObservationLikelihood, StructuralComponent,
     };
     use mantra_types::SubjectId;
+
+    /// Issue #52: fitting has no Π coordinates, so an occasion-level block is rejected explicitly
+    /// by every optimizer, including when an optimizer is called directly.
+    #[test]
+    fn fitting_rejects_occasion_level_random_effects() {
+        let initial = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov.events.json"
+        ))
+        .unwrap()
+        .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        let policy = RuntimePolicy::default();
+        let config = FitConfig::default();
+        let is_rejection = |error: MantraError| matches!(&error, MantraError::Unsupported(message) if message.contains("issue #52"));
+        for optimizer in [
+            OptimizerKind::NaturalGradient,
+            OptimizerKind::Fisher,
+            OptimizerKind::Euclidean,
+            OptimizerKind::Bfgs,
+            OptimizerKind::Lbfgs,
+            OptimizerKind::Rbfgs,
+            OptimizerKind::Rtr,
+        ] {
+            let error =
+                fit_with_optimizer(optimizer, &initial, &population, &policy, &config).unwrap_err();
+            assert!(
+                matches!(&error, MantraError::Unsupported(m) if m.starts_with("fit_with_optimizer")),
+                "{optimizer:?}: {error}"
+            );
+        }
+        assert!(is_rejection(
+            fit_euclidean(&initial, &population, &policy, &config).unwrap_err()
+        ));
+    }
 
     /// A two-eta (ETA_CL, ETA_V) IV-bolus one-compartment model, built the same way
     /// `mantra-information`'s tests build one: drop the oral/absorption pieces off the shared

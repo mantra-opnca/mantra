@@ -558,6 +558,7 @@ pub fn fit_rtr(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
+    mantra_engine::reject_occasion_level_random_effects(initial, "fit_rtr")?;
     fit_rtr_with_hessian_action(initial, population, policy, config)
 }
 

@@ -441,6 +441,7 @@ pub fn fit_bfgs(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
+    mantra_engine::reject_occasion_level_random_effects(initial, "fit_bfgs")?;
     run_quasi_newton(
         initial,
         population,
@@ -463,6 +464,7 @@ pub fn fit_lbfgs(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
+    mantra_engine::reject_occasion_level_random_effects(initial, "fit_lbfgs")?;
     run_quasi_newton(
         initial,
         population,

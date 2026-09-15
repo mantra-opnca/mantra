@@ -36,6 +36,7 @@ pub fn fit_rbfgs(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
+    mantra_engine::reject_occasion_level_random_effects(initial, "fit_rbfgs")?;
     validate_eta_predictor_policy(OptimizerKind::Rbfgs, policy)?;
     clear_closure_cache();
     let mut cache = SubjectModeCache::new();

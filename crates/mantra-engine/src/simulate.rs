@@ -212,6 +212,7 @@ pub fn simulate_subject_stochastic(
     replicate: usize,
     config: &SimulationConfig,
 ) -> Result<Vec<SimulatedRecord>> {
+    crate::reject_occasion_level_random_effects(model, "simulate_subject_stochastic")?;
     let eta = if config.with_random_effects && model.eta_dimension() > 0 {
         let mut eta_rng = KeyedRng::new(
             config.seed,
@@ -315,6 +316,9 @@ pub fn simulate_population_stochastic_with_replicate_models(
     policy: &RuntimePolicy,
     model_hash: &str,
 ) -> Result<SimulationReport> {
+    for model in replicate_models {
+        crate::reject_occasion_level_random_effects(model, "simulate_population_stochastic")?;
+    }
     let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
     ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
 

@@ -210,6 +210,7 @@ pub fn fit_rtr_intrinsic_experimental(
     policy: &RuntimePolicy,
     config: &FitConfig,
 ) -> Result<FitResult> {
+    mantra_engine::reject_occasion_level_random_effects(initial, "fit_rtr_intrinsic_experimental")?;
     validate_eta_predictor_policy(OptimizerKind::Rtr, policy)?;
     if policy.eta_predictor != EtaPredictorMode::Off {
         return Err(MantraError::Validation(

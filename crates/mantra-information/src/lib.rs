@@ -1467,6 +1467,7 @@ pub fn information_decomposition(
     policy: &RuntimePolicy,
     step: f64,
 ) -> Result<InformationDecomposition> {
+    mantra_engine::reject_occasion_level_random_effects(model, "information_decomposition")?;
     match kind {
         InformationKind::IndividualExpectedFimAtEtaZero => {
             expected_fim_eta_zero_decomposition(model, population, step, policy.generic_ode_solver)
@@ -1534,6 +1535,85 @@ mod tests {
         StructuralComponent,
     };
     use mantra_types::{SemanticId, SubjectId};
+
+    /// Issue #52: information has no Π block. Every information kind, and every decomposition
+    /// called directly, rejects an occasion-level block explicitly as `Unsupported`.
+    #[test]
+    fn information_rejects_occasion_level_random_effects() {
+        let model = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov.events.json"
+        ))
+        .unwrap()
+        .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        let policy = RuntimePolicy::default();
+        let step = 1e-4;
+        let assert_rejected = |label: &str, result: Result<InformationDecomposition>| match result {
+            Err(MantraError::Unsupported(message)) => {
+                assert!(message.contains("issue #52"), "{label}: {message}")
+            }
+            Err(other) => panic!("{label}: expected an explicit rejection, got {other}"),
+            Ok(_) => panic!("{label}: an occasion-level block must not produce information"),
+        };
+        for kind in [
+            InformationKind::IndividualExpectedFimAtEtaZero,
+            InformationKind::ConditionalGaussNewton,
+            InformationKind::PopulationObservedHessian,
+            InformationKind::SubjectScoreOuterProduct,
+            InformationKind::OmegaExpectedInformationLogCholesky,
+            InformationKind::ResidualExpectedInformationLogPositive,
+            InformationKind::PopulationConditionalNllObservedHessian,
+            InformationKind::PopulationLaplaceNllObservedHessian,
+            InformationKind::MonteCarloExpectedFim,
+        ] {
+            assert_rejected(
+                &format!("{kind:?}"),
+                information_decomposition(kind, &model, &population, &policy, step),
+            );
+        }
+        let solver = policy.generic_ode_solver;
+        assert_rejected(
+            "expected_fim_eta_zero_decomposition",
+            expected_fim_eta_zero_decomposition(&model, &population, step, solver),
+        );
+        assert_rejected(
+            "conditional_gauss_newton_decomposition",
+            conditional_gauss_newton_decomposition(&model, &population, &policy, step),
+        );
+        assert_rejected(
+            "population_observed_hessian_decomposition",
+            population_observed_hessian_decomposition(&model, &population, &policy, step),
+        );
+        assert_rejected(
+            "subject_score_outer_product_decomposition",
+            subject_score_outer_product_decomposition(&model, &population, &policy, step),
+        );
+        assert_rejected(
+            "expected_information_omega_log_cholesky_decomposition",
+            expected_information_omega_log_cholesky_decomposition(
+                &model,
+                &population,
+                &policy,
+                step,
+            ),
+        );
+        assert_rejected(
+            "expected_information_residual_log_positive_decomposition",
+            expected_information_residual_log_positive_decomposition(
+                &model,
+                &population,
+                &policy,
+                step,
+            ),
+        );
+    }
 
     #[test]
     fn variance_component_information_contribution_damping_is_zero_when_well_conditioned() {

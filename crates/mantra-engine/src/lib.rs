@@ -301,12 +301,31 @@ fn propagate<T: DualNumber>(
     Ok(())
 }
 
+/// Rejects a plan that declares an occasion-level random-effect block on an eta-only path, as
+/// `ExecutableModelPlan::occasion_block`'s contract requires (issue #52). Only
+/// `occasion_execution` and the latent-treatment modules built on it understand occasions; every
+/// other kernel, Laplace, information and fit entry point would otherwise fail later on an
+/// unresolved kappa, or worse, on a path that never reads the individual parameters.
+pub fn reject_occasion_level_random_effects(
+    model: &ExecutableModelPlan,
+    entry_point: &str,
+) -> Result<()> {
+    if model.occasion_block.is_some() {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} does not support occasion-level random effects; use the occasion-aware \
+             evaluators in mantra_engine::occasion_execution (issue #52)"
+        )));
+    }
+    Ok(())
+}
+
 pub fn simulate_subject(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<Prediction>> {
+    reject_occasion_level_random_effects(model, "simulate_subject")?;
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
             let individual = model.individual_values(eta)?;
@@ -443,6 +462,7 @@ pub fn simulate_subject_with_sensitivities(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionSensitivity>> {
+    reject_occasion_level_random_effects(model, "simulate_subject_with_sensitivities")?;
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
             let individual = model.differentiated_individual_values(eta)?;
@@ -647,6 +667,7 @@ pub fn simulate_subject_with_directional_sensitivities(
     directions: &[Vec<f64>],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionDirectionalSensitivity>> {
+    reject_occasion_level_random_effects(model, "simulate_subject_with_directional_sensitivities")?;
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {
             let (fixed, random) = ode::seed_fixed_and_random_directional(model, eta, directions);
@@ -707,6 +728,7 @@ pub fn conditional_nll_directional_derivative(
     directions: &[Vec<f64>],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<f64>> {
+    reject_occasion_level_random_effects(model, "conditional_nll_directional_derivative")?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let sigma: Vec<f64> = model
@@ -786,6 +808,7 @@ pub fn conditional_nll_adjoint_gradient(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<f64>> {
+    reject_occasion_level_random_effects(model, "conditional_nll_adjoint_gradient")?;
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {}
         CompiledComponent::OneCompartmentLinear(_)
@@ -873,6 +896,10 @@ pub fn simulate_subject_with_conditional_mode_directional_sensitivities(
     theta_fixed_direction: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionConditionalModeDirectionalSensitivity>> {
+    reject_occasion_level_random_effects(
+        model,
+        "simulate_subject_with_conditional_mode_directional_sensitivities",
+    )?;
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {}
         CompiledComponent::OneCompartmentLinear(_)
@@ -938,6 +965,10 @@ pub fn conditional_nll_eta_theta_fixed_cross_directional(
     theta_fixed_direction: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<f64>> {
+    reject_occasion_level_random_effects(
+        model,
+        "conditional_nll_eta_theta_fixed_cross_directional",
+    )?;
     let q = eta.len();
     let sensitivities = simulate_subject_with_conditional_mode_directional_sensitivities(
         model,
@@ -977,6 +1008,10 @@ pub fn conditional_mode_eta_theta_directional_sensitivity_with_precomputed_chole
     eta_eta_cholesky_lower: &[Vec<f64>],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<f64>> {
+    reject_occasion_level_random_effects(
+        model,
+        "conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky",
+    )?;
     let cross = conditional_nll_eta_theta_fixed_cross_directional(
         model,
         subject,
@@ -999,6 +1034,10 @@ pub fn conditional_mode_eta_theta_directional_sensitivity(
     theta_fixed_direction: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<f64>> {
+    reject_occasion_level_random_effects(
+        model,
+        "conditional_mode_eta_theta_directional_sensitivity",
+    )?;
     let (_, _, hessian) =
         conditional_nll_gradient_hessian(model, subject, eta, generic_ode_solver)?;
     let lower = cholesky(&hessian)?;
@@ -1033,6 +1072,10 @@ pub fn simulate_subject_with_second_order_sensitivities(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
+    reject_occasion_level_random_effects(
+        model,
+        "simulate_subject_with_second_order_sensitivities",
+    )?;
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
             let individual = model.second_order_individual_values(eta)?;
@@ -1212,6 +1255,10 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+    reject_occasion_level_random_effects(
+        model,
+        "simulate_subject_with_joint_second_order_sensitivities",
+    )?;
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
             let individual = model.joint_second_order_individual_values(eta)?;
@@ -1414,6 +1461,10 @@ pub fn simulate_subject_with_joint_higher_order_sensitivities(
     policy: GradingPolicy,
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
+    reject_occasion_level_random_effects(
+        model,
+        "simulate_subject_with_joint_higher_order_sensitivities",
+    )?;
     simulate_subject_with_joint_derivatives_through_order(
         model,
         subject,
@@ -1434,6 +1485,10 @@ pub fn simulate_subject_with_joint_third_order_sensitivities(
     policy: GradingPolicy,
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
+    reject_occasion_level_random_effects(
+        model,
+        "simulate_subject_with_joint_third_order_sensitivities",
+    )?;
     simulate_subject_with_joint_derivatives_through_order(
         model,
         subject,
@@ -1929,6 +1984,7 @@ pub fn conditional_nll(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<f64> {
+    reject_occasion_level_random_effects(model, "conditional_nll")?;
     let predictions = simulate_subject(model, subject, eta, generic_ode_solver)?;
     Ok(observation_nll(&predictions, &model.residual)? + eta_prior_nll(eta, &model.omega)?)
 }
@@ -2058,6 +2114,7 @@ pub fn conditional_nll_gradient_hessian(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    reject_occasion_level_random_effects(model, "conditional_nll_gradient_hessian")?;
     let carrier =
         conditional_nll_gradient_hessian_internal(model, subject, eta, generic_ode_solver)?;
     Ok((carrier.conditional_nll, carrier.gradient, carrier.hessian))
@@ -2327,6 +2384,7 @@ pub fn conditional_nll_joint_gradient_hessian(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    reject_occasion_level_random_effects(model, "conditional_nll_joint_gradient_hessian")?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta.len();
@@ -2575,6 +2633,7 @@ pub fn conditional_nll_joint_higher_order_derivatives(
     policy: GradingPolicy,
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<HigherOrderDual> {
+    reject_occasion_level_random_effects(model, "conditional_nll_joint_higher_order_derivatives")?;
     conditional_nll_joint_derivatives_through_order(
         model,
         subject,
@@ -2592,6 +2651,7 @@ pub fn conditional_nll_joint_third_order_derivatives(
     policy: GradingPolicy,
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<HigherOrderDual> {
+    reject_occasion_level_random_effects(model, "conditional_nll_joint_third_order_derivatives")?;
     conditional_nll_joint_derivatives_through_order(
         model,
         subject,
@@ -2711,6 +2771,7 @@ pub fn conditional_nll_joint_hessian_vector_jet(
     fixed_residual_direction: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<HigherOrderDual> {
+    reject_occasion_level_random_effects(model, "conditional_nll_joint_hessian_vector_jet")?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta.len();
@@ -2799,6 +2860,7 @@ pub fn conditional_nll_gradient(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>)> {
+    reject_occasion_level_random_effects(model, "conditional_nll_gradient")?;
     let q = eta.len();
     let sensitivities =
         simulate_subject_with_sensitivities(model, subject, eta, generic_ode_solver)?;
@@ -2841,6 +2903,7 @@ pub fn subject_data_fisher_information(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<Vec<f64>>> {
+    reject_occasion_level_random_effects(model, "subject_data_fisher_information")?;
     let q = eta.len();
     let sensitivities =
         simulate_subject_with_sensitivities(model, subject, eta, generic_ode_solver)?;
@@ -3577,6 +3640,15 @@ fn evaluate_subject_detailed_inner(
     policy: &RuntimePolicy,
     seed: Option<&[f64]>,
 ) -> std::result::Result<SubjectEvaluation, SubjectFailure> {
+    if let Err(err) = reject_occasion_level_random_effects(model, "evaluate_subject_detailed") {
+        return Err(SubjectFailure {
+            subject: subject.subject.clone(),
+            stage: EvaluationStage::Predictions,
+            error_kind: classify_subject_error(&err),
+            message: err.to_string(),
+            partial_state: None,
+        });
+    }
     let q = model.eta_dimension();
     let mut eta = vec![0.0; q];
 
@@ -4136,6 +4208,7 @@ pub fn evaluate_subject_seeded(
     policy: &RuntimePolicy,
     seed: Option<&[f64]>,
 ) -> Result<SubjectEvaluation> {
+    reject_occasion_level_random_effects(model, "evaluate_subject_seeded")?;
     evaluate_subject_detailed_seeded(model, subject, policy, seed).map_err(|failure| {
         MantraError::Numerical(format!(
             "subject {} failed during {:?}: {} (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)",
@@ -4334,6 +4407,7 @@ pub fn evaluate_population_with_predicted_seed(
     cache: Option<&SubjectModeCache>,
     target_theta: Option<&[f64]>,
 ) -> Result<PopulationEvaluation> {
+    reject_occasion_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
     let resolve_seed = |subject_id: &SubjectId| -> Option<Vec<f64>> {
         if let Some(theta) = target_theta {
             if let Some(seed) = cache.and_then(|c| c.predicted_seed_for(subject_id, theta)) {
@@ -4506,6 +4580,92 @@ mod tests {
     use super::*;
     use mantra_data::{compile_events, EventRecord};
     use mantra_model::{load_model_package, ResidualError, StructuralComponent};
+
+    fn iov_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let model = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov.events.json"
+        ))
+        .unwrap()
+        .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        (model, population)
+    }
+
+    fn assert_occasion_rejection<T: std::fmt::Debug>(result: Result<T>, entry_point: &str) {
+        match result {
+            Err(MantraError::Unsupported(message)) => {
+                assert!(message.starts_with(entry_point), "{message}");
+                assert!(message.contains("issue #52"), "{message}");
+            }
+            other => panic!("{entry_point} must reject an occasion-level block, got {other:?}"),
+        }
+    }
+
+    /// Issue #52: eta-only entry points reject an occasion-level block explicitly, rather than
+    /// failing later on an unresolved kappa. Each wrong implementation this targets (a missing
+    /// guard) surfaces as a `Validation` error or a silent result instead of `Unsupported`.
+    #[test]
+    fn eta_only_entry_points_reject_occasion_level_random_effects() {
+        let (model, population) = iov_fixture();
+        assert!(model.occasion_block.is_some());
+        let subject = &population.subjects[0];
+        let eta = vec![0.0; model.eta_dimension()];
+        let solver = GenericOdeSolverPolicy::default();
+        let policy = RuntimePolicy::default();
+
+        assert_occasion_rejection(
+            simulate_subject(&model, subject, &eta, solver),
+            "simulate_subject",
+        );
+        assert_occasion_rejection(
+            conditional_nll(&model, subject, &eta, solver),
+            "conditional_nll",
+        );
+        assert_occasion_rejection(
+            conditional_nll_joint_gradient_hessian(&model, subject, &eta, solver),
+            "conditional_nll_joint_gradient_hessian",
+        );
+        assert_occasion_rejection(
+            subject_data_fisher_information(&model, subject, &eta, solver),
+            "subject_data_fisher_information",
+        );
+        assert_occasion_rejection(
+            evaluate_subject(&model, subject, &policy),
+            "evaluate_subject_seeded",
+        );
+        let failure = evaluate_subject_detailed(&model, subject, &policy).unwrap_err();
+        assert_eq!(failure.error_kind, SubjectErrorKind::Unsupported);
+        assert_occasion_rejection(
+            evaluate_population(&model, &population, &policy),
+            "evaluate_population_with_predicted_seed",
+        );
+        // Capturing subject failures must not turn a model-level rejection into per-subject
+        // failures that a report could average over.
+        let capturing = RuntimePolicy {
+            capture_subject_failures: true,
+            ..RuntimePolicy::default()
+        };
+        assert_occasion_rejection(
+            evaluate_population(&model, &population, &capturing),
+            "evaluate_population_with_predicted_seed",
+        );
+        let config = simulate::SimulationConfig::default();
+        assert_occasion_rejection(
+            simulate::simulate_subject_stochastic(&model, subject, 0, &config),
+            "simulate_subject_stochastic",
+        );
+        assert_occasion_rejection(
+            simulate::simulate_population_stochastic(&model, &population, &config, &policy, "h"),
+            "simulate_population_stochastic",
+        );
+    }
 
     #[test]
     fn widen_structural_matches_a_reference_forward_loop_implementation() {

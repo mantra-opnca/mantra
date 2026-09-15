@@ -730,6 +730,7 @@ pub fn analyze_geometry(
     package.validate()?;
     request.validate()?;
     let model = package.compile()?;
+    mantra_engine::reject_occasion_level_random_effects(&model, "analyze_geometry")?;
     let InformationDecomposition {
         information,
         subjects,
@@ -1004,6 +1005,31 @@ pub fn analyze_geometry(
 mod tests {
     use super::*;
     use mantra_data::{compile_events, load_event_document};
+
+    /// Issue #52: geometry has no Π block, so an occasion-level model is rejected up front.
+    #[test]
+    fn geometry_rejects_occasion_level_random_effects() {
+        let package: ModelPackage = serde_json::from_str(include_str!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ))
+        .unwrap();
+        let loaded = load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov.events.json"
+        ))
+        .unwrap();
+        let population = mantra_data::compile_event_document(&loaded.document).unwrap();
+        let error = analyze_geometry(
+            &package,
+            &population,
+            &RuntimePolicy::default(),
+            &GeometryRequest::default(),
+        )
+        .unwrap_err();
+        assert!(
+            matches!(&error, MantraError::Unsupported(m) if m.starts_with("analyze_geometry")),
+            "{error}"
+        );
+    }
 
     fn test_information(values: Vec<Vec<f64>>) -> InformationMatrix {
         let dimension = values.len();
