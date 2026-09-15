@@ -61,13 +61,15 @@ fn split_latent<'a>(
     Ok((eta, kappa_by_group))
 }
 
-/// Occasion-aware value-only simulation (issue #52 Stage 2 phase 3b). Currently implements the
-/// one-compartment analytical kernel; `generic_ode` lands in a following commit.
+/// Occasion-aware value-only simulation (issue #52 Stage 2 phase 3b): the one-compartment
+/// analytical kernel and `generic_ode` (`generic_ode_solver` only affects the latter — the
+/// analytical kernel has no solver policy at all).
 pub fn simulate_subject_occasion_aware(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
     latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<Vec<Prediction>> {
     require_supported_kernel(model)?;
     let (eta, kappa_by_group) = split_latent(model, schedule, latent)?;
@@ -213,9 +215,15 @@ extravascular dose"
             }
             Ok(predictions)
         }
-        CompiledComponent::GenericOde(_) => Err(MantraError::Unsupported(
-            "occasion-aware generic_ode simulation lands in a following Stage 2 commit".into(),
-        )),
+        CompiledComponent::GenericOde(_) => {
+            crate::ode::simulate_subject_ode_occasion_aware_forward(
+                model,
+                subject,
+                schedule,
+                latent,
+                generic_ode_solver,
+            )
+        }
         _ => unreachable!("require_supported_kernel already rejected every other kernel"),
     }
 }
@@ -626,7 +634,8 @@ mod tests {
         );
         let eta = [0.1, -0.05, 0.02];
         let occasion_aware =
-            simulate_subject_occasion_aware(&plan, &subject, &schedule, &eta).unwrap();
+            simulate_subject_occasion_aware(&plan, &subject, &schedule, &eta, Default::default())
+                .unwrap();
         let plain = simulate_subject(
             &plan,
             &subject,
@@ -723,8 +732,14 @@ mod tests {
         // eta = [0,0,0]; kappa_0 = 0.3 (tablet), kappa_1 = -0.3 (solution): CL differs by
         // exp(0.6) between them.
         let latent = [0.0, 0.0, 0.0, 0.3, -0.3];
-        let predictions =
-            simulate_subject_occasion_aware(&plan, &subject, &schedule, &latent).unwrap();
+        let predictions = simulate_subject_occasion_aware(
+            &plan,
+            &subject,
+            &schedule,
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
         assert_eq!(predictions.len(), 2);
         // Both predictions come right after their own occasion's dose, so a larger kappa_0
         // (faster clearance) gives a *lower* concentration at t=1 than kappa_1's slower
@@ -768,12 +783,16 @@ mod tests {
             events: vec![tagged_dose(0.0, "tablet"), observation(1.0, 1, 0.0)],
         };
         let schedule = build_subject_schedule(&formulation_rule(), &subject).unwrap();
-        assert!(
-            simulate_subject_occasion_aware(&plan, &subject, &schedule, &[0.0, 0.0, 0.0])
-                .unwrap_err()
-                .to_string()
-                .contains("latent dimension")
-        );
+        assert!(simulate_subject_occasion_aware(
+            &plan,
+            &subject,
+            &schedule,
+            &[0.0, 0.0, 0.0],
+            Default::default()
+        )
+        .unwrap_err()
+        .to_string()
+        .contains("latent dimension"));
     }
 
     #[test]
@@ -799,7 +818,7 @@ mod tests {
         )
         .unwrap();
         let value_at = |latent: &[f64]| -> Vec<f64> {
-            simulate_subject_occasion_aware(&plan, &subject, &schedule, latent)
+            simulate_subject_occasion_aware(&plan, &subject, &schedule, latent, Default::default())
                 .unwrap()
                 .into_iter()
                 .map(|p| p.prediction)
@@ -973,6 +992,68 @@ mod tests {
             .unwrap()
     }
 
+    /// The `generic_ode` sibling of `single_eta_single_kappa_iv_plan` (issue #52 Stage 2,
+    /// broadening the thin slice to the other Stage 2-supported kernel): identical parameters,
+    /// random effects, and individual-parameter expressions, but the one-compartment IV dynamics
+    /// are written out as a `generic_ode` component (`dA/dt = -(CL_i/V_i)*A`, `A` in amount
+    /// units, not concentration — the endpoint reads the raw compartment state with no implicit
+    /// division by volume) instead of using the closed-form kernel at all. Central holding raw
+    /// amount (not concentration) means the same `dose*exp(-k*t)` closed form used elsewhere in
+    /// this module cross-checks it directly, with no volume-scaling to account for.
+    fn single_eta_single_kappa_generic_ode_plan(omega: f64, pi: f64) -> ExecutableModelPlan {
+        let package = serde_json::json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": {
+                "id": "generic-ode-one-eta-one-kappa",
+                "parameters": [
+                    {"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                    {"id": "V", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                    {"id": "SIGMA_PROP", "value": 0.1, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
+                ],
+                "random_effects": [
+                    {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[omega * omega]]},
+                    {
+                        "id": "IOV", "effects": ["KAPPA_CL"], "covariance": [[pi * pi]],
+                        "level": {"occasion": {
+                            "trigger": {"kind": "dose"},
+                            "sharing": {"mode": "independent"},
+                            "before_first_boundary": "own_occasion"
+                        }}
+                    }
+                ],
+                "individual_parameters": [
+                    {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                        {"op": "fixed", "id": "CL"},
+                        {"op": "exp", "arg": {"op": "add", "args": [
+                            {"op": "random_effect", "id": "ETA_CL"},
+                            {"op": "random_effect", "id": "KAPPA_CL"}
+                        ]}}
+                    ]}},
+                    {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+                ],
+                "components": [
+                    {"kind": "generic_ode", "id": "PK", "compartments": ["Central"],
+                     "derivatives": [{"op": "negate", "arg": {"op": "multiply", "args": [
+                         {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"}, "denominator": {"op": "individual", "id": "V_i"}},
+                         {"op": "state", "id": "Central"}
+                     ]}}],
+                     "dose_compartment": "Central"}
+                ],
+                "endpoints": [
+                    {"id": "DV", "component": "PK", "prediction": {"compartment": {"id": "Central"}}, "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}
+                ]
+            },
+            "data_bindings": [],
+            "capability_requirements": [],
+            "extensions": {}
+        });
+        mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    }
+
     /// Single dose (one occasion, K=1) followed by `observations` evenly spaced samples on the
     /// single-eta/single-kappa IV model — the RQ1 "sampling density" axis (issue #52 Stage 2).
     fn single_occasion_iv_subject(observations: usize) -> SubjectEvents {
@@ -1044,8 +1125,14 @@ mod tests {
         // Cholesky is exactly diag(omega, pi).
         let data_nll = |eta: f64, kappa: f64| -> f64 {
             let latent = [eta, kappa];
-            let predictions =
-                simulate_subject_occasion_aware(plan, subject, schedule, &latent).unwrap();
+            let predictions = simulate_subject_occasion_aware(
+                plan,
+                subject,
+                schedule,
+                &latent,
+                Default::default(),
+            )
+            .unwrap();
             predictions
                 .iter()
                 .filter_map(|prediction| {
@@ -1209,6 +1296,218 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    /// The occasion-free sibling of `single_eta_single_kappa_generic_ode_plan` (no occasion
+    /// block at all — `kappa_dimension() == 0`), used only to check that occasion-aware
+    /// generic_ode execution degenerates exactly to the existing, unmodified value-only path when
+    /// there is no occasion block to speak of.
+    fn single_eta_generic_ode_plan_no_occasion(omega: f64) -> ExecutableModelPlan {
+        let package = serde_json::json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": {
+                "id": "generic-ode-no-occasion",
+                "parameters": [
+                    {"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                    {"id": "V", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                    {"id": "SIGMA_PROP", "value": 0.1, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
+                ],
+                "random_effects": [
+                    {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[omega * omega]]}
+                ],
+                "individual_parameters": [
+                    {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                        {"op": "fixed", "id": "CL"},
+                        {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}}
+                    ]}},
+                    {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+                ],
+                "components": [
+                    {"kind": "generic_ode", "id": "PK", "compartments": ["Central"],
+                     "derivatives": [{"op": "negate", "arg": {"op": "multiply", "args": [
+                         {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"}, "denominator": {"op": "individual", "id": "V_i"}},
+                         {"op": "state", "id": "Central"}
+                     ]}}],
+                     "dose_compartment": "Central"}
+                ],
+                "endpoints": [
+                    {"id": "DV", "component": "PK", "prediction": {"compartment": {"id": "Central"}}, "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}
+                ]
+            },
+            "data_bindings": [],
+            "capability_requirements": [],
+            "extensions": {}
+        });
+        mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    }
+
+    #[test]
+    fn generic_ode_k_zero_reproduces_the_plain_generic_ode_simulation_bit_for_bit() {
+        let plan = single_eta_generic_ode_plan_no_occasion(0.2);
+        let subject = single_occasion_iv_subject(6);
+        let rule = OccasionRule {
+            trigger: OccasionTrigger::Dose {
+                every_nth: None,
+                administration_change: false,
+                tag_change: None,
+            },
+            sharing: OccasionSharing::Independent,
+            before_first_boundary: PreBoundaryPolicy::OwnOccasion,
+            missing_value: None,
+        };
+        let schedule = build_subject_schedule(&rule, &subject).unwrap();
+        assert_eq!(
+            plan.kappa_dimension(),
+            0,
+            "this fixture has no occasion block"
+        );
+        let eta = [0.1];
+        let occasion_aware = simulate_subject_occasion_aware(
+            &plan,
+            &subject,
+            &schedule,
+            &eta,
+            mantra_model::GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let plain = crate::simulate_subject(
+            &plan,
+            &subject,
+            &eta,
+            mantra_model::GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        assert_eq!(occasion_aware.len(), plain.len());
+        for (a, b) in occasion_aware.iter().zip(&plain) {
+            assert_eq!(a.time, b.time);
+            assert_eq!(a.prediction, b.prediction, "must match bit-for-bit at K=1");
+        }
+    }
+
+    #[test]
+    fn generic_ode_two_occasions_match_an_independent_closed_form_and_the_analytical_kernel() {
+        // Independent in two senses: the closed form is derived by hand (not read from any
+        // engine code), and it is cross-checked a second time against the *analytical* kernel's
+        // own occasion-aware predictions on the identical scientific model — a completely
+        // different numerical pathway (diffsol BDF integration vs. closed-form propagate)
+        // computing the same dynamics.
+        let (omega, pi) = (0.2, 0.15);
+        let ode_plan = single_eta_single_kappa_generic_ode_plan(omega, pi);
+        let analytic_plan = single_eta_single_kappa_iv_plan(omega, pi);
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                mantra_data::EventRecord {
+                    subject: SubjectId("s1".into()),
+                    time: 0.0,
+                    order: None,
+                    source_row: 0,
+                    event: EventKind::Dose {
+                        administration: DoseAdministration::Iv,
+                        amount: Some(100.0),
+                        rate: None,
+                        duration: None,
+                        lag: None,
+                        bioavailability: None,
+                        tags: BTreeMap::new(),
+                    },
+                },
+                mantra_data::EventRecord {
+                    subject: SubjectId("s1".into()),
+                    time: 1.0,
+                    order: None,
+                    source_row: 1,
+                    event: EventKind::Observation { value: 0.0 },
+                },
+                mantra_data::EventRecord {
+                    subject: SubjectId("s1".into()),
+                    time: 48.0,
+                    order: None,
+                    source_row: 2,
+                    event: EventKind::Dose {
+                        administration: DoseAdministration::Iv,
+                        amount: Some(100.0),
+                        rate: None,
+                        duration: None,
+                        lag: None,
+                        bioavailability: None,
+                        tags: BTreeMap::new(),
+                    },
+                },
+                mantra_data::EventRecord {
+                    subject: SubjectId("s1".into()),
+                    time: 49.0,
+                    order: None,
+                    source_row: 3,
+                    event: EventKind::Observation { value: 0.0 },
+                },
+            ],
+        };
+        let rule = OccasionRule {
+            trigger: OccasionTrigger::Dose {
+                every_nth: None,
+                administration_change: false,
+                tag_change: None,
+            },
+            sharing: OccasionSharing::Independent,
+            before_first_boundary: PreBoundaryPolicy::Reject,
+            missing_value: None,
+        };
+        let schedule = build_subject_schedule(&rule, &subject).unwrap();
+        assert_eq!(schedule.group_count(), 2);
+        let latent = [0.05, 0.3, -0.2];
+
+        let ode_predictions = simulate_subject_occasion_aware(
+            &ode_plan,
+            &subject,
+            &schedule,
+            &latent,
+            mantra_model::GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let analytic_predictions = simulate_subject_occasion_aware(
+            &analytic_plan,
+            &subject,
+            &schedule,
+            &latent,
+            mantra_model::GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+
+        let v = 20.0;
+        let closed_form = |occasion_kappa: f64, t: f64| -> f64 {
+            let cl = 4.0 * (0.05_f64 + occasion_kappa).exp();
+            let k = cl / v;
+            // Central holds raw amount for the generic_ode model, concentration for the
+            // analytical kernel — multiply the analytical closed form by V to compare amounts.
+            100.0 * (-k * t).exp()
+        };
+        let expected = [closed_form(0.3, 1.0), closed_form(-0.2, 1.0)];
+        // BDF integration tolerance, not exact arithmetic like the analytical kernel's own
+        // closed form — a relative comparison, matching this codebase's other BDF-vs-closed-form
+        // oracle checks, rather than the 1e-6 *absolute* tolerance the one-compartment kernel's
+        // tests use (which is appropriate there only because propagate is itself closed-form).
+        for (index, prediction) in ode_predictions.iter().enumerate() {
+            let relative_error = (prediction.prediction - expected[index]).abs() / expected[index];
+            assert!(
+                relative_error < 1e-3,
+                "record {index}: {} vs closed form {} (relative error {relative_error})",
+                prediction.prediction,
+                expected[index]
+            );
+            let analytic_amount = analytic_predictions[index].prediction * v;
+            let cross_check_error =
+                (prediction.prediction - analytic_amount).abs() / analytic_amount;
+            assert!(
+                cross_check_error < 1e-3,
+                "record {index}: generic_ode {} vs analytical (scaled by V) {analytic_amount} (relative error {cross_check_error})",
+                prediction.prediction
+            );
         }
     }
 }

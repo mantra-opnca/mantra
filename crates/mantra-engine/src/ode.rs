@@ -72,6 +72,7 @@ use mantra_model::{
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
+use crate::occasions::{lower_for_execution, SubjectOccasionSchedule};
 use crate::shared_block_solver::{SharedBlockLU, SharedBlockLayoutGuard};
 use crate::{telemetry, Prediction, PredictionRecordState};
 
@@ -2339,6 +2340,172 @@ pub(crate) fn simulate_subject_ode_forward(
         i += 1;
     }
     Ok(predictions)
+}
+
+/// Occasion-aware value-only `generic_ode` simulation (issue #52 Stage 2, broadening the thin
+/// vertical slice to the second Stage 2-supported kernel). Mirrors
+/// `simulate_subject_ode_forward`'s `value_only` branch exactly — the same run-batching, the same
+/// `solve_ode_segment_value_only`/`solve_ode_run_value_only`/`apply_ode_boundary_effect`/
+/// `push_forward_value_prediction` primitives, all untouched — except: (1) it walks
+/// `mantra_engine::occasions::lower_for_execution`'s switch-annotated stream instead of the plain
+/// `mantra_data::lower_doses_for_execution` one, and (2) the `random` map is rebuilt from `latent`
+/// at width 0 (value-only — no derivative tracking at all, matching the one-compartment kernel's
+/// own value-order choice in `occasion_execution.rs`) whenever the active group changes, holding
+/// both eta *and* the active group's own kappa ids. Every `generic_ode` derivative expression
+/// that references a kappa id resolves through this same `random` map exactly as an eta reference
+/// already does — no new evaluator logic, since `Expression::RandomEffect{id}` has always
+/// resolved by a plain map lookup.
+///
+/// An `OccasionSwitch` record itself carries no state mutation (state still advances to its own
+/// time via `solve_ode_segment_value_only` first, exactly as every other record does): only the
+/// `random` map changes, immediately before the switch record's own step. `is_observation_like`
+/// already excludes `OccasionSwitch`, so a switch always ends a batched observation run on its
+/// own, without any change to that predicate.
+pub(crate) fn simulate_subject_ode_occasion_aware_forward(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    latent: &[f64],
+    solver: GenericOdeSolverPolicy,
+) -> Result<Vec<Prediction>> {
+    let ode = generic_ode_kernel(model)?;
+    let q = model.eta_dimension();
+    let r = model.kappa_dimension();
+    let k = schedule.group_count();
+    if latent.len() != q + r * k {
+        return Err(MantraError::Validation(format!(
+            "latent dimension {} does not match [eta; kappa] dimension {} (q={q}, r={r}, K={k})",
+            latent.len(),
+            q + r * k
+        )));
+    }
+    let eta = &latent[..q];
+    let n = ode.compartments.len();
+    let endpoint_index = match &model.model.endpoints[0].prediction {
+        PredictionSource::Compartment { id } => ode
+            .compartments
+            .iter()
+            .position(|c| c == id)
+            .ok_or_else(|| {
+                MantraError::Validation("endpoint references unresolved compartment".into())
+            })?,
+        PredictionSource::CentralConcentration => {
+            return Err(MantraError::Unsupported(
+                "central_concentration prediction requires a one_compartment_linear component"
+                    .into(),
+            ))
+        }
+    };
+    let plan = Rc::new(model.clone());
+    let fixed: BTreeMap<SemanticId, ForwardValue> = model
+        .model
+        .parameters
+        .iter()
+        .map(|parameter| {
+            (
+                parameter.id.clone(),
+                ForwardValue::constant(parameter.value, 0),
+            )
+        })
+        .collect();
+    let empty_kappa: [f64; 0] = [];
+    let group_kappa = |group: usize| -> &[f64] {
+        if r == 0 || group >= k {
+            &empty_kappa
+        } else {
+            &latent[q + group * r..q + (group + 1) * r]
+        }
+    };
+    let seed_random = |group: usize| -> BTreeMap<SemanticId, ForwardValue> {
+        model
+            .eta_ids
+            .iter()
+            .cloned()
+            .zip(eta.iter().copied())
+            .chain(
+                model
+                    .occasion_block
+                    .iter()
+                    .flat_map(|occasion_block| occasion_block.kappa_ids.iter().cloned())
+                    .zip(group_kappa(group).iter().copied()),
+            )
+            .map(|(id, value)| (id, ForwardValue::constant(value, 0)))
+            .collect()
+    };
+
+    let mut state = OdeState {
+        compartments: vec![ForwardValue::constant(0.0, 0); n],
+        infusion_rate: 0.0,
+        time: 0.0,
+    };
+    let mut predictions: Vec<(Prediction, ForwardValue)> = Vec::new();
+    let lowered = lower_for_execution(subject, schedule)?;
+    let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
+    let mut random = seed_random(active_group);
+
+    let events = &lowered.events.events;
+    let groups = &lowered.record_group;
+    let mut i = 0usize;
+    while i < events.len() {
+        if groups[i] != active_group {
+            active_group = groups[i];
+            random = seed_random(active_group);
+        }
+        let run_start = i;
+        while i < events.len() && groups[i] == active_group && is_observation_like(&events[i].event)
+        {
+            i += 1;
+        }
+        if i > run_start {
+            let targets: Vec<f64> = events[run_start..i].iter().map(|r| r.time).collect();
+            let run_states = solve_ode_run_value_only(
+                ode,
+                &plan,
+                &state,
+                &targets,
+                &fixed,
+                &random,
+                solver.value_only,
+            )?;
+            for (record, run_state) in events[run_start..i].iter().zip(run_states) {
+                state = run_state;
+                push_forward_value_prediction(
+                    &mut predictions,
+                    subject,
+                    record,
+                    &state,
+                    endpoint_index,
+                )?;
+            }
+            continue;
+        }
+
+        let record = &events[i];
+        state = solve_ode_segment_value_only(
+            ode,
+            &plan,
+            &state,
+            record.time,
+            &fixed,
+            &random,
+            solver.value_only,
+        )?;
+        if !matches!(record.event, EventKind::OccasionSwitch { .. }) {
+            apply_ode_boundary_effect(ode, 0, &mut state, record)?;
+            push_forward_value_prediction(
+                &mut predictions,
+                subject,
+                record,
+                &state,
+                endpoint_index,
+            )?;
+        }
+        i += 1;
+    }
+    Ok(predictions
+        .into_iter()
+        .map(|(prediction, _)| prediction)
+        .collect())
 }
 
 /// Applies a dose/infusion event's boundary effect to `state` in place — shared by both of
