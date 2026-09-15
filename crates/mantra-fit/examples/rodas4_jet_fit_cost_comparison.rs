@@ -89,6 +89,7 @@ fn wide_carrier_model() -> ScientificModel {
         id: SemanticId("wide_carrier".into()),
         parameters,
         random_effects: vec![RandomEffectBlock {
+            level: Default::default(),
             id: SemanticId("OMEGA".into()),
             effects: vec![SemanticId("ETA_CL".into())],
             covariance: vec![vec![0.09]],

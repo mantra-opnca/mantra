@@ -201,6 +201,7 @@ fn linear_twin_fixture() -> Fixture {
             },
         ],
         random_effects: vec![RandomEffectBlock {
+            level: Default::default(),
             id: SemanticId("OMEGA".into()),
             effects: vec![SemanticId("ETA_CL".into())],
             covariance: vec![vec![0.09]],
@@ -283,6 +284,7 @@ fn mm_stiff_fixture() -> Fixture {
             },
         ],
         random_effects: vec![RandomEffectBlock {
+            level: Default::default(),
             id: SemanticId("OMEGA".into()),
             effects: vec![SemanticId("ETA_VMAX".into())],
             covariance: vec![vec![0.04]],
@@ -401,6 +403,7 @@ fn wide_carrier_fixture() -> Fixture {
         id: SemanticId("wide_carrier".into()),
         parameters,
         random_effects: vec![RandomEffectBlock {
+            level: Default::default(),
             id: SemanticId("OMEGA".into()),
             effects: vec![SemanticId("ETA_CL".into())],
             covariance: vec![vec![0.09]],
@@ -498,6 +501,7 @@ fn wide_carrier_15_fixture() -> Fixture {
         id: SemanticId("wide_carrier_15".into()),
         parameters,
         random_effects: vec![RandomEffectBlock {
+            level: Default::default(),
             id: SemanticId("OMEGA".into()),
             effects: vec![SemanticId("ETA_CL".into())],
             covariance: vec![vec![0.09]],
@@ -663,6 +667,7 @@ fn stiff_linear_fixture() -> Fixture {
             },
         ],
         random_effects: vec![RandomEffectBlock {
+            level: Default::default(),
             id: SemanticId("OMEGA".into()),
             effects: vec![SemanticId("ETA_K".into())],
             covariance: vec![vec![0.09]],

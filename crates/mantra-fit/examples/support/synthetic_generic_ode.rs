@@ -185,6 +185,7 @@ pub fn synthetic_chain_model_with_residual(
         row[i] = 0.04;
     }
     let random_effects = vec![RandomEffectBlock {
+        level: Default::default(),
         id: sid("OMEGA"),
         effects: eta_ids,
         covariance,

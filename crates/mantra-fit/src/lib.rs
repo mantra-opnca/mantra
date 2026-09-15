@@ -2674,6 +2674,7 @@ mod tests {
                 },
             ],
             random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
                 id: SemanticId("OMEGA".into()),
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![omega]],
@@ -2784,6 +2785,7 @@ mod tests {
                 },
             ],
             random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
                 id: SemanticId("OMEGA".into()),
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![omega]],

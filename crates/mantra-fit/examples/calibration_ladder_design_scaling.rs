@@ -250,6 +250,7 @@ fn combine_populations(group: &[SegmentedPopulation]) -> SegmentedPopulation {
     }
     let total_records = subjects.iter().map(|s| s.events.len()).sum();
     SegmentedPopulation {
+        declarations: Default::default(),
         subjects,
         total_records,
     }

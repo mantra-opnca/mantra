@@ -79,6 +79,7 @@ fn base_model(cl: f64, omega: f64, sigma_add: f64) -> ScientificModel {
             },
         ],
         random_effects: vec![RandomEffectBlock {
+            level: Default::default(),
             id: SemanticId("OMEGA".into()),
             effects: vec![SemanticId("ETA_CL".into())],
             covariance: vec![vec![omega]],

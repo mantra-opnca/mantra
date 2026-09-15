@@ -78,6 +78,7 @@ fn mm_stiff_model() -> ScientificModel {
             },
         ],
         random_effects: vec![RandomEffectBlock {
+            level: Default::default(),
             id: SemanticId("OMEGA".into()),
             effects: vec![SemanticId("ETA_VMAX".into())],
             covariance: vec![vec![0.04]],
