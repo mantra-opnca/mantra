@@ -733,7 +733,7 @@ fn joint_path(
         },
         None,
         ShrinkCurvature::Dense,
-        LineSearchMerit::ObjectiveValue,
+        LineSearchMerit::ObjectiveValueWithRoundoffSlack,
         tolerance,
         max_iterations,
     )?;

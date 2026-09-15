@@ -296,7 +296,7 @@ pub fn evaluate_subject_occasion_aware_shrink_to_prior_mean(
         },
         None,
         ShrinkCurvature::Dense,
-        LineSearchMerit::ObjectiveValue,
+        LineSearchMerit::ObjectiveValueWithRoundoffSlack,
         tolerance,
         max_iterations,
     )?;

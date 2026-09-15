@@ -747,8 +747,10 @@ pub(crate) enum LineSearchMerit {
     GradientNorm,
     /// The conditional NLL, but also accepting a step that raises it by no more than rounding
     /// noise (`1e-12 · max(1, |NLL|)`) while lowering the gradient norm: for tight inner solves
-    /// (`linearized_kappa`'s kappa mode) whose tolerance sits where an exact decrease is no longer
-    /// representable in the objective.
+    /// (`linearized_kappa`'s kappa mode) and screened full-width searches (`shrink_to_prior_mean`, the
+    /// composed fallback) whose tolerance sits where an exact decrease is no longer representable in
+    /// the objective. With the plain merit a K = 181 screened search spent ~60 full-width evaluations
+    /// backtracking such steps.
     ObjectiveValueWithRoundoffSlack,
     /// Either the gradient norm or the NLL: for an estimating-equation search whose gradient is
     /// close to the objective's own far from its root, so a step towards lower NLL is progress even
@@ -2252,5 +2254,46 @@ mod tests {
             "laplace_nll={}, reference_nll={reference_nll}, relative_error={oracle_relative_error}",
             laplace.laplace_nll
         );
+    }
+
+    /// A stiff 1D quadratic whose NLL is recomputed with rounding noise: near the mode the value comes
+    /// out up to `2e-14` high, while the exact decrease left to gain
+    /// (`g²/2H ≈ 1e-16`) is below the representable resolution of `60`. That is the end of a screened
+    /// full-width search on a K = 181 subject (issue #52 Stage 2). The plain objective merit rejects the
+    /// exact Newton step, halves `alpha` down to its `1e-8` floor, force-accepts a negligible step, and
+    /// does it again every iteration; the roundoff-slack merit accepts the step that zeroes the gradient.
+    #[test]
+    fn roundoff_slack_merit_accepts_a_converging_step_that_plain_objective_merit_backtracks_away() {
+        let curvature = 1e4;
+        let start = 1.5e-10;
+        let run = |merit| {
+            let evaluations = std::cell::Cell::new(0usize);
+            let outcome = newton_mode_search(
+                |x| {
+                    evaluations.set(evaluations.get() + 1);
+                    let noise = 2e-14 * (1.0 - x[0].abs() / start).max(0.0);
+                    Ok(SubjectModeCarrier {
+                        conditional_nll: 60.0 + 0.5 * curvature * x[0] * x[0] + noise,
+                        gradient: vec![curvature * x[0]],
+                        hessian: vec![vec![curvature]],
+                        predictions: Vec::new(),
+                    })
+                },
+                vec![start],
+                1e-6,
+                10,
+                &DenseDampedCholesky,
+                merit,
+            )
+            .unwrap();
+            (outcome, evaluations.get())
+        };
+        let (slack, slack_evaluations) = run(LineSearchMerit::ObjectiveValueWithRoundoffSlack);
+        assert!(slack.converged, "{:?}", slack.termination);
+        assert_eq!(slack.iterations, 2);
+        assert_eq!(slack_evaluations, 2);
+        let (plain, plain_evaluations) = run(LineSearchMerit::ObjectiveValue);
+        assert!(!plain.converged);
+        assert!(plain_evaluations > 50, "{plain_evaluations}");
     }
 }
