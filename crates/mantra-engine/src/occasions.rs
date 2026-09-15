@@ -97,6 +97,42 @@ impl SubjectOccasionSchedule {
     }
 }
 
+/// A subject's total latent-vector width `p + q + r*K_i` (issue #52 Stage 2): `p` fixed-effect
+/// coordinates, `q` subject-level (eta) coordinates, `r` occasion-level (kappa) coordinates per
+/// group, `K_i` groups. Pass `fixed_dim = 0` for the eta/kappa-only latent vector `[eta; kappa]`
+/// (the shape the inner conditional-mode search over `evaluate_subject_occasion_aware_inner`
+/// actually optimizes); the joint NLL/ODE carrier instead passes the real `fixed_dim`.
+pub fn subject_latent_width(
+    schedule: &SubjectOccasionSchedule,
+    fixed_dim: usize,
+    eta_dim: usize,
+    kappa_dim: usize,
+) -> usize {
+    fixed_dim + eta_dim + kappa_dim * schedule.group_count()
+}
+
+/// The local-to-global slot map for one occasion group's segment (issue #52 Stage 2): a segment
+/// is evaluated at local width `fixed_dim + eta_dim + kappa_dim` (`[fixed; eta; kappa_local]`,
+/// kappa always trailing like eta), and every prediction's dual is then
+/// `.embed(&slot_map, subject_latent_width(...), theta_count)`-ed into the subject's shared
+/// global latent width before accumulation. `fixed`/`eta` coordinates map identically (every
+/// segment of a subject shares the same fixed/eta slots); `group_index`'s kappa slots land at
+/// `fixed_dim + eta_dim + group_index*kappa_dim .. + kappa_dim`, disjoint from every other
+/// group's — so a segment's contribution is exactly zero everywhere outside its own group's
+/// kappa block and the shared fixed/eta block, which is what makes cross-group accumulation a
+/// plain sum with no extra bookkeeping at the call site.
+pub fn kappa_slot_map(
+    group_index: usize,
+    fixed_dim: usize,
+    eta_dim: usize,
+    kappa_dim: usize,
+) -> Vec<usize> {
+    let mut slots: Vec<usize> = (0..fixed_dim + eta_dim).collect();
+    let kappa_offset = fixed_dim + eta_dim + group_index * kappa_dim;
+    slots.extend(kappa_offset..kappa_offset + kappa_dim);
+    slots
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DesignWarning {
@@ -612,6 +648,47 @@ pub fn build_occasion_schedule_report(
 mod tests {
     use super::*;
     use mantra_data::{DoseTagValue, EventRecord};
+
+    #[test]
+    fn kappa_slot_map_places_fixed_eta_identically_and_each_group_in_its_own_disjoint_block() {
+        let (fixed_dim, eta_dim, kappa_dim) = (2, 3, 2);
+        let group0 = kappa_slot_map(0, fixed_dim, eta_dim, kappa_dim);
+        let group1 = kappa_slot_map(1, fixed_dim, eta_dim, kappa_dim);
+        assert_eq!(group0, vec![0, 1, 2, 3, 4, 5, 6]);
+        assert_eq!(group1, vec![0, 1, 2, 3, 4, 7, 8]);
+        // Shared fixed/eta prefix is identical across groups...
+        assert_eq!(group0[..fixed_dim + eta_dim], group1[..fixed_dim + eta_dim]);
+        // ...and each group's own kappa slots are disjoint from every other group's.
+        let kappa0: std::collections::BTreeSet<_> = group0[fixed_dim + eta_dim..].iter().collect();
+        let kappa1: std::collections::BTreeSet<_> = group1[fixed_dim + eta_dim..].iter().collect();
+        assert!(kappa0.is_disjoint(&kappa1));
+    }
+
+    #[test]
+    fn subject_latent_width_matches_fixed_plus_eta_plus_kappa_times_group_count() {
+        let schedule = build_subject_schedule(
+            &OccasionRule {
+                trigger: OccasionTrigger::Dose {
+                    every_nth: None,
+                    administration_change: false,
+                    tag_change: None,
+                },
+                sharing: OccasionSharing::Independent,
+                before_first_boundary: PreBoundaryPolicy::Reject,
+                missing_value: None,
+            },
+            &SubjectEvents {
+                subject: SubjectId("s1".into()),
+                events: vec![
+                    record(0, 0.0, None, dose(DoseAdministration::Iv, None)),
+                    record(1, 12.0, None, dose(DoseAdministration::Iv, None)),
+                ],
+            },
+        )
+        .unwrap();
+        assert_eq!(schedule.group_count(), 2);
+        assert_eq!(subject_latent_width(&schedule, 4, 3, 2), 4 + 3 + 2 * 2);
+    }
 
     fn record(source_row: usize, time: f64, order: Option<i32>, event: EventKind) -> EventRecord {
         EventRecord {

@@ -4921,6 +4921,21 @@ impl ForwardValue {
             derivatives: self.derivatives.iter().map(|d| phi1 * d).collect(),
         }
     }
+
+    /// Re-injects `self` (local dimension `slot_map.len()`) into a wider `n`-dimensional space:
+    /// local index `j` becomes global index `slot_map[j]`; every other global coordinate's
+    /// derivative is exactly zero (issue #52 Stage 2). `slot_map` must be injective.
+    pub fn embed(&self, slot_map: &[usize], n: usize) -> Self {
+        debug_assert_eq!(slot_map.len(), self.derivatives.len());
+        let mut derivatives = vec![0.0; n];
+        for (local, &global) in slot_map.iter().enumerate() {
+            derivatives[global] = self.derivatives[local];
+        }
+        Self {
+            value: self.value,
+            derivatives,
+        }
+    }
 }
 
 impl DualNumber for ForwardValue {
@@ -5105,6 +5120,26 @@ impl SecondOrderDual {
     /// (`hessian[i][j] = phi1 * self.hessian[i][j] + phi2 * gradient[i] * gradient[j]`). Shared by
     /// every new primitive that needs genuinely new calculus, mirroring `ForwardValue::compose1`;
     /// `exp`/`log` predate it and are left unrefactored.
+    /// Re-injects `self` (local dimension `slot_map.len()`) into a wider `n`-dimensional space:
+    /// local index `j` becomes global index `slot_map[j]`; every other global coordinate's
+    /// gradient/Hessian entry is exactly zero (issue #52 Stage 2). `slot_map` must be injective.
+    pub fn embed(&self, slot_map: &[usize], n: usize) -> Self {
+        debug_assert_eq!(slot_map.len(), self.gradient.len());
+        let mut gradient = vec![0.0; n];
+        let mut hessian = vec![vec![0.0; n]; n];
+        for (local_i, &global_i) in slot_map.iter().enumerate() {
+            gradient[global_i] = self.gradient[local_i];
+            for (local_j, &global_j) in slot_map.iter().enumerate() {
+                hessian[global_i][global_j] = self.hessian[local_i][local_j];
+            }
+        }
+        Self {
+            value: self.value,
+            gradient,
+            hessian,
+        }
+    }
+
     fn compose1(&self, phi0: f64, phi1: f64, phi2: f64) -> Self {
         let gradient: Vec<f64> = self.gradient.iter().map(|g| phi1 * g).collect();
         let hessian: Vec<Vec<f64>> = self
@@ -8565,6 +8600,36 @@ mod tests {
 
     fn legacy_fixture() -> &'static [u8] {
         include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json")
+    }
+
+    #[test]
+    fn forward_value_embed_scatters_and_zeros_elsewhere() {
+        let local = ForwardValue {
+            value: 3.5,
+            derivatives: vec![1.0, 2.0, 3.0],
+        };
+        let embedded = local.embed(&[1, 3, 4], 6);
+        assert_eq!(embedded.value, 3.5);
+        assert_eq!(embedded.derivatives, vec![0.0, 1.0, 0.0, 2.0, 3.0, 0.0]);
+    }
+
+    #[test]
+    fn second_order_dual_embed_scatters_and_zeros_elsewhere() {
+        let local = SecondOrderDual {
+            value: 1.0,
+            gradient: vec![1.0, 2.0],
+            hessian: vec![vec![4.0, 5.0], vec![5.0, 6.0]],
+        };
+        let embedded = local.embed(&[2, 0], 3);
+        assert_eq!(embedded.gradient, vec![2.0, 0.0, 1.0]);
+        assert_eq!(
+            embedded.hessian,
+            vec![
+                vec![6.0, 0.0, 5.0],
+                vec![0.0, 0.0, 0.0],
+                vec![5.0, 0.0, 4.0],
+            ]
+        );
     }
 
     #[test]

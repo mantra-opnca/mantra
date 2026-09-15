@@ -302,6 +302,65 @@ impl HigherOrderDual {
         }
     }
 
+    /// Re-injects `self` (local dimension `slot_map.len()`) into a wider `n`-dimensional space:
+    /// local index `j` becomes global index `slot_map[j]`, and every other global coordinate's
+    /// derivative is exactly zero (issue #52 Stage 2's occasion `embed`; generalizes
+    /// `mantra_engine::widen_structural`'s one hardcoded `[fixed;eta]->[fixed;residual;eta]`
+    /// remap to an arbitrary injective map — that function is now a thin wrapper around this).
+    ///
+    /// `theta_count` sets the *output*'s own theta/eta split (`Grading::with_theta_count`): pass
+    /// `self`'s own theta_count when embedding does not introduce new theta-typed slots (the
+    /// common case — an occasion group's kappa slot map only repositions eta-typed coordinates,
+    /// so theta_count is unchanged), or a different value when it does (as `widen_structural`
+    /// does, inserting a fresh theta-typed residual block ahead of `self`'s own eta block).
+    ///
+    /// `slot_map` must be injective (every caller's own tests check this, not a runtime cost
+    /// here). Every output slot with no source in `slot_map` — including any new theta-typed slot
+    /// introduced by a widened `theta_count` — is exactly zero, which is correct precisely when
+    /// that slot has no dependency on any of `self`'s own coordinates.
+    #[allow(clippy::needless_range_loop)]
+    pub fn embed(&self, slot_map: &[usize], n: usize, theta_count: usize) -> Self {
+        debug_assert_eq!(slot_map.len(), self.d1.len());
+        let mut inverse: Vec<Option<usize>> = vec![None; n];
+        for (local, &global) in slot_map.iter().enumerate() {
+            debug_assert!(
+                inverse[global].is_none(),
+                "HigherOrderDual::embed slot_map must be injective"
+            );
+            inverse[global] = Some(local);
+        }
+        let mut out = Self::dimension_zeros_graded(
+            n,
+            self.max_order,
+            self.d3.grading().with_theta_count(theta_count),
+            self.d4.grading().with_theta_count(theta_count),
+        );
+        out.value = self.value;
+        let m = slot_map.len();
+        for i in 0..m {
+            let si = slot_map[i];
+            out.d1[si] = self.d1[i];
+            for j in i..m {
+                let sj = slot_map[j];
+                out.d2[si][sj] = self.d2[i][j];
+                out.d2[sj][si] = self.d2[j][i];
+            }
+        }
+        for &idx in retained_indices_order3(n, out.d3.grading()).iter() {
+            if let [Some(i), Some(j), Some(k)] = idx.map(|global| inverse[global]) {
+                out.d3[idx] = self.d3[[i, j, k]];
+            }
+        }
+        if self.max_order >= 4 {
+            for &idx in retained_indices_order4(n, out.d4.grading()).iter() {
+                if let [Some(i), Some(j), Some(k), Some(l)] = idx.map(|global| inverse[global]) {
+                    out.d4[idx] = self.d4[[i, j, k, l]];
+                }
+            }
+        }
+        out
+    }
+
     pub fn constant_through_order(value: f64, dimension: usize, max_order: u8) -> Self {
         assert!(max_order <= 4);
         let mut out = Self::dimension_zeros(dimension, max_order);
@@ -894,6 +953,87 @@ mod tests {
         let mut d = HigherOrderDual::constant(value, n);
         d.d1[index] = 1.0;
         d
+    }
+
+    #[test]
+    fn embed_scatters_local_derivatives_to_slot_map_and_zeros_elsewhere() {
+        // A dual with nontrivial d1..d4 (max_order defaults to 4, dense grading).
+        let x = seeded(3, 0, 1.3);
+        let y = seeded(3, 1, 0.6);
+        let z = seeded(3, 2, 2.1);
+        let dual = x.multiply(&y).add(&z.exp());
+        let slot_map = [1usize, 4, 6];
+        let n = 8;
+        let embedded = dual.embed(&slot_map, n, 0);
+        assert_eq!(embedded.value, dual.value);
+        assert_eq!(embedded.dimension(), n);
+        // Every local index's derivative reappears at its mapped global index...
+        for (local, &global) in slot_map.iter().enumerate() {
+            assert_eq!(embedded.d1[global], dual.d1[local]);
+        }
+        for (li, &gi) in slot_map.iter().enumerate() {
+            for (lj, &gj) in slot_map.iter().enumerate() {
+                assert_eq!(embedded.d2[gi][gj], dual.d2[li][lj]);
+            }
+        }
+        for (a, &ga) in slot_map.iter().enumerate() {
+            for (b, &gb) in slot_map.iter().enumerate() {
+                for (c, &gc) in slot_map.iter().enumerate() {
+                    assert_eq!(embedded.d3[[ga, gb, gc]], dual.d3[[a, b, c]]);
+                    assert_eq!(embedded.d4[[ga, gb, gc, gc]], dual.d4[[a, b, c, c]]);
+                }
+            }
+        }
+        // ...and every global index outside the slot map is exactly zero at every order.
+        for outside in (0..n).filter(|index| !slot_map.contains(index)) {
+            assert_eq!(embedded.d1[outside], 0.0);
+            for other in 0..n {
+                assert_eq!(embedded.d2[outside][other], 0.0);
+                assert_eq!(embedded.d2[other][outside], 0.0);
+            }
+        }
+        for &idx in retained_indices_order4(n, embedded.d4.grading()).iter() {
+            if idx.iter().any(|g| !slot_map.contains(g)) {
+                assert_eq!(
+                    embedded.d4[idx], 0.0,
+                    "{idx:?} should be zero (touches an unmapped slot)"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn embed_with_a_wider_theta_count_matches_widen_structural_style_relabeling() {
+        // p=2 theta-typed, q=2 eta-typed locally; widen by inserting r=1 fresh theta slot ahead
+        // of the eta block, mirroring mantra_engine::widen_structural's own remap exactly.
+        let (p, r, q) = (2, 1, 2);
+        let mut dual = HigherOrderDual::dimension_zeros_graded(
+            p + q,
+            2,
+            crate::Grading::hessian(p),
+            crate::Grading::dense(),
+        );
+        dual.value = 4.2;
+        for i in 0..p + q {
+            dual.d1[i] = (i + 1) as f64;
+            for j in 0..p + q {
+                dual.d2[i][j] = ((i + 1) * (j + 1)) as f64;
+            }
+        }
+        let slot_map: Vec<usize> = (0..p).chain((p..p + q).map(|k| p + r + (k - p))).collect();
+        let embedded = dual.embed(&slot_map, p + r + q, p + r);
+        assert_eq!(embedded.d3.grading(), crate::Grading::hessian(p + r));
+        // The theta block keeps its own values; the eta block shifts right by r; the newly
+        // inserted residual block [p, p+r) is exactly zero (no source coordinate maps there).
+        for i in 0..p {
+            assert_eq!(embedded.d1[i], dual.d1[i]);
+        }
+        for k in p..p + r {
+            assert_eq!(embedded.d1[k], 0.0);
+        }
+        for (local, &global) in slot_map.iter().enumerate().skip(p) {
+            assert_eq!(embedded.d1[global], dual.d1[local]);
+        }
     }
 
     #[test]

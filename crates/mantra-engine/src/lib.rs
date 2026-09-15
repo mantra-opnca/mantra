@@ -43,10 +43,9 @@ mod likelihood_derivatives;
 
 use mantra_data::{DoseAdministration, EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_model::{
-    cholesky, retained_indices_order3, retained_indices_order4, AdministrationRoute,
-    CompiledComponent, DualNumber, EtaOptimizerMode, ExecutableModelPlan, ForwardValue,
-    GenericOdeSolverPolicy, Grading, GradingPolicy, HigherOrderDual, ResidualError, RuntimePolicy,
-    SecondOrderDual, UnidentifiableEtaPolicy,
+    cholesky, AdministrationRoute, CompiledComponent, DualNumber, EtaOptimizerMode,
+    ExecutableModelPlan, ForwardValue, GenericOdeSolverPolicy, Grading, GradingPolicy,
+    HigherOrderDual, ResidualError, RuntimePolicy, SecondOrderDual, UnidentifiableEtaPolicy,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
@@ -2417,49 +2416,9 @@ pub fn conditional_nll_joint_gradient_hessian(
 /// exist in `dual`'s domain) is left at its zero-initialized default, which is exactly correct
 /// (any mixed partial with a residual direction is zero, since `pred` doesn't depend on residual
 /// parameters at any order).
-#[allow(clippy::needless_range_loop)]
 fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> HigherOrderDual {
-    let n = p + r + q;
-    let struct_index = |k: usize| if k < p { k } else { p + r + (k - p) };
-    let inverse_struct_index = |si: usize| -> Option<usize> {
-        if si < p {
-            Some(si)
-        } else if si >= p + r {
-            Some(si - r)
-        } else {
-            None
-        }
-    };
-    let mut out = HigherOrderDual::dimension_zeros_graded(
-        n,
-        dual.max_order,
-        dual.d3.grading().with_theta_count(p + r),
-        dual.d4.grading().with_theta_count(p + r),
-    );
-    out.value = dual.value;
-    let m = p + q;
-    for i in 0..m {
-        let si = struct_index(i);
-        out.d1[si] = dual.d1[i];
-        for j in i..m {
-            let sj = struct_index(j);
-            out.d2[si][sj] = dual.d2[i][j];
-            out.d2[sj][si] = dual.d2[j][i];
-        }
-    }
-    for &idx in retained_indices_order3(n, out.d3.grading()).iter() {
-        if let [Some(i), Some(j), Some(k)] = idx.map(inverse_struct_index) {
-            out.d3[idx] = dual.d3[[i, j, k]];
-        }
-    }
-    if dual.max_order >= 4 {
-        for &idx in retained_indices_order4(n, out.d4.grading()).iter() {
-            if let [Some(i), Some(j), Some(k), Some(l)] = idx.map(inverse_struct_index) {
-                out.d4[idx] = dual.d4[[i, j, k, l]];
-            }
-        }
-    }
-    out
+    let slot_map: Vec<usize> = (0..p).chain((p..p + q).map(|k| p + r + (k - p))).collect();
+    dual.embed(&slot_map, p + r + q, p + r)
 }
 
 /// Seeds one residual-parameter direction (`position` in the `n`-dimensional joint coordinate) as
