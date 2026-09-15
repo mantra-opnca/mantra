@@ -571,14 +571,90 @@ pub fn evaluate_subject_occasion_aware_laplace(
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<OccasionAwareLaplaceResult> {
     let n = model.eta_dimension() + model.kappa_dimension() * schedule.group_count();
-    let mut point = vec![0.0; n];
-    let mut carrier = conditional_nll_occasion_aware_gradient_hessian(
-        model,
-        subject,
-        schedule,
-        &point,
-        generic_ode_solver,
+    let outcome = newton_mode_search(
+        |point| {
+            conditional_nll_occasion_aware_gradient_hessian(
+                model,
+                subject,
+                schedule,
+                point,
+                generic_ode_solver,
+            )
+        },
+        vec![0.0; n],
+        tolerance,
+        max_iterations,
+        &DenseDampedCholesky,
     )?;
+    let logdet = DenseDampedCholesky.log_determinant(&outcome.carrier.hessian)?;
+    Ok(OccasionAwareLaplaceResult {
+        laplace_nll: laplace_nll_from(outcome.carrier.conditional_nll, logdet, n),
+        mode: outcome.point,
+        conditional_nll: outcome.carrier.conditional_nll,
+        iterations: outcome.iterations,
+        converged: outcome.converged,
+        gradient_norm: outcome.gradient_norm,
+    })
+}
+
+/// `conditional_nll + 0.5*logdet(H) - 0.5*n*ln(2*pi)`: the Laplace approximation of the marginal
+/// NLL over an `n`-dimensional latent vector, shared by every Stage 2 latent-treatment strategy.
+pub(crate) fn laplace_nll_from(conditional_nll: f64, logdet: f64, n: usize) -> f64 {
+    conditional_nll + 0.5 * logdet - 0.5 * n as f64 * (2.0 * std::f64::consts::PI).ln()
+}
+
+/// The linear algebra a Newton mode search needs from its curvature matrix (issue #52 Stage 2):
+/// the Newton step `H⁻¹g` and `logdet(H)`. `DenseDampedCholesky` is `joint_laplace`'s own dense
+/// treatment; `block_elimination` supplies an arrow-structured Schur-complement one.
+pub(crate) trait ModeLinearAlgebra {
+    fn newton_step(&self, hessian: &[Vec<f64>], gradient: &[f64]) -> Result<Vec<f64>>;
+    fn log_determinant(&self, hessian: &[Vec<f64>]) -> Result<f64>;
+}
+
+/// Dense Cholesky with `mantra_model::cholesky_with_damping_floor`'s fallback for a
+/// non-positive-definite matrix, starting from zero damping on every call.
+pub(crate) struct DenseDampedCholesky;
+
+impl ModeLinearAlgebra for DenseDampedCholesky {
+    fn newton_step(&self, hessian: &[Vec<f64>], gradient: &[f64]) -> Result<Vec<f64>> {
+        let mut damping = 0.0;
+        let lower = mantra_model::cholesky_with_damping_floor(hessian, &mut damping)?;
+        crate::solve_cholesky(&lower, gradient)
+    }
+
+    fn log_determinant(&self, hessian: &[Vec<f64>]) -> Result<f64> {
+        let mut damping = 0.0;
+        let lower = mantra_model::cholesky_with_damping_floor(hessian, &mut damping)?;
+        Ok(crate::logdet_from_cholesky(&lower))
+    }
+}
+
+/// A converged (or iteration-capped) Newton mode search: the final point, the carrier evaluated
+/// there, and the search's own bookkeeping.
+pub(crate) struct NewtonModeOutcome {
+    pub point: Vec<f64>,
+    pub carrier: SubjectModeCarrier,
+    pub iterations: usize,
+    pub converged: bool,
+    pub gradient_norm: f64,
+}
+
+/// Plain Newton iteration with a backtracking line search over whatever coordinates `evaluate`
+/// is parameterized by (issue #52 Stage 2): `joint_laplace` searches the full `[eta; kappa]`
+/// vector, `shrink_to_prior_mean` only its identified coordinates, and `linearized_kappa` only
+/// eta. `evaluate` returns the objective, gradient, and curvature *in those same coordinates*.
+pub(crate) fn newton_mode_search<F>(
+    evaluate: F,
+    start: Vec<f64>,
+    tolerance: f64,
+    max_iterations: usize,
+    linear_algebra: &dyn ModeLinearAlgebra,
+) -> Result<NewtonModeOutcome>
+where
+    F: Fn(&[f64]) -> Result<SubjectModeCarrier>,
+{
+    let mut point = start;
+    let mut carrier = evaluate(&point)?;
     let mut iterations = 0;
     let mut converged = false;
     let mut gradient_norm = 0.0;
@@ -589,9 +665,7 @@ pub fn evaluate_subject_occasion_aware_laplace(
             converged = true;
             break;
         }
-        let mut damping = 0.0;
-        let lower = mantra_model::cholesky_with_damping_floor(&carrier.hessian, &mut damping)?;
-        let step = crate::solve_cholesky(&lower, &carrier.gradient)?;
+        let step = linear_algebra.newton_step(&carrier.hessian, &carrier.gradient)?;
         let starting_nll = carrier.conditional_nll;
         let mut alpha = 1.0_f64;
         loop {
@@ -607,13 +681,7 @@ pub fn evaluate_subject_occasion_aware_laplace(
             // alpha and try again, rather than propagating the error immediately. Only once alpha
             // has already shrunk below the floor and the solve *still* fails is the error genuine
             // rather than a transient overshoot, so it propagates then.
-            match conditional_nll_occasion_aware_gradient_hessian(
-                model,
-                subject,
-                schedule,
-                &candidate,
-                generic_ode_solver,
-            ) {
+            match evaluate(&candidate) {
                 Ok(candidate_carrier) => {
                     if candidate_carrier.conditional_nll <= starting_nll || alpha < 1e-8 {
                         point = candidate;
@@ -630,20 +698,53 @@ pub fn evaluate_subject_occasion_aware_laplace(
             alpha *= 0.5;
         }
     }
-    let mut final_damping = 0.0;
-    let final_lower =
-        mantra_model::cholesky_with_damping_floor(&carrier.hessian, &mut final_damping)?;
-    let logdet = crate::logdet_from_cholesky(&final_lower);
-    let laplace_nll =
-        carrier.conditional_nll + 0.5 * logdet - 0.5 * n as f64 * (2.0 * std::f64::consts::PI).ln();
-    Ok(OccasionAwareLaplaceResult {
-        mode: point,
-        conditional_nll: carrier.conditional_nll,
-        laplace_nll,
+    Ok(NewtonModeOutcome {
+        point,
+        carrier,
         iterations,
         converged,
         gradient_norm,
     })
+}
+
+/// Occasion-aware *data-only* Fisher information with respect to the subject's global latent
+/// vector `[eta; kappa_group_0; ...]` (issue #52 Stage 2): the width-`n` analogue of
+/// `crate::subject_data_fisher_information`, summing `fisher_weight(prediction) * g gᵀ` over every
+/// included (observed or censored) record, where `g` is that prediction's exact latent gradient.
+/// Missing and excluded records contribute nothing. No prior term — this measures only what the
+/// data can say about each coordinate, which is what identifiability screening needs.
+pub(crate) fn subject_occasion_aware_data_fisher_information(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<Vec<Vec<f64>>> {
+    let n = latent.len();
+    let sensitivities = simulate_subject_occasion_aware_with_second_order_sensitivities(
+        model,
+        subject,
+        schedule,
+        latent,
+        generic_ode_solver,
+    )?;
+    let mut information = vec![vec![0.0; n]; n];
+    for sensitivity in &sensitivities {
+        let prediction = &sensitivity.prediction;
+        if matches!(
+            prediction.record_state,
+            PredictionRecordState::Missing | PredictionRecordState::Excluded
+        ) {
+            continue;
+        }
+        let weight = model.residual.fisher_weight(prediction.prediction);
+        for (row, left) in information.iter_mut().zip(&sensitivity.eta_gradient) {
+            for (cell, right) in row.iter_mut().zip(&sensitivity.eta_gradient) {
+                *cell += weight * left * right;
+            }
+        }
+    }
+    Ok(information)
 }
 
 #[cfg(test)]

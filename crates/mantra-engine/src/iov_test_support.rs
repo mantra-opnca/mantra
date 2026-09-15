@@ -1,0 +1,319 @@
+//! Shared test fixtures for issue #52 Stage 2's latent-treatment strategy modules
+//! (`shrink_to_prior_mean`, `block_elimination`, `linearized_kappa`): small model plans, IV
+//! designs with controllable carry-over, and independent quadrature-oracle wrappers. Test-only;
+//! not every strategy module uses every fixture.
+#![allow(dead_code)]
+
+use mantra_data::{DoseAdministration, EventKind, EventRecord, SubjectEvents};
+use mantra_model::{
+    load_model_package, ExecutableModelPlan, OccasionRule, OccasionSharing, OccasionTrigger,
+    PreBoundaryPolicy,
+};
+use mantra_types::SubjectId;
+use serde_json::json;
+use std::collections::BTreeMap;
+
+use crate::occasion_execution::simulate_subject_occasion_aware;
+use crate::occasions::SubjectOccasionSchedule;
+use crate::record_nll_derivatives;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Kernel {
+    Analytical,
+    GenericOde,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Residual {
+    Proportional(f64),
+    Additive(f64),
+    LogNormal(f64),
+}
+
+fn residual_json(residual: Residual) -> (serde_json::Value, serde_json::Value) {
+    match residual {
+        Residual::Proportional(sigma) => (
+            json!({"id": "SIGMA", "value": sigma, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}),
+            json!({"kind": "proportional_normal", "sigma_prop": "SIGMA"}),
+        ),
+        Residual::Additive(sigma) => (
+            json!({"id": "SIGMA", "value": sigma, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}),
+            json!({"kind": "additive_normal", "sigma_add": "SIGMA"}),
+        ),
+        Residual::LogNormal(sigma) => (
+            json!({"id": "SIGMA", "value": sigma, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}),
+            json!({"kind": "log_normal", "sigma_log": "SIGMA"}),
+        ),
+    }
+}
+
+fn compile(package: serde_json::Value) -> ExecutableModelPlan {
+    load_model_package(&serde_json::to_vec(&package).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+/// One-compartment IV model, `CL_i = CL exp(ETA_CL + KAPPA_CL)`, and — when `pi` is 2x2 —
+/// `V_i = V exp(KAPPA_V)` with `pi` as the joint `[KAPPA_CL, KAPPA_V]` covariance. Every-dose,
+/// independent occasions. `kernel` picks the analytical kernel or an equivalent `generic_ode`.
+pub(crate) fn iv_iov_plan(
+    kernel: Kernel,
+    omega: f64,
+    pi: &[Vec<f64>],
+    residual: Residual,
+) -> ExecutableModelPlan {
+    let two_kappa = pi.len() == 2;
+    let effects: Vec<&str> = if two_kappa {
+        vec!["KAPPA_CL", "KAPPA_V"]
+    } else {
+        vec!["KAPPA_CL"]
+    };
+    let volume = if two_kappa {
+        json!({"op": "multiply", "args": [
+            {"op": "fixed", "id": "V"},
+            {"op": "exp", "arg": {"op": "random_effect", "id": "KAPPA_V"}}
+        ]})
+    } else {
+        json!({"op": "fixed", "id": "V"})
+    };
+    let (sigma_parameter, likelihood) = residual_json(residual);
+    let (component, prediction) = match kernel {
+        Kernel::Analytical => (
+            json!({"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus",
+                   "clearance": "CL_i", "volume": "V_i"}),
+            json!("central_concentration"),
+        ),
+        Kernel::GenericOde => (
+            json!({"kind": "generic_ode", "id": "PK", "compartments": ["Central"],
+                   "derivatives": [{"op": "negate", "arg": {"op": "multiply", "args": [
+                       {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"}, "denominator": {"op": "individual", "id": "V_i"}},
+                       {"op": "state", "id": "Central"}
+                   ]}}],
+                   "dose_compartment": "Central"}),
+            json!({"compartment": {"id": "Central"}}),
+        ),
+    };
+    compile(json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "iov-test-support-iv",
+            "parameters": [
+                {"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                {"id": "V", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                sigma_parameter
+            ],
+            "random_effects": [
+                {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[omega * omega]]},
+                {
+                    "id": "IOV", "effects": effects, "covariance": pi,
+                    "level": {"occasion": {
+                        "trigger": {"kind": "dose"},
+                        "sharing": {"mode": "independent"},
+                        "before_first_boundary": "own_occasion"
+                    }}
+                }
+            ],
+            "individual_parameters": [
+                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                    {"op": "fixed", "id": "CL"},
+                    {"op": "exp", "arg": {"op": "add", "args": [
+                        {"op": "random_effect", "id": "ETA_CL"},
+                        {"op": "random_effect", "id": "KAPPA_CL"}
+                    ]}}
+                ]}},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": volume}
+            ],
+            "components": [component],
+            "endpoints": [
+                {"id": "DV", "component": "PK", "prediction": prediction, "likelihood": likelihood}
+            ]
+        },
+        "data_bindings": [],
+        "capability_requirements": [],
+        "extensions": {}
+    }))
+}
+
+/// A `generic_ode` "ramp" whose prediction is *exactly linear* in every latent coordinate:
+/// `dA/dt = RATE + ETA + KAPPA`, so `A(t) = dose + Σ_occasions (RATE + ETA + KAPPA_g)·Δt_g`. With
+/// additive normal error the marginal likelihood is exactly Gaussian, so Laplace, every
+/// linearization, and the quadrature oracle must all agree up to their own numerical error.
+pub(crate) fn linear_ramp_plan(omega: f64, pi: f64, sigma_add: f64) -> ExecutableModelPlan {
+    compile(json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "iov-test-support-linear-ramp",
+            "parameters": [
+                {"id": "RATE", "value": 0.5, "unit": {"symbol": "mg/h"}, "domain": "real", "role": "structural"},
+                {"id": "SIGMA", "value": sigma_add, "unit": {"symbol": "mg"}, "domain": "nonnegative", "role": "residual"}
+            ],
+            "random_effects": [
+                {"id": "IIV", "effects": ["ETA_RATE"], "covariance": [[omega * omega]]},
+                {
+                    "id": "IOV", "effects": ["KAPPA_RATE"], "covariance": [[pi * pi]],
+                    "level": {"occasion": {
+                        "trigger": {"kind": "dose"},
+                        "sharing": {"mode": "independent"},
+                        "before_first_boundary": "own_occasion"
+                    }}
+                }
+            ],
+            "individual_parameters": [
+                {"id": "RATE_i", "unit": {"symbol": "mg/h"}, "expression": {"op": "add", "args": [
+                    {"op": "fixed", "id": "RATE"},
+                    {"op": "random_effect", "id": "ETA_RATE"},
+                    {"op": "random_effect", "id": "KAPPA_RATE"}
+                ]}}
+            ],
+            "components": [
+                {"kind": "generic_ode", "id": "PK", "compartments": ["Central"],
+                 "derivatives": [{"op": "individual", "id": "RATE_i"}],
+                 "dose_compartment": "Central"}
+            ],
+            "endpoints": [
+                {"id": "DV", "component": "PK", "prediction": {"compartment": {"id": "Central"}},
+                 "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA"}}
+            ]
+        },
+        "data_bindings": [],
+        "capability_requirements": [],
+        "extensions": {}
+    }))
+}
+
+pub(crate) fn every_dose_rule() -> OccasionRule {
+    OccasionRule {
+        trigger: OccasionTrigger::Dose {
+            every_nth: None,
+            administration_change: false,
+            tag_change: None,
+        },
+        sharing: OccasionSharing::Independent,
+        before_first_boundary: PreBoundaryPolicy::OwnOccasion,
+        missing_value: None,
+    }
+}
+
+pub(crate) fn dose(time: f64, source_row: usize, amount: f64) -> EventRecord {
+    EventRecord {
+        subject: SubjectId("s1".into()),
+        time,
+        order: None,
+        source_row,
+        event: EventKind::Dose {
+            administration: DoseAdministration::Iv,
+            amount: Some(amount),
+            rate: None,
+            duration: None,
+            lag: None,
+            bioavailability: None,
+            tags: BTreeMap::new(),
+        },
+    }
+}
+
+pub(crate) fn observation(time: f64, source_row: usize, value: f64) -> EventRecord {
+    EventRecord {
+        subject: SubjectId("s1".into()),
+        time,
+        order: None,
+        source_row,
+        event: EventKind::Observation { value },
+    }
+}
+
+/// A subject built from `(time, Some(amount))` doses and `(time, None)` observations, in order;
+/// observation values follow a plausible `5 exp(-0.2 (t - last dose))` shape scaled by
+/// `value_scale` — the exact values never matter for comparisons of strategies on the same data.
+pub(crate) fn subject_from(records: &[(f64, Option<f64>)], value_scale: f64) -> SubjectEvents {
+    let mut last_dose = 0.0;
+    let events = records
+        .iter()
+        .enumerate()
+        .map(|(row, &(time, amount))| match amount {
+            Some(amount) => {
+                last_dose = time;
+                dose(time, row, amount)
+            }
+            None => observation(
+                time,
+                row,
+                value_scale * 5.0 * (-0.2 * (time - last_dose)).exp(),
+            ),
+        })
+        .collect();
+    SubjectEvents {
+        subject: SubjectId("s1".into()),
+        events,
+    }
+}
+
+/// Two IV occasions: a dose at 0 with **no** samples of its own (group 0, `CarryOverOnly`), then
+/// a second dose at `gap` followed by `observations` samples over the next 9h (group 1, directly
+/// observed). Group 0's kappa reaches the likelihood only through the amount it leaves behind at
+/// `gap`, so its data information falls as `gap` grows past `V/CL`.
+pub(crate) fn carry_over_subject(gap: f64, observations: usize) -> SubjectEvents {
+    let mut records = vec![(0.0, Some(100.0)), (gap, Some(100.0))];
+    for i in 1..=observations {
+        records.push((gap + i as f64 * 9.0 / observations as f64, None));
+    }
+    subject_from(&records, 1.0)
+}
+
+/// `K` richly sampled IV occasions `spacing` hours apart, `observations` samples in each.
+pub(crate) fn repeated_occasions_subject(
+    occasions: usize,
+    spacing: f64,
+    observations: usize,
+) -> SubjectEvents {
+    let mut records = Vec::new();
+    for occasion in 0..occasions {
+        let start = occasion as f64 * spacing;
+        records.push((start, Some(100.0)));
+        for i in 1..=observations {
+            records.push((start + i as f64 * 9.0 / observations as f64, None));
+        }
+    }
+    subject_from(&records, 1.0)
+}
+
+/// Data-only conditional NLL `-log p(y | latent)`, independent of every strategy's own objective.
+pub(crate) fn data_nll(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    latent: &[f64],
+) -> f64 {
+    simulate_subject_occasion_aware(plan, subject, schedule, latent, Default::default())
+        .unwrap()
+        .iter()
+        .filter_map(|prediction| {
+            record_nll_derivatives(prediction, &plan.residual)
+                .unwrap()
+                .map(|(nll, _, _)| nll)
+        })
+        .sum()
+}
+
+/// The independent 3D quadrature marginal NLL for a one-eta, one-kappa, K=2 subject.
+pub(crate) fn oracle_nll_3d(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    omega: f64,
+    pi: f64,
+    intervals: usize,
+) -> f64 {
+    -mantra_reference::marginal_likelihood::reference_marginal_loglik_3d(
+        |eta, kappa_0, kappa_1| data_nll(plan, subject, schedule, &[eta, kappa_0, kappa_1]),
+        [[omega, 0.0, 0.0], [0.0, pi, 0.0], [0.0, 0.0, pi]],
+        8.0,
+        intervals,
+    )
+}
+
+pub(crate) fn relative_error(value: f64, reference: f64) -> f64 {
+    (value - reference).abs() / reference.abs()
+}

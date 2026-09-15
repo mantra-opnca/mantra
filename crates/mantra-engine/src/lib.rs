@@ -1,4 +1,6 @@
 pub mod diagnostics;
+#[cfg(test)]
+mod iov_test_support;
 pub(crate) mod latent_prior;
 mod mammillary;
 pub mod matrix_exponential;
@@ -11,6 +13,7 @@ mod rodas4;
 mod rodas4_jet;
 mod rodas4_jet_primal;
 mod shared_block_solver;
+pub mod shrink_to_prior_mean;
 pub mod simulate;
 pub mod structural_marginalization;
 pub mod telemetry;

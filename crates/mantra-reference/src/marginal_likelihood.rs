@@ -1,10 +1,11 @@
 //! Independent oracles for the population marginal likelihood
 //! $\int p(y_i \mid \eta) \, p(\eta) \, d\eta$, used only to audit the Laplace approximation's
-//! error for low-dimensional (at most 2 random effects) calibration-ladder tiers (issue #10).
+//! error for low-dimensional (at most 2 random effects) calibration-ladder tiers (issue #10), and
+//! (the 3D oracle) issue #52 Stage 2's IOV latent-treatment audits over one eta and two kappa.
 //! Full importance-sampling/quadrature audits of Laplace-pullback metrics at arbitrary
 //! dimension are issue #53 / G3 scope, not this module's.
 //!
-//! Per this crate's "types, not algorithms" contract: the 1D/2D oracles below reuse
+//! Per this crate's "types, not algorithms" contract: the 1D/2D/3D oracles below reuse
 //! [`crate::variability::reference_simpson_normal_expectation_on_interval`] (composite Simpson's
 //! rule) as their numerical primitive — a different algorithm from both production's Laplace
 //! closure and `mantra-engine::variability::GaussHermiteRule`'s Golub-Welsch adaptive Gauss-Hermite
@@ -234,6 +235,71 @@ pub fn reference_marginal_loglik_2d<F: Fn(f64, f64) -> f64>(
     -baseline + shifted_expectation.ln()
 }
 
+/// Three-random-effect counterpart of [`reference_marginal_loglik_2d`] (issue #52 Stage 2): the
+/// smallest oracle that covers one subject-level eta plus two occasion-level kappa groups, which is
+/// the smallest design where a Stage 2 latent-treatment approximation (shrinking, washout
+/// truncation, linearization) can be audited against something other than another Laplace
+/// evaluation. `latent_chol` is the lower-triangular Cholesky factor `L` of the 3x3 prior
+/// covariance, `latent = L z` for `z ~ N(0, I_3)`; the three standard-normal coordinates are
+/// integrated by nesting the same windowed Simpson primitive three deep (Fubini), after the same
+/// alternating golden-section centring the 2D oracle uses.
+///
+/// `data_conditional_nll` must be the data-only term, with the same double-counting caveat as
+/// [`reference_marginal_loglik_1d`]. Cost is `(intervals + 1)^3` evaluations.
+pub fn reference_marginal_loglik_3d<F: Fn(f64, f64, f64) -> f64>(
+    data_conditional_nll: F,
+    latent_chol: [[f64; 3]; 3],
+    truncation: f64,
+    intervals: usize,
+) -> f64 {
+    let g = |z1: f64, z2: f64, z3: f64| {
+        let l = &latent_chol;
+        data_conditional_nll(
+            l[0][0] * z1,
+            l[1][0] * z1 + l[1][1] * z2,
+            l[2][0] * z1 + l[2][1] * z2 + l[2][2] * z3,
+        )
+    };
+
+    let mut z = [0.0_f64; 3];
+    let mut baseline = g(z[0], z[1], z[2]);
+    for _ in 0..6 {
+        z[0] = golden_section_minimize(&|v| g(v, z[1], z[2]), -truncation, truncation, 40).0;
+        z[1] = golden_section_minimize(&|v| g(z[0], v, z[2]), -truncation, truncation, 40).0;
+        let (new_z3, new_baseline) =
+            golden_section_minimize(&|v| g(z[0], z[1], v), -truncation, truncation, 40);
+        z[2] = new_z3;
+        baseline = new_baseline;
+    }
+
+    let (z1_lo, z1_hi) = adaptive_window(&|v| g(v, z[1], z[2]), z[0], baseline, truncation);
+    let (z2_lo, z2_hi) = adaptive_window(&|v| g(z[0], v, z[2]), z[1], baseline, truncation);
+    let (z3_lo, z3_hi) = adaptive_window(&|v| g(z[0], z[1], v), z[2], baseline, truncation);
+
+    let shifted_expectation = reference_simpson_normal_expectation_on_interval(
+        |z1| {
+            reference_simpson_normal_expectation_on_interval(
+                |z2| {
+                    reference_simpson_normal_expectation_on_interval(
+                        |z3| (-(g(z1, z2, z3) - baseline)).exp(),
+                        z3_lo,
+                        z3_hi,
+                        intervals,
+                    )
+                },
+                z2_lo,
+                z2_hi,
+                intervals,
+            )
+        },
+        z1_lo,
+        z1_hi,
+        intervals,
+    );
+
+    -baseline + shifted_expectation.ln()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -423,6 +489,75 @@ mod tests {
         assert!(
             (two_d - expected).abs() < 1.0,
             "two_d={two_d}, expected={expected}"
+        );
+    }
+
+    #[test]
+    fn marginal_loglik_3d_matches_2d_plus_1d_when_the_third_axis_is_independent() {
+        let (omega1, omega2, omega3, rho): (f64, f64, f64, f64) = (0.6, 0.4, 0.5, 0.3);
+        let sigma = 0.4;
+        let (y1, y2, y3) = (1.3, -0.4, 0.7);
+        let nll12 =
+            |a: f64, b: f64| 0.5 * ((y1 - a - b).powi(2) + (y2 - b).powi(2)) / (sigma * sigma);
+        let nll3 = |c: f64| 0.5 * (y3 - c).powi(2) / (sigma * sigma);
+        // Correlated (eta1, eta2) block, independent eta3.
+        let l21 = rho * omega2;
+        let l22 = omega2 * (1.0 - rho * rho).sqrt();
+        let three_d = reference_marginal_loglik_3d(
+            |a, b, c| nll12(a, b) + nll3(c),
+            [[omega1, 0.0, 0.0], [l21, l22, 0.0], [0.0, 0.0, omega3]],
+            8.0,
+            64,
+        );
+        let expected = reference_marginal_loglik_2d(nll12, [[omega1, 0.0], [l21, l22]], 8.0, 256)
+            + reference_marginal_loglik_1d(nll3, omega3, 8.0, 1024);
+        assert!(
+            (three_d - expected).abs() < 1e-5,
+            "three_d={three_d}, expected={expected}"
+        );
+    }
+
+    #[test]
+    fn marginal_loglik_3d_matches_a_closed_form_correlated_linear_gaussian_model() {
+        // y1 = e1 + e2 + eps1, y2 = e1 + e3 + eps2 with a fully correlated 3x3 latent covariance
+        // S = L Lᵀ: y ~ N(0, A S Aᵀ + sigma² I), A = [[1,1,0],[1,0,1]]. A direct 2x2 Gaussian
+        // density, not a quadrature of any kind.
+        let l = [[0.5, 0.0, 0.0], [0.2, 0.4, 0.0], [-0.1, 0.15, 0.3]];
+        let sigma: f64 = 0.25;
+        let (y1, y2) = (0.8, -0.3);
+        let mut s = [[0.0; 3]; 3];
+        for i in 0..3 {
+            for j in 0..3 {
+                s[i][j] = (0..3).map(|k| l[i][k] * l[j][k]).sum();
+            }
+        }
+        let a = [[1.0, 1.0, 0.0], [1.0, 0.0, 1.0]];
+        let mut c = [[0.0; 2]; 2];
+        for p in 0..2 {
+            for q in 0..2 {
+                let mut value = 0.0;
+                for i in 0..3 {
+                    for j in 0..3 {
+                        value += a[p][i] * s[i][j] * a[q][j];
+                    }
+                }
+                c[p][q] = value + if p == q { sigma * sigma } else { 0.0 };
+            }
+        }
+        let det = c[0][0] * c[1][1] - c[0][1] * c[1][0];
+        let quadratic = (c[1][1] * y1 * y1 - 2.0 * c[0][1] * y1 * y2 + c[0][0] * y2 * y2) / det;
+        let closed_form = -(2.0 * std::f64::consts::PI).ln() - 0.5 * det.ln() - 0.5 * quadratic;
+
+        let data_nll = |e1: f64, e2: f64, e3: f64| {
+            let r1 = y1 - e1 - e2;
+            let r2 = y2 - e1 - e3;
+            0.5 * (r1 * r1 + r2 * r2) / (sigma * sigma)
+                + (2.0 * std::f64::consts::PI * sigma * sigma).ln()
+        };
+        let three_d = reference_marginal_loglik_3d(data_nll, l, 8.0, 96);
+        assert!(
+            (three_d - closed_form).abs() < 1e-4,
+            "three_d={three_d}, closed_form={closed_form}"
         );
     }
 }
