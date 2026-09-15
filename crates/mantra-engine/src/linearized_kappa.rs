@@ -389,6 +389,7 @@ fn kappa_mode_at_fixed_eta(
         max_iterations,
         &DenseDampedCholesky,
         LineSearchMerit::ObjectiveValueWithRoundoffSlack,
+        None,
     )?;
     let full = full_at(&outcome.point)?;
     let m = outcome.point.len();
@@ -509,6 +510,7 @@ pub fn evaluate_subject_occasion_aware_linearized_kappa(
         max_iterations,
         &DenseDampedCholesky,
         LineSearchMerit::ObjectiveValue,
+        None,
     )?;
     let logdet = DenseDampedCholesky.log_determinant(&outcome.carrier.hessian)?;
     // Re-evaluate at the accepted mode: the last evaluation may have been a rejected trial.

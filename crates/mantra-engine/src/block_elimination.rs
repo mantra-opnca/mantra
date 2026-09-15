@@ -32,7 +32,7 @@ use mantra_types::{MantraError, Result};
 use crate::latent_prior::LatentPrior;
 use crate::occasion_execution::{
     laplace_nll_from, newton_mode_search, occasion_aware_second_order_pass, LineSearchMerit,
-    ModeLinearAlgebra, SearchTermination,
+    ModeLinearAlgebra, SearchTermination, TrustRegion,
 };
 use crate::occasions::SubjectOccasionSchedule;
 use crate::ode::DerivativeScope;
@@ -407,6 +407,7 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
     let k = schedule.group_count();
     let n = q + r * k;
     let arrow = ArrowSchur::uniform(q, r, k);
+    let trust_region = TrustRegion::from_prior(model, k);
     let outcome = match direction {
         BlockSearchDirection::TruncatedHessian => newton_mode_search(
             |latent| {
@@ -418,6 +419,7 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
             max_iterations,
             &arrow,
             LineSearchMerit::GradientNorm,
+            Some(&trust_region),
         )?,
         BlockSearchDirection::LookaheadJacobian => newton_mode_search(
             |latent| {
@@ -434,6 +436,7 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
             max_iterations,
             &EstimatingEquationJacobian::uniform(schedule, q, r),
             LineSearchMerit::GradientNormOrObjectiveValue,
+            Some(&trust_region),
         )?,
     };
     // The Laplace value always pairs the exact NLL with the arrow `logdet` of the truncated Hessian,
@@ -733,6 +736,98 @@ mod tests {
     use crate::occasions::build_subject_schedule;
     use crate::ode::shift_kappa_blocks;
     use mantra_model::SecondOrderDual;
+
+    /// Issue #52 Stage 2: the estimating equation has more than one root on sparse data at large
+    /// `π`, and an unbounded Jacobian step from the prior mean can land in a far root's basin —
+    /// where the search converges happily to a value several nats away from `joint_laplace`, and
+    /// where *both* nats checks accept it, because their estimate is local to whatever root was
+    /// reached. The prior trust region bounds each step to one prior standard deviation, so the
+    /// search stays on the branch that starts at the prior mean.
+    #[test]
+    fn the_prior_trust_region_keeps_the_jacobian_search_off_a_far_root() {
+        let plan = oral_ka_iov_plan(0.8);
+        // Six doses, one sample each, every observation at twice the typical profile.
+        let subject = oral_qd_subject(
+            6,
+            &[(0, 1.0), (1, 3.0), (2, 8.0), (3, 20.0), (4, 1.0), (5, 3.0)],
+            2.0,
+        );
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let (q, r, k) = (
+            plan.eta_dimension(),
+            plan.kappa_dimension(),
+            schedule.group_count(),
+        );
+        assert_eq!(k, 6);
+        let joint = evaluate_subject_occasion_aware_laplace(
+            &plan,
+            &subject,
+            &schedule,
+            1e-6,
+            100,
+            Default::default(),
+        )
+        .unwrap();
+        let bounded = evaluate_subject_occasion_aware_block_elimination(
+            &plan,
+            &subject,
+            &schedule,
+            BlockSearchDirection::LookaheadJacobian,
+            1e-6,
+            100,
+            Default::default(),
+        )
+        .unwrap();
+        // The same search without the trust region, as `block_elimination` ran it before.
+        let unbounded = crate::occasion_execution::newton_mode_search(
+            |latent| {
+                truncated_gradient_jacobian_carrier(
+                    &plan,
+                    &subject,
+                    &schedule,
+                    latent,
+                    Default::default(),
+                )
+            },
+            vec![0.0; q + r * k],
+            1e-6,
+            100,
+            &EstimatingEquationJacobian::uniform(&schedule, q, r),
+            crate::occasion_execution::LineSearchMerit::GradientNormOrObjectiveValue,
+            None,
+        )
+        .unwrap();
+
+        let excursion = |mode: &[f64]| mode[q..].iter().map(|v| v.abs()).fold(0.0, f64::max);
+        assert!(
+            unbounded.converged,
+            "the unbounded search converges — to the wrong root"
+        );
+        assert!(
+            excursion(&unbounded.point) > 2.0 * 0.8,
+            "the unbounded search must leave its branch for this fixture to mean anything: {}",
+            excursion(&unbounded.point)
+        );
+        let unbounded_error = (unbounded.carrier.conditional_nll - joint.conditional_nll).abs();
+        assert!(
+            unbounded_error > 1.0,
+            "the far root must be clearly wrong: {unbounded_error}"
+        );
+
+        assert!(bounded.converged, "{:?}", bounded.termination);
+        assert!(
+            (bounded.laplace_nll - joint.laplace_nll).abs() < 0.1,
+            "the bounded search must stay near joint_laplace: {} vs {}",
+            bounded.laplace_nll,
+            joint.laplace_nll
+        );
+        assert!(
+            excursion(&bounded.mode) < excursion(&unbounded.point),
+            "the bounded mode must stay closer to the prior mean: {} vs {}",
+            excursion(&bounded.mode),
+            excursion(&unbounded.point)
+        );
+    }
 
     fn block(
         plan: &ExecutableModelPlan,

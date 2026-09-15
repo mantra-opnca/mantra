@@ -28,7 +28,7 @@ use crate::block_elimination::{ArrowSchur, EstimatingEquationJacobian};
 use crate::occasion_execution::{
     conditional_nll_occasion_aware_gradient_hessian, evaluate_subject_occasion_aware_laplace,
     laplace_nll_from, newton_mode_search, subject_occasion_aware_data_fisher_information,
-    DenseDampedCholesky, LineSearchMerit, ModeLinearAlgebra, SearchTermination,
+    DenseDampedCholesky, LineSearchMerit, ModeLinearAlgebra, SearchTermination, TrustRegion,
 };
 use crate::occasions::SubjectOccasionSchedule;
 use crate::{solve_cholesky, SubjectModeCarrier};
@@ -299,6 +299,7 @@ pub fn evaluate_subject_occasion_aware_shrink_to_prior_mean(
         LineSearchMerit::ObjectiveValueWithRoundoffSlack,
         tolerance,
         max_iterations,
+        None,
     )?;
     Ok(ShrinkToPriorMeanResult {
         mode: search.mode,
@@ -403,6 +404,9 @@ pub(crate) fn shrunk_mode_search<F, X>(
     merit: LineSearchMerit,
     tolerance: f64,
     max_iterations: usize,
+    // `trust_region_caps`: per-coordinate step bounds over the *full* latent vector (issue #52
+    // Stage 2); the searched step is scaled so that its lift respects them.
+    trust_region_caps: Option<Vec<f64>>,
 ) -> Result<ShrunkModeSearch<X>>
 where
     F: Fn(&[f64]) -> Result<(SubjectModeCarrier, X)>,
@@ -432,6 +436,11 @@ where
                 Box::new(ArrowSchur::uniform(q, r, group_count)),
             ),
         };
+    let lift_for_trust_region = |searched: &[f64]| projection.lift(searched);
+    let trust_region = trust_region_caps.map(|caps| TrustRegion {
+        caps,
+        lift: Some(&lift_for_trust_region),
+    });
     let outcome = newton_mode_search(
         |searched| {
             let lifted = projection.lift(searched);
@@ -451,6 +460,7 @@ where
         max_iterations,
         searched_algebra.as_ref(),
         merit,
+        trust_region.as_ref(),
     )?;
     let mode = projection.lift(&outcome.point);
     let (carrier, extra) = evaluate_full(&mode)?;

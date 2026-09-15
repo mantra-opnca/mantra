@@ -664,6 +664,7 @@ pub fn evaluate_subject_occasion_aware_laplace(
         max_iterations,
         &DenseDampedCholesky,
         LineSearchMerit::ObjectiveValue,
+        None,
     )?;
     let logdet = DenseDampedCholesky.log_determinant(&outcome.carrier.hessian)?;
     Ok(OccasionAwareLaplaceResult {
@@ -730,6 +731,77 @@ pub enum SearchTermination {
     /// ([`LineSearchMerit::GradientNorm`] and [`LineSearchMerit::GradientNormOrObjectiveValue`]
     /// only): further iterations would repeat the direction from the same point.
     LineSearchExhausted,
+    /// No scaling of the step could be evaluated at all — the kernel or the individual-parameter
+    /// expressions failed at every backtrack, right down to the floor (issue #52 Stage 2). The last
+    /// evaluable point is reported. It happens where a projected search's step is astronomically
+    /// large, so even a `1e-8` fraction of it overflows an `exp`; propagating the error instead
+    /// would drop the subject from an objective that is otherwise perfectly well defined.
+    StepNotEvaluable,
+}
+
+/// How far a trust-region-bounded search may move in one step, as a multiple of each coordinate's
+/// own prior standard deviation (issue #52 Stage 2). The block search's estimating equation has
+/// several roots on sparse data at large `π`: from the zero start an unbounded Newton step can land
+/// in a basin 3–4 prior standard deviations away, whose root is 8–45 nats worse than
+/// `joint_laplace` and which *both* nats checks accept, because their estimate is local to whatever
+/// root was reached (`validation/iov/README.md` §5). Bounding each step to one prior standard
+/// deviation keeps the search on the branch continuously connected to the prior mean; a legitimate
+/// mode reached that way is unchanged, only the path to it is.
+///
+/// The bound is on the *first* step only in effect: it doubles after every step the search takes in
+/// full, so a mode genuinely far from the prior mean (off-profile data, where the conditional mode
+/// sits tens of standard deviations out — `validation/iov/README.md` §5) is still reached in a
+/// handful of iterations, by walking there rather than jumping.
+pub(crate) const PRIOR_TRUST_REGION_STANDARD_DEVIATIONS: f64 = 1.0;
+
+/// How the trust region grows after a step the line search accepted in full.
+const TRUST_REGION_GROWTH: f64 = 2.0;
+
+/// Per-coordinate step bounds over the *full* latent vector, and the lift a projected search needs
+/// to express its own step in those coordinates.
+pub(crate) struct TrustRegion<'a> {
+    /// `PRIOR_TRUST_REGION_STANDARD_DEVIATIONS * sd` for every full latent coordinate.
+    pub(crate) caps: Vec<f64>,
+    /// Maps a searched step to the full latent step it produces; `None` when the search is already
+    /// in full coordinates.
+    pub(crate) lift: Option<&'a dyn Fn(&[f64]) -> Vec<f64>>,
+}
+
+impl TrustRegion<'_> {
+    /// The prior standard deviation of every coordinate of `[eta; kappa_0; ...; kappa_{K-1}]`.
+    pub(crate) fn from_prior(model: &ExecutableModelPlan, group_count: usize) -> Self {
+        let mut caps: Vec<f64> = (0..model.eta_dimension())
+            .map(|i| PRIOR_TRUST_REGION_STANDARD_DEVIATIONS * model.omega[i][i].max(0.0).sqrt())
+            .collect();
+        if let Some(block) = model.occasion_block.as_ref() {
+            for _ in 0..group_count {
+                caps.extend((0..model.kappa_dimension()).map(|i| {
+                    PRIOR_TRUST_REGION_STANDARD_DEVIATIONS * block.pi[i][i].max(0.0).sqrt()
+                }));
+            }
+        }
+        Self { caps, lift: None }
+    }
+
+    /// The largest `s <= 1` for which every full coordinate of `s * step` stays within `radius`
+    /// times its cap.
+    fn scale(&self, step: &[f64], radius: f64) -> f64 {
+        let full = match self.lift {
+            Some(lift) => lift(step),
+            None => step.to_vec(),
+        };
+        let mut scale = 1.0_f64;
+        for (value, cap) in full.iter().zip(&self.caps) {
+            if !value.is_finite() {
+                return 0.0;
+            }
+            let cap = cap * radius;
+            if cap > 0.0 && value.abs() > cap {
+                scale = scale.min(cap / value.abs());
+            }
+        }
+        scale
+    }
 }
 
 /// Smallest backtracking factor a [`LineSearchMerit::GradientNorm`] or
@@ -780,6 +852,7 @@ pub(crate) fn newton_mode_search<F>(
     max_iterations: usize,
     linear_algebra: &dyn ModeLinearAlgebra,
     merit: LineSearchMerit,
+    trust_region: Option<&TrustRegion<'_>>,
 ) -> Result<NewtonModeOutcome>
 where
     F: Fn(&[f64]) -> Result<SubjectModeCarrier>,
@@ -793,6 +866,9 @@ where
         |carrier: &SubjectModeCarrier| carrier.gradient.iter().map(|g| g * g).sum::<f64>().sqrt();
     // Every accepted (gradient norm, NLL) pair, so the either-or merit can refuse a revisit.
     let mut accepted = vec![(norm_of(&carrier), carrier.conditional_nll)];
+    // The trust region starts at one prior standard deviation and doubles after every step taken in
+    // full, so only the first steps out of the prior mean are bounded.
+    let mut trust_region_radius = 1.0_f64;
     'iterations: for iteration in 0..max_iterations {
         iterations = iteration + 1;
         gradient_norm = carrier.gradient.iter().map(|g| g * g).sum::<f64>().sqrt();
@@ -800,7 +876,15 @@ where
             termination = SearchTermination::Converged;
             break;
         }
-        let step = linear_algebra.newton_step(&carrier.hessian, &carrier.gradient)?;
+        let mut step = linear_algebra.newton_step(&carrier.hessian, &carrier.gradient)?;
+        if let Some(trust_region) = trust_region {
+            let scale = trust_region.scale(&step, trust_region_radius);
+            if scale < 1.0 {
+                for value in &mut step {
+                    *value *= scale;
+                }
+            }
+        }
         let accept = |candidate: &SubjectModeCarrier, start: &SubjectModeCarrier| match merit {
             LineSearchMerit::ObjectiveValue => candidate.conditional_nll <= start.conditional_nll,
             LineSearchMerit::GradientNorm => norm_of(candidate) <= norm_of(start),
@@ -861,12 +945,21 @@ where
                         ));
                         point = candidate;
                         carrier = candidate_carrier;
+                        if alpha == 1.0 {
+                            trust_region_radius *= TRUST_REGION_GROWTH;
+                        }
                         break;
                     }
                 }
-                Err(error) => {
+                Err(_) => {
+                    // Not even a `1e-8` fraction of this step can be evaluated: the step itself is
+                    // astronomically large (a projected search whose curvature is nearly flat in a
+                    // searched coordinate), not a transient overshoot. Stop at the last evaluable
+                    // point and record why, rather than dropping a subject whose objective is
+                    // perfectly well defined everywhere the search has actually been.
                     if alpha < 1e-8 {
-                        return Err(error);
+                        termination = SearchTermination::StepNotEvaluable;
+                        break 'iterations;
                     }
                 }
             }
@@ -943,6 +1036,73 @@ mod tests {
     };
     use mantra_types::SubjectId;
     use std::collections::BTreeMap;
+
+    /// A carrier over a scalar coordinate with the given value, gradient and curvature.
+    fn scalar_carrier(nll: f64, gradient: f64, curvature: f64) -> SubjectModeCarrier {
+        SubjectModeCarrier {
+            conditional_nll: nll,
+            gradient: vec![gradient],
+            hessian: vec![vec![curvature]],
+            predictions: Vec::new(),
+        }
+    }
+
+    /// Issue #52 Stage 2: a step no scaling can evaluate stops the search at its last evaluable
+    /// point with `StepNotEvaluable`, instead of propagating the error and dropping a subject whose
+    /// objective is well defined everywhere the search has been. `F(x) = x - 2` has its root at 2,
+    /// but with curvature `1e-12` the Newton step is `1e12`, and the model here refuses to evaluate
+    /// anything beyond `|x| = 10` — as an `exp` overflow does.
+    #[test]
+    fn a_step_that_cannot_be_evaluated_at_any_scale_stops_the_search() {
+        let evaluate = |x: &[f64]| -> Result<SubjectModeCarrier> {
+            if x[0].abs() > 10.0 {
+                return Err(MantraError::Numerical(
+                    "individual-parameter expression or derivative produced a non-finite value"
+                        .into(),
+                ));
+            }
+            Ok(scalar_carrier(x[0], x[0] - 2.0, 1e-12))
+        };
+        let outcome = newton_mode_search(
+            evaluate,
+            vec![0.0],
+            1e-8,
+            20,
+            &DenseDampedCholesky,
+            LineSearchMerit::ObjectiveValue,
+            None,
+        )
+        .expect("the search must not propagate the error");
+        assert_eq!(outcome.termination, SearchTermination::StepNotEvaluable);
+        assert!(!outcome.converged);
+        assert_eq!(outcome.point, vec![0.0], "the last evaluable point is kept");
+    }
+
+    /// The caps are the prior standard deviations of `[eta; kappa_0; ...]`, in latent order.
+    #[test]
+    fn prior_trust_region_caps_are_the_prior_standard_deviations() {
+        let plan = crate::iov_test_support::oral_ka_iov_plan(0.4);
+        let region = TrustRegion::from_prior(&plan, 3);
+        let expected: Vec<f64> = vec![
+            0.09_f64.sqrt(),
+            0.04_f64.sqrt(),
+            0.04_f64.sqrt(),
+            0.4,
+            0.4,
+            0.4,
+        ];
+        assert_eq!(region.caps.len(), expected.len());
+        for (value, expected) in region.caps.iter().zip(&expected) {
+            assert!((value - expected).abs() < 1e-12, "{value} vs {expected}");
+        }
+        // A step within the caps is untouched; one beyond them is scaled to touch the tightest cap.
+        assert_eq!(region.scale(&[0.1, 0.1, 0.1, 0.2, 0.2, 0.2], 1.0), 1.0);
+        let scale = region.scale(&[0.0, 0.0, 0.0, 0.0, 0.0, 4.0], 1.0);
+        assert!((scale - 0.1).abs() < 1e-12, "{scale}");
+        // A grown radius admits a proportionally larger step.
+        let scale = region.scale(&[0.0, 0.0, 0.0, 0.0, 0.0, 4.0], 4.0);
+        assert!((scale - 0.4).abs() < 1e-12, "{scale}");
+    }
 
     fn oral_plan() -> ExecutableModelPlan {
         load_model_package(include_bytes!(
@@ -2319,6 +2479,7 @@ mod tests {
                 100,
                 &DenseDampedCholesky,
                 merit,
+                None,
             )
             .unwrap()
         };
@@ -2368,6 +2529,7 @@ mod tests {
                 10,
                 &DenseDampedCholesky,
                 merit,
+                None,
             )
             .unwrap();
             (outcome, evaluations.get())

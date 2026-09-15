@@ -36,7 +36,7 @@ use crate::block_elimination::{
 use crate::occasion_execution::{
     conditional_nll_occasion_aware_gradient_hessian, evaluate_subject_occasion_aware_laplace,
     laplace_nll_from, subject_occasion_aware_data_fisher_information, LineSearchMerit,
-    SearchTermination,
+    SearchTermination, TrustRegion,
 };
 use crate::occasions::{
     find_marginalizable_boundary, truncate_for_marginalization, SubjectOccasionSchedule,
@@ -649,6 +649,7 @@ fn block_path(
         merit,
         tolerance,
         max_iterations,
+        Some(TrustRegion::from_prior(model, schedule.group_count()).caps),
     )?;
     Ok(PathOutcome {
         conditional_nll: search.carrier.conditional_nll,
@@ -741,6 +742,7 @@ fn joint_path(
         LineSearchMerit::ObjectiveValueWithRoundoffSlack,
         tolerance,
         max_iterations,
+        None,
     )?;
     Ok(PathOutcome {
         conditional_nll: search.carrier.conditional_nll,
