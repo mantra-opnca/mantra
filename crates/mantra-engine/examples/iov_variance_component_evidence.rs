@@ -715,7 +715,14 @@ fn linear_control() -> Value {
     // It is checked against the kernel at unit latents before it is trusted.
     let rule = &truth.occasion_block.as_ref().unwrap().rule;
     let mut max_design_check = 0.0_f64;
-    let subjects: Vec<(Vec<f64>, Vec<f64>, Vec<Vec<f64>>)> = data
+    /// One subject's observations, their typical-value means, and the design matrix `Z` whose
+    /// column `j` is `∂y/∂latent_j`.
+    struct LinearSubject {
+        y: Vec<f64>,
+        mean: Vec<f64>,
+        z: Vec<Vec<f64>>,
+    }
+    let subjects: Vec<LinearSubject> = data
         .subjects
         .iter()
         .map(|subject| {
@@ -757,24 +764,24 @@ fn linear_control() -> Value {
                     max_design_check = max_design_check.max((prediction - base[i] - z[i][j]).abs());
                 }
             }
-            (y, mean, z)
+            LinearSubject { y, mean, z }
         })
         .collect();
     let reference = |omega: f64, pi: f64| -> f64 {
         subjects
             .iter()
-            .map(|(y, mean, z)| {
-                let k = z[0].len() - 1;
+            .map(|subject| {
+                let k = subject.z[0].len() - 1;
                 let mut g = vec![vec![0.0; 1 + k]; 1 + k];
                 g[0][0] = omega * omega;
-                for j in 1..=k {
-                    g[j][j] = pi * pi;
+                for (index, row) in g.iter_mut().enumerate().skip(1).take(k) {
+                    row[index] = pi * pi;
                 }
                 -reference_gaussian_marginal_loglik(
-                    y,
-                    mean,
-                    &vec![SIGMA_ADD * SIGMA_ADD; y.len()],
-                    z,
+                    &subject.y,
+                    &subject.mean,
+                    &vec![SIGMA_ADD * SIGMA_ADD; subject.y.len()],
+                    &subject.z,
                     &g,
                 )
             })

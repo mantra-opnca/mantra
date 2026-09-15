@@ -757,6 +757,9 @@ pub(crate) const PRIOR_TRUST_REGION_STANDARD_DEVIATIONS: f64 = 1.0;
 /// How the trust region grows after a step the line search accepted in full.
 const TRUST_REGION_GROWTH: f64 = 2.0;
 
+/// Maps a projected search's step to the full latent step it produces.
+pub(crate) type StepLift<'a> = &'a dyn Fn(&[f64]) -> Vec<f64>;
+
 /// Per-coordinate step bounds over the *full* latent vector, and the lift a projected search needs
 /// to express its own step in those coordinates.
 pub(crate) struct TrustRegion<'a> {
@@ -764,7 +767,7 @@ pub(crate) struct TrustRegion<'a> {
     pub(crate) caps: Vec<f64>,
     /// Maps a searched step to the full latent step it produces; `None` when the search is already
     /// in full coordinates.
-    pub(crate) lift: Option<&'a dyn Fn(&[f64]) -> Vec<f64>>,
+    pub(crate) lift: Option<StepLift<'a>>,
 }
 
 impl TrustRegion<'_> {
