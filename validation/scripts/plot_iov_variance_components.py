@@ -324,29 +324,57 @@ def recovery():
 
 def cohort():
     variants = sections["cohort"]["result"]["variants"]
-    fig, axes = plt.subplots(1, len(variants), figsize=(7.0 * len(variants), 5.2), squeeze=False)
-    for ax, (variant, entry) in zip(axes[0], variants.items()):
+    fig, axes = plt.subplots(
+        2, len(variants), figsize=(7.0 * len(variants), 9.0), squeeze=False
+    )
+    fig.subplots_adjust(hspace=0.32)
+    for column, (variant, entry) in enumerate(variants.items()):
+        ax, offset_ax = axes[0][column], axes[1][column]
+        joint = {
+            row["pi"]: row["objective"] for row in entry["profiles"]["joint_laplace"]["rows"]
+        }
         for key, label, color in [*TREATMENTS, GATE1]:
             profile = entry["profiles"].get(key)
             if profile is None:
                 continue
             rows = [row for row in profile["rows"] if row["objective"] is not None]
-            ax.plot(
-                [row["pi"] for row in rows],
-                [row["objective"] for row in rows],
-                "o-",
-                color=color,
-                label=label,
-                markersize=4,
-            )
+            pis = [row["pi"] for row in rows]
+            values = [row["objective"] for row in rows]
+            ax.plot(pis, values, "o-", color=color, label=label, markersize=4)
+            # Where each treatment puts its own minimum — the thing the profile is for.
+            best = min(range(len(rows)), key=lambda i: values[i])
+            ax.plot([pis[best]], [values[best]], "*", color=color, markersize=15)
+            if key != "joint_laplace":
+                offsets = [
+                    v - joint[p] for p, v in zip(pis, values) if joint.get(p) is not None
+                ]
+                offset_ax.plot(
+                    [p for p in pis if joint.get(p) is not None],
+                    offsets,
+                    "o-",
+                    color=color,
+                    label=label,
+                    markersize=4,
+                )
         eta_only = entry["eta_only"]["objective"]
         if eta_only is not None:
             ax.axhline(eta_only, color=MUTED, linestyle=":", label="eta-only (π = 0)")
         if entry["pi_true"]:
             ax.axvline(entry["pi_true"], color=MUTED, linestyle="--", label="true π")
         ax.set_xscale("log")
-        style(ax, "π", "population NLL (nats)", f"K = 181 cohort, {variant}")
+        style(ax, "π", "population NLL (nats)", f"K = 181 cohort, {variant} (★ = minimum)")
         ax.legend(fontsize=8)
+
+        offset_ax.axhline(0.0, color=MUTED, linewidth=0.8)
+        offset_ax.set_xscale("log")
+        offset_ax.set_yscale("symlog", linthresh=0.01)
+        style(
+            offset_ax,
+            "π",
+            "composed − joint_laplace (nats)",
+            "screening bias, where the minimum is decided",
+        )
+        offset_ax.legend(fontsize=8)
     save(fig, "variance-components-cohort")
 
 

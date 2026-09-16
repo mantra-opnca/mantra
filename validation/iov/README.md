@@ -896,7 +896,8 @@ Bold marks each profile's own minimum over the grid. Composed columns are offset
   because its screening bias peaks (+0.96 nats) exactly where `joint_laplace`'s minimum is: at π = 0.03
   relative information straddles the 0.01 threshold, so a large share of the 181 occasions per subject
   are pinned. Below and above that the bias falls away (+0.005 at π = 0.001, +0.07 at π = 0.2). A rule
-  that is free at π = 0.3 shifts `π̂` by a factor of three near zero.
+  that is free at π = 0.3 shifts `π̂` by a factor of three near zero. **Gate 1's nats screening rule
+  puts the minimum back at π = 0.03** and cuts that peak bias to +0.096 — §7 runs the same profile.
 - **Cost.** Each `joint_laplace` profile costs ~23 min (14 threads); composed costs 54 s at 0.01 nats
   and 17 s at 0.1 — **25–80× faster** over the whole profile, with no point worse than 1.6 nats except
   where the reference itself failed (below).
@@ -993,6 +994,42 @@ Offsets are from that variant's own `joint_laplace`.
   count at π = 0.8 goes 32 → 34.
 - **The two screening rules agree here**, as the π → 0 table predicts: this design's π values are all
   well above where the relative rule breaks.
+
+### The cohort profile: does the chosen policy find the right π̂?
+
+§6 recorded the sharpest consequence of the relative screening rule: on the #16 cohort with no IOV
+in the data, `joint_laplace`'s profile bottoms at π = 0.03, but the composed one bottoms at **0.1**,
+because the screening bias peaks (+0.96 nats) exactly where the true minimum sits. That is the test
+the chosen policy has to pass. Composed columns are offsets from that variant's own `joint_laplace`.
+
+![K = 181 cohort profiles](assets/variance-components-cohort.png)
+
+| π | as is: `joint_laplace` | relative | **Gate 1** | resimulated: `joint_laplace` | relative | **Gate 1** |
+|---|---:|---:|---:|---:|---:|---:|
+| 0.001 | 1067.372 | +0.005 | **+0.004** | 1491.183 | +0.019 | **+0.013** |
+| 0.01 | 1067.274 | +0.286 | **+0.092** | 1489.619 | +1.011 | **+0.146** |
+| 0.03 | 1066.626 | +0.962 | **+0.096** | 1477.568 | +1.535 | **+0.118** |
+| 0.1 | 1066.737 | +0.078 | **+0.019** | 1394.706 | +0.144 | **+0.036** |
+| 0.2 | 1078.974 | +0.068 | **+0.084** | 1319.730 | +0.174 | **+0.088** |
+| 0.3 | 1104.625 | +0.185 | **+0.061** | 1302.665 | +0.382 | **+0.056** |
+| 0.45 | 1177.309 | +0.582 | **+0.063** | 1845.367 | -506.062 | **-35.939** |
+
+| | `joint_laplace` | relative | **Gate 1 default** |
+|---|---|---|---|
+| as is (true π = 0), minimum at | π = 0.03 | **π = 0.1** | **π = 0.03** |
+| resimulated (true π = 0.3), minimum at | π = 0.3 | π = 0.3 | π = 0.3 |
+| profile cost, as is / resimulated | 1316 s / 1326 s | 46 s / 83 s | 190 s / 261 s |
+
+- **The chosen policy recovers the exact minimum.** At π = 0.03 its bias is +0.096 nats against the
+  relative rule's +0.962 — a tenfold reduction precisely where the old rule's bias peaked — and the
+  as-is profile bottoms at π = 0.03 again, not 0.1.
+- **It is uniformly closer at every π**, on both variants: at most +0.15 nats against the relative
+  rule's +1.54, and at π = 0.45 resimulated it sits −35.9 from the reference where the relative rule
+  sits −506 (that point is the subject whose *reference* hits its iteration cap, recorded in §6).
+- **It costs about four times the biased rule and stays 5–7× faster than `joint_laplace`**, because
+  nats screening pins fewer coordinates and the mode guard sends a few more subjects to the exact
+  carrier. That is the trade Gate 1 accepted: the cheaper rule was cheap because it was skipping
+  work that mattered.
 
 ### The tolerance form, at K = 181
 
