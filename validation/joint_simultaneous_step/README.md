@@ -523,3 +523,151 @@ subjects to be population-identifiable (`fit_rtr` fails outright with exactly th
 error against it). Adding it here needs a freshly simulated multi-subject dataset
 (`build_tier6_fixture`'s pattern), not a reuse of the single-subject events file — left as a
 follow-up, since the unit-test coverage above is the issue-tracked gap.
+
+## 8. Exposing the joint optimizer's remaining knobs, and a smoke-scale sweep (issue #21 round 2, step 5 prep)
+
+**Method.** §6 left step 5 (an `OptimizerKind` variant exposing this optimizer in production)
+blocked on whether Tier 2's convergence-budget gap is intrinsic to the method or an artifact of
+round 2's own hardcoded knob choices. Two of `JointSimultaneousConfig`'s four knobs were still
+hardcoded in the calibration-ladder harness rather than exposed at the CLI: `logdet_curvature`
+(fixed at `Secant`) and `eta_initialization` (fixed at `ConditionalModes`). Both are now flags —
+`--logdet-curvature secant|exact` and `--eta-initialization conditional-modes|zero` — defaulting to
+round 2's own choices, so every prior invocation still reproduces byte-for-byte. `merit` stays
+hardcoded at `LaplaceAtCurrentEta` (`JointPenalized` is already established as biased everywhere).
+
+This section sweeps all 2×2×2 = 8 combinations of `{step_control} × {logdet_curvature} ×
+{eta_initialization}` at smoke scale (n = 20/20/20/5, seed 20260910, same RTR baseline as §6:
+`calibration_ladder_smoke.json`, 20/20 converged, 12.7 mean outer iterations on Tier 2), to see
+whether any combination closes Tier 2's gap before step 5 is picked up. Only Tier 2 is examined —
+Tiers 0/1/6 already match RTR regardless of these knobs (§6). Promotion bar, fixed before running
+the sweep: a combination is worth a full-scale (n = 500) confirmation if it reaches **convergence
+≥ 19/20 or all 8 of Tier 2's coverage gates pass** at smoke scale.
+
+**A correction to how `compare_calibration_ladder_arms.py`'s `coverage_95`/`convergence_rate`
+fields read for an arm with `fit_error` records.** Levenberg–Marquardt's outright numerical
+failures (`the damped joint Hessian is not positive definite at any damping up to 1e12`, §5 item 4)
+produce `status: "fit_error"` replicate records with no `per_parameter` block at all. The compare
+script excludes those records from `coverage_95`'s denominator entirely rather than counting them
+as uncovered — so its own printed numbers for an LM arm look artificially clean (e.g.
+`lm_secant_cm` reports all 8 of Tier 2's coverage gates passing on a reduced n = 18). That
+contradicts AGENTS.md's invariant that estimator failures stay in denominators rather than being
+filtered out: a replicate that produced no estimate at all cannot be credited as "covered." The
+table below instead reports **honest** figures recomputed directly from each arm's raw
+per-replicate report, treating every `fit_error` record as an uncovered miss on every parameter and
+as a non-convergence in the overall count. (This denominator handling in
+`compare_calibration_ladder_arms.py` itself is a separate, pre-existing gap in the comparison
+tooling, not a joint-optimizer defect — worth its own fix, tracked separately from this sweep.)
+
+**Results (smoke, n = 20/20/20/5), honest accounting.**
+
+| step control | logdet curvature | eta init | fit errors | converged/20 | mean outer it.\* | coverage gates passing/8 |
+|---|---|---|---:|---:|---:|---:|
+| trust-region (default) | secant (default) | conditional-modes (default) | 0/20 | 17/20 | 41.1 | 6/8 |
+| trust-region | secant | zero | 0/20 | 17/20 | 49.2 | 6/8 |
+| trust-region | exact | conditional-modes | 0/20 | 17/20 | 42.1 | 6/8 |
+| trust-region | exact | zero | 0/20 | **16/20** | **54.9** | **3/8** |
+| levenberg-marquardt | secant | conditional-modes | **2/20** | 17/20 | 40.9 | 3/8 |
+| levenberg-marquardt | secant | zero | **3/20** | 17/20 | 33.4 | **0/8** |
+| levenberg-marquardt | exact | conditional-modes | **2/20** | 17/20 | 23.8 | 3/8 |
+| levenberg-marquardt | exact | zero | **3/20** | 17/20 | 13.6 | **0/8** |
+
+\*Mean outer iterations among replicates that actually completed (excludes `fit_error` records,
+which have no iteration count).
+
+- **No combination crosses the promotion bar.** The best overall convergence is 17/20 (seven of the
+  eight combinations, including the default); the best honest coverage is 6/8 (three
+  `trust-region` combinations). Neither reaches 19/20 converged or 8/8 coverage. Tier 2's
+  convergence-budget gap is not an artifact of `logdet_curvature` or `eta_initialization` — it
+  persists identically under every choice of either knob.
+- **`Levenberg-Marquardt`'s hard-failure rate (2-3/20) is a property of step control, not curvature
+  or eta initialization**, confirmed across all four `logdet_curvature`/`eta_initialization`
+  pairings — consistent with §5 item 4's original finding. Once its `fit_error` replicates are
+  honestly counted as uncovered rather than excluded, `Levenberg-Marquardt` has the *worst*
+  coverage of all eight combinations (0/8 or 3/8), not the best — the opposite of what
+  `compare_calibration_ladder_arms.py`'s own unadjusted output would suggest for this arm.
+- **`trust-region` + `exact` + `zero` is measurably worse than the default on every axis** — fewest
+  converged (16/20), most iterations (54.9), highest wall time (373 ms vs. the default's 199 ms),
+  and worst `trust-region` coverage (3/8) — an interaction between zero-initialization and the
+  exact curvature model's extra cost worth avoiding, not a candidate for anything.
+- **`trust-region` + `secant` + `zero` and `trust-region` + `exact` + `conditional-modes` match the
+  default's coverage (6/8) and overall convergence (17/20)** but at higher cost (49.2 and 42.1
+  mean outer iterations vs. the default's 41.1, and `exact`'s per-trial Hessian pass raises wall
+  time to 324 ms vs. 199 ms) — no improvement, just different failing parameters at the same rate.
+- Mean-absolute-relative bias is similar across all eight combinations (worst parameter always
+  `omega_covariance[ETA_V,ETA_CL]`, 25-35%, inflated by the same non-converged/failed replicates
+  §6 already attributed this to) — bias is not a differentiator among these knobs either.
+
+**What this settles, for issue #21's decision:** neither `logdet_curvature` nor `eta_initialization`
+closes Tier 2's convergence-budget gap, at any of the four combinations tested against either step
+control. The gap is a property of the joint-simultaneous method and/or its step control on this
+fixture, not a hyperparameter artifact of round 2's specific choices — round 2's default
+(`TrustRegion` + `Secant` + `ConditionalModes`) remains the best-supported configuration among the
+eight tested, and no combination here crosses the promotion bar, so **no full-scale confirmation
+run is warranted from this sweep** (unlike §6, where the smoke-scale signal was confirmed, not
+ruled out, at n = 500). Step 5's `OptimizerKind` production decision (§5 item 5) remains exactly as
+open as §6 left it — a larger iteration cap, a better `eta` predictor, or accepting `Rtr` as the
+sole production path for Tier 2's regime are still the live options, now with two more ruled-out
+avenues on record.
+
+## 9. An information-geometry candidate for Tier 2: a Schur-corrected trust-region metric — measured, and it does not help
+
+**Motivation.** §8 ruled out `logdet_curvature`/`eta_initialization`, leaving the trust-region
+step's own preconditioner as the remaining unexamined piece. `BlockJacobiMetric`
+(`crates/mantra-fit/src/joint_simultaneous.rs`), the metric `JointStepControl::TrustRegion`'s
+Steihaug-Toint tCG solve is preconditioned with, sums each subject's `theta`-`theta` block and
+factors each subject's `eta`-`eta` block completely independently — the `theta`-`eta` coupling
+block (`cross`) is never read by this metric at all, even though the arrow operator it
+preconditions uses it fully. Tier 2 has a real correlated `Omega` (`omega_covariance[ETA_V,ETA_CL]`
+carries the worst bias of any Tier 2 parameter across every §8 combination, 25-35%), so a metric
+blind to that coupling is a plausible, information-geometry-motivated culprit: `arrow_step`'s
+`LevenbergMarquardt` path already computes the *exact* Schur complement of this coupling every
+iteration (`schur = theta_hessian − cross · eta_hessian⁻¹ · crossᵀ`) — the marginal curvature in
+`theta` after eliminating `eta`'s local curvature, the same object RTR computes exactly via a full
+IFT mode re-solve. `BlockJacobiMetric` was simply missing the equivalent correction.
+
+**Implementation.** A new `TrustRegionMetric` enum (`BlockJacobi` — round 2's default, unchanged;
+`SchurCorrected` — the theta-theta block corrected to the block's Schur complement, mirroring
+`arrow_step`'s exact correction, applied to the metric instead of the step) is now a
+`JointSimultaneousConfig` field, exposed via `--trust-region-metric block-jacobi|schur-corrected`
+in the calibration-ladder harness, defaulting to `block-jacobi` (every existing invocation still
+reproduces byte-for-byte). Each subject's `eta`-`eta` block is left untouched — correcting it too
+would need a block-triangular/constraint preconditioner (MINRES/GMRES), not Steihaug-Toint CG.
+
+**Result: measured, and it does not help.** A targeted unit test
+(`joint_simultaneous::tests::schur_corrected_trust_region_metric_on_tier2_known_slow_replicates`)
+reproduces round 2's exact smoke-scale ChaCha8 stream (seed 20260910) and compares both metrics on
+Tier 2's known-slow replicates (0, 6, 8 — did not confirm convergence within 250 iterations) and
+known-converged controls (5, 10), before running anything at Monte Carlo scale:
+
+| replicate | block_jacobi it. (converged) | schur_corrected it. (converged) |
+|---|---:|---:|
+| 0 | 86 (false) | 250 (false) |
+| 6 | 142 (false) | 166 (false) |
+| 8 | 158 (false) | 250 (false) |
+| 5 | 26 (true) | 42 (true) |
+| 10 | 25 (true) | 27 (true) |
+
+`SchurCorrected` needs equal or *more* outer iterations than `BlockJacobi` on every single
+replicate tested, including both known-converged controls — no case improves, and none of the
+three known-slow replicates newly converges. Where both converge, the fixed point is confirmed
+unchanged (merit values agree to within 1e-4), so the implementation itself is correct — it simply
+doesn't help. Floor damping is not uniformly worse for `SchurCorrected` (lower on replicate 8,
+higher on 0/5/10 — both metrics already need extreme damping, 1e12-1e31, at this fixture's hardest
+points), so heavy-damping degradation alone doesn't explain the result.
+
+**Why, plausibly (not confirmed further):** the Schur complement is exact marginal curvature only
+when `eta` sits at its conditional mode — that's what makes it a true Schur complement in the first
+place. `LaplaceAtCurrentEta`'s entire premise is that `eta` does *not* re-converge every trial, so
+this correction is formed off-mode, where it is not the marginal curvature and can inject a
+misleading preconditioning direction rather than a helpful one. `arrow_step` uses the identical
+formula safely because it only ever uses it to solve for the exact step directly — a locally wrong
+curvature estimate there is corrected by that direct solve itself, not compounded across many tCG
+iterations the way an off-mode preconditioner's error can be.
+
+**What this settles:** the information-geometry-first hypothesis for Tier 2 — that the trust-region
+metric's missing coupling term is the cause — is ruled out by direct measurement, cheaply, before
+any smoke-scale sweep was run (per §8's own promotion-bar discipline). `TrustRegionMetric` and its
+`SchurCorrected` variant are kept in the codebase, tested, and documented as a negative result —
+not promoted to a default or a production candidate. Step 5's `OptimizerKind` decision remains
+exactly as open as §8 left it: a larger iteration cap, a better `eta` predictor, or accepting `Rtr`
+as the sole production path for Tier 2's regime.

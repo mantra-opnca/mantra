@@ -26,7 +26,7 @@ use mantra_engine::{
 };
 use mantra_fit::joint_simultaneous::{
     fit_joint_simultaneous_experimental, EtaInitialization, JointSimultaneousConfig,
-    JointStepControl, LogDetCurvature, SimultaneousMerit,
+    JointStepControl, LogDetCurvature, SimultaneousMerit, TrustRegionMetric,
 };
 use mantra_fit::{
     estimate_parameter_uncertainty, fit_with_optimizer, FitConfig, FitResult, OptimizerKind,
@@ -50,10 +50,16 @@ use calibration_ladder_support::{
 /// Which population optimizer the harness fits with (issue #21 round 2, step 4). `Rtr` (the
 /// default) reproduces every prior invocation's output byte-for-byte; `JointSimultaneous` routes
 /// the same fixtures, tolerances, and reported quantities through
-/// `fit_joint_simultaneous_experimental` instead, using the Laplace-at-current-eta merit, `eta`
-/// initialized at the conditional modes, and the per-subject SR1 secant model of the
-/// log-determinant curvature (step 2's winner — the exact fourth-order model reaches the same
-/// fixed points at several times the per-trial cost).
+/// `fit_joint_simultaneous_experimental` instead. The merit stays hardcoded at
+/// `SimultaneousMerit::LaplaceAtCurrentEta` (`JointPenalized` is already established as biased
+/// everywhere — see `validation/joint_simultaneous_step/README.md`). Its other three knobs are
+/// exposed as flags, each defaulting to round 2's own winner so every prior `JointSimultaneous`
+/// invocation still reproduces byte-for-byte: `--joint-step-control` (default `trust-region`, see
+/// below), `--logdet-curvature` (default `secant` — the per-subject SR1 secant model, step 2's
+/// winner: the exact fourth-order model reaches the same fixed points at several times the
+/// per-trial cost), and `--eta-initialization` (default `conditional-modes`). Issue #21 round 2,
+/// step 5 prep sweeps the latter two across Tier 2 to check whether either is masking or causing
+/// part of Tier 2's convergence-budget gap (§6/§8).
 ///
 /// Step control (`--joint-step-control`) defaults to `TrustRegion`, not step 3's
 /// Levenberg-Marquardt: on this ladder's own Tier 2 (smoke scale, seed 20260910),
@@ -121,6 +127,7 @@ const TIERS: &[TierSpec] = &[
     },
 ];
 
+#[allow(clippy::type_complexity)]
 fn parse_args() -> (
     usize,
     Option<usize>,
@@ -130,6 +137,9 @@ fn parse_args() -> (
     EtaPredictorMode,
     PopulationOptimizer,
     JointStepControl,
+    LogDetCurvature,
+    EtaInitialization,
+    TrustRegionMetric,
 ) {
     let mut replicates = 20usize;
     let mut tier6_replicates = None;
@@ -139,6 +149,9 @@ fn parse_args() -> (
     let mut eta_predictor = EtaPredictorMode::Off;
     let mut population_optimizer = PopulationOptimizer::Rtr;
     let mut joint_step_control = JointStepControl::TrustRegion;
+    let mut logdet_curvature = LogDetCurvature::Secant;
+    let mut eta_initialization = EtaInitialization::ConditionalModes;
+    let mut trust_region_metric = TrustRegionMetric::BlockJacobi;
     let args: Vec<String> = std::env::args().collect();
     let mut i = 1;
     while i < args.len() {
@@ -210,6 +223,47 @@ fn parse_args() -> (
                 };
                 i += 2;
             }
+            // Issue #21 round 2, step 5 prep: exposes the joint step's remaining log-determinant
+            // curvature model as a flag instead of hardcoding `Secant` (step 2's winner), so a
+            // sweep can check whether `Exact` changes Tier 2's convergence-budget gap (§6).
+            // `LogDetCurvature::Excluded` (round 1's superseded no-curvature model, a known linear
+            // convergence tail) is deliberately not reachable here — not part of this sweep.
+            "--logdet-curvature" => {
+                logdet_curvature = match args[i + 1].as_str() {
+                    "secant" => LogDetCurvature::Secant,
+                    "exact" => LogDetCurvature::Exact,
+                    other => panic!("--logdet-curvature expects secant|exact, got '{other}'"),
+                };
+                i += 2;
+            }
+            // Issue #21 round 2, step 5 prep: exposes eta's starting point for the joint step as a
+            // flag instead of hardcoding `ConditionalModes`, for the same Tier 2 sweep.
+            "--eta-initialization" => {
+                eta_initialization = match args[i + 1].as_str() {
+                    "conditional-modes" => EtaInitialization::ConditionalModes,
+                    "zero" => EtaInitialization::Zero,
+                    other => {
+                        panic!("--eta-initialization expects conditional-modes|zero, got '{other}'")
+                    }
+                };
+                i += 2;
+            }
+            // Issue #21 round 3: exposes the trust-region step's preconditioner as a flag.
+            // `BlockJacobi` (the default, round 2's model) never reads the theta-eta coupling
+            // block; `SchurCorrected` corrects the theta-theta block to the arrow matrix's Schur
+            // complement, the same correction `arrow_step`'s `LevenbergMarquardt` path already
+            // computes exactly every iteration — an information-geometry-motivated candidate for
+            // Tier 2's correlated-random-effects convergence gap (§6/§8).
+            "--trust-region-metric" => {
+                trust_region_metric = match args[i + 1].as_str() {
+                    "block-jacobi" => TrustRegionMetric::BlockJacobi,
+                    "schur-corrected" => TrustRegionMetric::SchurCorrected,
+                    other => panic!(
+                        "--trust-region-metric expects block-jacobi|schur-corrected, got '{other}'"
+                    ),
+                };
+                i += 2;
+            }
             _ => i += 1,
         }
     }
@@ -226,6 +280,9 @@ fn parse_args() -> (
         eta_predictor,
         population_optimizer,
         joint_step_control,
+        logdet_curvature,
+        eta_initialization,
+        trust_region_metric,
     )
 }
 
@@ -256,6 +313,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         eta_predictor,
         population_optimizer,
         joint_step_control,
+        logdet_curvature,
+        eta_initialization,
+        trust_region_metric,
     ) = parse_args();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let fixtures_dir = root.join("validation/calibration_ladder/fixtures");
@@ -269,7 +329,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "Tiers 0, 1, 2, 6 | {replicates} replicates/tier (Tier 6: {}) | seed {seed} | eta_optimizer {eta_optimizer:?} | eta_predictor {eta_predictor:?} | population_optimizer {population_optimizer:?}{}",
         replicates_for_tier(&TIERS[3], replicates, tier6_replicates),
         match population_optimizer {
-            PopulationOptimizer::JointSimultaneous => format!(" | joint_step_control {joint_step_control:?}"),
+            PopulationOptimizer::JointSimultaneous => format!(
+                " | joint_step_control {joint_step_control:?} | logdet_curvature {logdet_curvature:?} | eta_initialization {eta_initialization:?} | trust_region_metric {trust_region_metric:?}"
+            ),
             PopulationOptimizer::Rtr => String::new(),
         }
     );
@@ -291,6 +353,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             eta_predictor,
             population_optimizer,
             joint_step_control,
+            logdet_curvature,
+            eta_initialization,
+            trust_region_metric,
         )?;
         tier_reports.push(report);
     }
@@ -304,6 +369,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "eta_predictor": format!("{eta_predictor:?}"),
         "population_optimizer": format!("{population_optimizer:?}"),
         "joint_step_control": format!("{joint_step_control:?}"),
+        "logdet_curvature": format!("{logdet_curvature:?}"),
+        "eta_initialization": format!("{eta_initialization:?}"),
+        "trust_region_metric": format!("{trust_region_metric:?}"),
         "tiers": tier_reports,
     });
     fs::write(&output_path, serde_json::to_vec_pretty(&combined)?)?;
@@ -321,6 +389,9 @@ fn run_tier(
     eta_predictor: EtaPredictorMode,
     population_optimizer: PopulationOptimizer,
     joint_step_control: JointStepControl,
+    logdet_curvature: LogDetCurvature,
+    eta_initialization: EtaInitialization,
+    trust_region_metric: TrustRegionMetric,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let truth_bytes = fs::read(fixtures_dir.join(format!("{}_truth.model.json", tier.name)))?;
     let initial_bytes = fs::read(fixtures_dir.join(format!("{}_initial.model.json", tier.name)))?;
@@ -396,6 +467,9 @@ fn run_tier(
             &truth_values,
             population_optimizer,
             joint_step_control,
+            logdet_curvature,
+            eta_initialization,
+            trust_region_metric,
         );
         let runtime_ms = start.elapsed().as_secs_f64() * 1000.0;
         replicate_records.push(match outcome {
@@ -440,6 +514,9 @@ fn run_replicate(
     truth_values: &BTreeMap<String, f64>,
     population_optimizer: PopulationOptimizer,
     joint_step_control: JointStepControl,
+    logdet_curvature: LogDetCurvature,
+    eta_initialization: EtaInitialization,
+    trust_region_metric: TrustRegionMetric,
 ) -> Result<serde_json::Value, String> {
     let (replicate_population, simulated_subject_count) =
         population_from_simulated_replicate(population, simulation_report, replicate);
@@ -512,9 +589,10 @@ fn run_replicate(
             let joint_config = JointSimultaneousConfig {
                 fit: config.clone(),
                 merit: SimultaneousMerit::LaplaceAtCurrentEta,
-                eta_initialization: EtaInitialization::ConditionalModes,
-                logdet_curvature: LogDetCurvature::Secant,
+                eta_initialization,
+                logdet_curvature,
                 step_control: joint_step_control,
+                trust_region_metric,
             };
             match fit_joint_simultaneous_experimental(
                 initial_plan,
@@ -530,6 +608,9 @@ fn run_replicate(
                         "final_eta_distance_to_modes": joint_result.final_eta_distance_to_modes,
                         "joint_converged": joint_result.converged,
                         "step_control": format!("{joint_step_control:?}"),
+                        "logdet_curvature": format!("{logdet_curvature:?}"),
+                        "eta_initialization": format!("{eta_initialization:?}"),
+                        "trust_region_metric": format!("{trust_region_metric:?}"),
                         "gradient_tolerance_is_euclidean": true,
                     });
                     (Ok(joint_result.fit), Some(extra))

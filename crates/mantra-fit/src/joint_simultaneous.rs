@@ -210,6 +210,52 @@ impl JointStepControl {
     }
 }
 
+/// The metric `JointStepControl::TrustRegion`'s Steihaug-Toint solve is preconditioned with. A
+/// no-op under `JointStepControl::LevenbergMarquardt`, whose `arrow_step` already forms the exact
+/// Schur complement unconditionally.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrustRegionMetric {
+    /// Round 2, step 3's model, and the default: the summed `theta`-`theta` block and each
+    /// subject's `eta`-`eta` block, factored completely independently — the `theta`-`eta`
+    /// coupling (`cross`) is never read.
+    BlockJacobi,
+    /// Round 3's information-geometry candidate for Tier 2's convergence-budget gap (issue #21):
+    /// the `theta`-`theta` block corrected to the block's Schur complement,
+    /// `Σ_i (theta_hessian_i − cross_i · eta_hessian_i⁻¹ · cross_iᵀ)` — the same correction
+    /// `arrow_step`'s `LevenbergMarquardt` path already computes exactly every iteration, applied
+    /// here to the metric instead. Each subject's `eta`-`eta` block stays untouched (correcting it
+    /// too would require a block-triangular/constraint preconditioner, which needs MINRES/GMRES,
+    /// not Steihaug-Toint CG). Not automatically positive definite merely because both blocks it's
+    /// built from are — floored the same way `BlockJacobi`'s blocks already are.
+    ///
+    /// **Measured, and it does not help**: on Tier 2's known-slow replicates (round 2's smoke
+    /// run, seed 20260910, replicates 0/6/8), this needs equal or *more* outer iterations than
+    /// `BlockJacobi` on every one tested, including both known-converged controls (replicates 5
+    /// and 10: 26→42 and 25→27 iterations respectively), with no case reaching convergence where
+    /// `BlockJacobi` did not. Floor damping is not uniformly worse (lower on some replicates,
+    /// higher on others — both metrics already need extreme damping, 1e12-1e31, at this fixture's
+    /// hardest points), so heavy-damping degradation alone does not explain it. The likely reason:
+    /// this correction is exact only when `eta` sits at its conditional mode (that is what makes
+    /// it a true Schur complement of the marginal curvature); `LaplaceAtCurrentEta`'s whole premise
+    /// is that `eta` does *not* re-converge every trial, so the correction is formed off-mode,
+    /// where it is not the marginal curvature and can inject a misleading direction rather than a
+    /// helpful one — unlike `arrow_step`, which uses the identical formula only to solve for the
+    /// exact step (never to precondition an iterative one), so a locally wrong curvature estimate
+    /// there is corrected by the direct solve itself rather than compounding across tCG iterations.
+    /// Kept reachable for comparison, not promoted to a default or a production candidate.
+    SchurCorrected,
+}
+
+impl TrustRegionMetric {
+    fn label(self) -> &'static str {
+        match self {
+            Self::BlockJacobi => "block_jacobi",
+            Self::SchurCorrected => "schur_corrected",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct JointSimultaneousConfig {
     pub fit: FitConfig,
@@ -217,6 +263,7 @@ pub struct JointSimultaneousConfig {
     pub eta_initialization: EtaInitialization,
     pub logdet_curvature: LogDetCurvature,
     pub step_control: JointStepControl,
+    pub trust_region_metric: TrustRegionMetric,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
@@ -615,10 +662,10 @@ impl MatrixFreeOperator for JointArrowOperator<'_> {
     }
 }
 
-/// The block-Jacobi metric of the model's arrow matrix — the summed `theta`-`theta` block and
-/// each subject's `eta`-`eta` block, each Cholesky-floored to positive definiteness — as the
-/// inner product and inverse action `steihaug_toint_tcg_with` needs. `G = L Lᵀ` per block, so the
-/// inner product is `(Lᵀa)·(Lᵀb)` and never assembles `G`.
+/// The metric of the model's arrow matrix used to precondition `steihaug_toint_tcg_with` — either
+/// block-Jacobi or Schur-corrected per [`TrustRegionMetric`], both Cholesky-floored to positive
+/// definiteness. `G = L Lᵀ` per block, so the inner product is `(Lᵀa)·(Lᵀb)` and never assembles
+/// `G`.
 struct BlockJacobiMetric {
     theta_lower: Vec<Vec<f64>>,
     eta_lowers: Vec<Vec<Vec<f64>>>,
@@ -635,20 +682,14 @@ fn transpose_apply(lower: &[Vec<f64>], x: &[f64]) -> Vec<f64> {
 }
 
 impl BlockJacobiMetric {
-    fn new(model: &[ModelBlocks], theta_dim: usize) -> Result<Self> {
-        let mut theta_block = vec![vec![0.0; theta_dim]; theta_dim];
-        for blocks in model {
-            for c in 0..theta_dim {
-                for e in 0..theta_dim {
-                    theta_block[c][e] +=
-                        0.5 * (blocks.theta_hessian[c][e] + blocks.theta_hessian[e][c]);
-                }
-            }
-        }
+    fn new(
+        model: &[ModelBlocks],
+        theta_dim: usize,
+        metric_kind: TrustRegionMetric,
+    ) -> Result<Self> {
         let mut damping = 0.0_f64;
-        let mut block_damping = 0.0_f64;
-        let theta_lower = cholesky_with_damping_floor(&theta_block, &mut block_damping)?;
-        damping = damping.max(block_damping);
+        // Each subject's eta-eta block is needed first under `SchurCorrected`, to solve
+        // `eta_hessian_i^-1 * cross_i` for the theta-theta correction below.
         let mut eta_lowers = Vec::with_capacity(model.len());
         for blocks in model {
             let q = blocks.eta_hessian.len();
@@ -662,6 +703,34 @@ impl BlockJacobiMetric {
             eta_lowers.push(cholesky_with_damping_floor(&symmetric, &mut block_damping)?);
             damping = damping.max(block_damping);
         }
+        let mut theta_block = vec![vec![0.0; theta_dim]; theta_dim];
+        for (blocks, eta_lower) in model.iter().zip(&eta_lowers) {
+            for c in 0..theta_dim {
+                for e in 0..theta_dim {
+                    theta_block[c][e] +=
+                        0.5 * (blocks.theta_hessian[c][e] + blocks.theta_hessian[e][c]);
+                }
+            }
+            if metric_kind == TrustRegionMetric::SchurCorrected {
+                // The Schur complement of this subject's arrow block:
+                // `theta_hessian - cross * eta_hessian^-1 * crossᵀ`, mirroring `arrow_step`'s
+                // exact correction (`crate::joint_simultaneous::arrow_step`) but applied to the
+                // metric rather than the step itself.
+                for c in 0..theta_dim {
+                    let h_inv_cross_c = solve_cholesky(eta_lower, &blocks.cross[c])?;
+                    for e in 0..theta_dim {
+                        theta_block[c][e] -= blocks.cross[e]
+                            .iter()
+                            .zip(&h_inv_cross_c)
+                            .map(|(a, b)| a * b)
+                            .sum::<f64>();
+                    }
+                }
+            }
+        }
+        let mut block_damping = 0.0_f64;
+        let theta_lower = cholesky_with_damping_floor(&theta_block, &mut block_damping)?;
+        damping = damping.max(block_damping);
         Ok(Self {
             theta_lower,
             eta_lowers,
@@ -705,18 +774,19 @@ impl BlockJacobiMetric {
     }
 }
 
-/// One trust-region step on the joint space: tCG against the arrow operator in the
-/// block-Jacobi metric. Returns `(delta_theta, delta_etas, predicted reduction, hit_boundary,
-/// metric step norm, metric damping)`.
+/// One trust-region step on the joint space: tCG against the arrow operator in `metric_kind`'s
+/// metric. Returns `(delta_theta, delta_etas, predicted reduction, hit_boundary, metric step
+/// norm, metric damping)`.
 fn trust_region_step(
     evaluation: &Evaluation,
     model: &[ModelBlocks],
     delta: f64,
+    metric_kind: TrustRegionMetric,
 ) -> Result<(Vec<f64>, Vec<Vec<f64>>, f64, bool, f64, f64)> {
     let theta_dim = evaluation.theta_gradient.len();
     let q = evaluation.eta_gradients.first().map_or(0, |g| g.len());
     let operator = JointArrowOperator { theta_dim, model };
-    let metric = BlockJacobiMetric::new(model, theta_dim)?;
+    let metric = BlockJacobiMetric::new(model, theta_dim, metric_kind)?;
     let gradient: Vec<f64> = evaluation
         .theta_gradient
         .iter()
@@ -902,7 +972,7 @@ pub fn fit_joint_simultaneous_experimental(
             }
             JointStepControl::TrustRegion => {
                 let (delta_theta, delta_etas, predicted, hit_boundary, step_norm, damping) =
-                    trust_region_step(&current, &curvature, delta)?;
+                    trust_region_step(&current, &curvature, delta, config.trust_region_metric)?;
                 metric_damping_max = metric_damping_max.max(damping);
                 (delta_theta, delta_etas, predicted, hit_boundary, step_norm)
             }
@@ -1102,14 +1172,22 @@ pub fn fit_joint_simultaneous_experimental(
             "damped joint Newton (Levenberg-Marquardt) over (theta, eta_1..N) through the arrow structure".to_string()
         }
         JointStepControl::TrustRegion => format!(
-            "Steihaug-Toint trust region over (theta, eta_1..N): tCG against the arrow operator in its block-Jacobi metric (largest metric block damping {metric_damping_max:.1e}), fit_rtr's radius rule"
+            "Steihaug-Toint trust region over (theta, eta_1..N): tCG against the arrow operator in its {} metric (largest metric block damping {metric_damping_max:.1e}), fit_rtr's radius rule",
+            config.trust_region_metric.label()
+        ),
+    };
+    let step_control_label = match config.step_control {
+        JointStepControl::LevenbergMarquardt => config.step_control.label().to_string(),
+        JointStepControl::TrustRegion => format!(
+            "{}[trust_region_metric={}]",
+            config.step_control.label(),
+            config.trust_region_metric.label()
         ),
     };
     Ok(JointSimultaneousResult {
         optimizer: format!(
-            "joint_simultaneous_experimental[{}]{curvature_label}[{}]",
+            "joint_simultaneous_experimental[{}]{curvature_label}[{step_control_label}]",
             config.merit.label(),
-            config.step_control.label()
         ),
         metric: format!(
             "{control_note}, merit {}: {}; eta initialized at {}; every trial scored WITHOUT re-converging eta",
@@ -1178,6 +1256,7 @@ mod tests {
             eta_initialization: EtaInitialization::ConditionalModes,
             logdet_curvature: LogDetCurvature::Excluded,
             step_control: JointStepControl::LevenbergMarquardt,
+            trust_region_metric: TrustRegionMetric::BlockJacobi,
         }
     }
 
@@ -1292,7 +1371,9 @@ mod tests {
                 got[i]
             );
         }
-        let metric = BlockJacobiMetric::new(&at_start.model, theta_dim).unwrap();
+        let metric =
+            BlockJacobiMetric::new(&at_start.model, theta_dim, TrustRegionMetric::BlockJacobi)
+                .unwrap();
         // `G` is block-diagonal, so `<a, G^-1 b>_G = a·b` for every `a`, `b`: precondition and
         // inner are inverses of each other.
         let w: Vec<f64> = (0..dim).map(|i| ((i * 3) as f64).sin()).collect();
@@ -1324,7 +1405,9 @@ mod tests {
             theta_dim,
             model: &at_end.model,
         };
-        let metric = BlockJacobiMetric::new(&at_end.model, theta_dim).unwrap();
+        let metric =
+            BlockJacobiMetric::new(&at_end.model, theta_dim, TrustRegionMetric::BlockJacobi)
+                .unwrap();
         assert_eq!(metric.damping, 0.0);
         let gradient: Vec<f64> = at_end
             .theta_gradient
@@ -1359,7 +1442,8 @@ mod tests {
             - 0.5 * step.iter().zip(&h_step).map(|(d, h)| d * h).sum::<f64>();
         assert!((lm_predicted - predicted).abs() < 1e-6 * lm_predicted.abs().max(1e-300));
         // And the production step at a large radius is at least the same direction.
-        let (tr_theta, _, _, hit, _, _) = trust_region_step(&at_end, &at_end.model, 1e6).unwrap();
+        let (tr_theta, _, _, hit, _, _) =
+            trust_region_step(&at_end, &at_end.model, 1e6, TrustRegionMetric::BlockJacobi).unwrap();
         assert!(!hit);
         let dot: f64 = tr_theta.iter().zip(&lm_theta).map(|(a, b)| a * b).sum();
         assert!(dot > 0.0);
@@ -1401,7 +1485,9 @@ mod tests {
             assert!(iteration.trust_region_radius.is_some());
             last = iteration.objective;
         }
-        assert!(tr.optimizer.ends_with("[trust_region]"));
+        assert!(tr
+            .optimizer
+            .ends_with("[trust_region[trust_region_metric=block_jacobi]]"));
         assert!(tr.metric.starts_with("Steihaug-Toint trust region"));
     }
 
@@ -1675,5 +1761,147 @@ mod tests {
         .unwrap();
         assert_eq!(result.counters.mode_searches, 0);
         assert!(result.converged, "{:?}", result.iterations.last());
+    }
+
+    /// Issue #21 round 3 (information-geometry-first Tier 2 investigation): `BlockJacobiMetric`
+    /// never reads the theta-eta coupling block `cross`, even though Tier 2
+    /// (`tier2_1cmt_oral_sparse`) has a real correlated `Omega`. `TrustRegionMetric::SchurCorrected`
+    /// corrects the theta-theta block to the arrow matrix's Schur complement instead — the same
+    /// correction `arrow_step`'s `LevenbergMarquardt` path already computes exactly every
+    /// iteration. This test reproduces round 2's exact smoke-scale ChaCha8 stream (seed 20260910,
+    /// `run_id = "calibration-ladder-tier2"`) and compares both metrics on the known-slow
+    /// replicates (0, 6, 8 — did not confirm convergence within 250 iterations at smoke scale) and
+    /// known-converged controls (5, 10), diagnostically (`--nocapture`) rather than asserting a
+    /// specific iteration count — a preconditioner change should only affect *speed*, so the one
+    /// hard invariant checked is that both metrics reach the same fixed point whenever both
+    /// converge.
+    #[test]
+    fn schur_corrected_trust_region_metric_on_tier2_known_slow_replicates() {
+        use std::collections::BTreeSet;
+
+        use mantra_data::EventKind;
+        use mantra_engine::{simulate_population_stochastic, SimulationConfig};
+        use mantra_model::RuntimePolicy;
+
+        let truth_pkg = load_model_package(include_bytes!(
+            "../../../validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse_truth.model.json"
+        ))
+        .unwrap()
+        .package;
+        let truth_plan = truth_pkg.compile().unwrap();
+        let initial_plan = load_model_package(include_bytes!(
+            "../../../validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse_initial.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let population = compile_events(
+            &load_event_document(include_bytes!(
+                "../../../validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse.events.json"
+            ))
+            .unwrap()
+            .document
+            .records,
+        )
+        .unwrap();
+
+        let policy = RuntimePolicy {
+            capture_subject_failures: true,
+            ..RuntimePolicy::default()
+        };
+        let run_id = "calibration-ladder-tier2".to_string();
+        let sim_config = SimulationConfig {
+            seed: 20260910,
+            replicates: 20,
+            with_random_effects: true,
+            with_residual_noise: true,
+            run_id: Some(run_id.clone()),
+            capture_failures: true,
+            generic_ode_solver: policy.generic_ode_solver,
+        };
+        let report =
+            simulate_population_stochastic(&truth_plan, &population, &sim_config, &policy, &run_id)
+                .unwrap();
+
+        let replicate_population = |replicate: usize| {
+            let mut values: BTreeMap<(String, usize), f64> = BTreeMap::new();
+            let mut simulated_subjects: BTreeSet<String> = BTreeSet::new();
+            for record in &report.records {
+                if record.replicate != replicate {
+                    continue;
+                }
+                simulated_subjects.insert(record.subject.0.clone());
+                if let Some(value) = record.simulated_observation {
+                    values.insert((record.subject.0.clone(), record.source_row), value);
+                }
+            }
+            let mut replicate_population = population.clone();
+            replicate_population
+                .subjects
+                .retain(|subject| simulated_subjects.contains(&subject.subject.0));
+            for subject in &mut replicate_population.subjects {
+                for event in &mut subject.events {
+                    if let EventKind::Observation { value } = &mut event.event {
+                        if let Some(&simulated) =
+                            values.get(&(subject.subject.0.clone(), event.source_row))
+                        {
+                            *value = simulated;
+                        }
+                    }
+                }
+            }
+            replicate_population
+        };
+
+        let fit_config = FitConfig {
+            max_iterations: 250,
+            initial_step: 1.0,
+            objective_tolerance: 1e-9,
+            ..FitConfig::default()
+        };
+        let run = |replicate: usize, trust_region_metric: TrustRegionMetric| {
+            fit_joint_simultaneous_experimental(
+                &initial_plan,
+                &replicate_population(replicate),
+                &policy,
+                &JointSimultaneousConfig {
+                    fit: fit_config.clone(),
+                    merit: SimultaneousMerit::LaplaceAtCurrentEta,
+                    eta_initialization: EtaInitialization::ConditionalModes,
+                    logdet_curvature: LogDetCurvature::Secant,
+                    step_control: JointStepControl::TrustRegion,
+                    trust_region_metric,
+                },
+            )
+        };
+
+        for replicate in [0usize, 6, 8, 5, 10] {
+            let block_jacobi = run(replicate, TrustRegionMetric::BlockJacobi);
+            let schur_corrected = run(replicate, TrustRegionMetric::SchurCorrected);
+            match (&block_jacobi, &schur_corrected) {
+                (Ok(bj), Ok(sc)) => {
+                    eprintln!(
+                        "replicate {replicate}: block_jacobi {} it. (converged {}) merit {:.6}; schur_corrected {} it. (converged {}) merit {:.6}",
+                        bj.iterations.len(), bj.converged, bj.merit_value,
+                        sc.iterations.len(), sc.converged, sc.merit_value,
+                    );
+                    eprintln!("  block_jacobi metric: {}", bj.metric);
+                    eprintln!("  schur_corrected metric: {}", sc.metric);
+                    if bj.converged && sc.converged {
+                        assert!(
+                            (bj.merit_value - sc.merit_value).abs() < 1e-4,
+                            "replicate {replicate}: fixed point changed under SchurCorrected \
+                             (block_jacobi {} vs schur_corrected {})",
+                            bj.merit_value,
+                            sc.merit_value,
+                        );
+                    }
+                }
+                _ => eprintln!(
+                    "replicate {replicate}: block_jacobi {block_jacobi:?} schur_corrected {schur_corrected:?}"
+                ),
+            }
+        }
     }
 }

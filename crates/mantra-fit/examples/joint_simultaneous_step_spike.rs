@@ -49,6 +49,7 @@ use mantra_engine::{simulate_population_stochastic, solve_cholesky, SimulationCo
 use mantra_fit::joint_simultaneous::{
     fit_joint_simultaneous_experimental, EtaInitialization, JointSimultaneousConfig,
     JointSimultaneousResult, JointStepControl, LogDetCurvature, SimultaneousMerit,
+    TrustRegionMetric,
 };
 use mantra_fit::{fit_rtr, fit_rtr_block_diagonal_masked_experimental, FitConfig, FitResult};
 use mantra_information::population_laplace_nll_implicit_function_theorem_closure;
@@ -546,6 +547,7 @@ fn main() {
             eta_initialization,
             logdet_curvature,
             step_control,
+            trust_region_metric: TrustRegionMetric::BlockJacobi,
         };
     let mut fixtures_json = Vec::new();
     for fixture in build_fixtures(&root) {
