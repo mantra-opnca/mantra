@@ -2018,6 +2018,26 @@ mod tests {
         (model, population)
     }
 
+    /// Same dynamics/dosing as [`generic_ode_fixture`], but with a second lognormal random
+    /// effect on `V1` correlated with `ETA_CL` (correlation 0.4) — the only fixture in this
+    /// module that combines a `generic_ode` (adaptive-solver) structural component with a
+    /// nonzero eta_hessian[k][l], k != l cross-eta block (issue #21 round 2's coverage gap).
+    fn generic_ode_correlated_etas_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let model_bytes =
+            include_bytes!("../../../fixtures/two_compartment_iv_bolus_correlated_etas.model.json");
+        let model = load_model_package(model_bytes)
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let events_bytes = include_bytes!("../../../fixtures/two_compartment_iv_bolus.events.json");
+        let document = mantra_data::load_event_document(events_bytes)
+            .unwrap()
+            .document;
+        let population = compile_events(&document.records).unwrap();
+        (model, population)
+    }
+
     /// `EtaOptimizerMode::FisherScoring`, not `RuntimePolicy::default()`'s `DampedNewton`: this
     /// fixture's own conditional mode does not converge under `DampedNewton` even with a normal
     /// iteration budget (the same reason `laplace_hessian_vector.rs`'s own fixture helper picks
@@ -2297,10 +2317,15 @@ mod tests {
         assert!(hessian.failed_subjects.is_empty());
     }
 
-    /// The two log-determinant fixtures for the finite-difference oracles below: the closed-form
-    /// `simple_initial` package (2 etas, correlated Omega, combined residual) and the
-    /// `generic_ode` two-compartment fixture; each at an off-mode `eta` so nothing cancels the
-    /// way it does at `eta_hat`.
+    /// The log-determinant fixtures for the finite-difference oracles below: the closed-form
+    /// `simple_initial` package (3 etas, diagonal Omega, combined residual), the `generic_ode`
+    /// two-compartment fixture (1 eta — no cross-eta block exists here), and a second
+    /// `generic_ode` two-compartment variant with 2 correlated etas (`ETA_CL`/`ETA_V1`,
+    /// correlation 0.4) — the only fixture here that exercises `subject_half_logdet_jet_at`'s
+    /// `eta_hessian[k][l]`, k != l cross-eta block together with an ODE-sensitivity structural
+    /// component (issue #21 round 2's coverage gap: previously that block was only checked
+    /// against a closed-form kernel). Each fixture is evaluated at an off-mode `eta` so nothing
+    /// cancels the way it does at `eta_hat`.
     /// Each fixture carries the tolerance to which two *separately integrated* joint jets (the
     /// third-order and the fourth-order pass) agree on shared slots: exact for the closed-form
     /// kernel, the adaptive `generic_ode` solver's tolerance otherwise (the same convention as
@@ -2359,6 +2384,23 @@ mod tests {
             policy,
             1e-5,
         ));
+        let (model, population) = generic_ode_correlated_etas_fixture();
+        let policy = converged_policy();
+        let subject = population.subjects[0].clone();
+        let eta = off_mode(&model, &subject, &policy);
+        out.push((
+            "two_compartment_iv_bolus_correlated_etas",
+            model,
+            subject,
+            eta,
+            policy,
+            // Empirically ~2x the single-eta fixture's noise floor (checked by hand via
+            // central differences at several step sizes: non-monotonic in h, the signature of
+            // adaptive-solver step-size noise rather than FD truncation) — consistent with the
+            // doubled augmented sensitivity system that 2 etas (vs. 1) drives through the same
+            // adaptive `generic_ode` integrator.
+            5e-5,
+        ));
         out
     }
 
@@ -2367,7 +2409,12 @@ mod tests {
     /// every `theta` and `eta` coordinate. No such check existed before issue #21 round 2.
     #[test]
     fn half_logdet_gradient_matches_central_differences_of_the_value() {
-        for (name, model, subject, eta, policy, _) in logdet_fixtures() {
+        for (name, model, subject, eta, policy, fixture_tolerance) in logdet_fixtures() {
+            // Central-difference-of-the-value noise for a `generic_ode` fixture's adaptive
+            // solver never falls below ~1e-5 relative (the existing single-eta fixture's own
+            // declared tolerance); a fixture's declared tolerance only ever widens this floor,
+            // never tightens it, so the two closed-form-Omega fixtures are unaffected.
+            let tolerance = fixture_tolerance.max(1e-5);
             let precomputed = OmegaPrecomputedDerivatives::new(&model.omega).unwrap();
             let solver = policy.generic_ode_solver;
             let value_at = |model: &ExecutableModelPlan, eta: &[f64]| -> f64 {
@@ -2421,7 +2468,7 @@ mod tests {
                     &eta,
                 )) / (2.0 * h);
                 assert!(
-                    (theta_gradient[c] - fd).abs() < 1e-5 * fd.abs().max(1.0),
+                    (theta_gradient[c] - fd).abs() < tolerance * fd.abs().max(1.0),
                     "{name}: d(logdet)/d(theta_{c}) exact {} vs fd {fd}",
                     theta_gradient[c]
                 );
@@ -2433,7 +2480,7 @@ mod tests {
                 minus[a] -= h;
                 let fd = (value_at(&model, &plus) - value_at(&model, &minus)) / (2.0 * h);
                 assert!(
-                    (eta_gradient[a] - fd).abs() < 1e-5 * fd.abs().max(1.0),
+                    (eta_gradient[a] - fd).abs() < tolerance * fd.abs().max(1.0),
                     "{name}: d(logdet)/d(eta_{a}) exact {} vs fd {fd}",
                     eta_gradient[a]
                 );

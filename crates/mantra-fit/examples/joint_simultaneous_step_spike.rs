@@ -294,6 +294,14 @@ fn build_fixtures(root: &Path) -> Vec<Fixture> {
         &near_singular,
         &read("validation/basic/fixtures/simple_population.events.json"),
     ));
+    // `fixtures/two_compartment_iv_bolus_correlated_etas.model.json` (issue #21's multi-eta
+    // generic_ode coverage fixture, added to `population_conditional_nll_closure.rs`'s
+    // `logdet_fixtures()`) is deliberately not added here: its companion events file has only 1
+    // subject, and a 2x2 correlated Omega needs 3 free log-Cholesky coordinates' worth of
+    // subjects to be population-identifiable (`rtr` fails with exactly that validation error).
+    // Wiring it into this population-level study needs a freshly simulated multi-subject
+    // dataset (`build_tier6_fixture`'s pattern), not a reuse of the single-subject events file —
+    // left as a follow-up since the unit-test coverage above is the issue-tracked gap.
     fixtures.push(build_tier6_fixture(root));
     fixtures
 }
