@@ -6,13 +6,13 @@ Usage: plot_iov_variance_components.py ROOT --mode smoke|full|cohort
 Reads validation/iov/reports/variance_components_{mode}.json.
 
 Outputs (each .png and .svg) under validation/iov/assets/:
-- smoke/full: variance-components-profiles.png   the pi profile against the 3D oracle, the pi -> 0
+- smoke/full: variance-components-profiles-{mode}.png the pi profile against the 3D oracle, the pi -> 0
                                                  gap to the eta-only objective, and each composed
                                                  treatment's offset from joint along a fine profile
-              variance-components-information.png observed information in (log omega^2, log pi^2):
+              variance-components-information-{mode}.png observed information in (log omega^2, log pi^2):
                                                  population eigenvalues and correlation by design,
                                                  and the per-subject spread behind them
-              variance-components-recovery.png    omega and pi estimates against truth per design
+              variance-components-recovery-{mode}.png omega and pi estimates against truth per design
                                                  and treatment, with boundary hits marked
 - cohort:     variance-components-cohort.png      the K = 181 cohort's pi profile per variant
 """
@@ -141,7 +141,7 @@ def profiles():
     offset_ax.set_yscale("symlog", linthresh=0.01)
     style(offset_ax, "π", "composed − joint_laplace (nats)", f"profile offset ({smoothness['design']})")
     offset_ax.legend(fontsize=8)
-    save(fig, "variance-components-profiles")
+    save(fig, f"variance-components-profiles-{args.mode}")
 
 
 def information():
@@ -194,16 +194,21 @@ def information():
     subject_ax.set_yscale("symlog", linthresh=0.01)
     style(subject_ax, "", "smallest per-subject eigenvalue", "individual vs population identifiability")
     subject_ax.legend(fontsize=8)
-    save(fig, "variance-components-information")
+    save(fig, f"variance-components-information-{args.mode}")
 
 
 def recovery():
     rows = sections["recovery"]["result"]["rows"]
-    fig, axes = plt.subplots(1, 2, figsize=(13.5, 5.4))
+    fig, axes = plt.subplots(1, 2, figsize=(15.0, 5.6))
+    fig.subplots_adjust(wspace=0.25)
     for ax, name, truth_key in zip(axes, ("omega", "pi"), ("omega_true", "pi_true")):
         labels = []
         for index, row in enumerate(rows):
-            labels.append(f"{row['design']}\nπ={row['pi_true']}")
+            # Every recovery cell is sparse-sampled, so the sampling word carries no information.
+            short = (
+                row["design"].replace("kappa_on_", "κ:").replace("_sparse", "").replace("_", " ")
+            )
+            labels.append(f"{short}\nπ={row['pi_true']}")
             for offset, (key, label, color) in zip((-0.18, 0.0, 0.18), TREATMENTS):
                 values, bounded = [], []
                 for replicate in row["replicates"]:
@@ -223,15 +228,16 @@ def recovery():
                     label=label if index == 0 else None,
                     marker="o",
                 )
+                # Boundary hits are a statement about π, so they are marked on that panel only.
                 boundary = [(x, v) for x, v, b in zip(xs, values, bounded) if b]
-                if boundary:
+                if boundary and name == "pi":
                     ax.scatter(
                         [x for x, _ in boundary],
                         [v for _, v in boundary],
                         s=60,
                         facecolors="none",
                         edgecolors="#e8b84a",
-                        label="at the π bound" if index == 0 and name == "pi" else None,
+                        label="at the π bound" if index == 0 and key == TREATMENTS[0][0] else None,
                     )
             ax.plot(
                 [index - 0.3, index + 0.3],
@@ -245,7 +251,7 @@ def recovery():
             ax.set_yscale("symlog", linthresh=1e-3)
         style(ax, "", f"{name} estimate", f"{name}: estimates against truth (grey)")
         ax.legend(fontsize=8)
-    save(fig, "variance-components-recovery")
+    save(fig, f"variance-components-recovery-{args.mode}")
 
 
 def cohort():

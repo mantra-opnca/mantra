@@ -357,13 +357,23 @@ The RQ2–RQ4 evidence (README §6) adds four findings, and still picks nothing:
   threshold that is scale-free in the data is not scale-free in π, and Gate 1 has to say what happens
   near the boundary: freeze the threshold in absolute information, floor π, or screen on something
   else.
-- **The nats tolerance is also the far-root guard.** At 0.1 nats the composed objective keeps block
-  results 7–71 nats wrong at large π; at 0.01 it rejects exactly those. That is a second, independent
-  argument for the tight tolerance, on top of the accumulated-error argument at K = 181.
-- **ω and π are essentially orthogonal where κ sits on a different parameter from η** (|asymptotic
-  correlation| ≤ 0.004 on every design measured so far), and π's information grows with K while ω's
-  does not. Individual subjects can be ill-conditioned where the pooled information is not. The full
-  grid extends this to κ on the *same* parameter as η, which is where confounding should appear.
+- **The nats tolerance is part of the far-root guard, and not enough on its own.** At 0.1 nats the
+  composed objective keeps block results 7–71 nats wrong at large π. The 0.01 tolerance rejects those
+  at 24 subjects, but at 60 it keeps one of its own (+27.6 nats at π = 0.8). A per-subject tolerance
+  bounds neither the population error nor *which root* the block search reports, so Gate 1 needs a
+  population-level statement as well as a per-subject one.
+- **ω–π confounding is a property of where the occasion effect sits.** With κ on a different parameter
+  from η the asymptotic correlation is ≤ 0.006; with κ on η's own parameter it is −0.08 (K = 4, rich)
+  to −0.14 (K = 4, sparse), weakening to −0.018 by K = 16. Those same designs carry the individually
+  indefinite subjects. π's information grows with K while ω's does not.
+- **Misspecification follows the same structure.** Dropping the occasion block inflates ω̂ from 0.30 to
+  0.377 when κ sat on η's parameter, and leaves it untouched (0.291) when κ sat elsewhere — the
+  IIV-only model cannot absorb variability the structure does not let it reach.
+- **π is recovered, with a small downward bias that grows with K** on the Ka designs (0.275 ± 0.013 at
+  K = 16 against 0.3), and at π_true = 0 the estimate sits on or near the boundary in 8–15 of 20
+  replicates with a median LRT of 0, as the 50:50 χ²₀:χ²₁ mixture predicts.
 
-- **Still needed before Gate 1:** the full RQ2–RQ4 grid (`just iov-variance-components-full`) and its
-  cohort profile (`just iov-variance-components-cohort`), whose smoke slices are recorded in §6.
+- **Still needed before Gate 1:** nothing further in evidence — the grid (`just
+  iov-variance-components-full`) and the K = 181 cohort profile (`just iov-variance-components-cohort`)
+  are both recorded in §6. What remains is the choices themselves: the nats tolerance and whatever
+  population-level guard joins it, the search direction, and the screening rule's behaviour as π → 0.

@@ -1442,7 +1442,15 @@ fn main() {
             });
             timed("recovery", &mut || {
                 if full {
-                    recovery(&grid_designs, &[0.0, 0.1, 0.3], 20, &treatments())
+                    // The sparse designs at pi_true in {0, 0.3}: the rich cells cost several times
+                    // more per replicate and told the same story at smoke scale, and pi_true = 0.1
+                    // sits between two cells that already bracket it.
+                    let sparse: Vec<Design> = grid_designs
+                        .iter()
+                        .filter(|d| d.sampling == Sampling::Sparse)
+                        .copied()
+                        .collect();
+                    recovery(&sparse, &[0.0, 0.3], 20, &treatments())
                 } else {
                     recovery(
                         &[design(Placement::DifferentParameter, 4, Sampling::Rich, 24)],

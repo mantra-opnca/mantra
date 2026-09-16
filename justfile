@@ -353,8 +353,8 @@ iov-large-scale-ka-full:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_large_scale_ka.py . --mode full
 
 # Variance-component evidence for issue #52 Stage 2 (RQ2-RQ4): omega/pi recovery, identifiability
-# in (log omega^2, log pi^2), and pi -> 0 behaviour, over the full design grid with 20
-# simulation-estimation replicates per cell. `just validation` runs a reduced smoke slice inline
+# in (log omega^2, log pi^2), and pi -> 0 behaviour. Every section runs the full design grid; the
+# simulation-estimation cells are the sparse designs at pi_true in {0, 0.3}, 20 replicates each. `just validation` runs a reduced smoke slice inline
 # instead; each replicate runs a bounded Nelder-Mead over population objectives, so the grid needs
 # many CPU-minutes and stays on demand.
 iov-variance-components-full:
