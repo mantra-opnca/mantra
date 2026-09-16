@@ -8,9 +8,17 @@
 //! There is no re-evaluation and no derivative with respect to `Π` here.
 //!
 //! `validation/iov/SHRINKAGE.md` names five candidate diagnostics for this stage: pooled,
-//! per-index, posterior-variance, stratified, geometry-first. Only **posterior-variance** — the
-//! direct occasion-level analogue of `crate::diagnostics::SubjectDiagnostic.individual_shrinkage_percent`
-//! — is implemented here; the other four are separate landings toward Decision Gate 2.
+//! per-index, posterior-variance, stratified, geometry-first. Two are implemented here —
+//! **posterior-variance** (the direct occasion-level analogue of
+//! `crate::diagnostics::SubjectDiagnostic.individual_shrinkage_percent`) and **pooled** (the
+//! analogue of `crate::diagnostics::EtaShrinkage`'s SD/variance-of-EBE shrinkage, pooling every
+//! occasion of every subject into one empirical spread per kappa dimension); the other three are
+//! separate landings toward Decision Gate 2.
+//!
+//! The two candidates report genuinely different statistics — one reads posterior curvature at a
+//! single subject's mode, the other reads empirical spread across many subjects' modes — so
+//! [`KappaShrinkage`] is an enum over one struct per candidate rather than one struct with fields
+//! that mean different things depending on which candidate produced them.
 //!
 //! The one thing every candidate must get right, and the reason [`KappaCoordinateProvenance`] is
 //! consulted at every step below rather than only at the edges: a
@@ -32,13 +40,14 @@ use mantra_types::{MantraError, Result, SubjectId};
 /// Which of Stage 3's five named candidates ([`validation/iov/SHRINKAGE.md`]) a report was
 /// computed under. A report always states this explicitly rather than letting a caller assume
 /// "the" shrinkage number — the same "state the expectation/treatment explicitly" requirement this
-/// repo already applies to any FIM-adjacent quantity. Only [`Self::PosteriorVariance`] is
-/// implemented so far; `Pooled`, `PerIndex`, `Stratified`, and `GeometryFirst` are separate
-/// landings, added to this enum only once implemented (an unimplemented variant that silently
-/// no-ops or panics would be worse than not having the variant at all).
+/// repo already applies to any FIM-adjacent quantity. Only [`Self::PosteriorVariance`] and
+/// [`Self::Pooled`] are implemented so far; `PerIndex`, `Stratified`, and `GeometryFirst` are
+/// separate landings, added to this enum only once implemented (an unimplemented variant that
+/// silently no-ops or panics would be worse than not having the variant at all).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KappaShrinkageCandidate {
     PosteriorVariance,
+    Pooled,
 }
 
 /// One occasion group's kappa diagnostic for one subject.
@@ -60,16 +69,26 @@ pub struct OccasionSubjectKappaDiagnostic {
     pub provenance: Vec<KappaCoordinateProvenance>,
 }
 
-/// Population- and dimension-level rollup of the posterior-variance candidate for one kappa
-/// dimension `l`. `mean_individual_shrinkage_percent` is `(1 - mean(posterior_variance)/Π_ll) *
-/// 100` over [`KappaCoordinateProvenance::Estimated`] coordinates only — the exact analogue of
+/// Population- and dimension-level rollup for one kappa dimension `l`, tagged by which candidate
+/// produced it. The two variants report genuinely different statistics (posterior curvature vs.
+/// empirical spread of point estimates); keeping them as distinct payloads rather than optional
+/// fields on one struct means a field's meaning never depends on which candidate ran.
+#[derive(Debug, Clone, PartialEq)]
+pub enum KappaShrinkage {
+    PosteriorVariance(PosteriorVarianceKappaShrinkage),
+    Pooled(PooledKappaShrinkage),
+}
+
+/// The posterior-variance candidate's rollup for one kappa dimension `l`.
+/// `mean_individual_shrinkage_percent` is `(1 - mean(posterior_variance)/Π_ll) * 100` over
+/// [`KappaCoordinateProvenance::Estimated`] coordinates only — the exact analogue of
 /// `crate::diagnostics::EtaShrinkage::mean_individual_shrinkage_percent`. Pinned coordinates get
 /// their own separate mean (`pinned_mean_shrinkage_percent`), never folded into the same average:
 /// a pinned coordinate's variance is a property of the prior and the identified coordinates alone,
 /// not of what this subject's data said about `l`, so mixing the two would make the estimated
 /// number's meaning depend on how much screening a policy happened to do.
 #[derive(Debug, Clone, PartialEq)]
-pub struct KappaShrinkage {
+pub struct PosteriorVarianceKappaShrinkage {
     pub name: String,
     /// `Π_ll`, the occasion-level population variance for this kappa dimension.
     pub population_variance: f64,
@@ -78,6 +97,38 @@ pub struct KappaShrinkage {
     pub pinned_count: usize,
     /// `None` when no coordinate of this dimension was pinned anywhere in the population.
     pub pinned_mean_shrinkage_percent: Option<f64>,
+    pub marginalized_count: usize,
+}
+
+/// The pooled candidate's rollup for one kappa dimension `l` — the occasion-level analogue of
+/// `crate::diagnostics::EtaShrinkage`: `sd_shrinkage_percent = (1 - SD{κ̂}/π_l) * 100` and
+/// `var_shrinkage_percent = (1 - Var{κ̂}/Π_ll) * 100`, both over every
+/// [`KappaCoordinateProvenance::Estimated`] `(subject, occasion)` coordinate of dimension `l`,
+/// pooled across the whole population.
+///
+/// [`KappaCoordinateProvenance::Pinned`] and [`KappaCoordinateProvenance::Marginalized`]
+/// coordinates are excluded from the pooled set entirely, not down-weighted or zero-filled: a
+/// pinned coordinate sits exactly at its conditional prior mean by construction, so folding it in
+/// would shrink the empirical spread — and therefore inflate the reported shrinkage — for a reason
+/// that has nothing to do with what the *estimated* coordinates' data said. `estimated_count`,
+/// `pinned_count`, and `marginalized_count` are reported alongside the statistic so a caller can
+/// tell "the estimated coordinates really shrank" from "almost everything was pinned and only a
+/// few coordinates went into the pool."
+#[derive(Debug, Clone, PartialEq)]
+pub struct PooledKappaShrinkage {
+    pub name: String,
+    /// `Π_ll`, the occasion-level population variance for this kappa dimension.
+    pub population_variance: f64,
+    /// `sqrt(Π_ll)`.
+    pub population_sd: f64,
+    pub estimated_count: usize,
+    /// Sample mean of `{κ̂_{i,g,l} : Estimated}`. `0.0` when `estimated_count == 0`.
+    pub empirical_mean: f64,
+    /// Sample SD (ddof = 1) of the same set. `0.0` when `estimated_count < 2`.
+    pub empirical_sd: f64,
+    pub sd_shrinkage_percent: f64,
+    pub var_shrinkage_percent: f64,
+    pub pinned_count: usize,
     pub marginalized_count: usize,
 }
 
@@ -117,7 +168,7 @@ pub fn compute_occasion_population_diagnostics(
     candidate: KappaShrinkageCandidate,
 ) -> Result<OccasionPopulationDiagnostics> {
     match candidate {
-        KappaShrinkageCandidate::PosteriorVariance => {}
+        KappaShrinkageCandidate::PosteriorVariance | KappaShrinkageCandidate::Pooled => {}
     }
 
     let occasion_block = model.occasion_block.as_ref().ok_or_else(|| {
@@ -142,6 +193,7 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
 
     let mut subjects = Vec::new();
     let mut estimated_variances: Vec<Vec<f64>> = vec![Vec::new(); kappa_dim];
+    let mut estimated_values: Vec<Vec<f64>> = vec![Vec::new(); kappa_dim];
     let mut pinned_variances: Vec<Vec<f64>> = vec![Vec::new(); kappa_dim];
     let mut marginalized_counts = vec![0usize; kappa_dim];
     let mut summary = ProvenanceSummary::default();
@@ -168,6 +220,7 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
                         let variance = subject_eval.posterior_variance[index];
                         kappa_posterior_variance[l] = Some(variance);
                         estimated_variances[l].push(variance);
+                        estimated_values[l].push(kappa[l]);
                         summary.estimated += 1;
                     }
                     KappaCoordinateProvenance::Pinned {
@@ -199,31 +252,65 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
     let mut kappa_shrinkage = Vec::with_capacity(kappa_dim);
     for (l, kappa_id) in occasion_block.kappa_ids.iter().enumerate() {
         let population_variance = occasion_block.pi[l][l];
-        let estimated = &estimated_variances[l];
-        let mean_individual_shrinkage_percent = if population_variance > 0.0
-            && !estimated.is_empty()
-        {
-            let mean_posterior_variance = estimated.iter().sum::<f64>() / estimated.len() as f64;
-            (1.0 - mean_posterior_variance / population_variance) * 100.0
-        } else {
-            0.0
-        };
         let pinned = &pinned_variances[l];
-        let pinned_mean_shrinkage_percent = if population_variance > 0.0 && !pinned.is_empty() {
-            let mean_pinned_variance = pinned.iter().sum::<f64>() / pinned.len() as f64;
-            Some((1.0 - mean_pinned_variance / population_variance) * 100.0)
-        } else {
-            None
-        };
-        kappa_shrinkage.push(KappaShrinkage {
-            name: kappa_id.0.clone(),
-            population_variance,
-            estimated_count: estimated.len(),
-            mean_individual_shrinkage_percent,
-            pinned_count: pinned.len(),
-            pinned_mean_shrinkage_percent,
-            marginalized_count: marginalized_counts[l],
-        });
+        match candidate {
+            KappaShrinkageCandidate::PosteriorVariance => {
+                let estimated = &estimated_variances[l];
+                let mean_individual_shrinkage_percent =
+                    if population_variance > 0.0 && !estimated.is_empty() {
+                        let mean_posterior_variance =
+                            estimated.iter().sum::<f64>() / estimated.len() as f64;
+                        (1.0 - mean_posterior_variance / population_variance) * 100.0
+                    } else {
+                        0.0
+                    };
+                let pinned_mean_shrinkage_percent =
+                    if population_variance > 0.0 && !pinned.is_empty() {
+                        let mean_pinned_variance = pinned.iter().sum::<f64>() / pinned.len() as f64;
+                        Some((1.0 - mean_pinned_variance / population_variance) * 100.0)
+                    } else {
+                        None
+                    };
+                kappa_shrinkage.push(KappaShrinkage::PosteriorVariance(
+                    PosteriorVarianceKappaShrinkage {
+                        name: kappa_id.0.clone(),
+                        population_variance,
+                        estimated_count: estimated.len(),
+                        mean_individual_shrinkage_percent,
+                        pinned_count: pinned.len(),
+                        pinned_mean_shrinkage_percent,
+                        marginalized_count: marginalized_counts[l],
+                    },
+                ));
+            }
+            KappaShrinkageCandidate::Pooled => {
+                let estimated = &estimated_values[l];
+                let (empirical_mean, empirical_sd) = pooled_mean_and_sd(estimated);
+                let population_sd = population_variance.sqrt();
+                let sd_shrinkage_percent = if population_sd > 0.0 {
+                    (1.0 - empirical_sd / population_sd) * 100.0
+                } else {
+                    0.0
+                };
+                let var_shrinkage_percent = if population_variance > 0.0 {
+                    (1.0 - empirical_sd.powi(2) / population_variance) * 100.0
+                } else {
+                    0.0
+                };
+                kappa_shrinkage.push(KappaShrinkage::Pooled(PooledKappaShrinkage {
+                    name: kappa_id.0.clone(),
+                    population_variance,
+                    population_sd,
+                    estimated_count: estimated.len(),
+                    empirical_mean,
+                    empirical_sd,
+                    sd_shrinkage_percent,
+                    var_shrinkage_percent,
+                    pinned_count: pinned.len(),
+                    marginalized_count: marginalized_counts[l],
+                }));
+            }
+        }
     }
 
     Ok(OccasionPopulationDiagnostics {
@@ -233,6 +320,25 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
         subjects,
         provenance_summary: summary,
     })
+}
+
+/// Sample mean and SD (ddof = 1) of one kappa dimension's pooled `Estimated` values. `(0.0, 0.0)`
+/// when empty; SD is `0.0` for a single value (matching `crate::diagnostics`'s eta-shrinkage
+/// convention for `n_sub <= 1`). Pulled out of [`compute_occasion_population_diagnostics`]'s
+/// per-dimension loop so the pooled candidate's aggregation is exercised directly, independent of
+/// how many kappa dimensions a model declares.
+fn pooled_mean_and_sd(values: &[f64]) -> (f64, f64) {
+    let n = values.len() as f64;
+    if values.is_empty() {
+        return (0.0, 0.0);
+    }
+    let mean = values.iter().sum::<f64>() / n;
+    let variance = if values.len() > 1 {
+        values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.0)
+    } else {
+        0.0
+    };
+    (mean, variance.sqrt())
 }
 
 #[cfg(test)]
@@ -402,9 +508,17 @@ mod tests {
         assert_eq!(coupled_report.provenance_summary.estimated, 4);
         assert_eq!(decoupled_report.provenance_summary.estimated, 4);
 
-        let coupled_shrinkage = coupled_report.kappa_shrinkage[0].mean_individual_shrinkage_percent;
-        let decoupled_shrinkage =
-            decoupled_report.kappa_shrinkage[0].mean_individual_shrinkage_percent;
+        let KappaShrinkage::PosteriorVariance(coupled_stats) = &coupled_report.kappa_shrinkage[0]
+        else {
+            panic!("expected PosteriorVariance rollup");
+        };
+        let KappaShrinkage::PosteriorVariance(decoupled_stats) =
+            &decoupled_report.kappa_shrinkage[0]
+        else {
+            panic!("expected PosteriorVariance rollup");
+        };
+        let coupled_shrinkage = coupled_stats.mean_individual_shrinkage_percent;
+        let decoupled_shrinkage = decoupled_stats.mean_individual_shrinkage_percent;
         assert!(
             coupled_shrinkage < decoupled_shrinkage - 1.0,
             "kappa-on-CL should shrink less (retain more information) than kappa-on-V, since it \
@@ -505,5 +619,190 @@ shares eta's own posterior curvature: coupled {coupled_shrinkage} vs decoupled {
             KappaShrinkageCandidate::PosteriorVariance,
         );
         assert!(result.is_err());
+    }
+
+    /// Four richly-sampled occasions, no screening applied (`ScreeningRule::RelativeInformation {
+    /// threshold: 0.0 }` pins nothing, since a data information of exactly `0.0` is never `< 0.0`).
+    /// Every coordinate is `Estimated`, so the pooled candidate's provenance-filtered sd/var
+    /// shrinkage must equal a naive (unfiltered) pool of the same values exactly — this is a sanity
+    /// check on the formula itself, isolated from the filtering behavior the next test covers.
+    #[test]
+    fn pooled_shrinkage_matches_naive_pooling_when_nothing_is_pinned() {
+        use crate::composed_latent_treatment::{
+            CarryOverTreatment, ComposedLatentTreatmentPolicy, ScreeningRule,
+        };
+
+        let model = iv_plan(false, 0.3, 0.5);
+        let pop = population(vec![rich_subject()]);
+        let evaluation = evaluate_population_occasion_aware(
+            &model,
+            &pop,
+            &OccasionPopulationSettings {
+                treatment: OccasionPopulationTreatment::Composed(ComposedLatentTreatmentPolicy {
+                    structural_marginalization: false,
+                    screening: ScreeningRule::RelativeInformation { threshold: 0.0 },
+                    carry_over: CarryOverTreatment::Joint,
+                }),
+                tolerance: 1e-6,
+                max_iterations: 100,
+                generic_ode_solver: GenericOdeSolverPolicy::default(),
+                population_carry_over_budget: None,
+            },
+        )
+        .unwrap();
+
+        let report = compute_occasion_population_diagnostics(
+            &model,
+            &pop,
+            "no-screening",
+            &evaluation,
+            KappaShrinkageCandidate::Pooled,
+        )
+        .unwrap();
+        assert_eq!(report.provenance_summary.pinned, 0);
+        assert_eq!(report.provenance_summary.marginalized, 0);
+
+        let KappaShrinkage::Pooled(stats) = &report.kappa_shrinkage[0] else {
+            panic!("expected Pooled rollup");
+        };
+
+        // Naive: pool every reported kappa mode directly, with no provenance filter at all — valid
+        // here only because nothing was excluded, so the two computations must agree exactly.
+        let naive_values: Vec<f64> = report.subjects.iter().map(|s| s.kappa[0]).collect();
+        let (naive_mean, naive_sd) = pooled_mean_and_sd(&naive_values);
+        assert_eq!(stats.estimated_count, naive_values.len());
+        assert!((stats.empirical_mean - naive_mean).abs() < 1e-12);
+        assert!((stats.empirical_sd - naive_sd).abs() < 1e-12);
+    }
+
+    /// Two richly-sampled occasions and two occasion whose own window has no observations at all
+    /// (the last one has none afterward either, so it is data-uninformative under any screening
+    /// rule) — with `structural_marginalization: false`, both sparse occasions stay in the search
+    /// as pinned (not trimmed) coordinates once the screening threshold is raised. This is the
+    /// concrete failure mode `validation/iov/SHRINKAGE.md`'s pooled section names: pinned
+    /// coordinates sit exactly at their conditional prior mean, so folding them into a naive
+    /// (unfiltered) pool collapses the empirical spread and *inflates* the reported shrinkage
+    /// relative to the provenance-filtered (estimated-only) number.
+    #[test]
+    fn pooled_shrinkage_excludes_pinned_coordinates_and_naive_pooling_overstates_shrinkage() {
+        use crate::composed_latent_treatment::{
+            CarryOverTreatment, ComposedLatentTreatmentPolicy, ScreeningRule,
+        };
+
+        let model = iv_plan(false, 0.3, 0.5);
+        let subject = subject_from(
+            &[
+                (0.0, Some(100.0)),
+                (2.0, None),
+                (4.0, None),
+                (6.0, None),
+                (8.0, None),
+                (12.0, Some(100.0)),
+                (24.0, Some(100.0)),
+                (26.0, None),
+                (28.0, None),
+                (30.0, None),
+                (32.0, None),
+                (36.0, Some(100.0)),
+            ],
+            1.0,
+        );
+        let pop = population(vec![subject]);
+        // Threshold picked empirically (see commit message) to pin the two sparse occasions'
+        // near-zero-information coordinate while leaving the two richly-sampled ones estimated.
+        let evaluation = evaluate_population_occasion_aware(
+            &model,
+            &pop,
+            &OccasionPopulationSettings {
+                treatment: OccasionPopulationTreatment::Composed(ComposedLatentTreatmentPolicy {
+                    structural_marginalization: false,
+                    screening: ScreeningRule::RelativeInformation { threshold: 1e-4 },
+                    carry_over: CarryOverTreatment::Joint,
+                }),
+                tolerance: 1e-6,
+                max_iterations: 100,
+                generic_ode_solver: GenericOdeSolverPolicy::default(),
+                population_carry_over_budget: None,
+            },
+        )
+        .unwrap();
+
+        let report = compute_occasion_population_diagnostics(
+            &model,
+            &pop,
+            "screened",
+            &evaluation,
+            KappaShrinkageCandidate::Pooled,
+        )
+        .unwrap();
+        assert!(
+            report.provenance_summary.pinned > 0,
+            "expected some occasions pinned at this threshold, got {:?}",
+            report.provenance_summary
+        );
+        assert!(
+            report.provenance_summary.estimated > 0,
+            "expected some occasions still estimated at this threshold, got {:?}",
+            report.provenance_summary
+        );
+
+        let KappaShrinkage::Pooled(filtered) = &report.kappa_shrinkage[0] else {
+            panic!("expected Pooled rollup");
+        };
+
+        // Naive: pool every reported kappa mode (estimated AND pinned) with no provenance filter.
+        let naive_values: Vec<f64> = report.subjects.iter().map(|s| s.kappa[0]).collect();
+        let (_, naive_sd) = pooled_mean_and_sd(&naive_values);
+        let population_sd = filtered.population_sd;
+        let naive_sd_shrinkage_percent = if population_sd > 0.0 {
+            (1.0 - naive_sd / population_sd) * 100.0
+        } else {
+            0.0
+        };
+
+        assert!(
+            naive_sd_shrinkage_percent > filtered.sd_shrinkage_percent + 1.0,
+            "pooling pinned coordinates in should overstate shrinkage relative to the \
+provenance-filtered number: naive {naive_sd_shrinkage_percent} vs filtered \
+{}",
+            filtered.sd_shrinkage_percent
+        );
+
+        assert_eq!(
+            filtered.estimated_count + filtered.pinned_count + filtered.marginalized_count,
+            report.provenance_summary.estimated
+                + report.provenance_summary.pinned
+                + report.provenance_summary.marginalized
+        );
+    }
+
+    /// `pooled_mean_and_sd` is the pure aggregation `compute_occasion_population_diagnostics` calls
+    /// once per kappa dimension — exercised directly here with two independent synthetic samples to
+    /// confirm the aggregation itself has no dimension hardcoded into it (no shared mutable state,
+    /// no cross-contamination between what would be two different kappa dimensions' pooled sets).
+    #[test]
+    fn pooled_mean_and_sd_is_dimension_independent() {
+        let dimension_a = [0.1, -0.2, 0.05, 0.3, -0.1];
+        let dimension_b = [2.0, -2.0, 2.0, -2.0];
+
+        let (mean_a, sd_a) = pooled_mean_and_sd(&dimension_a);
+        let (mean_b, sd_b) = pooled_mean_and_sd(&dimension_b);
+
+        let expected_mean_a = dimension_a.iter().sum::<f64>() / dimension_a.len() as f64;
+        let expected_var_a = dimension_a
+            .iter()
+            .map(|v| (v - expected_mean_a).powi(2))
+            .sum::<f64>()
+            / (dimension_a.len() as f64 - 1.0);
+        assert!((mean_a - expected_mean_a).abs() < 1e-12);
+        assert!((sd_a - expected_var_a.sqrt()).abs() < 1e-12);
+
+        // dimension_b's mean is exactly 0 and its values are far from dimension_a's — if the two
+        // calls shared any state, this would leak into dimension_a's already-checked answer above.
+        assert!((mean_b - 0.0).abs() < 1e-12);
+        assert!(sd_b > 0.0);
+
+        assert_eq!(pooled_mean_and_sd(&[]), (0.0, 0.0));
+        assert_eq!(pooled_mean_and_sd(&[5.0]), (5.0, 0.0));
     }
 }
