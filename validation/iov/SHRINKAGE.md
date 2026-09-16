@@ -176,8 +176,29 @@ and evidence that the SD/Var-based candidates' numbers actually correlate with r
 not just internal consistency (§9's IOV-rich design is the first such evidence, and it is
 inconclusive at the scale measured so far — see the negative result recorded there).
 
-Cohort-scale evidence at K = 181 (a separate, later step, reusing this module's comparison
-functions rather than duplicating them) and the guards Decision Gate 2 will actually need — at
-minimum a provenance-mixing interface guard, not yet built — remain before the gate closes. Neither
-goes away because nothing gets eliminated: validating cost and correctness at scale still matters
-when the plan is to ship all five.
+**Cohort-scale evidence at K = 181 has landed** (`just iov-shrinkage-cohort`, `README.md` §9): on
+the #16 cohort (300 subjects) under `ComposedLatentTreatmentPolicy::production()`,
+`PosteriorVariance`/`Pooled`/`PerIndex`/`Stratified` each cost ~0.015 s (they read fields the
+composed evaluation already computed), while `GeometryFirst` costs **49.4 s — ≈3,300× the other
+four**, more than half the underlying evaluation's own 87.1 s. This is the decisive, measured
+answer to the opt-in-vs-default question for `GeometryFirst`: eagerly computing it by default would
+roughly double a cohort-scale diagnostics call's wall time for one candidate among five. No defects
+were found (`unexpected_nan_posterior_variance_entries` is `0` everywhere), but 52% of `PerIndex`'s
+181 occasion-ordinal buckets are `low_n` at this scale — the guard works correctly (suppresses
+rather than fabricates), but it suggests occasion ordinal may not be the right default pooling key
+for a cohort this sparse.
+
+**The provenance-mixing interface guard is already vacuously satisfied.**
+`compute_occasion_population_diagnostics` is `occasion_diagnostics`'s only public function, and it
+takes no caller-supplied flag for how pinned/marginalized coordinates are treated — every
+candidate's provenance handling is fixed in the implementation, not caller-configurable. There is no
+interface surface through which a caller could mix provenances incorrectly, so no new guard code was
+needed; recorded here rather than adding a no-op check.
+
+Still open before the gate closes: whether pinned coordinates are ever admitted into a
+pooled/stratified denominator under any configuration; `PerIndex`'s default pooling key (the cohort
+evidence above argues against raw ordinal position at scale); the minimum-n suppression threshold
+(currently `5`, provisional); the opt-in-vs-default choice for `GeometryFirst` and
+`PosteriorVariance` (now backed by real cohort timing for the former); and a properly powered
+recovery-accuracy check for the SD/Var-based candidates (§9's IOV-rich design's check is
+inconclusive so far — Monte Carlo noise at a single draw per occasion, not a candidate defect).

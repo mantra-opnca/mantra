@@ -24,15 +24,24 @@
 //!   consistency. Unlike Stage 2's mostly near-zero-information Ka designs, this one is built to
 //!   have genuinely non-degenerate per-occasion information.
 //!
-//! `--mode smoke` runs small versions of all four designs (a few seconds). `--mode full` widens
-//! `iov_rich` and the threshold sweep. Does **not** touch the K=181 large-scale cohort — that is a
-//! separate later plan step (cohort-scale evidence), reusing this harness's comparison functions
-//! rather than duplicating them.
+//! - **`cohort`** (own `--mode`): the #16 large-scale cohort (300 subjects, K = 181), resimulated
+//!   with every-dose Ka IOV at `pi = 0.3`, evaluated under `ComposedLatentTreatmentPolicy::
+//!   production()` (Gate 1's default) — real per-candidate wall time and degeneracy behaviour
+//!   (NaN propagation, `PerIndex` low-n bucket counts) at production scale, since Decision Gate 2
+//!   has already decided (`validation/iov/SHRINKAGE.md`) to report all five candidates rather than
+//!   pick a winner, so this evidence is about cost/correctness at scale, not selection.
+//!
+//! `--mode smoke` runs small versions of the first four designs (a few seconds). `--mode full`
+//! widens `iov_rich` and the threshold sweep. `--mode cohort` is the fifth design above, on its
+//! own since it needs the #16 cohort's fixtures and several CPU-seconds of composed evaluation.
 //!
 //! `validation/scripts/verify_iov_shrinkage.py` checks this report; `plot_iov_shrinkage.py`
 //! renders it.
 
-use mantra_data::{DoseAdministration, EventKind, EventRecord, SegmentedPopulation, SubjectEvents};
+use mantra_data::{
+    compile_event_document, load_event_document, DoseAdministration, EventKind, EventRecord,
+    SegmentedPopulation, SubjectEvents,
+};
 use mantra_engine::composed_latent_treatment::{
     CarryOverTreatment, ComposedLatentTreatmentPolicy, ScreeningRule,
 };
@@ -47,12 +56,15 @@ use mantra_engine::occasion_execution::{
 };
 use mantra_engine::occasion_population::{
     evaluate_population_occasion_aware, OccasionPopulationSettings, OccasionPopulationTreatment,
+    PRODUCTION_POPULATION_CARRY_OVER_BUDGET_NATS,
 };
 use mantra_engine::occasions::build_subject_schedule;
+use mantra_engine::simulate::{simulate_subject_occasion_aware_stochastic, SimulationConfig};
 use mantra_model::{load_model_package, ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_types::SubjectId;
 use serde_json::{json, Value};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 const TOLERANCE: f64 = 1e-6;
 const MAX_ITERATIONS: usize = 100;
@@ -677,13 +689,245 @@ fn iov_rich_case(subject_count: usize) -> Value {
     })
 }
 
+// --- Design 5: the K = 181 large-scale cohort, cohort-scale cost/degeneracy evidence -----------
+//
+// A separate `--mode cohort`, not folded into `full`: this is the scale at which a low-n edge
+// case, a NaN propagation, or a cost blowup in one candidate (particularly `GeometryFirst`,
+// which re-derives Fisher information per subject rather than reading a substrate field) would
+// actually show up, unlike the small hand-built designs above. Per the plan, this reuses the
+// #16 cohort's existing construction rather than rebuilding it — private to
+// `iov_variance_component_evidence.rs`/`iov_large_scale_ka_evidence.rs` (separate binaries), so
+// rebuilt here following those files' own `cohort_plan`/`iov_plan` and
+// `simulate_population`/`resimulate` patterns. Also per the plan: the point of this evidence is
+// no longer "which candidate wins" (Decision Gate 2 already decided, ahead of this evidence, to
+// report all five rather than pick one — `validation/iov/SHRINKAGE.md`'s Decision Gate 2
+// section) but (a) confirming every candidate behaves correctly at real scale and (b) measuring
+// the real per-candidate cost data Gate 2 still needs for the opt-in-vs-default question.
+
+const COHORT_PI: f64 = 0.3;
+const COHORT_SEED: u64 = 20260916;
+
+/// The #16 truth model plus an every-dose, independent `KAPPA_KA` block on `Ka_i` at `pi`.
+fn cohort_plan(root: &Path, pi: f64) -> ExecutableModelPlan {
+    let path = root.join("validation/large_scale/fixtures/sparse_multidose_study.model.json");
+    let mut package: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let model = &mut package["scientific_model"];
+    model["id"] = json!("sparse-multidose-truth-every-dose-ka-iov-shrinkage-cohort");
+    model["random_effects"].as_array_mut().unwrap().push(json!({
+        "id": "IOV", "effects": ["KAPPA_KA"], "covariance": [[pi * pi]],
+        "level": {"occasion": {
+            "trigger": {"kind": "dose"},
+            "sharing": {"mode": "independent"},
+            "before_first_boundary": "own_occasion"
+        }}
+    }));
+    let ka = model["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|parameter| parameter["id"] == "Ka_i")
+        .expect("Ka_i in the large-scale model");
+    ka["expression"] = json!({"op": "multiply", "args": [
+        {"op": "fixed", "id": "Ka"},
+        {"op": "exp", "arg": {"op": "add", "args": [
+            {"op": "random_effect", "id": "ETA_KA"},
+            {"op": "random_effect", "id": "KAPPA_KA"}
+        ]}}
+    ]});
+    load_model_package(&serde_json::to_vec(&package).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+/// Stochastically resimulated with every-dose Ka IOV at `pi = COHORT_PI`, so there is real IOV in
+/// the data to report shrinkage about (the "resimulated" half of Stage 2's own as-is/resimulated
+/// split — `validation/iov/README.md` §5).
+fn resimulate_cohort(
+    plan: &ExecutableModelPlan,
+    template: &SegmentedPopulation,
+) -> SegmentedPopulation {
+    let config = SimulationConfig {
+        seed: COHORT_SEED,
+        run_id: Some("shrinkage-cohort/resimulated".into()),
+        ..SimulationConfig::default()
+    };
+    let block = plan.occasion_block.as_ref().unwrap();
+    let subjects = template
+        .subjects
+        .iter()
+        .map(|subject| {
+            let schedule = build_subject_schedule(&block.rule, subject).unwrap();
+            let records =
+                simulate_subject_occasion_aware_stochastic(plan, subject, &schedule, 0, &config)
+                    .unwrap()
+                    .records;
+            let by_row: std::collections::BTreeMap<usize, f64> = records
+                .iter()
+                .filter_map(|r| r.simulated_observation.map(|value| (r.source_row, value)))
+                .collect();
+            let mut subject = subject.clone();
+            for event in &mut subject.events {
+                if let EventKind::Observation { value } = &mut event.event {
+                    *value = by_row[&event.source_row];
+                }
+            }
+            subject
+        })
+        .collect();
+    population(subjects)
+}
+
+fn candidate_name(candidate: KappaShrinkageCandidate) -> &'static str {
+    match candidate {
+        KappaShrinkageCandidate::PosteriorVariance => "posterior_variance",
+        KappaShrinkageCandidate::Pooled => "pooled",
+        KappaShrinkageCandidate::PerIndex => "per_index",
+        KappaShrinkageCandidate::Stratified => "stratified",
+        KappaShrinkageCandidate::GeometryFirst => "geometry_first",
+    }
+}
+
+/// Per-candidate degeneracy scan: NaN in a reported number that should never be NaN, and low-n
+/// (`PerIndex`) bucket counts — the two concrete failure modes cohort scale could newly expose.
+fn degeneracy_json(report: &OccasionPopulationDiagnostics) -> Value {
+    // `kappa_posterior_variance` reports `None` for marginalized coordinates (never a fabricated
+    // number) -- an unexpected `Some(NaN)` would indicate a real defect, unlike `None` itself.
+    let unexpected_nan_kappa_posterior_variance = report
+        .subjects
+        .iter()
+        .flat_map(|s| s.kappa_posterior_variance.iter())
+        .filter(|v| v.is_some_and(|value| value.is_nan()))
+        .count();
+    let none_kappa_posterior_variance = report
+        .subjects
+        .iter()
+        .flat_map(|s| s.kappa_posterior_variance.iter())
+        .filter(|v| v.is_none())
+        .count();
+    let low_n_buckets = report
+        .kappa_shrinkage
+        .iter()
+        .filter_map(|k| match k {
+            KappaShrinkage::PerIndex(PerIndexKappaShrinkage { buckets, .. }) => {
+                Some(buckets.iter().filter(|b| b.low_n).count())
+            }
+            _ => None,
+        })
+        .next();
+    let total_buckets = report
+        .kappa_shrinkage
+        .iter()
+        .filter_map(|k| match k {
+            KappaShrinkage::PerIndex(PerIndexKappaShrinkage { buckets, .. }) => Some(buckets.len()),
+            _ => None,
+        })
+        .next();
+    json!({
+        // `unexpected_nan...` should always be 0 -- a nonzero value is a real defect, unlike
+        // `none...` (marginalized coordinates), which is expected and not itself a defect signal.
+        "unexpected_nan_posterior_variance_entries": unexpected_nan_kappa_posterior_variance,
+        "none_posterior_variance_entries_marginalized": none_kappa_posterior_variance,
+        "per_index_total_buckets": total_buckets,
+        "per_index_low_n_buckets": low_n_buckets,
+    })
+}
+
+fn cohort_case(root: &Path) -> Value {
+    let plan = cohort_plan(root, COHORT_PI);
+    let events = load_event_document(
+        &std::fs::read(
+            root.join("validation/large_scale/fixtures/sparse_multidose_study.events.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let as_is = compile_event_document(&events.document).unwrap();
+    assert_eq!(as_is.subjects.len(), 300, "#16 cohort subject count");
+    let resimulated = resimulate_cohort(&plan, &as_is);
+
+    // Gate 1's production default -- the realistic scenario, not the full-width joint_laplace
+    // reference (Stage 2 already measured that at ~1s/subject; this step is about the diagnostics
+    // layer's own added cost on top of whatever latent treatment production actually runs).
+    let settings = OccasionPopulationSettings {
+        treatment: OccasionPopulationTreatment::Composed(
+            ComposedLatentTreatmentPolicy::production(),
+        ),
+        tolerance: TOLERANCE,
+        max_iterations: MAX_ITERATIONS,
+        generic_ode_solver: GenericOdeSolverPolicy::default(),
+        population_carry_over_budget: Some(PRODUCTION_POPULATION_CARRY_OVER_BUDGET_NATS),
+    };
+    let started = Instant::now();
+    let evaluation = evaluate_population_occasion_aware(&plan, &resimulated, &settings).unwrap();
+    let evaluation_seconds = started.elapsed().as_secs_f64();
+    println!(
+        "cohort evaluate_population_occasion_aware (composed, Gate 1 default): {evaluation_seconds:.2}s, \
+         objective={:?}, failed={}, non_converged={}, fallback={}",
+        evaluation.objective,
+        evaluation.failed_subjects,
+        evaluation.non_converged_subjects,
+        evaluation.fallback_subjects,
+    );
+
+    let mut candidates = serde_json::Map::new();
+    for candidate in [
+        KappaShrinkageCandidate::PosteriorVariance,
+        KappaShrinkageCandidate::Pooled,
+        KappaShrinkageCandidate::PerIndex,
+        KappaShrinkageCandidate::Stratified,
+        KappaShrinkageCandidate::GeometryFirst,
+    ] {
+        let name = candidate_name(candidate);
+        let started = Instant::now();
+        let report = compute_occasion_population_diagnostics(
+            &plan,
+            &resimulated,
+            "iov-shrinkage-cohort",
+            &evaluation,
+            candidate,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let seconds = started.elapsed().as_secs_f64();
+        let encoded = diagnostics_json(&report);
+        let bytes = serde_json::to_string(&encoded).unwrap().len();
+        println!("cohort {name}: {seconds:.3}s, {bytes} report bytes");
+        candidates.insert(
+            name.into(),
+            json!({
+                "seconds": seconds,
+                "report_bytes": bytes,
+                "degeneracy": degeneracy_json(&report),
+                "provenance_summary": provenance_summary_json(&report.provenance_summary),
+            }),
+        );
+    }
+
+    json!({
+        "description": "#16 cohort (300 subjects, K = 181), every-dose KAPPA_KA resimulated at \
+    pi = 0.3, evaluated under ComposedLatentTreatmentPolicy::production() (Gate 1's default) -- all \
+    five candidates' real cost and degeneracy behaviour at production scale. Decision Gate 2 has \
+    already decided to report all five (validation/iov/SHRINKAGE.md); this measures cost, not a winner.",
+        "evaluation": {
+            "seconds": evaluation_seconds,
+            "objective": evaluation.objective,
+            "failed_subjects": evaluation.failed_subjects,
+            "non_converged_subjects": evaluation.non_converged_subjects,
+            "fallback_subjects": evaluation.fallback_subjects,
+        },
+        "candidates": candidates,
+    })
+}
+
 fn main() {
     let mut mode = String::from("smoke");
     let mut output: Option<PathBuf> = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
-            "--mode" => mode = args.next().expect("--mode expects smoke|full"),
+            "--mode" => mode = args.next().expect("--mode expects smoke|full|cohort"),
             "--output" => {
                 output = Some(PathBuf::from(args.next().expect("--output expects a path")))
             }
@@ -691,34 +935,46 @@ fn main() {
         }
     }
     assert!(
-        mode == "smoke" || mode == "full",
-        "--mode expects smoke|full, got '{mode}'"
+        mode == "smoke" || mode == "full" || mode == "cohort",
+        "--mode expects smoke|full|cohort, got '{mode}'"
     );
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let output = output
         .unwrap_or_else(|| root.join(format!("validation/iov/reports/shrinkage_{mode}.json")));
 
-    let thresholds: Vec<f64> = if mode == "smoke" {
-        vec![1e-8, 1e-4, 100.0]
+    let report = if mode == "cohort" {
+        json!({
+            "issue": 52,
+            "stage": 3,
+            "description": "Cohort-scale (K = 181) cost/degeneracy evidence for the five \
+        shrinkage/EBE diagnostic candidates, toward Decision Gate 2. A separate step from the \
+        smoke/full designs (heterogeneous_k, threshold_sweep, coupled_vs_decoupled, iov_rich).",
+            "mode": mode,
+            "cohort": cohort_case(&root),
+        })
     } else {
-        vec![1e-8, 1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1.0, 100.0]
-    };
-    let iov_rich_subjects = if mode == "smoke" { 8 } else { 30 };
+        let thresholds: Vec<f64> = if mode == "smoke" {
+            vec![1e-8, 1e-4, 100.0]
+        } else {
+            vec![1e-8, 1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1.0, 100.0]
+        };
+        let iov_rich_subjects = if mode == "smoke" { 8 } else { 30 };
 
-    let report = json!({
-        "issue": 52,
-        "stage": 3,
-        "description": "Comparison of the five shrinkage/EBE diagnostic candidates \
-    (KappaShrinkageCandidate) toward Decision Gate 2. Does not cover the K=181 large-scale cohort — \
-    that is a separate later plan step.",
-        "mode": mode,
-        "designs": {
-            "heterogeneous_k": heterogeneous_k_case(),
-            "threshold_sweep": threshold_sweep_case(&thresholds),
-            "coupled_vs_decoupled": coupled_vs_decoupled_case(),
-            "iov_rich": iov_rich_case(iov_rich_subjects),
-        },
-    });
+        json!({
+            "issue": 52,
+            "stage": 3,
+            "description": "Comparison of the five shrinkage/EBE diagnostic candidates \
+        (KappaShrinkageCandidate) toward Decision Gate 2. Does not cover the K=181 large-scale \
+        cohort — see --mode cohort.",
+            "mode": mode,
+            "designs": {
+                "heterogeneous_k": heterogeneous_k_case(),
+                "threshold_sweep": threshold_sweep_case(&thresholds),
+                "coupled_vs_decoupled": coupled_vs_decoupled_case(),
+                "iov_rich": iov_rich_case(iov_rich_subjects),
+            },
+        })
+    };
     std::fs::write(
         &output,
         serde_json::to_string_pretty(&report).unwrap() + "\n",

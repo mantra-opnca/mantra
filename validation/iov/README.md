@@ -1242,10 +1242,18 @@ measure runs on demand with `just iov-large-scale-ka-full`; the full shrinkage c
 
 All five candidates named in the Stage 3 status row above are implemented in
 `crates/mantra-engine/src/occasion_diagnostics.rs` and compared by
-`crates/mantra-engine/examples/iov_shrinkage_evidence.rs` over four designs (does not yet cover the
-K = 181 large-scale cohort — a separate, later evidence target). The math, applicability, cost, and
-each candidate's own falsifying test are in [`SHRINKAGE.md`](SHRINKAGE.md); this section is the
-running evidence record.
+`crates/mantra-engine/examples/iov_shrinkage_evidence.rs` over four hand-built designs plus the
+K = 181 large-scale cohort (`--mode cohort`). The math, applicability, cost, and each candidate's
+own falsifying test are in [`SHRINKAGE.md`](SHRINKAGE.md); this section is the running evidence
+record.
+
+**Decision Gate 2's central question is decided, ahead of the rest of this evidence.** Unlike
+Decision Gate 1, which picked one composed latent-treatment policy, Gate 2 does not pick a winner
+among the five candidates below — they report genuinely different diagnostic facts (empirical
+spread, per-subject curvature, an informativeness-stratified split, an information-weighted
+distance), not competing estimates of the same one. Production will report all five together under
+a `kappa_shrinkage` schema section whenever a model declares an occasion-level block (Stage 4's
+job). See `SHRINKAGE.md`'s "Decision Gate 2" section.
 
 ### What landed
 
@@ -1322,14 +1330,57 @@ neither built yet. `verify_iov_shrinkage.py` reports this correlation but does n
 for exactly this reason (it only guards against a sign flip large enough to suggest the formula
 itself is backwards).
 
+### Cohort-scale evidence, K = 181 (`just iov-shrinkage-cohort`)
+
+The #16 cohort (300 subjects), resimulated with every-dose `KAPPA_KA` at `π = 0.3`, evaluated under
+`ComposedLatentTreatmentPolicy::production()` (Gate 1's default) plus the population carry-over
+budget — 87.1 s, objective 1651.73, 0 failed subjects, 1 non-converged, 12 fallback-to-joint. Of
+54,300 subject × occasion-group kappa coordinates: 2,519 `Estimated`, 43,973 `Pinned`, 7,808
+`Marginalized`.
+
+| candidate | wall time | notes |
+|---|---:|---|
+| `posterior_variance` | 0.016 s | reads substrate fields already computed by the evaluation above |
+| `pooled` | 0.015 s | same |
+| `per_index` | 0.015 s | same; 94 of 181 index buckets (52%) are `low_n` (< 5 `Estimated` contributors) — expected given only 2,519 `Estimated` coordinates spread over up to 181 indices, and the guard correctly suppresses rather than fabricates a number for them, but it means raw occasion-ordinal indexing gives a mostly-suppressed profile at this scale; a coarser index key (e.g. by study or dose-count bucket) may serve this cohort's Gate 2 default better than the ordinal position `PerIndex` currently uses |
+| `stratified` | 0.015 s | same |
+| `geometry_first` | **49.4 s** | re-derives the data-only Fisher information per subject (its one documented departure from "read the substrate, never re-evaluate") — **≈3,300× the other four candidates**, and more than half the cost of the underlying population evaluation itself |
+
+No defects: `unexpected_nan_posterior_variance_entries` is `0` for every candidate (every `None` is
+an expected `Marginalized` coordinate, never a fabricated number). Each candidate's own in-memory
+report is large at this scale (~13 MB, one entry per subject × occasion-group) — worth noting for
+Stage 4's schema design, since a `kappa_shrinkage` section with full per-subject/per-occasion detail
+for all five candidates would be substantial; the population-level rollup numbers are far smaller
+than the per-subject detail arrays and may want to be the schema's non-optional part.
+
+**This is decisive, measured evidence for Gate 2's opt-in-vs-default question**: `geometry_first`
+computed eagerly by default would roughly double a diagnostics call's total wall time on a cohort
+this size, while the other four are effectively free (they read fields the evaluation already
+computed). Strengthens the case for `geometry_first` (and, more weakly, `posterior_variance`, which
+is only cheap here *because* the composed policy's block-elimination carrier already computes the
+arrow posterior-variance extraction as part of its own search — a `joint_laplace`-only population
+would pay a real, if smaller, dense-extraction cost per subject) being opt-in, mirroring
+`DiagnosticsConfig::enable_shash`'s existing precedent — a Stage 4 decision, not made here.
+
+### Provenance-mixing guard: already vacuously satisfied
+
+The plan named "a provenance-mixing interface guard... erroring rather than silently computing a
+number when a caller hasn't declared how pinned coordinates are treated" as a guard to build
+regardless of evidence. `occasion_diagnostics` has exactly one public function,
+`compute_occasion_population_diagnostics`, and it takes no caller-supplied flag for how pinned or
+marginalized coordinates are treated at all — every candidate's provenance handling (exclude from
+pooling; report a separate pinned/marginalized summary; never fabricate a number) is fixed in the
+implementation, not caller-configurable. There is no interface surface through which a caller could
+mix provenances incorrectly, so this guard is satisfied by the API's own shape rather than needing
+new code. Recorded here rather than adding a no-op check.
+
 ### Still open before Decision Gate 2
 
-- Cohort-scale evidence at K = 181 (a separate, later step).
 - A properly powered recovery-accuracy check (repeated draws, or a wider information range) —
   the negative result above.
-- The guards Decision Gate 2 will need, including at minimum a provenance-mixing interface guard
-  (erroring rather than silently computing a pooled/per-index/stratified number when a caller
-  hasn't declared how pinned coordinates are treated) — not yet built.
-- The choices themselves: which candidate(s) become the production default, whether pinned
-  coordinates are ever admitted into a denominator, the minimum-n threshold (currently `5`,
-  provisional), and whether `GeometryFirst`/`PosteriorVariance` are computed by default or opt-in.
+- Whether `PerIndex`'s default pooling key should be occasion ordinal (current), a coarser bucket,
+  or something else — the cohort's 52% low-n rate at K = 181 is real evidence toward this choice.
+- Whether pinned coordinates are ever admitted into a pooled/stratified denominator under any
+  configuration, the minimum-n threshold (currently `5`, provisional), and whether
+  `GeometryFirst`/`PosteriorVariance` are computed by default or opt-in — the cohort timing above is
+  the concrete cost evidence for the last of these.

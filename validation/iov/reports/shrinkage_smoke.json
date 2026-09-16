@@ -1,5 +1,5 @@
 {
-  "description": "Comparison of the five shrinkage/EBE diagnostic candidates (KappaShrinkageCandidate) toward Decision Gate 2. Does not cover the K=181 large-scale cohort — that is a separate later plan step.",
+  "description": "Comparison of the five shrinkage/EBE diagnostic candidates (KappaShrinkageCandidate) toward Decision Gate 2. Does not cover the K=181 large-scale cohort — see --mode cohort.",
   "designs": {
     "coupled_vs_decoupled": {
       "description": "K=4 richly-sampled IV occasions, joint_laplace (isolates the coupling effect from screening) — kappa sharing eta's own parameter (kappa_on_cl) should shrink less (retain more posterior information) than kappa on a parameter eta never touches (kappa_on_v).",

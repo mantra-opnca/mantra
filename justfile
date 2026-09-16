@@ -381,7 +381,15 @@ iov-shrinkage-full:
     cargo run -q --release -p mantra-engine --example iov_shrinkage_evidence -- --mode full --output validation/iov/reports/shrinkage_full.json
     python3 validation/scripts/verify_iov_shrinkage.py . --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_shrinkage.py . --mode full
-    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_variance_components.py . --mode cohort
+
+# The same five candidates on the #16 cohort at K = 181 (issue #52 Stage 3), resimulated with
+# every-dose Ka IOV and evaluated under ComposedLatentTreatmentPolicy::production() (Gate 1's
+# default): real per-candidate wall time and degeneracy behaviour at production scale. Decision
+# Gate 2 already decided to report all five rather than pick one, so this measures cost and
+# correctness, not a winner. The composed evaluation alone takes ~1.5 min on 300 K=181 subjects,
+# so this stays on demand.
+iov-shrinkage-cohort:
+    cargo run -q --release -p mantra-engine --example iov_shrinkage_evidence -- --mode cohort --output validation/iov/reports/shrinkage_cohort.json
 
 # Full 4-tier (D=5,8,11,13) x 8-optimizer sweep plus peak-heap memory profiling (issue #75).
 # `just validation` runs a reduced --tiers 1,2 smoke slice inline instead (issue #168) — this is

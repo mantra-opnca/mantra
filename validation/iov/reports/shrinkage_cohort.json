@@ -1,0 +1,93 @@
+{
+  "cohort": {
+    "candidates": {
+      "geometry_first": {
+        "degeneracy": {
+          "none_posterior_variance_entries_marginalized": 7808,
+          "per_index_low_n_buckets": null,
+          "per_index_total_buckets": null,
+          "unexpected_nan_posterior_variance_entries": 0
+        },
+        "provenance_summary": {
+          "estimated": 2519,
+          "marginalized": 7808,
+          "pinned": 43973
+        },
+        "report_bytes": 13244927,
+        "seconds": 49.37828925
+      },
+      "per_index": {
+        "degeneracy": {
+          "none_posterior_variance_entries_marginalized": 7808,
+          "per_index_low_n_buckets": 94,
+          "per_index_total_buckets": 181,
+          "unexpected_nan_posterior_variance_entries": 0
+        },
+        "provenance_summary": {
+          "estimated": 2519,
+          "marginalized": 7808,
+          "pinned": 43973
+        },
+        "report_bytes": 13289771,
+        "seconds": 0.014817958
+      },
+      "pooled": {
+        "degeneracy": {
+          "none_posterior_variance_entries_marginalized": 7808,
+          "per_index_low_n_buckets": null,
+          "per_index_total_buckets": null,
+          "unexpected_nan_posterior_variance_entries": 0
+        },
+        "provenance_summary": {
+          "estimated": 2519,
+          "marginalized": 7808,
+          "pinned": 43973
+        },
+        "report_bytes": 13248147,
+        "seconds": 0.014648584
+      },
+      "posterior_variance": {
+        "degeneracy": {
+          "none_posterior_variance_entries_marginalized": 7808,
+          "per_index_low_n_buckets": null,
+          "per_index_total_buckets": null,
+          "unexpected_nan_posterior_variance_entries": 0
+        },
+        "provenance_summary": {
+          "estimated": 2519,
+          "marginalized": 7808,
+          "pinned": 43973
+        },
+        "report_bytes": 13248093,
+        "seconds": 0.016226708
+      },
+      "stratified": {
+        "degeneracy": {
+          "none_posterior_variance_entries_marginalized": 7808,
+          "per_index_low_n_buckets": null,
+          "per_index_total_buckets": null,
+          "unexpected_nan_posterior_variance_entries": 0
+        },
+        "provenance_summary": {
+          "estimated": 2519,
+          "marginalized": 7808,
+          "pinned": 43973
+        },
+        "report_bytes": 13248745,
+        "seconds": 0.015044666
+      }
+    },
+    "description": "#16 cohort (300 subjects, K = 181), every-dose KAPPA_KA resimulated at pi = 0.3, evaluated under ComposedLatentTreatmentPolicy::production() (Gate 1's default) -- all five candidates' real cost and degeneracy behaviour at production scale. Decision Gate 2 has already decided to report all five (validation/iov/SHRINKAGE.md); this measures cost, not a winner.",
+    "evaluation": {
+      "failed_subjects": 0,
+      "fallback_subjects": 12,
+      "non_converged_subjects": 1,
+      "objective": 1651.7264420483411,
+      "seconds": 87.144271125
+    }
+  },
+  "description": "Cohort-scale (K = 181) cost/degeneracy evidence for the five shrinkage/EBE diagnostic candidates, toward Decision Gate 2. A separate step from the smoke/full designs (heterogeneous_k, threshold_sweep, coupled_vs_decoupled, iov_rich).",
+  "issue": 52,
+  "mode": "cohort",
+  "stage": 3
+}
