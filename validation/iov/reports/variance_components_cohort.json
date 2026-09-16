@@ -1,0 +1,457 @@
+{
+  "description": "Variance-component evidence (RQ2-RQ4): omega/pi recovery at truth theta and sigma, identifiability in (log omega^2, log pi^2), and pi -> 0 behaviour, for joint_laplace and the composed treatment.",
+  "issue": 52,
+  "mode": "cohort",
+  "sections": {
+    "cohort": {
+      "result": {
+        "description": "#16 cohort with every-dose KAPPA_KA (K = 181): population NLL profile in pi at the truth theta and Omega, as is (true pi = 0) and stochastically resimulated at pi = 0.3, against the eta-only objective.",
+        "pi_grid": [
+          0.001,
+          0.01,
+          0.03,
+          0.1,
+          0.2,
+          0.3,
+          0.45
+        ],
+        "variants": {
+          "as_is": {
+            "eta_only": {
+              "failed_subjects": 107,
+              "non_converged_subjects": 107,
+              "objective": 1072.8974494678016
+            },
+            "pi_true": 0.0,
+            "profiles": {
+              "composed_tol_0_01": {
+                "rows": [
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 1,
+                    "non_converged_subjects": 0,
+                    "objective": 1067.3763586767827,
+                    "pi": 0.001,
+                    "wall_time_s": 2.961680417
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 4,
+                    "non_converged_subjects": 0,
+                    "objective": 1067.5603424651301,
+                    "pi": 0.01,
+                    "wall_time_s": 3.458393583
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 1,
+                    "non_converged_subjects": 0,
+                    "objective": 1067.587768509502,
+                    "pi": 0.03,
+                    "wall_time_s": 2.939274959
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 1,
+                    "non_converged_subjects": 0,
+                    "objective": 1066.8150693130342,
+                    "pi": 0.1,
+                    "wall_time_s": 1.399091791
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 9,
+                    "non_converged_subjects": 0,
+                    "objective": 1079.04148928478,
+                    "pi": 0.2,
+                    "wall_time_s": 5.088634167
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 27,
+                    "non_converged_subjects": 0,
+                    "objective": 1104.8097072929288,
+                    "pi": 0.3,
+                    "wall_time_s": 13.054244625
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 53,
+                    "non_converged_subjects": 0,
+                    "objective": 1177.890798304045,
+                    "pi": 0.45,
+                    "wall_time_s": 25.548439834
+                  }
+                ],
+                "tally": {
+                  "evaluations": 7,
+                  "failed_evaluations": 0,
+                  "fallback_subject_evaluations": 96,
+                  "non_converged_subject_evaluations": 0
+                }
+              },
+              "composed_tol_0_1": {
+                "rows": [
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 1,
+                    "non_converged_subjects": 0,
+                    "objective": 1067.3763586767827,
+                    "pi": 0.001,
+                    "wall_time_s": 2.940535459
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 1,
+                    "non_converged_subjects": 0,
+                    "objective": 1067.5603013204488,
+                    "pi": 0.01,
+                    "wall_time_s": 2.666025083
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 1,
+                    "non_converged_subjects": 0,
+                    "objective": 1067.587768509502,
+                    "pi": 0.03,
+                    "wall_time_s": 2.880494958
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 0,
+                    "objective": 1066.8151525391859,
+                    "pi": 0.1,
+                    "wall_time_s": 0.450362084
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 2,
+                    "non_converged_subjects": 0,
+                    "objective": 1078.9625465028014,
+                    "pi": 0.2,
+                    "wall_time_s": 2.27894725
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 1,
+                    "non_converged_subjects": 0,
+                    "objective": 1104.6208481889178,
+                    "pi": 0.3,
+                    "wall_time_s": 2.202149916
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 3,
+                    "non_converged_subjects": 0,
+                    "objective": 1177.3925965536014,
+                    "pi": 0.45,
+                    "wall_time_s": 3.647648208
+                  }
+                ],
+                "tally": {
+                  "evaluations": 7,
+                  "failed_evaluations": 0,
+                  "fallback_subject_evaluations": 9,
+                  "non_converged_subject_evaluations": 0
+                }
+              },
+              "joint_laplace": {
+                "rows": [
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 0,
+                    "objective": 1067.3715109957204,
+                    "pi": 0.001,
+                    "wall_time_s": 121.261184167
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 0,
+                    "objective": 1067.273908310257,
+                    "pi": 0.01,
+                    "wall_time_s": 119.150982959
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 0,
+                    "objective": 1066.625944475347,
+                    "pi": 0.03,
+                    "wall_time_s": 165.390442166
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 0,
+                    "objective": 1066.7373334794763,
+                    "pi": 0.1,
+                    "wall_time_s": 118.577853666
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 1,
+                    "objective": 1078.9738937073125,
+                    "pi": 0.2,
+                    "wall_time_s": 575.150665917
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 0,
+                    "objective": 1104.6246818801565,
+                    "pi": 0.3,
+                    "wall_time_s": 136.100244708
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 0,
+                    "objective": 1177.3089560009855,
+                    "pi": 0.45,
+                    "wall_time_s": 135.356317458
+                  }
+                ],
+                "tally": {
+                  "evaluations": 7,
+                  "failed_evaluations": 0,
+                  "fallback_subject_evaluations": 0,
+                  "non_converged_subject_evaluations": 1
+                }
+              }
+            }
+          },
+          "resimulated": {
+            "eta_only": {
+              "failed_subjects": 100,
+              "non_converged_subjects": 100,
+              "objective": 1495.744188650012
+            },
+            "pi_true": 0.3,
+            "profiles": {
+              "composed_tol_0_01": {
+                "rows": [
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 0,
+                    "objective": 1491.2025730948412,
+                    "pi": 0.001,
+                    "wall_time_s": 0.516789584
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 6,
+                    "non_converged_subjects": 0,
+                    "objective": 1490.6303233906976,
+                    "pi": 0.01,
+                    "wall_time_s": 4.646351417
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 1,
+                    "non_converged_subjects": 0,
+                    "objective": 1479.1025749762696,
+                    "pi": 0.03,
+                    "wall_time_s": 1.127185375
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 3,
+                    "non_converged_subjects": 0,
+                    "objective": 1394.8504734487522,
+                    "pi": 0.1,
+                    "wall_time_s": 1.9847662499999998
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 12,
+                    "non_converged_subjects": 0,
+                    "objective": 1319.9039566846227,
+                    "pi": 0.2,
+                    "wall_time_s": 6.716483584
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 25,
+                    "non_converged_subjects": 0,
+                    "objective": 1303.0472024387705,
+                    "pi": 0.3,
+                    "wall_time_s": 27.085484833
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 62,
+                    "non_converged_subjects": 0,
+                    "objective": 1339.304216937298,
+                    "pi": 0.45,
+                    "wall_time_s": 54.126841791
+                  }
+                ],
+                "tally": {
+                  "evaluations": 7,
+                  "failed_evaluations": 0,
+                  "fallback_subject_evaluations": 109,
+                  "non_converged_subject_evaluations": 0
+                }
+              },
+              "composed_tol_0_1": {
+                "rows": [
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 0,
+                    "objective": 1491.2025730948412,
+                    "pi": 0.001,
+                    "wall_time_s": 0.581130917
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 1,
+                    "non_converged_subjects": 0,
+                    "objective": 1490.630051552125,
+                    "pi": 0.01,
+                    "wall_time_s": 2.067747459
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 0,
+                    "objective": 1479.1024123057157,
+                    "pi": 0.03,
+                    "wall_time_s": 0.508186292
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 1,
+                    "non_converged_subjects": 0,
+                    "objective": 1394.8380492770946,
+                    "pi": 0.1,
+                    "wall_time_s": 1.930601625
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 1,
+                    "non_converged_subjects": 0,
+                    "objective": 1319.8639142776174,
+                    "pi": 0.2,
+                    "wall_time_s": 1.8603960000000002
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 0,
+                    "objective": 1302.970652964509,
+                    "pi": 0.3,
+                    "wall_time_s": 0.524155375
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 6,
+                    "non_converged_subjects": 0,
+                    "objective": 1379.9493021158737,
+                    "pi": 0.45,
+                    "wall_time_s": 4.038325666
+                  }
+                ],
+                "tally": {
+                  "evaluations": 7,
+                  "failed_evaluations": 0,
+                  "fallback_subject_evaluations": 9,
+                  "non_converged_subject_evaluations": 0
+                }
+              },
+              "joint_laplace": {
+                "rows": [
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 0,
+                    "objective": 1491.1833504299798,
+                    "pi": 0.001,
+                    "wall_time_s": 124.453441125
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 0,
+                    "objective": 1489.6189294428534,
+                    "pi": 0.01,
+                    "wall_time_s": 115.63977525
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 0,
+                    "objective": 1477.567905044544,
+                    "pi": 0.03,
+                    "wall_time_s": 129.136769334
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 0,
+                    "objective": 1394.706060093598,
+                    "pi": 0.1,
+                    "wall_time_s": 143.564086708
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 1,
+                    "objective": 1319.7300732215242,
+                    "pi": 0.2,
+                    "wall_time_s": 579.665423333
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 0,
+                    "objective": 1302.665401891031,
+                    "pi": 0.3,
+                    "wall_time_s": 156.57675775
+                  },
+                  {
+                    "failed_subjects": 0,
+                    "fallback_subjects": 0,
+                    "non_converged_subjects": 1,
+                    "objective": 1845.3666668543633,
+                    "pi": 0.45,
+                    "wall_time_s": 194.140237084
+                  }
+                ],
+                "tally": {
+                  "evaluations": 7,
+                  "failed_evaluations": 0,
+                  "fallback_subject_evaluations": 0,
+                  "non_converged_subject_evaluations": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "wall_time_s": 2995.33325925
+    }
+  },
+  "settings": {
+    "max_iterations": 100,
+    "omega_bounds": [
+      0.01,
+      3.0
+    ],
+    "omega_true": 0.3,
+    "pi_max": 3.0,
+    "pi_min": 0.001,
+    "relative_threshold": 0.01,
+    "seed": 20260915,
+    "sigma_prop": 0.1,
+    "threads": 14,
+    "tolerance": 1e-6
+  },
+  "stage": 2,
+  "wall_time_s": 2995.333306417
+}

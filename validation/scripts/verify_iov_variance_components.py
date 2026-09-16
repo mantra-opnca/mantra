@@ -12,7 +12,10 @@ Reads validation/iov/reports/variance_components_{mode}.json and fails on any of
 - the occasion-aware objective failing to approach the eta-only objective as pi -> 0, or its gap
   failing to shrink with pi^2;
 - an observed-information entry disagreeing between its two finite-difference steps;
-- a subject dropped from any denominator (evaluated + failed must equal the total).
+- a subject dropped from any denominator (evaluated + failed must equal the total);
+- a composed profile point far below its `joint_laplace` reference at a pi where the reference
+  itself converged on every subject (a composed value below the reference means the reference's own
+  search failed, and the report must show that).
 
 Exits nonzero with every failure listed.
 """
@@ -126,6 +129,21 @@ else:
                 )
             values = [row["objective"] for row in profile["rows"]]
             check(all(finite(v) for v in values), f"cohort {variant} {name}: a profile point is not finite")
+
+        # A composed value below the reference is only legitimate where the reference's own
+        # full-width search did not converge; the report records that per point.
+        reference = {row["pi"]: row for row in entry["profiles"]["joint_laplace"]["rows"]}
+        for name, profile in entry["profiles"].items():
+            if name == "joint_laplace":
+                continue
+            for row in profile["rows"]:
+                pi = row["pi"]
+                gap = row["objective"] - reference[pi]["objective"]
+                check(
+                    gap > -1.0 or reference[pi]["non_converged_subjects"] > 0,
+                    f"cohort {variant} {name}: pi={pi} is {-gap:.3g} nats below a reference that "
+                    "converged on every subject",
+                )
 
 if failures:
     print(f"verify_iov_variance_components ({args.mode}): {len(failures)} failure(s)")

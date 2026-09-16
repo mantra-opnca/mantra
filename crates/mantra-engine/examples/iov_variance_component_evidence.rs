@@ -1442,7 +1442,7 @@ fn main() {
             });
             timed("recovery", &mut || {
                 if full {
-                    recovery(&grid_designs, &[0.0, 0.1, 0.3], 50, &treatments())
+                    recovery(&grid_designs, &[0.0, 0.1, 0.3], 20, &treatments())
                 } else {
                     recovery(
                         &[design(Placement::DifferentParameter, 4, Sampling::Rich, 24)],
