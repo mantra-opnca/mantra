@@ -423,6 +423,7 @@ fn settings(treatment: OccasionPopulationTreatment) -> OccasionPopulationSetting
         tolerance: TOLERANCE,
         max_iterations: MAX_ITERATIONS,
         generic_ode_solver: Default::default(),
+        population_carry_over_budget: None,
     }
 }
 

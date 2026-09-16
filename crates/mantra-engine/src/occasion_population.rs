@@ -13,8 +13,8 @@ use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
 
 use crate::composed_latent_treatment::{
-    evaluate_subject_occasion_aware_composed, ComposedLatentTreatmentPolicy,
-    ComposedLatentTreatmentResult,
+    evaluate_subject_occasion_aware_composed, CarryOverTreatment, ComposedCarrier,
+    ComposedLatentTreatmentPolicy, ComposedLatentTreatmentResult,
 };
 use crate::occasion_execution::evaluate_subject_occasion_aware_laplace;
 use crate::occasions::build_subject_schedule;
@@ -35,6 +35,15 @@ pub struct OccasionPopulationSettings {
     pub tolerance: f64,
     pub max_iterations: usize,
     pub generic_ode_solver: GenericOdeSolverPolicy,
+    /// A ceiling, in nats, on the estimated carry-over error the *population* objective may carry
+    /// from kept `block_elimination` results. `None` applies no population-level guard.
+    ///
+    /// A per-subject tolerance cannot bound this: it admits each subject on its own, and the
+    /// accepted errors then add up over however many subjects the cohort has
+    /// (`validation/iov/README.md` §6). When the total exceeds the budget, the subjects with the
+    /// largest estimated error are re-evaluated on the full-width carrier, worst first, until the
+    /// remaining total is within it. Only composed treatments have anything to guard.
+    pub population_carry_over_budget: Option<f64>,
 }
 
 #[derive(Debug, Clone)]
@@ -72,8 +81,94 @@ pub struct OccasionPopulationEvaluation {
     pub non_converged_subjects: usize,
     /// Composed subjects whose reported value came from the full-width fallback.
     pub fallback_subjects: usize,
+    /// `Σ |estimated nats error|` over the kept block results, before any budget pass — the
+    /// population-level counterpart of the per-subject check. Reported whether or not a budget is
+    /// set, and `0.0` when nothing kept a block result.
+    pub estimated_carry_over_error_nats: f64,
+    /// The same sum after the budget pass; equal to `estimated_carry_over_error_nats` when no
+    /// budget was set or none was needed.
+    pub estimated_carry_over_error_nats_after_budget: f64,
+    /// Subjects the budget pass re-evaluated on the full-width carrier.
+    pub budget_reruns: usize,
     /// One outcome per subject, in subject order.
     pub subjects: Vec<OccasionSubjectOutcome>,
+}
+
+/// One subject under one treatment. Errors are returned as `Failed` outcomes, never propagated.
+fn evaluate_one(
+    model: &ExecutableModelPlan,
+    subject: &mantra_data::SubjectEvents,
+    rule: &mantra_model::OccasionRule,
+    treatment: OccasionPopulationTreatment,
+    settings: &OccasionPopulationSettings,
+) -> OccasionSubjectOutcome {
+    let evaluated = build_subject_schedule(rule, subject).and_then(|schedule| {
+        let group_count = schedule.group_count();
+        match treatment {
+            OccasionPopulationTreatment::JointLaplace => evaluate_subject_occasion_aware_laplace(
+                model,
+                subject,
+                &schedule,
+                settings.tolerance,
+                settings.max_iterations,
+                settings.generic_ode_solver,
+            )
+            .map(|result| OccasionSubjectEvaluation {
+                subject: subject.subject.clone(),
+                group_count,
+                conditional_nll: result.conditional_nll,
+                laplace_nll: result.laplace_nll,
+                iterations: result.iterations,
+                converged: result.converged,
+                composed: None,
+            }),
+            OccasionPopulationTreatment::Composed(policy) => {
+                evaluate_subject_occasion_aware_composed(
+                    model,
+                    subject,
+                    &schedule,
+                    &policy,
+                    settings.tolerance,
+                    settings.max_iterations,
+                    settings.generic_ode_solver,
+                )
+                .map(|result| OccasionSubjectEvaluation {
+                    subject: subject.subject.clone(),
+                    group_count,
+                    conditional_nll: result.conditional_nll,
+                    laplace_nll: result.laplace_nll,
+                    iterations: result.iterations,
+                    converged: result.converged,
+                    composed: Some(result),
+                })
+            }
+        }
+    });
+    match evaluated {
+        Ok(evaluation) => OccasionSubjectOutcome::Evaluated(Box::new(evaluation)),
+        Err(error) => OccasionSubjectOutcome::Failed(OccasionSubjectFailure {
+            subject: subject.subject.clone(),
+            message: error.to_string(),
+        }),
+    }
+}
+
+/// The estimated carry-over error a subject's *kept* block result carries, if it kept one. `None`
+/// for a joint-carried, fallen-back, or failed subject: those contribute nothing to the budget.
+fn kept_block_error(outcome: &OccasionSubjectOutcome) -> Option<f64> {
+    let OccasionSubjectOutcome::Evaluated(evaluation) = outcome else {
+        return None;
+    };
+    let composed = evaluation.composed.as_ref()?;
+    if composed.fallback.is_some() || composed.carrier != ComposedCarrier::BlockElimination {
+        return None;
+    }
+    let estimate = composed
+        .block_attempt
+        .as_ref()?
+        .carry_over_estimate
+        .as_ref()?;
+    Some(estimate.estimated_nats_error.abs())
 }
 
 /// Evaluates the occasion-aware population objective (issue #52 Stage 2). Errs when the plan has no
@@ -95,62 +190,65 @@ pub fn evaluate_population_occasion_aware(
     let mut ordered: Vec<_> = population.subjects.iter().collect();
     ordered.sort_by(|left, right| left.subject.cmp(&right.subject));
 
-    let subjects: Vec<OccasionSubjectOutcome> = ordered
+    let mut subjects: Vec<OccasionSubjectOutcome> = ordered
         .par_iter()
-        .map(|subject| {
-            let evaluated = build_subject_schedule(rule, subject).and_then(|schedule| {
-                let group_count = schedule.group_count();
-                match settings.treatment {
-                    OccasionPopulationTreatment::JointLaplace => {
-                        evaluate_subject_occasion_aware_laplace(
-                            model,
-                            subject,
-                            &schedule,
-                            settings.tolerance,
-                            settings.max_iterations,
-                            settings.generic_ode_solver,
-                        )
-                        .map(|result| OccasionSubjectEvaluation {
-                            subject: subject.subject.clone(),
-                            group_count,
-                            conditional_nll: result.conditional_nll,
-                            laplace_nll: result.laplace_nll,
-                            iterations: result.iterations,
-                            converged: result.converged,
-                            composed: None,
-                        })
-                    }
-                    OccasionPopulationTreatment::Composed(policy) => {
-                        evaluate_subject_occasion_aware_composed(
-                            model,
-                            subject,
-                            &schedule,
-                            &policy,
-                            settings.tolerance,
-                            settings.max_iterations,
-                            settings.generic_ode_solver,
-                        )
-                        .map(|result| OccasionSubjectEvaluation {
-                            subject: subject.subject.clone(),
-                            group_count,
-                            conditional_nll: result.conditional_nll,
-                            laplace_nll: result.laplace_nll,
-                            iterations: result.iterations,
-                            converged: result.converged,
-                            composed: Some(result),
-                        })
-                    }
-                }
-            });
-            match evaluated {
-                Ok(evaluation) => OccasionSubjectOutcome::Evaluated(Box::new(evaluation)),
-                Err(error) => OccasionSubjectOutcome::Failed(OccasionSubjectFailure {
-                    subject: subject.subject.clone(),
-                    message: error.to_string(),
-                }),
-            }
-        })
+        .map(|subject| evaluate_one(model, subject, rule, settings.treatment, settings))
         .collect();
+
+    let estimated_carry_over_error_nats: f64 = subjects.iter().filter_map(kept_block_error).sum();
+    let mut estimated_carry_over_error_nats_after_budget = estimated_carry_over_error_nats;
+    let mut budget_reruns = 0;
+    if let (Some(budget), OccasionPopulationTreatment::Composed(policy)) =
+        (settings.population_carry_over_budget, settings.treatment)
+    {
+        // Worst first, ties broken on subject order, so the re-run set is a deterministic function
+        // of the first pass — which is itself thread-count independent.
+        let mut ranked: Vec<(usize, f64)> = subjects
+            .iter()
+            .enumerate()
+            .filter_map(|(index, outcome)| Some((index, kept_block_error(outcome)?)))
+            .collect();
+        ranked.sort_by(|left, right| {
+            right
+                .1
+                .partial_cmp(&left.1)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(left.0.cmp(&right.0))
+        });
+        let mut remaining = estimated_carry_over_error_nats;
+        let mut rerun: Vec<usize> = Vec::new();
+        for (index, error) in ranked {
+            if remaining <= budget {
+                break;
+            }
+            remaining -= error;
+            rerun.push(index);
+        }
+        if !rerun.is_empty() {
+            // The same trimming and screening, on the full-width carrier: exactly the path the
+            // per-subject fallback would have taken.
+            let fallback_treatment =
+                OccasionPopulationTreatment::Composed(ComposedLatentTreatmentPolicy {
+                    carry_over: CarryOverTreatment::Joint,
+                    ..policy
+                });
+            let replacements: Vec<(usize, OccasionSubjectOutcome)> = rerun
+                .par_iter()
+                .map(|&index| {
+                    (
+                        index,
+                        evaluate_one(model, ordered[index], rule, fallback_treatment, settings),
+                    )
+                })
+                .collect();
+            for (index, outcome) in replacements {
+                subjects[index] = outcome;
+            }
+            budget_reruns = rerun.len();
+            estimated_carry_over_error_nats_after_budget =
+                subjects.iter().filter_map(kept_block_error).sum();
+        }
+    }
 
     let mut objective = 0.0;
     let (mut evaluated, mut failed, mut non_converged, mut fallback) = (0, 0, 0, 0);
@@ -180,6 +278,9 @@ pub fn evaluate_population_occasion_aware(
         failed_subjects: failed,
         non_converged_subjects: non_converged,
         fallback_subjects: fallback,
+        estimated_carry_over_error_nats,
+        estimated_carry_over_error_nats_after_budget,
+        budget_reruns,
         subjects,
     })
 }
@@ -228,6 +329,7 @@ mod tests {
             tolerance: 1e-8,
             max_iterations: 100,
             generic_ode_solver: GenericOdeSolverPolicy::default(),
+            population_carry_over_budget: None,
         }
     }
 
@@ -310,6 +412,107 @@ mod tests {
             }
             assert_eq!(result.objective, Some(expected));
         }
+    }
+
+    fn budgeted(treatment: OccasionPopulationTreatment, budget: f64) -> OccasionPopulationSettings {
+        OccasionPopulationSettings {
+            population_carry_over_budget: Some(budget),
+            ..settings(treatment)
+        }
+    }
+
+    /// The population-level guard a per-subject tolerance cannot provide (issue #52 Gate 1): each
+    /// subject is admitted on its own, and the accepted errors then add up over the cohort.
+    #[test]
+    fn the_budget_reruns_the_worst_subjects_until_the_population_estimate_is_within_it() {
+        let plan = oral_ka_iov_plan(0.3);
+        let cohort = cohort();
+        let unguarded =
+            evaluate_population_occasion_aware(&plan, &cohort, &settings(composed())).unwrap();
+        let total = unguarded.estimated_carry_over_error_nats;
+        assert!(total > 0.0, "total={total}");
+        assert_eq!(unguarded.budget_reruns, 0);
+        assert_eq!(
+            unguarded.estimated_carry_over_error_nats_after_budget,
+            total
+        );
+
+        // The per-subject errors, worst first: the budget should remove exactly the prefix it needs.
+        let mut errors: Vec<f64> = unguarded
+            .subjects
+            .iter()
+            .filter_map(kept_block_error)
+            .collect();
+        errors.sort_by(|left, right| right.partial_cmp(left).unwrap());
+        assert!(errors.len() >= 2, "errors={errors:?}");
+
+        // A budget below the total but above it less the worst subject: one re-run, and no more.
+        let budget = total - 0.5 * errors[0];
+        let guarded =
+            evaluate_population_occasion_aware(&plan, &cohort, &budgeted(composed(), budget))
+                .unwrap();
+        assert_eq!(guarded.budget_reruns, 1, "{guarded:?}");
+        let after = guarded.estimated_carry_over_error_nats_after_budget;
+        assert!(after <= budget, "after={after} budget={budget}");
+        assert!(
+            (after - (total - errors[0])).abs() < 1e-12,
+            "after={after} expected={}",
+            total - errors[0]
+        );
+        // The estimate before the pass is the unguarded one: the report is of the same quantity.
+        assert_eq!(guarded.estimated_carry_over_error_nats, total);
+        // The re-run subject moved the objective; every other subject's value is untouched.
+        assert_ne!(
+            guarded.objective.unwrap().to_bits(),
+            unguarded.objective.unwrap().to_bits()
+        );
+
+        // A budget of zero sends every kept block result to the full-width carrier.
+        let all =
+            evaluate_population_occasion_aware(&plan, &cohort, &budgeted(composed(), 0.0)).unwrap();
+        assert_eq!(all.budget_reruns, errors.len());
+        assert_eq!(all.estimated_carry_over_error_nats_after_budget, 0.0);
+
+        // A budget above the total does nothing at all, bitwise.
+        let slack =
+            evaluate_population_occasion_aware(&plan, &cohort, &budgeted(composed(), total * 2.0))
+                .unwrap();
+        assert_eq!(slack.budget_reruns, 0);
+        assert_eq!(
+            slack.objective.unwrap().to_bits(),
+            unguarded.objective.unwrap().to_bits()
+        );
+    }
+
+    /// The budget pass picks its re-run set from the first pass's own results, so it cannot make the
+    /// objective depend on how the work was scheduled.
+    #[test]
+    fn a_budgeted_objective_is_bitwise_identical_across_thread_counts() {
+        let plan = oral_ka_iov_plan(0.3);
+        let cohort = cohort();
+        let total = evaluate_population_occasion_aware(&plan, &cohort, &settings(composed()))
+            .unwrap()
+            .estimated_carry_over_error_nats;
+        let run = |threads: usize| {
+            rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .unwrap()
+                .install(|| {
+                    let result = evaluate_population_occasion_aware(
+                        &plan,
+                        &cohort,
+                        &budgeted(composed(), 0.25 * total),
+                    )
+                    .unwrap();
+                    (result.objective.unwrap(), result.budget_reruns)
+                })
+        };
+        let (one, one_reruns) = run(1);
+        let (four, four_reruns) = run(4);
+        assert!(one_reruns > 0);
+        assert_eq!(one_reruns, four_reruns);
+        assert_eq!(one.to_bits(), four.to_bits());
     }
 
     #[test]
