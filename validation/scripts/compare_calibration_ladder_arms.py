@@ -68,8 +68,14 @@ def parameter_bias(records: list[dict]) -> dict[str, list[float]]:
 
 
 def coverage_fraction(records: list[dict], parameter: str) -> tuple[int, int]:
+    # Per AGENTS.md's invariant that estimator failures stay in denominators: a non-`"success"`
+    # record (e.g. `fit_error`) has no `per_parameter` block to look up, but it is still counted
+    # as an uncovered miss on every parameter rather than being excluded from `n` (issue #179).
     successes, n = 0, 0
     for record in records:
+        if record.get("status") != "success":
+            n += 1
+            continue
         for entry in record.get("per_parameter", []):
             if entry["parameter"] != parameter:
                 continue
@@ -94,6 +100,10 @@ def tier_summary(tier: dict, label: str) -> dict:
     n = len(tier["replicates"])
     converged = sum(1 for r in successful if r.get("converged"))
     bias = parameter_bias(qualifying)
+    # `coverage_95` and `convergence_rate` are gates: per AGENTS.md, a `fit_error` (or any
+    # non-`"success"`) replicate counts against them rather than being dropped from the
+    # denominator (issue #179), unlike the continuous bias/timing stats below which are only
+    # well-defined for replicates that actually produced estimates.
     coverage = {
         parameter: {
             "successes": s,
@@ -101,14 +111,14 @@ def tier_summary(tier: dict, label: str) -> dict:
             "wilson_95_interval": list(wilson_interval(s, c)),
         }
         for parameter in bias
-        for s, c in [coverage_fraction(qualifying, parameter)]
+        for s, c in [coverage_fraction(tier["replicates"], parameter)]
     }
     return {
         "label": label,
         "replicates_requested": n,
         "successful": len(successful),
         "converged": converged,
-        "convergence_rate": converged / len(successful) if successful else None,
+        "convergence_rate": converged / n if n else None,
         "mean_wall_ms": mean([r.get("runtime_ms", 0.0) for r in successful]),
         "mean_iterations": mean([r.get("iterations", 0) for r in successful]),
         "mean_absolute_relative_bias_percent": {
@@ -240,9 +250,9 @@ def main() -> None:
     for tier in tiers_out:
         r, j = tier["rtr"], tier["joint_simultaneous"]
         print(
-            f"tier {tier['tier']} ({tier['name']}): rtr converged {r['converged']}/{r['successful']} "
+            f"tier {tier['tier']} ({tier['name']}): rtr converged {r['converged']}/{r['replicates_requested']} "
             f"(mean {r['mean_wall_ms']:.0f} ms, {r['mean_iterations']:.1f} it.); "
-            f"joint converged {j['converged']}/{j['successful']} "
+            f"joint converged {j['converged']}/{j['replicates_requested']} "
             f"(mean {j['mean_wall_ms']:.0f} ms, {j['mean_iterations']:.1f} it.); "
             f"{len(tier['paired_replicates'])} paired replicates, "
             f"{sum(1 for p in tier['paired_replicates'] if p['flags_agree'])} flag-agreeing"

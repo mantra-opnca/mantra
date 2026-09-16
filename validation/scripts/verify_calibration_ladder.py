@@ -308,6 +308,14 @@ def check_coverage(tier: dict, mode: str, checks: list) -> None:
                 covered = entry.get("covered_95")
             if covered is not None:
                 by_parameter.setdefault(entry["parameter"], []).append(covered)
+    # Per AGENTS.md's invariant that estimator failures stay in denominators: a non-`"success"`
+    # replicate (e.g. `fit_error`) has no `per_parameter` block to draw from, but it still counts
+    # as an uncovered miss on every parameter already known from the tier's successful records,
+    # rather than being silently dropped from `n` (issue #181, mirroring #179's fix to
+    # `compare_calibration_ladder_arms.py`'s `coverage_fraction`).
+    failed = [r for r in tier["replicates"] if r.get("status") != "success"]
+    for parameter in by_parameter:
+        by_parameter[parameter].extend([False] * len(failed))
     for parameter, values in by_parameter.items():
         n = len(values)
         successes = sum(1 for v in values if v)
