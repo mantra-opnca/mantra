@@ -13,7 +13,7 @@ reference: [`docs/model-ir.md`](../../docs/model-ir.md); series and dose-tag bin
 |---|---|---|
 | 1 | Typed substrate: events v1alpha5 (declared series, dose tags), data-binding v1alpha2 (OCC/series/tag columns lowered to events), model v1alpha5 occasion-level blocks, occasion schedule and `mantra inspect-occasions` | **Complete — evidence below** |
 | 2 | Research: inner-problem dimensionality and identifiability (latent-treatment strategies, recovery, ω/π confounding, π → 0 boundary) → decision gate 1 | **Complete — Decision Gate 1 is decided (§7).** All five RQ1 latent treatments are implemented for both Stage 2-supported kernels and compared on shared designs (§4), composed into one evaluator whose fallback is gated by a nats-calibrated carry-over check (§5), and measured on the K = 181 acceptance scenario (§5). RQ2–RQ4 have an estimator and their full evidence (§6): ω/π recovery against an exact control and the 3D oracle, identifiability in (log ω², log π²), and π → 0. Gate 1 added four guards — nats screening, a per-switch carry-over tolerance, a far-root mode guard, and a population carry-over budget — and chose `ComposedLatentTreatmentPolicy::production()` from their evidence (§7, [`STRATEGIES.md`](STRATEGIES.md)) |
-| 3 | Research: shrinkage and EBE diagnostics under IOV (pooled vs per-index vs posterior-variance vs stratified vs geometry-first) → decision gate 2 | **In progress.** All five candidates are implemented (§9, [`SHRINKAGE.md`](SHRINKAGE.md)) and compared on shared designs. Cohort-scale evidence at K = 181 and the guards Decision Gate 2 needs are still open. |
+| 3 | Research: shrinkage and EBE diagnostics under IOV (pooled vs per-index vs posterior-variance vs stratified vs geometry-first) → decision gate 2 | **Complete — Decision Gate 2 is decided (§9, [`SHRINKAGE.md`](SHRINKAGE.md)).** All five candidates are implemented, compared on shared designs, and measured at K = 181 cohort scale. Unlike Gate 1, Gate 2 does not pick a winner: production reports all five together, with `GeometryFirst` opt-in (≈3,300× the other four's cost at cohort scale) and the other four (`KappaShrinkageCandidate::default_candidates()`) computed by default. A properly powered recovery-accuracy check stays open in issue #52 as a loose end, not a blocker. |
 | 4 | Production completion across kernels, information, fitting, simulation, diagnostics | Pending |
 
 Occasion-level packages already load, validate, and hash. Execution is implemented for exactly two
@@ -1247,13 +1247,16 @@ K = 181 large-scale cohort (`--mode cohort`). The math, applicability, cost, and
 own falsifying test are in [`SHRINKAGE.md`](SHRINKAGE.md); this section is the running evidence
 record.
 
-**Decision Gate 2's central question is decided, ahead of the rest of this evidence.** Unlike
-Decision Gate 1, which picked one composed latent-treatment policy, Gate 2 does not pick a winner
-among the five candidates below — they report genuinely different diagnostic facts (empirical
-spread, per-subject curvature, an informativeness-stratified split, an information-weighted
-distance), not competing estimates of the same one. Production will report all five together under
-a `kappa_shrinkage` schema section whenever a model declares an occasion-level block (Stage 4's
-job). See `SHRINKAGE.md`'s "Decision Gate 2" section.
+**Decision Gate 2 is decided.** Unlike Decision Gate 1, which picked one composed latent-treatment
+policy, Gate 2 does not pick a winner among the five candidates below — a user decision, not one
+the comparative evidence alone produced — since they report genuinely different diagnostic facts
+(empirical spread, per-subject curvature, an informativeness-stratified split, an
+information-weighted distance), not competing estimates of the same one. Production will report
+all five together under a `kappa_shrinkage` schema section whenever a model declares an
+occasion-level block (Stage 4's job). What the cohort-scale evidence below *did* decide is which
+four are cheap enough to compute by default (`KappaShrinkageCandidate::default_candidates()`) and
+which one (`GeometryFirst`) is opt-in only. See `SHRINKAGE.md`'s "Decision Gate 2 — decided"
+section for the full choices table.
 
 ### What landed
 
@@ -1374,13 +1377,22 @@ implementation, not caller-configurable. There is no interface surface through w
 mix provenances incorrectly, so this guard is satisfied by the API's own shape rather than needing
 new code. Recorded here rather than adding a no-op check.
 
-### Still open before Decision Gate 2
+### Decision Gate 2 — the choices
 
-- A properly powered recovery-accuracy check (repeated draws, or a wider information range) —
-  the negative result above.
-- Whether `PerIndex`'s default pooling key should be occasion ordinal (current), a coarser bucket,
-  or something else — the cohort's 52% low-n rate at K = 181 is real evidence toward this choice.
-- Whether pinned coordinates are ever admitted into a pooled/stratified denominator under any
-  configuration, the minimum-n threshold (currently `5`, provisional), and whether
-  `GeometryFirst`/`PosteriorVariance` are computed by default or opt-in — the cohort timing above is
-  the concrete cost evidence for the last of these.
+| Choice | Decided | Why |
+|---|---|---|
+| Report a winner, or all five? | All five, together | The five candidates answer different questions; nothing to eliminate. |
+| Default candidate set | `{PosteriorVariance, Pooled, PerIndex, Stratified}` | ~0.015s each at K = 181 — cheap enough to always compute. |
+| `GeometryFirst` | Opt-in only | 49.4s at K = 181, ≈3,300× the other four. |
+| Pinned-coordinate exclusion | Absolute, no configuration | A pinned value sits at its conditional prior mean; admitting it would overstate shrinkage for a reason unrelated to the data. |
+| `PerIndex` pooling key | Raw occasion ordinal, kept | The 52% low-n rate at K = 181 is the guard doing its job on a genuinely heterogeneous cohort, not evidence the key is wrong. |
+| `PerIndex` minimum-n threshold | 5, decided | Between the bare `n ≥ 2` an SD needs and `enable_shash`'s `n ≥ 10` (a higher moment). |
+
+Full derivations in `SHRINKAGE.md`'s "Decision Gate 2 — decided" section.
+
+### What stays open in issue #52 (does not block the gate)
+
+A properly powered recovery-accuracy check (repeated draws, or a wider information range, per the
+negative result above) is real, unresolved work — but no candidate's inclusion depends on it, so it
+does not block closing the gate. It stays tracked in #52 as a loose end, the same way
+`linearized_kappa`'s speed and adaptive lookahead stayed open after Decision Gate 1 closed.
