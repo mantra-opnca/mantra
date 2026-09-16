@@ -544,7 +544,11 @@ fn guards(design: &Design, pis: &[f64], budget: f64) -> Value {
             // Both guards together, each at the value Gate 1 chose.
             variants.push(row(
                 "nats_screening_mode_guard_and_budget",
-                composed_with(nats_screening(), absolute(0.01), Some(PRODUCTION_MODE_GUARD)),
+                composed_with(
+                    nats_screening(),
+                    absolute(0.01),
+                    Some(PRODUCTION_MODE_GUARD),
+                ),
                 Some(budget),
             ));
             json!({"pi": pi, "joint_laplace_nll": reference, "variants": variants,

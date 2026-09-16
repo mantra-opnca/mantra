@@ -51,6 +51,15 @@ TREATMENTS = [
 ]
 # Decision Gate 1's chosen policy, where a section runs it alongside the three above.
 GATE1 = ("composed_gate1_default", "Gate 1 default", "#e8b84a")
+GUARD_LABELS = {
+    "relative_screening_tol_0_01": "relative screening",
+    "nats_screening_tol_0_01": "nats screening",
+    "nats_screening_mode_guard_6": "+ mode guard 6",
+    "nats_screening_mode_guard_4": "+ mode guard 4",
+    "nats_screening_mode_guard_3": "+ mode guard 3",
+    "nats_screening_population_budget": "+ population budget",
+    "nats_screening_mode_guard_and_budget": "+ mode guard 3 and budget",
+}
 
 plt.rcParams.update(
     {
@@ -106,42 +115,37 @@ def profiles():
     twin.set_ylabel("Laplace − oracle (nats)", color=MUTED, labelpad=2)
     twin.tick_params(colors=MUTED)
 
+    # The IOV signal itself, against each screening rule's error in approximating it. Where a
+    # rule's curve rises above the blue one, its error exceeds the whole signal it is approximating.
     rows = [r for r in continuity["rows"] if r.get("joint_minus_eta_only") is not None]
     limit_ax.plot(
         [r["pi"] for r in rows],
         [abs(r["joint_minus_eta_only"]) for r in rows],
         "o-",
         color=TREATMENTS[0][2],
-        label="joint_laplace",
+        label="IOV signal: |joint_laplace − eta-only|",
     )
-    composed_rows = [r for r in continuity["rows"] if r.get("composed_minus_eta_only") is not None]
-    limit_ax.plot(
-        [r["pi"] for r in composed_rows],
-        [abs(r["composed_minus_eta_only"]) for r in composed_rows],
-        "^--",
-        color=TREATMENTS[1][2],
-        label="composed, 0.01 nats",
-    )
-    # Decision Gate 1: the same pipeline screening on estimated nats instead of relative
-    # information. It is the relative rule's departure from joint_laplace that this replaces.
-    nats_rows = [
-        r for r in continuity["rows"] if r.get("composed_nats_screening_minus_eta_only") is not None
-    ]
-    if nats_rows:
+    for key, label, color, marker in (
+        ("composed_minus_joint", "relative screening error", TREATMENTS[1][2], "^--"),
+        ("composed_nats_screening_minus_joint", "nats screening error", GATE1[2], "v-"),
+    ):
+        err = [r for r in continuity["rows"] if r.get(key) is not None]
+        if not err:
+            continue
         limit_ax.plot(
-            [r["pi"] for r in nats_rows],
-            [abs(r["composed_nats_screening_minus_eta_only"]) for r in nats_rows],
-            "v-",
-            color=GATE1[2],
-            label="composed, nats screening",
+            [r["pi"] for r in err],
+            [max(abs(r[key]), 1e-12) for r in err],
+            marker,
+            color=color,
+            label=label,
             markersize=5,
         )
     reference = [(r["pi"], abs(rows[0]["joint_minus_eta_only"]) * (r["pi"] / rows[0]["pi"]) ** 2) for r in rows]
     limit_ax.plot([p for p, _ in reference], [v for _, v in reference], ":", color=MUTED, label="π² reference")
     limit_ax.set_xscale("log")
     limit_ax.set_yscale("log")
-    style(limit_ax, "π", "|objective − eta-only| (nats)", f"π → 0 ({continuity['design']})")
-    limit_ax.legend(fontsize=8)
+    style(limit_ax, "π", "nats", f"π → 0: signal vs screening error ({continuity['design']})")
+    limit_ax.legend(fontsize=7)
 
     grid = smoothness["pi_grid"]
     for key, label, color in TREATMENTS[1:]:
@@ -158,6 +162,54 @@ def profiles():
     style(offset_ax, "π", "composed − joint_laplace (nats)", f"profile offset ({smoothness['design']})")
     offset_ax.legend(fontsize=8)
     save(fig, f"variance-components-profiles-{args.mode}")
+
+
+def guards():
+    """Decision Gate 1's guards: what each does to the population offset (README section 7)."""
+    result = sections["guards"]["result"]
+    rows = result["rows"]
+    pis = [r["pi"] for r in rows]
+    names = [v["variant"] for v in rows[0]["variants"]]
+    fig, (offset_ax, dist_ax) = plt.subplots(1, 2, figsize=(13.0, 5.0))
+    fig.subplots_adjust(wspace=0.32)
+
+    # Coincident series (the two screening rules and the loosest guard) share the earliest colours
+    # by design; the guards that actually diverge get distinct hues.
+    palette = {
+        "relative_screening_tol_0_01": "#3987e5",
+        "nats_screening_tol_0_01": "#199e70",
+        "nats_screening_mode_guard_6": "#9ca3af",
+        "nats_screening_mode_guard_4": "#e0559b",
+        "nats_screening_mode_guard_3": "#e8b84a",
+        "nats_screening_population_budget": "#f0714f",
+        "nats_screening_mode_guard_and_budget": "#a78bfa",
+    }
+    for name in names:
+        offsets, dists = [], []
+        for row in rows:
+            entry = next(v for v in row["variants"] if v["variant"] == name)
+            offsets.append(entry["offset_vs_joint"])
+            dists.append(entry["max_block_mode_prior_distance"])
+        label = GUARD_LABELS.get(name, name.replace("_", " "))
+        color = palette.get(name, MUTED)
+        offset_ax.plot(pis, offsets, "o-", color=color, label=label, markersize=4)
+        dist_ax.plot(pis, dists, "o-", color=color, label=label, markersize=4)
+
+    offset_ax.axhline(0.0, color=MUTED, linewidth=0.8)
+    offset_ax.set_yscale("symlog", linthresh=0.01)
+    style(
+        offset_ax,
+        "π",
+        "composed − joint_laplace (nats)",
+        f"population offset ({result['design']}, {result['subjects']} subjects)",
+    )
+    offset_ax.legend(fontsize=7, ncol=2, loc="lower left")
+
+    for limit in result["mode_guard_sweep"]:
+        dist_ax.axhline(limit, color=MUTED, linestyle=":", linewidth=0.8)
+    style(dist_ax, "π", "furthest kept block mode (prior sd)", "what the mode guard gates on")
+    dist_ax.legend(fontsize=7)
+    save(fig, f"variance-components-guards-{args.mode}")
 
 
 def information():
@@ -302,5 +354,6 @@ if args.mode == "cohort":
     cohort()
 else:
     profiles()
+    guards()
     information()
     recovery()

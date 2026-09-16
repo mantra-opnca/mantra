@@ -965,6 +965,8 @@ Sixty subjects, κ on Ka, K = 16 sparse — the design whose profile §6 recorde
 on. Every variant uses the lookahead-1 check at an absolute 0.01 nats, so only the guard changes.
 Offsets are from that variant's own `joint_laplace`.
 
+![Gate 1 guards](assets/variance-components-guards-full.png)
+
 | variant | π = 0.3 | π = 0.57 | π = 0.8 |
 |---|---:|---:|---:|
 | relative screening (§5’s policy) | +0.120 | +0.138 | +27.582 |
