@@ -1019,6 +1019,54 @@ pub(crate) fn subject_occasion_aware_data_fisher_information(
     Ok(information)
 }
 
+/// The two inputs occasion-level screening needs at `latent`, from a single second-order pass
+/// (issue #52 Stage 2): the diagonal of the data-only Fisher information, and the exact data
+/// gradient of the conditional NLL. Both sum over included records only, on the same convention as
+/// [`subject_occasion_aware_data_fisher_information`]; neither carries a prior term, so at
+/// `latent = 0` the gradient is also the *total* gradient of the conditional-mode objective (a
+/// mean-zero Gaussian prior contributes exactly zero there).
+pub(crate) fn subject_occasion_aware_screening_inputs(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<(Vec<f64>, Vec<f64>)> {
+    let n = latent.len();
+    let sensitivities = simulate_subject_occasion_aware_with_second_order_sensitivities(
+        model,
+        subject,
+        schedule,
+        latent,
+        generic_ode_solver,
+    )?;
+    let mut information_diagonal = vec![0.0; n];
+    let mut gradient = vec![0.0; n];
+    for sensitivity in &sensitivities {
+        let prediction = &sensitivity.prediction;
+        if matches!(
+            prediction.record_state,
+            PredictionRecordState::Missing | PredictionRecordState::Excluded
+        ) {
+            continue;
+        }
+        let weight = model.residual.fisher_weight(prediction.prediction);
+        for (cell, g) in information_diagonal
+            .iter_mut()
+            .zip(&sensitivity.eta_gradient)
+        {
+            *cell += weight * g * g;
+        }
+        let Some((_, d1, _)) = record_nll_derivatives(prediction, &model.residual)? else {
+            continue;
+        };
+        for (cell, g) in gradient.iter_mut().zip(&sensitivity.eta_gradient) {
+            *cell += d1 * g;
+        }
+    }
+    Ok((information_diagonal, gradient))
+}
+
 #[cfg(test)]
 mod tests {
     // The `generic_ode_*` tests below drive `GenericOde` plans through

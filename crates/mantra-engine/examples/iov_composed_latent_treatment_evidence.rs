@@ -37,7 +37,7 @@ use mantra_engine::block_elimination::{
 use mantra_engine::composed_latent_treatment::{
     evaluate_subject_occasion_aware_composed, CarryOverCheck, CarryOverErrorEstimate,
     CarryOverTreatment, ComposedCarrier, ComposedLatentTreatmentPolicy,
-    ComposedLatentTreatmentResult,
+    ComposedLatentTreatmentResult, ScreeningRule,
 };
 use mantra_engine::occasion_execution::{
     evaluate_subject_occasion_aware_laplace, simulate_subject_occasion_aware,
@@ -311,7 +311,7 @@ fn policy(threshold: f64, tolerance: f64) -> ComposedLatentTreatmentPolicy {
 fn policy_with(threshold: f64, carry_over: CarryOverTreatment) -> ComposedLatentTreatmentPolicy {
     ComposedLatentTreatmentPolicy {
         structural_marginalization: true,
-        shrink_relative_information_threshold: Some(threshold),
+        screening: ScreeningRule::RelativeInformation { threshold },
         carry_over,
     }
 }

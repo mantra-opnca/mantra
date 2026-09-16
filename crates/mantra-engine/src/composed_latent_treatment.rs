@@ -8,8 +8,9 @@
 //! 1. **Structural trimming (exact).** The subject's trailing `StructurallyNonInformative` groups
 //!    are cut away (`crate::occasions::truncate_for_marginalization`). Their net contribution to
 //!    the Laplace value is exactly zero, so this changes cost only.
-//! 2. **Screening.** A kappa coordinate is pinned to its conditional prior mean when its data
-//!    information *relative to its prior precision* `(Π⁻¹)_ll` falls below a threshold. With the
+//! 2. **Screening.** A kappa coordinate is pinned to its conditional prior mean when the
+//!    [`ScreeningRule`] says the data cannot pay for searching it — on relative information, or on
+//!    the estimated nats that pinning costs. With the
 //!    block carrier, the information comes from the washout-truncated pass itself, so it counts only
 //!    the coordinate's own occasion — which is exactly what that carrier can use: a `CarryOverOnly`
 //!    group already has zero truncated gradient beyond the prior, so `block_elimination` keeps it at
@@ -35,8 +36,8 @@ use crate::block_elimination::{
 };
 use crate::occasion_execution::{
     conditional_nll_occasion_aware_gradient_hessian, evaluate_subject_occasion_aware_laplace,
-    laplace_nll_from, subject_occasion_aware_data_fisher_information, LineSearchMerit,
-    SearchTermination, TrustRegion,
+    laplace_nll_from, subject_occasion_aware_screening_inputs, LineSearchMerit, SearchTermination,
+    TrustRegion,
 };
 use crate::occasions::{
     find_marginalizable_boundary, truncate_for_marginalization, SubjectOccasionSchedule,
@@ -52,10 +53,69 @@ use crate::{logdet_from_cholesky, solve_cholesky};
 pub struct ComposedLatentTreatmentPolicy {
     /// Trim the trailing structurally non-informative groups before searching.
     pub structural_marginalization: bool,
-    /// Pin a kappa coordinate to its conditional prior mean when
-    /// `data_information / (Π⁻¹)_ll < threshold`. `None` screens nothing.
-    pub shrink_relative_information_threshold: Option<f64>,
+    /// Which kappa coordinates are pinned to their conditional prior mean instead of searched.
+    pub screening: ScreeningRule,
     pub carry_over: CarryOverTreatment,
+}
+
+/// Which kappa coordinates the composed treatment pins to their conditional prior mean (issue #52
+/// Stage 2). Eta is never screened.
+///
+/// Both rules read the same per-coordinate estimate of what pinning costs. At the screening point,
+/// with `I_ll` the data-only Fisher information, `(Π⁻¹)_ll` the prior precision, `H_ll = I_ll +
+/// (Π⁻¹)_ll` and `g_l` the gradient, the second-order gain from *freeing* coordinate `l` rather
+/// than pinning it is
+///
+/// `gain_l ≈ ½ g_l² / H_ll + ½ log(H_ll / (Π⁻¹)_ll) = ½ g_l² / H_ll + ½ log(1 + relative_l)`.
+///
+/// The second term is a function of the relative information alone, so
+/// [`ScreeningRule::RelativeInformation`] is exactly the `logdet` half of this estimate, and
+/// [`ScreeningRule::EstimatedNats`] is the whole of it. See `validation/iov/STRATEGIES.md`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ScreeningRule {
+    /// Search every kappa coordinate.
+    None,
+    /// Pin when `I_ll / (Π⁻¹)_ll < threshold`.
+    ///
+    /// Scale-free in the data but **not in π**: `(Π⁻¹)_ll` is `1/π²` for a scalar block, so as
+    /// `π → 0` every coordinate is pinned whatever the data say, and the composed objective stops
+    /// approaching the eta-only objective from below (`validation/iov/README.md` §6, π → 0). Kept
+    /// because every §2–§6 number was measured under it.
+    RelativeInformation { threshold: f64 },
+    /// Pin when `gain_l < nats_threshold`, so the decision is on the likelihood scale the
+    /// [`CarryOverCheck`] already uses. `subject_budget` additionally caps the subject's *total*
+    /// estimated pinning cost: the cheapest coordinates are pinned while the running sum stays
+    /// within it, so the cost a subject can accumulate is bounded however many occasions it has.
+    EstimatedNats {
+        nats_threshold: f64,
+        subject_budget: Option<f64>,
+    },
+}
+
+impl ScreeningRule {
+    /// The rule's own non-negative parameters, for validation.
+    fn parameters(self) -> Vec<(&'static str, f64)> {
+        match self {
+            ScreeningRule::None => Vec::new(),
+            ScreeningRule::RelativeInformation { threshold } => {
+                vec![("screening relative information threshold", threshold)]
+            }
+            ScreeningRule::EstimatedNats {
+                nats_threshold,
+                subject_budget,
+            } => {
+                let mut parameters = vec![("screening nats threshold", nats_threshold)];
+                if let Some(budget) = subject_budget {
+                    parameters.push(("screening subject nats budget", budget));
+                }
+                parameters
+            }
+        }
+    }
+
+    fn screens_nothing(self) -> bool {
+        matches!(self, ScreeningRule::None)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -198,6 +258,10 @@ pub struct ComposedLatentTreatmentResult {
     /// reported carrier's own pass (truncated for the block carrier). Empty when nothing was
     /// screened.
     pub relative_information: Vec<f64>,
+    /// The estimated nats each kappa coordinate of the trimmed problem costs if pinned
+    /// ([`ScreeningRule`]), from the same pass and in the same order as `relative_information`.
+    /// Reported under every rule, so one run scores both; empty when nothing was screened.
+    pub estimated_screening_cost_nats: Vec<f64>,
     /// `q + r·K`.
     pub full_latent_dimension: usize,
     /// `q + r·K'` after structural trimming.
@@ -222,6 +286,7 @@ struct PathOutcome {
     laplace_nll: f64,
     shrunk: Vec<usize>,
     relative_information: Vec<f64>,
+    estimated_screening_cost_nats: Vec<f64>,
     searched_dimension: usize,
     iterations: usize,
     converged: bool,
@@ -244,10 +309,10 @@ pub fn evaluate_subject_occasion_aware_composed(
     max_iterations: usize,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<ComposedLatentTreatmentResult> {
-    if let Some(threshold) = policy.shrink_relative_information_threshold {
-        if threshold.is_nan() || threshold < 0.0 {
+    for (name, value) in policy.screening.parameters() {
+        if value.is_nan() || value < 0.0 {
             return Err(MantraError::Validation(format!(
-                "shrink relative information threshold must be a non-negative number, got {threshold}"
+                "{name} must be a non-negative number, got {value}"
             )));
         }
     }
@@ -301,7 +366,7 @@ pub fn evaluate_subject_occasion_aware_composed(
             subject,
             schedule,
             direction,
-            policy.shrink_relative_information_threshold,
+            policy.screening,
             &prior_precision,
             tolerance,
             max_iterations,
@@ -335,7 +400,7 @@ pub fn evaluate_subject_occasion_aware_composed(
                         subject,
                         schedule,
                         &outcome,
-                        policy.shrink_relative_information_threshold,
+                        policy.screening,
                         &prior_precision,
                         lookahead,
                         generic_ode_solver,
@@ -384,7 +449,7 @@ pub fn evaluate_subject_occasion_aware_composed(
                 model,
                 subject,
                 schedule,
-                policy.shrink_relative_information_threshold,
+                policy.screening,
                 &prior_precision,
                 tolerance,
                 max_iterations,
@@ -409,6 +474,7 @@ pub fn evaluate_subject_occasion_aware_composed(
         fully_shrunk_groups: fully_shrunk_groups(model, schedule.group_count(), &outcome.shrunk),
         shrunk_coordinates: outcome.shrunk,
         relative_information: outcome.relative_information,
+        estimated_screening_cost_nats: outcome.estimated_screening_cost_nats,
         full_latent_dimension,
         reduced_latent_dimension,
         searched_latent_dimension: outcome.searched_dimension,
@@ -458,7 +524,7 @@ fn estimate_carry_over_error(
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
     block: &PathOutcome,
-    threshold: Option<f64>,
+    rule: ScreeningRule,
     prior_precision: &[f64],
     lookahead: usize,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
@@ -479,22 +545,23 @@ fn estimate_carry_over_error(
     // A coordinate stays pinned only if both the block carrier and the check carrier screen it;
     // the check sees information the truncation hid (a carry-over-only group's), so it can free
     // coordinates, and then the decrement measures what pinning them costs.
-    let pinned: Vec<usize> = match threshold {
-        Some(threshold) => {
-            let (_, check_screened) = screen(
-                q,
-                prior_precision,
-                &diagnostics.data_information_diagonal,
-                threshold,
-            );
-            block
-                .shrunk
-                .iter()
-                .copied()
-                .filter(|index| check_screened.contains(index))
-                .collect()
-        }
-        None => Vec::new(),
+    let pinned: Vec<usize> = if rule.screens_nothing() {
+        Vec::new()
+    } else {
+        let check_screened = screen(
+            q,
+            prior_precision,
+            &diagnostics.data_information_diagonal,
+            &carrier.gradient,
+            rule,
+        )
+        .shrunk;
+        block
+            .shrunk
+            .iter()
+            .copied()
+            .filter(|index| check_screened.contains(index))
+            .collect()
     };
     let projection = KappaShrinkProjection::new(model, schedule.group_count(), &pinned)?;
     let free_gradient = projection.project_gradient(&carrier.gradient);
@@ -548,26 +615,97 @@ fn kappa_prior_precision_diagonal(model: &ExecutableModelPlan) -> Result<Vec<f64
         .collect()
 }
 
-/// Relative information for every kappa coordinate, and the global indices it screens out.
+/// What screening decided for one (trimmed) subject: per kappa coordinate, its information
+/// relative to the prior precision and the estimated nats that pinning it costs, plus the global
+/// indices pinned. All three are empty under [`ScreeningRule::None`].
+#[derive(Debug, Clone, Default)]
+struct Screening {
+    relative_information: Vec<f64>,
+    estimated_cost_nats: Vec<f64>,
+    shrunk: Vec<usize>,
+}
+
+/// Screens the kappa coordinates of a carrier evaluated at one latent point.
+///
+/// `information_diagonal` is the data-only Fisher diagonal and `gradient` the objective's gradient
+/// at that same point, both over the full latent vector; only the kappa tail (`q..`) is read. The
+/// two reported diagnostics are computed under every rule, so one run's report can be scored
+/// against the other rule without re-running the pass.
 fn screen(
     q: usize,
     prior_precision: &[f64],
     information_diagonal: &[f64],
-    threshold: f64,
-) -> (Vec<f64>, Vec<usize>) {
+    gradient: &[f64],
+    rule: ScreeningRule,
+) -> Screening {
+    if rule.screens_nothing() {
+        return Screening::default();
+    }
     let r = prior_precision.len();
-    let relative: Vec<f64> = information_diagonal[q..]
+    let relative_information: Vec<f64> = information_diagonal[q..]
         .iter()
         .enumerate()
         .map(|(offset, information)| information / prior_precision[offset % r])
         .collect();
-    let shrunk = relative
+    // `gain_l = ½ g² / H + ½ log(1 + relative)`, with `H = I + (Π⁻¹)` the diagonal posterior
+    // precision. `H > 0` always, because `Π` is positive definite and `I` is a sum of squares, so
+    // the estimate needs no indefiniteness handling of its own.
+    let estimated_cost_nats: Vec<f64> = relative_information
         .iter()
         .enumerate()
-        .filter(|(_, &value)| value < threshold)
-        .map(|(offset, _)| q + offset)
+        .map(|(offset, &relative)| {
+            let curvature = information_diagonal[q + offset] + prior_precision[offset % r];
+            let g = gradient[q + offset];
+            0.5 * g * g / curvature + 0.5 * relative.ln_1p()
+        })
         .collect();
-    (relative, shrunk)
+    let shrunk = match rule {
+        ScreeningRule::None => unreachable!("screens_nothing returned early"),
+        ScreeningRule::RelativeInformation { threshold } => relative_information
+            .iter()
+            .enumerate()
+            .filter(|(_, &value)| value < threshold)
+            .map(|(offset, _)| q + offset)
+            .collect(),
+        ScreeningRule::EstimatedNats {
+            nats_threshold,
+            subject_budget,
+        } => {
+            let mut candidates: Vec<(usize, f64)> = estimated_cost_nats
+                .iter()
+                .enumerate()
+                .filter(|(_, &cost)| cost < nats_threshold)
+                .map(|(offset, &cost)| (q + offset, cost))
+                .collect();
+            if let Some(budget) = subject_budget {
+                // Pin the cheapest first, so the coordinates dropped when the budget binds are the
+                // expensive ones. Ties break on the coordinate index, so the set is deterministic.
+                candidates.sort_by(|left, right| {
+                    left.1
+                        .partial_cmp(&right.1)
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                        .then(left.0.cmp(&right.0))
+                });
+                let mut spent = 0.0;
+                candidates.retain(|&(_, cost)| {
+                    if spent + cost <= budget {
+                        spent += cost;
+                        true
+                    } else {
+                        false
+                    }
+                });
+            }
+            let mut shrunk: Vec<usize> = candidates.into_iter().map(|(index, _)| index).collect();
+            shrunk.sort_unstable();
+            shrunk
+        }
+    };
+    Screening {
+        relative_information,
+        estimated_cost_nats,
+        shrunk,
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -576,7 +714,7 @@ fn block_path(
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
     direction: BlockSearchDirection,
-    threshold: Option<f64>,
+    rule: ScreeningRule,
     prior_precision: &[f64],
     tolerance: f64,
     max_iterations: usize,
@@ -584,18 +722,26 @@ fn block_path(
 ) -> Result<PathOutcome> {
     let q = model.eta_dimension();
     let n = q + model.kappa_dimension() * schedule.group_count();
-    let mut relative_information = Vec::new();
-    let mut shrunk = Vec::new();
-    if let Some(threshold) = threshold {
-        let (_, diagnostics) =
+    let mut screening = Screening::default();
+    if !rule.screens_nothing() {
+        // The block carrier's own pass: its information counts each kappa's own occasion only,
+        // which is what this carrier can use. At the zero latent the prior gradient vanishes, so
+        // the carrier's gradient is the data gradient the estimate needs.
+        let (carrier, diagnostics) =
             washout_truncated_carrier(model, subject, schedule, &vec![0.0; n], generic_ode_solver)?;
-        (relative_information, shrunk) = screen(
+        screening = screen(
             q,
             prior_precision,
             &diagnostics.data_information_diagonal,
-            threshold,
+            &carrier.gradient,
+            rule,
         );
     }
+    let Screening {
+        relative_information,
+        estimated_cost_nats,
+        shrunk,
+    } = screening;
     if shrunk.is_empty() {
         let block = evaluate_subject_occasion_aware_block_elimination(
             model,
@@ -612,6 +758,7 @@ fn block_path(
             laplace_nll: block.laplace_nll,
             shrunk,
             relative_information,
+            estimated_screening_cost_nats: estimated_cost_nats,
             searched_dimension: n,
             iterations: block.iterations,
             converged: block.converged,
@@ -657,6 +804,7 @@ fn block_path(
         mode: search.mode,
         shrunk,
         relative_information,
+        estimated_screening_cost_nats: estimated_cost_nats,
         searched_dimension: search.reduced_latent_dimension,
         iterations: search.iterations,
         converged: search.converged,
@@ -673,7 +821,7 @@ fn joint_path(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
-    threshold: Option<f64>,
+    rule: ScreeningRule,
     prior_precision: &[f64],
     tolerance: f64,
     max_iterations: usize,
@@ -681,19 +829,24 @@ fn joint_path(
 ) -> Result<PathOutcome> {
     let q = model.eta_dimension();
     let n = q + model.kappa_dimension() * schedule.group_count();
-    let mut relative_information = Vec::new();
-    let mut shrunk = Vec::new();
-    if let Some(threshold) = threshold {
-        let information = subject_occasion_aware_data_fisher_information(
+    let mut screening = Screening::default();
+    if !rule.screens_nothing() {
+        // Full-width information: unlike the block carrier's pass this sees what a kappa reaches
+        // through carry-over, so it can leave free what the truncated pass would pin.
+        let (information_diagonal, gradient) = subject_occasion_aware_screening_inputs(
             model,
             subject,
             schedule,
             &vec![0.0; n],
             generic_ode_solver,
         )?;
-        let diagonal: Vec<f64> = (0..n).map(|i| information[i][i]).collect();
-        (relative_information, shrunk) = screen(q, prior_precision, &diagonal, threshold);
+        screening = screen(q, prior_precision, &information_diagonal, &gradient, rule);
     }
+    let Screening {
+        relative_information,
+        estimated_cost_nats,
+        shrunk,
+    } = screening;
     if shrunk.is_empty() {
         let joint = evaluate_subject_occasion_aware_laplace(
             model,
@@ -709,6 +862,7 @@ fn joint_path(
             laplace_nll: joint.laplace_nll,
             shrunk,
             relative_information,
+            estimated_screening_cost_nats: estimated_cost_nats,
             searched_dimension: n,
             iterations: joint.iterations,
             converged: joint.converged,
@@ -750,6 +904,7 @@ fn joint_path(
         mode: search.mode,
         shrunk,
         relative_information,
+        estimated_screening_cost_nats: estimated_cost_nats,
         searched_dimension: search.reduced_latent_dimension,
         iterations: search.iterations,
         converged: search.converged,
@@ -767,7 +922,8 @@ mod tests {
     use crate::block_elimination::{ArrowSchur, BlockEliminationResult};
     use crate::iov_test_support::*;
     use crate::occasion_execution::{
-        DenseDampedCholesky, ModeLinearAlgebra, OccasionAwareLaplaceResult,
+        subject_occasion_aware_data_fisher_information, DenseDampedCholesky, ModeLinearAlgebra,
+        OccasionAwareLaplaceResult,
     };
     use crate::occasions::{build_subject_schedule, OccasionInformativeness};
     use crate::shrink_to_prior_mean::{
@@ -788,9 +944,189 @@ mod tests {
     ) -> ComposedLatentTreatmentPolicy {
         ComposedLatentTreatmentPolicy {
             structural_marginalization: structural,
-            shrink_relative_information_threshold: threshold,
+            screening: match threshold {
+                Some(threshold) => ScreeningRule::RelativeInformation { threshold },
+                None => ScreeningRule::None,
+            },
             carry_over,
         }
+    }
+
+    /// A policy differing from `policy(true, ..)` only in its screening rule.
+    fn screened(
+        rule: ScreeningRule,
+        carry_over: CarryOverTreatment,
+    ) -> ComposedLatentTreatmentPolicy {
+        ComposedLatentTreatmentPolicy {
+            structural_marginalization: true,
+            screening: rule,
+            carry_over,
+        }
+    }
+
+    /// The relative rule is exactly the `logdet` half of the nats estimate, so the estimate is
+    /// never below it. Anything else means the two rules are not reading the same curvature.
+    #[test]
+    fn the_nats_estimate_contains_the_relative_rules_logdet_term() {
+        let plan = oral_ka_iov_plan(0.3);
+        let subject = every_dose_ka_subject();
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let result = composed(
+            &plan,
+            &subject,
+            &schedule,
+            &policy(true, Some(0.01), block_with(f64::INFINITY)),
+        );
+        assert!(!result.relative_information.is_empty());
+        assert_eq!(
+            result.estimated_screening_cost_nats.len(),
+            result.relative_information.len()
+        );
+        for (cost, relative) in result
+            .estimated_screening_cost_nats
+            .iter()
+            .zip(&result.relative_information)
+        {
+            let logdet_half = 0.5 * relative.ln_1p();
+            assert!(
+                *cost >= logdet_half - 1e-12,
+                "cost={cost} logdet_half={logdet_half}"
+            );
+        }
+    }
+
+    /// The π → 0 defect and its fix (issue #52 Gate 1, `validation/iov/README.md` §6).
+    ///
+    /// The relative rule compares data information with `(Π⁻¹)_ll = 1/π²`, so as π falls its
+    /// pinned set grows to *every* coordinate whatever the data say, and the composed objective
+    /// stops approaching the eta-only objective from below. The nats rule asks instead what
+    /// pinning each coordinate costs on the likelihood scale, which does not run away with π.
+    ///
+    /// Six once-daily oral doses, every occasion sampled, data well off the typical profile so
+    /// that the gradient term — the half the relative rule cannot see — is the one that decides.
+    #[test]
+    fn the_relative_rule_pins_everything_as_pi_falls_and_the_nats_rule_does_not() {
+        let samples: Vec<(usize, f64)> = (0..6)
+            .flat_map(|d| [1.0, 4.0, 12.0].into_iter().map(move |h| (d, h)))
+            .collect();
+        let subject = oral_qd_subject(6, &samples, 1.8);
+        let nats_rule = ScreeningRule::EstimatedNats {
+            nats_threshold: 0.01,
+            subject_budget: None,
+        };
+
+        let mut pinned_by_pi = Vec::new();
+        for pi in [0.3, 0.01] {
+            let plan = oral_ka_iov_plan(pi);
+            let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+            let reference = joint(&plan, &subject, &schedule);
+            let relative = composed(
+                &plan,
+                &subject,
+                &schedule,
+                &policy(true, Some(0.01), block_with(f64::INFINITY)),
+            );
+            let nats = composed(
+                &plan,
+                &subject,
+                &schedule,
+                &screened(nats_rule, block_with(f64::INFINITY)),
+            );
+            // Whatever it pins, the nats rule keeps the composed value within its own budget of
+            // `joint_laplace`: at most `nats_threshold` per pinned coordinate, over and above the
+            // block truncation's own error (0.02 nats on this design).
+            let allowed = 0.025 + 0.01 * nats.shrunk_coordinates.len() as f64;
+            let error = (nats.laplace_nll - reference.laplace_nll).abs();
+            assert!(error <= allowed, "pi={pi} error={error} allowed={allowed}");
+            pinned_by_pi.push((
+                relative.shrunk_coordinates.len(),
+                nats.shrunk_coordinates.len(),
+                schedule.group_count() - relative.marginalized_groups.len(),
+            ));
+        }
+
+        // Where the data can pay for every occasion, the two rules agree: nothing is pinned.
+        assert_eq!(pinned_by_pi[0], (0, 0, 6));
+        // A thirtieth of that π later, the relative rule has pinned every coordinate — the data
+        // have not changed, only `1/π²` — while the nats rule still pins none.
+        let (relative_pinned, nats_pinned, searched) = pinned_by_pi[1];
+        assert_eq!(relative_pinned, searched);
+        assert_eq!(nats_pinned, 0);
+    }
+
+    /// The subject budget bounds what screening can cost however many occasions a subject has, and
+    /// spends it on the cheapest coordinates first.
+    #[test]
+    fn the_subject_budget_caps_the_accumulated_screening_cost() {
+        let plan = oral_ka_iov_plan(0.3);
+        let subject = every_dose_ka_subject();
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let unbudgeted = composed(
+            &plan,
+            &subject,
+            &schedule,
+            &screened(
+                ScreeningRule::EstimatedNats {
+                    nats_threshold: 1.0,
+                    subject_budget: None,
+                },
+                block_with(f64::INFINITY),
+            ),
+        );
+        let spent = |result: &ComposedLatentTreatmentResult| -> f64 {
+            // `estimated_screening_cost_nats` covers the *trimmed* problem's kappa coordinates.
+            let q = result.reduced_latent_dimension - result.estimated_screening_cost_nats.len();
+            result
+                .shrunk_coordinates
+                .iter()
+                .map(|&index| result.estimated_screening_cost_nats[index - q])
+                .sum()
+        };
+        let unbudgeted_cost = spent(&unbudgeted);
+        assert!(unbudgeted_cost > 0.0, "cost={unbudgeted_cost}");
+
+        let budget = 0.5 * unbudgeted_cost;
+        let budgeted = composed(
+            &plan,
+            &subject,
+            &schedule,
+            &screened(
+                ScreeningRule::EstimatedNats {
+                    nats_threshold: 1.0,
+                    subject_budget: Some(budget),
+                },
+                block_with(f64::INFINITY),
+            ),
+        );
+        let budgeted_cost = spent(&budgeted);
+        assert!(
+            budgeted_cost <= budget,
+            "budgeted_cost={budgeted_cost} budget={budget}"
+        );
+        assert!(
+            budgeted.shrunk_coordinates.len() < unbudgeted.shrunk_coordinates.len(),
+            "budgeted={:?} unbudgeted={:?}",
+            budgeted.shrunk_coordinates,
+            unbudgeted.shrunk_coordinates
+        );
+        // The dropped coordinates are the expensive ones: every kept coordinate costs no more than
+        // any dropped one.
+        let q = budgeted.reduced_latent_dimension - budgeted.estimated_screening_cost_nats.len();
+        let dropped_min = unbudgeted
+            .shrunk_coordinates
+            .iter()
+            .filter(|index| !budgeted.shrunk_coordinates.contains(index))
+            .map(|&index| budgeted.estimated_screening_cost_nats[index - q])
+            .fold(f64::INFINITY, f64::min);
+        let kept_max = budgeted
+            .shrunk_coordinates
+            .iter()
+            .map(|&index| budgeted.estimated_screening_cost_nats[index - q])
+            .fold(0.0_f64, f64::max);
+        assert!(
+            kept_max <= dropped_min,
+            "kept_max={kept_max} dropped_min={dropped_min}"
+        );
     }
 
     fn nats_check(check: CarryOverCheck) -> CarryOverTreatment {

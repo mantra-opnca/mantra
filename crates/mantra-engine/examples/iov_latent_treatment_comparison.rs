@@ -29,7 +29,7 @@ use mantra_engine::block_elimination::{
 };
 use mantra_engine::composed_latent_treatment::{
     evaluate_subject_occasion_aware_composed, CarryOverCheck, CarryOverTreatment, ComposedCarrier,
-    ComposedLatentTreatmentPolicy,
+    ComposedLatentTreatmentPolicy, ScreeningRule,
 };
 use mantra_engine::linearized_kappa::{
     evaluate_subject_occasion_aware_linearized_kappa, LinearizationPoint,
@@ -345,7 +345,9 @@ fn run_all(
 
     let policy = ComposedLatentTreatmentPolicy {
         structural_marginalization: true,
-        shrink_relative_information_threshold: Some(COMPOSED_RELATIVE_THRESHOLD),
+        screening: ScreeningRule::RelativeInformation {
+            threshold: COMPOSED_RELATIVE_THRESHOLD,
+        },
         carry_over: CarryOverTreatment::BlockElimination {
             check: CarryOverCheck::NormalizedSensitivity {
                 tolerance: COMPOSED_TOLERANCE,

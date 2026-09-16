@@ -234,7 +234,9 @@ mod tests {
     fn composed() -> OccasionPopulationTreatment {
         OccasionPopulationTreatment::Composed(ComposedLatentTreatmentPolicy {
             structural_marginalization: true,
-            shrink_relative_information_threshold: Some(0.01),
+            screening: crate::composed_latent_treatment::ScreeningRule::RelativeInformation {
+                threshold: 0.01,
+            },
             carry_over: CarryOverTreatment::BlockElimination {
                 check: CarryOverCheck::LookaheadOneStep {
                     nats_tolerance: 0.01,
