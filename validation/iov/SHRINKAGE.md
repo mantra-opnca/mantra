@@ -153,18 +153,31 @@ alone already delivers the candidate's core claim.
 4× `π` range is 1.91×, against the wrong `κ̂²/Π_ll` form's 0.12× (measured, not guessed) — the wrong
 form scales visibly with `1/π²`, the correct one does not.
 
-## Decision Gate 2 — pending
+## Decision Gate 2 — the central question decided, evidence still open
 
-Not decided yet. What it needs to decide, per the plan (`still-open-in-52-gentle-wilkes.md`):
-which candidate(s) become the production default (plausibly a composition, mirroring Gate 1);
-whether pinned coordinates are ever admitted into a pooled/stratified denominator under any
-configuration; the default pooling key; the minimum-n suppression threshold (currently `5`,
-provisional); whether `GeometryFirst` and `PosteriorVariance` are computed by default or opt-in
-(posterior-variance is Stage 3's most expensive new number); and evidence that the SD/Var-based
-candidates' numbers actually correlate with recovery quality, not just internal consistency (§9's
-IOV-rich design is the first such evidence, and it is inconclusive at the scale measured so far —
-see the negative result recorded there).
+**Decided (2026-09-16), ahead of the rest of the evidence.** Unlike Gate 1, which picked one
+composed latent-treatment policy from five competing implementations of the same reduction, Gate 2
+does not pick a winner among the five candidates here. They are not competing estimates of one
+quantity — `Pooled`/`PerIndex` report empirical spread of the EBE, `PosteriorVariance` reports
+per-subject curvature, `Stratified` reports the same split by a policy-independent timeline
+classification, and `GeometryFirst` reports an information-weighted distance no SD/Var-based number
+can express. Production reports **all five together**, under a `kappa_shrinkage` schema section
+(each candidate its own named subsection), whenever a model declares an occasion-level block. That
+schema/CLI wiring is Stage 4's job, not this stage's; it is recorded here so Stage 4 does not have
+to rediscover it.
+
+What Gate 2 still needs to decide, now narrower given the above: whether pinned coordinates are
+ever admitted into a pooled/stratified denominator under any configuration; the default pooling key
+for `PerIndex`; the minimum-n suppression threshold (currently `5`, provisional); whether
+`GeometryFirst` and `PosteriorVariance` are computed by default or opt-in given their extra cost —
+"report all five" does not imply "always eagerly compute all five," and an opt-in flag per
+candidate (mirroring `DiagnosticsConfig::enable_shash`'s existing precedent) is still on the table;
+and evidence that the SD/Var-based candidates' numbers actually correlate with recovery quality,
+not just internal consistency (§9's IOV-rich design is the first such evidence, and it is
+inconclusive at the scale measured so far — see the negative result recorded there).
 
 Cohort-scale evidence at K = 181 (a separate, later step, reusing this module's comparison
 functions rather than duplicating them) and the guards Decision Gate 2 will actually need — at
-minimum a provenance-mixing interface guard, not yet built — remain before the gate closes.
+minimum a provenance-mixing interface guard, not yet built — remain before the gate closes. Neither
+goes away because nothing gets eliminated: validating cost and correctness at scale still matters
+when the plan is to ship all five.
