@@ -49,7 +49,8 @@ use mantra_types::{MantraError, Result};
 use crate::rbfgs::{assemble_metric, riemannian_inner_product};
 use crate::rtr::{
     cauchy_point_fallback, curvature_disagreement_ratio, full_gradient_and_hessian,
-    steihaug_toint_tcg, update_trust_region_radius, CURVATURE_DISAGREEMENT_CEILING,
+    rtr_plateau_converged, steihaug_toint_tcg, update_trust_region_radius,
+    CURVATURE_DISAGREEMENT_CEILING,
 };
 use crate::{
     apply_coordinates, clear_closure_cache, finalize_result, read_coordinates,
@@ -508,8 +509,13 @@ pub fn fit_rtr_intrinsic_experimental(
             break;
         }
 
-        if step_accepted && actual_reduction.abs() < config.objective_tolerance && step_norm < 1e-5
-        {
+        if rtr_plateau_converged(
+            step_accepted,
+            actual_reduction,
+            step_norm,
+            grad_norm,
+            config,
+        ) {
             converged = true;
             break;
         }

@@ -350,6 +350,48 @@ fn coupling_diagnostic(
     })
 }
 
+fn compile_scientific_model(model: &mantra_model::ScientificModel) -> ExecutableModelPlan {
+    load_model_package(
+        &serde_json::to_vec(&json!({"schema_version": "mantra.model-package/v1alpha5", "scientific_model": model, "data_bindings": [], "capability_requirements": [], "extensions": {}})).unwrap(),
+    )
+    .unwrap()
+    .package
+    .compile()
+    .unwrap()
+}
+
+/// Issue #178's third acceptance bullet: is an arm's final point a genuine local optimum of the
+/// marginal `LaplaceContinuous` objective? Re-converges the modes there and reports the exact
+/// implicit-function-theorem gradient norm and the smallest eigenvalue of the dense Laplace
+/// Hessian (`[fixed_log; residual_log; omega_log_cholesky]` chart): gradient at zero and a
+/// positive spectrum is a strict local minimum; a large gradient is not a stationary point at
+/// all. Run for every arm on `tier4_moderate`, the fixture with more than one stationary point.
+fn stationarity_audit(
+    model: &mantra_model::ScientificModel,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> serde_json::Value {
+    let plan = compile_scientific_model(model);
+    match population_laplace_nll_implicit_function_theorem_closure(&plan, population, policy) {
+        Ok((gradient, hessian)) => {
+            let eigenvalues =
+                mantra_manifolds::symmetric_eigenvalues(&hessian.information.values).unwrap();
+            let min = eigenvalues.iter().copied().fold(f64::INFINITY, f64::min);
+            let max = eigenvalues
+                .iter()
+                .copied()
+                .fold(f64::NEG_INFINITY, f64::max);
+            json!({
+                "marginal_gradient_norm": frobenius(gradient.gradient.values.iter().copied()),
+                "hessian_min_eigenvalue": min,
+                "hessian_max_eigenvalue": max,
+                "failed_subjects": hessian.failed_subjects.len(),
+            })
+        }
+        Err(error) => json!({"error": error.to_string()}),
+    }
+}
+
 fn parameters_json(model: &mantra_model::ScientificModel) -> BTreeMap<String, f64> {
     model
         .parameters
@@ -361,7 +403,7 @@ fn parameters_json(model: &mantra_model::ScientificModel) -> BTreeMap<String, f6
 fn trace_json(iterations: &[mantra_fit::FitIteration]) -> Vec<serde_json::Value> {
     iterations
         .iter()
-        .map(|i| json!({"iteration": i.iteration, "objective": i.objective, "gradient_norm": i.gradient_norm, "step": i.step, "rejected": i.rejection_reason.is_some()}))
+        .map(|i| json!({"iteration": i.iteration, "objective": i.objective, "gradient_norm": i.gradient_norm, "step": i.step, "rejected": i.rejection_reason.is_some(), "rejection_reason": i.rejection_reason}))
         .collect()
 }
 
@@ -379,10 +421,12 @@ fn rtr_json(
     result: &FitResult,
     wall_ms: f64,
     reference: Option<&FitResult>,
+    stationarity: Option<serde_json::Value>,
 ) -> serde_json::Value {
     let parameters = parameters_json(&result.model);
     json!({
         "arm": label,
+        "stationarity": stationarity,
         "optimizer": result.optimizer,
         "converged": result.converged,
         "outer_iterations": result.iterations.len(),
@@ -401,6 +445,7 @@ fn simultaneous_json(
     result: &JointSimultaneousResult,
     wall_ms: f64,
     reference: &FitResult,
+    stationarity: Option<serde_json::Value>,
 ) -> serde_json::Value {
     let parameters = parameters_json(&result.model);
     let omega = &result.model.random_effects[0].covariance;
@@ -410,6 +455,7 @@ fn simultaneous_json(
         .collect();
     json!({
         "arm": label,
+        "stationarity": stationarity,
         "optimizer": result.optimizer,
         "metric": result.metric,
         "converged": result.converged,
@@ -505,7 +551,11 @@ fn main() {
             rtr.objective,
             rtr_wall
         );
-        arms.push(rtr_json("rtr", &rtr, rtr_wall, None));
+        let audit = |model: &mantra_model::ScientificModel| {
+            (fixture.name == "tier4_moderate")
+                .then(|| stationarity_audit(model, &fixture.population, &policy))
+        };
+        arms.push(rtr_json("rtr", &rtr, rtr_wall, None, audit(&rtr.model)));
 
         let start = Instant::now();
         match fit_rtr_block_diagonal_masked_experimental(
@@ -529,6 +579,7 @@ fn main() {
                     &result,
                     wall,
                     Some(&rtr),
+                    audit(&result.model),
                 ));
             }
             Err(error) => {
@@ -536,6 +587,7 @@ fn main() {
                 arms.push(json!({"arm": "rtr_cross_blocks_masked", "converged": false, "error": error.to_string()}));
             }
         }
+        let mut restart_points: Vec<ExecutableModelPlan> = Vec::new();
         for (label, merit, init) in [
             (
                 "simultaneous/laplace_at_eta/modes",
@@ -573,7 +625,16 @@ fn main() {
                         result.counters.trial_evaluations,
                         wall
                     );
-                    arms.push(simultaneous_json(label, &result, wall, &rtr));
+                    if label == "simultaneous/laplace_at_eta/modes" {
+                        restart_points.push(compile_scientific_model(&result.model));
+                    }
+                    arms.push(simultaneous_json(
+                        label,
+                        &result,
+                        wall,
+                        &rtr,
+                        audit(&result.model),
+                    ));
                 }
                 Err(error) => {
                     println!("  {label} FAILED: {error}");
@@ -583,14 +644,39 @@ fn main() {
                 }
             }
         }
+        if fixture.name == "tier4_moderate" {
+            // Issue #178: is the lower stationary point the simultaneous arms reach a genuine
+            // local optimum of the marginal objective? Restart RTR there and audit where it stops.
+            if let Some(model) = restart_points.first() {
+                let start = Instant::now();
+                match fit_rtr(model, &fixture.population, &policy, &rtr_config) {
+                    Ok(result) => {
+                        let wall = start.elapsed().as_secs_f64() * 1000.0;
+                        println!(
+                            "  {:<40} converged={} outer={:>3} marginal={:.6} wall={:.0} ms",
+                            "rtr_restarted_from_laplace_at_eta_point",
+                            result.converged,
+                            result.iterations.len(),
+                            result.objective,
+                            wall
+                        );
+                        arms.push(rtr_json(
+                            "rtr_restarted_from_laplace_at_eta_point",
+                            &result,
+                            wall,
+                            Some(&rtr),
+                            audit(&result.model),
+                        ));
+                    }
+                    Err(error) => {
+                        println!("  rtr_restarted_from_laplace_at_eta_point FAILED: {error}");
+                        arms.push(json!({"arm": "rtr_restarted_from_laplace_at_eta_point", "converged": false, "error": error.to_string()}));
+                    }
+                }
+            }
+        }
         let coupling = if fixture.name == "issue21_six_subject_iv" {
-            let fitted = load_model_package(
-                &serde_json::to_vec(&json!({"schema_version": "mantra.model-package/v1alpha5", "scientific_model": rtr.model, "data_bindings": [], "capability_requirements": [], "extensions": {}})).unwrap(),
-            )
-            .unwrap()
-            .package
-            .compile()
-            .unwrap();
+            let fitted = compile_scientific_model(&rtr.model);
             Some(json!({
                 "at_start": coupling_diagnostic(&fixture.initial, &fixture.population, &policy),
                 "at_rtr_optimum": coupling_diagnostic(&fitted, &fixture.population, &policy),

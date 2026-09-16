@@ -487,6 +487,29 @@ pub(crate) struct RadiusUpdate {
     pub(crate) collapsed: bool,
 }
 
+/// The objective-plateau convergence rule shared by `fit_rtr` and
+/// `fit_rtr_intrinsic_experimental`: an accepted step that changed the objective by less than
+/// `objective_tolerance` and moved less than `1e-5` counts as convergence **only if** the metric
+/// gradient norm is also below `gradient_tolerance * plateau_gradient_multiplier` (issue #178).
+/// Without the gradient gate, any micro-step accepted after the trust region has been shrunk by a
+/// run of rejections satisfied the rule — the false-plateau pattern issue #114 fixed for the
+/// descent optimizers — and `fit_rtr` reported `converged = true` on
+/// `validation/optimizer_scaling`'s Tier 4 fixture with a gradient norm of 2.5. `grad_norm` is in
+/// the same (metric) units as the primary `gradient_tolerance` test, so this is a looser sanity
+/// bound on the same quantity, not a second stationarity certificate (the `rbfgs.rs` precedent).
+pub(crate) fn rtr_plateau_converged(
+    step_accepted: bool,
+    actual_reduction: f64,
+    step_norm: f64,
+    grad_norm: f64,
+    config: &FitConfig,
+) -> bool {
+    step_accepted
+        && actual_reduction.abs() < config.objective_tolerance
+        && step_norm < 1e-5
+        && grad_norm < config.gradient_tolerance * config.plateau_gradient_multiplier
+}
+
 /// Updates the trust-region radius after one outer iteration.
 ///
 /// Preserves the original Steihaug-Toint/Moré-Sorensen shrink/grow rule (shrink on `rho < 0.25`,
@@ -961,8 +984,13 @@ fn fit_rtr_with_hessian_action(
             break;
         }
 
-        if step_accepted && actual_reduction.abs() < config.objective_tolerance && step_norm < 1e-5
-        {
+        if rtr_plateau_converged(
+            step_accepted,
+            actual_reduction,
+            step_norm,
+            grad_norm,
+            config,
+        ) {
             converged = true;
             break;
         }
@@ -1128,6 +1156,47 @@ mod tests {
                 reference_eta[i]
             );
         }
+    }
+
+    /// Issue #178: the trace tail `fit_rtr` reported as converged on
+    /// `validation/optimizer_scaling`'s Tier 4 fixture — three rejected trust-region steps, then
+    /// one accepted step of length 3.6e-12 with a metric gradient norm of 2.49 (report
+    /// `validation/joint_simultaneous_step/reports/joint_simultaneous_step_spike.json`, arm
+    /// `rtr`, fixture `tier4_moderate`). Under the ungated rule this returned `true`.
+    #[test]
+    fn plateau_rule_rejects_a_micro_step_with_a_large_gradient() {
+        let config = FitConfig::default();
+        let (step_norm, actual_reduction) = (3.6e-12, 0.0);
+        assert!(!rtr_plateau_converged(
+            true,
+            actual_reduction,
+            step_norm,
+            2.49,
+            &config
+        ));
+        // The same micro-step with a genuinely small gradient is a plateau.
+        assert!(rtr_plateau_converged(
+            true,
+            actual_reduction,
+            step_norm,
+            1e-4,
+            &config
+        ));
+        // Neither a rejected step nor a real move counts, regardless of the gradient.
+        assert!(!rtr_plateau_converged(
+            false,
+            actual_reduction,
+            0.0,
+            1e-4,
+            &config
+        ));
+        assert!(!rtr_plateau_converged(
+            true,
+            actual_reduction,
+            1e-3,
+            1e-4,
+            &config
+        ));
     }
 
     #[test]

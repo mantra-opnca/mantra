@@ -18,6 +18,9 @@ if not REPORT.exists():
 report = json.loads(REPORT.read_text())
 failures = []
 EXPECTED = {"rtr", "rtr_cross_blocks_masked", "simultaneous/laplace_at_eta/modes", "simultaneous/laplace_at_eta/zero", "simultaneous/joint_penalized/modes"}
+# Issue #178's Tier 4 audit: RTR restarted from the Laplace-at-eta arm's final point, plus a
+# per-arm stationarity record (marginal gradient norm, Hessian spectrum) on that fixture only.
+TIER4_EXTRA = {"rtr_restarted_from_laplace_at_eta_point"}
 LAPLACE_GAP_NATS = 0.05
 
 
@@ -31,7 +34,18 @@ for fixture in report["fixtures"]:
     arms = {arm["arm"]: arm for arm in fixture["arms"]}
     if "rtr_error" in fixture:
         continue
-    check(set(arms) == EXPECTED, f"{name}: arms missing: {EXPECTED ^ set(arms)}")
+    expected = EXPECTED | (TIER4_EXTRA if name == "tier4_moderate" else set())
+    check(set(arms) == expected, f"{name}: arms missing: {expected ^ set(arms)}")
+    if name == "tier4_moderate":
+        # Every arm on this fixture carries the stationarity audit, and no arm may report
+        # `converged` at a point whose marginal Hessian is indefinite (issue #178's false plateau).
+        for arm in fixture["arms"]:
+            audit = arm.get("stationarity")
+            if "error" in arm:
+                continue
+            check(audit is not None, f"{name}/{arm['arm']}: no stationarity audit")
+            if audit and arm.get("converged"):
+                check(audit["hessian_min_eigenvalue"] > 0.0, f"{name}/{arm['arm']}: converged at an indefinite point (min eigenvalue {audit['hessian_min_eigenvalue']:.3e})")
     rtr = arms.get("rtr", {})
     masked = arms.get("rtr_cross_blocks_masked", {})
     if rtr.get("converged") and masked.get("converged"):
