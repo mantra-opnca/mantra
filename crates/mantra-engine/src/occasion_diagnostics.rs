@@ -1,5 +1,5 @@
 //! Shrinkage and empirical Bayes diagnostics for occasion-level kappa random effects under IOV
-//! (issue #52 Stage 3, research toward Decision Gate 2).
+//! (issue #52 Stage 3; Decision Gate 2 is decided — `validation/iov/SHRINKAGE.md`).
 //!
 //! Every quantity here is read off data `evaluate_population_occasion_aware` already produced —
 //! [`crate::occasion_population::OccasionSubjectEvaluation`]'s `mode`, `posterior_variance`, and
@@ -10,9 +10,9 @@
 //! retained (only its screening-derived summaries, `relative_information`/
 //! `estimated_screening_cost_nats`, survive past the mode search, and those are policy-dependent
 //! and only ever computed for the coordinates a given policy chose to screen). Rather than thread a
-//! fifth field through every occasion-aware result type for a research candidate whose evaluation
-//! cost (whether it is computed by default at all) is itself one of Decision Gate 2's open
-//! questions, `GeometryFirst` re-derives it directly via
+//! fifth field through every occasion-aware result type for a research candidate whose cost is
+//! precisely why Decision Gate 2 made it opt-in rather than default
+//! ([`KappaShrinkageCandidate::default_candidates`]), `GeometryFirst` re-derives it directly via
 //! [`crate::occasion_execution::subject_occasion_aware_data_fisher_information`], once per subject.
 //! No other candidate here re-evaluates anything, and none takes a derivative with respect to `Π`.
 //!
@@ -30,9 +30,11 @@
 //! `d_info² = κ̂_g^T I_g(κ̂_g) κ̂_g` per occasion group, the occasion-level analogue of
 //! `crate::diagnostics::SubjectDiagnostic.information_distance`, reporting something the other four
 //! structurally cannot: a subject whose data pulls hard in a low-information direction, even when
-//! its point estimate has not "shrunk" much by any SD/Var measure). Decision Gate 2 chooses among
-//! them (or a composition), the same way Decision Gate 1 chose among Stage 2's five latent
-//! treatments.
+//! its point estimate has not "shrunk" much by any SD/Var measure). Unlike Decision Gate 1, which
+//! chose one composed policy among Stage 2's five latent treatments, Decision Gate 2 does not pick
+//! a winner: production reports all five together
+//! ([`KappaShrinkageCandidate::default_candidates`] plus `GeometryFirst` on request), because they
+//! answer different questions rather than compete to answer the same one.
 //!
 //! These five candidates report genuinely different statistics — one reads posterior curvature at a
 //! single subject's mode, three read empirical spread across many subjects' modes at different
@@ -80,14 +82,39 @@ pub enum KappaShrinkageCandidate {
     GeometryFirst,
 }
 
+impl KappaShrinkageCandidate {
+    /// Decision Gate 2's decided default set (issue #52 Stage 3, `validation/iov/SHRINKAGE.md`):
+    /// every candidate except [`Self::GeometryFirst`]. Gate 2 does not pick a winner among the
+    /// five — they report genuinely different facts, so production reports all of them — but it
+    /// does decide which are cheap enough to compute unconditionally. The K = 181 cohort measured
+    /// `PosteriorVariance`/`Pooled`/`PerIndex`/`Stratified` at ~0.015s each (they only read fields
+    /// the evaluation already computed) against `GeometryFirst`'s 49.4s (≈3,300× the other four,
+    /// from its one deliberate Fisher-information re-derivation — see the module doc comment).
+    /// `GeometryFirst` is opt-in: a caller includes it in the `candidates` slice passed to
+    /// [`compute_occasion_population_diagnostics`] explicitly, the same way
+    /// `crate::diagnostics::DiagnosticsConfig::enable_shash` makes an expensive eta diagnostic
+    /// opt-in rather than default. Pinned by a test so this set cannot silently drift, mirroring
+    /// how `crate::composed_latent_treatment::ComposedLatentTreatmentPolicy::production()` pins
+    /// Decision Gate 1's choices.
+    pub fn default_candidates() -> &'static [KappaShrinkageCandidate] {
+        &[
+            KappaShrinkageCandidate::PosteriorVariance,
+            KappaShrinkageCandidate::Pooled,
+            KappaShrinkageCandidate::PerIndex,
+            KappaShrinkageCandidate::Stratified,
+        ]
+    }
+}
+
 /// Minimum `Estimated`-coordinate count an occasion-index bucket needs before
 /// [`KappaShrinkageCandidate::PerIndex`] reports a shrinkage percentage for it. Below this, `SD`
 /// of one or two points is not evidence about the coordinate's spread — it is either undefined
-/// (`n = 0`) or trivially `0.0` (`n = 1`), neither of which means "fully shrunk." `5` is a
-/// provisional Stage 3 default (stricter than the bare `n ≥ 2` a nonzero-df `SD` needs, looser
-/// than the `n ≥ 10` `crate::diagnostics::DiagnosticsConfig::enable_shash` gate, which tests a
-/// higher moment than a plain spread does); Decision Gate 2 is where the real threshold gets
-/// chosen, against evidence (`validation/iov/SHRINKAGE.md`).
+/// (`n = 0`) or trivially `0.0` (`n = 1`), neither of which means "fully shrunk." `5` is Decision
+/// Gate 2's decided value (stricter than the bare `n ≥ 2` a nonzero-df `SD` needs, looser than the
+/// `n ≥ 10` `crate::diagnostics::DiagnosticsConfig::enable_shash` gate, which tests a higher
+/// moment than a plain spread does; kept even though the K = 181 cohort left 52% of buckets
+/// low-n — the guard suppressing rather than fabricating a number on a heterogeneous cohort is the
+/// intended behavior, not evidence the threshold itself is wrong — `validation/iov/SHRINKAGE.md`).
 const MIN_INDEX_BUCKET_ESTIMATED_COUNT: usize = 5;
 
 /// One occasion group's kappa diagnostic for one subject.
@@ -363,45 +390,56 @@ pub struct ProvenanceSummary {
     pub marginalized: usize,
 }
 
-/// The full occasion-level shrinkage/EBE report for one candidate (issue #52 Stage 3).
+/// The full occasion-level shrinkage/EBE report for one or more candidates (issue #52 Stage 3).
 #[derive(Debug, Clone, PartialEq)]
 pub struct OccasionPopulationDiagnostics {
     pub model_hash: String,
-    pub candidate: KappaShrinkageCandidate,
-    /// One entry per kappa dimension, in `occasion_block.kappa_ids` order.
+    /// Exactly the slice [`compute_occasion_population_diagnostics`] was called with, in the same
+    /// order (duplicates preserved, not deduplicated — a caller who passes the same candidate
+    /// twice gets its `KappaShrinkage` entries twice, which is wasteful but not incorrect, and
+    /// deduplicating silently would hide a caller bug instead of just costing it some time).
+    pub candidates: Vec<KappaShrinkageCandidate>,
+    /// One entry per (kappa dimension, requested candidate) pair, in `candidates` order within
+    /// each dimension (`KappaShrinkageCandidate::GeometryFirst` contributes exactly one entry
+    /// total instead, appended last — see [`GeometryFirstKappaShrinkage`]'s doc comment).
     pub kappa_shrinkage: Vec<KappaShrinkage>,
     /// One entry per (subject, occasion group) that was actually evaluated; a failed subject
     /// contributes nothing here (its outcome carries the failure separately in `evaluation`).
+    /// Candidate-independent except `information_distance`, which is populated only when
+    /// `candidates` includes `GeometryFirst` — every other field here (`kappa`,
+    /// `kappa_posterior_variance`, `provenance`) is the same regardless of which candidates were
+    /// requested, so this list is never duplicated per candidate.
     pub subjects: Vec<OccasionSubjectKappaDiagnostic>,
     pub provenance_summary: ProvenanceSummary,
 }
 
-/// Computes the occasion-level kappa shrinkage/EBE report for one candidate from an already-run
-/// [`OccasionPopulationEvaluation`] (issue #52 Stage 3). Errs when the plan has no occasion-level
-/// block, or when `population`'s subject count does not match `evaluation`'s — the two must come
-/// from the same run, since this reads `evaluation`'s per-subject `mode`/`posterior_variance` back
-/// against `population`'s own subject records purely to recover each group's structural label and
-/// informativeness (`crate::occasions::build_subject_schedule`, deterministic from the timeline
-/// alone, so this never re-derives anything the evaluation itself decided).
+/// Computes the occasion-level kappa shrinkage/EBE report for the requested candidates from an
+/// already-run [`OccasionPopulationEvaluation`] (issue #52 Stage 3). `candidates` may be
+/// [`KappaShrinkageCandidate::default_candidates`], any other subset, or empty (a valid, if
+/// unhelpful, request: the returned report still carries `subjects`/`provenance_summary`, since
+/// per-coordinate facts are read once regardless of which rollups were asked for, but
+/// `kappa_shrinkage` is empty) — there is no separate per-candidate opt-in flag, because list
+/// membership already is the opt-in mechanism.
+///
+/// Errs when the plan has no occasion-level block, or when `population`'s subject count does not
+/// match `evaluation`'s — the two must come from the same run, since this reads `evaluation`'s
+/// per-subject `mode`/`posterior_variance` back against `population`'s own subject records purely
+/// to recover each group's structural label and informativeness
+/// (`crate::occasions::build_subject_schedule`, deterministic from the timeline alone, so this
+/// never re-derives anything the evaluation itself decided).
 pub fn compute_occasion_population_diagnostics(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     model_hash: &str,
     evaluation: &OccasionPopulationEvaluation,
-    candidate: KappaShrinkageCandidate,
-    // Only consulted for `KappaShrinkageCandidate::GeometryFirst`, which re-derives the data-only
-    // Fisher information at each subject's reported mode (see the module doc comment for why this
-    // is a deliberate, bounded exception to this module's "no re-evaluation" design). Every other
-    // candidate ignores it.
+    candidates: &[KappaShrinkageCandidate],
+    // Only consulted when `candidates` includes `KappaShrinkageCandidate::GeometryFirst`, which
+    // re-derives the data-only Fisher information at each subject's reported mode (see the module
+    // doc comment for why this is a deliberate, bounded exception to this module's
+    // "no re-evaluation" design). Ignored otherwise.
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<OccasionPopulationDiagnostics> {
-    match candidate {
-        KappaShrinkageCandidate::PosteriorVariance
-        | KappaShrinkageCandidate::Pooled
-        | KappaShrinkageCandidate::PerIndex
-        | KappaShrinkageCandidate::Stratified
-        | KappaShrinkageCandidate::GeometryFirst => {}
-    }
+    let compute_geometry_first = candidates.contains(&KappaShrinkageCandidate::GeometryFirst);
 
     let occasion_block = model.occasion_block.as_ref().ok_or_else(|| {
         MantraError::Validation(
@@ -471,7 +509,7 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
         // The module's one deliberate re-evaluation (see the module doc comment): the full n×n
         // data-only Fisher information at this subject's reported mode, computed once per subject
         // and sliced per group below, rather than per group.
-        let subject_information = if candidate == KappaShrinkageCandidate::GeometryFirst {
+        let subject_information = if compute_geometry_first {
             Some(subject_occasion_aware_data_fisher_information(
                 model,
                 subject_events,
@@ -547,7 +585,7 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
             let group_has_marginalized = provenance
                 .iter()
                 .any(|p| matches!(p, KappaCoordinateProvenance::Marginalized));
-            if candidate == KappaShrinkageCandidate::GeometryFirst && group_has_marginalized {
+            if compute_geometry_first && group_has_marginalized {
                 geometry_marginalized_groups += 1;
             }
             // A marginalized group's kappa was never part of any evaluated problem —
@@ -601,168 +639,174 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
         }
     }
 
-    let mut kappa_shrinkage = Vec::with_capacity(kappa_dim);
+    let mut kappa_shrinkage = Vec::with_capacity(kappa_dim * candidates.len());
     for (l, kappa_id) in occasion_block.kappa_ids.iter().enumerate() {
         let population_variance = occasion_block.pi[l][l];
         let pinned = &pinned_variances[l];
-        match candidate {
-            KappaShrinkageCandidate::PosteriorVariance => {
-                let estimated = &estimated_variances[l];
-                let mean_individual_shrinkage_percent =
-                    if population_variance > 0.0 && !estimated.is_empty() {
-                        let mean_posterior_variance =
-                            estimated.iter().sum::<f64>() / estimated.len() as f64;
-                        (1.0 - mean_posterior_variance / population_variance) * 100.0
-                    } else {
-                        0.0
-                    };
-                let pinned_mean_shrinkage_percent =
-                    if population_variance > 0.0 && !pinned.is_empty() {
+        for &candidate in candidates {
+            match candidate {
+                KappaShrinkageCandidate::PosteriorVariance => {
+                    let estimated = &estimated_variances[l];
+                    let mean_individual_shrinkage_percent =
+                        if population_variance > 0.0 && !estimated.is_empty() {
+                            let mean_posterior_variance =
+                                estimated.iter().sum::<f64>() / estimated.len() as f64;
+                            (1.0 - mean_posterior_variance / population_variance) * 100.0
+                        } else {
+                            0.0
+                        };
+                    let pinned_mean_shrinkage_percent = if population_variance > 0.0
+                        && !pinned.is_empty()
+                    {
                         let mean_pinned_variance = pinned.iter().sum::<f64>() / pinned.len() as f64;
                         Some((1.0 - mean_pinned_variance / population_variance) * 100.0)
                     } else {
                         None
                     };
-                kappa_shrinkage.push(KappaShrinkage::PosteriorVariance(
-                    PosteriorVarianceKappaShrinkage {
+                    kappa_shrinkage.push(KappaShrinkage::PosteriorVariance(
+                        PosteriorVarianceKappaShrinkage {
+                            name: kappa_id.0.clone(),
+                            population_variance,
+                            estimated_count: estimated.len(),
+                            mean_individual_shrinkage_percent,
+                            pinned_count: pinned.len(),
+                            pinned_mean_shrinkage_percent,
+                            marginalized_count: marginalized_counts[l],
+                        },
+                    ));
+                }
+                KappaShrinkageCandidate::Pooled => {
+                    let estimated = &estimated_values[l];
+                    let (empirical_mean, empirical_sd) = pooled_mean_and_sd(estimated);
+                    let population_sd = population_variance.sqrt();
+                    let sd_shrinkage_percent = if population_sd > 0.0 {
+                        (1.0 - empirical_sd / population_sd) * 100.0
+                    } else {
+                        0.0
+                    };
+                    let var_shrinkage_percent = if population_variance > 0.0 {
+                        (1.0 - empirical_sd.powi(2) / population_variance) * 100.0
+                    } else {
+                        0.0
+                    };
+                    kappa_shrinkage.push(KappaShrinkage::Pooled(PooledKappaShrinkage {
                         name: kappa_id.0.clone(),
                         population_variance,
+                        population_sd,
                         estimated_count: estimated.len(),
-                        mean_individual_shrinkage_percent,
+                        empirical_mean,
+                        empirical_sd,
+                        sd_shrinkage_percent,
+                        var_shrinkage_percent,
                         pinned_count: pinned.len(),
-                        pinned_mean_shrinkage_percent,
                         marginalized_count: marginalized_counts[l],
-                    },
-                ));
-            }
-            KappaShrinkageCandidate::Pooled => {
-                let estimated = &estimated_values[l];
-                let (empirical_mean, empirical_sd) = pooled_mean_and_sd(estimated);
-                let population_sd = population_variance.sqrt();
-                let sd_shrinkage_percent = if population_sd > 0.0 {
-                    (1.0 - empirical_sd / population_sd) * 100.0
-                } else {
-                    0.0
-                };
-                let var_shrinkage_percent = if population_variance > 0.0 {
-                    (1.0 - empirical_sd.powi(2) / population_variance) * 100.0
-                } else {
-                    0.0
-                };
-                kappa_shrinkage.push(KappaShrinkage::Pooled(PooledKappaShrinkage {
-                    name: kappa_id.0.clone(),
-                    population_variance,
-                    population_sd,
-                    estimated_count: estimated.len(),
-                    empirical_mean,
-                    empirical_sd,
-                    sd_shrinkage_percent,
-                    var_shrinkage_percent,
-                    pinned_count: pinned.len(),
-                    marginalized_count: marginalized_counts[l],
-                }));
-            }
-            KappaShrinkageCandidate::PerIndex => {
-                let population_sd = population_variance.sqrt();
-                let buckets = index_accumulators[l]
-                    .iter()
-                    .map(|(&index, accumulator)| {
-                        let (empirical_mean, empirical_sd) =
-                            pooled_mean_and_sd(&accumulator.estimated_values);
-                        let estimated_count = accumulator.estimated_values.len();
-                        let low_n = estimated_count < MIN_INDEX_BUCKET_ESTIMATED_COUNT;
-                        let (sd_shrinkage_percent, var_shrinkage_percent) = if low_n
-                            || population_sd <= 0.0
-                        {
-                            (None, None)
-                        } else {
-                            (
-                                Some((1.0 - empirical_sd / population_sd) * 100.0),
-                                Some((1.0 - empirical_sd.powi(2) / population_variance) * 100.0),
-                            )
-                        };
-                        KappaIndexBucket {
-                            index,
-                            estimated_count,
-                            empirical_mean,
-                            empirical_sd,
-                            sd_shrinkage_percent,
-                            var_shrinkage_percent,
-                            pinned_count: accumulator.pinned_count,
-                            marginalized_count: accumulator.marginalized_count,
-                            low_n,
-                        }
-                    })
-                    .collect();
-                kappa_shrinkage.push(KappaShrinkage::PerIndex(PerIndexKappaShrinkage {
-                    name: kappa_id.0.clone(),
-                    population_variance,
-                    population_sd,
-                    buckets,
-                }));
-            }
-            KappaShrinkageCandidate::Stratified => {
-                let population_sd = population_variance.sqrt();
-                let mut cells = Vec::new();
-                for (&informativeness, stratum) in &stratum_accumulators[l] {
-                    if !stratum.estimated_values.is_empty() {
-                        let (empirical_mean, empirical_sd) =
-                            pooled_mean_and_sd(&stratum.estimated_values);
-                        let sd_shrinkage_percent = if population_sd > 0.0 {
-                            (1.0 - empirical_sd / population_sd) * 100.0
-                        } else {
-                            0.0
-                        };
-                        let var_shrinkage_percent = if population_variance > 0.0 {
-                            (1.0 - empirical_sd.powi(2) / population_variance) * 100.0
-                        } else {
-                            0.0
-                        };
-                        cells.push(StratumCell::Estimated {
-                            informativeness,
-                            estimated_count: stratum.estimated_values.len(),
-                            empirical_mean,
-                            empirical_sd,
-                            sd_shrinkage_percent,
-                            var_shrinkage_percent,
-                        });
-                    }
-                    if !stratum.pinned_variances.is_empty() {
-                        let mean_shrinkage_percent = if population_variance > 0.0 {
-                            let mean_pinned_variance = stratum.pinned_variances.iter().sum::<f64>()
-                                / stratum.pinned_variances.len() as f64;
-                            Some((1.0 - mean_pinned_variance / population_variance) * 100.0)
-                        } else {
-                            None
-                        };
-                        cells.push(StratumCell::Pinned {
-                            informativeness,
-                            pinned_count: stratum.pinned_variances.len(),
-                            mean_shrinkage_percent,
-                        });
-                    }
-                    if stratum.marginalized_count > 0 {
-                        cells.push(StratumCell::Marginalized {
-                            informativeness,
-                            marginalized_count: stratum.marginalized_count,
-                        });
-                    }
+                    }));
                 }
-                kappa_shrinkage.push(KappaShrinkage::Stratified(StratifiedKappaShrinkage {
-                    name: kappa_id.0.clone(),
-                    population_variance,
-                    population_sd,
-                    cells,
-                }));
+                KappaShrinkageCandidate::PerIndex => {
+                    let population_sd = population_variance.sqrt();
+                    let buckets = index_accumulators[l]
+                        .iter()
+                        .map(|(&index, accumulator)| {
+                            let (empirical_mean, empirical_sd) =
+                                pooled_mean_and_sd(&accumulator.estimated_values);
+                            let estimated_count = accumulator.estimated_values.len();
+                            let low_n = estimated_count < MIN_INDEX_BUCKET_ESTIMATED_COUNT;
+                            let (sd_shrinkage_percent, var_shrinkage_percent) = if low_n
+                                || population_sd <= 0.0
+                            {
+                                (None, None)
+                            } else {
+                                (
+                                    Some((1.0 - empirical_sd / population_sd) * 100.0),
+                                    Some(
+                                        (1.0 - empirical_sd.powi(2) / population_variance) * 100.0,
+                                    ),
+                                )
+                            };
+                            KappaIndexBucket {
+                                index,
+                                estimated_count,
+                                empirical_mean,
+                                empirical_sd,
+                                sd_shrinkage_percent,
+                                var_shrinkage_percent,
+                                pinned_count: accumulator.pinned_count,
+                                marginalized_count: accumulator.marginalized_count,
+                                low_n,
+                            }
+                        })
+                        .collect();
+                    kappa_shrinkage.push(KappaShrinkage::PerIndex(PerIndexKappaShrinkage {
+                        name: kappa_id.0.clone(),
+                        population_variance,
+                        population_sd,
+                        buckets,
+                    }));
+                }
+                KappaShrinkageCandidate::Stratified => {
+                    let population_sd = population_variance.sqrt();
+                    let mut cells = Vec::new();
+                    for (&informativeness, stratum) in &stratum_accumulators[l] {
+                        if !stratum.estimated_values.is_empty() {
+                            let (empirical_mean, empirical_sd) =
+                                pooled_mean_and_sd(&stratum.estimated_values);
+                            let sd_shrinkage_percent = if population_sd > 0.0 {
+                                (1.0 - empirical_sd / population_sd) * 100.0
+                            } else {
+                                0.0
+                            };
+                            let var_shrinkage_percent = if population_variance > 0.0 {
+                                (1.0 - empirical_sd.powi(2) / population_variance) * 100.0
+                            } else {
+                                0.0
+                            };
+                            cells.push(StratumCell::Estimated {
+                                informativeness,
+                                estimated_count: stratum.estimated_values.len(),
+                                empirical_mean,
+                                empirical_sd,
+                                sd_shrinkage_percent,
+                                var_shrinkage_percent,
+                            });
+                        }
+                        if !stratum.pinned_variances.is_empty() {
+                            let mean_shrinkage_percent = if population_variance > 0.0 {
+                                let mean_pinned_variance =
+                                    stratum.pinned_variances.iter().sum::<f64>()
+                                        / stratum.pinned_variances.len() as f64;
+                                Some((1.0 - mean_pinned_variance / population_variance) * 100.0)
+                            } else {
+                                None
+                            };
+                            cells.push(StratumCell::Pinned {
+                                informativeness,
+                                pinned_count: stratum.pinned_variances.len(),
+                                mean_shrinkage_percent,
+                            });
+                        }
+                        if stratum.marginalized_count > 0 {
+                            cells.push(StratumCell::Marginalized {
+                                informativeness,
+                                marginalized_count: stratum.marginalized_count,
+                            });
+                        }
+                    }
+                    kappa_shrinkage.push(KappaShrinkage::Stratified(StratifiedKappaShrinkage {
+                        name: kappa_id.0.clone(),
+                        population_variance,
+                        population_sd,
+                        cells,
+                    }));
+                }
+                // Handled once, after this per-dimension loop, not per `l` — `d_info²_g` is a joint
+                // quadratic form over a group's whole kappa vector (see `GeometryFirstKappaShrinkage`'s
+                // doc comment), so it has nothing to add on each pass through `kappa_ids`.
+                KappaShrinkageCandidate::GeometryFirst => {}
             }
-            // Handled once, after this per-dimension loop, not per `l` — `d_info²_g` is a joint
-            // quadratic form over a group's whole kappa vector (see `GeometryFirstKappaShrinkage`'s
-            // doc comment), so it has nothing to add on each pass through `kappa_ids`.
-            KappaShrinkageCandidate::GeometryFirst => {}
         }
     }
 
-    if candidate == KappaShrinkageCandidate::GeometryFirst {
+    if compute_geometry_first {
         let estimated_median_information_distance = (!geometry_estimated_distances.is_empty())
             .then(|| percentile(&geometry_estimated_distances, 50.0));
         let estimated_p90_information_distance = (!geometry_estimated_distances.is_empty())
@@ -782,7 +826,7 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
 
     Ok(OccasionPopulationDiagnostics {
         model_hash: model_hash.to_string(),
-        candidate,
+        candidates: candidates.to_vec(),
         kappa_shrinkage,
         subjects,
         provenance_summary: summary,
@@ -984,7 +1028,7 @@ mod tests {
             &pop,
             "coupled",
             &coupled_eval,
-            KappaShrinkageCandidate::PosteriorVariance,
+            &[KappaShrinkageCandidate::PosteriorVariance],
             GenericOdeSolverPolicy::default(),
         )
         .unwrap();
@@ -993,7 +1037,7 @@ mod tests {
             &pop,
             "decoupled",
             &decoupled_eval,
-            KappaShrinkageCandidate::PosteriorVariance,
+            &[KappaShrinkageCandidate::PosteriorVariance],
             GenericOdeSolverPolicy::default(),
         )
         .unwrap();
@@ -1062,7 +1106,7 @@ shares eta's own posterior curvature: coupled {coupled_shrinkage} vs decoupled {
             &pop,
             "marginalized",
             &evaluation,
-            KappaShrinkageCandidate::PosteriorVariance,
+            &[KappaShrinkageCandidate::PosteriorVariance],
             GenericOdeSolverPolicy::default(),
         )
         .unwrap();
@@ -1112,7 +1156,7 @@ shares eta's own posterior curvature: coupled {coupled_shrinkage} vs decoupled {
             &one_subject,
             "mismatch",
             &evaluation,
-            KappaShrinkageCandidate::PosteriorVariance,
+            &[KappaShrinkageCandidate::PosteriorVariance],
             GenericOdeSolverPolicy::default(),
         );
         assert!(result.is_err());
@@ -1153,7 +1197,7 @@ shares eta's own posterior curvature: coupled {coupled_shrinkage} vs decoupled {
             &pop,
             "no-screening",
             &evaluation,
-            KappaShrinkageCandidate::Pooled,
+            &[KappaShrinkageCandidate::Pooled],
             GenericOdeSolverPolicy::default(),
         )
         .unwrap();
@@ -1230,7 +1274,7 @@ shares eta's own posterior curvature: coupled {coupled_shrinkage} vs decoupled {
             &pop,
             "screened",
             &evaluation,
-            KappaShrinkageCandidate::Pooled,
+            &[KappaShrinkageCandidate::Pooled],
             GenericOdeSolverPolicy::default(),
         )
         .unwrap();
@@ -1326,7 +1370,7 @@ provenance-filtered number: naive {naive_sd_shrinkage_percent} vs filtered \
             &pop,
             "heterogeneous-k",
             &evaluation,
-            KappaShrinkageCandidate::PerIndex,
+            &[KappaShrinkageCandidate::PerIndex],
             GenericOdeSolverPolicy::default(),
         )
         .unwrap();
@@ -1464,7 +1508,7 @@ but was not flagged low_n",
             &pop,
             "mixed-index",
             &evaluation,
-            KappaShrinkageCandidate::PerIndex,
+            &[KappaShrinkageCandidate::PerIndex],
             GenericOdeSolverPolicy::default(),
         )
         .unwrap();
@@ -1596,7 +1640,7 @@ not the Pinned one too: got {}, expected {expected_mean}",
             &pop,
             "low",
             &low,
-            KappaShrinkageCandidate::Stratified,
+            &[KappaShrinkageCandidate::Stratified],
             GenericOdeSolverPolicy::default(),
         )
         .unwrap();
@@ -1605,7 +1649,7 @@ not the Pinned one too: got {}, expected {expected_mean}",
             &pop,
             "high",
             &high,
-            KappaShrinkageCandidate::Stratified,
+            &[KappaShrinkageCandidate::Stratified],
             GenericOdeSolverPolicy::default(),
         )
         .unwrap();
@@ -1704,7 +1748,7 @@ not the Pinned one too: got {}, expected {expected_mean}",
             &pop,
             "all-pinned",
             &evaluation,
-            KappaShrinkageCandidate::Stratified,
+            &[KappaShrinkageCandidate::Stratified],
             GenericOdeSolverPolicy::default(),
         )
         .unwrap();
@@ -1797,7 +1841,7 @@ not the Pinned one too: got {}, expected {expected_mean}",
             &pop,
             "marginalized-stratified",
             &evaluation,
-            KappaShrinkageCandidate::Stratified,
+            &[KappaShrinkageCandidate::Stratified],
             GenericOdeSolverPolicy::default(),
         )
         .unwrap();
@@ -1834,7 +1878,7 @@ not the Pinned one too: got {}, expected {expected_mean}",
                 &pop,
                 "accounting",
                 &evaluation,
-                KappaShrinkageCandidate::Stratified,
+                &[KappaShrinkageCandidate::Stratified],
                 GenericOdeSolverPolicy::default(),
             )
             .unwrap();
@@ -1882,7 +1926,7 @@ not the Pinned one too: got {}, expected {expected_mean}",
             pop,
             label,
             evaluation,
-            KappaShrinkageCandidate::GeometryFirst,
+            &[KappaShrinkageCandidate::GeometryFirst],
             GenericOdeSolverPolicy::default(),
         )
         .unwrap()
@@ -2129,5 +2173,116 @@ coupled {coupled_median} vs decoupled {decoupled_median}"
         };
         assert_eq!(stats.pinned_count, pinned_entries.len());
         assert!(stats.pinned_median_information_distance.is_some());
+    }
+
+    /// Decision Gate 2 (issue #52 Stage 3, `validation/iov/SHRINKAGE.md`): the default candidate
+    /// set is every candidate except `GeometryFirst`, pinned exactly so it cannot silently drift —
+    /// the same reason `ComposedLatentTreatmentPolicy::production()` is pinned by its own test.
+    #[test]
+    fn default_candidates_excludes_geometry_first_and_is_pinned() {
+        assert_eq!(
+            KappaShrinkageCandidate::default_candidates(),
+            &[
+                KappaShrinkageCandidate::PosteriorVariance,
+                KappaShrinkageCandidate::Pooled,
+                KappaShrinkageCandidate::PerIndex,
+                KappaShrinkageCandidate::Stratified,
+            ]
+        );
+        assert!(!KappaShrinkageCandidate::default_candidates()
+            .contains(&KappaShrinkageCandidate::GeometryFirst));
+    }
+
+    /// The list-based API's whole point (issue #52 Stage 3): a caller can request `GeometryFirst`
+    /// explicitly alongside the defaults in one call, and it actually runs — list membership is
+    /// the only opt-in mechanism, so this is the test that the opt-in path is not just declared but
+    /// functional. Also confirms one multi-candidate call produces the same per-candidate numbers
+    /// as separate single-candidate calls would, since the refactor from "one candidate per call"
+    /// to "a list per call" must be a pure refactor of how results are gathered, not a behavior
+    /// change in what each candidate computes.
+    #[test]
+    fn explicit_candidate_list_runs_geometry_first_and_matches_separate_calls() {
+        let model = iv_plan(true, 0.3, 0.3);
+        let pop = population(vec![rich_subject()]);
+        let evaluation = evaluate_joint(&model, &pop);
+
+        let mut requested = KappaShrinkageCandidate::default_candidates().to_vec();
+        requested.push(KappaShrinkageCandidate::GeometryFirst);
+        let combined = compute_occasion_population_diagnostics(
+            &model,
+            &pop,
+            "combined",
+            &evaluation,
+            &requested,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+
+        assert_eq!(combined.candidates, requested);
+        // Four default candidates x one kappa dimension, plus GeometryFirst's one joint entry.
+        assert_eq!(combined.kappa_shrinkage.len(), 4 + 1);
+        assert!(combined
+            .kappa_shrinkage
+            .iter()
+            .any(|k| matches!(k, KappaShrinkage::GeometryFirst(_))));
+        assert!(combined
+            .subjects
+            .iter()
+            .all(|s| s.information_distance.is_some()));
+
+        for &candidate in &requested {
+            let solo = compute_occasion_population_diagnostics(
+                &model,
+                &pop,
+                "solo",
+                &evaluation,
+                &[candidate],
+                GenericOdeSolverPolicy::default(),
+            )
+            .unwrap();
+            let combined_entry = combined
+                .kappa_shrinkage
+                .iter()
+                .find(|k| {
+                    std::mem::discriminant(*k) == std::mem::discriminant(&solo.kappa_shrinkage[0])
+                })
+                .unwrap();
+            assert_eq!(
+                combined_entry, &solo.kappa_shrinkage[0],
+                "candidate {candidate:?} must report the same rollup whether requested alone or \
+alongside others"
+            );
+        }
+    }
+
+    /// An empty candidate list is a valid, if unhelpful, request (issue #52 Stage 3): no
+    /// `KappaShrinkage` rollup is fabricated for a candidate nobody asked for, but the per-subject
+    /// facts (`kappa`, `kappa_posterior_variance`, `provenance`) are read once regardless of which
+    /// rollups were requested, so `subjects`/`provenance_summary` are still populated rather than
+    /// erroring outright.
+    #[test]
+    fn empty_candidate_list_reports_subjects_but_no_shrinkage_rollups() {
+        let model = iv_plan(true, 0.3, 0.3);
+        let pop = population(vec![rich_subject()]);
+        let evaluation = evaluate_joint(&model, &pop);
+
+        let report = compute_occasion_population_diagnostics(
+            &model,
+            &pop,
+            "empty",
+            &evaluation,
+            &[],
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+
+        assert!(report.candidates.is_empty());
+        assert!(report.kappa_shrinkage.is_empty());
+        assert!(!report.subjects.is_empty());
+        assert_eq!(report.provenance_summary.estimated, 4);
+        assert!(report
+            .subjects
+            .iter()
+            .all(|s| s.information_distance.is_none()));
     }
 }

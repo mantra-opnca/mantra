@@ -431,7 +431,7 @@ fn all_candidates_json(
             pop,
             "iov-shrinkage-evidence",
             evaluation,
-            candidate,
+            &[candidate],
             GenericOdeSolverPolicy::default(),
         )
         .unwrap();
@@ -514,7 +514,7 @@ fn threshold_sweep_case(thresholds: &[f64]) -> Value {
                 &pop,
                 "threshold-sweep",
                 &evaluation,
-                KappaShrinkageCandidate::Pooled,
+                &[KappaShrinkageCandidate::Pooled],
                 GenericOdeSolverPolicy::default(),
             )
             .unwrap();
@@ -656,7 +656,7 @@ fn iov_rich_case(subject_count: usize) -> Value {
         &pop,
         "iov-rich",
         &evaluation,
-        KappaShrinkageCandidate::PosteriorVariance,
+        &[KappaShrinkageCandidate::PosteriorVariance],
         GenericOdeSolverPolicy::default(),
     )
     .unwrap();
@@ -886,7 +886,7 @@ fn cohort_case(root: &Path) -> Value {
             &resimulated,
             "iov-shrinkage-cohort",
             &evaluation,
-            candidate,
+            &[candidate],
             GenericOdeSolverPolicy::default(),
         )
         .unwrap();
