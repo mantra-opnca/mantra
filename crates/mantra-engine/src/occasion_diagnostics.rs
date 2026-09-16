@@ -8,20 +8,23 @@
 //! There is no re-evaluation and no derivative with respect to `Π` here.
 //!
 //! `validation/iov/SHRINKAGE.md` names five candidate diagnostics for this stage: pooled,
-//! per-index, posterior-variance, stratified, geometry-first. Three are implemented here —
+//! per-index, posterior-variance, stratified, geometry-first. Four are implemented here —
 //! **posterior-variance** (the direct occasion-level analogue of
 //! `crate::diagnostics::SubjectDiagnostic.individual_shrinkage_percent`), **pooled** (the
 //! analogue of `crate::diagnostics::EtaShrinkage`'s SD/variance-of-EBE shrinkage, pooling every
-//! occasion of every subject into one empirical spread per kappa dimension), and **per-index**
-//! (the same SD/variance-of-EBE formula as pooled, but reported as a profile over occasion
-//! position instead of one pooled number); the other two are separate landings toward Decision
-//! Gate 2.
+//! occasion of every subject into one empirical spread per kappa dimension), **per-index** (the
+//! same SD/variance-of-EBE formula as pooled, but reported as a profile over occasion position
+//! instead of one pooled number), and **stratified** (bucketed by
+//! [`crate::occasions::OccasionInformativeness`] crossed with provenance, so a pinned or
+//! marginalized population gets its own reported summary instead of being filtered out of every
+//! other candidate's pool); the remaining candidate (geometry-first) is a separate landing toward
+//! Decision Gate 2.
 //!
-//! The three candidates report genuinely different statistics — one reads posterior curvature at a
-//! single subject's mode, the other two read empirical spread across many subjects' modes, at
-//! different granularities — so [`KappaShrinkage`] is an enum over one struct per candidate rather
-//! than one struct with fields that mean different things depending on which candidate produced
-//! them.
+//! These four candidates report genuinely different statistics — one reads posterior curvature at a
+//! single subject's mode, the other three read empirical spread across many subjects' modes, at
+//! different granularities and stratifications — so [`KappaShrinkage`] is an enum over one struct
+//! per candidate rather than one struct with fields that mean different things depending on which
+//! candidate produced them.
 //!
 //! The one thing every candidate must get right, and the reason [`KappaCoordinateProvenance`] is
 //! consulted at every step below rather than only at the edges: a
@@ -45,8 +48,8 @@ use std::collections::BTreeMap;
 /// computed under. A report always states this explicitly rather than letting a caller assume
 /// "the" shrinkage number — the same "state the expectation/treatment explicitly" requirement this
 /// repo already applies to any FIM-adjacent quantity. Only [`Self::PosteriorVariance`],
-/// [`Self::Pooled`], and [`Self::PerIndex`] are implemented so far; `Stratified` and
-/// `GeometryFirst` are separate landings, added to this enum only once implemented (an
+/// [`Self::Pooled`], [`Self::PerIndex`], and [`Self::Stratified`] are implemented so far;
+/// `GeometryFirst` is a separate landing, added to this enum only once implemented (an
 /// unimplemented variant that silently no-ops or panics would be worse than not having the variant
 /// at all).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +57,7 @@ pub enum KappaShrinkageCandidate {
     PosteriorVariance,
     Pooled,
     PerIndex,
+    Stratified,
 }
 
 /// Minimum `Estimated`-coordinate count an occasion-index bucket needs before
@@ -103,6 +107,7 @@ pub enum KappaShrinkage {
     PosteriorVariance(PosteriorVarianceKappaShrinkage),
     Pooled(PooledKappaShrinkage),
     PerIndex(PerIndexKappaShrinkage),
+    Stratified(StratifiedKappaShrinkage),
 }
 
 /// The posterior-variance candidate's rollup for one kappa dimension `l`.
@@ -198,6 +203,79 @@ pub struct PerIndexKappaShrinkage {
     pub buckets: Vec<KappaIndexBucket>,
 }
 
+/// One `(informativeness, provenance)` cell of the stratified candidate's report for one kappa
+/// dimension `l`. One variant per provenance rather than optional fields on a single struct, same
+/// reasoning as [`KappaShrinkage`]: `Estimated` and `Pinned` cells report genuinely different
+/// statistics (empirical spread of freely searched values vs. how much a pinned population's
+/// *prior-conditional* variance fell below `Π_ll`), and a `Marginalized` cell has no variance
+/// statistic to report at all.
+///
+/// Only cells with a nonzero count are ever produced — unlike
+/// [`KappaIndexBucket`], where every occasion index has a structural expectation of being
+/// contributed to by every subject that reaches it (so a missing bucket and a low-n bucket are
+/// different facts worth telling apart), a `(informativeness, provenance)` combination that no
+/// coordinate anywhere in the population actually landed in is unambiguously "did not occur" for
+/// this finite, already-evaluated population, not a gap that could hide something.
+#[derive(Debug, Clone, PartialEq)]
+pub enum StratumCell {
+    /// [`PooledKappaShrinkage`]'s same SD/variance-of-EBE formula, restricted to the `Estimated`
+    /// coordinates of one [`OccasionInformativeness`] stratum.
+    Estimated {
+        informativeness: OccasionInformativeness,
+        estimated_count: usize,
+        empirical_mean: f64,
+        empirical_sd: f64,
+        sd_shrinkage_percent: f64,
+        var_shrinkage_percent: f64,
+    },
+    /// How much this stratum's `Pinned` coordinates were pinned by:
+    /// `(1 - mean(conditional_prior_variance)/Π_ll) * 100`, the same formula
+    /// [`PosteriorVarianceKappaShrinkage::pinned_mean_shrinkage_percent`] uses — a pinned
+    /// coordinate has no empirical spread of its own (it is deterministic given the identified
+    /// coordinates and the prior), so a variance-ratio statistic, not an SD-of-EBE one, is the
+    /// only well-defined number here.
+    Pinned {
+        informativeness: OccasionInformativeness,
+        pinned_count: usize,
+        /// `None` only if `Π_ll <= 0.0` (a degenerate design) — never fabricated when
+        /// `pinned_count > 0` and the prior is non-degenerate.
+        mean_shrinkage_percent: Option<f64>,
+    },
+    /// A trimmed stratum: count only, no variance statistic exists to report
+    /// (`crate::occasion_execution::KappaCoordinateProvenance::Marginalized`'s own "never
+    /// fabricate a number for a coordinate that was never part of any evaluated problem" rule).
+    Marginalized {
+        informativeness: OccasionInformativeness,
+        marginalized_count: usize,
+    },
+}
+
+/// The stratified candidate's rollup for one kappa dimension `l` — [`StratumCell`]s bucketed by
+/// [`OccasionInformativeness`] (timeline-derived, independent of any screening/marginalization
+/// policy choice) crossed with [`KappaCoordinateProvenance`]. `validation/iov/SHRINKAGE.md`'s
+/// anti-circularity requirement: the stratum boundaries are always `OccasionInformativeness`, never
+/// the screening rule's own threshold or outcome — a stratification on the policy's own cutoff
+/// would trivially read "100% shrinkage below threshold" by construction, since the cutoff is what
+/// decides `Pinned` vs. `Estimated` in the first place. Provenance is only ever a secondary
+/// cross-tab within an already policy-independent stratum.
+///
+/// Where `Pooled`/`PerIndex` exclude `Pinned`/`Marginalized` coordinates from their reported
+/// numbers entirely, `Stratified` exists specifically so those populations get their own reported
+/// summary instead of silently vanishing from every other candidate's pool.
+///
+/// `cells` is sorted ascending by `(informativeness, variant order Estimated < Pinned <
+/// Marginalized)` — `OccasionInformativeness`'s own declared order runs least- to
+/// most-informative (`StructurallyNonInformative`, `CarryOverOnly`, `DirectlyObserved`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct StratifiedKappaShrinkage {
+    pub name: String,
+    /// `Π_ll`, the occasion-level population variance for this kappa dimension.
+    pub population_variance: f64,
+    /// `sqrt(Π_ll)`.
+    pub population_sd: f64,
+    pub cells: Vec<StratumCell>,
+}
+
 /// Total kappa-coordinate counts by provenance, across every subject and dimension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ProvenanceSummary {
@@ -236,7 +314,8 @@ pub fn compute_occasion_population_diagnostics(
     match candidate {
         KappaShrinkageCandidate::PosteriorVariance
         | KappaShrinkageCandidate::Pooled
-        | KappaShrinkageCandidate::PerIndex => {}
+        | KappaShrinkageCandidate::PerIndex
+        | KappaShrinkageCandidate::Stratified => {}
     }
 
     let occasion_block = model.occasion_block.as_ref().ok_or_else(|| {
@@ -270,12 +349,25 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
         marginalized_count: usize,
     }
 
+    /// One [`OccasionInformativeness`] stratum's running accumulation, for
+    /// [`KappaShrinkageCandidate::Stratified`]. Provenance is the sub-bucket within it (which
+    /// `Vec`/counter a coordinate lands in), never part of the stratum key itself — see
+    /// [`StratifiedKappaShrinkage`]'s anti-circularity note.
+    #[derive(Default, Clone)]
+    struct StratumAccumulator {
+        estimated_values: Vec<f64>,
+        pinned_variances: Vec<f64>,
+        marginalized_count: usize,
+    }
+
     let mut subjects = Vec::new();
     let mut estimated_variances: Vec<Vec<f64>> = vec![Vec::new(); kappa_dim];
     let mut estimated_values: Vec<Vec<f64>> = vec![Vec::new(); kappa_dim];
     let mut pinned_variances: Vec<Vec<f64>> = vec![Vec::new(); kappa_dim];
     let mut marginalized_counts = vec![0usize; kappa_dim];
     let mut index_accumulators: Vec<BTreeMap<usize, IndexAccumulator>> =
+        vec![BTreeMap::new(); kappa_dim];
+    let mut stratum_accumulators: Vec<BTreeMap<OccasionInformativeness, StratumAccumulator>> =
         vec![BTreeMap::new(); kappa_dim];
     let mut summary = ProvenanceSummary::default();
 
@@ -314,6 +406,9 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
                     .copied()
                     .unwrap_or(KappaCoordinateProvenance::Marginalized);
                 let bucket = index_accumulators[l].entry(occasion_index).or_default();
+                let stratum = stratum_accumulators[l]
+                    .entry(group.informativeness)
+                    .or_default();
                 match entry_provenance {
                     KappaCoordinateProvenance::Estimated => {
                         let variance = subject_eval.posterior_variance[flat_index];
@@ -321,6 +416,7 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
                         estimated_variances[l].push(variance);
                         estimated_values[l].push(kappa[l]);
                         bucket.estimated_values.push(kappa[l]);
+                        stratum.estimated_values.push(kappa[l]);
                         summary.estimated += 1;
                     }
                     KappaCoordinateProvenance::Pinned {
@@ -329,11 +425,13 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
                         kappa_posterior_variance[l] = Some(conditional_prior_variance);
                         pinned_variances[l].push(conditional_prior_variance);
                         bucket.pinned_count += 1;
+                        stratum.pinned_variances.push(conditional_prior_variance);
                         summary.pinned += 1;
                     }
                     KappaCoordinateProvenance::Marginalized => {
                         marginalized_counts[l] += 1;
                         bucket.marginalized_count += 1;
+                        stratum.marginalized_count += 1;
                         summary.marginalized += 1;
                     }
                 }
@@ -450,6 +548,60 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
                     population_variance,
                     population_sd,
                     buckets,
+                }));
+            }
+            KappaShrinkageCandidate::Stratified => {
+                let population_sd = population_variance.sqrt();
+                let mut cells = Vec::new();
+                for (&informativeness, stratum) in &stratum_accumulators[l] {
+                    if !stratum.estimated_values.is_empty() {
+                        let (empirical_mean, empirical_sd) =
+                            pooled_mean_and_sd(&stratum.estimated_values);
+                        let sd_shrinkage_percent = if population_sd > 0.0 {
+                            (1.0 - empirical_sd / population_sd) * 100.0
+                        } else {
+                            0.0
+                        };
+                        let var_shrinkage_percent = if population_variance > 0.0 {
+                            (1.0 - empirical_sd.powi(2) / population_variance) * 100.0
+                        } else {
+                            0.0
+                        };
+                        cells.push(StratumCell::Estimated {
+                            informativeness,
+                            estimated_count: stratum.estimated_values.len(),
+                            empirical_mean,
+                            empirical_sd,
+                            sd_shrinkage_percent,
+                            var_shrinkage_percent,
+                        });
+                    }
+                    if !stratum.pinned_variances.is_empty() {
+                        let mean_shrinkage_percent = if population_variance > 0.0 {
+                            let mean_pinned_variance = stratum.pinned_variances.iter().sum::<f64>()
+                                / stratum.pinned_variances.len() as f64;
+                            Some((1.0 - mean_pinned_variance / population_variance) * 100.0)
+                        } else {
+                            None
+                        };
+                        cells.push(StratumCell::Pinned {
+                            informativeness,
+                            pinned_count: stratum.pinned_variances.len(),
+                            mean_shrinkage_percent,
+                        });
+                    }
+                    if stratum.marginalized_count > 0 {
+                        cells.push(StratumCell::Marginalized {
+                            informativeness,
+                            marginalized_count: stratum.marginalized_count,
+                        });
+                    }
+                }
+                kappa_shrinkage.push(KappaShrinkage::Stratified(StratifiedKappaShrinkage {
+                    name: kappa_id.0.clone(),
+                    population_variance,
+                    population_sd,
+                    cells,
                 }));
             }
         }
@@ -1166,5 +1318,349 @@ not the Pinned one too: got {}, expected {expected_mean}",
             bucket.empirical_mean
         );
         assert!((bucket.empirical_sd - expected_sd).abs() < 1e-12);
+    }
+
+    /// The three-occasion design `Stratified`'s tests below share: dose+observation occasions at
+    /// `t=0,5,12` (each `DirectlyObserved`), a dose at `t=24` followed only by an unsampled window
+    /// (`CarryOverOnly`, since a later observation at `t=36` exists), and a final dose at `t=36`
+    /// (`StructurallyNonInformative` under `structural_marginalization: false` — no observation
+    /// exists at or after it, but nothing trims it, so screening decides its fate instead).
+    fn stratified_probe_subject() -> SubjectEvents {
+        subject_from(
+            &[
+                (0.0, Some(100.0)),
+                (5.0, Some(100.0)),
+                (12.0, Some(100.0)),
+                (24.0, None),
+                (26.0, None),
+                (28.0, None),
+                (30.0, None),
+                (32.0, None),
+                (36.0, Some(100.0)),
+            ],
+            1.0,
+        )
+    }
+
+    fn evaluate_stratified_probe_at_threshold(
+        model: &ExecutableModelPlan,
+        pop: &SegmentedPopulation,
+        threshold: f64,
+    ) -> OccasionPopulationEvaluation {
+        use crate::composed_latent_treatment::{
+            CarryOverTreatment, ComposedLatentTreatmentPolicy, ScreeningRule,
+        };
+
+        evaluate_population_occasion_aware(
+            model,
+            pop,
+            &OccasionPopulationSettings {
+                treatment: OccasionPopulationTreatment::Composed(ComposedLatentTreatmentPolicy {
+                    structural_marginalization: false,
+                    screening: ScreeningRule::RelativeInformation { threshold },
+                    carry_over: CarryOverTreatment::Joint,
+                }),
+                tolerance: 1e-6,
+                max_iterations: 100,
+                generic_ode_solver: GenericOdeSolverPolicy::default(),
+                population_carry_over_budget: None,
+            },
+        )
+        .unwrap()
+    }
+
+    /// Issue #52 Stage 3, `Stratified`'s anti-circularity requirement
+    /// (`validation/iov/SHRINKAGE.md`): stratum *membership* — which `OccasionInformativeness`
+    /// class a group belongs to — must come from the timeline alone and stay fixed regardless of
+    /// the screening threshold, even though *provenance within* a stratum is exactly what the
+    /// threshold controls. A stratification that instead keyed on the policy's own outcome would
+    /// trivially read "100% shrinkage below threshold" by construction; this test demonstrates the
+    /// two are actually decoupled, not merely documented as decoupled.
+    ///
+    /// At a near-zero threshold nothing is pinned except the structurally uninformative group,
+    /// which no threshold can rescue (data information there is exactly `0.0`); at `threshold =
+    /// 100.0` the `CarryOverOnly` group is fully pinned while `DirectlyObserved` is untouched
+    /// (empirically confirmed by probing this exact design — see the commit message).
+    #[test]
+    fn stratum_membership_is_threshold_invariant_while_provenance_within_it_is_not() {
+        let model = iv_plan(false, 0.3, 0.5);
+        let pop = population(vec![stratified_probe_subject()]);
+
+        let low = evaluate_stratified_probe_at_threshold(&model, &pop, 1e-6);
+        let high = evaluate_stratified_probe_at_threshold(&model, &pop, 100.0);
+
+        let low_report = compute_occasion_population_diagnostics(
+            &model,
+            &pop,
+            "low",
+            &low,
+            KappaShrinkageCandidate::Stratified,
+        )
+        .unwrap();
+        let high_report = compute_occasion_population_diagnostics(
+            &model,
+            &pop,
+            "high",
+            &high,
+            KappaShrinkageCandidate::Stratified,
+        )
+        .unwrap();
+
+        // Stratum membership: every group's informativeness, keyed by group index, is identical
+        // across the two runs — it is computed by `build_subject_schedule` from the timeline
+        // alone, before either run's policy is even consulted.
+        let mut low_informativeness: Vec<_> = low_report
+            .subjects
+            .iter()
+            .map(|s| (s.group, s.informativeness))
+            .collect();
+        let mut high_informativeness: Vec<_> = high_report
+            .subjects
+            .iter()
+            .map(|s| (s.group, s.informativeness))
+            .collect();
+        low_informativeness.sort_by_key(|&(group, _)| group);
+        high_informativeness.sort_by_key(|&(group, _)| group);
+        assert_eq!(
+            low_informativeness, high_informativeness,
+            "stratum membership must not depend on the screening threshold"
+        );
+
+        // Provenance within a stratum: the opposite must be true. `CarryOverOnly` is fully
+        // `Estimated` at the low threshold and fully `Pinned` at the high one.
+        let KappaShrinkage::Stratified(low_stats) = &low_report.kappa_shrinkage[0] else {
+            panic!("expected Stratified rollup");
+        };
+        let KappaShrinkage::Stratified(high_stats) = &high_report.kappa_shrinkage[0] else {
+            panic!("expected Stratified rollup");
+        };
+        let carry_over_estimated_at = |cells: &[StratumCell]| {
+            cells.iter().any(|cell| {
+                matches!(
+                    cell,
+                    StratumCell::Estimated {
+                        informativeness: OccasionInformativeness::CarryOverOnly,
+                        ..
+                    }
+                )
+            })
+        };
+        let carry_over_pinned_at = |cells: &[StratumCell]| {
+            cells.iter().any(|cell| {
+                matches!(
+                    cell,
+                    StratumCell::Pinned {
+                        informativeness: OccasionInformativeness::CarryOverOnly,
+                        ..
+                    }
+                )
+            })
+        };
+        assert!(
+            carry_over_estimated_at(&low_stats.cells) && !carry_over_pinned_at(&low_stats.cells),
+            "at a near-zero threshold, CarryOverOnly should be Estimated, not Pinned: {:?}",
+            low_stats.cells
+        );
+        assert!(
+            carry_over_pinned_at(&high_stats.cells) && !carry_over_estimated_at(&high_stats.cells),
+            "at threshold=100, CarryOverOnly should be fully Pinned: {:?}",
+            high_stats.cells
+        );
+
+        // DirectlyObserved, by contrast, stays Estimated at both thresholds — its own data
+        // information is high enough that this policy change alone doesn't touch it.
+        let directly_observed_estimated_at = |cells: &[StratumCell]| {
+            cells.iter().any(|cell| {
+                matches!(
+                    cell,
+                    StratumCell::Estimated {
+                        informativeness: OccasionInformativeness::DirectlyObserved,
+                        ..
+                    }
+                )
+            })
+        };
+        assert!(directly_observed_estimated_at(&low_stats.cells));
+        assert!(directly_observed_estimated_at(&high_stats.cells));
+    }
+
+    /// Issue #52 Stage 3: the `(informativeness, provenance)` cross-tab must actually discriminate,
+    /// not just relabel what `Pooled`/`PerIndex` already report. At `threshold = 10_000.0` on
+    /// `stratified_probe_subject`, every group's kappa coordinate is pinned — `DirectlyObserved`
+    /// included — so `(CarryOverOnly, Pinned)` and `(DirectlyObserved, Pinned)` both occur in the
+    /// same report, as two distinct cells, not folded into one "Pinned" number.
+    #[test]
+    fn cross_tab_distinguishes_pinned_by_informativeness() {
+        let model = iv_plan(false, 0.3, 0.5);
+        let pop = population(vec![stratified_probe_subject()]);
+        let evaluation = evaluate_stratified_probe_at_threshold(&model, &pop, 10_000.0);
+
+        let report = compute_occasion_population_diagnostics(
+            &model,
+            &pop,
+            "all-pinned",
+            &evaluation,
+            KappaShrinkageCandidate::Stratified,
+        )
+        .unwrap();
+        let KappaShrinkage::Stratified(stats) = &report.kappa_shrinkage[0] else {
+            panic!("expected Stratified rollup");
+        };
+
+        let carry_over_pinned = stats.cells.iter().find(|cell| {
+            matches!(
+                cell,
+                StratumCell::Pinned {
+                    informativeness: OccasionInformativeness::CarryOverOnly,
+                    ..
+                }
+            )
+        });
+        let directly_observed_pinned = stats.cells.iter().find(|cell| {
+            matches!(
+                cell,
+                StratumCell::Pinned {
+                    informativeness: OccasionInformativeness::DirectlyObserved,
+                    ..
+                }
+            )
+        });
+        assert!(
+            carry_over_pinned.is_some() && directly_observed_pinned.is_some(),
+            "expected both (CarryOverOnly, Pinned) and (DirectlyObserved, Pinned) cells, got {:?}",
+            stats.cells
+        );
+        // Two distinct cells, not one cross-informativeness "Pinned" total.
+        assert_ne!(carry_over_pinned, directly_observed_pinned);
+        let StratumCell::Pinned {
+            pinned_count: carry_over_count,
+            ..
+        } = carry_over_pinned.unwrap()
+        else {
+            unreachable!()
+        };
+        let StratumCell::Pinned {
+            pinned_count: directly_observed_count,
+            ..
+        } = directly_observed_pinned.unwrap()
+        else {
+            unreachable!()
+        };
+        assert_eq!(*carry_over_count, 2, "the two sparse-window occasions");
+        assert_eq!(
+            *directly_observed_count, 1,
+            "the one now-pinned DirectlyObserved occasion"
+        );
+    }
+
+    /// A `Marginalized` stratum cell reports only a count — never a fabricated variance statistic
+    /// — reusing `marginalized_groups_report_no_posterior_variance`'s design (trailing unsampled
+    /// occasions trimmed by `structural_marginalization`).
+    #[test]
+    fn stratified_marginalized_cell_reports_count_only() {
+        use crate::composed_latent_treatment::ComposedLatentTreatmentPolicy;
+
+        let model = iv_plan(true, 0.3, 0.3);
+        let subject = subject_from(
+            &[
+                (0.0, Some(100.0)),
+                (1.0, None),
+                (4.0, None),
+                (8.0, None),
+                (48.0, Some(100.0)),
+                (96.0, Some(100.0)),
+            ],
+            1.0,
+        );
+        let pop = population(vec![subject]);
+        let evaluation = evaluate_population_occasion_aware(
+            &model,
+            &pop,
+            &OccasionPopulationSettings {
+                treatment: OccasionPopulationTreatment::Composed(
+                    ComposedLatentTreatmentPolicy::production(),
+                ),
+                tolerance: 1e-6,
+                max_iterations: 100,
+                generic_ode_solver: GenericOdeSolverPolicy::default(),
+                population_carry_over_budget: None,
+            },
+        )
+        .unwrap();
+        let report = compute_occasion_population_diagnostics(
+            &model,
+            &pop,
+            "marginalized-stratified",
+            &evaluation,
+            KappaShrinkageCandidate::Stratified,
+        )
+        .unwrap();
+
+        let KappaShrinkage::Stratified(stats) = &report.kappa_shrinkage[0] else {
+            panic!("expected Stratified rollup");
+        };
+        let marginalized_cell = stats
+            .cells
+            .iter()
+            .find(|cell| matches!(cell, StratumCell::Marginalized { .. }))
+            .expect("this design should marginalize its trailing unsampled occasions");
+        let StratumCell::Marginalized {
+            marginalized_count, ..
+        } = marginalized_cell
+        else {
+            unreachable!()
+        };
+        assert!(*marginalized_count > 0);
+        assert_eq!(*marginalized_count, report.provenance_summary.marginalized);
+    }
+
+    /// Every coordinate lands in exactly one `(informativeness, provenance)` cell — no
+    /// double-counting or silent drops — mirroring the `n_estimated + n_pinned + n_marginalized =
+    /// total` invariant `Pooled`/`PerIndex` already check for their own bucketings.
+    #[test]
+    fn stratified_cells_account_for_every_coordinate() {
+        let model = iv_plan(false, 0.3, 0.5);
+        let pop = population(vec![stratified_probe_subject()]);
+        for threshold in [1e-6, 1.0, 100.0, 10_000.0] {
+            let evaluation = evaluate_stratified_probe_at_threshold(&model, &pop, threshold);
+            let report = compute_occasion_population_diagnostics(
+                &model,
+                &pop,
+                "accounting",
+                &evaluation,
+                KappaShrinkageCandidate::Stratified,
+            )
+            .unwrap();
+            let KappaShrinkage::Stratified(stats) = &report.kappa_shrinkage[0] else {
+                panic!("expected Stratified rollup");
+            };
+
+            let mut estimated_total = 0usize;
+            let mut pinned_total = 0usize;
+            let mut marginalized_total = 0usize;
+            for cell in &stats.cells {
+                match cell {
+                    StratumCell::Estimated {
+                        estimated_count, ..
+                    } => estimated_total += estimated_count,
+                    StratumCell::Pinned { pinned_count, .. } => pinned_total += pinned_count,
+                    StratumCell::Marginalized {
+                        marginalized_count, ..
+                    } => marginalized_total += marginalized_count,
+                }
+            }
+            assert_eq!(
+                estimated_total, report.provenance_summary.estimated,
+                "threshold {threshold}"
+            );
+            assert_eq!(
+                pinned_total, report.provenance_summary.pinned,
+                "threshold {threshold}"
+            );
+            assert_eq!(
+                marginalized_total, report.provenance_summary.marginalized,
+                "threshold {threshold}"
+            );
+        }
     }
 }
