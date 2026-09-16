@@ -115,6 +115,9 @@ validation:
     cargo run -q --release -p mantra-engine --example iov_variance_component_evidence -- --mode smoke --output validation/iov/reports/variance_components_smoke.json
     python3 validation/scripts/verify_iov_variance_components.py . --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_variance_components.py . --mode smoke
+    cargo run -q --release -p mantra-engine --example iov_shrinkage_evidence -- --mode smoke --output validation/iov/reports/shrinkage_smoke.json
+    python3 validation/scripts/verify_iov_shrinkage.py . --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_shrinkage.py . --mode smoke
     cargo run -q --release -p mantra-engine --example bounded_variability_validation
     python3 validation/scripts/verify_bounded_variability_oracle.py .
     python3 validation/scripts/plot_bounded_variability.py .
@@ -369,6 +372,15 @@ iov-variance-components-full:
 iov-variance-components-cohort:
     cargo run -q --release -p mantra-engine --example iov_variance_component_evidence -- --mode cohort --output validation/iov/reports/variance_components_cohort.json
     python3 validation/scripts/verify_iov_variance_components.py . --mode cohort
+
+# Shrinkage/EBE diagnostic comparison for issue #52 Stage 3 (toward Decision Gate 2): all five
+# candidates over the IOV-rich design at full subject count. `just validation` runs a fast smoke
+# slice inline; this is the fuller design, on demand. Does not cover the K = 181 large-scale
+# cohort — that is a separate, later cohort-scale evidence target.
+iov-shrinkage-full:
+    cargo run -q --release -p mantra-engine --example iov_shrinkage_evidence -- --mode full --output validation/iov/reports/shrinkage_full.json
+    python3 validation/scripts/verify_iov_shrinkage.py . --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_shrinkage.py . --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_variance_components.py . --mode cohort
 
 # Full 4-tier (D=5,8,11,13) x 8-optimizer sweep plus peak-heap memory profiling (issue #75).

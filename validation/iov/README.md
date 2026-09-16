@@ -13,7 +13,7 @@ reference: [`docs/model-ir.md`](../../docs/model-ir.md); series and dose-tag bin
 |---|---|---|
 | 1 | Typed substrate: events v1alpha5 (declared series, dose tags), data-binding v1alpha2 (OCC/series/tag columns lowered to events), model v1alpha5 occasion-level blocks, occasion schedule and `mantra inspect-occasions` | **Complete — evidence below** |
 | 2 | Research: inner-problem dimensionality and identifiability (latent-treatment strategies, recovery, ω/π confounding, π → 0 boundary) → decision gate 1 | **Complete — Decision Gate 1 is decided (§7).** All five RQ1 latent treatments are implemented for both Stage 2-supported kernels and compared on shared designs (§4), composed into one evaluator whose fallback is gated by a nats-calibrated carry-over check (§5), and measured on the K = 181 acceptance scenario (§5). RQ2–RQ4 have an estimator and their full evidence (§6): ω/π recovery against an exact control and the 3D oracle, identifiability in (log ω², log π²), and π → 0. Gate 1 added four guards — nats screening, a per-switch carry-over tolerance, a far-root mode guard, and a population carry-over budget — and chose `ComposedLatentTreatmentPolicy::production()` from their evidence (§7, [`STRATEGIES.md`](STRATEGIES.md)) |
-| 3 | Research: shrinkage and EBE diagnostics under IOV (pooled vs per-index vs posterior-variance vs stratified vs geometry-first) → decision gate 2 | Pending |
+| 3 | Research: shrinkage and EBE diagnostics under IOV (pooled vs per-index vs posterior-variance vs stratified vs geometry-first) → decision gate 2 | **In progress.** All five candidates are implemented (§9, [`SHRINKAGE.md`](SHRINKAGE.md)) and compared on shared designs. Cohort-scale evidence at K = 181 and the guards Decision Gate 2 needs are still open. |
 | 4 | Production completion across kernels, information, fitting, simulation, diagnostics | Pending |
 
 Occasion-level packages already load, validate, and hash. Execution is implemented for exactly two
@@ -1205,9 +1205,131 @@ truth fixed effects. The whole population, summed, on 14 threads.
   fixture.
 - `mantra-data`: series and dose-tag declarations and rejections, simultaneous series ordering,
   OCC-column lowering at value changes only, and row-order inheritance for lowered series events.
+- `mantra-engine` `posterior_variance::tests` (Stage 3 substrate): the dense Cholesky-based
+  diagonal-of-inverse extraction matches an independent Jacobi-eigendecomposition oracle
+  (`mantra_reference::diagnostics::reference_posterior_variance_diagonal_via_eigendecomposition`)
+  to machine precision on a coupled fixture.
+- `mantra-engine` `block_elimination::tests` (Stage 3 substrate): the closed-form arrow posterior
+  variance `[H⁻¹]_{gg} = D_g⁻¹ + W_g S⁻¹ W_gᵀ` matches a dense inversion of the same full Hessian on
+  a coupled (non-diagonal η–κ) design to 1e-8 relative; a naive `D_g⁻¹`-only shortcut is shown to
+  diverge on the same fixture.
+- `mantra-engine` `occasion_diagnostics::tests` (Stage 3, all five candidates): posterior-variance
+  shrinkage differs meaningfully between coupled and decoupled kappa placement; a marginalized
+  group reports no posterior variance or information distance, never a fabricated value; a
+  population/evaluation subject-count mismatch is rejected; Pooled's provenance-filtered shrinkage
+  matches naive pooling exactly when nothing is pinned, and is measurably lower than naive pooling
+  once something is; Per-index's bucket membership matches a known-in-advance heterogeneous-K
+  design exactly, and every bucket below the low-n guard reports `None`; Stratified's stratum
+  membership is threshold-invariant while the provenance split within it is not, and
+  `(informativeness, provenance)` cells are reported distinctly rather than merged; Geometry-first's
+  `d_info²` is materially π-invariant across a 4× π sweep (measured ratio 1.91×) where the naive
+  `κ̂ᵀΠ⁻¹κ̂` form visibly scales with `1/π²` (measured ratio 0.12×).
+- `mantra-engine` `occasion_population::tests`: `JointLaplace` and `Composed` both retain the
+  per-subject kappa mode, posterior variance, and provenance (Stage 3 substrate; `JointLaplace`
+  previously dropped `mode` entirely for this population treatment).
 
 Regenerate with `just validation` (the schedule gallery, the oracle, the `joint_laplace`,
-`structural_marginalization`, cross-strategy comparison, composed-treatment, and large-scale Ka smoke
-examples, and every figure run inline; the comparison's 3D quadrature oracles take about fifteen
-seconds in release, the large-scale smoke slice about sixteen, and the composed evidence about two).
-The full large-scale Ka measure runs on demand with `just iov-large-scale-ka-full`.
+`structural_marginalization`, cross-strategy comparison, composed-treatment, large-scale Ka smoke,
+and shrinkage-evidence smoke examples, and every figure run inline; the comparison's 3D quadrature
+oracles take about fifteen seconds in release, the large-scale smoke slice about sixteen, the
+composed evidence about two, and the shrinkage smoke slice under a second). The full large-scale Ka
+measure runs on demand with `just iov-large-scale-ka-full`; the full shrinkage comparison with
+`just iov-shrinkage-full`.
+
+---
+
+## 9. Shrinkage and EBE diagnostics under IOV (Stage 3)
+
+All five candidates named in the Stage 3 status row above are implemented in
+`crates/mantra-engine/src/occasion_diagnostics.rs` and compared by
+`crates/mantra-engine/examples/iov_shrinkage_evidence.rs` over four designs (does not yet cover the
+K = 181 large-scale cohort — a separate, later evidence target). The math, applicability, cost, and
+each candidate's own falsifying test are in [`SHRINKAGE.md`](SHRINKAGE.md); this section is the
+running evidence record.
+
+### What landed
+
+Issue #52 Stage 3's substrate: `KappaCoordinateProvenance` (`Estimated`/`Pinned`/`Marginalized`)
+and a `posterior_variance` field threaded through every occasion-aware result type
+(`OccasionAwareLaplaceResult`, `BlockEliminationResult`, `ShrinkToPriorMeanResult`,
+`ComposedLatentTreatmentResult`, `OccasionSubjectEvaluation`), reusing a Hessian each search
+already computes and previously discarded, plus a closed-form arrow extraction for the
+block-elimination carrier. An independent Jacobi-eigendecomposition oracle in
+`mantra_reference::diagnostics` cross-checks it. All five candidates —
+`PosteriorVariance`, `Pooled`, `PerIndex`, `Stratified`, `GeometryFirst` — then landed on that
+substrate, one at a time, each with its own falsifying test (`SHRINKAGE.md`).
+
+### Threshold sweep: provenance-filtered vs. naive pooled shrinkage
+
+One subject, two richly-sampled IV occasions (0h, 24h) and two occasions with no observations of
+their own (12h, 36h — the second unreachable by any later data at all), under
+`ComposedLatentTreatmentPolicy` at increasing `RelativeInformation` thresholds:
+
+| threshold | estimated / pinned | Pooled (filtered) SD shrinkage | naive (unfiltered) SD shrinkage |
+|---:|---|---:|---:|
+| 1e-8 – 1.0 | 3 / 1 | 65.2% | 70.7% |
+| 100.0 | 0 / 4 | 100.0% | 100.0% |
+
+Naive pooling — folding the pinned occasion's conditional-prior-mean value into the same pool as
+the three freely estimated ones — overstates shrinkage by 5.5 percentage points here, exactly the
+direction `SHRINKAGE.md`'s Pooled section predicts: a value pinned at its conditional mean adds no
+spread, so including it makes the pool look more concentrated than the estimated coordinates alone
+actually are. This design's information gap is wide enough that no threshold between `1e-8` and
+`1.0` changes which occasion gets pinned; a threshold sweep with a genuinely graded information
+profile (more than one pinned coordinate crossing at different thresholds) is a natural addition
+for the full on-demand design.
+
+### Placement contrast (issue #52 Stage 2 RQ3), K = 4
+
+`PosteriorVariance`'s `mean_individual_shrinkage_percent`, kappa on CL (shares eta's own parameter)
+vs. kappa on V (a parameter eta never touches), both `joint_laplace` (no screening):
+
+| placement | shrinkage |
+|---|---:|
+| kappa on CL (coupled) | 78.4% |
+| kappa on V (decoupled) | 87.7% |
+
+Consistent with Stage 2's own RQ3 finding: a coupled kappa borrows posterior curvature from eta's
+own estimation and shrinks measurably less (9.3 points here) than a decoupled one, even though both
+sit under the same `Π`.
+
+### Per-index low-n guard at harness scale
+
+5 subjects at K = 6, 1 subject at K = 9, `joint_laplace` (isolates the guard from screening):
+indices 0–5 (6 contributing subjects each) all report a shrinkage percentage; indices 6–8 (the one
+K = 9 subject only) all report `low_n: true` and `None`, never a spurious percentage from a
+one-point sample.
+
+### IOV-rich design: recovery vs. reported posterior variance
+
+30 subjects, K = 8 IV occasions each, 6 samples/occasion, simulated from known kappa draws
+(`π = 0.4`), decoupled placement so the whole posterior precision comes from data — the design
+property Stage 2's mostly near-zero-information Ka designs did not have.
+
+**Negative result.** The Spearman rank correlation between `PosteriorVariance`'s reported value and
+the actual squared recovery error against the known draws is **−0.035** at n = 240 (−0.208 at the
+smoke scale, n = 64) — not the positive, meaningfully-sized correlation a well-calibrated
+uncertainty should show. Binning by posterior variance quartile shows a partial signal (mean
+squared error rises from 0.00048 to 0.00093 across the first three quartiles) that breaks in the
+fourth (0.00043) rather than continuing to rise. The design's per-occasion posterior variance only
+spans a narrow range here (0.0043–0.0173, about 4×), and each (subject, occasion) has exactly one
+simulated noise draw — posterior variance predicts the *expected* squared error over repeated
+draws, not any single realization's, so a single-draw check at this narrow an information range is
+dominated by Monte Carlo noise rather than by genuine miscalibration. This is a validation
+*methodology* finding, not a candidate finding: checking recovery-quality correlation properly
+needs either repeated draws averaged per occasion or a design with a much wider information range,
+neither built yet. `verify_iov_shrinkage.py` reports this correlation but does not hard-fail on it
+for exactly this reason (it only guards against a sign flip large enough to suggest the formula
+itself is backwards).
+
+### Still open before Decision Gate 2
+
+- Cohort-scale evidence at K = 181 (a separate, later step).
+- A properly powered recovery-accuracy check (repeated draws, or a wider information range) —
+  the negative result above.
+- The guards Decision Gate 2 will need, including at minimum a provenance-mixing interface guard
+  (erroring rather than silently computing a pooled/per-index/stratified number when a caller
+  hasn't declared how pinned coordinates are treated) — not yet built.
+- The choices themselves: which candidate(s) become the production default, whether pinned
+  coordinates are ever admitted into a denominator, the minimum-n threshold (currently `5`,
+  provisional), and whether `GeometryFirst`/`PosteriorVariance` are computed by default or opt-in.
