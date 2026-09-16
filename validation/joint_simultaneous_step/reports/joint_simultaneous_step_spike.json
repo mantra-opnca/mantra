@@ -148,7 +148,7 @@
               "step": 0.00003242509030908519
             }
           ],
-          "wall_ms": 27.426125
+          "wall_ms": 27.882
         },
         {
           "arm": "rtr_cross_blocks_masked",
@@ -304,7 +304,7 @@
               "step": 0.00003362156892062161
             }
           ],
-          "wall_ms": 21.919583
+          "wall_ms": 18.880958
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes",
@@ -455,7 +455,7 @@
             }
           ],
           "trial_evaluations": 13,
-          "wall_ms": 4.54125
+          "wall_ms": 3.5660000000000003
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature",
@@ -606,7 +606,167 @@
             }
           ],
           "trial_evaluations": 13,
-          "wall_ms": 10.276250000000001
+          "wall_ms": 7.869292
+        },
+        {
+          "arm": "simultaneous/laplace_at_eta/modes/secant_curvature",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "eta_gradient_norms": [
+            15.362779607471325,
+            3.9111946958946917,
+            7.253079487161392,
+            232.31817332322865,
+            232.31817332322865,
+            11.608629386780915,
+            1.691690649668257,
+            1.1216460623705187,
+            0.9780798759900728,
+            1.3613910390492114,
+            0.335820154128744,
+            0.0027083501944301456,
+            6.412139560948085e-6
+          ],
+          "final_damping": 0.06774035123372117,
+          "final_eta_distance_to_modes": 0.00038406632957286896,
+          "final_eta_gradient_norm": 6.412139560948085e-6,
+          "fixed_effect_max_relative_distance_to_rtr": 0.000031741633643508424,
+          "logdet_curvature": "secant",
+          "marginal_objective": -20.90969825633088,
+          "marginal_objective_gap_to_rtr": 1.8409551216791442e-8,
+          "merit_value": -20.9103086699897,
+          "metric": "damped joint Newton (Levenberg-Marquardt) over (theta, eta_1..N) through the arrow structure, merit laplace_at_current_eta: Laplace log-determinant term evaluated at the carried eta, gradient exact via third-order joint derivatives, curvature a per-subject SR1 secant model from gradient differences (78 updates applied; largest Cholesky damping 0.0e0); eta initialized at the conditional modes at the initial theta; every trial scored WITHOUT re-converging eta",
+          "mode_searches": 6,
+          "omega": [
+            [
+              0.018574451007609273,
+              -0.005755705377498356
+            ],
+            [
+              -0.005755705377498356,
+              0.011509269344860516
+            ]
+          ],
+          "omega_diagonal_ratio_to_rtr": [
+            1.0000109230115142,
+            1.000006184337832
+          ],
+          "optimizer": "joint_simultaneous_experimental[laplace_at_current_eta][logdet_curvature=secant]",
+          "outer_iterations": 13,
+          "parameters": {
+            "CL": 4.032726569157493,
+            "SIGMA_ADD": 0.050376792381584545,
+            "V": 20.085533322522483
+          },
+          "stationarity": null,
+          "trace": [
+            {
+              "gradient_norm": 45.12049887011206,
+              "iteration": 0,
+              "objective": 7.910629799933213,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.3604104284595345
+            },
+            {
+              "gradient_norm": 22.29488070600131,
+              "iteration": 1,
+              "objective": 2.463392231808997,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.21504384086777364
+            },
+            {
+              "gradient_norm": 25.75487314593118,
+              "iteration": 2,
+              "objective": -7.250518444919857,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.526343991231162
+            },
+            {
+              "gradient_norm": 431.2456246419976,
+              "iteration": 3,
+              "objective": -9.914781814519172,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 1.3233208519153286
+            },
+            {
+              "gradient_norm": 431.2456246419976,
+              "iteration": 4,
+              "objective": -9.914781814519172,
+              "rejected": true,
+              "rejection_reason": "poor-model-agreement",
+              "step": 0.0
+            },
+            {
+              "gradient_norm": 29.166154389658125,
+              "iteration": 5,
+              "objective": -18.52860825414491,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.06700625885599046
+            },
+            {
+              "gradient_norm": 6.550960535458544,
+              "iteration": 6,
+              "objective": -18.858840665653734,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.04247839901560508
+            },
+            {
+              "gradient_norm": 4.987755490222388,
+              "iteration": 7,
+              "objective": -19.43348802854632,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.10345438746962168
+            },
+            {
+              "gradient_norm": 4.365641948437492,
+              "iteration": 8,
+              "objective": -20.34500084465293,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.23085504455806766
+            },
+            {
+              "gradient_norm": 3.9343700936593335,
+              "iteration": 9,
+              "objective": -20.862999238633325,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.2532610571390745
+            },
+            {
+              "gradient_norm": 0.8836246639795414,
+              "iteration": 10,
+              "objective": -20.90970625947935,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.07703736086407557
+            },
+            {
+              "gradient_norm": 0.01205385643191677,
+              "iteration": 11,
+              "objective": -20.910308479611874,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.004879808161742297
+            },
+            {
+              "gradient_norm": 0.000024342472014453502,
+              "iteration": 12,
+              "objective": -20.9103086699897,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.00011997618225256778
+            }
+          ],
+          "trial_evaluations": 14,
+          "wall_ms": 3.796791
         },
         {
           "arm": "simultaneous/laplace_at_eta/zero",
@@ -766,7 +926,7 @@
             }
           ],
           "trial_evaluations": 14,
-          "wall_ms": 4.586083
+          "wall_ms": 3.534916
         },
         {
           "arm": "simultaneous/joint_penalized/modes",
@@ -917,7 +1077,7 @@
             }
           ],
           "trial_evaluations": 13,
-          "wall_ms": 2.267208
+          "wall_ms": 1.931292
         }
       ],
       "coupling": {
@@ -1040,7 +1200,7 @@
               "step": 0.001417228954415791
             }
           ],
-          "wall_ms": 34.335084
+          "wall_ms": 28.380458
         },
         {
           "arm": "rtr_cross_blocks_masked",
@@ -1152,7 +1312,7 @@
               "step": 0.00017516823440829593
             }
           ],
-          "wall_ms": 31.892416
+          "wall_ms": 27.713792
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes",
@@ -1280,7 +1440,7 @@
             }
           ],
           "trial_evaluations": 11,
-          "wall_ms": 6.635833
+          "wall_ms": 5.664834
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature",
@@ -1408,7 +1568,135 @@
             }
           ],
           "trial_evaluations": 11,
-          "wall_ms": 18.224958
+          "wall_ms": 15.595082999999999
+        },
+        {
+          "arm": "simultaneous/laplace_at_eta/modes/secant_curvature",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "eta_gradient_norms": [
+            0.7140058737683342,
+            23.12149580317383,
+            9.500460427118798,
+            1.9069592999664327,
+            0.9843349933311054,
+            0.853887346643087,
+            0.5987036525949191,
+            0.20256090338732335,
+            0.025348703572619535,
+            0.0013803454698514406
+          ],
+          "final_damping": 0.2032210537011634,
+          "final_eta_distance_to_modes": 0.0002674255672144299,
+          "final_eta_gradient_norm": 0.0013803454698514406,
+          "fixed_effect_max_relative_distance_to_rtr": 0.00012274452237621636,
+          "logdet_curvature": "secant",
+          "marginal_objective": -116.57248563576988,
+          "marginal_objective_gap_to_rtr": 1.4594264143852342e-6,
+          "merit_value": -116.5735286251097,
+          "metric": "damped joint Newton (Levenberg-Marquardt) over (theta, eta_1..N) through the arrow structure, merit laplace_at_current_eta: Laplace log-determinant term evaluated at the carried eta, gradient exact via third-order joint derivatives, curvature a per-subject SR1 secant model from gradient differences (160 updates applied; largest Cholesky damping 0.0e0); eta initialized at the conditional modes at the initial theta; every trial scored WITHOUT re-converging eta",
+          "mode_searches": 16,
+          "omega": [
+            [
+              0.0847567140721596
+            ]
+          ],
+          "omega_diagonal_ratio_to_rtr": [
+            0.9999048475931238
+          ],
+          "optimizer": "joint_simultaneous_experimental[laplace_at_current_eta][logdet_curvature=secant]",
+          "outer_iterations": 10,
+          "parameters": {
+            "CL": 1.7824227412740798,
+            "Ka": 0.9798390506801695,
+            "SIGMA_ADD": 0.08968223811399098,
+            "V": 15.877189117027482
+          },
+          "stationarity": null,
+          "trace": [
+            {
+              "gradient_norm": 4514.811454233372,
+              "iteration": 0,
+              "objective": 81.89934195919798,
+              "rejected": true,
+              "rejection_reason": "poor-model-agreement",
+              "step": 0.0
+            },
+            {
+              "gradient_norm": 553.7905556201029,
+              "iteration": 1,
+              "objective": -107.737321328214,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.17045876714340927
+            },
+            {
+              "gradient_norm": 48.80605170729527,
+              "iteration": 2,
+              "objective": -115.03309776670095,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.04089732835684004
+            },
+            {
+              "gradient_norm": 6.957739684651464,
+              "iteration": 3,
+              "objective": -115.34649728100108,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.017114004192098378
+            },
+            {
+              "gradient_norm": 4.478027776049551,
+              "iteration": 4,
+              "objective": -115.5018710928065,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.03034836207320459
+            },
+            {
+              "gradient_norm": 3.7100921084414145,
+              "iteration": 5,
+              "objective": -115.80620065244369,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.07594077287121401
+            },
+            {
+              "gradient_norm": 2.405024761720081,
+              "iteration": 6,
+              "objective": -116.29016357343319,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.15696083591161047
+            },
+            {
+              "gradient_norm": 0.7493732811333524,
+              "iteration": 7,
+              "objective": -116.54850194663732,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.1626566561580581
+            },
+            {
+              "gradient_norm": 0.11023571543100216,
+              "iteration": 8,
+              "objective": -116.57302147105132,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.057754242432239644
+            },
+            {
+              "gradient_norm": 0.005825612667813021,
+              "iteration": 9,
+              "objective": -116.5735286251097,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.008939307478130069
+            }
+          ],
+          "trial_evaluations": 11,
+          "wall_ms": 5.257083
         },
         {
           "arm": "simultaneous/laplace_at_eta/zero",
@@ -1536,7 +1824,7 @@
             }
           ],
           "trial_evaluations": 11,
-          "wall_ms": 5.533291
+          "wall_ms": 5.039917
         },
         {
           "arm": "simultaneous/joint_penalized/modes",
@@ -1664,7 +1952,7 @@
             }
           ],
           "trial_evaluations": 11,
-          "wall_ms": 3.375833
+          "wall_ms": 3.3149170000000003
         }
       ],
       "coupling": null,
@@ -2036,7 +2324,7 @@
               "step": 0.0
             }
           ],
-          "wall_ms": 2828.966958
+          "wall_ms": 2289.84675
         },
         {
           "arm": "rtr_cross_blocks_masked",
@@ -2480,7 +2768,7 @@
               "step": 0.0
             }
           ],
-          "wall_ms": 2022.0157090000002
+          "wall_ms": 1710.306458
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes",
@@ -4241,7 +4529,7 @@
             }
           ],
           "trial_evaluations": 190,
-          "wall_ms": 3295.8052079999998
+          "wall_ms": 2477.699625
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature",
@@ -4951,7 +5239,663 @@
             }
           ],
           "trial_evaluations": 73,
-          "wall_ms": 11287.927083999999
+          "wall_ms": 10676.130833000001
+        },
+        {
+          "arm": "simultaneous/laplace_at_eta/modes/secant_curvature",
+          "boundary_diagnostics": [
+            "Omega is near-singular: eigenvalue ratio 3.259e7 exceeds 1e4 (min 3.419e-9, max 1.114e-1)"
+          ],
+          "converged": true,
+          "eta_gradient_norms": [
+            3.803081196988305,
+            3.803081196988305,
+            16.61298209934388,
+            2.253607425495493,
+            2.2606179670127258,
+            2.075261576997624,
+            2.0235707835872985,
+            1.8705276676735192,
+            1.4831757282698055,
+            1.1622161795760861,
+            2.796723970163316,
+            0.8912211304513313,
+            0.5687322496000388,
+            0.33083041871236624,
+            0.3977514498043457,
+            0.6895051771263967,
+            0.5952025467737088,
+            0.876120077704067,
+            0.6079147014427266,
+            0.9042478520265702,
+            0.5147775940440008,
+            0.955003410086884,
+            0.412577129765316,
+            1.1121681900018308,
+            0.3025718209631688,
+            1.4612020544537279,
+            0.10222547266808903,
+            0.10222547266808903,
+            0.12955045994728837,
+            0.14957327612666077,
+            0.5978916227517107,
+            0.5978916227517107,
+            0.1792250378754874,
+            0.8104657728608216,
+            0.3808337493913954,
+            1.014202169622724,
+            0.33259874135015305,
+            1.2393092412623121,
+            0.19518285135614988,
+            1.629332171142069,
+            0.0064340259890325515,
+            2.3773516699824557,
+            0.28424111314714195,
+            4.072134238978241,
+            0.8045166175177764,
+            0.8045166175177764,
+            0.07487312323593401,
+            0.09972541634181016,
+            0.4349950953350701,
+            0.5514704197610275,
+            0.6398035405887391,
+            0.6446749668632376,
+            0.6903760455491393,
+            0.6592410590858411,
+            0.7095920800002156,
+            0.6530012034243143,
+            0.7262941511371046,
+            0.6370757706020188,
+            0.749314536730962,
+            0.6116132035727336,
+            0.7989834527510701,
+            0.6004240124866296,
+            0.9123215549100442,
+            0.9123215549100442,
+            0.008519821011229807,
+            0.0007387960075471912
+          ],
+          "final_damping": 78.2653773803514,
+          "final_eta_distance_to_modes": 0.004347065137968699,
+          "final_eta_gradient_norm": 0.0007387960075471912,
+          "fixed_effect_max_relative_distance_to_rtr": 0.11731819618078038,
+          "logdet_curvature": "secant",
+          "marginal_objective": -10.88061415764187,
+          "marginal_objective_gap_to_rtr": -1.0890084806606684,
+          "merit_value": -10.93291206013507,
+          "metric": "damped joint Newton (Levenberg-Marquardt) over (theta, eta_1..N) through the arrow structure, merit laplace_at_current_eta: Laplace log-determinant term evaluated at the carried eta, gradient exact via third-order joint derivatives, curvature a per-subject SR1 secant model from gradient differences (1056 updates applied; largest Cholesky damping 0.0e0); eta initialized at the conditional modes at the initial theta; every trial scored WITHOUT re-converging eta",
+          "mode_searches": 16,
+          "omega": [
+            [
+              0.10883219653186069,
+              0.011471538856425125,
+              0.012185280515723027
+            ],
+            [
+              0.011471538856425125,
+              0.015233945634935008,
+              -0.009314497382056471
+            ],
+            [
+              0.012185280515723027,
+              -0.009314497382056471,
+              0.009374182757619665
+            ]
+          ],
+          "omega_diagonal_ratio_to_rtr": [
+            0.8722090532720232,
+            1.0561867675464174,
+            1.055675449497569
+          ],
+          "optimizer": "joint_simultaneous_experimental[laplace_at_current_eta][logdet_curvature=secant]",
+          "outer_iterations": 66,
+          "parameters": {
+            "CL": 1.722617061752046,
+            "Ka": 0.936430209272924,
+            "Q1": 2.5904245618624144,
+            "SIGMA_ADD": 0.04501612183098826,
+            "SIGMA_PROP": 0.08172171014126646,
+            "V": 13.790983548160431,
+            "V2": 24.167841599776573
+          },
+          "stationarity": {
+            "failed_subjects": 0,
+            "hessian_max_eigenvalue": 1003.1507609835122,
+            "hessian_min_eigenvalue": 2.653742824811855e-7,
+            "marginal_gradient_norm": 0.17171240169050264
+          },
+          "trace": [
+            {
+              "gradient_norm": 176.3735418395658,
+              "iteration": 0,
+              "objective": 16.244185501728122,
+              "rejected": true,
+              "rejection_reason": "poor-model-agreement",
+              "step": 0.0
+            },
+            {
+              "gradient_norm": 176.3735418395658,
+              "iteration": 1,
+              "objective": 16.244185501728122,
+              "rejected": true,
+              "rejection_reason": "poor-model-agreement",
+              "step": 0.0
+            },
+            {
+              "gradient_norm": 207.06448835511983,
+              "iteration": 2,
+              "objective": -2.464992188374926,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.3298734321810914
+            },
+            {
+              "gradient_norm": 11.948177196698358,
+              "iteration": 3,
+              "objective": -5.414282721406575,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.07320990584279741
+            },
+            {
+              "gradient_norm": 9.731246343047012,
+              "iteration": 4,
+              "objective": -5.603012272370177,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.018671564433393812
+            },
+            {
+              "gradient_norm": 8.790848393110812,
+              "iteration": 5,
+              "objective": -6.057664603611483,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.04948153899000171
+            },
+            {
+              "gradient_norm": 8.564025428241049,
+              "iteration": 6,
+              "objective": -6.183055372802009,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.014455199363702941
+            },
+            {
+              "gradient_norm": 7.988734713149306,
+              "iteration": 7,
+              "objective": -6.518244407856081,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.040535387572204436
+            },
+            {
+              "gradient_norm": 6.703085060584862,
+              "iteration": 8,
+              "objective": -7.274716494755652,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.10335356588656266
+            },
+            {
+              "gradient_norm": 5.38014356210258,
+              "iteration": 9,
+              "objective": -8.553448952927377,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.2289182854961261
+            },
+            {
+              "gradient_norm": 16.16997162601153,
+              "iteration": 10,
+              "objective": -9.868849949002573,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.40388945684814065
+            },
+            {
+              "gradient_norm": 3.549815258506924,
+              "iteration": 11,
+              "objective": -9.942746783514167,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.013871235447319842
+            },
+            {
+              "gradient_norm": 2.4174468378141856,
+              "iteration": 12,
+              "objective": -10.023599125594888,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.02997253543597078
+            },
+            {
+              "gradient_norm": 1.9223127105725493,
+              "iteration": 13,
+              "objective": -10.171248188844766,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.06986519310751761
+            },
+            {
+              "gradient_norm": 1.8044062965561591,
+              "iteration": 14,
+              "objective": -10.390376731374081,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.13894226009987592
+            },
+            {
+              "gradient_norm": 2.6114297246431635,
+              "iteration": 15,
+              "objective": -10.575751766798343,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.18721275842867052
+            },
+            {
+              "gradient_norm": 1.9688894265423293,
+              "iteration": 16,
+              "objective": -10.69049756910276,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.18091055995026342
+            },
+            {
+              "gradient_norm": 3.158358859620744,
+              "iteration": 17,
+              "objective": -10.770674675579517,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.19725931906173816
+            },
+            {
+              "gradient_norm": 2.225109287116861,
+              "iteration": 18,
+              "objective": -10.823681003387671,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.18420744600696615
+            },
+            {
+              "gradient_norm": 3.6540206652481335,
+              "iteration": 19,
+              "objective": -10.85885251956159,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.19466603103549293
+            },
+            {
+              "gradient_norm": 2.1672824431887383,
+              "iteration": 20,
+              "objective": -10.881350197861059,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.1710717676878573
+            },
+            {
+              "gradient_norm": 4.251887485289561,
+              "iteration": 21,
+              "objective": -10.897115889044155,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.1927101702808449
+            },
+            {
+              "gradient_norm": 1.924265778053083,
+              "iteration": 22,
+              "objective": -10.907476818220468,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.16191468153050514
+            },
+            {
+              "gradient_norm": 5.164117308115756,
+              "iteration": 23,
+              "objective": -10.915272838060845,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.20089775091308254
+            },
+            {
+              "gradient_norm": 1.4673016648553796,
+              "iteration": 24,
+              "objective": -10.92057287033585,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.15708740936174503
+            },
+            {
+              "gradient_norm": 6.837891497951397,
+              "iteration": 25,
+              "objective": -10.92452466634524,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.2207657423280528
+            },
+            {
+              "gradient_norm": 0.6478212351698054,
+              "iteration": 26,
+              "objective": -10.927015101517888,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.14845979067393722
+            },
+            {
+              "gradient_norm": 0.6478212351698054,
+              "iteration": 27,
+              "objective": -10.927015101517888,
+              "rejected": true,
+              "rejection_reason": "poor-model-agreement",
+              "step": 0.0
+            },
+            {
+              "gradient_norm": 0.6782061806385378,
+              "iteration": 28,
+              "objective": -10.92788671390925,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.07204883975154748
+            },
+            {
+              "gradient_norm": 0.7014319531329165,
+              "iteration": 29,
+              "objective": -10.928598801580279,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.07919421498978464
+            },
+            {
+              "gradient_norm": 2.8086601531550084,
+              "iteration": 30,
+              "objective": -10.929639663651692,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.14457489414808622
+            },
+            {
+              "gradient_norm": 2.8086601531550084,
+              "iteration": 31,
+              "objective": -10.929639663651692,
+              "rejected": true,
+              "rejection_reason": "poor-model-agreement",
+              "step": 0.0
+            },
+            {
+              "gradient_norm": 0.8114542928795717,
+              "iteration": 32,
+              "objective": -10.930306966472852,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.10601367277374493
+            },
+            {
+              "gradient_norm": 3.844519175490311,
+              "iteration": 33,
+              "objective": -10.931013532287864,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.1655136992958843
+            },
+            {
+              "gradient_norm": 1.781271724060701,
+              "iteration": 34,
+              "objective": -10.931528336874816,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.14951988101452876
+            },
+            {
+              "gradient_norm": 4.784704281545762,
+              "iteration": 35,
+              "objective": -10.931940978377538,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.19101265410797022
+            },
+            {
+              "gradient_norm": 1.561925897031255,
+              "iteration": 36,
+              "objective": -10.932219765737381,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.15400200961841887
+            },
+            {
+              "gradient_norm": 5.845680981762227,
+              "iteration": 37,
+              "objective": -10.932431709767547,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.20527184440815852
+            },
+            {
+              "gradient_norm": 0.9182360029255094,
+              "iteration": 38,
+              "objective": -10.93257080323444,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.14699670605340115
+            },
+            {
+              "gradient_norm": 7.688188536220655,
+              "iteration": 39,
+              "objective": -10.932675463608053,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.22399221925948787
+            },
+            {
+              "gradient_norm": 0.031336195612018454,
+              "iteration": 40,
+              "objective": -10.932746143159884,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.13558706935464723
+            },
+            {
+              "gradient_norm": 11.219446015053085,
+              "iteration": 41,
+              "objective": -10.932793852410787,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.2542067455016448
+            },
+            {
+              "gradient_norm": 1.3420139175203927,
+              "iteration": 42,
+              "objective": -10.932833919878792,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.1230524380554381
+            },
+            {
+              "gradient_norm": 19.218913151182768,
+              "iteration": 43,
+              "objective": -10.93284712878282,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.30785185998676207
+            },
+            {
+              "gradient_norm": 3.797408579170969,
+              "iteration": 44,
+              "objective": -10.932878353242959,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.12033463663694925
+            },
+            {
+              "gradient_norm": 3.797408579170969,
+              "iteration": 45,
+              "objective": -10.932878353242959,
+              "rejected": true,
+              "rejection_reason": "poor-model-agreement",
+              "step": 0.0
+            },
+            {
+              "gradient_norm": 0.3533893473807951,
+              "iteration": 46,
+              "objective": -10.932880968978196,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.029793248251287895
+            },
+            {
+              "gradient_norm": 0.4706726311126047,
+              "iteration": 47,
+              "objective": -10.93288463785069,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.06250840757491895
+            },
+            {
+              "gradient_norm": 2.053095168549273,
+              "iteration": 48,
+              "objective": -10.932890541776514,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.12334616957443645
+            },
+            {
+              "gradient_norm": 2.6027674910062752,
+              "iteration": 49,
+              "objective": -10.932896144438581,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.15135388458519938
+            },
+            {
+              "gradient_norm": 3.019704780516537,
+              "iteration": 50,
+              "objective": -10.932900645921931,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.16594580570921408
+            },
+            {
+              "gradient_norm": 3.042703209219022,
+              "iteration": 51,
+              "objective": -10.932903990529784,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.17059228940652427
+            },
+            {
+              "gradient_norm": 3.258428300764187,
+              "iteration": 52,
+              "objective": -10.932906413184703,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.17528288792799462
+            },
+            {
+              "gradient_norm": 3.1114861810598287,
+              "iteration": 53,
+              "objective": -10.932908129692372,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.17446388781429065
+            },
+            {
+              "gradient_norm": 3.349152919959066,
+              "iteration": 54,
+              "objective": -10.932909347874672,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.17780053805953625
+            },
+            {
+              "gradient_norm": 3.082058288700386,
+              "iteration": 55,
+              "objective": -10.932910200733108,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.17478572560705946
+            },
+            {
+              "gradient_norm": 3.4279811836482397,
+              "iteration": 56,
+              "objective": -10.932910804516416,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.1790648133820155
+            },
+            {
+              "gradient_norm": 3.0068758920526037,
+              "iteration": 57,
+              "objective": -10.932911225053058,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.17402584878638552
+            },
+            {
+              "gradient_norm": 3.536729850014306,
+              "iteration": 58,
+              "objective": -10.932911523481618,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.18042867356992853
+            },
+            {
+              "gradient_norm": 2.8870704000819023,
+              "iteration": 59,
+              "objective": -10.932911730267147,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.1726044587455025
+            },
+            {
+              "gradient_norm": 3.773869041988644,
+              "iteration": 60,
+              "objective": -10.932911876986294,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.18404095235657145
+            },
+            {
+              "gradient_norm": 2.8505498953471795,
+              "iteration": 61,
+              "objective": -10.932911981217364,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.1751727771344325
+            },
+            {
+              "gradient_norm": 4.350053392197098,
+              "iteration": 62,
+              "objective": -10.932912053306962,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.1957850758394909
+            },
+            {
+              "gradient_norm": 4.350053392197098,
+              "iteration": 63,
+              "objective": -10.932912053306962,
+              "rejected": true,
+              "rejection_reason": "poor-model-agreement",
+              "step": 0.0
+            },
+            {
+              "gradient_norm": 0.03569752649054573,
+              "iteration": 64,
+              "objective": -10.932912059852919,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 9.586618460949484e-6
+            },
+            {
+              "gradient_norm": 0.003692715170242391,
+              "iteration": 65,
+              "objective": -10.93291206013507,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 2.6437192650978023e-6
+            }
+          ],
+          "trial_evaluations": 67,
+          "wall_ms": 1029.378625
         },
         {
           "arm": "simultaneous/laplace_at_eta/zero",
@@ -6802,7 +7746,7 @@
             }
           ],
           "trial_evaluations": 200,
-          "wall_ms": 3270.194125
+          "wall_ms": 3057.2526249999996
         },
         {
           "arm": "simultaneous/joint_penalized/modes",
@@ -7051,7 +7995,7 @@
               "step": 1.490116119384766e-8
             }
           ],
-          "wall_ms": 2189.5207499999997
+          "wall_ms": 2885.4362079999996
         }
       ],
       "coupling": null,
@@ -7137,7 +8081,7 @@
               "step": 0.00567246119124939
             }
           ],
-          "wall_ms": 141.942292
+          "wall_ms": 157.203
         },
         {
           "arm": "rtr_cross_blocks_masked",
@@ -7223,7 +8167,7 @@
               "step": 0.0000486354824635522
             }
           ],
-          "wall_ms": 158.283916
+          "wall_ms": 170.314041
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes",
@@ -7304,7 +8248,7 @@
             }
           ],
           "trial_evaluations": 5,
-          "wall_ms": 14.26525
+          "wall_ms": 14.261083000000001
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature",
@@ -7376,7 +8320,88 @@
             }
           ],
           "trial_evaluations": 4,
-          "wall_ms": 69.01616700000001
+          "wall_ms": 81.57241599999999
+        },
+        {
+          "arm": "simultaneous/laplace_at_eta/modes/secant_curvature",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "eta_gradient_norms": [
+            0.569698095904955,
+            1.1651352796624281,
+            0.017825413496964995,
+            0.000029945921772765896
+          ],
+          "final_damping": 0.000012345679012345678,
+          "final_eta_distance_to_modes": 0.0031321170082317133,
+          "final_eta_gradient_norm": 0.000029945921772765896,
+          "fixed_effect_max_relative_distance_to_rtr": 0.0003785618583592866,
+          "logdet_curvature": "secant",
+          "marginal_objective": 18.17809692996984,
+          "marginal_objective_gap_to_rtr": 0.0000361638980699297,
+          "merit_value": 18.09134752693971,
+          "metric": "damped joint Newton (Levenberg-Marquardt) over (theta, eta_1..N) through the arrow structure, merit laplace_at_current_eta: Laplace log-determinant term evaluated at the carried eta, gradient exact via third-order joint derivatives, curvature a per-subject SR1 secant model from gradient differences (192 updates applied; largest Cholesky damping 0.0e0); eta initialized at the conditional modes at the initial theta; every trial scored WITHOUT re-converging eta",
+          "mode_searches": 48,
+          "omega": [
+            [
+              0.09600932213691289,
+              0.00789500924452874
+            ],
+            [
+              0.00789500924452874,
+              0.03353771318261599
+            ]
+          ],
+          "omega_diagonal_ratio_to_rtr": [
+            1.0000725504263106,
+            1.000152189275172
+          ],
+          "optimizer": "joint_simultaneous_experimental[laplace_at_current_eta][logdet_curvature=secant]",
+          "outer_iterations": 4,
+          "parameters": {
+            "Ka": 1.0031283979371577,
+            "LOG_CL": 0.5670695812710026,
+            "SIGMA_ADD": 0.04528233577055728,
+            "SIGMA_PROP": 0.08305307079899196,
+            "V": 15.83390632787371
+          },
+          "stationarity": null,
+          "trace": [
+            {
+              "gradient_norm": 8.355294281737486,
+              "iteration": 0,
+              "objective": 18.127612313663207,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.35161958564943097
+            },
+            {
+              "gradient_norm": 2.5944676198741754,
+              "iteration": 1,
+              "objective": 18.092998225175943,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.031542812820690776
+            },
+            {
+              "gradient_norm": 0.02214518037739688,
+              "iteration": 2,
+              "objective": 18.091347656351452,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.0018229678580243582
+            },
+            {
+              "gradient_norm": 0.00008273138820702464,
+              "iteration": 3,
+              "objective": 18.09134752693971,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.00002060693630541588
+            }
+          ],
+          "trial_evaluations": 5,
+          "wall_ms": 16.026333
         },
         {
           "arm": "simultaneous/laplace_at_eta/zero",
@@ -7538,7 +8563,7 @@
             }
           ],
           "trial_evaluations": 14,
-          "wall_ms": 33.521375
+          "wall_ms": 35.114958
         },
         {
           "arm": "simultaneous/joint_penalized/modes",
@@ -7610,7 +8635,7 @@
             }
           ],
           "trial_evaluations": 4,
-          "wall_ms": 4.446791999999999
+          "wall_ms": 4.7585
         }
       ],
       "coupling": null,
@@ -7735,7 +8760,7 @@
               "step": 0.0007898569914222949
             }
           ],
-          "wall_ms": 69.786666
+          "wall_ms": 80.694625
         },
         {
           "arm": "rtr_cross_blocks_masked",
@@ -7860,7 +8885,7 @@
               "step": 0.00006613192752039669
             }
           ],
-          "wall_ms": 76.730958
+          "wall_ms": 86.140208
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes",
@@ -9137,7 +10162,7 @@
             }
           ],
           "trial_evaluations": 137,
-          "wall_ms": 105.88225
+          "wall_ms": 116.51899999999999
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature",
@@ -9424,7 +10449,294 @@
             }
           ],
           "trial_evaluations": 27,
-          "wall_ms": 156.04625
+          "wall_ms": 170.06812499999998
+        },
+        {
+          "arm": "simultaneous/laplace_at_eta/modes/secant_curvature",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "eta_gradient_norms": [
+            6.758682796232124,
+            2.935530086378091,
+            25.34614783238336,
+            69.02395573284964,
+            43.813079523351576,
+            20.852673094021114,
+            15.55187297894693,
+            80.20349973003577,
+            4.391318437183173,
+            8.500321250082338,
+            10.32962254744079,
+            8.966972895159708,
+            45.619937325164805,
+            1.4090020677293689,
+            78.185233070475,
+            7.109588335604682,
+            1.892636634071902,
+            3.491338685672605,
+            11.349325181147215,
+            3.1083590933599523,
+            5.686547329237822,
+            0.9307094653016099,
+            0.35739287591022795,
+            0.18255825272685608,
+            0.006988384515419471,
+            0.0011453648689523077
+          ],
+          "final_damping": 0.031866355453249354,
+          "final_eta_distance_to_modes": 0.005046145308224226,
+          "final_eta_gradient_norm": 0.0011453648689523077,
+          "fixed_effect_max_relative_distance_to_rtr": 0.0007646911189406462,
+          "logdet_curvature": "secant",
+          "marginal_objective": -32.984286647534844,
+          "marginal_objective_gap_to_rtr": 0.000037871971336755905,
+          "merit_value": -33.01252840303925,
+          "metric": "damped joint Newton (Levenberg-Marquardt) over (theta, eta_1..N) through the arrow structure, merit laplace_at_current_eta: Laplace log-determinant term evaluated at the carried eta, gradient exact via third-order joint derivatives, curvature a per-subject SR1 secant model from gradient differences (208 updates applied; largest Cholesky damping 0.0e0); eta initialized at the conditional modes at the initial theta; every trial scored WITHOUT re-converging eta",
+          "mode_searches": 8,
+          "omega": [
+            [
+              0.01326055712967157,
+              0.007744206507798044,
+              0.0022406386278722577
+            ],
+            [
+              0.007744206507798044,
+              0.020568699742979826,
+              -0.010327863059515677
+            ],
+            [
+              0.0022406386278722577,
+              -0.010327863059515677,
+              0.07759205282395422
+            ]
+          ],
+          "omega_diagonal_ratio_to_rtr": [
+            1.0003557287763496,
+            1.0017368555730022,
+            1.0009883522030585
+          ],
+          "optimizer": "joint_simultaneous_experimental[laplace_at_current_eta][logdet_curvature=secant]",
+          "outer_iterations": 26,
+          "parameters": {
+            "CL": 4.026678675301508,
+            "Ka": 1.0511728321128688,
+            "SIGMA_ADD": 0.025739018698145353,
+            "SIGMA_PROP": 0.05161915191291385,
+            "V": 17.930591846626342
+          },
+          "stationarity": null,
+          "trace": [
+            {
+              "gradient_norm": 52.38418705329113,
+              "iteration": 0,
+              "objective": -18.824964358396024,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.04856897804842066
+            },
+            {
+              "gradient_norm": 23.08748583753241,
+              "iteration": 1,
+              "objective": -20.79106661687159,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.05989989416273987
+            },
+            {
+              "gradient_norm": 41.91158870486322,
+              "iteration": 2,
+              "objective": -22.702723045523165,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.1287896324281767
+            },
+            {
+              "gradient_norm": 180.75850214231951,
+              "iteration": 3,
+              "objective": -24.168624225078805,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.18051122582013884
+            },
+            {
+              "gradient_norm": 104.89594789643299,
+              "iteration": 4,
+              "objective": -24.629429055424573,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.07617976061476
+            },
+            {
+              "gradient_norm": 50.76061163722159,
+              "iteration": 5,
+              "objective": -24.967467323430288,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.051852928591743654
+            },
+            {
+              "gradient_norm": 34.85190528881677,
+              "iteration": 6,
+              "objective": -25.388963360062668,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.0921567870232321
+            },
+            {
+              "gradient_norm": 256.0006398128856,
+              "iteration": 7,
+              "objective": -25.76077357784624,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.1699042820310056
+            },
+            {
+              "gradient_norm": 15.345302581082855,
+              "iteration": 8,
+              "objective": -25.99257091379244,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.019317383103591997
+            },
+            {
+              "gradient_norm": 29.112114016333894,
+              "iteration": 9,
+              "objective": -26.094910792493845,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.04613234977201649
+            },
+            {
+              "gradient_norm": 35.168735083248144,
+              "iteration": 10,
+              "objective": -26.221901773662502,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.07933234697098382
+            },
+            {
+              "gradient_norm": 30.639158141415535,
+              "iteration": 11,
+              "objective": -26.36700520182464,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.15630601291011081
+            },
+            {
+              "gradient_norm": 69.68638913914037,
+              "iteration": 12,
+              "objective": -26.758732870980303,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.5751940992041654
+            },
+            {
+              "gradient_norm": 3.4271091767533775,
+              "iteration": 13,
+              "objective": -27.058482168044428,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.1643094519548396
+            },
+            {
+              "gradient_norm": 121.25892545566768,
+              "iteration": 14,
+              "objective": -27.200501728067607,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.8898716725010538
+            },
+            {
+              "gradient_norm": 13.39029155285348,
+              "iteration": 15,
+              "objective": -28.547093438888133,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.037935019035929975
+            },
+            {
+              "gradient_norm": 4.02073294450543,
+              "iteration": 16,
+              "objective": -28.791285147170903,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.05712769550434971
+            },
+            {
+              "gradient_norm": 6.575403188850021,
+              "iteration": 17,
+              "objective": -29.153394218774324,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.13172493525813128
+            },
+            {
+              "gradient_norm": 21.73414130090255,
+              "iteration": 18,
+              "objective": -30.325382279477545,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.454869725637664
+            },
+            {
+              "gradient_norm": 6.047278917460133,
+              "iteration": 19,
+              "objective": -30.93114142611246,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.12982509753836444
+            },
+            {
+              "gradient_norm": 12.66915983725018,
+              "iteration": 20,
+              "objective": -32.61113957632696,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.601930111273822
+            },
+            {
+              "gradient_norm": 1.8416893430739822,
+              "iteration": 21,
+              "objective": -32.96393989658383,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.10850148325647034
+            },
+            {
+              "gradient_norm": 0.7918855791603079,
+              "iteration": 22,
+              "objective": -33.009761288197495,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.07679700650956671
+            },
+            {
+              "gradient_norm": 0.39896845467994335,
+              "iteration": 23,
+              "objective": -33.012289242373235,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.019968476922331793
+            },
+            {
+              "gradient_norm": 0.052255224563597526,
+              "iteration": 24,
+              "objective": -33.01252224566093,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.0037587052227800637
+            },
+            {
+              "gradient_norm": 0.008059939088412373,
+              "iteration": 25,
+              "objective": -33.01252840303925,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.0005589106254420834
+            }
+          ],
+          "trial_evaluations": 27,
+          "wall_ms": 24.980375
         },
         {
           "arm": "simultaneous/laplace_at_eta/zero",
@@ -10143,7 +11455,7 @@
             }
           ],
           "trial_evaluations": 75,
-          "wall_ms": 59.711416
+          "wall_ms": 64.88408299999999
         },
         {
           "arm": "simultaneous/joint_penalized/modes",
@@ -11999,7 +13311,7 @@
             }
           ],
           "trial_evaluations": 201,
-          "wall_ms": 46.663875
+          "wall_ms": 52.742125
         }
       ],
       "coupling": null,
@@ -12552,7 +13864,7 @@
               "step": 1.455191522836643e-11
             }
           ],
-          "wall_ms": 10100.30725
+          "wall_ms": 11562.72675
         },
         {
           "arm": "rtr_cross_blocks_masked",
@@ -12865,7 +14177,7 @@
               "step": 0.010711151077850223
             }
           ],
-          "wall_ms": 10657.524583
+          "wall_ms": 12122.571166
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes",
@@ -13003,7 +14315,7 @@
             }
           ],
           "trial_evaluations": 12,
-          "wall_ms": 417.665542
+          "wall_ms": 382.54474999999996
         },
         {
           "arm": "simultaneous/laplace_at_eta/modes/exact_curvature",
@@ -13141,7 +14453,145 @@
             }
           ],
           "trial_evaluations": 12,
-          "wall_ms": 1005.266666
+          "wall_ms": 804.151333
+        },
+        {
+          "arm": "simultaneous/laplace_at_eta/modes/secant_curvature",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "eta_gradient_norms": [
+            400.07225968756933,
+            267.0774533547857,
+            38.031229444439006,
+            5.085513150875572,
+            3.6564326555547373,
+            19.78257464771866,
+            34.87850712976792,
+            24.045791885094598,
+            1.2110073388905067,
+            0.020951235713151828,
+            0.00015255382004530915
+          ],
+          "final_damping": 0.05645029269476764,
+          "final_eta_distance_to_modes": 0.00009375002850509073,
+          "final_eta_gradient_norm": 0.00015255382004530915,
+          "fixed_effect_max_relative_distance_to_rtr": 0.0004897871445646317,
+          "logdet_curvature": "secant",
+          "marginal_objective": 0.5025087325123949,
+          "marginal_objective_gap_to_rtr": -4.906006274119079e-6,
+          "merit_value": 0.5021859200126877,
+          "metric": "damped joint Newton (Levenberg-Marquardt) over (theta, eta_1..N) through the arrow structure, merit laplace_at_current_eta: Laplace log-determinant term evaluated at the carried eta, gradient exact via third-order joint derivatives, curvature a per-subject SR1 secant model from gradient differences (88 updates applied; largest Cholesky damping 0.0e0); eta initialized at the conditional modes at the initial theta; every trial scored WITHOUT re-converging eta",
+          "mode_searches": 8,
+          "omega": [
+            [
+              0.20964615949538165
+            ]
+          ],
+          "omega_diagonal_ratio_to_rtr": [
+            0.9999858276673689
+          ],
+          "optimizer": "joint_simultaneous_experimental[laplace_at_current_eta][logdet_curvature=secant]",
+          "outer_iterations": 11,
+          "parameters": {
+            "KA": 1.0027342352651212,
+            "KM": 2.0518344664066985,
+            "SIGMA_ADD": 0.053285614276532944,
+            "V": 5.027974381229576,
+            "VMAX": 4.0348119445124135
+          },
+          "stationarity": null,
+          "trace": [
+            {
+              "gradient_norm": 2554.770625147644,
+              "iteration": 0,
+              "objective": 332.9986966128434,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.2702597770470674
+            },
+            {
+              "gradient_norm": 510.89731679915735,
+              "iteration": 1,
+              "objective": 53.703094467110645,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.24347519800323122
+            },
+            {
+              "gradient_norm": 80.27184738534544,
+              "iteration": 2,
+              "objective": 24.227370679150837,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.12844781189919124
+            },
+            {
+              "gradient_norm": 33.67725229150853,
+              "iteration": 3,
+              "objective": 20.053195992389117,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.09333491473856056
+            },
+            {
+              "gradient_norm": 36.50195269919627,
+              "iteration": 4,
+              "objective": 15.294829486268442,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.17987569153569272
+            },
+            {
+              "gradient_norm": 186.29141785808324,
+              "iteration": 5,
+              "objective": 8.120612512663026,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.38850944884277944
+            },
+            {
+              "gradient_norm": 295.00941197145335,
+              "iteration": 6,
+              "objective": 1.3157238634864328,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.6499195297512358
+            },
+            {
+              "gradient_norm": 238.29809722838175,
+              "iteration": 7,
+              "objective": 0.5976062614197417,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.210518371191807
+            },
+            {
+              "gradient_norm": 13.663567443565144,
+              "iteration": 8,
+              "objective": 0.5042348303348234,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.0703959132523776
+            },
+            {
+              "gradient_norm": 0.1976535821312713,
+              "iteration": 9,
+              "objective": 0.502201068597417,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.020538448082740263
+            },
+            {
+              "gradient_norm": 0.00043548466618617104,
+              "iteration": 10,
+              "objective": 0.5021859200126877,
+              "rejected": false,
+              "rejection_reason": null,
+              "step": 0.002462053359592142
+            }
+          ],
+          "trial_evaluations": 12,
+          "wall_ms": 380.15162499999997
         },
         {
           "arm": "simultaneous/laplace_at_eta/zero",
@@ -14980,7 +16430,7 @@
             }
           ],
           "trial_evaluations": 201,
-          "wall_ms": 2562.892458
+          "wall_ms": 2197.106209
         },
         {
           "arm": "simultaneous/joint_penalized/modes",
@@ -15127,7 +16577,7 @@
             }
           ],
           "trial_evaluations": 13,
-          "wall_ms": 400.671458
+          "wall_ms": 347.811958
         }
       ],
       "coupling": null,

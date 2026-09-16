@@ -102,6 +102,11 @@ pub enum LogDetCurvature {
     /// Hessian-graded fourth-order joint pass per subject per trial
     /// (`mantra_information::subject_half_logdet_jet_at`).
     Exact,
+    /// A per-subject symmetric-rank-one (SR1) secant approximation of that same Hessian over
+    /// `(theta, eta_i)`, built from differences of the exact log-determinant gradients between
+    /// successive trial points (accepted or not), starting from zero — `J`'s Hessian stays exact
+    /// and the only higher-order cost is `Excluded`'s third-order pass. Round 2, step 2.
+    Secant,
 }
 
 impl LogDetCurvature {
@@ -109,6 +114,64 @@ impl LogDetCurvature {
         match self {
             Self::Excluded => "excluded",
             Self::Exact => "exact",
+            Self::Secant => "secant",
+        }
+    }
+}
+
+/// One subject's SR1 secant model of its log-determinant Hessian over `[theta; eta_i]`
+/// (`(theta_dim + q)²`), and the update rule. Standard SR1 (Nocedal & Wright §6.2): with
+/// `r = y − B s`, `B += r rᵀ / (rᵀ s)` unless `|rᵀ s| < 1e-8 ‖r‖ ‖s‖`, in which case the update
+/// is skipped. Indefinite by construction where the true term is — which is why the joint step
+/// damps or trust-regions the model rather than assuming it positive definite.
+#[derive(Debug, Clone)]
+struct SecantLogDetModel {
+    matrix: Vec<Vec<f64>>,
+}
+
+impl SecantLogDetModel {
+    fn zeros(dimension: usize) -> Self {
+        Self {
+            matrix: vec![vec![0.0; dimension]; dimension],
+        }
+    }
+
+    /// Returns `true` when the update was applied.
+    fn update(&mut self, s: &[f64], y: &[f64]) -> bool {
+        let d = s.len();
+        let r: Vec<f64> = (0..d)
+            .map(|i| y[i] - (0..d).map(|j| self.matrix[i][j] * s[j]).sum::<f64>())
+            .collect();
+        let r_dot_s: f64 = r.iter().zip(s).map(|(a, b)| a * b).sum();
+        let r_norm = r.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let s_norm = s.iter().map(|v| v * v).sum::<f64>().sqrt();
+        if r_dot_s.abs() < 1e-8 * r_norm * s_norm || r_dot_s == 0.0 {
+            return false;
+        }
+        for i in 0..d {
+            for j in 0..d {
+                self.matrix[i][j] += r[i] * r[j] / r_dot_s;
+            }
+        }
+        true
+    }
+
+    /// Adds this model's `theta`-`theta`, `theta`-`eta`, and `eta`-`eta` blocks to `blocks`.
+    fn add_to(&self, blocks: &mut ModelBlocks, theta_dim: usize) {
+        let d = self.matrix.len();
+        let q = d - theta_dim;
+        for c in 0..theta_dim {
+            for e in 0..theta_dim {
+                blocks.theta_hessian[c][e] += self.matrix[c][e];
+            }
+            for k in 0..q {
+                blocks.cross[c][k] += self.matrix[c][theta_dim + k];
+            }
+        }
+        for k in 0..q {
+            for l in 0..q {
+                blocks.eta_hessian[k][l] += self.matrix[theta_dim + k][theta_dim + l];
+            }
         }
     }
 }
@@ -198,8 +261,12 @@ struct Evaluation {
     /// Per subject, `d(merit)/d(eta_i)` (differs from `J`'s eta gradient under the Laplace
     /// merit).
     eta_gradients: Vec<Vec<f64>>,
-    /// Per subject, the quadratic model's curvature blocks.
+    /// Per subject, the quadratic model's curvature blocks (`J`'s, plus the exact log-determinant
+    /// blocks under `LogDetCurvature::Exact`; the secant model is added by the caller).
     model: Vec<ModelBlocks>,
+    /// Per subject, the log-determinant term's own gradient over `[theta; eta_i]` (zeros under
+    /// the joint penalized merit) — what the secant model differences.
+    logdet_gradients: Vec<Vec<f64>>,
     /// Largest per-subject Cholesky damping the Laplace merit's log-determinant needed.
     logdet_damping: f64,
 }
@@ -210,6 +277,7 @@ struct SubjectEvaluation {
     theta_gradient: Vec<f64>,
     eta_gradient: Vec<f64>,
     model: ModelBlocks,
+    logdet_gradient: Vec<f64>,
     logdet_damping: f64,
 }
 
@@ -252,14 +320,16 @@ fn evaluate(
                     (0.0, vec![0.0; theta_dim], vec![0.0; eta.len()], 0.0)
                 }
                 SimultaneousMerit::LaplaceAtCurrentEta => match logdet_curvature {
-                    LogDetCurvature::Excluded => subject_half_logdet_and_gradient_at(
-                        model,
-                        subject,
-                        eta,
-                        &blocks.eta_hessian,
-                        &precomputed,
-                        policy.generic_ode_solver,
-                    )?,
+                    LogDetCurvature::Excluded | LogDetCurvature::Secant => {
+                        subject_half_logdet_and_gradient_at(
+                            model,
+                            subject,
+                            eta,
+                            &blocks.eta_hessian,
+                            &precomputed,
+                            policy.generic_ode_solver,
+                        )?
+                    }
                     LogDetCurvature::Exact => {
                         let jet = subject_half_logdet_jet_at(
                             model,
@@ -296,6 +366,11 @@ fn evaluate(
                     .map(|(a, b)| a + b)
                     .collect(),
                 model: model_blocks,
+                logdet_gradient: logdet_theta_gradient
+                    .iter()
+                    .chain(&logdet_eta_gradient)
+                    .copied()
+                    .collect(),
                 logdet_damping: damping,
             })
         })
@@ -305,6 +380,7 @@ fn evaluate(
     let mut theta_gradient: Option<Vec<f64>> = None;
     let mut eta_gradients = Vec::with_capacity(n);
     let mut models = Vec::with_capacity(n);
+    let mut logdet_gradients = Vec::with_capacity(n);
     let mut logdet_damping = 0.0_f64;
     for entry in per_subject {
         let subject = entry?;
@@ -316,12 +392,14 @@ fn evaluate(
         logdet_damping = logdet_damping.max(subject.logdet_damping);
         eta_gradients.push(subject.eta_gradient);
         models.push(subject.model);
+        logdet_gradients.push(subject.logdet_gradient);
     }
     Ok(Evaluation {
         merit: merit_value,
         theta_gradient: theta_gradient.unwrap_or_default(),
         eta_gradients,
         model: models,
+        logdet_gradients,
         logdet_damping,
     })
 }
@@ -332,15 +410,16 @@ fn evaluate(
 /// model.
 fn arrow_step(
     evaluation: &Evaluation,
+    model: &[ModelBlocks],
     lambda: f64,
 ) -> Result<Option<(Vec<f64>, Vec<Vec<f64>>, f64)>> {
     let theta_dim = evaluation.theta_gradient.len();
-    let n = evaluation.model.len();
+    let n = model.len();
     // Per-subject damped eta factors, and their contributions to the Schur complement / RHS.
     let mut schur = vec![vec![0.0; theta_dim]; theta_dim];
     let mut rhs: Vec<f64> = evaluation.theta_gradient.iter().map(|g| -g).collect();
     let mut eta_lowers = Vec::with_capacity(n);
-    for (blocks, eta_gradient) in evaluation.model.iter().zip(&evaluation.eta_gradients) {
+    for (blocks, eta_gradient) in model.iter().zip(&evaluation.eta_gradients) {
         let q = eta_gradient.len();
         let mut damped = blocks.eta_hessian.clone();
         for k in 0..q {
@@ -384,11 +463,8 @@ fn arrow_step(
     };
     let delta_theta = solve_cholesky(&schur_lower, &rhs)?;
     let mut delta_etas = Vec::with_capacity(n);
-    for ((blocks, eta_gradient), lower) in evaluation
-        .model
-        .iter()
-        .zip(&evaluation.eta_gradients)
-        .zip(&eta_lowers)
+    for ((blocks, eta_gradient), lower) in
+        model.iter().zip(&evaluation.eta_gradients).zip(&eta_lowers)
     {
         let q = eta_gradient.len();
         let mut rhs_eta = vec![0.0; q];
@@ -412,18 +488,11 @@ fn arrow_step(
         for e in 0..theta_dim {
             h_form += delta_theta[c]
                 * delta_theta[e]
-                * evaluation
-                    .model
-                    .iter()
-                    .map(|b| b.theta_hessian[c][e])
-                    .sum::<f64>();
+                * model.iter().map(|b| b.theta_hessian[c][e]).sum::<f64>();
         }
     }
-    for ((blocks, eta_gradient), delta_eta) in evaluation
-        .model
-        .iter()
-        .zip(&evaluation.eta_gradients)
-        .zip(&delta_etas)
+    for ((blocks, eta_gradient), delta_eta) in
+        model.iter().zip(&evaluation.eta_gradients).zip(&delta_etas)
     {
         let q = eta_gradient.len();
         g_dot += eta_gradient
@@ -507,6 +576,33 @@ pub fn fit_joint_simultaneous_experimental(
     )?;
     counters.trial_evaluations += 1;
     let (mut grad_norm, mut eta_grad_max) = joint_gradient_norm(&current);
+    let theta_dim = theta.len();
+    let mut secant: Option<Vec<SecantLogDetModel>> = match (config.merit, config.logdet_curvature) {
+        (SimultaneousMerit::LaplaceAtCurrentEta, LogDetCurvature::Secant) => Some(
+            (0..population.subjects.len())
+                .map(|_| SecantLogDetModel::zeros(theta_dim + q))
+                .collect(),
+        ),
+        _ => None,
+    };
+    let mut secant_updates = 0usize;
+    let assemble_model = |evaluation: &Evaluation, secant: &Option<Vec<SecantLogDetModel>>| {
+        let mut model: Vec<ModelBlocks> = evaluation
+            .model
+            .iter()
+            .map(|b| ModelBlocks {
+                theta_hessian: b.theta_hessian.clone(),
+                cross: b.cross.clone(),
+                eta_hessian: b.eta_hessian.clone(),
+            })
+            .collect();
+        if let Some(secant) = secant {
+            for (blocks, s) in model.iter_mut().zip(secant) {
+                s.add_to(blocks, theta_dim);
+            }
+        }
+        model
+    };
     let mut lambda = 1e-3_f64;
     let mut trace = Vec::with_capacity(fit.max_iterations);
     let mut dampings = Vec::with_capacity(fit.max_iterations);
@@ -529,8 +625,9 @@ pub fn fit_joint_simultaneous_experimental(
             break;
         }
         // Raise the damping until every damped block factors.
+        let curvature = assemble_model(&current, &secant);
         let step = loop {
-            match arrow_step(&current, lambda)? {
+            match arrow_step(&current, &curvature, lambda)? {
                 Some(step) => break step,
                 None => {
                     lambda *= 10.0;
@@ -571,6 +668,22 @@ pub fn fit_joint_simultaneous_experimental(
         let mut rejection_reason = None;
         match trial {
             Ok((candidate_model, candidate)) if candidate.merit.is_finite() => {
+                // The secant model learns from every finite trial, accepted or not: the exact
+                // log-determinant gradient at the trial point is already paid for.
+                if let Some(secant) = secant.as_mut() {
+                    for (i, s) in secant.iter_mut().enumerate() {
+                        let step: Vec<f64> =
+                            delta_theta.iter().chain(&delta_etas[i]).copied().collect();
+                        let y: Vec<f64> = candidate.logdet_gradients[i]
+                            .iter()
+                            .zip(&current.logdet_gradients[i])
+                            .map(|(a, b)| a - b)
+                            .collect();
+                        if s.update(&step, &y) {
+                            secant_updates += 1;
+                        }
+                    }
+                }
                 actual = current.merit - candidate.merit;
                 let rho = if predicted.abs() > 1e-14 {
                     actual / predicted
@@ -655,6 +768,10 @@ pub fn fit_joint_simultaneous_experimental(
             ),
             LogDetCurvature::Exact => format!(
                 "Laplace log-determinant term evaluated at the carried eta, gradient and curvature exact via fourth-order joint derivatives (largest Cholesky damping {:.1e})",
+                current.logdet_damping
+            ),
+            LogDetCurvature::Secant => format!(
+                "Laplace log-determinant term evaluated at the carried eta, gradient exact via third-order joint derivatives, curvature a per-subject SR1 secant model from gradient differences ({secant_updates} updates applied; largest Cholesky damping {:.1e})",
                 current.logdet_damping
             ),
         },
@@ -769,49 +886,117 @@ mod tests {
         (model, population)
     }
 
-    /// Issue #21 round 2, step 1: with the log-determinant's exact curvature in the model, the
-    /// linear tail disappears — the same fixed point in well under half the iterations. A
-    /// curvature that changes nothing fails the iteration bound.
-    #[test]
-    fn exact_logdet_curvature_removes_the_linear_tail_on_near_singular_omega() {
+    fn run_near_singular(curvature: LogDetCurvature) -> JointSimultaneousResult {
         let (initial, population) = near_singular_fixture();
-        let policy = RuntimePolicy::default();
-        let run = |curvature| {
-            fit_joint_simultaneous_experimental(
-                &initial,
-                &population,
-                &policy,
-                &JointSimultaneousConfig {
-                    logdet_curvature: curvature,
-                    ..config(SimultaneousMerit::LaplaceAtCurrentEta)
-                },
-            )
-            .unwrap()
-        };
-        let excluded = run(LogDetCurvature::Excluded);
-        let exact = run(LogDetCurvature::Exact);
+        fit_joint_simultaneous_experimental(
+            &initial,
+            &population,
+            &RuntimePolicy::default(),
+            &JointSimultaneousConfig {
+                logdet_curvature: curvature,
+                ..config(SimultaneousMerit::LaplaceAtCurrentEta)
+            },
+        )
+        .unwrap()
+    }
+
+    /// The tail test shared by the two curvature models: the same fixed point as the
+    /// curvature-free run in well under half its iterations. A curvature that changes nothing
+    /// fails the iteration bound.
+    fn assert_removes_the_tail(with: &JointSimultaneousResult, excluded: &JointSimultaneousResult) {
         eprintln!(
-            "excluded: {} iterations, merit {:.8}; exact: {} iterations, merit {:.8}",
+            "excluded: {} iterations, merit {:.8}; {}: {} iterations, merit {:.8}",
             excluded.iterations.len(),
             excluded.merit_value,
-            exact.iterations.len(),
-            exact.merit_value
+            with.optimizer,
+            with.iterations.len(),
+            with.merit_value
         );
         assert!(excluded.converged, "{:?}", excluded.iterations.last());
-        assert!(exact.converged, "{:?}", exact.iterations.last());
+        assert!(with.converged, "{:?}", with.iterations.last());
         assert!(
-            (exact.merit_value - excluded.merit_value).abs() < 1e-6,
+            (with.merit_value - excluded.merit_value).abs() < 1e-6,
             "different fixed points: {} vs {}",
-            exact.merit_value,
+            with.merit_value,
             excluded.merit_value
         );
         assert!(
-            2 * exact.iterations.len() < excluded.iterations.len(),
-            "exact curvature took {} iterations against {} without it",
-            exact.iterations.len(),
+            2 * with.iterations.len() < excluded.iterations.len(),
+            "{} took {} iterations against {} without curvature",
+            with.optimizer,
+            with.iterations.len(),
             excluded.iterations.len()
         );
+    }
+
+    /// Issue #21 round 2, step 1: with the log-determinant's exact curvature in the model, the
+    /// linear tail disappears.
+    #[test]
+    fn exact_logdet_curvature_removes_the_linear_tail_on_near_singular_omega() {
+        let excluded = run_near_singular(LogDetCurvature::Excluded);
+        let exact = run_near_singular(LogDetCurvature::Exact);
+        assert_removes_the_tail(&exact, &excluded);
         assert!(exact.optimizer.ends_with("[logdet_curvature=exact]"));
+    }
+
+    /// Issue #21 round 2, step 2: the per-subject SR1 secant model of the same curvature also
+    /// removes the tail, with only third-order derivatives.
+    #[test]
+    fn secant_logdet_curvature_shortens_the_tail_on_near_singular_omega() {
+        let excluded = run_near_singular(LogDetCurvature::Excluded);
+        let secant = run_near_singular(LogDetCurvature::Secant);
+        assert_removes_the_tail(&secant, &excluded);
+        assert!(secant.optimizer.ends_with("[logdet_curvature=secant]"));
+        assert!(secant.metric.contains("SR1 secant"));
+    }
+
+    /// SR1 on a quadratic with a known symmetric (indefinite) Hessian recovers it exactly after
+    /// `d` linearly independent steps; a mis-signed or mis-scaled update does not.
+    #[test]
+    fn sr1_update_recovers_an_indefinite_quadratic_hessian() {
+        let h = [[4.0, 1.0, -2.0], [1.0, -3.0, 0.5], [-2.0, 0.5, 1.0]];
+        let gradient = |x: &[f64]| -> Vec<f64> {
+            (0..3)
+                .map(|i| (0..3).map(|j| h[i][j] * x[j]).sum())
+                .collect()
+        };
+        let mut model = SecantLogDetModel::zeros(3);
+        let mut x = vec![0.3, -0.7, 1.1];
+        for step in [[1.0, 0.0, 0.0], [0.2, 1.0, 0.0], [-0.4, 0.3, 1.0]] {
+            let next: Vec<f64> = x.iter().zip(&step).map(|(a, b)| a + b).collect();
+            let y: Vec<f64> = gradient(&next)
+                .iter()
+                .zip(gradient(&x))
+                .map(|(a, b)| a - b)
+                .collect();
+            assert!(model.update(&step, &y));
+            x = next;
+        }
+        for i in 0..3 {
+            for j in 0..3 {
+                assert!(
+                    (model.matrix[i][j] - h[i][j]).abs() < 1e-10,
+                    "B[{i}][{j}] = {} vs {}",
+                    model.matrix[i][j],
+                    h[i][j]
+                );
+            }
+        }
+        // A step already explained by the model leaves it unchanged (the residual is round-off),
+        // and a residual orthogonal to the step is skipped rather than divided by zero.
+        let step = [0.5, -0.5, 0.25];
+        let y: Vec<f64> = (0..3)
+            .map(|i| (0..3).map(|j| h[i][j] * step[j]).sum())
+            .collect();
+        model.update(&step, &y);
+        for i in 0..3 {
+            for j in 0..3 {
+                assert!((model.matrix[i][j] - h[i][j]).abs() < 1e-10);
+            }
+        }
+        let mut fresh = SecantLogDetModel::zeros(3);
+        assert!(!fresh.update(&[1.0, 0.0, 0.0], &[0.0, 1.0, 0.0]));
+        assert!(fresh.matrix.iter().flatten().all(|v| *v == 0.0));
     }
 
     fn parameter(model: &ScientificModel, id: &str) -> f64 {

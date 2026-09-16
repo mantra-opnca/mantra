@@ -14,6 +14,8 @@
 //!   the log-determinant's curvature excluded from the model (round 1's baseline);
 //! - `simultaneous/laplace_at_eta/modes/exact_curvature`: the same with the log-determinant's
 //!   exact fourth-order curvature in the model (round 2, step 1);
+//! - `simultaneous/laplace_at_eta/modes/secant_curvature`: the same with a per-subject SR1
+//!   secant model of that curvature from third-order gradients only (round 2, step 2);
 //! - `simultaneous/laplace_at_eta/zero`: the same with `eta` initialized at zero (no mode search
 //!   anywhere);
 //! - `simultaneous/joint_penalized/modes`: the joint step on the joint penalized objective (joint
@@ -607,6 +609,12 @@ fn main() {
                 SimultaneousMerit::LaplaceAtCurrentEta,
                 EtaInitialization::ConditionalModes,
                 LogDetCurvature::Exact,
+            ),
+            (
+                "simultaneous/laplace_at_eta/modes/secant_curvature",
+                SimultaneousMerit::LaplaceAtCurrentEta,
+                EtaInitialization::ConditionalModes,
+                LogDetCurvature::Secant,
             ),
             (
                 "simultaneous/laplace_at_eta/zero",
