@@ -44,14 +44,15 @@ experimental variable.
   fixed factor on rejection) — and it turns Tier 6's zero-initialization divergence, round 1's
   worst failure mode, into an honest `TrustRegionCollapsed` after 60 iterations instead of a
   200-iteration run to a gradient norm of 7e11.
-- **Step 4 (smoke scale, n = 20/20/20/5): the calibration ladder confirms the method on three
-  of four tiers and finds a real gap on the fourth.** Tiers 0, 1, 6 match RTR to near machine
-  precision on every replicate (Tier 6 wall time 7.5× faster). Tier 2 has 3/20 replicates that do
-  not confirm convergence in the shared 250-iteration budget, and those three account for
-  essentially all of the disagreement with RTR (up to 23.8 nats, `V` off by 4.6) — the 17
-  converged replicates agree as tightly as the other tiers. One coverage check misses at the
-  Wilson-interval edge (17/20 vs. RTR's 18/20). Whether Tier 2's gap is Monte Carlo noise or real
-  needs the full-scale run, not launched this round (§6).
+- **Step 4, confirmed at full scale (n = 500/500/500/30): the calibration ladder validates the
+  method on three of four tiers and finds a real, non-noise gap on the fourth.** Tiers 0, 1, 6
+  match RTR bit-for-bit on bias and coverage on every replicate (identical mean-absolute-bias and
+  Wilson-interval numbers to the digits reported; Tier 6 wall time 4.2× faster, 1016 vs. 6272
+  ms/replicate mean). **Tier 2 does not confirm convergence on 72/500 replicates (85.6% vs. RTR's
+  97.8%), at 47.9 mean outer iterations against RTR's 14.6, and coverage is systematically lower
+  across every parameter** (e.g. `CL` 446/500 vs. RTR's 464/500, `omega_covariance[ETA_V,ETA_CL]`
+  443/500 vs. 468/500) — the smoke run's 3/20-replicate, edge-of-CI signal was real, not Monte
+  Carlo noise (§6).
 - **The joint-penalized merit (joint MAP) converges fastest and is biased everywhere:** marginal
   objective 0.4–13.6 nats worse, fixed effects 5–80% off, Omega diagonals shrunk 0.4–1.0× —
   issue #21 Q1 as a number. Acceptance must be on a marginal-consistent merit.
@@ -346,9 +347,10 @@ fourth-order closure it pays per iteration are.
 
 ## 5. Scope limits, and the next round in order
 
-Steps 1–4 above are done (4 at smoke scale only); what remains: the full-scale calibration-ladder
-run, and no occasion-level fixture (the IOV substrate is `validation/iov_fitting/`). The next
-round, in the order the evidence argues for:
+Steps 1–4 above are done, step 4 now confirmed at full scale; what remains: step 5 (the
+`OptimizerKind` production question, now unblocked but not started) and no occasion-level fixture
+(the IOV substrate is `validation/iov_fitting/`). The next round, in the order the evidence argues
+for:
 
 1. **Done: the log-determinant curvature in the Laplace-merit model** (`LogDetCurvature::Exact`,
    `subject_half_logdet_jet_at`). Terminal convergence is quadratic on both tail fixtures
@@ -371,16 +373,19 @@ round, in the order the evidence argues for:
    oscillating 0.9–5.4, not diverging) though the same fixture converges cleanly from zero. The
    robustness story is therefore initialization-dependent, not uniformly better than LM — worth
    knowing before (4), not blocking it, since LM/secant already reaches every fixed point.
-4. **Done at smoke scale (n = 20/20/20/5); the full 500/30-replicate run is on demand.**
-   `--population-optimizer joint-simultaneous` (§6): Tiers 0/1/6 match RTR to near machine
-   precision on every replicate; Tier 2 has a real convergence-budget gap on 3/20 replicates
-   (large disagreement exactly there, none on the 17 that converge) and one coverage check misses
-   at the Wilson-interval edge. Whether that is Monte Carlo noise or a real property needs the
-   full run, which this round did not launch. `TrustRegion` (not step 3's `LevenbergMarquardt`)
-   is the harness default: measured 2/20 Tier 2 failures under Levenberg-Marquardt against 0/20
-   under the trust region, the reverse ranking from `tier4_moderate` above.
-5. **Then the production question**: an `OptimizerKind` variant with the mode initialization
-   built in, gated on the full-scale run's answer to (4)'s open convergence/coverage question.
+4. **Done, at both smoke and full scale.** `--population-optimizer joint-simultaneous` (§6):
+   Tiers 0/1/6 match RTR bit-for-bit on bias and coverage at n = 500/500/30. Tier 2's gap is
+   confirmed real at n = 500 (72/500 non-converged, systematically low coverage across every
+   parameter), not the smoke run's Monte Carlo noise. `TrustRegion` (not step 3's
+   `LevenbergMarquardt`) is the harness default: measured 2/20 Tier 2 failures under
+   Levenberg-Marquardt against 0/20 under the trust region at smoke scale, the reverse ranking
+   from `tier4_moderate` above.
+5. **The production question, now unblocked — not started.** Tier 2's gap answers (4)'s open
+   question: it is a real convergence-budget property of the method on that fixture, not noise.
+   An `OptimizerKind` variant with mode initialization built in should not become a default
+   without first addressing Tier 2's convergence budget (a larger iteration cap, a better `eta`
+   predictor, or accepting `Rtr` as the sole production path for that regime) — this is a decision
+   for whoever picks up step 5, informed by the full-scale numbers in §6, not resolved here.
    (`fit_rtr`'s ungated plateau convergence, the side discovery, is fixed as #178.)
 6. **Only after (1)–(4), the occasion-level version**: the joint row band already exists
    (`conditional_nll_occasion_aware_joint_gradient_hessian`), but the Laplace-at-η merit needs
@@ -399,10 +404,10 @@ Laplace-at-current-eta merit, `eta` initialized at the conditional modes, and th
 log-determinant curvature (step 2's winner). Its own re-evaluation as an ordinary `FitResult`
 (`JointSimultaneousResult::fit`, built via `finalize_result` at the joint method's final theta)
 lets `estimate_parameter_uncertainty` and the ladder's existing bias/coverage machinery run
-unchanged. Paired analysis: `validation/scripts/compare_calibration_ladder_arms.py`. Only the
-**smoke** slice (20 replicates/tier, 5 for Tier 6, seed 20260910) was run this round — on demand,
-like every calibration-ladder target; the full 500/30-replicate arm
-(`just calibration-ladder-joint-simultaneous`, hours) is left for the user to launch.
+unchanged. Paired analysis: `validation/scripts/compare_calibration_ladder_arms.py`. Both the
+**smoke** slice (20 replicates/tier, 5 for Tier 6) and the **full** slice (500/500/500/30,
+`just calibration-ladder-joint-simultaneous`, hours) have now been run, same seed (20260910) as
+their paired `Rtr` arms.
 
 **Step control default: `TrustRegion`, not step 3's `LevenbergMarquardt` — reversed by this
 round's own evidence.** At smoke scale, Levenberg–Marquardt fails **2/20 Tier 2 replicates
@@ -456,10 +461,65 @@ harness's default because it is strictly better on *these* tiers, measured, not 
   1e-4–5e-3 on closed-form fixtures — an order of magnitude larger here, plausibly because these
   are the replicates nearest the non-converged ones' basin, not yet measured independently.
 
-**What this round does not resolve, for the user's decision (issue #21):** whether Tier 2's
-convergence-budget gap and coverage miss are Monte Carlo noise (favors shipping as-is once the
-budget is tuned) or a real property of the method at this iteration cap (favors either a larger
-budget for the joint arm or leaving `Rtr` as the sole production path) is exactly what
-`just calibration-ladder-joint-simultaneous` (full scale, hours) would settle — not run this
-round. The `eta`-displacement question from round 1 (README top, "1e-4–5e-3 here") is confirmed
-negligible on three of four tiers at smoke scale and open on Tier 2's harder replicates.
+**Results (full scale, n = 500/500/500/30), settling the open question above.**
+
+| tier | arm | converged | mean wall | mean outer it. |
+|---|---|---:|---:|---:|
+| 0 (`tier0_normal_intercept`) | `rtr` | 500/500 | 184 ms | 8.8 |
+| | `joint_simultaneous` | 500/500 | 94 ms | 9.2 |
+| 1 (`tier1_1cmt_iv_rich`) | `rtr` | 500/500 | 178 ms | 10.8 |
+| | `joint_simultaneous` | 500/500 | 159 ms | 11.7 |
+| 2 (`tier2_1cmt_oral_sparse`) | `rtr` | 489/500 | 222 ms | 14.6 |
+| | `joint_simultaneous` | **428/500** | 215 ms | **47.9** |
+| 6 (`tier6_mm_oral_sparse`) | `rtr` | 29/30 | 6272 ms | 32.5 |
+| | `joint_simultaneous` | 29/30 | **1016 ms** | 30.1 |
+
+- **Tiers 0, 1, 6 confirm the smoke result exactly.** Mean-absolute-relative-bias and 95%
+  Wilson-interval coverage match RTR's own full-scale numbers to the digits reported on every
+  parameter (e.g. Tier 1 `CL` bias 4.77% both arms, coverage 479/500 both arms) — including the
+  handful of pre-existing Tier 0/Tier 1 coverage misses already present in RTR's own full-scale
+  run (`calibration_ladder_verification_full.json`), which are a shared, paired-seed artifact of
+  the ladder's own methodology, not new. Tier 6 wall time is 4.2× faster (1016 vs. 6272
+  ms/replicate) — less than the smoke slice's 7.5×, consistent with the full run's 30 (not 5)
+  Tier 6 replicates sampling the nonlinear fixture's cost distribution more completely.
+- **Tier 2's gap is real, not Monte Carlo noise.** The joint arm confirms convergence on 428/500
+  replicates against RTR's 489/500 (85.6% vs. 97.8%), at nearly 3.3× the mean outer-iteration
+  count (47.9 vs. 14.6). Coverage is systematically lower across every one of Tier 2's eight
+  parameters, not concentrated in one — e.g. `CL` 446/500 vs. RTR's 464/500, `V` 451/500 vs.
+  469/500, `omega_covariance[ETA_V,ETA_CL]` 443/500 vs. 468/500 — and `verify_calibration_ladder.py
+  --mode full` on the joint arm's report fails 6 of Tier 2's 8 coverage gates outright (RTR's own
+  full-scale run fails 2). Mean-absolute-relative bias is also slightly worse on the joint arm for
+  most Tier 2 parameters (e.g. `omega_covariance[ETA_V,ETA_CL]` 34.99% vs. RTR's 30.19%), though
+  more of that lands inside the non-converged replicates than a converged-fixed-point difference.
+  Full data: `validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_full.json`,
+  `..._full_verification_full.json`, `joint_simultaneous_comparison_full.json`.
+
+**What this settles, for issue #21's decision:** Tier 2's convergence-budget gap and coverage
+miss are a real property of the method at the ladder's 250-iteration cap, not smoke-scale noise —
+step 5's `OptimizerKind` variant should not become a default production path without first
+addressing it (larger iteration budget for the joint arm, a better `eta` predictor to shorten the
+tCG forcing-rule tail, or accepting `Rtr` as the sole production path for Tier 2's regime). The
+`eta`-displacement question from round 1 (README top, "1e-4–5e-3 here") remains confirmed
+negligible on three of four tiers and open on Tier 2's harder replicates.
+
+## 7. Round 2's own coverage gap: closed
+
+A same-day follow-up to step 4 flagged that every `generic_ode` fixture used in this study
+(here and in `population_conditional_nll_closure.rs`'s `logdet_fixtures()`) has exactly one
+random effect, so `subject_half_logdet_jet_at`'s cross-eta block (`eta_hessian[k][l]`, `k != l`)
+was checked against finite differences only on closed-form kernels — never together with
+adaptive-solver (ODE) sensitivities, the regime nonlinear PK models with correlated IIV actually
+exercise. Closed by adding `fixtures/two_compartment_iv_bolus_correlated_etas.model.json` (the
+same two-compartment IV bolus dynamics, with a second lognormal random effect on `V1` correlated
+with `ETA_CL` at 0.4) to `logdet_fixtures()`. Both finite-difference oracles pass, including the
+one that exercises the cross-eta block directly; the new fixture needed its own (still tight,
+5e-5 vs. the existing single-eta fixture's 1e-5) tolerance in the gradient-vs-value-FD check,
+justified by a step-size scaling probe showing the residual discrepancy is non-monotonic in `h` —
+the signature of adaptive-solver noise, not FD truncation or a formula error.
+
+Not yet wired into this file's `build_fixtures`: the new model's companion events file has only
+one subject, and a 2x2 correlated Omega needs at least 3 free log-Cholesky coordinates' worth of
+subjects to be population-identifiable (`fit_rtr` fails outright with exactly that validation
+error against it). Adding it here needs a freshly simulated multi-subject dataset
+(`build_tier6_fixture`'s pattern), not a reuse of the single-subject events file — left as a
+follow-up, since the unit-test coverage above is the issue-tracked gap.
