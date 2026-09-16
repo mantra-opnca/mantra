@@ -39,15 +39,15 @@ use crate::block_elimination::{
 };
 use crate::occasion_execution::{
     conditional_nll_occasion_aware_gradient_hessian, evaluate_subject_occasion_aware_laplace,
-    laplace_nll_from, subject_occasion_aware_screening_inputs, LineSearchMerit, SearchTermination,
-    TrustRegion,
+    laplace_nll_from, subject_occasion_aware_screening_inputs, KappaCoordinateProvenance,
+    LineSearchMerit, SearchTermination, TrustRegion,
 };
 use crate::occasions::{
     find_marginalizable_boundary, truncate_for_marginalization, SubjectOccasionSchedule,
 };
 use crate::shrink_to_prior_mean::{
-    fully_shrunk_groups, shrunk_coordinate_labels, shrunk_mode_search, KappaShrinkProjection,
-    SearchCarrier, ShrinkCurvature,
+    fully_shrunk_groups, shrink_posterior_variance, shrunk_coordinate_labels, shrunk_mode_search,
+    KappaShrinkProjection, SearchCarrier, ShrinkCurvature,
 };
 use crate::{logdet_from_cholesky, solve_cholesky};
 
@@ -396,6 +396,17 @@ pub struct ComposedLatentTreatmentResult {
     /// Full width `[eta; kappa_group_0; ...; kappa_group_{K-1}]` of the untrimmed subject:
     /// marginalized groups at 0, shrunk coordinates at their conditional prior mean.
     pub mode: Vec<f64>,
+    /// Diagonal of the posterior covariance at `mode`, full width, same order as `mode` (issue
+    /// #52 Stage 3). `NaN` for a marginalized group's coordinates — it was never part of any
+    /// evaluated problem, so no posterior variance is fabricated for it (see
+    /// `kappa_coordinate_provenance` for why); a pinned coordinate instead reports its conditional
+    /// prior variance, not a value read off a Hessian that was never evaluated at a stationary
+    /// point in that direction.
+    pub posterior_variance: Vec<f64>,
+    /// Every coordinate's provenance, full width (issue #52 Stage 3): every Stage 3
+    /// shrinkage/EBE candidate must consult this before touching `mode` or `posterior_variance`
+    /// for a coordinate, since a pinned or marginalized one is not an independent draw about `π`.
+    pub kappa_coordinate_provenance: Vec<KappaCoordinateProvenance>,
     pub conditional_nll: f64,
     pub laplace_nll: f64,
     pub carrier: ComposedCarrier,
@@ -439,6 +450,9 @@ pub struct ComposedLatentTreatmentResult {
 /// One carrier's outcome on the trimmed subject.
 struct PathOutcome {
     mode: Vec<f64>,
+    /// Full width (of the trimmed problem), same order as `mode` (issue #52 Stage 3).
+    posterior_variance: Vec<f64>,
+    kappa_coordinate_provenance: Vec<KappaCoordinateProvenance>,
     conditional_nll: f64,
     laplace_nll: f64,
     shrunk: Vec<usize>,
@@ -638,8 +652,23 @@ pub fn evaluate_subject_occasion_aware_composed(
 
     let mut mode = outcome.mode;
     mode.resize(full_latent_dimension, 0.0);
+    // A marginalized group's coordinates were never part of any evaluated problem (issue #52
+    // Stage 3): `mode` pads them to `0.0` (their forced value under the reduction), but no
+    // posterior variance is fabricated for them — `NaN` here, matching this module's own
+    // `max_group_prior_distance: f64::NAN` convention for "not applicable", never `0.0` (which
+    // would misread as "measured and certain") and never the marginal prior variance (which would
+    // misread as "estimated").
+    let mut posterior_variance = outcome.posterior_variance;
+    posterior_variance.resize(full_latent_dimension, f64::NAN);
+    let mut kappa_coordinate_provenance = outcome.kappa_coordinate_provenance;
+    kappa_coordinate_provenance.resize(
+        full_latent_dimension,
+        KappaCoordinateProvenance::Marginalized,
+    );
     Ok(ComposedLatentTreatmentResult {
         mode,
+        posterior_variance,
+        kappa_coordinate_provenance,
         conditional_nll: outcome.conditional_nll,
         laplace_nll: outcome.laplace_nll,
         carrier,
@@ -965,6 +994,8 @@ fn block_path(
         )?;
         return Ok(PathOutcome {
             mode: block.mode,
+            kappa_coordinate_provenance: vec![KappaCoordinateProvenance::Estimated; n],
+            posterior_variance: block.posterior_variance,
             conditional_nll: block.conditional_nll,
             laplace_nll: block.laplace_nll,
             shrunk,
@@ -1009,10 +1040,18 @@ fn block_path(
         max_iterations,
         Some(TrustRegion::from_prior(model, schedule.group_count()).caps),
     )?;
+    let (posterior_variance, kappa_coordinate_provenance) = shrink_posterior_variance(
+        model,
+        schedule.group_count(),
+        &shrunk,
+        &search.carrier.hessian,
+    )?;
     Ok(PathOutcome {
         conditional_nll: search.carrier.conditional_nll,
         laplace_nll: laplace_nll_from(search.carrier.conditional_nll, search.logdet, n),
         mode: search.mode,
+        posterior_variance,
+        kappa_coordinate_provenance,
         shrunk,
         relative_information,
         estimated_screening_cost_nats: estimated_cost_nats,
@@ -1069,6 +1108,8 @@ fn joint_path(
         )?;
         return Ok(PathOutcome {
             mode: joint.mode,
+            kappa_coordinate_provenance: vec![KappaCoordinateProvenance::Estimated; n],
+            posterior_variance: joint.posterior_variance,
             conditional_nll: joint.conditional_nll,
             laplace_nll: joint.laplace_nll,
             shrunk,
@@ -1121,10 +1162,18 @@ fn joint_path(
         // draws, and hand-built subjects at this π converge with or without the trust region.
         Some(TrustRegion::from_prior(model, schedule.group_count()).caps),
     )?;
+    let (posterior_variance, kappa_coordinate_provenance) = shrink_posterior_variance(
+        model,
+        schedule.group_count(),
+        &shrunk,
+        &search.carrier.hessian,
+    )?;
     Ok(PathOutcome {
         conditional_nll: search.carrier.conditional_nll,
         laplace_nll: laplace_nll_from(search.carrier.conditional_nll, search.logdet, n),
         mode: search.mode,
+        posterior_variance,
+        kappa_coordinate_provenance,
         shrunk,
         relative_information,
         estimated_screening_cost_nats: estimated_cost_nats,

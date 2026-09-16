@@ -613,12 +613,40 @@ pub(crate) fn conditional_nll_occasion_aware_gradient_hessian(
     })
 }
 
+/// A kappa coordinate's relationship to the Newton search that produced a latent-treatment
+/// result (issue #52 Stage 3): whether it was actually searched, pinned to its conditional prior
+/// mean by screening (`crate::shrink_to_prior_mean`, or composed screening), or never entered the
+/// latent vector at all because `crate::structural_marginalization` trimmed its whole group away.
+///
+/// This is the one classification every Stage 3 shrinkage/EBE candidate must consult before
+/// touching a kappa coordinate's mode or posterior variance: a pinned coordinate's value is
+/// deterministic given the identified coordinates and the prior (not an independent draw about
+/// `π`), and a marginalized group has no realized value or posterior variance at all — conflating
+/// either with a freely estimated coordinate is exactly the wrong-implementation failure mode
+/// `validation/iov/SHRINKAGE.md` documents for the pooled/per-index/stratified candidates.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum KappaCoordinateProvenance {
+    /// Freely searched by the Newton mode search.
+    Estimated,
+    /// Pinned to its conditional prior mean by screening; `conditional_prior_variance` is
+    /// `Π_UU - Π_UA Π_AA⁻¹ Π_AU` for this coordinate, the conditional variance under the prior
+    /// alone given the identified coordinates (`crate::shrink_to_prior_mean`'s own conditional-mean
+    /// algebra, `κ_U = Π_UA Π_AA⁻¹ κ_A`, extended to its matching variance term).
+    Pinned { conditional_prior_variance: f64 },
+    /// Trimmed away by structural marginalization: never entered the latent vector.
+    Marginalized,
+}
+
 /// The `joint_laplace` strategy's outcome for one subject (issue #52 Stage 2 phase 4's thin
 /// vertical slice): the joint conditional mode over `[eta; kappa]`, its conditional NLL, and the
 /// resulting Laplace approximation of the marginal NLL.
 #[derive(Debug, Clone)]
 pub struct OccasionAwareLaplaceResult {
     pub mode: Vec<f64>,
+    /// Diagonal of the posterior covariance at `mode` (issue #52 Stage 3), same order as `mode`.
+    /// `joint_laplace` never screens or marginalizes, so every coordinate here is
+    /// [`KappaCoordinateProvenance::Estimated`] — no provenance field is needed on this result.
+    pub posterior_variance: Vec<f64>,
     pub conditional_nll: f64,
     pub laplace_nll: f64,
     pub iterations: usize,
@@ -667,9 +695,12 @@ pub fn evaluate_subject_occasion_aware_laplace(
         None,
     )?;
     let logdet = DenseDampedCholesky.log_determinant(&outcome.carrier.hessian)?;
+    let posterior_variance =
+        crate::posterior_variance::dense_posterior_variance_diagonal(&outcome.carrier.hessian)?;
     Ok(OccasionAwareLaplaceResult {
         laplace_nll: laplace_nll_from(outcome.carrier.conditional_nll, logdet, n),
         mode: outcome.point,
+        posterior_variance,
         conditional_nll: outcome.carrier.conditional_nll,
         iterations: outcome.iterations,
         converged: outcome.converged,

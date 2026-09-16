@@ -28,7 +28,8 @@ use crate::block_elimination::{ArrowSchur, EstimatingEquationJacobian};
 use crate::occasion_execution::{
     conditional_nll_occasion_aware_gradient_hessian, evaluate_subject_occasion_aware_laplace,
     laplace_nll_from, newton_mode_search, subject_occasion_aware_data_fisher_information,
-    DenseDampedCholesky, LineSearchMerit, ModeLinearAlgebra, SearchTermination, TrustRegion,
+    DenseDampedCholesky, KappaCoordinateProvenance, LineSearchMerit, ModeLinearAlgebra,
+    SearchTermination, TrustRegion,
 };
 use crate::occasions::SubjectOccasionSchedule;
 use crate::{solve_cholesky, SubjectModeCarrier};
@@ -38,6 +39,18 @@ use crate::{solve_cholesky, SubjectModeCarrier};
 pub struct ShrinkToPriorMeanResult {
     /// Full width `[eta; kappa_group_0; ...]`, shrunk coordinates at their conditional prior mean.
     pub mode: Vec<f64>,
+    /// Diagonal of the posterior covariance at `mode`, full width, same order as `mode` (issue
+    /// #52 Stage 3). A searched coordinate's entry is the diagonal of `(TᵀHT)⁻¹`, `T` the
+    /// conditional-prior-mean lift — the exact curvature the Newton search itself inverted for its
+    /// step, restricted to the identified subspace. A shrunk (pinned) coordinate's entry is its
+    /// conditional prior variance instead (`kappa_coordinate_provenance`'s own value): the dense
+    /// Hessian at `mode` is not evaluated at a stationary point in that direction
+    /// (`full_gradient_norm` is generally nonzero there), so inverting it would not be a posterior
+    /// variance.
+    pub posterior_variance: Vec<f64>,
+    /// Every kappa coordinate's provenance, full width (eta is never screened here, so its entries
+    /// are always [`KappaCoordinateProvenance::Estimated`]); issue #52 Stage 3.
+    pub kappa_coordinate_provenance: Vec<KappaCoordinateProvenance>,
     /// Global latent indices that were shrunk rather than searched, ascending.
     pub shrunk_coordinates: Vec<usize>,
     /// `<kappa id>@<group label>` for each shrunk coordinate.
@@ -77,6 +90,11 @@ struct LiftBlock {
     searched_offset: usize,
     /// `full block size × searched block size`.
     lift: Vec<Vec<f64>>,
+    /// Local (within-block) row indices that are searched, in the same order as `lift`'s columns.
+    identified: Vec<usize>,
+    /// `Some(conditional prior variance)` for a shrunk row, `None` for a searched one; one entry
+    /// per local row (issue #52 Stage 3).
+    prior_variance: Vec<Option<f64>>,
 }
 
 impl LiftBlock {
@@ -103,6 +121,8 @@ impl KappaShrinkProjection {
             full_offset: 0,
             searched_offset: 0,
             lift: identity(q),
+            identified: (0..q).collect(),
+            prior_variance: vec![None; q],
         }];
         let mut searched_offset = q;
         for group in 0..group_count {
@@ -117,6 +137,7 @@ impl KappaShrinkProjection {
             let local_shrunk: Vec<usize> = (0..r)
                 .filter(|local| shrunk.contains(&(offset + local)))
                 .collect();
+            let mut prior_variance = vec![None; r];
             // Nothing shrunk, or the whole group shrunk (its conditional mean is exactly 0): the
             // lift is already complete. Otherwise shrunk rows get `Π_UA Π_AA⁻¹`.
             if !local_shrunk.is_empty() && !local_identified.is_empty() {
@@ -132,13 +153,33 @@ impl KappaShrinkProjection {
                 let pi_aa_lower = cholesky(&pi_aa)?;
                 for &u in &local_shrunk {
                     let rhs: Vec<f64> = local_identified.iter().map(|&a| pi[u][a]).collect();
-                    lift[u] = solve_cholesky(&pi_aa_lower, &rhs)?;
+                    let x = solve_cholesky(&pi_aa_lower, &rhs)?;
+                    // Π_UU - Π_UA Π_AA⁻¹ Π_AU, the conditional variance matching the conditional
+                    // mean `lift[u] = Π_UA Π_AA⁻¹` just solved for (issue #52 Stage 3): `x` is
+                    // `Π_AA⁻¹ Π_AU` (symmetric `Π_AU = Π_UAᵀ`), so `rhs · x = Π_UA Π_AA⁻¹ Π_AU`.
+                    let coupled_variance: f64 =
+                        rhs.iter().zip(&x).map(|(pi_ua, x)| pi_ua * x).sum();
+                    prior_variance[u] = Some((pi[u][u] - coupled_variance).max(0.0));
+                    lift[u] = x;
+                }
+            } else if !local_shrunk.is_empty() {
+                // The whole group is shrunk: no coordinates to condition on, so the conditional
+                // variance is exactly the marginal prior variance.
+                let pi = &model
+                    .occasion_block
+                    .as_ref()
+                    .expect("r > 0 implies an occasion block")
+                    .pi;
+                for &u in &local_shrunk {
+                    prior_variance[u] = Some(pi[u][u].max(0.0));
                 }
             }
             let block = LiftBlock {
                 full_offset: offset,
                 searched_offset,
                 lift,
+                identified: local_identified,
+                prior_variance,
             };
             searched_offset += block.searched_size();
             blocks.push(block);
@@ -155,6 +196,34 @@ impl KappaShrinkProjection {
         self.blocks[1..]
             .iter()
             .map(LiftBlock::searched_size)
+            .collect()
+    }
+
+    /// The full-width latent index every searched coordinate lifts from, in the same order as
+    /// [`Self::searched_dimension`]'s columns (issue #52 Stage 3) — the map a reduced-space
+    /// posterior variance needs to land back in a full-width report.
+    pub(crate) fn searched_full_indices(&self) -> Vec<usize> {
+        self.blocks
+            .iter()
+            .flat_map(|block| block.identified.iter().map(move |&a| block.full_offset + a))
+            .collect()
+    }
+
+    /// Every full-width coordinate's provenance (issue #52 Stage 3): [`KappaCoordinateProvenance::Pinned`]
+    /// with its conditional prior variance for a shrunk row, [`KappaCoordinateProvenance::Estimated`]
+    /// otherwise. `structural_marginalization` is this strategy's sibling, not itself, so no
+    /// coordinate here is ever [`KappaCoordinateProvenance::Marginalized`].
+    pub(crate) fn full_provenance(&self) -> Vec<KappaCoordinateProvenance> {
+        self.blocks
+            .iter()
+            .flat_map(|block| {
+                block.prior_variance.iter().map(|entry| match entry {
+                    Some(conditional_prior_variance) => KappaCoordinateProvenance::Pinned {
+                        conditional_prior_variance: *conditional_prior_variance,
+                    },
+                    None => KappaCoordinateProvenance::Estimated,
+                })
+            })
             .collect()
     }
 
@@ -222,6 +291,41 @@ impl KappaShrinkProjection {
     }
 }
 
+/// The full-width posterior-variance diagonal and provenance a screened Newton search's dense
+/// full-width Hessian at the lifted mode implies (issue #52 Stage 3): the reduced curvature `TᵀHT`
+/// inverted for the searched coordinates (the exact curvature the search itself used for its
+/// Newton step), and each pinned coordinate's conditional prior variance instead of a value read
+/// off a Hessian that was never evaluated at a stationary point in that direction. Shared by
+/// `shrink_to_prior_mean`'s own general case and the composed treatment's screened joint/block
+/// paths, since all three lift a Newton search over `Π` the same way — `full_hessian` may be dense
+/// (`joint_laplace`-style) or arrow-shaped-but-densely-stored (`block_elimination`'s washout-
+/// truncated carrier); `project_curvature` does not care which.
+pub(crate) fn shrink_posterior_variance(
+    model: &ExecutableModelPlan,
+    group_count: usize,
+    shrunk: &[usize],
+    full_hessian: &[Vec<f64>],
+) -> Result<(Vec<f64>, Vec<KappaCoordinateProvenance>)> {
+    let projection = KappaShrinkProjection::new(model, group_count, shrunk)?;
+    let reduced_hessian = projection.project_curvature(full_hessian);
+    let reduced_variance =
+        crate::posterior_variance::dense_posterior_variance_diagonal(&reduced_hessian)?;
+    let provenance = projection.full_provenance();
+    let mut posterior_variance = vec![0.0; full_hessian.len()];
+    for (reduced_index, full_index) in projection.searched_full_indices().into_iter().enumerate() {
+        posterior_variance[full_index] = reduced_variance[reduced_index];
+    }
+    for (full_index, entry) in provenance.iter().enumerate() {
+        if let KappaCoordinateProvenance::Pinned {
+            conditional_prior_variance,
+        } = entry
+        {
+            posterior_variance[full_index] = *conditional_prior_variance;
+        }
+    }
+    Ok((posterior_variance, provenance))
+}
+
 /// Runs `shrink_to_prior_mean` for one subject (issue #52 Stage 2). A kappa coordinate is kept
 /// (searched) when its data-information diagonal is `>= identifiability_threshold`, matching
 /// #77's convention. When nothing is shrunk this delegates to `joint_laplace` unmodified, so the
@@ -263,6 +367,8 @@ pub fn evaluate_subject_occasion_aware_shrink_to_prior_mean(
         )?;
         return Ok(ShrinkToPriorMeanResult {
             mode: full.mode,
+            posterior_variance: full.posterior_variance,
+            kappa_coordinate_provenance: vec![KappaCoordinateProvenance::Estimated; n],
             shrunk_coordinates,
             shrunk_coordinate_labels: Vec::new(),
             fully_shrunk_groups: Vec::new(),
@@ -301,8 +407,19 @@ pub fn evaluate_subject_occasion_aware_shrink_to_prior_mean(
         max_iterations,
         None,
     )?;
+    // Rebuilding the projection here (rather than threading it out of `shrunk_mode_search`) is
+    // cheap — pure linear algebra over `Π`, no simulation — and keeps that function's signature
+    // shared with the composed treatment unchanged.
+    let (posterior_variance, kappa_coordinate_provenance) = shrink_posterior_variance(
+        model,
+        group_count,
+        &shrunk_coordinates,
+        &search.carrier.hessian,
+    )?;
     Ok(ShrinkToPriorMeanResult {
         mode: search.mode,
+        posterior_variance,
+        kappa_coordinate_provenance,
         shrunk_coordinates,
         shrunk_coordinate_labels,
         fully_shrunk_groups,

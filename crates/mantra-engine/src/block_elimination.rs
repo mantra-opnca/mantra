@@ -45,6 +45,11 @@ use crate::{
 #[derive(Debug, Clone)]
 pub struct BlockEliminationResult {
     pub mode: Vec<f64>,
+    /// Diagonal of the posterior covariance at `mode` under the arrow-shaped truncated Hessian,
+    /// full width, same order as `mode` (issue #52 Stage 3, via [`arrow_posterior_variance`]).
+    /// `block_elimination` never screens, so every coordinate here is estimated, not pinned or
+    /// marginalized.
+    pub posterior_variance: Vec<f64>,
     /// Exact conditional NLL at `mode` (values are never truncated, only derivatives).
     pub conditional_nll: f64,
     pub laplace_nll: f64,
@@ -375,6 +380,47 @@ impl ModeLinearAlgebra for ArrowSchur {
     }
 }
 
+/// Diagonal of `H⁻¹` for an arrow-shaped Hessian, from the block-inverse identity
+/// `[H⁻¹]_{eta,eta} = S⁻¹`, `[H⁻¹]_{kappa_g,kappa_g} = D_g⁻¹ + W_g S⁻¹ W_gᵀ` (issue #52 Stage 3),
+/// where `S`, `D_g` and `W_g = D_g⁻¹B_gᵀ` are exactly [`ArrowSchur::factor`]'s own factors — the
+/// same Cholesky solves the Newton step and `logdet` already pay for, so this needs no separate
+/// dense inversion of the full `q + r·K` latent width.
+///
+/// The `W_g S⁻¹ W_gᵀ` term is the η–κ coupling's contribution to κ's posterior variance and is not
+/// optional: a matrix with `q > 0` and any nonzero `B_g` (real η–κ coupling) has it strictly
+/// positive, so dropping it (reporting `D_g⁻¹` alone) understates the variance exactly where the
+/// coupling is largest — the failure mode `posterior_variance::tests` and this module's own tests
+/// exist to catch.
+pub(crate) fn arrow_posterior_variance(
+    hessian: &[Vec<f64>],
+    arrow: &ArrowSchur,
+) -> Result<Vec<f64>> {
+    let factors = arrow.factor(hessian)?;
+    let q = arrow.q;
+    let mut variance =
+        crate::posterior_variance::diagonal_of_inverse_from_cholesky(&factors.s_lower)?;
+    for (group, &r) in arrow.block_sizes.iter().enumerate() {
+        if r == 0 {
+            continue;
+        }
+        let d_inverse_diagonal =
+            crate::posterior_variance::diagonal_of_inverse_from_cholesky(&factors.d_lower[group])?;
+        for (a, d_inverse) in d_inverse_diagonal.iter().enumerate().take(r) {
+            // Row `a` of `W_g` (length `q`): `factors.w[group]` stores `W_g` as `q` columns of
+            // length `r`, so row `a` is column `j`'s `a`-th entry for every `j`.
+            let w_row: Vec<f64> = (0..q).map(|j| factors.w[group][j][a]).collect();
+            let coupling_correction = if q == 0 {
+                0.0
+            } else {
+                let x = solve_cholesky(&factors.s_lower, &w_row)?;
+                w_row.iter().zip(&x).map(|(w, x)| w * x).sum::<f64>()
+            };
+            variance.push((d_inverse + coupling_correction).max(0.0));
+        }
+    }
+    Ok(variance)
+}
+
 /// How `block_elimination` steps towards the zero of its washout-truncated gradient `F`
 /// (issue #52 Stage 2). Both search for the same point, so a converged search reports the same
 /// mode and Laplace value (up to the search tolerance) whichever is used.
@@ -444,10 +490,12 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
     let (carrier, diagnostics) =
         washout_truncated_carrier(model, subject, schedule, &outcome.point, generic_ode_solver)?;
     let logdet = arrow.log_determinant(&carrier.hessian)?;
+    let posterior_variance = arrow_posterior_variance(&carrier.hessian, &arrow)?;
     Ok(BlockEliminationResult {
         laplace_nll: laplace_nll_from(carrier.conditional_nll, logdet, n),
         conditional_nll: carrier.conditional_nll,
         mode: outcome.point,
+        posterior_variance,
         iterations: outcome.iterations,
         converged: outcome.converged,
         termination: outcome.termination,
@@ -736,6 +784,51 @@ mod tests {
     use crate::occasions::build_subject_schedule;
     use crate::ode::shift_kappa_blocks;
     use mantra_model::SecondOrderDual;
+
+    /// Issue #52 Stage 3: `arrow_posterior_variance` must match a dense inversion of the same
+    /// Hessian wherever η and κ are genuinely coupled (`B ≠ 0`) — a decoupled fixture would pass
+    /// even with the `W_g S⁻¹ W_gᵀ` correction dropped entirely, so this fixture's `B = [1, 0.5]`
+    /// is deliberately nonzero. The negative half shows that shortcut (`D_g⁻¹` alone) is not just
+    /// theoretically incomplete but visibly wrong here.
+    #[test]
+    fn arrow_posterior_variance_matches_dense_inversion_under_real_eta_kappa_coupling() {
+        // q = 1 eta, one kappa group of width 2: A = [5], B = [1, 0.5], D = [[4, 0.2], [0.2, 3]].
+        let hessian = vec![
+            vec![5.0, 1.0, 0.5],
+            vec![1.0, 4.0, 0.2],
+            vec![0.5, 0.2, 3.0],
+        ];
+        let arrow = ArrowSchur::uniform(1, 2, 1);
+        let arrow_variance = arrow_posterior_variance(&hessian, &arrow).unwrap();
+        let dense_variance =
+            crate::posterior_variance::dense_posterior_variance_diagonal(&hessian).unwrap();
+        assert_eq!(arrow_variance.len(), dense_variance.len());
+        for (a, d) in arrow_variance.iter().zip(&dense_variance) {
+            assert!(
+                (a - d).abs() <= 1e-8 * d.abs().max(1.0),
+                "arrow {arrow_variance:?} vs dense {dense_variance:?}"
+            );
+            assert!(*a >= 0.0, "posterior variance must be non-negative: {a}");
+        }
+
+        // Negative result: D_g⁻¹ alone (ignoring the eta-kappa coupling) diverges from the dense
+        // reference on the kappa coordinates, by construction wherever B couples them to eta.
+        let d = vec![vec![4.0, 0.2], vec![0.2, 3.0]];
+        let d_lower = mantra_model::cholesky(&d).unwrap();
+        let naive_kappa_variance =
+            crate::posterior_variance::diagonal_of_inverse_from_cholesky(&d_lower).unwrap();
+        let coupled_kappa_reference = &dense_variance[1..];
+        let max_absolute_gap = naive_kappa_variance
+            .iter()
+            .zip(coupled_kappa_reference)
+            .map(|(naive, reference)| (naive - reference).abs())
+            .fold(0.0_f64, f64::max);
+        assert!(
+            max_absolute_gap > 1e-3,
+            "the D_g⁻¹-only shortcut should visibly diverge from the coupled reference: \
+naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {max_absolute_gap})"
+        );
+    }
 
     /// Issue #52 Stage 2: the estimating equation has more than one root on sparse data at large
     /// `π`, and an unbounded Jacobian step from the prior mean can land in a far root's basin —

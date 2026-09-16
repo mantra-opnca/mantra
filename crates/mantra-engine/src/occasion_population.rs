@@ -16,7 +16,9 @@ use crate::composed_latent_treatment::{
     evaluate_subject_occasion_aware_composed, CarryOverTreatment, ComposedCarrier,
     ComposedLatentTreatmentPolicy, ComposedLatentTreatmentResult,
 };
-use crate::occasion_execution::evaluate_subject_occasion_aware_laplace;
+use crate::occasion_execution::{
+    evaluate_subject_occasion_aware_laplace, KappaCoordinateProvenance,
+};
 use crate::occasions::build_subject_schedule;
 
 /// Decision Gate 1's population carry-over budget, in nats (issue #52).
@@ -63,6 +65,14 @@ pub struct OccasionPopulationSettings {
 pub struct OccasionSubjectEvaluation {
     pub subject: SubjectId,
     pub group_count: usize,
+    /// Full width `[eta; kappa_group_0; ...]` at whichever treatment was run (issue #52 Stage 3):
+    /// retained for both treatments, not only `Composed` (which also carries its own copy on
+    /// `composed`), since Stage 3's population-level candidates need every subject's kappa mode
+    /// regardless of which Stage 2 treatment produced it.
+    pub mode: Vec<f64>,
+    /// Diagonal of the posterior covariance at `mode`, same order as `mode`.
+    pub posterior_variance: Vec<f64>,
+    pub kappa_coordinate_provenance: Vec<KappaCoordinateProvenance>,
     pub conditional_nll: f64,
     pub laplace_nll: f64,
     pub iterations: usize,
@@ -130,14 +140,21 @@ fn evaluate_one(
                 settings.max_iterations,
                 settings.generic_ode_solver,
             )
-            .map(|result| OccasionSubjectEvaluation {
-                subject: subject.subject.clone(),
-                group_count,
-                conditional_nll: result.conditional_nll,
-                laplace_nll: result.laplace_nll,
-                iterations: result.iterations,
-                converged: result.converged,
-                composed: None,
+            .map(|result| {
+                let kappa_coordinate_provenance =
+                    vec![KappaCoordinateProvenance::Estimated; result.mode.len()];
+                OccasionSubjectEvaluation {
+                    subject: subject.subject.clone(),
+                    group_count,
+                    mode: result.mode,
+                    posterior_variance: result.posterior_variance,
+                    kappa_coordinate_provenance,
+                    conditional_nll: result.conditional_nll,
+                    laplace_nll: result.laplace_nll,
+                    iterations: result.iterations,
+                    converged: result.converged,
+                    composed: None,
+                }
             }),
             OccasionPopulationTreatment::Composed(policy) => {
                 evaluate_subject_occasion_aware_composed(
@@ -149,14 +166,22 @@ fn evaluate_one(
                     settings.max_iterations,
                     settings.generic_ode_solver,
                 )
-                .map(|result| OccasionSubjectEvaluation {
-                    subject: subject.subject.clone(),
-                    group_count,
-                    conditional_nll: result.conditional_nll,
-                    laplace_nll: result.laplace_nll,
-                    iterations: result.iterations,
-                    converged: result.converged,
-                    composed: Some(result),
+                .map(|result| {
+                    let mode = result.mode.clone();
+                    let posterior_variance = result.posterior_variance.clone();
+                    let kappa_coordinate_provenance = result.kappa_coordinate_provenance.clone();
+                    OccasionSubjectEvaluation {
+                        subject: subject.subject.clone(),
+                        group_count,
+                        mode,
+                        posterior_variance,
+                        kappa_coordinate_provenance,
+                        conditional_nll: result.conditional_nll,
+                        laplace_nll: result.laplace_nll,
+                        iterations: result.iterations,
+                        converged: result.converged,
+                        composed: Some(result),
+                    }
                 })
             }
         }

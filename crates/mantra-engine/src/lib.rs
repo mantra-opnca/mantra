@@ -12,6 +12,7 @@ pub mod occasion_execution;
 pub mod occasion_population;
 pub mod occasions;
 pub mod ode;
+mod posterior_variance;
 pub mod rng;
 mod rodas4;
 mod rodas4_jet;
