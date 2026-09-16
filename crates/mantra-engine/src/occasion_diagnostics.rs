@@ -4,27 +4,46 @@
 //! Every quantity here is read off data `evaluate_population_occasion_aware` already produced —
 //! [`crate::occasion_population::OccasionSubjectEvaluation`]'s `mode`, `posterior_variance`, and
 //! `kappa_coordinate_provenance` (issue #52 Stage 3's substrate, `crate::occasion_execution`,
-//! `crate::block_elimination`, `crate::shrink_to_prior_mean`, `crate::composed_latent_treatment`).
-//! There is no re-evaluation and no derivative with respect to `Π` here.
+//! `crate::block_elimination`, `crate::shrink_to_prior_mean`, `crate::composed_latent_treatment`) —
+//! **except** [`KappaShrinkageCandidate::GeometryFirst`], the one deliberate exception: it needs
+//! the data-only Fisher information at the reported mode, which no Stage 3 substrate commit
+//! retained (only its screening-derived summaries, `relative_information`/
+//! `estimated_screening_cost_nats`, survive past the mode search, and those are policy-dependent
+//! and only ever computed for the coordinates a given policy chose to screen). Rather than thread a
+//! fifth field through every occasion-aware result type for a research candidate whose evaluation
+//! cost (whether it is computed by default at all) is itself one of Decision Gate 2's open
+//! questions, `GeometryFirst` re-derives it directly via
+//! [`crate::occasion_execution::subject_occasion_aware_data_fisher_information`], once per subject.
+//! No other candidate here re-evaluates anything, and none takes a derivative with respect to `Π`.
 //!
 //! `validation/iov/SHRINKAGE.md` names five candidate diagnostics for this stage: pooled,
-//! per-index, posterior-variance, stratified, geometry-first. Four are implemented here —
+//! per-index, posterior-variance, stratified, geometry-first. All five are implemented here —
 //! **posterior-variance** (the direct occasion-level analogue of
 //! `crate::diagnostics::SubjectDiagnostic.individual_shrinkage_percent`), **pooled** (the
 //! analogue of `crate::diagnostics::EtaShrinkage`'s SD/variance-of-EBE shrinkage, pooling every
 //! occasion of every subject into one empirical spread per kappa dimension), **per-index** (the
 //! same SD/variance-of-EBE formula as pooled, but reported as a profile over occasion position
-//! instead of one pooled number), and **stratified** (bucketed by
+//! instead of one pooled number), **stratified** (bucketed by
 //! [`crate::occasions::OccasionInformativeness`] crossed with provenance, so a pinned or
 //! marginalized population gets its own reported summary instead of being filtered out of every
-//! other candidate's pool); the remaining candidate (geometry-first) is a separate landing toward
-//! Decision Gate 2.
+//! other candidate's pool), and **geometry-first** (an information-weighted distance
+//! `d_info² = κ̂_g^T I_g(κ̂_g) κ̂_g` per occasion group, the occasion-level analogue of
+//! `crate::diagnostics::SubjectDiagnostic.information_distance`, reporting something the other four
+//! structurally cannot: a subject whose data pulls hard in a low-information direction, even when
+//! its point estimate has not "shrunk" much by any SD/Var measure). Decision Gate 2 chooses among
+//! them (or a composition), the same way Decision Gate 1 chose among Stage 2's five latent
+//! treatments.
 //!
-//! These four candidates report genuinely different statistics — one reads posterior curvature at a
-//! single subject's mode, the other three read empirical spread across many subjects' modes, at
-//! different granularities and stratifications — so [`KappaShrinkage`] is an enum over one struct
-//! per candidate rather than one struct with fields that mean different things depending on which
-//! candidate produced them.
+//! These five candidates report genuinely different statistics — one reads posterior curvature at a
+//! single subject's mode, three read empirical spread across many subjects' modes at different
+//! granularities and stratifications, and one reads information-weighted distance — so
+//! [`KappaShrinkage`] is an enum over one struct per candidate rather than one struct with fields
+//! that mean different things depending on which candidate produced them. Geometry-first's own
+//! variant is also the one place `kappa_shrinkage`'s usual "one entry per kappa dimension" shape
+//! does not apply: `d_info²_g` is a joint quadratic form over an occasion group's *whole* kappa
+//! vector (mirroring eta's own `information_distance`, one number per subject over every eta
+//! dimension jointly, not one per dimension), so [`KappaShrinkageCandidate::GeometryFirst`]
+//! contributes exactly one [`GeometryFirstKappaShrinkage`] regardless of `kappa_dim`.
 //!
 //! The one thing every candidate must get right, and the reason [`KappaCoordinateProvenance`] is
 //! consulted at every step below rather than only at the edges: a
@@ -36,7 +55,9 @@
 //! actually learned about that kappa dimension — the population-level rollup below keeps all three
 //! counts and means separate rather than collapsing them into one shrinkage percentage.
 
-use crate::occasion_execution::KappaCoordinateProvenance;
+use crate::occasion_execution::{
+    subject_occasion_aware_data_fisher_information, KappaCoordinateProvenance,
+};
 use crate::occasion_population::{OccasionPopulationEvaluation, OccasionSubjectOutcome};
 use crate::occasions::{build_subject_schedule, OccasionInformativeness};
 use mantra_data::SegmentedPopulation;
@@ -47,17 +68,16 @@ use std::collections::BTreeMap;
 /// Which of Stage 3's five named candidates ([`validation/iov/SHRINKAGE.md`]) a report was
 /// computed under. A report always states this explicitly rather than letting a caller assume
 /// "the" shrinkage number — the same "state the expectation/treatment explicitly" requirement this
-/// repo already applies to any FIM-adjacent quantity. Only [`Self::PosteriorVariance`],
-/// [`Self::Pooled`], [`Self::PerIndex`], and [`Self::Stratified`] are implemented so far;
-/// `GeometryFirst` is a separate landing, added to this enum only once implemented (an
-/// unimplemented variant that silently no-ops or panics would be worse than not having the variant
-/// at all).
+/// repo already applies to any FIM-adjacent quantity. All five are implemented; each was added to
+/// this enum only once implemented (an unimplemented variant that silently no-ops or panics would
+/// be worse than not having the variant at all).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KappaShrinkageCandidate {
     PosteriorVariance,
     Pooled,
     PerIndex,
     Stratified,
+    GeometryFirst,
 }
 
 /// Minimum `Estimated`-coordinate count an occasion-index bucket needs before
@@ -96,18 +116,32 @@ pub struct OccasionSubjectKappaDiagnostic {
     /// variance here, not a data-informed posterior; consult `provenance` to tell them apart.
     pub kappa_posterior_variance: Vec<Option<f64>>,
     pub provenance: Vec<KappaCoordinateProvenance>,
+    /// `κ̂_g^T I_g(κ̂_g) κ̂_g`, [`KappaShrinkageCandidate::GeometryFirst`]'s information-weighted
+    /// distance over this group's *whole* kappa vector jointly (not per dimension — see
+    /// [`GeometryFirstKappaShrinkage`]). `None` under every other candidate (never computed, since
+    /// it requires this module's one deliberate re-evaluation), and `None` under `GeometryFirst`
+    /// itself when any coordinate of this group is [`KappaCoordinateProvenance::Marginalized`] — a
+    /// marginalized group's kappa was never part of any evaluated problem, so no information
+    /// distance exists to report, fabricated or otherwise. A
+    /// [`KappaCoordinateProvenance::Pinned`] coordinate's contribution here is a *predicted*
+    /// quantity (computed the way it would have been estimated, not from data that actually moved
+    /// it) — reported, but `provenance` still marks it as pinned.
+    pub information_distance: Option<f64>,
 }
 
 /// Population- and dimension-level rollup for one kappa dimension `l`, tagged by which candidate
-/// produced it. The two variants report genuinely different statistics (posterior curvature vs.
-/// empirical spread of point estimates); keeping them as distinct payloads rather than optional
-/// fields on one struct means a field's meaning never depends on which candidate ran.
+/// produced it (except [`Self::GeometryFirst`], which is population-level only — see its own doc
+/// comment). Each variant reports a genuinely different statistic (posterior curvature, empirical
+/// spread of point estimates at various granularities, or information-weighted distance); keeping
+/// them as distinct payloads rather than optional fields on one struct means a field's meaning
+/// never depends on which candidate ran.
 #[derive(Debug, Clone, PartialEq)]
 pub enum KappaShrinkage {
     PosteriorVariance(PosteriorVarianceKappaShrinkage),
     Pooled(PooledKappaShrinkage),
     PerIndex(PerIndexKappaShrinkage),
     Stratified(StratifiedKappaShrinkage),
+    GeometryFirst(GeometryFirstKappaShrinkage),
 }
 
 /// The posterior-variance candidate's rollup for one kappa dimension `l`.
@@ -276,6 +310,51 @@ pub struct StratifiedKappaShrinkage {
     pub cells: Vec<StratumCell>,
 }
 
+/// The geometry-first candidate's population-level rollup: a distribution summary of
+/// `κ̂_g^T I_g(κ̂_g) κ̂_g` (see [`OccasionSubjectKappaDiagnostic::information_distance`]) over every
+/// occasion group whose kappa vector was fully evaluated (i.e. not
+/// [`KappaCoordinateProvenance::Marginalized`]) anywhere in the population.
+///
+/// Unlike every other [`KappaShrinkage`] variant, this is **not** per kappa dimension — `d_info²_g`
+/// is a joint quadratic form over a group's whole kappa vector, so exactly one
+/// `GeometryFirstKappaShrinkage` is produced regardless of `kappa_dim` (see the module doc comment).
+///
+/// Median/p90 rather than mean/SD, matching how this repo already reports a distribution rather
+/// than collapsing it to one number when spread itself is the point (Stage 2's own evidence tables,
+/// `validation/iov/README.md`) — an information-weighted distance has no natural population scale
+/// to normalize a mean by the way `sd_shrinkage_percent` normalizes by `π_l`, so a percentile
+/// profile is the more honest summary.
+///
+/// [`Estimated`](KappaCoordinateProvenance::Estimated) and
+/// [`Pinned`](KappaCoordinateProvenance::Pinned) groups are kept in separate distributions for the
+/// same reason every other candidate here never averages the two: a pinned group's information
+/// distance is a *predicted* quantity from a value screening chose rather than searched for, not a
+/// data-driven one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GeometryFirstKappaShrinkage {
+    /// Groups where every kappa coordinate is [`Estimated`](KappaCoordinateProvenance::Estimated).
+    pub estimated_count: usize,
+    /// `None` when `estimated_count == 0`.
+    pub estimated_median_information_distance: Option<f64>,
+    /// `None` when `estimated_count == 0`.
+    pub estimated_p90_information_distance: Option<f64>,
+    /// Groups where every kappa coordinate is [`Pinned`](KappaCoordinateProvenance::Pinned).
+    pub pinned_count: usize,
+    /// `None` when `pinned_count == 0`.
+    pub pinned_median_information_distance: Option<f64>,
+    /// Groups where every kappa coordinate is [`Marginalized`](KappaCoordinateProvenance::Marginalized).
+    /// No information distance exists for these, by construction — see
+    /// [`OccasionSubjectKappaDiagnostic::information_distance`].
+    pub marginalized_count: usize,
+    /// Groups with a mix of [`Estimated`](KappaCoordinateProvenance::Estimated) and
+    /// [`Pinned`](KappaCoordinateProvenance::Pinned) coordinates (possible only when `kappa_dim >
+    /// 1`; every fixture in this repo today has `kappa_dim == 1`, so this is always `0` in practice)
+    /// — folded into `estimated_count`'s distribution, since the group's Fisher information still
+    /// reflects real data curvature on at least one coordinate, but counted separately here so that
+    /// fact isn't hidden.
+    pub mixed_provenance_count: usize,
+}
+
 /// Total kappa-coordinate counts by provenance, across every subject and dimension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ProvenanceSummary {
@@ -310,12 +389,18 @@ pub fn compute_occasion_population_diagnostics(
     model_hash: &str,
     evaluation: &OccasionPopulationEvaluation,
     candidate: KappaShrinkageCandidate,
+    // Only consulted for `KappaShrinkageCandidate::GeometryFirst`, which re-derives the data-only
+    // Fisher information at each subject's reported mode (see the module doc comment for why this
+    // is a deliberate, bounded exception to this module's "no re-evaluation" design). Every other
+    // candidate ignores it.
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<OccasionPopulationDiagnostics> {
     match candidate {
         KappaShrinkageCandidate::PosteriorVariance
         | KappaShrinkageCandidate::Pooled
         | KappaShrinkageCandidate::PerIndex
-        | KappaShrinkageCandidate::Stratified => {}
+        | KappaShrinkageCandidate::Stratified
+        | KappaShrinkageCandidate::GeometryFirst => {}
     }
 
     let occasion_block = model.occasion_block.as_ref().ok_or_else(|| {
@@ -370,12 +455,33 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
     let mut stratum_accumulators: Vec<BTreeMap<OccasionInformativeness, StratumAccumulator>> =
         vec![BTreeMap::new(); kappa_dim];
     let mut summary = ProvenanceSummary::default();
+    // `KappaShrinkageCandidate::GeometryFirst` only — a joint (not per-dimension) statistic over
+    // each group's whole kappa vector, so it is accumulated once across all `l`, not per-dimension
+    // like every `Vec<Vec<f64>>` above.
+    let mut geometry_estimated_distances: Vec<f64> = Vec::new();
+    let mut geometry_pinned_distances: Vec<f64> = Vec::new();
+    let mut geometry_marginalized_groups = 0usize;
+    let mut geometry_mixed_groups = 0usize;
 
     for (subject_events, outcome) in ordered.iter().zip(&evaluation.subjects) {
         let OccasionSubjectOutcome::Evaluated(subject_eval) = outcome else {
             continue;
         };
         let schedule = build_subject_schedule(rule, subject_events)?;
+        // The module's one deliberate re-evaluation (see the module doc comment): the full n×n
+        // data-only Fisher information at this subject's reported mode, computed once per subject
+        // and sliced per group below, rather than per group.
+        let subject_information = if candidate == KappaShrinkageCandidate::GeometryFirst {
+            Some(subject_occasion_aware_data_fisher_information(
+                model,
+                subject_events,
+                &schedule,
+                &subject_eval.mode,
+                generic_ode_solver,
+            )?)
+        } else {
+            None
+        };
         for group in &schedule.groups {
             // See `OccasionSubjectKappaDiagnostic::index`'s doc comment: the earliest occasion
             // ordinal drawing this group's effects. Every group has at least one occasion by
@@ -437,6 +543,50 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
                 }
                 provenance.push(entry_provenance);
             }
+
+            let group_has_marginalized = provenance
+                .iter()
+                .any(|p| matches!(p, KappaCoordinateProvenance::Marginalized));
+            if candidate == KappaShrinkageCandidate::GeometryFirst && group_has_marginalized {
+                geometry_marginalized_groups += 1;
+            }
+            // A marginalized group's kappa was never part of any evaluated problem —
+            // `OccasionSubjectKappaDiagnostic::information_distance`'s "never fabricate" rule.
+            let information_distance = if group_has_marginalized {
+                None
+            } else {
+                subject_information.as_ref().map(|info| {
+                    let base = eta_dim + group.index * kappa_dim;
+                    let mut d_info_squared = 0.0;
+                    for (a, &kappa_a) in kappa.iter().enumerate() {
+                        for (b, &kappa_b) in kappa.iter().enumerate() {
+                            d_info_squared += kappa_a * info[base + a][base + b] * kappa_b;
+                        }
+                    }
+                    let all_estimated = provenance
+                        .iter()
+                        .all(|p| matches!(p, KappaCoordinateProvenance::Estimated));
+                    let all_pinned = provenance
+                        .iter()
+                        .all(|p| matches!(p, KappaCoordinateProvenance::Pinned { .. }));
+                    if all_estimated {
+                        geometry_estimated_distances.push(d_info_squared);
+                    } else if all_pinned {
+                        geometry_pinned_distances.push(d_info_squared);
+                    } else {
+                        // Only reachable when `kappa_dim > 1` and screening pinned some but not all
+                        // of a group's coordinates — no fixture in this repo exercises it today
+                        // (every occasion block declared here has `kappa_dim == 1`), but the
+                        // group's Fisher information still reflects real data curvature on its
+                        // `Estimated` coordinate(s), so folding it into the estimated distribution
+                        // (while counting it separately) is more honest than dropping it.
+                        geometry_mixed_groups += 1;
+                        geometry_estimated_distances.push(d_info_squared);
+                    }
+                    d_info_squared
+                })
+            };
+
             subjects.push(OccasionSubjectKappaDiagnostic {
                 subject: subject_events.subject.clone(),
                 group: group.index,
@@ -446,6 +596,7 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
                 kappa,
                 kappa_posterior_variance,
                 provenance,
+                information_distance,
             });
         }
     }
@@ -604,7 +755,29 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
                     cells,
                 }));
             }
+            // Handled once, after this per-dimension loop, not per `l` — `d_info²_g` is a joint
+            // quadratic form over a group's whole kappa vector (see `GeometryFirstKappaShrinkage`'s
+            // doc comment), so it has nothing to add on each pass through `kappa_ids`.
+            KappaShrinkageCandidate::GeometryFirst => {}
         }
+    }
+
+    if candidate == KappaShrinkageCandidate::GeometryFirst {
+        let estimated_median_information_distance = (!geometry_estimated_distances.is_empty())
+            .then(|| percentile(&geometry_estimated_distances, 50.0));
+        let estimated_p90_information_distance = (!geometry_estimated_distances.is_empty())
+            .then(|| percentile(&geometry_estimated_distances, 90.0));
+        let pinned_median_information_distance = (!geometry_pinned_distances.is_empty())
+            .then(|| percentile(&geometry_pinned_distances, 50.0));
+        kappa_shrinkage.push(KappaShrinkage::GeometryFirst(GeometryFirstKappaShrinkage {
+            estimated_count: geometry_estimated_distances.len(),
+            estimated_median_information_distance,
+            estimated_p90_information_distance,
+            pinned_count: geometry_pinned_distances.len(),
+            pinned_median_information_distance,
+            marginalized_count: geometry_marginalized_groups,
+            mixed_provenance_count: geometry_mixed_groups,
+        }));
     }
 
     Ok(OccasionPopulationDiagnostics {
@@ -614,6 +787,27 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
         subjects,
         provenance_summary: summary,
     })
+}
+
+/// `p`-th percentile (`0.0..=100.0`) of `values`, linear-interpolated between the two nearest ranks
+/// after sorting ascending. Only ever called on a non-empty slice
+/// ([`compute_occasion_population_diagnostics`] checks emptiness first), but total rather than
+/// panicking on one, for the same reason [`pooled_mean_and_sd`] is total on an empty slice.
+fn percentile(values: &[f64], p: f64) -> f64 {
+    if values.is_empty() {
+        return 0.0;
+    }
+    let mut sorted = values.to_vec();
+    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let rank = (p / 100.0) * (sorted.len() - 1) as f64;
+    let lower = rank.floor() as usize;
+    let upper = rank.ceil() as usize;
+    if lower == upper {
+        sorted[lower]
+    } else {
+        let frac = rank - lower as f64;
+        sorted[lower] * (1.0 - frac) + sorted[upper] * frac
+    }
 }
 
 /// Sample mean and SD (ddof = 1) of one kappa dimension's pooled `Estimated` values. `(0.0, 0.0)`
@@ -791,6 +985,7 @@ mod tests {
             "coupled",
             &coupled_eval,
             KappaShrinkageCandidate::PosteriorVariance,
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
         let decoupled_report = compute_occasion_population_diagnostics(
@@ -799,6 +994,7 @@ mod tests {
             "decoupled",
             &decoupled_eval,
             KappaShrinkageCandidate::PosteriorVariance,
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
 
@@ -867,6 +1063,7 @@ shares eta's own posterior curvature: coupled {coupled_shrinkage} vs decoupled {
             "marginalized",
             &evaluation,
             KappaShrinkageCandidate::PosteriorVariance,
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
 
@@ -916,6 +1113,7 @@ shares eta's own posterior curvature: coupled {coupled_shrinkage} vs decoupled {
             "mismatch",
             &evaluation,
             KappaShrinkageCandidate::PosteriorVariance,
+            GenericOdeSolverPolicy::default(),
         );
         assert!(result.is_err());
     }
@@ -956,6 +1154,7 @@ shares eta's own posterior curvature: coupled {coupled_shrinkage} vs decoupled {
             "no-screening",
             &evaluation,
             KappaShrinkageCandidate::Pooled,
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
         assert_eq!(report.provenance_summary.pinned, 0);
@@ -1032,6 +1231,7 @@ shares eta's own posterior curvature: coupled {coupled_shrinkage} vs decoupled {
             "screened",
             &evaluation,
             KappaShrinkageCandidate::Pooled,
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
         assert!(
@@ -1127,6 +1327,7 @@ provenance-filtered number: naive {naive_sd_shrinkage_percent} vs filtered \
             "heterogeneous-k",
             &evaluation,
             KappaShrinkageCandidate::PerIndex,
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
 
@@ -1264,6 +1465,7 @@ but was not flagged low_n",
             "mixed-index",
             &evaluation,
             KappaShrinkageCandidate::PerIndex,
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
 
@@ -1395,6 +1597,7 @@ not the Pinned one too: got {}, expected {expected_mean}",
             "low",
             &low,
             KappaShrinkageCandidate::Stratified,
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
         let high_report = compute_occasion_population_diagnostics(
@@ -1403,6 +1606,7 @@ not the Pinned one too: got {}, expected {expected_mean}",
             "high",
             &high,
             KappaShrinkageCandidate::Stratified,
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
 
@@ -1501,6 +1705,7 @@ not the Pinned one too: got {}, expected {expected_mean}",
             "all-pinned",
             &evaluation,
             KappaShrinkageCandidate::Stratified,
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
         let KappaShrinkage::Stratified(stats) = &report.kappa_shrinkage[0] else {
@@ -1593,6 +1798,7 @@ not the Pinned one too: got {}, expected {expected_mean}",
             "marginalized-stratified",
             &evaluation,
             KappaShrinkageCandidate::Stratified,
+            GenericOdeSolverPolicy::default(),
         )
         .unwrap();
 
@@ -1629,6 +1835,7 @@ not the Pinned one too: got {}, expected {expected_mean}",
                 "accounting",
                 &evaluation,
                 KappaShrinkageCandidate::Stratified,
+                GenericOdeSolverPolicy::default(),
             )
             .unwrap();
             let KappaShrinkage::Stratified(stats) = &report.kappa_shrinkage[0] else {
@@ -1662,5 +1869,265 @@ not the Pinned one too: got {}, expected {expected_mean}",
                 "threshold {threshold}"
             );
         }
+    }
+
+    fn evaluate_geometry_first(
+        model: &ExecutableModelPlan,
+        pop: &SegmentedPopulation,
+        evaluation: &OccasionPopulationEvaluation,
+        label: &str,
+    ) -> OccasionPopulationDiagnostics {
+        compute_occasion_population_diagnostics(
+            model,
+            pop,
+            label,
+            evaluation,
+            KappaShrinkageCandidate::GeometryFirst,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap()
+    }
+
+    /// Issue #52 Stage 3, geometry-first's core discriminating test
+    /// (`validation/iov/SHRINKAGE.md`): `d_info²_g = κ̂_g^T I_g(κ̂_g) κ̂_g` depends on the data-only
+    /// Fisher information and the mode, not on `Π` directly, so at fixed simulated data it stays
+    /// roughly stable as `π` varies. The specific wrong-implementation failure mode the plan names
+    /// — using the prior precision `Π⁻¹` instead of the data Fisher information — is built here
+    /// inline (never as production code) as `κ̂_g^2 / Π_ll`, which must visibly scale down as `π`
+    /// grows (`Π_ll` grows, so `1/Π_ll` shrinks).
+    ///
+    /// The mode `κ̂_g` itself shifts with `π` (larger `π` weakens the prior's pull toward zero, so
+    /// the mode moves *further* from the prior mean as `π` grows here, unlike a fixed-mode reading
+    /// of "stable" would suggest), so "stable" means "does not track `1/π²`," not "bit-identical."
+    /// Tolerances below were set from this test's own measured output over `π ∈ {0.2, 0.4, 0.8}`
+    /// (a 4x sweep): the correct quantity's ratio (`π=0.8` value / `π=0.2` value) came out to
+    /// `1.91`, while the wrong form (`κ̂² / Π_ll`) came out to `0.12` — an 8x-larger swing in the
+    /// opposite direction, exactly the `1/π²`-style behavior the wrong formula is expected to show.
+    /// The assertions require the correct form's ratio to stay within `[0.5, 3.0]` (well clear of
+    /// `1.91`, so a modest change elsewhere in the mode search does not make this test flaky) and
+    /// the wrong form's ratio to stay under `0.2` (well clear of `0.12`), plus a direct comparison
+    /// that the correct form's ratio is more than double the wrong form's.
+    #[test]
+    fn geometry_first_information_distance_is_stable_under_pi_while_the_prior_precision_form_is_not(
+    ) {
+        let pop = population(vec![rich_subject()]);
+        let pi_values = [0.2, 0.4, 0.8];
+
+        let mut correct_means = Vec::new();
+        let mut wrong_means = Vec::new();
+        for &pi in &pi_values {
+            let model = iv_plan(false, 0.3, pi);
+            let evaluation = evaluate_joint(&model, &pop);
+            let report = evaluate_geometry_first(&model, &pop, &evaluation, "pi-sweep");
+
+            let correct: Vec<f64> = report
+                .subjects
+                .iter()
+                .map(|s| {
+                    s.information_distance
+                        .expect("no screening: nothing pinned")
+                })
+                .collect();
+            let population_variance = model.occasion_block.as_ref().unwrap().pi[0][0];
+            let wrong: Vec<f64> = report
+                .subjects
+                .iter()
+                .map(|s| s.kappa[0] * s.kappa[0] / population_variance)
+                .collect();
+
+            correct_means.push(correct.iter().sum::<f64>() / correct.len() as f64);
+            wrong_means.push(wrong.iter().sum::<f64>() / wrong.len() as f64);
+        }
+
+        let correct_ratio = correct_means[2] / correct_means[0];
+        let wrong_ratio = wrong_means[2] / wrong_means[0];
+        assert!(
+            (0.5..3.0).contains(&correct_ratio),
+            "d_info^2 (correct) should stay roughly stable across pi in [0.2, 0.8]: ratio \
+{correct_ratio}, values {correct_means:?}"
+        );
+        assert!(
+            wrong_ratio < 0.2,
+            "kappa^2/Pi_ll (the wrong form) should fall sharply as pi grows: ratio {wrong_ratio}, \
+values {wrong_means:?}"
+        );
+        assert!(
+            correct_ratio > wrong_ratio * 2.0,
+            "the correct form must move far less than the wrong one over the same sweep: correct \
+ratio {correct_ratio} vs wrong ratio {wrong_ratio}"
+        );
+    }
+
+    /// A subject with real η–κ coupling (kappa-on-CL, sharing eta's own parameter, the same
+    /// `posterior_variance_shrinkage_differs_between_coupled_and_decoupled_placement` contrast)
+    /// reports a different `d_info²_g` than the same subject with kappa decoupled from eta's own
+    /// parameter — the information-weighted distance is computed from the actual data curvature on
+    /// this design, not a decoupled approximation of it.
+    #[test]
+    fn geometry_first_information_distance_differs_between_coupled_and_decoupled_placement() {
+        let pop = population(vec![rich_subject()]);
+        let coupled_model = iv_plan(true, 0.3, 0.3);
+        let decoupled_model = iv_plan(false, 0.3, 0.3);
+
+        let coupled_eval = evaluate_joint(&coupled_model, &pop);
+        let decoupled_eval = evaluate_joint(&decoupled_model, &pop);
+        let coupled_report =
+            evaluate_geometry_first(&coupled_model, &pop, &coupled_eval, "coupled");
+        let decoupled_report =
+            evaluate_geometry_first(&decoupled_model, &pop, &decoupled_eval, "decoupled");
+
+        let KappaShrinkage::GeometryFirst(coupled_stats) = &coupled_report.kappa_shrinkage[0]
+        else {
+            panic!("expected GeometryFirst rollup");
+        };
+        let KappaShrinkage::GeometryFirst(decoupled_stats) = &decoupled_report.kappa_shrinkage[0]
+        else {
+            panic!("expected GeometryFirst rollup");
+        };
+        let coupled_median = coupled_stats
+            .estimated_median_information_distance
+            .expect("no screening: nothing pinned");
+        let decoupled_median = decoupled_stats
+            .estimated_median_information_distance
+            .expect("no screening: nothing pinned");
+        assert!(
+            (coupled_median - decoupled_median).abs() > 1e-9 * decoupled_median.max(1.0),
+            "coupled and decoupled placement should produce different information distances: \
+coupled {coupled_median} vs decoupled {decoupled_median}"
+        );
+    }
+
+    /// Reusing `marginalized_groups_report_no_posterior_variance`'s design: a subject whose
+    /// trailing occasion groups are structurally marginalized must report
+    /// `information_distance: None` for those groups under `GeometryFirst` too — a marginalized
+    /// group's kappa was never part of any evaluated problem, so no information distance exists to
+    /// report, fabricated or otherwise.
+    #[test]
+    fn geometry_first_marginalized_groups_report_no_information_distance() {
+        use crate::composed_latent_treatment::ComposedLatentTreatmentPolicy;
+
+        let model = iv_plan(true, 0.3, 0.3);
+        let subject = subject_from(
+            &[
+                (0.0, Some(100.0)),
+                (1.0, None),
+                (4.0, None),
+                (8.0, None),
+                (48.0, Some(100.0)),
+                (96.0, Some(100.0)),
+            ],
+            1.0,
+        );
+        let pop = population(vec![subject]);
+        let evaluation = evaluate_population_occasion_aware(
+            &model,
+            &pop,
+            &OccasionPopulationSettings {
+                treatment: OccasionPopulationTreatment::Composed(
+                    ComposedLatentTreatmentPolicy::production(),
+                ),
+                tolerance: 1e-6,
+                max_iterations: 100,
+                generic_ode_solver: GenericOdeSolverPolicy::default(),
+                population_carry_over_budget: None,
+            },
+        )
+        .unwrap();
+        let report = evaluate_geometry_first(&model, &pop, &evaluation, "marginalized-geometry");
+
+        assert!(report.provenance_summary.marginalized > 0);
+        let KappaShrinkage::GeometryFirst(stats) = &report.kappa_shrinkage[0] else {
+            panic!("expected GeometryFirst rollup");
+        };
+        assert!(stats.marginalized_count > 0);
+
+        for entry in &report.subjects {
+            let group_marginalized = entry
+                .provenance
+                .iter()
+                .any(|p| matches!(p, KappaCoordinateProvenance::Marginalized));
+            if group_marginalized {
+                assert!(
+                    entry.information_distance.is_none(),
+                    "a marginalized group must report no information distance, got {:?}",
+                    entry.information_distance
+                );
+            }
+        }
+    }
+
+    /// A pinned coordinate's `d_info²_g` is reported (not `None`) but its `provenance` still reads
+    /// `Pinned` — reusing `pooled_shrinkage_excludes_pinned_coordinates_...`'s design, which pins
+    /// two sparse occasions' coordinates at a moderate screening threshold while estimating two
+    /// richly-sampled ones.
+    #[test]
+    fn geometry_first_reports_pinned_groups_with_provenance_intact() {
+        use crate::composed_latent_treatment::{
+            CarryOverTreatment, ComposedLatentTreatmentPolicy, ScreeningRule,
+        };
+
+        let model = iv_plan(false, 0.3, 0.5);
+        let subject = subject_from(
+            &[
+                (0.0, Some(100.0)),
+                (2.0, None),
+                (4.0, None),
+                (6.0, None),
+                (8.0, None),
+                (12.0, Some(100.0)),
+                (24.0, Some(100.0)),
+                (26.0, None),
+                (28.0, None),
+                (30.0, None),
+                (32.0, None),
+                (36.0, Some(100.0)),
+            ],
+            1.0,
+        );
+        let pop = population(vec![subject]);
+        let evaluation = evaluate_population_occasion_aware(
+            &model,
+            &pop,
+            &OccasionPopulationSettings {
+                treatment: OccasionPopulationTreatment::Composed(ComposedLatentTreatmentPolicy {
+                    structural_marginalization: false,
+                    screening: ScreeningRule::RelativeInformation { threshold: 1e-4 },
+                    carry_over: CarryOverTreatment::Joint,
+                }),
+                tolerance: 1e-6,
+                max_iterations: 100,
+                generic_ode_solver: GenericOdeSolverPolicy::default(),
+                population_carry_over_budget: None,
+            },
+        )
+        .unwrap();
+        let report = evaluate_geometry_first(&model, &pop, &evaluation, "pinned-geometry");
+
+        assert!(report.provenance_summary.pinned > 0);
+        let pinned_entries: Vec<_> = report
+            .subjects
+            .iter()
+            .filter(|s| {
+                s.provenance
+                    .iter()
+                    .all(|p| matches!(p, KappaCoordinateProvenance::Pinned { .. }))
+            })
+            .collect();
+        assert!(
+            !pinned_entries.is_empty(),
+            "expected at least one fully-pinned occasion group at this threshold"
+        );
+        for entry in &pinned_entries {
+            assert!(
+                entry.information_distance.is_some(),
+                "a pinned group's information distance must be reported, not None"
+            );
+        }
+
+        let KappaShrinkage::GeometryFirst(stats) = &report.kappa_shrinkage[0] else {
+            panic!("expected GeometryFirst rollup");
+        };
+        assert_eq!(stats.pinned_count, pinned_entries.len());
+        assert!(stats.pinned_median_information_distance.is_some());
     }
 }
