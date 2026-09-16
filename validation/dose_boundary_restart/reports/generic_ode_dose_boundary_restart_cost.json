@@ -9,7 +9,7 @@
       "inter_dose_interval_hours": 24.0,
       "solves_per_conditional_mode_pass": 30,
       "total_conditional_mode_passes": 28,
-      "evaluate_population_ms": 53.394375000000004,
+      "evaluate_population_ms": 54.195167000000005,
       "evaluate_population_telemetry": {
         "schema_version": "mantra.solver-telemetry/v1alpha1",
         "by_order": [
@@ -29,8 +29,8 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 1.0800179712643152,
             "error_test_failure_rate": 0.0,
-            "construction_wall_time_ns": 1660246,
-            "mean_construction_wall_time_ns": 1976.4833333333333
+            "construction_wall_time_ns": 1829513,
+            "mean_construction_wall_time_ns": 2177.991666666667
           },
           {
             "order": "first",
@@ -67,8 +67,8 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 1.1585415657558575,
             "error_test_failure_rate": 0.020865980948039244,
-            "construction_wall_time_ns": 8221795,
-            "mean_construction_wall_time_ns": 14424.201754385966
+            "construction_wall_time_ns": 9297158,
+            "mean_construction_wall_time_ns": 16310.803508771929
           },
           {
             "order": "higher",
@@ -163,7 +163,7 @@
         "mean_native_sens_closure_calls_per_solve": 0.0,
         "mean_directional_jac_closure_calls_per_solve": 0.0
       },
-      "gradient_ms": 93.558167,
+      "gradient_ms": 92.604416,
       "gradient_telemetry": {
         "schema_version": "mantra.solver-telemetry/v1alpha1",
         "by_order": [
@@ -183,8 +183,8 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 1.0800179712643152,
             "error_test_failure_rate": 0.0,
-            "construction_wall_time_ns": 1311448,
-            "mean_construction_wall_time_ns": 1561.247619047619
+            "construction_wall_time_ns": 1541752,
+            "mean_construction_wall_time_ns": 1835.4190476190477
           },
           {
             "order": "first",
@@ -221,8 +221,8 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 1.1625350339473328,
             "error_test_failure_rate": 0.021290148528948907,
-            "construction_wall_time_ns": 5464997,
-            "mean_construction_wall_time_ns": 7590.273611111111
+            "construction_wall_time_ns": 5907956,
+            "mean_construction_wall_time_ns": 8205.494444444445
           },
           {
             "order": "higher",
@@ -240,8 +240,8 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 1.383368007067742,
             "error_test_failure_rate": 0.045712331499900255,
-            "construction_wall_time_ns": 2813004,
-            "mean_construction_wall_time_ns": 18753.36
+            "construction_wall_time_ns": 2845420,
+            "mean_construction_wall_time_ns": 18969.466666666667
           },
           {
             "order": "directional",
@@ -320,7 +320,7 @@
       "fit": {
         "converged": false,
         "outer_iterations": 10,
-        "wall_time_ms": 1071.463834,
+        "wall_time_ms": 1079.65575,
         "final_objective": 63.21282170985312,
         "telemetry": {
           "schema_version": "mantra.solver-telemetry/v1alpha1",
@@ -341,8 +341,8 @@
               "mean_targets_per_solve": 1.1,
               "mean_newton_iterations_per_step": 1.078815219057974,
               "error_test_failure_rate": 0.0,
-              "construction_wall_time_ns": 12430154,
-              "mean_construction_wall_time_ns": 1367.4536853685368
+              "construction_wall_time_ns": 12838734,
+              "mean_construction_wall_time_ns": 1412.4019801980198
             },
             {
               "order": "first",
@@ -360,8 +360,8 @@
               "mean_targets_per_solve": 1.1,
               "mean_newton_iterations_per_step": 3.2700862662709285,
               "error_test_failure_rate": 0.008448247669918788,
-              "construction_wall_time_ns": 5338361,
-              "mean_construction_wall_time_ns": 3235.370303030303
+              "construction_wall_time_ns": 5746811,
+              "mean_construction_wall_time_ns": 3482.9157575757577
             },
             {
               "order": "second",
@@ -379,8 +379,8 @@
               "mean_targets_per_solve": 1.1,
               "mean_newton_iterations_per_step": 1.160508896185858,
               "error_test_failure_rate": 0.02027986827934768,
-              "construction_wall_time_ns": 60642809,
-              "mean_construction_wall_time_ns": 6437.665498938429
+              "construction_wall_time_ns": 60342052,
+              "mean_construction_wall_time_ns": 6405.738004246285
             },
             {
               "order": "higher",
@@ -398,8 +398,8 @@
               "mean_targets_per_solve": 1.1,
               "mean_newton_iterations_per_step": 1.384176704990481,
               "error_test_failure_rate": 0.04562553955394968,
-              "construction_wall_time_ns": 24271816,
-              "mean_construction_wall_time_ns": 16181.210666666666
+              "construction_wall_time_ns": 25402975,
+              "mean_construction_wall_time_ns": 16935.316666666666
             },
             {
               "order": "directional",
@@ -484,7 +484,7 @@
       "inter_dose_interval_hours": 168.0,
       "solves_per_conditional_mode_pass": 30,
       "total_conditional_mode_passes": 26,
-      "evaluate_population_ms": 75.27679099999999,
+      "evaluate_population_ms": 79.71445800000001,
       "evaluate_population_telemetry": {
         "schema_version": "mantra.solver-telemetry/v1alpha1",
         "by_order": [
@@ -504,8 +504,8 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 1.1381386227098953,
             "error_test_failure_rate": 0.0,
-            "construction_wall_time_ns": 1032494,
-            "mean_construction_wall_time_ns": 1323.7102564102563
+            "construction_wall_time_ns": 1311904,
+            "mean_construction_wall_time_ns": 1681.928205128205
           },
           {
             "order": "first",
@@ -542,8 +542,8 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 1.1651933870313598,
             "error_test_failure_rate": 0.0068685212400842535,
-            "construction_wall_time_ns": 3171558,
-            "mean_construction_wall_time_ns": 5873.2555555555555
+            "construction_wall_time_ns": 3187375,
+            "mean_construction_wall_time_ns": 5902.5462962962965
           },
           {
             "order": "higher",
@@ -638,7 +638,7 @@
         "mean_native_sens_closure_calls_per_solve": 0.0,
         "mean_directional_jac_closure_calls_per_solve": 0.0
       },
-      "gradient_ms": 184.153167,
+      "gradient_ms": 182.836667,
       "gradient_telemetry": {
         "schema_version": "mantra.solver-telemetry/v1alpha1",
         "by_order": [
@@ -658,8 +658,8 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 1.1381386227098953,
             "error_test_failure_rate": 0.0,
-            "construction_wall_time_ns": 1105774,
-            "mean_construction_wall_time_ns": 1417.6589743589743
+            "construction_wall_time_ns": 1195731,
+            "mean_construction_wall_time_ns": 1532.9884615384615
           },
           {
             "order": "first",
@@ -696,8 +696,8 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 1.165508844804125,
             "error_test_failure_rate": 0.00684803033868421,
-            "construction_wall_time_ns": 4581257,
-            "mean_construction_wall_time_ns": 6639.502898550724
+            "construction_wall_time_ns": 4539315,
+            "mean_construction_wall_time_ns": 6578.717391304348
           },
           {
             "order": "higher",
@@ -715,8 +715,8 @@
             "mean_targets_per_solve": 1.1,
             "mean_newton_iterations_per_step": 1.4225830349425854,
             "error_test_failure_rate": 0.02643536239041857,
-            "construction_wall_time_ns": 2558288,
-            "mean_construction_wall_time_ns": 17055.253333333334
+            "construction_wall_time_ns": 2529952,
+            "mean_construction_wall_time_ns": 16866.346666666668
           },
           {
             "order": "directional",
@@ -795,7 +795,7 @@
       "fit": {
         "converged": false,
         "outer_iterations": 10,
-        "wall_time_ms": 4488.532333,
+        "wall_time_ms": 4556.842625,
         "final_objective": 62.190227767746,
         "telemetry": {
           "schema_version": "mantra.solver-telemetry/v1alpha1",
@@ -816,8 +816,8 @@
               "mean_targets_per_solve": 1.1,
               "mean_newton_iterations_per_step": 1.1357336134154592,
               "error_test_failure_rate": 0.0,
-              "construction_wall_time_ns": 39199233,
-              "mean_construction_wall_time_ns": 1255.1787704130643
+              "construction_wall_time_ns": 41322923,
+              "mean_construction_wall_time_ns": 1323.1803714377202
             },
             {
               "order": "first",
@@ -835,8 +835,8 @@
               "mean_targets_per_solve": 1.1,
               "mean_newton_iterations_per_step": 3.3991679909784582,
               "error_test_failure_rate": 0.005537776867866966,
-              "construction_wall_time_ns": 5288260,
-              "mean_construction_wall_time_ns": 3205.0060606060606
+              "construction_wall_time_ns": 5539405,
+              "mean_construction_wall_time_ns": 3357.2151515151513
             },
             {
               "order": "second",
@@ -854,8 +854,8 @@
               "mean_targets_per_solve": 1.1,
               "mean_newton_iterations_per_step": 1.1619534925190058,
               "error_test_failure_rate": 0.007410747937306176,
-              "construction_wall_time_ns": 65594994,
-              "mean_construction_wall_time_ns": 6229.34415954416
+              "construction_wall_time_ns": 65127646,
+              "mean_construction_wall_time_ns": 6184.9616334283
             },
             {
               "order": "higher",
@@ -873,8 +873,8 @@
               "mean_targets_per_solve": 1.1,
               "mean_newton_iterations_per_step": 1.4225802783758197,
               "error_test_failure_rate": 0.026481791373859566,
-              "construction_wall_time_ns": 24871056,
-              "mean_construction_wall_time_ns": 16580.704
+              "construction_wall_time_ns": 25274407,
+              "mean_construction_wall_time_ns": 16849.604666666666
             },
             {
               "order": "directional",
@@ -959,7 +959,7 @@
       "inter_dose_interval_hours": 24.0,
       "solves_per_conditional_mode_pass": 58,
       "total_conditional_mode_passes": 40,
-      "evaluate_population_ms": 55.894791,
+      "evaluate_population_ms": 57.085916,
       "evaluate_population_telemetry": {
         "schema_version": "mantra.solver-telemetry/v1alpha1",
         "by_order": [
@@ -979,8 +979,8 @@
             "mean_targets_per_solve": 1.0,
             "mean_newton_iterations_per_step": 1.0582058786105102,
             "error_test_failure_rate": 0.0,
-            "construction_wall_time_ns": 3082674,
-            "mean_construction_wall_time_ns": 1328.7387931034482
+            "construction_wall_time_ns": 3256758,
+            "mean_construction_wall_time_ns": 1403.775
           },
           {
             "order": "first",
@@ -1017,8 +1017,8 @@
             "mean_targets_per_solve": 1.0,
             "mean_newton_iterations_per_step": 1.1290064972816192,
             "error_test_failure_rate": 0.016623330160291834,
-            "construction_wall_time_ns": 8401024,
-            "mean_construction_wall_time_ns": 6035.218390804598
+            "construction_wall_time_ns": 7771482,
+            "mean_construction_wall_time_ns": 5582.961206896552
           },
           {
             "order": "higher",
@@ -1113,7 +1113,7 @@
         "mean_native_sens_closure_calls_per_solve": 0.0,
         "mean_directional_jac_closure_calls_per_solve": 0.0
       },
-      "gradient_ms": 108.373083,
+      "gradient_ms": 106.387,
       "gradient_telemetry": {
         "schema_version": "mantra.solver-telemetry/v1alpha1",
         "by_order": [
@@ -1133,8 +1133,8 @@
             "mean_targets_per_solve": 1.0,
             "mean_newton_iterations_per_step": 1.0582058786105102,
             "error_test_failure_rate": 0.0,
-            "construction_wall_time_ns": 3022617,
-            "mean_construction_wall_time_ns": 1302.8521551724139
+            "construction_wall_time_ns": 3118894,
+            "mean_construction_wall_time_ns": 1344.3508620689656
           },
           {
             "order": "first",
@@ -1171,8 +1171,8 @@
             "mean_targets_per_solve": 1.0,
             "mean_newton_iterations_per_step": 1.1312723801688631,
             "error_test_failure_rate": 0.016954873141687893,
-            "construction_wall_time_ns": 10621486,
-            "mean_construction_wall_time_ns": 6314.79548156956
+            "construction_wall_time_ns": 10464374,
+            "mean_construction_wall_time_ns": 6221.387633769322
           },
           {
             "order": "higher",
@@ -1190,8 +1190,8 @@
             "mean_targets_per_solve": 1.0,
             "mean_newton_iterations_per_step": 1.3189531489635382,
             "error_test_failure_rate": 0.041557413545737894,
-            "construction_wall_time_ns": 4622791,
-            "mean_construction_wall_time_ns": 15940.658620689655
+            "construction_wall_time_ns": 4606379,
+            "mean_construction_wall_time_ns": 15884.065517241379
           },
           {
             "order": "directional",
@@ -1270,7 +1270,7 @@
       "fit": {
         "converged": false,
         "outer_iterations": 10,
-        "wall_time_ms": 2913.608542,
+        "wall_time_ms": 2937.166,
         "final_objective": 369.60621103501785,
         "telemetry": {
           "schema_version": "mantra.solver-telemetry/v1alpha1",
@@ -1291,8 +1291,8 @@
               "mean_targets_per_solve": 1.0,
               "mean_newton_iterations_per_step": 1.0570884856100389,
               "error_test_failure_rate": 0.0,
-              "construction_wall_time_ns": 93848996,
-              "mean_construction_wall_time_ns": 1231.4201962945467
+              "construction_wall_time_ns": 96964163,
+              "mean_construction_wall_time_ns": 1272.2952159764866
             },
             {
               "order": "first",
@@ -1310,8 +1310,8 @@
               "mean_targets_per_solve": 1.0,
               "mean_newton_iterations_per_step": 3.202225503717918,
               "error_test_failure_rate": 0.012161939313984169,
-              "construction_wall_time_ns": 9521437,
-              "mean_construction_wall_time_ns": 2984.7764890282133
+              "construction_wall_time_ns": 10369194,
+              "mean_construction_wall_time_ns": 3250.5310344827585
             },
             {
               "order": "second",
@@ -1329,8 +1329,8 @@
               "mean_targets_per_solve": 1.0,
               "mean_newton_iterations_per_step": 1.1278609571796252,
               "error_test_failure_rate": 0.01570626255129915,
-              "construction_wall_time_ns": 141147023,
-              "mean_construction_wall_time_ns": 6068.751526356523
+              "construction_wall_time_ns": 140141154,
+              "mean_construction_wall_time_ns": 6025.5032246968785
             },
             {
               "order": "higher",
@@ -1348,8 +1348,8 @@
               "mean_targets_per_solve": 1.0,
               "mean_newton_iterations_per_step": 1.3143635234986684,
               "error_test_failure_rate": 0.040897394821682455,
-              "construction_wall_time_ns": 46137489,
-              "mean_construction_wall_time_ns": 15909.47896551724
+              "construction_wall_time_ns": 46968119,
+              "mean_construction_wall_time_ns": 16195.903103448276
             },
             {
               "order": "directional",
@@ -1432,6 +1432,6 @@
     "mean_steps_per_solve_short_interval": 129.83690476190475,
     "mean_steps_per_solve_long_interval": 309.8615384615385,
     "steps_ratio_long_over_short": 2.3865444037638097,
-    "construction_wall_time_fraction_of_total": 0.020927299283197604
+    "construction_wall_time_fraction_of_total": 0.023459232299395956
   }
 }

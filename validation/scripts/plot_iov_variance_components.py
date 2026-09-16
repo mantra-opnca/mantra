@@ -49,6 +49,8 @@ TREATMENTS = [
     ("composed_tol_0_01", "composed, 0.01 nats", "#199e70"),
     ("composed_tol_0_1", "composed, 0.1 nats", "#e0559b"),
 ]
+# Decision Gate 1's chosen policy, where a section runs it alongside the three above.
+GATE1 = ("composed_gate1_default", "Gate 1 default", "#e8b84a")
 
 plt.rcParams.update(
     {
@@ -120,6 +122,20 @@ def profiles():
         color=TREATMENTS[1][2],
         label="composed, 0.01 nats",
     )
+    # Decision Gate 1: the same pipeline screening on estimated nats instead of relative
+    # information. It is the relative rule's departure from joint_laplace that this replaces.
+    nats_rows = [
+        r for r in continuity["rows"] if r.get("composed_nats_screening_minus_eta_only") is not None
+    ]
+    if nats_rows:
+        limit_ax.plot(
+            [r["pi"] for r in nats_rows],
+            [abs(r["composed_nats_screening_minus_eta_only"]) for r in nats_rows],
+            "v-",
+            color=GATE1[2],
+            label="composed, nats screening",
+            markersize=5,
+        )
     reference = [(r["pi"], abs(rows[0]["joint_minus_eta_only"]) * (r["pi"] / rows[0]["pi"]) ** 2) for r in rows]
     limit_ax.plot([p for p, _ in reference], [v for _, v in reference], ":", color=MUTED, label="π² reference")
     limit_ax.set_xscale("log")
@@ -258,7 +274,7 @@ def cohort():
     variants = sections["cohort"]["result"]["variants"]
     fig, axes = plt.subplots(1, len(variants), figsize=(7.0 * len(variants), 5.2), squeeze=False)
     for ax, (variant, entry) in zip(axes[0], variants.items()):
-        for key, label, color in TREATMENTS:
+        for key, label, color in [*TREATMENTS, GATE1]:
             profile = entry["profiles"].get(key)
             if profile is None:
                 continue
@@ -275,7 +291,7 @@ def cohort():
         if eta_only is not None:
             ax.axhline(eta_only, color=MUTED, linestyle=":", label="eta-only (π = 0)")
         if entry["pi_true"]:
-            ax.axvline(entry["pi_true"], color="#e8b84a", linestyle="--", label="true π")
+            ax.axvline(entry["pi_true"], color=MUTED, linestyle="--", label="true π")
         ax.set_xscale("log")
         style(ax, "π", "population NLL (nats)", f"K = 181 cohort, {variant}")
         ax.legend(fontsize=8)

@@ -2,57 +2,57 @@
   "timestamp": "2026-09-06T14:48:00Z",
   "two_compartment_comparison": {
     "iterations": 2000,
-    "mat_exp_state_us": 55.9875625,
-    "ode_state_us": 120.425083,
-    "state_speedup": 2.1509256274552047,
-    "mat_exp_sens_us": 50.646167,
-    "ode_sens_us": 2716.448209,
-    "sens_speedup": 53.635810366458735,
-    "mat_exp_hessian_us": 316.72583499999996,
-    "ode_hessian_us": 5402.155210000001,
-    "hessian_speedup": 17.05625058972534
+    "mat_exp_state_us": 51.6564585,
+    "ode_state_us": 94.9149375,
+    "state_speedup": 1.8374263404062048,
+    "mat_exp_sens_us": 45.919916,
+    "ode_sens_us": 2068.266791,
+    "sens_speedup": 45.04073550570084,
+    "mat_exp_hessian_us": 305.387085,
+    "ode_hessian_us": 3885.60625,
+    "hessian_speedup": 12.723544775968504
   },
   "dimension_scaling": [
     {
       "dimension": 2,
-      "mat_exp_time_ns": 319.8084,
-      "mat_exp_evals_per_sec": 3126872.214738575,
-      "cached_step_time_ns": 12.1521,
-      "cached_evals_per_sec": 82290303.73351108
+      "mat_exp_time_ns": 294.8584,
+      "mat_exp_evals_per_sec": 3391458.408510661,
+      "cached_step_time_ns": 10.90625,
+      "cached_evals_per_sec": 91690544.41260745
     },
     {
       "dimension": 4,
-      "mat_exp_time_ns": 572.675,
-      "mat_exp_evals_per_sec": 1746191.1206181517,
-      "cached_step_time_ns": 19.60205,
-      "cached_evals_per_sec": 51015072.40314151
+      "mat_exp_time_ns": 509.1,
+      "mat_exp_evals_per_sec": 1964250.6383814574,
+      "cached_step_time_ns": 18.55,
+      "cached_evals_per_sec": 53908355.795148246
     },
     {
       "dimension": 8,
-      "mat_exp_time_ns": 1423.0834,
-      "mat_exp_evals_per_sec": 702699.5044703635,
-      "cached_step_time_ns": 38.93545,
-      "cached_evals_per_sec": 25683535.184516937
+      "mat_exp_time_ns": 1274.2918,
+      "mat_exp_evals_per_sec": 784749.615433451,
+      "cached_step_time_ns": 37.1125,
+      "cached_evals_per_sec": 26945099.360053893
     },
     {
       "dimension": 16,
-      "mat_exp_time_ns": 9507.8418,
-      "mat_exp_evals_per_sec": 105176.33980826227,
-      "cached_step_time_ns": 113.7375,
-      "cached_evals_per_sec": 8792174.96428179
+      "mat_exp_time_ns": 4246.925,
+      "mat_exp_evals_per_sec": 235464.48312602646,
+      "cached_step_time_ns": 94.0292,
+      "cached_evals_per_sec": 10634994.235833123
     }
   ],
   "caching_speedup": {
     "dimension": 7,
     "steps": 100,
-    "uncached_total_us": 125.23200000000001,
-    "cached_total_us": 3.033332,
-    "speedup": 41.28529287265621
+    "uncached_total_us": 108.3035,
+    "cached_total_us": 2.68075,
+    "speedup": 40.40044763592278
   },
   "summary": {
-    "two_comp_state_speedup": 2.1509256274552047,
-    "two_comp_sens_speedup": 53.635810366458735,
-    "caching_speedup_100_steps": 41.28529287265621,
-    "key_takeaway": "Matrix Exponential achieves a 2.2x speedup for state simulation and 53.6x for sensitivities over diffsol BDF, with up to 41.3x speedup under transition matrix caching."
+    "two_comp_state_speedup": 1.8374263404062048,
+    "two_comp_sens_speedup": 45.04073550570084,
+    "caching_speedup_100_steps": 40.40044763592278,
+    "key_takeaway": "Matrix Exponential achieves a 1.8x speedup for state simulation and 45.0x for sensitivities over diffsol BDF, with up to 40.4x speedup under transition matrix caching."
   }
 }

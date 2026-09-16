@@ -247,7 +247,10 @@ nats number with the Laplace `logdet` term included.
   - **Fail fast.** A gradient-norm search stops with `LineSearchExhausted` below a `2⁻²⁰`
     backtrack. The composed fallback then costs 0.6–0.7 ms, 2–3× joint.
   - **The prior trust region.** Each block step is bounded by one prior standard deviation per
-    coordinate, doubling after every step the line search accepts in full. The estimating equation has
+    coordinate, doubling after every step the line search accepts in full. (Decision Gate 1 later
+    gave the *screened full-width* path the same bound, for the same reason on the other side: see
+    its own note under the guards. That regenerated §5's calibration values within 2e-8 nats and
+    changed nothing qualitative.) The estimating equation has
     more than one root on sparse data at large `π`, and an unbounded Jacobian step out of the prior
     mean could land in a far root's basin, converge there, and be *accepted* by both nats checks —
     their estimate is local to whatever root was reached. Bounding the first steps keeps the search on
@@ -351,6 +354,20 @@ search settles on, which is the thing the checks cannot judge for themselves. It
 estimate, so a rejected subject never pays for the check pass. The distance is reported whether or
 not the policy gates on it.
 
+### A defect the π → 0 check found
+
+The screened **full-width fallback** had no prior trust region where the block path did. Screening can
+pin every kappa — which is what happens as π → 0 — and the residuals those coordinates would have
+absorbed then fall to eta alone. The undamped Newton step from the prior mean can be large enough
+that no backtrack of it is even evaluable, and the search stops at iteration 1 having gone nowhere:
+**850 nats against `joint_laplace`'s 31** on one subject at π = 0.003, moving the population
+objective by +1275. Giving that path the same bound fixed it, and regenerated §5's calibration
+values within 2e-8 nats.
+
+It is guarded by the π → 0 continuity check in `verify_iov_variance_components.py`, which is what
+found it. No unit-scale fixture reproduces it: the geometry needs the simulated cohort's own eta
+draws, and hand-built subjects at this π converge with or without the trust region.
+
 ### 4. A population carry-over budget (`population_carry_over_budget`)
 
 A per-subject tolerance admits each subject on its own; the accepted errors then add up over the
@@ -450,9 +467,9 @@ four guards above.
 | Choice | Decided | Why, in one line |
 |---|---|---|
 | Structural trimming | on | Exact, never worse. |
-| Screening rule | `EstimatedNats { 1e-3 }` | The relative rule pins everything as π → 0; this holds the same design to 0.003 nats and matches it exactly at π ≥ 0.03. |
+| Screening rule | `EstimatedNats { 1e-3 }` | The relative rule pins everything as π → 0: +9.44 nats at π = 0.01 on 60 subjects, against a 7.55-nat IOV signal. This holds the same design to +0.008, and matches it exactly at π ≥ 0.03. |
 | Carry-over check | lookahead-1 | As accurate as full-width on every case measured, at a cost independent of `K`. |
-| Carry-over tolerance | `PerSwitch { 1e-4, floor 1e-2 }` | An absolute tolerance rejects the rich subjects the fallback costs most on: 2.4 s against joint's 1.8 s at K = 181, where the per-switch form keeps the block result in 32 ms. |
+| Carry-over tolerance | `PerSwitch { 1e-4, floor 1e-2 }` | An absolute tolerance rejects the subjects whose error accumulated over the most switches — the rich ones the fallback costs most on. Over the K = 181 cohort it takes the population from 164 s to 57 s (as is) and 110 s to 13 s (resimulated), against joint's 1862 s and 2401 s. |
 | Search direction | `LookaheadJacobian` | Converges on 298 of 300 cohort subjects; the arrow direction stalls on 35–50 and each pays twice. |
 | Mode guard | 3 prior sd | A far root 4.17 sd out survived every nats tolerance (+27.6 nats). 6 misses it, 4 leaves +7.8, 3 leaves +0.20. |
 | Population budget | 0.1 nats | Bounds accumulated *estimated* error, which a per-subject rule cannot: +0.138 → +0.041 nats for 7 re-runs at π = 0.57. |
@@ -463,7 +480,8 @@ Three findings shaped the choices more than the sweeps did:
 - **The two guards are complementary, and neither substitutes for the other.** The population budget
   does *not* catch a far root: the far root's own estimate is small by construction, so at π = 0.8 the
   budget moved +27.58 nats to +27.53. The mode guard does not bound accumulated error either — it
-  fires on nothing at π ≤ 0.57, where the budget does its work.
+  fires on nothing at π ≤ 0.57, where the budget does its work. Together they beat either alone at
+  every π measured (+0.107, +0.041, +0.131).
 - **The mode guard never drops a subject.** It sends it to the exact carrier, so a tight limit costs
   time, not correctness. That is what makes 3 prior standard deviations acceptable when a genuinely
   distant mode is possible: those subjects are evaluated exactly, just more slowly.

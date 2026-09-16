@@ -541,9 +541,10 @@ fn guards(design: &Design, pis: &[f64], budget: f64) -> Value {
                 composed_with(nats_screening(), absolute(0.01), None),
                 Some(budget),
             ));
+            // Both guards together, each at the value Gate 1 chose.
             variants.push(row(
                 "nats_screening_mode_guard_and_budget",
-                composed_with(nats_screening(), absolute(0.01), Some(MODE_GUARD_SWEEP[1])),
+                composed_with(nats_screening(), absolute(0.01), Some(PRODUCTION_MODE_GUARD)),
                 Some(budget),
             ));
             json!({"pi": pi, "joint_laplace_nll": reference, "variants": variants,
@@ -1464,7 +1465,20 @@ fn cohort(root: &Path) -> Value {
     assert_eq!(as_is.subjects.len(), 300);
     let resimulated = simulate_population(&plan, &as_is, 0, "cohort/resimulated");
     let grid = [PI_MIN, 0.01, 0.03, 0.1, 0.2, 0.3, 0.45];
-    let cohort_treatments = [treatments()[0], treatments()[1], treatments()[2]];
+    // The three §6 treatments, plus Gate 1's chosen policy: this profile is where the relative
+    // screening rule moved the as-is minimum from pi = 0.03 to 0.1, so it is where the nats rule
+    // has to put it back.
+    let cohort_treatments = [
+        treatments()[0],
+        treatments()[1],
+        treatments()[2],
+        Treatment {
+            name: "composed_gate1_default",
+            treatment: OccasionPopulationTreatment::Composed(
+                ComposedLatentTreatmentPolicy::production(),
+            ),
+        },
+    ];
     let mut variants = serde_json::Map::new();
     for (variant, data, pi_true) in [
         ("as_is", &as_is, 0.0),
@@ -1489,12 +1503,12 @@ fn cohort(root: &Path) -> Value {
             for &pi in &grid {
                 let started = Instant::now();
                 let model = plan.with_pi(&[vec![pi * pi]]).unwrap();
-                let evaluation = evaluate_population_occasion_aware(
-                    &model,
-                    data,
-                    &settings(treatment.treatment),
-                )
-                .unwrap();
+                let mut run = settings(treatment.treatment);
+                if treatment.name == "composed_gate1_default" {
+                    run.population_carry_over_budget =
+                        Some(PRODUCTION_POPULATION_CARRY_OVER_BUDGET_NATS);
+                }
+                let evaluation = evaluate_population_occasion_aware(&model, data, &run).unwrap();
                 tally.add(&evaluation);
                 let seconds = started.elapsed().as_secs_f64();
                 println!(
@@ -1506,6 +1520,10 @@ fn cohort(root: &Path) -> Value {
                     "failed_subjects": evaluation.failed_subjects,
                     "non_converged_subjects": evaluation.non_converged_subjects,
                     "fallback_subjects": evaluation.fallback_subjects,
+                    "estimated_carry_over_error_nats": evaluation.estimated_carry_over_error_nats,
+                    "estimated_carry_over_error_nats_after_budget":
+                        evaluation.estimated_carry_over_error_nats_after_budget,
+                    "budget_reruns": evaluation.budget_reruns,
                     "wall_time_s": seconds,
                 }));
             }

@@ -138,6 +138,77 @@ if args.mode != "cohort":
                     f"objective by {gain:.3g}, more than the {exact_gain:.3g} gain it approximates",
                 )
 
+    # Decision Gate 1's guards (README section 7). The far root is the case the per-subject nats
+    # tolerance cannot see, so these are the checks that the guards, not the tolerance, catch it.
+    guards = sections["guards"]["result"]
+    chosen = min(guards["mode_guard_sweep"])
+    prefix = "nats_screening_mode_guard_"
+    for row in guards["rows"]:
+        variants = {v["variant"]: v for v in row["variants"]}
+        # Rust prints 3.0 as "3", so match the sweep's tightest limit by value, not by spelling.
+        def limit_of(name):
+            suffix = name[len(prefix) :]
+            try:
+                return float(suffix)
+            except ValueError:
+                return None
+
+        guard_keys = [n for n in variants if n.startswith(prefix) and limit_of(n) is not None]
+        guard_key = min(guard_keys, key=limit_of)
+        check(
+            limit_of(guard_key) == chosen,
+            f"guards: the tightest swept mode guard is {guard_key}, not the reported {chosen}",
+        )
+        baseline = variants["relative_screening_tol_0_01"]["offset_vs_joint"]
+        guarded = variants[guard_key]["offset_vs_joint"]
+        # The combined row must use the same guard as the tightest swept one, or the table reads as
+        # though the chosen guard were weaker than it is.
+        combined = variants.get("nats_screening_mode_guard_and_budget")
+        if combined is not None and finite(guarded) and finite(combined["offset_vs_joint"]):
+            check(
+                abs(combined["offset_vs_joint"]) <= abs(guarded) + 1e-6,
+                f"guards: at pi={row['pi']} the mode-guard-and-budget row is "
+                f"{combined['offset_vs_joint']:.3g} nats out, worse than the mode guard alone at "
+                f"{guarded:.3g} — it is probably not using the same limit",
+            )
+        if not (finite(baseline) and finite(guarded)):
+            continue
+        # The tightest swept guard must never be worse than no guard, and must bound the offset
+        # where an unguarded run is far out.
+        check(
+            abs(guarded) <= abs(baseline) + 1e-6,
+            f"guards: at pi={row['pi']} the mode guard at {chosen} leaves {guarded:.3g} nats "
+            f"against {baseline:.3g} unguarded",
+        )
+        if abs(baseline) > 1.0:
+            check(
+                abs(guarded) < 1.0,
+                f"guards: at pi={row['pi']} an unguarded run is {baseline:.3g} nats out and the "
+                f"mode guard at {chosen} still leaves {guarded:.3g}",
+            )
+    # The budget must bring the population estimate within itself whenever it re-runs anything,
+    # and must never re-run without being over.
+    budget = guards["population_budget_nats"]
+    for row in guards["rows"]:
+        for variant in row["variants"]:
+            if "budget" not in variant["variant"]:
+                continue
+            before = variant["estimated_carry_over_error_nats"]
+            after = variant["estimated_carry_over_error_nats_after_budget"]
+            reruns = variant["budget_reruns"]
+            if reruns:
+                check(
+                    after <= budget + 1e-9,
+                    f"guards: at pi={row['pi']} the budget re-ran {reruns} subjects and still "
+                    f"leaves {after:.3g} nats against a budget of {budget:.3g}",
+                )
+            else:
+                check(
+                    before <= budget + 1e-9,
+                    f"guards: at pi={row['pi']} the population estimate is {before:.3g} nats, over "
+                    f"the {budget:.3g} budget, but nothing was re-run",
+                )
+
     for row in sections["information"]["result"]["rows"]:
         check(
             row["max_relative_step_disagreement"] < 0.25,

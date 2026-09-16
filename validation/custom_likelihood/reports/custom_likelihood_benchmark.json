@@ -1,15 +1,15 @@
 {
   "record_microbenchmark": {
-    "fd_5pt_ns_per_eval": 209.6729,
-    "higher_order_ns_per_eval": 962.55,
+    "fd_5pt_ns_per_eval": 209.1583,
+    "higher_order_ns_per_eval": 976.7333,
     "iterations_scalar": 100000,
-    "scalar_ns_per_eval": 107.00709,
-    "second_order_ns_per_eval": 884.005
+    "scalar_ns_per_eval": 66.12292,
+    "second_order_ns_per_eval": 777.02833
   },
   "subject_gradient_hessian": {
-    "exact_ad_us_per_eval": 17.7572,
-    "finite_difference_us_per_eval": 26.1494,
+    "exact_ad_us_per_eval": 18.2204,
+    "finite_difference_us_per_eval": 25.887,
     "iterations": 5000,
-    "speedup_ratio": 1.472608294100421
+    "speedup_ratio": 1.420770125793067
   }
 }

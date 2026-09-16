@@ -790,7 +790,7 @@ error {worst_kept:.4} nats, {rejected_below_1e_2} rejected despite < 0.01 nats, 
             "relative_information_threshold": RELATIVE_THRESHOLD,
             "normalized_dropped_sensitivity_tolerance": FALLBACK_TOLERANCE,
             "nats_tolerance": NATS_TOLERANCE,
-            "note": "evidence settings, not Decision Gate 1 defaults",
+            "note": "evidence settings, not the production defaults Decision Gate 1 chose (see ComposedLatentTreatmentPolicy::production and validation/iov/README.md section 7)",
         },
         "oral_ka_regimen": {
             "model": {"CL": 1.0, "V": 10.0, "Ka": 0.8, "q": 3, "r": 1, "pi_ka": PI_KA,
