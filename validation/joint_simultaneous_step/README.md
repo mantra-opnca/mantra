@@ -38,6 +38,12 @@ experimental variable.
   1.0 s against 10.7 s (and against 2.5 s curvature-free, because it also cuts the rejected
   trials from 27 to 6). The secant is the default for the trust-region and Monte Carlo steps;
   the exact model stays reachable as the reference.
+- **Step 3: a Steihaug–Toint trust region on the joint space converges to the same fixed points**
+  as Levenberg–Marquardt on every fixture but Tier 4 from the conditional modes (below), at the
+  cost of more iterations everywhere (tCG is more conservative than a scalar damping raised by a
+  fixed factor on rejection) — and it turns Tier 6's zero-initialization divergence, round 1's
+  worst failure mode, into an honest `TrustRegionCollapsed` after 60 iterations instead of a
+  200-iteration run to a gradient norm of 7e11.
 - **The joint-penalized merit (joint MAP) converges fastest and is biased everywhere:** marginal
   objective 0.4–13.6 nats worse, fixed effects 5–80% off, Omega diagonals shrunk 0.4–1.0× —
   issue #21 Q1 as a number. Acceptance must be on a marginal-consistent merit.
@@ -69,6 +75,25 @@ commit. The IOV fitting substrate this issue was briefly routed through has its 
 ---
 
 ## 1. Method
+
+**Step control.** Round 1 (and steps 1–2 above) control the step by a scalar
+Levenberg–Marquardt damping `lambda`, raised ×4 on a rejected trial (and ×10 more if a damped
+block still fails to factor) and lowered ÷3 on a well-predicted one — `JointStepControl::LevenbergMarquardt`.
+Round 2 step 3 adds `JointStepControl::TrustRegion`: a Steihaug–Toint truncated-CG solve on the
+full joint space `[theta; eta_1; ...; eta_N]` against a matrix-free arrow operator
+(`JointArrowOperator`, block products only — `y_theta = Σ_i(H_θθ,i v_theta + C_iᵀ v_ηi)`,
+`y_ηi = C_i v_theta + H_ηη,i v_ηi`), preconditioned by the block-Jacobi metric of that same arrow
+matrix (`BlockJacobiMetric`: the summed `theta`-`theta` block and each subject's `eta`-`eta`
+block, each Cholesky-floored to positive definiteness — one `q x q` solve per subject, the `N q`
+block never assembled), with `fit_rtr`'s own radius rule
+(`update_trust_region_radius`: shrink on `rho < 0.25`, grow on `rho > 0.75` near the boundary,
+bounded resets before a genuine `TrustRegionCollapsed` report). Both `steihaug_toint_tcg`
+(dense) and the new metric-agnostic `steihaug_toint_tcg_with` (inner product and preconditioner
+given as closures) are the same algorithm, checked equal at machine precision on `fit_rtr`'s own
+existing reference-oracle tests. `crates/mantra-fit/src/joint_simultaneous.rs`'s own tests check
+the arrow operator and preconditioner against a dense assembly of the model's blocks, and check
+that an unconstrained trust-region step (radius `1e6`) at a positive-definite point matches the
+undamped Newton step (`lambda = 1e-12`) both directly and via a machine-tolerance tCG solve.
 
 State: `theta = [fixed_log; residual_log; omega_log_cholesky]` and every subject's `eta_i`. Each
 outer iteration evaluates, per subject at the *carried* `eta_i`,
@@ -116,6 +141,8 @@ modes. Not reachable from `OptimizerKind`/the CLI (same status as `fit_rtr_intri
 | `simultaneous/laplace_at_eta/modes` | the joint step, Laplace merit, `eta` initialized at the conditional modes of the initial `theta` (the only mode search it runs), log-determinant curvature excluded (round 1's baseline) |
 | `simultaneous/laplace_at_eta/modes/exact_curvature` | the same with the log-determinant's exact fourth-order curvature in the model (round 2, step 1) |
 | `simultaneous/laplace_at_eta/modes/secant_curvature` | the same with the per-subject SR1 secant model of that curvature (round 2, step 2) |
+| `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | the secant-curvature arm under the joint trust region instead of Levenberg-Marquardt (round 2, step 3) |
+| `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | the same, `eta` initialized at zero |
 | `simultaneous/laplace_at_eta/zero` | the same, `eta` initialized at zero (no mode search anywhere) |
 | `simultaneous/joint_penalized/modes` | the joint step on the joint penalized merit |
 
@@ -142,6 +169,8 @@ relative fixed-effect distance to RTR's estimate; `Ω ratio` the diagonal ratios
 | | `simultaneous/laplace_at_eta/modes` | yes | 12 | −20.9097 | +1.7e-7 | 0.00% | 1.000, 1.000 | 3.8e-4 | 4 ms |
 | | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 12 | −20.9097 | +1.6e-7 | 0.00% | 1.000, 1.000 | 3.8e-4 | 10 ms |
 | | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 13 | −20.9097 | +1.8e-8 | 0.00% | 1.000, 1.000 | 3.8e-4 | 4 ms |
+| | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 14 | −20.9097 | +7.6e-8 | 0.00% | 1.000, 1.000 | 3.8e-4 | 5 ms |
+| | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 20 | −20.9097 | +4.8e-8 | 0.00% | 1.000, 1.000 | 3.8e-4 | 6 ms |
 | | `simultaneous/laplace_at_eta/zero` | yes | 13 | −20.9097 | +2.5e-6 | 0.01% | 1.001, 1.001 | 3.8e-4 | 4 ms |
 | | `simultaneous/joint_penalized/modes` | yes | 12 | −19.5297 | **+1.38** | 22.4% | 0.995, 0.998 | 1e-8 | 2 ms |
 | tier1_well_conditioned | `rtr` | yes | 10 | −116.5725 | | | | | 28 ms |
@@ -149,6 +178,8 @@ relative fixed-effect distance to RTR's estimate; `Ω ratio` the diagonal ratios
 | | `simultaneous/laplace_at_eta/modes` | yes | 10 | −116.5725 | +1.5e-6 | 0.01% | 1.000 | 2.7e-4 | 6 ms |
 | | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 10 | −116.5725 | +1.5e-6 | 0.01% | 1.000 | 2.7e-4 | 18 ms |
 | | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 10 | −116.5725 | +1.5e-6 | 0.01% | 1.000 | 2.7e-4 | 5 ms |
+| | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 14 | −116.5725 | +8.4e-9 | 0.01% | 1.000 | 2.7e-4 | 8 ms |
+| | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 21 | −116.5725 | +8.5e-9 | 0.01% | 1.000 | 2.7e-4 | 11 ms |
 | | `simultaneous/laplace_at_eta/zero` | yes | 10 | −116.5725 | +1.5e-6 | 0.01% | 1.000 | 2.7e-4 | 5 ms |
 | | `simultaneous/joint_penalized/modes` | yes | 10 | −116.1621 | **+0.41** | 5.1% | 0.996 | 7e-7 | 3 ms |
 | mixed_domain_chart | `rtr` | yes | 6 | 18.1781 | | | | | 131 ms |
@@ -156,6 +187,8 @@ relative fixed-effect distance to RTR's estimate; `Ω ratio` the diagonal ratios
 | | `simultaneous/laplace_at_eta/modes` | yes | 4 | 18.1781 | +3.7e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 12 ms |
 | | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 3 | 18.1781 | +3.6e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 69 ms |
 | | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 4 | 18.1781 | +3.6e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 16 ms |
+| | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 10 | 18.1781 | +3.6e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 31 ms |
+| | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 18 | 18.1781 | +3.6e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 51 ms |
 | | `simultaneous/laplace_at_eta/zero` | yes | 13 | 18.1781 | +3.7e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 30 ms |
 | | `simultaneous/joint_penalized/modes` | yes | 3 | 22.2373 | **+4.06** | 10.2% | 0.993, 0.974 | 4e-8 | 4 ms |
 
@@ -168,6 +201,8 @@ relative fixed-effect distance to RTR's estimate; `Ω ratio` the diagonal ratios
 | | `simultaneous/laplace_at_eta/modes` | yes | 189 | −10.8753 | **−1.08** | 11.7% | 0.87, 1.06, 1.07 | 4.4e-3 | 2486 ms | 9.9e-3 |
 | | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | **72** | −10.8806 | **−1.09** | 11.7% | 0.87, 1.06, 1.06 | 4.3e-3 | 11288 ms | 5.6e-3 |
 | | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | **66** | −10.8806 | **−1.09** | 11.7% | 0.87, 1.06, 1.06 | 4.3e-3 | **1029 ms** | 3.7e-3 |
+| | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | **no** (200 it. cap) | 200 | −10.8797 | −1.09 | 11.7% | 0.87, 1.06, 1.06 | 4.3e-3 | 2503 ms | osc. 0.9–5.4 |
+| | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 128 | −10.8806 | **−1.09** | 11.7% | 0.87, 1.06, 1.06 | 4.3e-3 | 2021 ms | 1.0e-4 |
 | | `simultaneous/laplace_at_eta/zero` | yes | 199 | −10.8756 | **−1.08** | 11.7% | 0.87, 1.06, 1.07 | 4.4e-3 | 2593 ms | 9.7e-3 |
 | | `simultaneous/joint_penalized/modes` | error | | | | | | | | Cholesky failed at a trial |
 | near_singular_omega | `rtr` | yes | 10 | −32.9843 | | | | | 60 ms | 1e-8 |
@@ -175,6 +210,8 @@ relative fixed-effect distance to RTR's estimate; `Ω ratio` the diagonal ratios
 | | `simultaneous/laplace_at_eta/modes` | yes | 136 | −32.9843 | +3.2e-5 | 0.08% | 1.000, 1.002, 1.001 | 5.0e-3 | 93 ms | 9.8e-3 |
 | | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | **26** | −32.9843 | +3.6e-5 | 0.07% | 1.000, 1.002, 1.001 | 5.0e-3 | 156 ms | 1.7e-4 |
 | | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | **26** | −32.9843 | +3.8e-5 | 0.08% | 1.000, 1.002, 1.001 | 5.0e-3 | **25 ms** | 8.1e-3 |
+| | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 37 | −32.9843 | +3.4e-5 | 0.07% | 1.000, 1.002, 1.001 | 5.0e-3 | 34 ms | 9.6e-3 |
+| | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | yes | 49 | −32.9843 | +3.7e-5 | 0.08% | 1.000, 1.002, 1.001 | 5.0e-3 | 45 ms | 9.4e-3 |
 | | `simultaneous/laplace_at_eta/zero` | yes | 74 | −32.9843 | +4.2e-5 | 0.08% | 1.000, 1.002, 1.001 | 5.0e-3 | 52 ms | 9.7e-3 |
 | | `simultaneous/joint_penalized/modes` | no | 200 | −19.3995 | **+13.6** | 80.8% | 0.91, 0.40, 15.0 | 1.2e-4 | 41 ms | 73 |
 | tier6_generic_ode_nonlinear | `rtr` | yes | 65 | 0.50251 | | | | | 9650 ms | 2e-5 |
@@ -182,6 +219,8 @@ relative fixed-effect distance to RTR's estimate; `Ω ratio` the diagonal ratios
 | | `simultaneous/laplace_at_eta/modes` | yes | **11** | 0.50251 | −4.9e-6 | 0.05% | 1.000 | 9.4e-5 | **343 ms** | 5e-4 |
 | | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 11 | 0.50251 | −4.9e-6 | 0.05% | 1.000 | 9.4e-5 | 1005 ms | 4e-4 |
 | | `simultaneous/laplace_at_eta/modes/secant_curvature` | yes | 11 | 0.50251 | −4.9e-6 | 0.05% | 1.000 | 9.4e-5 | 380 ms | 4e-4 |
+| | `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` | yes | 24 | 0.50251 | −4.9e-6 | 0.05% | 1.000 | 9.4e-5 | 636 ms | 9e-5 |
+| | `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region` | **no** (collapsed, 60 it.) | 60 | — | — | — | — | — | 715 ms | (radius collapsed) |
 | | `simultaneous/laplace_at_eta/zero` | no | 200 | 1265.8 | +1.27e3 | 275% | 0.19 | 1.3 | 1941 ms | 7e11 |
 | | `simultaneous/joint_penalized/modes` | yes | 12 | 1.25887 | **+0.76** | 18.4% | 1.000 | 2e-7 | 331 ms | 2e-4 |
 
@@ -215,6 +254,24 @@ Reading the tables:
   the fixed point, so the damping fights less), and identical counts to within one iteration
   elsewhere — with no fourth-order pass at all: its wall time is the curvature-free arm's
   (Tier 6 380 ms; Tier 4 1.0 s, under the curvature-free 2.5 s because of the fewer rejections).
+- **Step 3's trust region trades iteration count for a better-controlled Tier 4 and an honest
+  Tier 6 failure.** Against the SR1-secant Levenberg–Marquardt arm, the trust region needs more
+  iterations on every fixture where both converge (14 vs. 13, 14 vs. 10, 10 vs. 4, 37 vs. 26,
+  24 vs. 11) — tCG's forcing tolerance is a genuinely more conservative acceptance rule than a
+  damping raised ×4 on rejection, so this is expected, not a regression. On `tier4_moderate` from
+  the conditional modes it does not confirm convergence in 200 iterations: the objective settles
+  to within 1e-3 of the secant/LM fixed point by iteration ~150, but the gradient norm oscillates
+  between 0.9 and 5.4 rather than decaying, the radius cycling between 1.5e-3 and 1.2e-2 without
+  ever collapsing — a real robustness gap, not a false plateau (`used_curvature_fallback` never
+  fires; the objective trace is monotone). **From zero, the same fixture's trust region *does*
+  converge, in 128 iterations**, to the identical fixed point (−10.8806, 1e-4 gradient) — the
+  conditional-mode initialization's own curvature was a worse starting point for tCG than zero
+  was, on this one fixture. **On Tier 6's zero-initialization failure — round 1's worst
+  result — the trust region is the clear win**: instead of running to the 200-iteration cap at a
+  gradient norm of 7e11, it reports `TrustRegionCollapsed` after 60 iterations, exactly the
+  honest failure signal §5 item 3 asked for, at less than a third of the wall time. Every
+  trust-region arm's radius is recorded per iteration; none reports `converged` on a collapsed
+  radius (checked in `verify_joint_simultaneous_step.py`).
 - **The merit is the whole question.** The joint penalized merit reaches its fixed point in 3–12
   iterations on every fixture where it does not fail, and that fixed point is never the marginal
   optimum: fixed effects off by 5–80%, Omega shrunk (0.40× on the near-singular fixture's
@@ -281,10 +338,9 @@ fourth-order closure it pays per iteration are.
 
 ## 5. Scope limits, and the next round in order
 
-What this round did **not** do: no metric on the joint space (identity, Levenberg–Marquardt
-damping instead of a trust region on the joint step); no log-determinant curvature in the model;
-no Monte Carlo replicate study; no occasion-level fixture (the IOV substrate is
-`validation/iov_fitting/`). The next round, in the order the evidence argues for:
+Steps 1–3 above are done; what remains: no Monte Carlo replicate study; no occasion-level
+fixture (the IOV substrate is `validation/iov_fitting/`). The next round, in the order the
+evidence argues for:
 
 1. **Done: the log-determinant curvature in the Laplace-merit model** (`LogDetCurvature::Exact`,
    `subject_half_logdet_jet_at`). Terminal convergence is quadratic on both tail fixtures
@@ -297,14 +353,23 @@ no Monte Carlo replicate study; no occasion-level fixture (the IOV substrate is
    (`LogDetCurvature::Secant`, `J`'s Hessian exact) matches the exact model's iteration count on
    all six fixtures at the curvature-free cost (Tier 6 380 vs. 804 ms; Tier 4 1.0 vs. 10.7 s).
    The secant is the default curvature for (3) and (4); `Exact` stays as the reference model.
-3. **A trust region on the joint step** (Steihaug–Toint tCG against the arrow operator, whose
-   matvec is one `q x q` solve per subject) in place of the scalar damping, so the method's
-   robustness story matches RTR's before it is compared at scale.
+3. **Done, and mixed: a Steihaug–Toint trust region on the joint step** (tCG against the arrow
+   operator, one `q x q` solve per subject in the preconditioner, `fit_rtr`'s own radius rule)
+   converges to the same fixed points as Levenberg–Marquardt everywhere it converges, at more
+   iterations (tCG's forcing rule is genuinely more conservative). Its actual win is Tier 6's
+   zero-initialization case: round 1's 200-iteration run to a gradient norm of 7e11 becomes an
+   honest `TrustRegionCollapsed` after 60. Its actual loss is `tier4_moderate` from the
+   conditional modes, where it does not confirm convergence in 200 iterations (gradient
+   oscillating 0.9–5.4, not diverging) though the same fixture converges cleanly from zero. The
+   robustness story is therefore initialization-dependent, not uniformly better than LM — worth
+   knowing before (4), not blocking it, since LM/secant already reaches every fixed point.
 4. **Monte Carlo scale on the calibration ladder** (Tier 0/1/2/6, the same replicate protocol as
    `validation/calibration_ladder/`): convergence-flag reliability, bias, and coverage of the
    Laplace-at-η fixed point against RTR — the sim-est evidence this repo requires before any
    production default changes, and where the `eta`-displacement of the fixed point (1e-4–5e-3
-   here) is either confirmed negligible or not.
+   here) is either confirmed negligible or not. Given (3)'s mixed result, the default step
+   control for this round is `LevenbergMarquardt` with `LogDetCurvature::Secant`; `TrustRegion`
+   runs alongside as a comparison arm, not a replacement.
 5. **Then the production question**: an `OptimizerKind` variant with the mode initialization
    built in. (`fit_rtr`'s ungated plateau convergence, the side discovery, is fixed as #178.)
 6. **Only after (1)–(4), the occasion-level version**: the joint row band already exists

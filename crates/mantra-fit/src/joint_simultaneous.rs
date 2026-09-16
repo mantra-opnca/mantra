@@ -36,9 +36,13 @@
 //! The quadratic model's curvature is `J`'s exact joint Hessian (the arrow matrix) plus, under
 //! the Laplace merit, whatever [`LogDetCurvature`] says about the log-determinant term: round 1
 //! excluded it (the source of the linear convergence tail on the two hard fixtures); round 2
-//! adds its exact fourth-order blocks (`subject_half_logdet_jet_at`). The model is damped by a
-//! Levenberg–Marquardt `lambda·I` adapted from the actual/predicted reduction ratio. Every
-//! per-subject factorization is `q x q`; the `N q` latent block is never assembled.
+//! adds its exact fourth-order blocks (`subject_half_logdet_jet_at`) or a per-subject SR1 secant
+//! of them. The step is controlled by [`JointStepControl`]: round 1's Levenberg–Marquardt
+//! `lambda·I` damping adapted from the actual/predicted reduction ratio, or (round 2, step 3) a
+//! Steihaug–Toint trust region on the joint space — tCG against the arrow operator
+//! ([`JointArrowOperator`], whose matvec is block products), preconditioned by the block-Jacobi
+//! metric of that same arrow matrix (one `q x q` solve per subject), with `fit_rtr`'s radius
+//! rule. Every per-subject factorization is `q x q`; the `N q` latent block is never assembled.
 
 #![allow(clippy::type_complexity, clippy::needless_range_loop)]
 
@@ -48,11 +52,15 @@ use mantra_information::{
     subject_half_logdet_and_gradient_at, subject_half_logdet_jet_at, subject_joint_blocks_at,
     OmegaPrecomputedDerivatives, SubjectJointBlocks,
 };
-use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy, ScientificModel};
+use mantra_manifolds::MatrixFreeOperator;
+use mantra_model::{
+    cholesky, cholesky_with_damping_floor, ExecutableModelPlan, RuntimePolicy, ScientificModel,
+};
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::rtr::{steihaug_toint_tcg_with, update_trust_region_radius};
 use crate::{
     apply_coordinates, covariance_boundary_diagnostics, read_coordinates, FitConfig, FitIteration,
     IterationRejectionReason, JointCoordinates,
@@ -176,12 +184,37 @@ impl SecantLogDetModel {
     }
 }
 
+/// How the joint step is controlled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum JointStepControl {
+    /// Round 1: `(H + lambda I) delta = -g`, `lambda` raised ×4 on a rejected trial (and ×10
+    /// until every damped block factors), lowered ÷3 on a well-predicted one.
+    LevenbergMarquardt,
+    /// Round 2, step 3: Steihaug–Toint truncated CG on the joint space against the arrow
+    /// operator, in the block-Jacobi metric of the model's arrow matrix, with `fit_rtr`'s
+    /// radius rule (`update_trust_region_radius`, radius floor 1e-12, ceiling 100, bounded
+    /// resets before reporting a collapse). Negative curvature is followed to the boundary
+    /// instead of being damped away.
+    TrustRegion,
+}
+
+impl JointStepControl {
+    fn label(self) -> &'static str {
+        match self {
+            Self::LevenbergMarquardt => "levenberg_marquardt",
+            Self::TrustRegion => "trust_region",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct JointSimultaneousConfig {
     pub fit: FitConfig,
     pub merit: SimultaneousMerit,
     pub eta_initialization: EtaInitialization,
     pub logdet_curvature: LogDetCurvature,
+    pub step_control: JointStepControl,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
@@ -207,7 +240,9 @@ pub struct JointSimultaneousResult {
     pub marginal_objective_at_reconverged_modes: f64,
     pub converged: bool,
     pub iterations: Vec<FitIteration>,
-    /// The Levenberg–Marquardt damping at each recorded iteration.
+    /// Per recorded iteration: the Levenberg–Marquardt damping under
+    /// `JointStepControl::LevenbergMarquardt`, the trust-region radius (also in the trace's
+    /// `trust_region_radius`) under `TrustRegion`.
     pub dampings: Vec<f64>,
     /// `max_i |d(merit)/d(eta_i)|` at each recorded iteration: the carried eta's own residual.
     pub eta_gradient_norms: Vec<f64>,
@@ -512,6 +547,201 @@ fn arrow_step(
     Ok(Some((delta_theta, delta_etas, -g_dot - 0.5 * h_form)))
 }
 
+/// The model's arrow matrix over `[theta; eta_1; ...; eta_N]` as a matrix-free operator:
+/// `y_theta = Σ_i (H_θθ,i v_theta + C_iᵀ v_ηi)`, `y_ηi = C_i v_theta + H_ηη,i v_ηi` — block
+/// products only, nothing assembled beyond the per-subject blocks it already holds.
+struct JointArrowOperator<'a> {
+    theta_dim: usize,
+    model: &'a [ModelBlocks],
+}
+
+impl JointArrowOperator<'_> {
+    fn eta_dim(&self) -> usize {
+        self.model.first().map_or(0, |b| b.eta_hessian.len())
+    }
+}
+
+impl MatrixFreeOperator for JointArrowOperator<'_> {
+    fn dimension(&self) -> usize {
+        self.theta_dim + self.model.len() * self.eta_dim()
+    }
+
+    fn apply(&self, vector: &[f64]) -> Result<Vec<f64>> {
+        let (t, q) = (self.theta_dim, self.eta_dim());
+        if vector.len() != self.dimension() {
+            return Err(MantraError::Validation(format!(
+                "joint arrow operator expects dimension {}, got {}",
+                self.dimension(),
+                vector.len()
+            )));
+        }
+        let mut out = vec![0.0; vector.len()];
+        let v_theta = &vector[..t];
+        for (i, blocks) in self.model.iter().enumerate() {
+            let v_eta = &vector[t + i * q..t + (i + 1) * q];
+            for c in 0..t {
+                let mut value = 0.0;
+                for e in 0..t {
+                    value += blocks.theta_hessian[c][e] * v_theta[e];
+                }
+                for k in 0..q {
+                    value += blocks.cross[c][k] * v_eta[k];
+                }
+                out[c] += value;
+            }
+            for k in 0..q {
+                let mut value = 0.0;
+                for c in 0..t {
+                    value += blocks.cross[c][k] * v_theta[c];
+                }
+                for l in 0..q {
+                    value += blocks.eta_hessian[k][l] * v_eta[l];
+                }
+                out[t + i * q + k] = value;
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// The block-Jacobi metric of the model's arrow matrix — the summed `theta`-`theta` block and
+/// each subject's `eta`-`eta` block, each Cholesky-floored to positive definiteness — as the
+/// inner product and inverse action `steihaug_toint_tcg_with` needs. `G = L Lᵀ` per block, so the
+/// inner product is `(Lᵀa)·(Lᵀb)` and never assembles `G`.
+struct BlockJacobiMetric {
+    theta_lower: Vec<Vec<f64>>,
+    eta_lowers: Vec<Vec<Vec<f64>>>,
+    /// Largest diagonal damping any block needed to factor (`0.0` when all were positive
+    /// definite as given).
+    damping: f64,
+}
+
+fn transpose_apply(lower: &[Vec<f64>], x: &[f64]) -> Vec<f64> {
+    let n = lower.len();
+    (0..n)
+        .map(|j| (j..n).map(|i| lower[i][j] * x[i]).sum())
+        .collect()
+}
+
+impl BlockJacobiMetric {
+    fn new(model: &[ModelBlocks], theta_dim: usize) -> Result<Self> {
+        let mut theta_block = vec![vec![0.0; theta_dim]; theta_dim];
+        for blocks in model {
+            for c in 0..theta_dim {
+                for e in 0..theta_dim {
+                    theta_block[c][e] +=
+                        0.5 * (blocks.theta_hessian[c][e] + blocks.theta_hessian[e][c]);
+                }
+            }
+        }
+        let mut damping = 0.0_f64;
+        let mut block_damping = 0.0_f64;
+        let theta_lower = cholesky_with_damping_floor(&theta_block, &mut block_damping)?;
+        damping = damping.max(block_damping);
+        let mut eta_lowers = Vec::with_capacity(model.len());
+        for blocks in model {
+            let q = blocks.eta_hessian.len();
+            let mut symmetric = vec![vec![0.0; q]; q];
+            for k in 0..q {
+                for l in 0..q {
+                    symmetric[k][l] = 0.5 * (blocks.eta_hessian[k][l] + blocks.eta_hessian[l][k]);
+                }
+            }
+            let mut block_damping = 0.0_f64;
+            eta_lowers.push(cholesky_with_damping_floor(&symmetric, &mut block_damping)?);
+            damping = damping.max(block_damping);
+        }
+        Ok(Self {
+            theta_lower,
+            eta_lowers,
+            damping,
+        })
+    }
+
+    fn theta_dim(&self) -> usize {
+        self.theta_lower.len()
+    }
+
+    fn eta_dim(&self) -> usize {
+        self.eta_lowers.first().map_or(0, |l| l.len())
+    }
+
+    fn inner(&self, a: &[f64], b: &[f64]) -> f64 {
+        let (t, q) = (self.theta_dim(), self.eta_dim());
+        let mut total = transpose_apply(&self.theta_lower, &a[..t])
+            .iter()
+            .zip(transpose_apply(&self.theta_lower, &b[..t]))
+            .map(|(x, y)| x * y)
+            .sum::<f64>();
+        for (i, lower) in self.eta_lowers.iter().enumerate() {
+            let range = t + i * q..t + (i + 1) * q;
+            total += transpose_apply(lower, &a[range.clone()])
+                .iter()
+                .zip(transpose_apply(lower, &b[range]))
+                .map(|(x, y)| x * y)
+                .sum::<f64>();
+        }
+        total
+    }
+
+    fn precondition(&self, v: &[f64]) -> Result<Vec<f64>> {
+        let (t, q) = (self.theta_dim(), self.eta_dim());
+        let mut out = solve_cholesky(&self.theta_lower, &v[..t])?;
+        for (i, lower) in self.eta_lowers.iter().enumerate() {
+            out.extend(solve_cholesky(lower, &v[t + i * q..t + (i + 1) * q])?);
+        }
+        Ok(out)
+    }
+}
+
+/// One trust-region step on the joint space: tCG against the arrow operator in the
+/// block-Jacobi metric. Returns `(delta_theta, delta_etas, predicted reduction, hit_boundary,
+/// metric step norm, metric damping)`.
+fn trust_region_step(
+    evaluation: &Evaluation,
+    model: &[ModelBlocks],
+    delta: f64,
+) -> Result<(Vec<f64>, Vec<Vec<f64>>, f64, bool, f64, f64)> {
+    let theta_dim = evaluation.theta_gradient.len();
+    let q = evaluation.eta_gradients.first().map_or(0, |g| g.len());
+    let operator = JointArrowOperator { theta_dim, model };
+    let metric = BlockJacobiMetric::new(model, theta_dim)?;
+    let gradient: Vec<f64> = evaluation
+        .theta_gradient
+        .iter()
+        .chain(evaluation.eta_gradients.iter().flatten())
+        .copied()
+        .collect();
+    let grad_riemann = metric.precondition(&gradient)?;
+    let grad_norm = metric.inner(&grad_riemann, &grad_riemann).abs().sqrt();
+    // `fit_rtr`'s inexactness rule: superlinear forcing, relative to the metric gradient norm.
+    let cg_tolerance = (grad_norm.sqrt() * 0.1).min(0.1) * grad_norm;
+    let (step, hit_boundary) = steihaug_toint_tcg_with(
+        &|a, b| metric.inner(a, b),
+        &|v| metric.precondition(v),
+        &gradient,
+        &operator,
+        delta,
+        cg_tolerance,
+    )?;
+    let h_step = operator.apply(&step)?;
+    let g_dot: f64 = gradient.iter().zip(&step).map(|(g, d)| g * d).sum();
+    let h_form: f64 = step.iter().zip(&h_step).map(|(d, h)| d * h).sum();
+    let step_norm = metric.inner(&step, &step).abs().sqrt();
+    let delta_theta = step[..theta_dim].to_vec();
+    let delta_etas: Vec<Vec<f64>> = (0..model.len())
+        .map(|i| step[theta_dim + i * q..theta_dim + (i + 1) * q].to_vec())
+        .collect();
+    Ok((
+        delta_theta,
+        delta_etas,
+        -g_dot - 0.5 * h_form,
+        hit_boundary,
+        step_norm,
+        metric.damping,
+    ))
+}
+
 fn joint_gradient_norm(evaluation: &Evaluation) -> (f64, f64) {
     let theta: f64 = evaluation.theta_gradient.iter().map(|g| g * g).sum();
     let mut eta_max: f64 = 0.0;
@@ -604,10 +834,20 @@ pub fn fit_joint_simultaneous_experimental(
         model
     };
     let mut lambda = 1e-3_f64;
+    let mut delta = fit.initial_step.max(1.0);
+    let delta_max = 100.0;
+    let delta_min = 1e-12;
+    let mut delta_before_stall = delta;
+    let mut resets_since_last_accept = 0usize;
+    let mut metric_damping_max = 0.0_f64;
     let mut trace = Vec::with_capacity(fit.max_iterations);
     let mut dampings = Vec::with_capacity(fit.max_iterations);
     let mut eta_gradient_norms = Vec::with_capacity(fit.max_iterations);
     let mut converged = grad_norm < fit.gradient_tolerance;
+    let control_value = |lambda: f64, delta: f64| match config.step_control {
+        JointStepControl::LevenbergMarquardt => lambda,
+        JointStepControl::TrustRegion => delta,
+    };
 
     for iteration in 0..fit.max_iterations {
         if converged {
@@ -616,30 +856,46 @@ pub fn fit_joint_simultaneous_experimental(
                 objective: current.merit,
                 gradient_norm: grad_norm,
                 step: 0.0,
-                trust_region_radius: None,
+                trust_region_radius: match config.step_control {
+                    JointStepControl::LevenbergMarquardt => None,
+                    JointStepControl::TrustRegion => Some(delta),
+                },
                 rejection_reason: Some(IterationRejectionReason::AlreadyConverged),
                 used_curvature_fallback: None,
             });
-            dampings.push(lambda);
+            dampings.push(control_value(lambda, delta));
             eta_gradient_norms.push(eta_grad_max);
             break;
         }
-        // Raise the damping until every damped block factors.
         let curvature = assemble_model(&current, &secant);
-        let step = loop {
-            match arrow_step(&current, &curvature, lambda)? {
-                Some(step) => break step,
-                None => {
-                    lambda *= 10.0;
-                    if lambda > 1e12 {
-                        return Err(MantraError::Numerical(
-                            "the damped joint Hessian is not positive definite at any damping up to 1e12".into(),
-                        ));
+        let radius_this_iteration = delta;
+        let (delta_theta, delta_etas, predicted, hit_boundary, metric_step_norm) = match config
+            .step_control
+        {
+            JointStepControl::LevenbergMarquardt => {
+                // Raise the damping until every damped block factors.
+                let step = loop {
+                    match arrow_step(&current, &curvature, lambda)? {
+                        Some(step) => break step,
+                        None => {
+                            lambda *= 10.0;
+                            if lambda > 1e12 {
+                                return Err(MantraError::Numerical(
+                                        "the damped joint Hessian is not positive definite at any damping up to 1e12".into(),
+                                    ));
+                            }
+                        }
                     }
-                }
+                };
+                (step.0, step.1, step.2, false, 0.0)
+            }
+            JointStepControl::TrustRegion => {
+                let (delta_theta, delta_etas, predicted, hit_boundary, step_norm, damping) =
+                    trust_region_step(&current, &curvature, delta)?;
+                metric_damping_max = metric_damping_max.max(damping);
+                (delta_theta, delta_etas, predicted, hit_boundary, step_norm)
             }
         };
-        let (delta_theta, delta_etas, predicted) = step;
         let step_norm = (delta_theta.iter().map(|d| d * d).sum::<f64>()
             + delta_etas.iter().flatten().map(|d| d * d).sum::<f64>())
         .sqrt();
@@ -665,6 +921,7 @@ pub fn fit_joint_simultaneous_experimental(
         counters.trial_evaluations += 1;
         let mut accepted = false;
         let mut actual = 0.0;
+        let mut rho: Option<f64> = None;
         let mut rejection_reason = None;
         match trial {
             Ok((candidate_model, candidate)) if candidate.merit.is_finite() => {
@@ -685,14 +942,15 @@ pub fn fit_joint_simultaneous_experimental(
                     }
                 }
                 actual = current.merit - candidate.merit;
-                let rho = if predicted.abs() > 1e-14 {
+                let ratio = if predicted.abs() > 1e-14 {
                     actual / predicted
                 } else if actual > 0.0 {
                     1.0
                 } else {
                     0.0
                 };
-                if rho > 1e-4 {
+                rho = Some(ratio);
+                if ratio > 1e-4 {
                     accepted = true;
                     model = candidate_model;
                     coordinates = candidate_coords;
@@ -702,7 +960,7 @@ pub fn fit_joint_simultaneous_experimental(
                     let norms = joint_gradient_norm(&current);
                     grad_norm = norms.0;
                     eta_grad_max = norms.1;
-                    if rho > 0.75 {
+                    if ratio > 0.75 {
                         lambda = (lambda / 3.0).max(1e-12);
                     }
                 } else {
@@ -715,16 +973,42 @@ pub fn fit_joint_simultaneous_experimental(
                 lambda = (lambda * 4.0).min(1e12);
             }
         }
+        let mut collapsed = false;
+        if config.step_control == JointStepControl::TrustRegion {
+            let radius_update = update_trust_region_radius(
+                delta,
+                delta_before_stall,
+                resets_since_last_accept,
+                rho,
+                hit_boundary,
+                metric_step_norm,
+                accepted,
+                delta_min,
+                delta_max,
+            );
+            delta = radius_update.delta;
+            resets_since_last_accept = radius_update.resets_since_last_accept;
+            if accepted {
+                delta_before_stall = delta;
+            }
+            if radius_update.collapsed {
+                rejection_reason = Some(IterationRejectionReason::TrustRegionCollapsed);
+                collapsed = true;
+            }
+        }
         trace.push(FitIteration {
             iteration,
             objective: current.merit,
             gradient_norm: grad_norm,
             step: if accepted { step_norm } else { 0.0 },
-            trust_region_radius: None,
+            trust_region_radius: match config.step_control {
+                JointStepControl::LevenbergMarquardt => None,
+                JointStepControl::TrustRegion => Some(radius_this_iteration),
+            },
             rejection_reason: if accepted { None } else { rejection_reason },
             used_curvature_fallback: None,
         });
-        dampings.push(lambda);
+        dampings.push(control_value(lambda, delta));
         eta_gradient_norms.push(eta_grad_max);
         if grad_norm < fit.gradient_tolerance {
             converged = true;
@@ -735,6 +1019,9 @@ pub fn fit_joint_simultaneous_experimental(
             && grad_norm < fit.gradient_tolerance * fit.plateau_gradient_multiplier
         {
             converged = true;
+            break;
+        }
+        if collapsed {
             break;
         }
     }
@@ -782,14 +1069,22 @@ pub fn fit_joint_simultaneous_experimental(
             format!("[logdet_curvature={}]", config.logdet_curvature.label())
         }
     };
+    let control_note = match config.step_control {
+        JointStepControl::LevenbergMarquardt => {
+            "damped joint Newton (Levenberg-Marquardt) over (theta, eta_1..N) through the arrow structure".to_string()
+        }
+        JointStepControl::TrustRegion => format!(
+            "Steihaug-Toint trust region over (theta, eta_1..N): tCG against the arrow operator in its block-Jacobi metric (largest metric block damping {metric_damping_max:.1e}), fit_rtr's radius rule"
+        ),
+    };
     Ok(JointSimultaneousResult {
         optimizer: format!(
-            "joint_simultaneous_experimental[{}]{curvature_label}",
-            config.merit.label()
+            "joint_simultaneous_experimental[{}]{curvature_label}[{}]",
+            config.merit.label(),
+            config.step_control.label()
         ),
         metric: format!(
-            "damped joint Newton (Levenberg-Marquardt) over (theta, eta_1..N) through the arrow structure, \
-             merit {}: {}; eta initialized at {}; every trial scored WITHOUT re-converging eta",
+            "{control_note}, merit {}: {}; eta initialized at {}; every trial scored WITHOUT re-converging eta",
             config.merit.label(),
             logdet_note,
             match config.eta_initialization {
@@ -853,7 +1148,232 @@ mod tests {
             merit,
             eta_initialization: EtaInitialization::ConditionalModes,
             logdet_curvature: LogDetCurvature::Excluded,
+            step_control: JointStepControl::LevenbergMarquardt,
         }
+    }
+
+    /// Issue #21 round 2, step 3. (a) The arrow operator and the block-Jacobi preconditioner
+    /// against a dense assembly of the same blocks, at the initial point (where `J`'s arrow
+    /// matrix is *not* positive definite in `theta` — the metric's floor has to act). (b) At the
+    /// converged point, where it is, the trust-region step with an unconstraining radius is the
+    /// exact Newton step the damped arrow solve returns as `lambda → 0`. A wrong operator or
+    /// preconditioner fails one or both.
+    #[test]
+    fn trust_region_step_equals_the_undamped_newton_step_when_unconstrained() {
+        let (initial, population) = fixture();
+        let policy = RuntimePolicy::default();
+        let fitted = fit_joint_simultaneous_experimental(
+            &initial,
+            &population,
+            &policy,
+            &JointSimultaneousConfig {
+                logdet_curvature: LogDetCurvature::Secant,
+                ..config(SimultaneousMerit::LaplaceAtCurrentEta)
+            },
+        )
+        .unwrap();
+        assert!(fitted.converged);
+        let fitted_plan = apply_coordinates(
+            &initial,
+            &theta_order_to_coordinates(
+                &read_coordinates(&initial).unwrap(),
+                &read_coordinates(
+                    &load_model_package(
+                        &serde_json::to_vec(&serde_json::json!({
+                            "schema_version": "mantra.model-package/v1alpha5",
+                            "scientific_model": fitted.model,
+                            "data_bindings": [], "capability_requirements": [], "extensions": {}
+                        }))
+                        .unwrap(),
+                    )
+                    .unwrap()
+                    .package
+                    .compile()
+                    .unwrap(),
+                )
+                .unwrap()
+                .to_theta_order_vec(),
+            ),
+        )
+        .unwrap();
+        let fitted_etas: Vec<Vec<f64>> = fitted.etas.iter().map(|(_, eta)| eta.clone()).collect();
+        let initial_etas: Vec<Vec<f64>> = {
+            let evaluation = evaluate_population(&initial, &population, &policy).unwrap();
+            population
+                .subjects
+                .iter()
+                .map(|subject| {
+                    evaluation
+                        .subjects
+                        .iter()
+                        .find(|s| s.subject == subject.subject)
+                        .unwrap()
+                        .eta
+                        .clone()
+                })
+                .collect()
+        };
+        let theta_dim = read_coordinates(&initial)
+            .unwrap()
+            .to_theta_order_vec()
+            .len();
+        let q = initial.eta_dimension();
+        let n = population.subjects.len();
+        let dim = theta_dim + n * q;
+
+        // (a) Dense cross-check at the initial point.
+        let at_start = evaluate(
+            &initial,
+            &population,
+            &policy,
+            SimultaneousMerit::LaplaceAtCurrentEta,
+            LogDetCurvature::Excluded,
+            &initial_etas,
+        )
+        .unwrap();
+        let mut dense = vec![vec![0.0; dim]; dim];
+        for (i, blocks) in at_start.model.iter().enumerate() {
+            for c in 0..theta_dim {
+                for e in 0..theta_dim {
+                    dense[c][e] += blocks.theta_hessian[c][e];
+                }
+                for k in 0..q {
+                    dense[c][theta_dim + i * q + k] = blocks.cross[c][k];
+                    dense[theta_dim + i * q + k][c] = blocks.cross[c][k];
+                }
+            }
+            for k in 0..q {
+                for l in 0..q {
+                    dense[theta_dim + i * q + k][theta_dim + i * q + l] = blocks.eta_hessian[k][l];
+                }
+            }
+        }
+        let operator = JointArrowOperator {
+            theta_dim,
+            model: &at_start.model,
+        };
+        assert_eq!(operator.dimension(), dim);
+        let v: Vec<f64> = (0..dim).map(|i| 0.3 - 0.07 * i as f64).collect();
+        let got = operator.apply(&v).unwrap();
+        for i in 0..dim {
+            let want: f64 = (0..dim).map(|j| dense[i][j] * v[j]).sum();
+            assert!(
+                (got[i] - want).abs() < 1e-9 * want.abs().max(1.0),
+                "row {i}: {} vs {want}",
+                got[i]
+            );
+        }
+        let metric = BlockJacobiMetric::new(&at_start.model, theta_dim).unwrap();
+        // `G` is block-diagonal, so `<a, G^-1 b>_G = a·b` for every `a`, `b`: precondition and
+        // inner are inverses of each other.
+        let w: Vec<f64> = (0..dim).map(|i| ((i * 3) as f64).sin()).collect();
+        let g_inv_w = metric.precondition(&w).unwrap();
+        let recovered = metric.inner(&v, &g_inv_w);
+        let direct: f64 = v.iter().zip(&w).map(|(a, b)| a * b).sum();
+        assert!((recovered - direct).abs() < 1e-9 * direct.abs().max(1.0));
+        assert!(
+            metric.damping > 0.0,
+            "the initial theta block should need the floor"
+        );
+
+        // (b) Newton-step equality at the converged point.
+        let at_end = evaluate(
+            &fitted_plan,
+            &population,
+            &policy,
+            SimultaneousMerit::LaplaceAtCurrentEta,
+            LogDetCurvature::Excluded,
+            &fitted_etas,
+        )
+        .unwrap();
+        let (lm_theta, lm_etas, lm_predicted) = arrow_step(&at_end, &at_end.model, 1e-12)
+            .unwrap()
+            .expect("J's arrow matrix is positive definite at the fitted point");
+        // tCG to machine tolerance (the production forcing rule truncates relative to the
+        // gradient norm, which is what makes the trust-region step cheap, not what is tested).
+        let operator = JointArrowOperator {
+            theta_dim,
+            model: &at_end.model,
+        };
+        let metric = BlockJacobiMetric::new(&at_end.model, theta_dim).unwrap();
+        assert_eq!(metric.damping, 0.0);
+        let gradient: Vec<f64> = at_end
+            .theta_gradient
+            .iter()
+            .chain(at_end.eta_gradients.iter().flatten())
+            .copied()
+            .collect();
+        let (step, hit_boundary) = steihaug_toint_tcg_with(
+            &|a, b| metric.inner(a, b),
+            &|v| metric.precondition(v),
+            &gradient,
+            &operator,
+            1e6,
+            1e-14,
+        )
+        .unwrap();
+        assert!(!hit_boundary);
+        let newton: Vec<f64> = lm_theta
+            .iter()
+            .chain(lm_etas.iter().flatten())
+            .copied()
+            .collect();
+        let scale = newton.iter().map(|d| d * d).sum::<f64>().sqrt();
+        for (i, (a, b)) in newton.iter().zip(&step).enumerate() {
+            assert!(
+                (a - b).abs() < 1e-6 * scale,
+                "step[{i}]: newton {a} vs tcg {b}"
+            );
+        }
+        let h_step = operator.apply(&step).unwrap();
+        let predicted = -gradient.iter().zip(&step).map(|(g, d)| g * d).sum::<f64>()
+            - 0.5 * step.iter().zip(&h_step).map(|(d, h)| d * h).sum::<f64>();
+        assert!((lm_predicted - predicted).abs() < 1e-6 * lm_predicted.abs().max(1e-300));
+        // And the production step at a large radius is at least the same direction.
+        let (tr_theta, _, _, hit, _, _) = trust_region_step(&at_end, &at_end.model, 1e6).unwrap();
+        assert!(!hit);
+        let dot: f64 = tr_theta.iter().zip(&lm_theta).map(|(a, b)| a * b).sum();
+        assert!(dot > 0.0);
+    }
+
+    /// The trust-region control reaches the same fixed point as the Levenberg–Marquardt control
+    /// under the secant curvature, with a monotone merit trace and the radius recorded.
+    #[test]
+    fn trust_region_control_converges_to_the_same_fixed_point_as_lm() {
+        let (initial, population) = fixture();
+        let policy = RuntimePolicy::default();
+        let run = |step_control| {
+            fit_joint_simultaneous_experimental(
+                &initial,
+                &population,
+                &policy,
+                &JointSimultaneousConfig {
+                    logdet_curvature: LogDetCurvature::Secant,
+                    step_control,
+                    ..config(SimultaneousMerit::LaplaceAtCurrentEta)
+                },
+            )
+            .unwrap()
+        };
+        let lm = run(JointStepControl::LevenbergMarquardt);
+        let tr = run(JointStepControl::TrustRegion);
+        eprintln!(
+            "lm: {} iterations, merit {:.8}; trust region: {} iterations, merit {:.8}",
+            lm.iterations.len(),
+            lm.merit_value,
+            tr.iterations.len(),
+            tr.merit_value
+        );
+        assert!(lm.converged && tr.converged);
+        assert!((lm.merit_value - tr.merit_value).abs() < 1e-6);
+        let mut last = f64::INFINITY;
+        for iteration in &tr.iterations {
+            assert!(iteration.objective <= last + 1e-9, "merit rose");
+            assert!(iteration.trust_region_radius.is_some());
+            last = iteration.objective;
+        }
+        assert!(tr.optimizer.ends_with("[trust_region]"));
+        assert!(tr.metric.starts_with("Steihaug-Toint trust region"));
     }
 
     /// `simple_initial` with the ETA_CL/ETA_V covariance set to correlation 0.999 — the study's
@@ -936,7 +1456,7 @@ mod tests {
         let excluded = run_near_singular(LogDetCurvature::Excluded);
         let exact = run_near_singular(LogDetCurvature::Exact);
         assert_removes_the_tail(&exact, &excluded);
-        assert!(exact.optimizer.ends_with("[logdet_curvature=exact]"));
+        assert!(exact.optimizer.contains("[logdet_curvature=exact]"));
     }
 
     /// Issue #21 round 2, step 2: the per-subject SR1 secant model of the same curvature also
@@ -946,7 +1466,7 @@ mod tests {
         let excluded = run_near_singular(LogDetCurvature::Excluded);
         let secant = run_near_singular(LogDetCurvature::Secant);
         assert_removes_the_tail(&secant, &excluded);
-        assert!(secant.optimizer.ends_with("[logdet_curvature=secant]"));
+        assert!(secant.optimizer.contains("[logdet_curvature=secant]"));
         assert!(secant.metric.contains("SR1 secant"));
     }
 

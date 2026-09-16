@@ -368,11 +368,17 @@ pub(crate) fn cauchy_point_fallback(
 }
 
 /// Solves the scalar boundary root equation $\|\eta + \tau p\|_G^2 = \Delta^2$ for positive $\tau > 0$:
-/// $\langle p, p \rangle_G \tau^2 + 2 \langle \eta, p \rangle_G \tau + (\langle \eta, \eta \rangle_G - \Delta^2) = 0$.
-fn solve_boundary_intersection(g: &[Vec<f64>], eta: &[f64], p: &[f64], delta: f64) -> f64 {
-    let p_dot_p = riemannian_inner_product(g, p, p);
-    let eta_dot_p = riemannian_inner_product(g, eta, p);
-    let eta_dot_eta = riemannian_inner_product(g, eta, eta);
+/// $\langle p, p \rangle_G \tau^2 + 2 \langle \eta, p \rangle_G \tau + (\langle \eta, \eta \rangle_G - \Delta^2) = 0$,
+/// with the metric given as its inner product.
+fn solve_boundary_intersection_with(
+    inner: &dyn Fn(&[f64], &[f64]) -> f64,
+    eta: &[f64],
+    p: &[f64],
+    delta: f64,
+) -> f64 {
+    let p_dot_p = inner(p, p);
+    let eta_dot_p = inner(eta, p);
+    let eta_dot_eta = inner(eta, eta);
     let c = eta_dot_eta - delta * delta;
 
     if p_dot_p <= 1e-16 {
@@ -391,10 +397,34 @@ fn solve_boundary_intersection(g: &[Vec<f64>], eta: &[f64], p: &[f64], delta: f6
 /// \min_{\eta \in \mathbb{R}^d, \|\eta\|_G \le \Delta}
 /// g_{\text{euc}}^T \eta + \frac{1}{2} \eta^T H_{\text{euc}} \eta
 /// $$
-/// Returns $(\eta, \text{hit\_boundary})$.
+/// Returns $(\eta, \text{hit\_boundary})$. The dense-metric entry point; the same algorithm
+/// against any metric given by its inner product and its inverse action is
+/// [`steihaug_toint_tcg_with`] (issue #21's joint step uses a block-Jacobi metric on
+/// `[theta; eta_1; ...; eta_N]` that is never assembled).
 pub(crate) fn steihaug_toint_tcg(
     g_metric: &[Vec<f64>],
     lower: &[Vec<f64>],
+    g_euc: &[f64],
+    hessian_action: &dyn MatrixFreeOperator,
+    delta: f64,
+    cg_tolerance: f64,
+) -> Result<(Vec<f64>, bool)> {
+    steihaug_toint_tcg_with(
+        &|a, b| riemannian_inner_product(g_metric, a, b),
+        &|v| solve_cholesky(lower, v),
+        g_euc,
+        hessian_action,
+        delta,
+        cg_tolerance,
+    )
+}
+
+/// [`steihaug_toint_tcg`] against a metric $G$ given by `inner` ($\langle a, b \rangle_G$) and
+/// `precondition` ($v \mapsto G^{-1} v$). Identical arithmetic to the dense entry point when the
+/// closures are the dense metric's (the reference-oracle tests run through this path).
+pub(crate) fn steihaug_toint_tcg_with(
+    inner: &dyn Fn(&[f64], &[f64]) -> f64,
+    precondition: &dyn Fn(&[f64]) -> Result<Vec<f64>>,
     g_euc: &[f64],
     hessian_action: &dyn MatrixFreeOperator,
     delta: f64,
@@ -404,10 +434,10 @@ pub(crate) fn steihaug_toint_tcg(
     let mut eta = vec![0.0; d];
 
     // Initial Riemannian gradient r_0 = G^{-1} g_euc
-    let mut r = solve_cholesky(lower, g_euc)?;
+    let mut r = precondition(g_euc)?;
     let mut p: Vec<f64> = r.iter().map(|&ri| -ri).collect();
 
-    let mut r_dot_r = riemannian_inner_product(g_metric, &r, &r);
+    let mut r_dot_r = inner(&r, &r);
     if r_dot_r.sqrt() < cg_tolerance {
         return Ok((eta, false));
     }
@@ -421,7 +451,7 @@ pub(crate) fn steihaug_toint_tcg(
 
         if kappa <= 0.0 {
             // Negative or zero curvature: follow ray to boundary of trust region
-            let tau = solve_boundary_intersection(g_metric, &eta, &p, delta);
+            let tau = solve_boundary_intersection_with(inner, &eta, &p, delta);
             for i in 0..d {
                 eta[i] += tau * p[i];
             }
@@ -434,10 +464,10 @@ pub(crate) fn steihaug_toint_tcg(
             next_eta[i] += alpha * p[i];
         }
 
-        let next_norm_sq = riemannian_inner_product(g_metric, &next_eta, &next_eta);
+        let next_norm_sq = inner(&next_eta, &next_eta);
         if next_norm_sq >= delta * delta {
             // Candidate exceeds trust region: find boundary intersection
-            let tau = solve_boundary_intersection(g_metric, &eta, &p, delta);
+            let tau = solve_boundary_intersection_with(inner, &eta, &p, delta);
             for i in 0..d {
                 eta[i] += tau * p[i];
             }
@@ -447,12 +477,12 @@ pub(crate) fn steihaug_toint_tcg(
         eta = next_eta;
 
         // Riemannian operator action: H_riem[p] = G^{-1} (H_euc * p)
-        let h_riem_p = solve_cholesky(lower, &hp)?;
+        let h_riem_p = precondition(&hp)?;
         for i in 0..d {
             r[i] += alpha * h_riem_p[i];
         }
 
-        let next_r_dot_r = riemannian_inner_product(g_metric, &r, &r);
+        let next_r_dot_r = inner(&r, &r);
         if next_r_dot_r.sqrt() < cg_tolerance {
             return Ok((eta, false));
         }

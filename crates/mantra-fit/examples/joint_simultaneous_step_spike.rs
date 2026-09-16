@@ -16,6 +16,10 @@
 //!   exact fourth-order curvature in the model (round 2, step 1);
 //! - `simultaneous/laplace_at_eta/modes/secant_curvature`: the same with a per-subject SR1
 //!   secant model of that curvature from third-order gradients only (round 2, step 2);
+//! - `simultaneous/laplace_at_eta/modes/secant_curvature/trust_region` and
+//!   `simultaneous/laplace_at_eta/zero/secant_curvature/trust_region`: the secant model under
+//!   the Steihaug–Toint trust region on the joint space instead of Levenberg–Marquardt damping
+//!   (round 2, step 3), from the modes and from zero;
 //! - `simultaneous/laplace_at_eta/zero`: the same with `eta` initialized at zero (no mode search
 //!   anywhere);
 //! - `simultaneous/joint_penalized/modes`: the joint step on the joint penalized objective (joint
@@ -44,7 +48,7 @@ use mantra_data::{
 use mantra_engine::{simulate_population_stochastic, solve_cholesky, SimulationConfig};
 use mantra_fit::joint_simultaneous::{
     fit_joint_simultaneous_experimental, EtaInitialization, JointSimultaneousConfig,
-    JointSimultaneousResult, LogDetCurvature, SimultaneousMerit,
+    JointSimultaneousResult, JointStepControl, LogDetCurvature, SimultaneousMerit,
 };
 use mantra_fit::{fit_rtr, fit_rtr_block_diagonal_masked_experimental, FitConfig, FitResult};
 use mantra_information::population_laplace_nll_implicit_function_theorem_closure;
@@ -408,7 +412,7 @@ fn parameters_json(model: &mantra_model::ScientificModel) -> BTreeMap<String, f6
 fn trace_json(iterations: &[mantra_fit::FitIteration]) -> Vec<serde_json::Value> {
     iterations
         .iter()
-        .map(|i| json!({"iteration": i.iteration, "objective": i.objective, "gradient_norm": i.gradient_norm, "step": i.step, "rejected": i.rejection_reason.is_some(), "rejection_reason": i.rejection_reason}))
+        .map(|i| json!({"iteration": i.iteration, "objective": i.objective, "gradient_norm": i.gradient_norm, "step": i.step, "rejected": i.rejection_reason.is_some(), "rejection_reason": i.rejection_reason, "trust_region_radius": i.trust_region_radius}))
         .collect()
 }
 
@@ -452,6 +456,7 @@ fn simultaneous_json(
     reference: &FitResult,
     stationarity: Option<serde_json::Value>,
     logdet_curvature: LogDetCurvature,
+    step_control: JointStepControl,
 ) -> serde_json::Value {
     let parameters = parameters_json(&result.model);
     let omega = &result.model.random_effects[0].covariance;
@@ -465,6 +470,7 @@ fn simultaneous_json(
         "optimizer": result.optimizer,
         "metric": result.metric,
         "logdet_curvature": logdet_curvature,
+        "step_control": step_control,
         "converged": result.converged,
         "outer_iterations": result.iterations.len(),
         "wall_ms": wall_ms,
@@ -522,7 +528,7 @@ fn main() {
         ..FitConfig::default()
     };
     let simultaneous_config =
-        |merit, eta_initialization, logdet_curvature| JointSimultaneousConfig {
+        |merit, eta_initialization, logdet_curvature, step_control| JointSimultaneousConfig {
             fit: FitConfig {
                 max_iterations,
                 gradient_tolerance: 1e-4,
@@ -531,6 +537,7 @@ fn main() {
             merit,
             eta_initialization,
             logdet_curvature,
+            step_control,
         };
     let mut fixtures_json = Vec::new();
     for fixture in build_fixtures(&root) {
@@ -553,7 +560,7 @@ fn main() {
             }
         };
         println!(
-            "  {:<50} converged={} outer={:>3} marginal={:.6} wall={:.0} ms",
+            "  {:<64} converged={} outer={:>3} marginal={:.6} wall={:.0} ms",
             "rtr",
             rtr.converged,
             rtr.iterations.len(),
@@ -576,7 +583,7 @@ fn main() {
             Ok(result) => {
                 let wall = start.elapsed().as_secs_f64() * 1000.0;
                 println!(
-                    "  {:<50} converged={} outer={:>3} marginal={:.6} wall={:.0} ms",
+                    "  {:<64} converged={} outer={:>3} marginal={:.6} wall={:.0} ms",
                     "rtr_cross_blocks_masked",
                     result.converged,
                     result.iterations.len(),
@@ -597,36 +604,59 @@ fn main() {
             }
         }
         let mut restart_points: Vec<ExecutableModelPlan> = Vec::new();
-        for (label, merit, init, curvature) in [
+        use EtaInitialization::{ConditionalModes, Zero};
+        use JointStepControl::{LevenbergMarquardt, TrustRegion};
+        use LogDetCurvature::{Exact, Excluded, Secant};
+        use SimultaneousMerit::{JointPenalized, LaplaceAtCurrentEta};
+        for (label, merit, init, curvature, control) in [
             (
                 "simultaneous/laplace_at_eta/modes",
-                SimultaneousMerit::LaplaceAtCurrentEta,
-                EtaInitialization::ConditionalModes,
-                LogDetCurvature::Excluded,
+                LaplaceAtCurrentEta,
+                ConditionalModes,
+                Excluded,
+                LevenbergMarquardt,
             ),
             (
                 "simultaneous/laplace_at_eta/modes/exact_curvature",
-                SimultaneousMerit::LaplaceAtCurrentEta,
-                EtaInitialization::ConditionalModes,
-                LogDetCurvature::Exact,
+                LaplaceAtCurrentEta,
+                ConditionalModes,
+                Exact,
+                LevenbergMarquardt,
             ),
             (
                 "simultaneous/laplace_at_eta/modes/secant_curvature",
-                SimultaneousMerit::LaplaceAtCurrentEta,
-                EtaInitialization::ConditionalModes,
-                LogDetCurvature::Secant,
+                LaplaceAtCurrentEta,
+                ConditionalModes,
+                Secant,
+                LevenbergMarquardt,
+            ),
+            (
+                "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region",
+                LaplaceAtCurrentEta,
+                ConditionalModes,
+                Secant,
+                TrustRegion,
             ),
             (
                 "simultaneous/laplace_at_eta/zero",
-                SimultaneousMerit::LaplaceAtCurrentEta,
-                EtaInitialization::Zero,
-                LogDetCurvature::Excluded,
+                LaplaceAtCurrentEta,
+                Zero,
+                Excluded,
+                LevenbergMarquardt,
+            ),
+            (
+                "simultaneous/laplace_at_eta/zero/secant_curvature/trust_region",
+                LaplaceAtCurrentEta,
+                Zero,
+                Secant,
+                TrustRegion,
             ),
             (
                 "simultaneous/joint_penalized/modes",
-                SimultaneousMerit::JointPenalized,
-                EtaInitialization::ConditionalModes,
-                LogDetCurvature::Excluded,
+                JointPenalized,
+                ConditionalModes,
+                Excluded,
+                LevenbergMarquardt,
             ),
         ] {
             let start = Instant::now();
@@ -634,12 +664,12 @@ fn main() {
                 &fixture.initial,
                 &fixture.population,
                 &policy,
-                &simultaneous_config(merit, init, curvature),
+                &simultaneous_config(merit, init, curvature, control),
             ) {
                 Ok(result) => {
                     let wall = start.elapsed().as_secs_f64() * 1000.0;
                     println!(
-                        "  {:<50} converged={} outer={:>3} marginal={:.6} gap={:+.2e} eta_dist={:.1e} trials={} wall={:.0} ms",
+                        "  {:<64} converged={} outer={:>3} marginal={:.6} gap={:+.2e} eta_dist={:.1e} trials={} wall={:.0} ms",
                         label,
                         result.converged,
                         result.iterations.len(),
@@ -659,6 +689,7 @@ fn main() {
                         &rtr,
                         audit(&result.model),
                         curvature,
+                        control,
                     ));
                 }
                 Err(error) => {
@@ -678,7 +709,7 @@ fn main() {
                     Ok(result) => {
                         let wall = start.elapsed().as_secs_f64() * 1000.0;
                         println!(
-                            "  {:<50} converged={} outer={:>3} marginal={:.6} wall={:.0} ms",
+                            "  {:<64} converged={} outer={:>3} marginal={:.6} wall={:.0} ms",
                             "rtr_restarted_from_laplace_at_eta_point",
                             result.converged,
                             result.iterations.len(),

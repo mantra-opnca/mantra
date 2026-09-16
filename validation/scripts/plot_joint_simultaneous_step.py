@@ -19,8 +19,8 @@ report = json.loads(REPORT.read_text())
 plt.style.use("dark_background")
 BG = "#0b1020"
 CARD = "#111827"
-COLORS = {"rtr": "#60a5fa", "rtr_cross_blocks_masked": "#a78bfa", "simultaneous/laplace_at_eta/modes": "#34d399", "simultaneous/laplace_at_eta/modes/exact_curvature": "#10b981", "simultaneous/laplace_at_eta/modes/secant_curvature": "#2dd4bf", "simultaneous/laplace_at_eta/zero": "#fbbf24", "simultaneous/joint_penalized/modes": "#f472b6"}
-SHORT = {"rtr": "RTR", "rtr_cross_blocks_masked": "RTR masked", "simultaneous/laplace_at_eta/modes": "sim. Laplace@eta (modes)", "simultaneous/laplace_at_eta/modes/exact_curvature": "sim. Laplace@eta (modes, exact log-det curvature)", "simultaneous/laplace_at_eta/modes/secant_curvature": "sim. Laplace@eta (modes, SR1 log-det curvature)", "simultaneous/laplace_at_eta/zero": "sim. Laplace@eta (zero)", "simultaneous/joint_penalized/modes": "sim. joint MAP"}
+COLORS = {"rtr": "#60a5fa", "rtr_cross_blocks_masked": "#a78bfa", "simultaneous/laplace_at_eta/modes": "#34d399", "simultaneous/laplace_at_eta/modes/exact_curvature": "#10b981", "simultaneous/laplace_at_eta/modes/secant_curvature": "#2dd4bf", "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region": "#22d3ee", "simultaneous/laplace_at_eta/zero": "#fbbf24", "simultaneous/laplace_at_eta/zero/secant_curvature/trust_region": "#f59e0b", "simultaneous/joint_penalized/modes": "#f472b6"}
+SHORT = {"rtr": "RTR", "rtr_cross_blocks_masked": "RTR masked", "simultaneous/laplace_at_eta/modes": "sim. Laplace@eta (modes)", "simultaneous/laplace_at_eta/modes/exact_curvature": "sim. Laplace@eta (modes, exact log-det curvature)", "simultaneous/laplace_at_eta/modes/secant_curvature": "sim. Laplace@eta (modes, SR1 log-det curvature)", "simultaneous/laplace_at_eta/modes/secant_curvature/trust_region": "sim. Laplace@eta (modes, SR1, trust region)", "simultaneous/laplace_at_eta/zero": "sim. Laplace@eta (zero)", "simultaneous/laplace_at_eta/zero/secant_curvature/trust_region": "sim. Laplace@eta (zero, SR1, trust region)", "simultaneous/joint_penalized/modes": "sim. joint MAP"}
 
 
 def style(ax, title, xlabel, ylabel):
