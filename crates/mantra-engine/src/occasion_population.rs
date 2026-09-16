@@ -103,6 +103,10 @@ pub struct OccasionPopulationEvaluation {
     pub estimated_carry_over_error_nats_after_budget: f64,
     /// Subjects the budget pass re-evaluated on the full-width carrier.
     pub budget_reruns: usize,
+    /// Subjects that kept a block result the policy never asked for a nats estimate of, so the two
+    /// sums above do not account for them. Non-zero only under
+    /// `CarryOverCheck::NormalizedSensitivity`, where a population budget cannot bound anything.
+    pub unestimated_block_subjects: usize,
     /// One outcome per subject, in subject order.
     pub subjects: Vec<OccasionSubjectOutcome>,
 }
@@ -166,9 +170,14 @@ fn evaluate_one(
     }
 }
 
-/// The estimated carry-over error a subject's *kept* block result carries, if it kept one. `None`
-/// for a joint-carried, fallen-back, or failed subject: those contribute nothing to the budget.
-fn kept_block_error(outcome: &OccasionSubjectOutcome) -> Option<f64> {
+/// Whether a subject kept a block result, and the estimated carry-over error it carries.
+///
+/// `None` for a joint-carried, fallen-back, or failed subject: those contribute nothing to the
+/// budget. `Some(None)` for a kept block result with no estimate to its name — which is what a
+/// `CarryOverCheck::NormalizedSensitivity` policy produces, since it never asks for one. Those are
+/// counted separately rather than summed as zero, because a budget cannot bound what was not
+/// estimated.
+fn kept_block_error(outcome: &OccasionSubjectOutcome) -> Option<Option<f64>> {
     let OccasionSubjectOutcome::Evaluated(evaluation) = outcome else {
         return None;
     };
@@ -176,12 +185,26 @@ fn kept_block_error(outcome: &OccasionSubjectOutcome) -> Option<f64> {
     if composed.fallback.is_some() || composed.carrier != ComposedCarrier::BlockElimination {
         return None;
     }
-    let estimate = composed
-        .block_attempt
-        .as_ref()?
-        .carry_over_estimate
-        .as_ref()?;
-    Some(estimate.estimated_nats_error.abs())
+    Some(
+        composed
+            .block_attempt
+            .as_ref()
+            .and_then(|attempt| attempt.carry_over_estimate.as_ref())
+            .map(|estimate| estimate.estimated_nats_error.abs()),
+    )
+}
+
+/// `Σ |estimated nats error|` over kept block results, and how many kept one without an estimate.
+fn population_carry_over_error(subjects: &[OccasionSubjectOutcome]) -> (f64, usize) {
+    let mut total = 0.0;
+    let mut unestimated = 0;
+    for kept in subjects.iter().filter_map(kept_block_error) {
+        match kept {
+            Some(error) => total += error,
+            None => unestimated += 1,
+        }
+    }
+    (total, unestimated)
 }
 
 /// Evaluates the occasion-aware population objective (issue #52 Stage 2). Errs when the plan has no
@@ -208,7 +231,8 @@ pub fn evaluate_population_occasion_aware(
         .map(|subject| evaluate_one(model, subject, rule, settings.treatment, settings))
         .collect();
 
-    let estimated_carry_over_error_nats: f64 = subjects.iter().filter_map(kept_block_error).sum();
+    let (estimated_carry_over_error_nats, unestimated_block_subjects) =
+        population_carry_over_error(&subjects);
     let mut estimated_carry_over_error_nats_after_budget = estimated_carry_over_error_nats;
     let mut budget_reruns = 0;
     if let (Some(budget), OccasionPopulationTreatment::Composed(policy)) =
@@ -219,7 +243,7 @@ pub fn evaluate_population_occasion_aware(
         let mut ranked: Vec<(usize, f64)> = subjects
             .iter()
             .enumerate()
-            .filter_map(|(index, outcome)| Some((index, kept_block_error(outcome)?)))
+            .filter_map(|(index, outcome)| Some((index, kept_block_error(outcome)??)))
             .collect();
         ranked.sort_by(|left, right| {
             right
@@ -258,8 +282,7 @@ pub fn evaluate_population_occasion_aware(
                 subjects[index] = outcome;
             }
             budget_reruns = rerun.len();
-            estimated_carry_over_error_nats_after_budget =
-                subjects.iter().filter_map(kept_block_error).sum();
+            estimated_carry_over_error_nats_after_budget = population_carry_over_error(&subjects).0;
         }
     }
 
@@ -294,6 +317,7 @@ pub fn evaluate_population_occasion_aware(
         estimated_carry_over_error_nats,
         estimated_carry_over_error_nats_after_budget,
         budget_reruns,
+        unestimated_block_subjects,
         subjects,
     })
 }
@@ -434,6 +458,40 @@ mod tests {
         }
     }
 
+    /// A budget can only bound what was estimated. Under a check that never produces a nats
+    /// estimate, kept block results are counted rather than summed as zero, so the reported
+    /// population error cannot be read as "nothing is wrong".
+    #[test]
+    fn kept_block_results_without_an_estimate_are_counted_not_summed_as_zero() {
+        let plan = oral_ka_iov_plan(0.3);
+        let cohort = cohort();
+        let sensitivity = OccasionPopulationTreatment::Composed(ComposedLatentTreatmentPolicy {
+            structural_marginalization: true,
+            screening: crate::composed_latent_treatment::ScreeningRule::RelativeInformation {
+                threshold: 0.01,
+            },
+            carry_over: CarryOverTreatment::BlockElimination {
+                check: CarryOverCheck::NormalizedSensitivity {
+                    tolerance: f64::INFINITY,
+                },
+                direction: BlockSearchDirection::LookaheadJacobian,
+                mode_guard: None,
+            },
+        });
+        let result =
+            evaluate_population_occasion_aware(&plan, &cohort, &settings(sensitivity)).unwrap();
+        // Everything kept its block result, and none of them carries an estimate.
+        assert_eq!(result.fallback_subjects, 0, "{result:?}");
+        assert_eq!(result.unestimated_block_subjects, result.evaluated_subjects);
+        assert_eq!(result.estimated_carry_over_error_nats, 0.0);
+
+        // The nats check on the same cohort estimates every one of them.
+        let estimated =
+            evaluate_population_occasion_aware(&plan, &cohort, &settings(composed())).unwrap();
+        assert_eq!(estimated.unestimated_block_subjects, 0);
+        assert!(estimated.estimated_carry_over_error_nats > 0.0);
+    }
+
     /// The population-level guard a per-subject tolerance cannot provide (issue #52 Gate 1): each
     /// subject is admitted on its own, and the accepted errors then add up over the cohort.
     #[test]
@@ -455,7 +513,9 @@ mod tests {
             .subjects
             .iter()
             .filter_map(kept_block_error)
+            .flatten()
             .collect();
+        assert_eq!(unguarded.unestimated_block_subjects, 0);
         errors.sort_by(|left, right| right.partial_cmp(left).unwrap());
         assert!(errors.len() >= 2, "errors={errors:?}");
 
