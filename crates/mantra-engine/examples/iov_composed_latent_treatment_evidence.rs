@@ -36,7 +36,7 @@ use mantra_engine::block_elimination::{
 };
 use mantra_engine::composed_latent_treatment::{
     evaluate_subject_occasion_aware_composed, CarryOverCheck, CarryOverErrorEstimate,
-    CarryOverTreatment, ComposedCarrier, ComposedLatentTreatmentPolicy,
+    CarryOverTolerance, CarryOverTreatment, ComposedCarrier, ComposedLatentTreatmentPolicy,
     ComposedLatentTreatmentResult, ScreeningRule,
 };
 use mantra_engine::occasion_execution::{
@@ -304,6 +304,7 @@ fn policy(threshold: f64, tolerance: f64) -> ComposedLatentTreatmentPolicy {
         CarryOverTreatment::BlockElimination {
             check: CarryOverCheck::NormalizedSensitivity { tolerance },
             direction: BlockSearchDirection::TruncatedHessian,
+            mode_guard: None,
         },
     )
 }
@@ -458,6 +459,7 @@ fn compare(
     let block_check = |check| CarryOverTreatment::BlockElimination {
         check,
         direction: BlockSearchDirection::TruncatedHessian,
+        mode_guard: None,
     };
     let variants = [
         ("composed_joint", CarryOverTreatment::Joint),
@@ -470,22 +472,29 @@ fn compare(
         (
             "composed_full_width_check",
             block_check(CarryOverCheck::FullWidthOneStep {
-                nats_tolerance: NATS_TOLERANCE,
+                tolerance: CarryOverTolerance::Absolute {
+                    nats: NATS_TOLERANCE,
+                },
             }),
         ),
         (
             "composed_lookahead_check",
             block_check(CarryOverCheck::LookaheadOneStep {
-                nats_tolerance: NATS_TOLERANCE,
+                tolerance: CarryOverTolerance::Absolute {
+                    nats: NATS_TOLERANCE,
+                },
             }),
         ),
         (
             "composed_lookahead_check_jacobian",
             CarryOverTreatment::BlockElimination {
                 check: CarryOverCheck::LookaheadOneStep {
-                    nats_tolerance: NATS_TOLERANCE,
+                    tolerance: CarryOverTolerance::Absolute {
+                        nats: NATS_TOLERANCE,
+                    },
                 },
                 direction: BlockSearchDirection::LookaheadJacobian,
+                mode_guard: None,
             },
         ),
         (

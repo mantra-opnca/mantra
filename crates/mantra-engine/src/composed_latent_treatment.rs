@@ -127,6 +127,15 @@ pub enum CarryOverTreatment {
     BlockElimination {
         check: CarryOverCheck,
         direction: BlockSearchDirection,
+        /// Reject a converged block result whose mode sits further than this many prior standard
+        /// deviations from the prior mean, in any occasion group. `None` never rejects on distance.
+        ///
+        /// The estimating equation has more than one root on sparse data at large `π`, and both
+        /// nats checks estimate the error *local to whichever root was reached* — at a far root
+        /// they can report 0.60 nats against an actual 64 (`validation/iov/README.md` §6). The
+        /// prior trust region bounds each block *step*; this bounds the mode the search settles on,
+        /// which is what the checks cannot judge for themselves.
+        mode_guard: Option<f64>,
     },
 }
 
@@ -136,20 +145,75 @@ pub enum CarryOverCheck {
     /// The largest normalized dropped carry-over sensitivity must not exceed `tolerance`. A state
     /// sensitivity, not calibrated to nats (`validation/iov/README.md` §5).
     NormalizedSensitivity { tolerance: f64 },
-    /// `|estimated nats error| <= nats_tolerance`, estimated from the full-width carrier at the
+    /// `|estimated nats error| <= tolerance`, estimated from the full-width carrier at the
     /// block mode: exact derivatives, at about one `joint_laplace` iteration's cost.
-    FullWidthOneStep { nats_tolerance: f64 },
+    FullWidthOneStep { tolerance: CarryOverTolerance },
     /// The same estimate from a lookahead-1 truncated carrier (dual width `q + 2r`, cost still
     /// independent of `K`): it sees carry-over into the next occasion segment only.
-    LookaheadOneStep { nats_tolerance: f64 },
+    LookaheadOneStep { tolerance: CarryOverTolerance },
+}
+
+/// How much estimated carry-over error one subject's block result may carry (issue #52 Stage 2).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum CarryOverTolerance {
+    /// The same number of nats for every subject.
+    ///
+    /// It does not scale with `K`: the block truncation's error accumulates over a subject's
+    /// informative switches, so on the K = 181 cohort an absolute 0.01 nats sends about half of
+    /// the richly sampled subjects — the ones the full-width path costs most on — to the fallback
+    /// (`validation/iov/README.md` §5).
+    Absolute { nats: f64 },
+    /// `max(floor_nats, relative · |L_block|)`: what the subject may be wrong by, scaled by what it
+    /// contributes to the population objective. `floor_nats` keeps a subject contributing almost
+    /// nothing from being allowed an arbitrarily bad block result.
+    Contribution { relative: f64, floor_nats: f64 },
+}
+
+impl CarryOverTolerance {
+    /// The tolerance in nats for a block result worth `block_laplace_nll`.
+    fn resolve(self, block_laplace_nll: f64) -> f64 {
+        match self {
+            CarryOverTolerance::Absolute { nats } => nats,
+            CarryOverTolerance::Contribution {
+                relative,
+                floor_nats,
+            } => floor_nats.max(relative * block_laplace_nll.abs()),
+        }
+    }
+
+    fn parameters(self) -> Vec<(&'static str, f64)> {
+        match self {
+            CarryOverTolerance::Absolute { nats } => vec![("carry-over check tolerance", nats)],
+            CarryOverTolerance::Contribution {
+                relative,
+                floor_nats,
+            } => vec![
+                ("carry-over check relative tolerance", relative),
+                ("carry-over check tolerance floor", floor_nats),
+            ],
+        }
+    }
 }
 
 impl CarryOverCheck {
-    fn tolerance(self) -> f64 {
+    /// The check's tolerance in its own units, for a block result worth `block_laplace_nll`.
+    fn resolve_tolerance(self, block_laplace_nll: f64) -> f64 {
         match self {
             CarryOverCheck::NormalizedSensitivity { tolerance } => tolerance,
-            CarryOverCheck::FullWidthOneStep { nats_tolerance }
-            | CarryOverCheck::LookaheadOneStep { nats_tolerance } => nats_tolerance,
+            CarryOverCheck::FullWidthOneStep { tolerance }
+            | CarryOverCheck::LookaheadOneStep { tolerance } => {
+                tolerance.resolve(block_laplace_nll)
+            }
+        }
+    }
+
+    fn parameters(self) -> Vec<(&'static str, f64)> {
+        match self {
+            CarryOverCheck::NormalizedSensitivity { tolerance } => {
+                vec![("dropped sensitivity tolerance", tolerance)]
+            }
+            CarryOverCheck::FullWidthOneStep { tolerance }
+            | CarryOverCheck::LookaheadOneStep { tolerance } => tolerance.parameters(),
         }
     }
 }
@@ -194,12 +258,31 @@ pub enum ComposedCarrier {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum FallbackReason {
-    DroppedSensitivityAboveTolerance { max_normalized: f64 },
-    EstimatedErrorAboveTolerance { estimated_nats_error: f64 },
-    CheckCurvatureIndefinite { damping: f64 },
-    CheckFailed { error: String },
-    BlockNotConverged { termination: SearchTermination },
-    BlockFailed { error: String },
+    DroppedSensitivityAboveTolerance {
+        max_normalized: f64,
+    },
+    EstimatedErrorAboveTolerance {
+        estimated_nats_error: f64,
+        /// The tolerance actually applied, after [`CarryOverTolerance`] resolved it.
+        tolerance: f64,
+    },
+    CheckCurvatureIndefinite {
+        damping: f64,
+    },
+    /// The block mode settled too far from the prior mean for either nats check to be believed.
+    BlockModeOutsidePriorRange {
+        group: usize,
+        prior_standard_deviations: f64,
+    },
+    CheckFailed {
+        error: String,
+    },
+    BlockNotConverged {
+        termination: SearchTermination,
+    },
+    BlockFailed {
+        error: String,
+    },
 }
 
 /// The `block_elimination` stage of a composed evaluation, reported whether or not it was used.
@@ -213,6 +296,12 @@ pub struct BlockAttempt {
     pub iterations: usize,
     pub dropped_carry_over_sensitivity: Vec<f64>,
     pub normalized_dropped_carry_over_sensitivity: Vec<f64>,
+    /// The largest `sqrt(κ_gᵀ Π⁻¹ κ_g)` over the block mode's occasion groups: how far the search
+    /// settled from the prior mean, in prior standard deviations. Reported whether or not the
+    /// policy gates on it; `NaN` when the attempt failed before reaching a mode.
+    pub max_group_prior_distance: f64,
+    /// The group attaining `max_group_prior_distance`.
+    pub max_group_prior_distance_group: usize,
     /// The nats-scale check's estimate, when the policy asked for one and the block converged.
     pub carry_over_estimate: Option<CarryOverErrorEstimate>,
     pub error: Option<String>,
@@ -317,11 +406,12 @@ pub fn evaluate_subject_occasion_aware_composed(
         }
     }
     if let CarryOverTreatment::BlockElimination { check, .. } = policy.carry_over {
-        let tolerance = check.tolerance();
-        if tolerance.is_nan() || tolerance < 0.0 {
-            return Err(MantraError::Validation(format!(
-                "carry-over check tolerance must be a non-negative number, got {tolerance}"
-            )));
+        for (name, value) in check.parameters() {
+            if value.is_nan() || value < 0.0 {
+                return Err(MantraError::Validation(format!(
+                    "{name} must be a non-negative number, got {value}"
+                )));
+            }
         }
     }
     let q = model.eta_dimension();
@@ -360,7 +450,12 @@ pub fn evaluate_subject_occasion_aware_composed(
     let mut fallback = None;
     let mut block_attempt = None;
     let mut chosen = None;
-    if let CarryOverTreatment::BlockElimination { check, direction } = policy.carry_over {
+    if let CarryOverTreatment::BlockElimination {
+        check,
+        direction,
+        mode_guard,
+    } = policy.carry_over
+    {
         match block_path(
             model,
             subject,
@@ -373,6 +468,8 @@ pub fn evaluate_subject_occasion_aware_composed(
             generic_ode_solver,
         ) {
             Ok(outcome) => {
+                let (distance, distance_group) =
+                    max_group_prior_distance(model, schedule.group_count(), &outcome.mode)?;
                 let mut attempt = BlockAttempt {
                     laplace_nll: Some(outcome.laplace_nll),
                     converged: outcome.converged,
@@ -380,6 +477,8 @@ pub fn evaluate_subject_occasion_aware_composed(
                     iterations: outcome.iterations,
                     dropped_carry_over_sensitivity: outcome.dropped.clone(),
                     normalized_dropped_carry_over_sensitivity: outcome.normalized_dropped.clone(),
+                    max_group_prior_distance: distance,
+                    max_group_prior_distance_group: distance_group,
                     carry_over_estimate: None,
                     error: None,
                 };
@@ -389,10 +488,18 @@ pub fn evaluate_subject_occasion_aware_composed(
                     CarryOverCheck::FullWidthOneStep { .. } => Some(covering_lookahead(schedule)),
                     CarryOverCheck::LookaheadOneStep { .. } => Some(1),
                 };
-                let tolerance = check.tolerance();
+                let tolerance = check.resolve_tolerance(outcome.laplace_nll);
+                let outside = mode_guard.is_some_and(|limit| distance.is_nan() || distance > limit);
                 if !outcome.converged {
                     fallback = Some(FallbackReason::BlockNotConverged {
                         termination: outcome.termination,
+                    });
+                } else if outside {
+                    // Before the estimate, not after: at a far root the estimate is local to that
+                    // root, so it is the thing the guard exists to distrust — and it costs a pass.
+                    fallback = Some(FallbackReason::BlockModeOutsidePriorRange {
+                        group: distance_group,
+                        prior_standard_deviations: distance,
                     });
                 } else if let Some(lookahead) = estimate_depth {
                     match estimate_carry_over_error(
@@ -435,6 +542,8 @@ pub fn evaluate_subject_occasion_aware_composed(
                     iterations: 0,
                     dropped_carry_over_sensitivity: Vec::new(),
                     normalized_dropped_carry_over_sensitivity: Vec::new(),
+                    max_group_prior_distance: f64::NAN,
+                    max_group_prior_distance_group: 0,
                     carry_over_estimate: None,
                     error: Some(error.to_string()),
                 });
@@ -511,6 +620,7 @@ fn estimate_rejection(estimate: &CarryOverErrorEstimate, tolerance: f64) -> Opti
     } else if error.is_nan() || error.abs() > tolerance {
         Some(FallbackReason::EstimatedErrorAboveTolerance {
             estimated_nats_error: error,
+            tolerance,
         })
     } else {
         None
@@ -597,6 +707,38 @@ fn estimate_carry_over_error(
                 }
             }),
     })
+}
+
+/// Per occasion group of `mode`, `sqrt(κ_gᵀ Π⁻¹ κ_g)` — the group's distance from the prior mean in
+/// prior standard deviations — returned as the largest such distance and the group attaining it.
+/// `(0.0, 0)` without an occasion block or without groups.
+fn max_group_prior_distance(
+    model: &ExecutableModelPlan,
+    group_count: usize,
+    mode: &[f64],
+) -> Result<(f64, usize)> {
+    let Some(block) = &model.occasion_block else {
+        return Ok((0.0, 0));
+    };
+    let q = model.eta_dimension();
+    let r = block.pi.len();
+    let lower = cholesky(&block.pi)?;
+    let mut worst = (0.0_f64, 0_usize);
+    for group in 0..group_count {
+        let kappa = &mode[q + group * r..q + (group + 1) * r];
+        // `κᵀ Π⁻¹ κ = ‖L⁻¹κ‖²` with `Π = L Lᵀ`: forward substitution, no explicit inverse.
+        let mut solved = vec![0.0; r];
+        for i in 0..r {
+            let sum: f64 = (0..i).map(|j| lower[i][j] * solved[j]).sum();
+            solved[i] = (kappa[i] - sum) / lower[i][i];
+        }
+        let distance = solved.iter().map(|v| v * v).sum::<f64>().sqrt();
+        // NaN never displaces a real distance, and is never hidden by one.
+        if distance > worst.0 || distance.is_nan() {
+            worst = (distance, group);
+        }
+    }
+    Ok(worst)
 }
 
 /// `(Π⁻¹)_ll` for each kappa coordinate `l`; empty without an occasion block.
@@ -964,6 +1106,165 @@ mod tests {
         }
     }
 
+    /// The far-root guard's own metric: the largest `sqrt(κ_gᵀ Π⁻¹ κ_g)` over a subject's occasion
+    /// groups. A correlated `Π` distinguishes it from the diagonal-only shortcut.
+    #[test]
+    fn the_mode_distance_is_the_full_prior_mahalanobis_norm() {
+        let pi = vec![vec![0.09, 0.054], vec![0.054, 0.09]];
+        let plan = iv_iov_plan(Kernel::Analytical, 0.2, &pi, Residual::Proportional(0.1));
+        let group_count = 2;
+        let q = plan.eta_dimension();
+        // Two groups: the second is further out under the correlated metric than under the
+        // diagonal one, because its coordinates oppose the prior's positive correlation.
+        let mut mode = vec![0.0; q + 2 * group_count];
+        mode[q] = 0.3;
+        mode[q + 1] = 0.3;
+        mode[q + 2] = 0.3;
+        mode[q + 3] = -0.3;
+        let (distance, group) = max_group_prior_distance(&plan, group_count, &mode).unwrap();
+
+        // `Π⁻¹ = 1/(0.09² − 0.054²) · [[0.09, −0.054], [−0.054, 0.09]]`, computed here from the
+        // definition rather than from the production Cholesky path.
+        let determinant = 0.09 * 0.09 - 0.054 * 0.054;
+        let quadratic =
+            |a: f64, b: f64| (0.09 * a * a - 2.0 * 0.054 * a * b + 0.09 * b * b) / determinant;
+        let first = quadratic(0.3, 0.3).sqrt();
+        let second = quadratic(0.3, -0.3).sqrt();
+        assert!(second > first, "first={first} second={second}");
+        assert_eq!(group, 1);
+        assert!(
+            (distance - second).abs() < 1e-12,
+            "distance={distance} second={second}"
+        );
+        // The diagonal-only shortcut would report the same value for both groups, so it could not
+        // tell them apart at all.
+        let diagonal_only = f64::sqrt((0.3 * 0.3 + 0.3 * 0.3) / 0.09);
+        assert!(
+            (distance - diagonal_only).abs() > 0.5,
+            "distance={distance}"
+        );
+    }
+
+    /// The guard gates on that distance, names the group, and — because at a far root the nats
+    /// estimate is local to whichever root was reached — runs *before* the estimate rather than
+    /// after it, so a rejected subject never pays for the check pass.
+    ///
+    /// Whether a production limit catches the far roots a real cohort contains is a population-scale
+    /// question, measured in `validation/iov/README.md` §6, not here.
+    #[test]
+    fn the_mode_guard_rejects_a_block_mode_outside_its_prior_range() {
+        let plan = oral_ka_iov_plan(0.45);
+        let subject = oral_qd_subject(8, &[(4, 3.0)], 2.5);
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let run = |mode_guard: Option<f64>| {
+            composed(
+                &plan,
+                &subject,
+                &schedule,
+                &ComposedLatentTreatmentPolicy {
+                    structural_marginalization: true,
+                    screening: ScreeningRule::RelativeInformation { threshold: 0.01 },
+                    carry_over: CarryOverTreatment::BlockElimination {
+                        check: CarryOverCheck::LookaheadOneStep {
+                            tolerance: CarryOverTolerance::Absolute {
+                                nats: f64::INFINITY,
+                            },
+                        },
+                        direction: BlockSearchDirection::LookaheadJacobian,
+                        mode_guard,
+                    },
+                },
+            )
+        };
+
+        // Ungated, this subject's block mode settles about 0.57 prior standard deviations out and
+        // an infinite tolerance keeps it.
+        let ungated = run(None);
+        assert_eq!(ungated.carrier, ComposedCarrier::BlockElimination);
+        let attempt = ungated.block_attempt.as_ref().unwrap();
+        let distance = attempt.max_group_prior_distance;
+        assert!((0.4..0.8).contains(&distance), "distance={distance}");
+        let group = attempt.max_group_prior_distance_group;
+        assert!(attempt.carry_over_estimate.is_some());
+
+        // A limit above it changes nothing.
+        let kept = run(Some(distance * 1.01));
+        assert_eq!(kept.carrier, ComposedCarrier::BlockElimination, "{kept:?}");
+        assert_eq!(kept.fallback, None);
+        assert_eq!(kept.laplace_nll, ungated.laplace_nll);
+
+        // A limit below it rejects, names the group, and falls back to the full-width value.
+        let rejected = run(Some(distance * 0.99));
+        assert_eq!(rejected.carrier, ComposedCarrier::Joint, "{rejected:?}");
+        assert_eq!(
+            rejected.fallback,
+            Some(FallbackReason::BlockModeOutsidePriorRange {
+                group,
+                prior_standard_deviations: distance,
+            })
+        );
+        assert_ne!(rejected.laplace_nll, ungated.laplace_nll);
+        // The block attempt is still reported, but its nats estimate was never paid for.
+        let attempt = rejected.block_attempt.as_ref().unwrap();
+        assert_eq!(attempt.max_group_prior_distance, distance);
+        assert_eq!(attempt.carry_over_estimate, None);
+    }
+
+    /// A per-subject tolerance in absolute nats does not scale with `K`: the block truncation's
+    /// error accumulates over a subject's informative switches, so the subjects it rejects are the
+    /// richly sampled ones the full-width fallback costs most on (`validation/iov/README.md` §5).
+    /// The contribution form scales the allowance by what the subject contributes to the
+    /// population objective, with a floor for subjects that contribute almost nothing.
+    #[test]
+    fn the_contribution_tolerance_scales_with_what_the_subject_contributes() {
+        // Resolution is a pure function of the block value: exercise both sides of the `max`.
+        let scaled = CarryOverTolerance::Contribution {
+            relative: 1e-3,
+            floor_nats: 0.01,
+        };
+        // A rich subject contributing 300 nats is allowed 0.3, not 0.01.
+        assert!((scaled.resolve(300.0) - 0.3).abs() < 1e-12);
+        // A sparse one contributing 2 nats falls back on the floor, not on 0.002.
+        assert!((scaled.resolve(2.0) - 0.01).abs() < 1e-12);
+        // Sign of the contribution is irrelevant; only its size is.
+        assert_eq!(scaled.resolve(-300.0), scaled.resolve(300.0));
+        let absolute = CarryOverTolerance::Absolute { nats: 0.01 };
+        assert_eq!(absolute.resolve(300.0), 0.01);
+
+        // End to end: the same subject and check, kept under the contribution form and rejected
+        // under an absolute tolerance the accumulated block error exceeds.
+        let plan = oral_ka_iov_plan(0.3);
+        let samples: Vec<(usize, f64)> = (0..6)
+            .flat_map(|d| [1.0, 4.0, 12.0].into_iter().map(move |h| (d, h)))
+            .collect();
+        let subject = oral_qd_subject(6, &samples, 1.1);
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let run = |tolerance: CarryOverTolerance| {
+            composed(
+                &plan,
+                &subject,
+                &schedule,
+                &policy(
+                    true,
+                    Some(0.01),
+                    nats_check(CarryOverCheck::LookaheadOneStep { tolerance }),
+                ),
+            )
+        };
+        let tight = run(CarryOverTolerance::Absolute { nats: 1e-3 });
+        assert_eq!(tight.carrier, ComposedCarrier::Joint, "{tight:?}");
+        let contribution = tight.laplace_nll.abs();
+        assert!(contribution > 10.0, "contribution={contribution}");
+        let kept = run(CarryOverTolerance::Contribution {
+            relative: 1e-2,
+            floor_nats: 1e-3,
+        });
+        assert_eq!(kept.carrier, ComposedCarrier::BlockElimination, "{kept:?}");
+        // The block result it kept is inside the allowance the contribution form granted.
+        let error = (kept.laplace_nll - tight.laplace_nll).abs();
+        assert!(error <= 1e-2 * contribution, "error={error}");
+    }
+
     /// The relative rule is exactly the `logdet` half of the nats estimate, so the estimate is
     /// never below it. Anything else means the two rules are not reading the same curvature.
     #[test]
@@ -1133,15 +1434,24 @@ mod tests {
         CarryOverTreatment::BlockElimination {
             check,
             direction: BlockSearchDirection::TruncatedHessian,
+            mode_guard: None,
         }
     }
 
     fn full_width(nats_tolerance: f64) -> CarryOverTreatment {
-        nats_check(CarryOverCheck::FullWidthOneStep { nats_tolerance })
+        nats_check(CarryOverCheck::FullWidthOneStep {
+            tolerance: CarryOverTolerance::Absolute {
+                nats: nats_tolerance,
+            },
+        })
     }
 
     fn lookahead_one(nats_tolerance: f64) -> CarryOverTreatment {
-        nats_check(CarryOverCheck::LookaheadOneStep { nats_tolerance })
+        nats_check(CarryOverCheck::LookaheadOneStep {
+            tolerance: CarryOverTolerance::Absolute {
+                nats: nats_tolerance,
+            },
+        })
     }
 
     fn estimate_of(result: &ComposedLatentTreatmentResult) -> CarryOverErrorEstimate {
@@ -1178,6 +1488,7 @@ mod tests {
         CarryOverTreatment::BlockElimination {
             check: CarryOverCheck::NormalizedSensitivity { tolerance },
             direction: BlockSearchDirection::TruncatedHessian,
+            mode_guard: None,
         }
     }
 
@@ -1690,9 +2001,10 @@ mod tests {
         let plan = clearance_plan(Kernel::Analytical);
         let jacobian_lookahead = CarryOverTreatment::BlockElimination {
             check: CarryOverCheck::LookaheadOneStep {
-                nats_tolerance: 0.01,
+                tolerance: CarryOverTolerance::Absolute { nats: 0.01 },
             },
             direction: BlockSearchDirection::LookaheadJacobian,
+            mode_guard: None,
         };
         for scale in [0.2, 2.0, 5.0] {
             let subject = off_profile_iv_subject(&plan, scale);
@@ -1714,7 +2026,7 @@ mod tests {
             assert!(
                 matches!(
                     result.fallback,
-                    Some(FallbackReason::EstimatedErrorAboveTolerance { estimated_nats_error })
+                    Some(FallbackReason::EstimatedErrorAboveTolerance { estimated_nats_error, .. })
                         if estimated_nats_error > 0.1
                 ),
                 "scale {scale}: {:?}",
@@ -1745,9 +2057,10 @@ mod tests {
         let plan = clearance_plan(Kernel::Analytical);
         let jacobian_lookahead = CarryOverTreatment::BlockElimination {
             check: CarryOverCheck::LookaheadOneStep {
-                nats_tolerance: 0.01,
+                tolerance: CarryOverTolerance::Absolute { nats: 0.01 },
             },
             direction: BlockSearchDirection::LookaheadJacobian,
+            mode_guard: None,
         };
         for scale in [0.2, 2.0, 5.0] {
             let shifted = off_profile_iv_subject(&plan, scale);
@@ -1785,7 +2098,7 @@ mod tests {
             assert!(
                 matches!(
                     result.fallback,
-                    Some(FallbackReason::EstimatedErrorAboveTolerance { estimated_nats_error })
+                    Some(FallbackReason::EstimatedErrorAboveTolerance { estimated_nats_error, .. })
                         if estimated_nats_error > 0.1
                 ) || matches!(
                     result.fallback,
@@ -1813,9 +2126,10 @@ mod tests {
                     Some(0.01),
                     CarryOverTreatment::BlockElimination {
                         check: CarryOverCheck::LookaheadOneStep {
-                            nats_tolerance: 0.01,
+                            tolerance: CarryOverTolerance::Absolute { nats: 0.01 },
                         },
                         direction,
+                        mode_guard: None,
                     },
                 ),
                 1e-10,
@@ -1855,14 +2169,14 @@ mod tests {
                 false,
                 None,
                 nats_check(CarryOverCheck::FullWidthOneStep {
-                    nats_tolerance: -1e-3,
+                    tolerance: CarryOverTolerance::Absolute { nats: -1e-3 },
                 }),
             ),
             policy(
                 false,
                 None,
                 nats_check(CarryOverCheck::LookaheadOneStep {
-                    nats_tolerance: f64::NAN,
+                    tolerance: CarryOverTolerance::Absolute { nats: f64::NAN },
                 }),
             ),
         ] {
@@ -2122,7 +2436,7 @@ mod tests {
             let estimate = estimate_of(&result);
             assert!(matches!(
                 result.fallback,
-                Some(FallbackReason::EstimatedErrorAboveTolerance { estimated_nats_error })
+                Some(FallbackReason::EstimatedErrorAboveTolerance { estimated_nats_error, .. })
                     if estimated_nats_error > 0.01
             ));
             assert_eq!(result.carrier, ComposedCarrier::Joint);
@@ -2158,7 +2472,8 @@ mod tests {
         assert_eq!(
             estimate_rejection(&estimate(0.0, -2e-3), 1e-3),
             Some(FallbackReason::EstimatedErrorAboveTolerance {
-                estimated_nats_error: -2e-3
+                estimated_nats_error: -2e-3,
+                tolerance: 1e-3
             })
         );
         assert!(matches!(

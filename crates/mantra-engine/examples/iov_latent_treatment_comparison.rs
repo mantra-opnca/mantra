@@ -353,6 +353,7 @@ fn run_all(
                 tolerance: COMPOSED_TOLERANCE,
             },
             direction: BlockSearchDirection::TruncatedHessian,
+            mode_guard: None,
         },
     };
     let (micros, result) = timed(repeats, || {

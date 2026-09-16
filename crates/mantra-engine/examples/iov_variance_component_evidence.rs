@@ -36,7 +36,8 @@ use mantra_data::{
 };
 use mantra_engine::block_elimination::BlockSearchDirection;
 use mantra_engine::composed_latent_treatment::{
-    CarryOverCheck, CarryOverTreatment, ComposedLatentTreatmentPolicy, ScreeningRule,
+    CarryOverCheck, CarryOverTolerance, CarryOverTreatment, ComposedLatentTreatmentPolicy,
+    ScreeningRule,
 };
 use mantra_engine::observation_nll;
 use mantra_engine::occasion_execution::simulate_subject_occasion_aware;
@@ -388,8 +389,13 @@ fn composed(nats_tolerance: f64) -> OccasionPopulationTreatment {
             threshold: RELATIVE_THRESHOLD,
         },
         carry_over: CarryOverTreatment::BlockElimination {
-            check: CarryOverCheck::LookaheadOneStep { nats_tolerance },
+            check: CarryOverCheck::LookaheadOneStep {
+                tolerance: CarryOverTolerance::Absolute {
+                    nats: nats_tolerance,
+                },
+            },
             direction: BlockSearchDirection::LookaheadJacobian,
+            mode_guard: None,
         },
     })
 }

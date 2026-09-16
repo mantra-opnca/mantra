@@ -30,7 +30,7 @@ use mantra_engine::block_elimination::{
 };
 use mantra_engine::composed_latent_treatment::{
     evaluate_subject_occasion_aware_composed, CarryOverCheck, CarryOverErrorEstimate,
-    CarryOverTreatment, ComposedCarrier, ComposedLatentTreatmentPolicy,
+    CarryOverTolerance, CarryOverTreatment, ComposedCarrier, ComposedLatentTreatmentPolicy,
     ComposedLatentTreatmentResult, ScreeningRule,
 };
 use mantra_engine::occasion_execution::{
@@ -404,7 +404,9 @@ fn evaluate(
         carry_over,
     };
     let lookahead = CarryOverCheck::LookaheadOneStep {
-        nats_tolerance: NATS_TOLERANCE,
+        tolerance: CarryOverTolerance::Absolute {
+            nats: NATS_TOLERANCE,
+        },
     };
     let variants = [
         ("composed_joint", CarryOverTreatment::Joint),
@@ -413,6 +415,7 @@ fn evaluate(
             CarryOverTreatment::BlockElimination {
                 check: lookahead,
                 direction: BlockSearchDirection::TruncatedHessian,
+                mode_guard: None,
             },
         ),
         (
@@ -420,15 +423,19 @@ fn evaluate(
             CarryOverTreatment::BlockElimination {
                 check: lookahead,
                 direction: BlockSearchDirection::LookaheadJacobian,
+                mode_guard: None,
             },
         ),
         (
             "composed_full_width_check",
             CarryOverTreatment::BlockElimination {
                 check: CarryOverCheck::FullWidthOneStep {
-                    nats_tolerance: NATS_TOLERANCE,
+                    tolerance: CarryOverTolerance::Absolute {
+                        nats: NATS_TOLERANCE,
+                    },
                 },
                 direction: BlockSearchDirection::TruncatedHessian,
+                mode_guard: None,
             },
         ),
     ];

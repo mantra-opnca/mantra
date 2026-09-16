@@ -239,9 +239,12 @@ mod tests {
             },
             carry_over: CarryOverTreatment::BlockElimination {
                 check: CarryOverCheck::LookaheadOneStep {
-                    nats_tolerance: 0.01,
+                    tolerance: crate::composed_latent_treatment::CarryOverTolerance::Absolute {
+                        nats: 0.01,
+                    },
                 },
                 direction: BlockSearchDirection::LookaheadJacobian,
+                mode_guard: None,
             },
         })
     }
