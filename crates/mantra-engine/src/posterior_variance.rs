@@ -65,4 +65,32 @@ mod tests {
             Vec::<f64>::new()
         );
     }
+
+    /// Issue #52 Stage 3: the production Cholesky-based diagonal must agree with the fully
+    /// independent `mantra_reference::diagnostics` Jacobi-eigendecomposition oracle — a different
+    /// algorithm on the same coupled matrix (the same fixture
+    /// `block_elimination::tests::arrow_posterior_variance_matches_dense_inversion_under_real_eta_kappa_coupling`
+    /// uses), so a bug shared between the two independent implementations is the only way this test
+    /// could pass wrongly.
+    #[test]
+    fn dense_diagonal_matches_the_independent_eigendecomposition_oracle_under_coupling() {
+        let hessian = vec![
+            vec![5.0, 1.0, 0.5],
+            vec![1.0, 4.0, 0.2],
+            vec![0.5, 0.2, 3.0],
+        ];
+        let production = dense_posterior_variance_diagonal(&hessian).unwrap();
+        let reference =
+            mantra_reference::diagnostics::reference_posterior_variance_diagonal_via_eigendecomposition(
+                &hessian,
+            )
+            .unwrap();
+        assert_eq!(production.len(), reference.len());
+        for (p, r) in production.iter().zip(&reference) {
+            assert!(
+                (p - r).abs() < 1e-9,
+                "production {production:?} vs reference oracle {reference:?}"
+            );
+        }
+    }
 }

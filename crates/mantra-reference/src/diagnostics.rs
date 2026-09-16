@@ -142,6 +142,38 @@ pub fn reference_cwres_via_eigendecomposition(
     Ok(cwres)
 }
 
+/// Independent diagonal-of-inverse for a real symmetric matrix (issue #52 Stage 3), via Jacobi
+/// eigendecomposition (`H⁻¹ = V diag(1/λ) Vᵀ`) rather than the production Cholesky-based
+/// `mantra-engine::posterior_variance` path — the same production/reference independence this
+/// module already keeps for CWRES. Used to validate both the dense and the arrow closed-form
+/// posterior-variance extraction against a completely different algorithm on the same matrix.
+#[allow(clippy::needless_range_loop)]
+pub fn reference_posterior_variance_diagonal_via_eigendecomposition(
+    hessian: &[Vec<f64>],
+) -> Result<Vec<f64>, String> {
+    let n = hessian.len();
+    if n == 0 {
+        return Ok(Vec::new());
+    }
+    let (eigenvalues, v) = jacobi_eigenvalues_and_vectors(hessian, 200)?;
+    let mut diagonal = vec![0.0; n];
+    for i in 0..n {
+        let mut sum = 0.0;
+        for k in 0..n {
+            let lambda = eigenvalues[k];
+            if lambda.abs() < 1e-14 {
+                return Err(format!(
+                    "reference_posterior_variance_diagonal_via_eigendecomposition: \
+near-zero eigenvalue {lambda} (matrix is not positive definite to working precision)"
+                ));
+            }
+            sum += v[i][k] * v[i][k] / lambda;
+        }
+        diagonal[i] = sum;
+    }
+    Ok(diagonal)
+}
+
 /// Independent calculation of eta-shrinkage and epsilon-shrinkage.
 pub fn reference_shrinkage(ebes: &[f64], omega_variance: f64) -> (f64, f64) {
     let n = ebes.len() as f64;
@@ -165,6 +197,48 @@ pub fn reference_shrinkage(ebes: &[f64], omega_variance: f64) -> (f64, f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Issue #52 Stage 3: the eigendecomposition oracle must agree with
+    /// `mantra_engine`'s Cholesky-based `dense_posterior_variance_diagonal` to machine precision on
+    /// a coupled (non-diagonal) matrix — both are exact algorithms on the same matrix, so this is a
+    /// tight cross-check, not a loose one. The fixture matches the one
+    /// `block_elimination::tests::arrow_posterior_variance_matches_dense_inversion_under_real_eta_kappa_coupling`
+    /// uses, so all three independent computations (arrow closed form, dense Cholesky, and this
+    /// eigendecomposition oracle) are checked against the same coupled matrix.
+    #[test]
+    fn eigendecomposition_diagonal_matches_known_closed_form_inverse() {
+        let hessian = vec![
+            vec![5.0, 1.0, 0.5],
+            vec![1.0, 4.0, 0.2],
+            vec![0.5, 0.2, 3.0],
+        ];
+        let diagonal = reference_posterior_variance_diagonal_via_eigendecomposition(&hessian)
+            .expect("positive definite fixture");
+
+        // Closed-form inverse of the 3x3 fixture above, computed independently by cofactor
+        // expansion (determinant 56.0): diag(H^-1) = (11.96, 14.75, 19) / 56.0.
+        let det = 5.0 * (4.0 * 3.0 - 0.2 * 0.2) - 1.0 * (1.0 * 3.0 - 0.2 * 0.5)
+            + 0.5 * (1.0 * 0.2 - 4.0 * 0.5);
+        let cofactor_00 = 4.0 * 3.0 - 0.2 * 0.2;
+        let cofactor_11 = 5.0 * 3.0 - 0.5 * 0.5;
+        let cofactor_22 = 5.0 * 4.0 - 1.0 * 1.0;
+        let expected = [cofactor_00 / det, cofactor_11 / det, cofactor_22 / det];
+
+        for (value, expected) in diagonal.iter().zip(expected) {
+            assert!(
+                (value - expected).abs() < 1e-9,
+                "eigendecomposition {diagonal:?} vs cofactor-expansion closed form {expected}"
+            );
+        }
+    }
+
+    #[test]
+    fn empty_matrix_returns_empty_diagonal() {
+        assert_eq!(
+            reference_posterior_variance_diagonal_via_eigendecomposition(&[]).unwrap(),
+            Vec::<f64>::new()
+        );
+    }
 
     #[test]
     fn jacobi_recovers_known_2x2_eigendecomposition() {

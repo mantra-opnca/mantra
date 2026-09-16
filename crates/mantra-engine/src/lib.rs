@@ -8,6 +8,7 @@ pub mod linearized_kappa;
 mod mammillary;
 pub mod matrix_exponential;
 mod michaelis_menten;
+pub mod occasion_diagnostics;
 pub mod occasion_execution;
 pub mod occasion_population;
 pub mod occasions;
