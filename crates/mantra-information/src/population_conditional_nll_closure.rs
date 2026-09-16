@@ -360,41 +360,57 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed(
     )
 }
 
-/// Same as [`subject_implicit_function_theorem_closure_with_precomputed`], but warm-starts (and,
-/// on an exact-coordinate re-solve, effectively no-ops the Newton search) the subject's
-/// conditional-mode search from `cache`'s last accepted `eta_hat` for this subject, instead of
-/// this closure re-solving the mode cold. `cache` is read-only here; callers own updating it.
+/// One subject's joint `(theta, eta)` derivative blocks at an *arbitrary* `eta` (not necessarily
+/// the conditional mode), before any elimination — the arrow-matrix row/column band issue #21's
+/// simultaneous step solves directly, and exactly what the implicit-function-theorem closures
+/// eliminate at `eta_hat`. `theta` is `[fixed_log; residual_log; omega_log_cholesky]`.
+///
+/// Every quantity is the joint conditional-mode objective's (data term plus eta prior). The Omega
+/// block chains the eta prior's natural-scale closed forms through the log-Cholesky chart; its
+/// partial cross blocks with fixed/residual parameters are exactly zero (Omega only enters through
+/// the prior), so `theta_hessian`'s fixed/residual–Omega blocks are zero by construction.
+#[derive(Debug, Clone)]
+pub struct SubjectJointBlocks {
+    pub conditional_nll: f64,
+    /// `dQ/d(theta)`, `theta_dim`.
+    pub theta_gradient: Vec<f64>,
+    /// `dQ/d(eta)`, `q` — zero (to the search tolerance) at the conditional mode only.
+    pub eta_gradient: Vec<f64>,
+    /// `d²Q/d(theta)²` (partials at fixed `eta`), `theta_dim x theta_dim`.
+    pub theta_hessian: Vec<Vec<f64>>,
+    /// `cross[c][k] = d²Q/d(theta_c)/d(eta_k)`, `theta_dim x q`.
+    pub cross: Vec<Vec<f64>>,
+    /// `d²Q/d(eta)²`, `q x q` (data term plus `Omega^-1`).
+    pub eta_hessian: Vec<Vec<f64>>,
+    /// The raw `[fixed_log; residual_log; eta]` joint Hessian the fixed/residual/eta blocks were
+    /// read from (`conditional_nll_joint_gradient_hessian`'s).
+    pub joint_hessian: Vec<Vec<f64>>,
+}
+
+/// Computes [`SubjectJointBlocks`] at `eta`. The implicit-function-theorem closures call this at
+/// `eta_hat`; issue #21's simultaneous optimizer calls it at whatever `eta` it currently carries.
 #[allow(clippy::needless_range_loop)]
-pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
+pub fn subject_joint_blocks_at(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
-    policy: &RuntimePolicy,
+    eta: &[f64],
     precomputed: &OmegaPrecomputedDerivatives,
-    cache: Option<&SubjectModeCache>,
-) -> Result<SubjectImplicitFunctionTheoremClosure> {
-    let seed = cache.and_then(|c| c.seed_for(&subject.subject));
-    let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
-    let eta_hat = evaluation.eta;
-    let converged = evaluation.converged;
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<SubjectJointBlocks> {
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
-    let q = eta_hat.len();
+    let q = eta.len();
 
-    let (_, joint_gradient, joint_hessian) = conditional_nll_joint_gradient_hessian(
-        model,
-        subject,
-        &eta_hat,
-        policy.generic_ode_solver,
-    )?;
+    let (conditional_nll, joint_gradient, joint_hessian) =
+        conditional_nll_joint_gradient_hessian(model, subject, eta, generic_ode_solver)?;
 
     let omega_jacobian = &precomputed.omega_jacobian;
     let omega_second = &precomputed.omega_second;
     let omega_rows = precomputed.omega_rows;
     let m = precomputed.m;
 
-    let (omega_gradient, omega_eta_cross) =
-        eta_prior_omega_natural_derivatives(&eta_hat, &model.omega)?;
-    let omega_hessian = eta_prior_omega_natural_hessian(&eta_hat, &model.omega)?;
+    let (omega_gradient, omega_eta_cross) = eta_prior_omega_natural_derivatives(eta, &model.omega)?;
+    let omega_hessian = eta_prior_omega_natural_hessian(eta, &model.omega)?;
 
     let theta_dim = p + r + m;
     let mut gradient = vec![0.0; theta_dim];
@@ -444,6 +460,115 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
     let eta_eta: Vec<Vec<f64>> = (0..q)
         .map(|i| joint_hessian[p + r + i][p + r..p + r + q].to_vec())
         .collect();
+    let eta_gradient = joint_gradient[p + r..p + r + q].to_vec();
+    Ok(SubjectJointBlocks {
+        conditional_nll,
+        theta_gradient: gradient,
+        eta_gradient,
+        theta_hessian: hessian,
+        cross,
+        eta_hessian: eta_eta,
+        joint_hessian,
+    })
+}
+
+/// `0.5 log det H_etaeta,i(eta, theta)` and its exact gradient with respect to `theta` and `eta`
+/// at an *arbitrary* `eta` (issue #21's "Laplace at the current eta" merit): the Laplace
+/// log-determinant term evaluated away from the conditional mode, differentiated through the
+/// third-order joint derivatives at that point and Omega^-1's chart derivatives. Returns
+/// `(value, d/d(theta), d/d(eta), damping)`, `theta` in `[fixed_log; residual_log;
+/// omega_log_cholesky]`; `damping` is what `eta_hessian`'s Cholesky needed to stay positive
+/// definite (`0.0` when it was).
+#[allow(clippy::needless_range_loop)]
+pub fn subject_half_logdet_and_gradient_at(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    eta_hessian: &[Vec<f64>],
+    precomputed: &OmegaPrecomputedDerivatives,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>, Vec<f64>, f64)> {
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
+    let q = eta.len();
+    let m = precomputed.m;
+    let theta_dim = p + r + m;
+    let eta_pos = |k: usize| p + r + k;
+    let mut damping = 0.0_f64;
+    let lower = mantra_model::cholesky_with_damping_floor(eta_hessian, &mut damping)?;
+    let value: f64 = (0..q).map(|i| lower[i][i].ln()).sum();
+    let mut h_inverse = vec![vec![0.0; q]; q];
+    for a in 0..q {
+        let mut basis = vec![0.0; q];
+        basis[a] = 1.0;
+        let column = solve_cholesky(&lower, &basis)?;
+        for (row, v) in column.into_iter().enumerate() {
+            h_inverse[row][a] = v;
+        }
+    }
+    let higher = conditional_nll_joint_third_order_derivatives(
+        model,
+        subject,
+        eta,
+        GradingPolicy::HessianVector,
+        generic_ode_solver,
+    )?;
+    let trace_with = |derivative: &dyn Fn(usize, usize) -> f64| -> f64 {
+        let mut total = 0.0;
+        for k in 0..q {
+            for l in 0..q {
+                total += h_inverse[k][l] * derivative(l, k);
+            }
+        }
+        0.5 * total
+    };
+    let mut theta_gradient = vec![0.0; theta_dim];
+    for c in 0..(p + r) {
+        theta_gradient[c] = trace_with(&|k, l| higher.d3[[eta_pos(k), eta_pos(l), c]]);
+    }
+    for co in 0..m {
+        theta_gradient[p + r + co] = trace_with(&|k, l| precomputed.d1_omega_inv[co][k][l]);
+    }
+    let mut eta_gradient = vec![0.0; q];
+    for a in 0..q {
+        eta_gradient[a] = trace_with(&|k, l| higher.d3[[eta_pos(k), eta_pos(l), eta_pos(a)]]);
+    }
+    Ok((value, theta_gradient, eta_gradient, damping))
+}
+
+/// Same as [`subject_implicit_function_theorem_closure_with_precomputed`], but warm-starts (and,
+/// on an exact-coordinate re-solve, effectively no-ops the Newton search) the subject's
+/// conditional-mode search from `cache`'s last accepted `eta_hat` for this subject, instead of
+/// this closure re-solving the mode cold. `cache` is read-only here; callers own updating it.
+#[allow(clippy::needless_range_loop)]
+pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    precomputed: &OmegaPrecomputedDerivatives,
+    cache: Option<&SubjectModeCache>,
+) -> Result<SubjectImplicitFunctionTheoremClosure> {
+    let seed = cache.and_then(|c| c.seed_for(&subject.subject));
+    let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
+    let eta_hat = evaluation.eta;
+    let converged = evaluation.converged;
+    let q = eta_hat.len();
+
+    let SubjectJointBlocks {
+        theta_gradient: gradient,
+        theta_hessian: hessian,
+        cross,
+        eta_hessian: eta_eta,
+        joint_hessian,
+        ..
+    } = subject_joint_blocks_at(
+        model,
+        subject,
+        &eta_hat,
+        precomputed,
+        policy.generic_ode_solver,
+    )?;
+    let theta_dim = gradient.len();
     // One-shot damping (issue #143): this Cholesky runs once per closure evaluation at an
     // already-fixed `eta_hat`, not across iterations of a search, so there is no persistent
     // damping state to carry forward the way `damped_newton_direction` does — start at 0.0 every

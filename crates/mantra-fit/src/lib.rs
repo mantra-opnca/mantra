@@ -8,6 +8,8 @@ pub mod geometric_uncertainty;
 #[doc(hidden)]
 pub mod intrinsic_hessian;
 #[doc(hidden)]
+pub mod joint_simultaneous;
+#[doc(hidden)]
 pub mod occasion_fit;
 mod rbfgs;
 mod rtr;
@@ -18,6 +20,8 @@ pub use bfgs::{fit_bfgs, fit_lbfgs};
 pub use intrinsic_hessian::fit_rtr_intrinsic_experimental;
 pub use rbfgs::fit_rbfgs;
 pub use rtr::fit_rtr;
+#[doc(hidden)]
+pub use rtr::fit_rtr_block_diagonal_masked_experimental;
 pub use simulate_uncertainty::{
     simulate_population_with_uncertainty_report, ConsumedUncertaintyDraw,
     UncertaintySimulationConfig, UncertaintySimulationReport, UncertaintySimulationSource,
@@ -2255,6 +2259,55 @@ mod tests {
     /// `AcceptedStep` and `AcceptedStepAndLineSearch` are behaviorally identical for RTR — this
     /// single test with `AcceptedStepAndLineSearch` covers both, since there is no separate
     /// "line-search continuation" scope RTR could exercise differently.
+    /// Issue #21 Q2 in isolation: with every cross block of the Hessian model zeroed and nothing
+    /// else changed, RTR must still reach the same optimum (acceptance is against the same exact
+    /// objective); how the *path* differs is the spike's measurement, not this test's.
+    #[test]
+    fn rtr_block_diagonal_masked_comparator_reaches_the_same_optimum() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let config = FitConfig {
+            max_iterations: 60,
+            ..FitConfig::default()
+        };
+        let exact = fit_rtr(&initial, &population, &RuntimePolicy::default(), &config).unwrap();
+        let masked = fit_rtr_block_diagonal_masked_experimental(
+            &initial,
+            &population,
+            &RuntimePolicy::default(),
+            &config,
+        )
+        .unwrap();
+        assert!(
+            exact.converged && masked.converged,
+            "{} / {}",
+            exact.converged,
+            masked.converged
+        );
+        assert!(
+            (exact.objective - masked.objective).abs() < 1e-5,
+            "{} vs {}",
+            exact.objective,
+            masked.objective
+        );
+        eprintln!(
+            "rtr exact cross blocks: {} iterations; masked: {} iterations",
+            exact.iterations.len(),
+            masked.iterations.len()
+        );
+        let matrix_free = RuntimePolicy {
+            laplace_gradient_backend: LaplaceGradientBackend::ImplicitAdjoint,
+            ..RuntimePolicy::default()
+        };
+        assert!(fit_rtr_block_diagonal_masked_experimental(
+            &initial,
+            &population,
+            &matrix_free,
+            &config
+        )
+        .is_err());
+    }
+
     #[test]
     fn rtr_predictor_corrector_matches_baseline_fit() {
         let population = truth_population();

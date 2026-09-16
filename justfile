@@ -334,6 +334,15 @@ iov-fitting-spike:
     python3 validation/scripts/verify_iov_fitting.py .
     python3 validation/scripts/plot_iov_fitting.py .
 
+# Issue #21: the genuinely simultaneous joint (theta, eta) step — scored without re-converging eta,
+# merit function as the experimental variable — against fit_rtr and its cross-block-masked
+# comparator on fixtures whose modes move nonlinearly with theta. On-demand only, not part of
+# `just validation` — see validation/joint_simultaneous_step/README.md.
+joint-simultaneous-step-spike:
+    cargo run --release -p mantra-fit --example joint_simultaneous_step_spike
+    python3 validation/scripts/verify_joint_simultaneous_step.py .
+    python3 validation/scripts/plot_joint_simultaneous_step.py .
+
 # Issue #167 research ablation: intrinsic (connection-aware) vs. retraction-pullback RTR Hessian
 # across five fixtures (well-conditioned, moderate, mixed-chart, near-singular-Omega, nonlinear
 # generic_ode). On-demand only, not part of `just validation` — see

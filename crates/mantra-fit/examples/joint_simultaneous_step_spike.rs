@@ -1,0 +1,620 @@
+//! Issue #21: does a genuinely simultaneous step over `(theta, eta_1..N)` — one damped joint Newton
+//! step through the arrow structure, scored **without** re-converging `eta` — beat nested
+//! profiling (`fit_rtr`, whose Hessian is the Schur complement of the same arrow matrix but whose
+//! every candidate is scored at re-converged modes)? The merit function is the experimental
+//! variable (`SimultaneousMerit`), and the fixtures are chosen so that the conditional modes move
+//! nonlinearly with `theta`.
+//!
+//! Per fixture, five arms from the same start and tolerances:
+//! - `rtr`: `fit_rtr` (exact cross-block Hessian, nested profiling);
+//! - `rtr_cross_blocks_masked`: `fit_rtr` with every cross block of its Hessian zeroed — issue #21
+//!   Q2 in isolation, nothing else changed;
+//! - `simultaneous/laplace_at_eta/modes`: the joint step on the Laplace-at-current-eta merit, `eta`
+//!   initialized at the conditional modes of the initial `theta` (the only mode search it runs);
+//! - `simultaneous/laplace_at_eta/zero`: the same with `eta` initialized at zero (no mode search
+//!   anywhere);
+//! - `simultaneous/joint_penalized/modes`: the joint step on the joint penalized objective (joint
+//!   MAP), for the estimator bias issue #21 Q1 asks about.
+//!
+//! Every simultaneous arm reports the marginal `LaplaceContinuous` objective at its final `theta`
+//! with the modes re-converged (post hoc), the gap to RTR's objective, the fixed-effect and Omega
+//! distance to RTR's estimate, and how far its carried `eta` ended from the conditional modes.
+//! The 6-subject IV fixture from `optimizer_runtime.rs` (issue #21's own) additionally carries the
+//! cross-block coupling diagnostic of the exact IFT Hessian.
+//!
+//! On-demand only (`just joint-simultaneous-step-spike`), not part of `just validation`. Fixture
+//! builders are duplicated from `optimizer_runtime.rs` and `intrinsic_hessian_rtr_ablation.rs`
+//! (Cargo examples cannot share symbols; this repo duplicates rather than factoring).
+
+#![allow(clippy::needless_range_loop, clippy::type_complexity)]
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use mantra_data::{
+    compile_events, load_event_document, EventKind, EventRecord, SegmentedPopulation,
+};
+use mantra_engine::{simulate_population_stochastic, solve_cholesky, SimulationConfig};
+use mantra_fit::joint_simultaneous::{
+    fit_joint_simultaneous_experimental, EtaInitialization, JointSimultaneousConfig,
+    JointSimultaneousResult, SimultaneousMerit,
+};
+use mantra_fit::{fit_rtr, fit_rtr_block_diagonal_masked_experimental, FitConfig, FitResult};
+use mantra_information::population_laplace_nll_implicit_function_theorem_closure;
+use mantra_model::{
+    cholesky_with_damping_floor, load_model_package, AdministrationRoute, ExecutableModelPlan,
+    ObservationLikelihood, RuntimePolicy, StructuralComponent,
+};
+use mantra_types::{SemanticId, SubjectId};
+use serde_json::json;
+
+#[path = "support/calibration_ladder.rs"]
+mod calibration_ladder_support;
+use calibration_ladder_support::population_from_simulated_replicate;
+
+// ---------------------------------------------------------------------------------------------
+// Fixtures
+// ---------------------------------------------------------------------------------------------
+
+fn iv_model(cl: f64, v: f64, omega: [[f64; 2]; 2], sigma_add: f64) -> ExecutableModelPlan {
+    let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json");
+    let mut package = load_model_package(bytes).unwrap().package;
+    package
+        .scientific_model
+        .parameters
+        .retain(|parameter| parameter.id.0 != "Ka");
+    package
+        .scientific_model
+        .individual_parameters
+        .retain(|parameter| parameter.id.0 != "Ka_i");
+    package.scientific_model.random_effects[0].effects.pop();
+    package.scientific_model.random_effects[0].covariance =
+        omega.iter().map(|row| row.to_vec()).collect();
+    let StructuralComponent::OneCompartmentLinear {
+        administration,
+        absorption_rate,
+        ..
+    } = &mut package.scientific_model.components[0]
+    else {
+        unreachable!()
+    };
+    *administration = AdministrationRoute::IvBolus;
+    *absorption_rate = None;
+    for (id, value) in [("CL", cl), ("V", v)] {
+        package
+            .scientific_model
+            .parameters
+            .iter_mut()
+            .find(|parameter| parameter.id.0 == id)
+            .unwrap()
+            .value = value;
+    }
+    package
+        .scientific_model
+        .parameters
+        .retain(|parameter| parameter.id.0 != "SIGMA_PROP");
+    package
+        .scientific_model
+        .parameters
+        .iter_mut()
+        .find(|parameter| parameter.id.0 == "SIGMA_ADD")
+        .unwrap()
+        .value = sigma_add;
+    package.scientific_model.endpoints[0].likelihood = ObservationLikelihood::AdditiveNormal {
+        sigma_add: SemanticId("SIGMA_ADD".into()),
+    };
+    package.compile().unwrap()
+}
+
+fn synthetic_population(
+    cl: f64,
+    v: f64,
+    etas: &[(f64, f64)],
+    sigma_add: f64,
+    noise_units: &[f64],
+) -> SegmentedPopulation {
+    let dose = 100.0;
+    let times = [0.5, 1.0, 2.0, 4.0, 8.0];
+    let mut records = Vec::new();
+    let mut source_row = 0;
+    for (subject_index, (eta_cl, eta_v)) in etas.iter().enumerate() {
+        let subject = SubjectId(format!("subject-{subject_index:02}"));
+        records.push(EventRecord {
+            subject: subject.clone(),
+            time: 0.0,
+            order: Some(0),
+            source_row,
+            event: EventKind::BolusDose { amount: dose },
+        });
+        source_row += 1;
+        let cl_i = cl * eta_cl.exp();
+        let v_i = v * eta_v.exp();
+        let k = cl_i / v_i;
+        for (time_index, time) in times.iter().enumerate() {
+            let prediction = dose / v_i * (-k * time).exp();
+            let noise = noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
+            records.push(EventRecord {
+                subject: subject.clone(),
+                time: *time,
+                order: None,
+                source_row,
+                event: EventKind::Observation {
+                    value: prediction + sigma_add * noise,
+                },
+            });
+            source_row += 1;
+        }
+    }
+    compile_events(&records).unwrap()
+}
+
+const ETAS: [(f64, f64); 6] = [
+    (-0.20, 0.10),
+    (-0.10, -0.10),
+    (0.00, 0.15),
+    (0.05, -0.05),
+    (0.15, 0.05),
+    (0.20, -0.15),
+];
+const NOISE_UNITS: [f64; 5] = [-0.6, 0.3, 0.5, -0.3, 0.2];
+
+struct Fixture {
+    name: &'static str,
+    description: &'static str,
+    initial: ExecutableModelPlan,
+    population: SegmentedPopulation,
+}
+
+fn load_fixture(
+    name: &'static str,
+    description: &'static str,
+    initial_bytes: &[u8],
+    events_bytes: &[u8],
+) -> Fixture {
+    Fixture {
+        name,
+        description,
+        initial: load_model_package(initial_bytes)
+            .unwrap()
+            .package
+            .compile()
+            .unwrap(),
+        population: compile_events(&load_event_document(events_bytes).unwrap().document.records)
+            .unwrap(),
+    }
+}
+
+fn near_singular_omega_bytes(root: &Path) -> Vec<u8> {
+    let path = root.join("validation/basic/fixtures/simple_initial.model.json");
+    let mut value: serde_json::Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+    let covariance = &mut value["scientific_model"]["random_effects"][0]["covariance"];
+    let var_cl = covariance[0][0].as_f64().unwrap();
+    let var_v = covariance[1][1].as_f64().unwrap();
+    let near_singular_cov = 0.999 * (var_cl * var_v).sqrt();
+    covariance[0][1] = json!(near_singular_cov);
+    covariance[1][0] = json!(near_singular_cov);
+    serde_json::to_vec(&value).unwrap()
+}
+
+fn build_tier6_fixture(root: &Path) -> Fixture {
+    let initial_bytes = fs::read(
+        root.join("validation/calibration_ladder/fixtures/tier6_mm_oral_sparse_initial.model.json"),
+    )
+    .unwrap();
+    let truth_bytes = fs::read(
+        root.join("validation/calibration_ladder/fixtures/tier6_mm_oral_sparse_truth.model.json"),
+    )
+    .unwrap();
+    let events_bytes = fs::read(
+        root.join("validation/calibration_ladder/fixtures/tier6_mm_oral_sparse.events.json"),
+    )
+    .unwrap();
+    let initial = load_model_package(&initial_bytes)
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let truth = load_model_package(&truth_bytes)
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+    let template =
+        compile_events(&load_event_document(&events_bytes).unwrap().document.records).unwrap();
+    let policy = RuntimePolicy::default();
+    let sim_config = SimulationConfig {
+        seed: 21,
+        replicates: 1,
+        with_random_effects: true,
+        with_residual_noise: true,
+        run_id: Some("joint-simultaneous-step-tier6".into()),
+        capture_failures: true,
+        generic_ode_solver: policy.generic_ode_solver,
+    };
+    let report = simulate_population_stochastic(
+        &truth,
+        &template,
+        &sim_config,
+        &policy,
+        "joint-simultaneous-step-tier6",
+    )
+    .expect("tier6 truth simulation must succeed");
+    let (population, simulated) = population_from_simulated_replicate(&template, &report, 0);
+    assert_eq!(simulated, template.subjects.len());
+    Fixture {
+        name: "tier6_generic_ode_nonlinear",
+        description: "Michaelis-Menten oral sparse tier (nonlinear generic_ode), freshly simulated at seed 21",
+        initial,
+        population,
+    }
+}
+
+fn build_fixtures(root: &Path) -> Vec<Fixture> {
+    let read = |rel: &str| fs::read(root.join(rel)).unwrap();
+    let mut fixtures = vec![Fixture {
+        name: "issue21_six_subject_iv",
+        description:
+            "issue #21's own 6-subject IV-bolus synthetic population (optimizer_runtime.rs), D = 6",
+        initial: iv_model(3.2, 24.0, [[0.02, 0.0], [0.0, 0.02]], 0.4),
+        population: synthetic_population(4.0, 20.0, &ETAS, 0.1, &NOISE_UNITS),
+    }];
+    fixtures.push(load_fixture(
+        "tier1_well_conditioned",
+        "1-compartment additive-error tier (D=5), well-conditioned",
+        &read("validation/optimizer_scaling/fixtures/tier1_1cmt_add_initial.model.json"),
+        &read("validation/optimizer_scaling/fixtures/tier1_1cmt_add.events.json"),
+    ));
+    fixtures.push(load_fixture(
+        "tier4_moderate",
+        "2-compartment mammillary tier (D=13)",
+        &read("validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary_initial.model.json"),
+        &read("validation/optimizer_scaling/fixtures/tier4_2cmt_mammillary.events.json"),
+    ));
+    fixtures.push(load_fixture(
+        "mixed_domain_chart",
+        "real/positive/bounded mixed parameter chart",
+        &read("validation/geometric_uncertainty/fixtures/mixed_domain_initial.model.json"),
+        &read("validation/geometric_uncertainty/fixtures/population.events.json"),
+    ));
+    let near_singular = near_singular_omega_bytes(root);
+    fixtures.push(load_fixture(
+        "near_singular_omega",
+        "simple_population with ETA_CL/ETA_V correlation ~0.999 (near-singular Omega)",
+        &near_singular,
+        &read("validation/basic/fixtures/simple_population.events.json"),
+    ));
+    fixtures.push(build_tier6_fixture(root));
+    fixtures
+}
+
+// ---------------------------------------------------------------------------------------------
+// Diagnostics and report rows
+// ---------------------------------------------------------------------------------------------
+
+fn frobenius(values: impl Iterator<Item = f64>) -> f64 {
+    values.map(|v| v * v).sum::<f64>().sqrt()
+}
+
+fn coupling_diagnostic(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> serde_json::Value {
+    let (gradient, hessian) =
+        population_laplace_nll_implicit_function_theorem_closure(model, population, policy)
+            .unwrap();
+    let h = &hessian.information.values;
+    let g = &gradient.gradient.values;
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
+    let block_of = |i: usize| {
+        if i < p {
+            0
+        } else if i < p + r {
+            1
+        } else {
+            2
+        }
+    };
+    let d = h.len();
+    let mut block_diagonal = vec![vec![0.0; d]; d];
+    let (mut off, mut on) = (Vec::new(), Vec::new());
+    for i in 0..d {
+        for j in 0..d {
+            if block_of(i) == block_of(j) {
+                block_diagonal[i][j] = h[i][j];
+                on.push(h[i][j]);
+            } else {
+                off.push(h[i][j]);
+            }
+        }
+    }
+    let direction = |matrix: &[Vec<f64>]| -> Vec<f64> {
+        let mut damping = 0.0;
+        let lower = cholesky_with_damping_floor(matrix, &mut damping).unwrap();
+        solve_cholesky(&lower, g)
+            .unwrap()
+            .iter()
+            .map(|v| -v)
+            .collect()
+    };
+    let full = direction(h);
+    let masked = direction(&block_diagonal);
+    let dot: f64 = full.iter().zip(&masked).map(|(a, b)| a * b).sum();
+    json!({
+        "off_diagonal_to_block_diagonal_frobenius_ratio": frobenius(off.into_iter()) / frobenius(on.into_iter()),
+        "newton_direction_cosine_full_vs_block_diagonal": dot / (frobenius(full.iter().copied()) * frobenius(masked.iter().copied())).max(1e-300),
+        "gradient_norm": frobenius(g.iter().copied()),
+    })
+}
+
+fn parameters_json(model: &mantra_model::ScientificModel) -> BTreeMap<String, f64> {
+    model
+        .parameters
+        .iter()
+        .map(|p| (p.id.0.clone(), p.value))
+        .collect()
+}
+
+fn trace_json(iterations: &[mantra_fit::FitIteration]) -> Vec<serde_json::Value> {
+    iterations
+        .iter()
+        .map(|i| json!({"iteration": i.iteration, "objective": i.objective, "gradient_norm": i.gradient_norm, "step": i.step, "rejected": i.rejection_reason.is_some()}))
+        .collect()
+}
+
+fn max_relative_distance(a: &BTreeMap<String, f64>, b: &BTreeMap<String, f64>) -> f64 {
+    a.iter()
+        .filter_map(|(id, value)| {
+            b.get(id)
+                .map(|reference| ((value - reference) / reference.abs().max(1e-12)).abs())
+        })
+        .fold(0.0, f64::max)
+}
+
+fn rtr_json(
+    label: &str,
+    result: &FitResult,
+    wall_ms: f64,
+    reference: Option<&FitResult>,
+) -> serde_json::Value {
+    let parameters = parameters_json(&result.model);
+    json!({
+        "arm": label,
+        "optimizer": result.optimizer,
+        "converged": result.converged,
+        "outer_iterations": result.iterations.len(),
+        "wall_ms": wall_ms,
+        "marginal_objective": result.objective,
+        "marginal_objective_gap_to_rtr": reference.map(|r| result.objective - r.objective),
+        "parameters": parameters,
+        "omega": result.model.random_effects[0].covariance,
+        "fixed_effect_max_relative_distance_to_rtr": reference.map(|r| max_relative_distance(&parameters_json(&result.model), &parameters_json(&r.model))),
+        "trace": trace_json(&result.iterations),
+    })
+}
+
+fn simultaneous_json(
+    label: &str,
+    result: &JointSimultaneousResult,
+    wall_ms: f64,
+    reference: &FitResult,
+) -> serde_json::Value {
+    let parameters = parameters_json(&result.model);
+    let omega = &result.model.random_effects[0].covariance;
+    let rtr_omega = &reference.model.random_effects[0].covariance;
+    let omega_diag_ratio: Vec<f64> = (0..omega.len())
+        .map(|i| omega[i][i] / rtr_omega[i][i])
+        .collect();
+    json!({
+        "arm": label,
+        "optimizer": result.optimizer,
+        "metric": result.metric,
+        "converged": result.converged,
+        "outer_iterations": result.iterations.len(),
+        "wall_ms": wall_ms,
+        "trial_evaluations": result.counters.trial_evaluations,
+        "mode_searches": result.counters.mode_searches,
+        "merit_value": result.merit_value,
+        "marginal_objective": result.marginal_objective_at_reconverged_modes,
+        "marginal_objective_gap_to_rtr": result.marginal_objective_at_reconverged_modes - reference.objective,
+        "parameters": parameters,
+        "omega": omega,
+        "omega_diagonal_ratio_to_rtr": omega_diag_ratio,
+        "fixed_effect_max_relative_distance_to_rtr": max_relative_distance(&parameters_json(&result.model), &parameters_json(&reference.model)),
+        "final_eta_distance_to_modes": result.final_eta_distance_to_modes,
+        "final_eta_gradient_norm": result.eta_gradient_norms.last().copied(),
+        "final_damping": result.dampings.last().copied(),
+        "boundary_diagnostics": result.boundary_diagnostics,
+        "trace": trace_json(&result.iterations),
+        "eta_gradient_norms": result.eta_gradient_norms,
+    })
+}
+
+fn parse_args() -> (PathBuf, usize) {
+    let mut output = None;
+    let mut max_iterations = 200usize;
+    let args: Vec<String> = std::env::args().collect();
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--output" => {
+                output = Some(PathBuf::from(&args[i + 1]));
+                i += 2;
+            }
+            "--max-iterations" => {
+                max_iterations = args[i + 1]
+                    .parse()
+                    .expect("--max-iterations takes an integer");
+                i += 2;
+            }
+            _ => i += 1,
+        }
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let output = output.unwrap_or_else(|| {
+        root.join("validation/joint_simultaneous_step/reports/joint_simultaneous_step_spike.json")
+    });
+    (output, max_iterations)
+}
+
+fn main() {
+    let (output, max_iterations) = parse_args();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let policy = RuntimePolicy::default();
+    let rtr_config = FitConfig {
+        max_iterations,
+        ..FitConfig::default()
+    };
+    let simultaneous_config = |merit, eta_initialization| JointSimultaneousConfig {
+        fit: FitConfig {
+            max_iterations,
+            gradient_tolerance: 1e-4,
+            ..FitConfig::default()
+        },
+        merit,
+        eta_initialization,
+    };
+    let mut fixtures_json = Vec::new();
+    for fixture in build_fixtures(&root) {
+        println!(
+            "{}: {} ({} subjects)",
+            fixture.name,
+            fixture.description,
+            fixture.population.subjects.len()
+        );
+        let mut arms = Vec::new();
+        let start = Instant::now();
+        let rtr = fit_rtr(&fixture.initial, &fixture.population, &policy, &rtr_config);
+        let rtr_wall = start.elapsed().as_secs_f64() * 1000.0;
+        let rtr = match rtr {
+            Ok(result) => result,
+            Err(error) => {
+                println!("  rtr FAILED: {error}");
+                fixtures_json.push(json!({"fixture": fixture.name, "description": fixture.description, "rtr_error": error.to_string(), "arms": []}));
+                continue;
+            }
+        };
+        println!(
+            "  {:<40} converged={} outer={:>3} marginal={:.6} wall={:.0} ms",
+            "rtr",
+            rtr.converged,
+            rtr.iterations.len(),
+            rtr.objective,
+            rtr_wall
+        );
+        arms.push(rtr_json("rtr", &rtr, rtr_wall, None));
+
+        let start = Instant::now();
+        match fit_rtr_block_diagonal_masked_experimental(
+            &fixture.initial,
+            &fixture.population,
+            &policy,
+            &rtr_config,
+        ) {
+            Ok(result) => {
+                let wall = start.elapsed().as_secs_f64() * 1000.0;
+                println!(
+                    "  {:<40} converged={} outer={:>3} marginal={:.6} wall={:.0} ms",
+                    "rtr_cross_blocks_masked",
+                    result.converged,
+                    result.iterations.len(),
+                    result.objective,
+                    wall
+                );
+                arms.push(rtr_json(
+                    "rtr_cross_blocks_masked",
+                    &result,
+                    wall,
+                    Some(&rtr),
+                ));
+            }
+            Err(error) => {
+                println!("  rtr_cross_blocks_masked FAILED: {error}");
+                arms.push(json!({"arm": "rtr_cross_blocks_masked", "converged": false, "error": error.to_string()}));
+            }
+        }
+        for (label, merit, init) in [
+            (
+                "simultaneous/laplace_at_eta/modes",
+                SimultaneousMerit::LaplaceAtCurrentEta,
+                EtaInitialization::ConditionalModes,
+            ),
+            (
+                "simultaneous/laplace_at_eta/zero",
+                SimultaneousMerit::LaplaceAtCurrentEta,
+                EtaInitialization::Zero,
+            ),
+            (
+                "simultaneous/joint_penalized/modes",
+                SimultaneousMerit::JointPenalized,
+                EtaInitialization::ConditionalModes,
+            ),
+        ] {
+            let start = Instant::now();
+            match fit_joint_simultaneous_experimental(
+                &fixture.initial,
+                &fixture.population,
+                &policy,
+                &simultaneous_config(merit, init),
+            ) {
+                Ok(result) => {
+                    let wall = start.elapsed().as_secs_f64() * 1000.0;
+                    println!(
+                        "  {:<40} converged={} outer={:>3} marginal={:.6} gap={:+.2e} eta_dist={:.1e} trials={} wall={:.0} ms",
+                        label,
+                        result.converged,
+                        result.iterations.len(),
+                        result.marginal_objective_at_reconverged_modes,
+                        result.marginal_objective_at_reconverged_modes - rtr.objective,
+                        result.final_eta_distance_to_modes,
+                        result.counters.trial_evaluations,
+                        wall
+                    );
+                    arms.push(simultaneous_json(label, &result, wall, &rtr));
+                }
+                Err(error) => {
+                    println!("  {label} FAILED: {error}");
+                    arms.push(
+                        json!({"arm": label, "converged": false, "error": error.to_string()}),
+                    );
+                }
+            }
+        }
+        let coupling = if fixture.name == "issue21_six_subject_iv" {
+            let fitted = load_model_package(
+                &serde_json::to_vec(&json!({"schema_version": "mantra.model-package/v1alpha5", "scientific_model": rtr.model, "data_bindings": [], "capability_requirements": [], "extensions": {}})).unwrap(),
+            )
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+            Some(json!({
+                "at_start": coupling_diagnostic(&fixture.initial, &fixture.population, &policy),
+                "at_rtr_optimum": coupling_diagnostic(&fitted, &fixture.population, &policy),
+            }))
+        } else {
+            None
+        };
+        fixtures_json.push(json!({
+            "fixture": fixture.name,
+            "description": fixture.description,
+            "subjects": fixture.population.subjects.len(),
+            "coupling": coupling,
+            "arms": arms,
+        }));
+    }
+    let payload = json!({
+        "spike": "joint_simultaneous_step_spike",
+        "issue": 21,
+        "max_iterations": max_iterations,
+        "fixtures": fixtures_json,
+    });
+    if let Some(parent) = output.parent() {
+        fs::create_dir_all(parent).unwrap();
+    }
+    fs::write(&output, serde_json::to_vec_pretty(&payload).unwrap()).unwrap();
+    println!("wrote {}", output.display());
+}

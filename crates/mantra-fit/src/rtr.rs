@@ -565,7 +565,62 @@ pub fn fit_rtr(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_rtr")?;
-    fit_rtr_with_hessian_action(initial, population, policy, config)
+    fit_rtr_with_hessian_action(initial, population, policy, config, false)
+}
+
+/// [`fit_rtr`] with every cross block of its Hessian model (fixed–Omega, fixed–residual,
+/// Omega–residual) set to zero, everything else identical — issue #21's Q2 in isolation: does the
+/// cross-block coupling the exact implicit-function-theorem Hessian carries change the
+/// trajectory, holding the optimizer, metric, objective, and acceptance rule fixed? Not part of the
+/// production optimizer surface (unreachable from `OptimizerKind`/the CLI/`RuntimePolicy`); it
+/// exists for `crates/mantra-fit/examples/joint_fisher_step_spike.rs` and its own tests, the same
+/// status as `fit_rtr_intrinsic_experimental`. Requires the dense `FullImplicitClosure` backend.
+#[doc(hidden)]
+pub fn fit_rtr_block_diagonal_masked_experimental(
+    initial: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+) -> Result<FitResult> {
+    mantra_engine::reject_occasion_level_random_effects(
+        initial,
+        "fit_rtr_block_diagonal_masked_experimental",
+    )?;
+    fit_rtr_with_hessian_action(initial, population, policy, config, true)
+}
+
+/// Zeroes the off-diagonal blocks of a dense Hessian action between the `[fixed; omega (+ pi);
+/// residual]` blocks of this crate's chart; a matrix-free action cannot be masked and is rejected.
+fn mask_cross_blocks(
+    action: RtrHessianAction,
+    coordinates: &JointCoordinates,
+) -> Result<RtrHessianAction> {
+    let (p, o, k, _) = coordinates.block_lengths();
+    let block_of = |i: usize| {
+        if i < p {
+            0
+        } else if i < p + o + k {
+            1
+        } else {
+            2
+        }
+    };
+    match action {
+        RtrHessianAction::Dense(mut h) => {
+            for i in 0..h.len() {
+                for j in 0..h.len() {
+                    if block_of(i) != block_of(j) {
+                        h[i][j] = 0.0;
+                    }
+                }
+            }
+            Ok(RtrHessianAction::Dense(h))
+        }
+        RtrHessianAction::MatrixFree(_) => Err(MantraError::Validation(
+            "the cross-block-masked RTR comparator needs the dense FullImplicitClosure backend"
+                .into(),
+        )),
+    }
 }
 
 /// Fits the population model using Riemannian Trust-Region (RTR) on the product manifold. Selects
@@ -578,6 +633,7 @@ fn fit_rtr_with_hessian_action(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     config: &FitConfig,
+    mask_cross_block_curvature: bool,
 ) -> Result<FitResult> {
     validate_eta_predictor_policy(OptimizerKind::Rtr, policy)?;
     clear_closure_cache();
@@ -650,6 +706,9 @@ fn fit_rtr_with_hessian_action(
             Some(&cache),
         )?
     };
+    if mask_cross_block_curvature {
+        hessian_action = mask_cross_blocks(hessian_action, &coordinates)?;
+    }
 
     let (mut g_k, mut lower_k) =
         assemble_metric(&model, &active_population, policy, config, Some(&cache))?;
@@ -825,6 +884,11 @@ fn fit_rtr_with_hessian_action(
                                     Some(&cache),
                                 )?
                             };
+                        let next_hessian_action = if mask_cross_block_curvature {
+                            mask_cross_blocks(next_hessian_action, &coordinates)?
+                        } else {
+                            next_hessian_action
+                        };
                         let (next_g, next_lower) = assemble_metric(
                             &model,
                             &active_population,

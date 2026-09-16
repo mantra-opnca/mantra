@@ -12,9 +12,10 @@ pub use population_conditional_nll_closure::{
     population_laplace_nll_implicit_function_theorem_closure_cached,
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
     population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
-    subject_implicit_eta_theta_sensitivity, subject_implicit_function_theorem_closure,
+    subject_half_logdet_and_gradient_at, subject_implicit_eta_theta_sensitivity,
+    subject_implicit_function_theorem_closure,
     subject_implicit_function_theorem_closure_with_precomputed,
-    subject_implicit_function_theorem_closure_with_precomputed_cached,
+    subject_implicit_function_theorem_closure_with_precomputed_cached, subject_joint_blocks_at,
     subject_laplace_implicit_adjoint_gradient,
     subject_laplace_implicit_adjoint_gradient_with_precomputed,
     subject_laplace_implicit_adjoint_gradient_with_precomputed_cached,
@@ -23,7 +24,7 @@ pub use population_conditional_nll_closure::{
     subject_laplace_implicit_function_theorem_closure_with_precomputed_cached,
     OmegaPrecomputedDerivatives, PopulationGradientDecomposition, PopulationGradientKind,
     PopulationGradientVector, PopulationLaplaceAdjointGradient, SubjectGradientContribution,
-    SubjectImplicitFunctionTheoremClosure, SubjectLaplaceAdjointGradient,
+    SubjectImplicitFunctionTheoremClosure, SubjectJointBlocks, SubjectLaplaceAdjointGradient,
     SubjectLaplaceImplicitFunctionTheoremClosure, SubjectSensitivityMap,
 };
 
