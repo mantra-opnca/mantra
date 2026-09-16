@@ -5555,8 +5555,13 @@ impl CarryOverTracker {
 /// group takes the last block. With `lookahead = 0` (`block_elimination`) that drops exactly the
 /// carried-over state's dependence on earlier groups' kappa: exact when the earlier occasion has
 /// washed out, an approximation (reported per switch) otherwise.
+/// `fixed_dim` (issue #52 Stage 4) prepends that many live fixed-effect coordinates, seeded
+/// through their domain charts exactly like `seed_joint_second_order`, so every dual runs at
+/// width `fixed_dim + q + r·K` in the order `[fixed_log; eta; kappa_group_0; ...]`; `0` is the
+/// plain latent-only pass. Requires `DerivativeScope::Full` when `fixed_dim > 0` (checked by
+/// `occasion_execution::occasion_aware_second_order_pass_with_fixed`, the only caller).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass(
+pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
@@ -5564,7 +5569,9 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass(
     solver: GenericOdeSolverPolicy,
     order: telemetry::SolveOrder,
     scope: DerivativeScope,
+    fixed_dim: usize,
 ) -> Result<OccasionSecondOrderPass> {
+    debug_assert!(fixed_dim == 0 || matches!(scope, DerivativeScope::Full));
     let ode = generic_ode_kernel(model)?;
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
@@ -5578,7 +5585,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass(
     }
     let eta = &latent[..q];
     let n = latent.len();
-    let width = scope.width(q, r, n);
+    let width = fixed_dim + scope.width(q, r, n);
     let n_compartments = ode.compartments.len();
     let endpoint_index = match &model.model.endpoints[0].prediction {
         PredictionSource::Compartment { id } => ode
@@ -5601,10 +5608,19 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass(
         .parameters
         .iter()
         .map(|parameter| {
-            (
-                parameter.id.clone(),
-                SecondOrderDual::constant(parameter.value, width),
-            )
+            let mut dual = SecondOrderDual::constant(parameter.value, width);
+            if fixed_dim > 0 {
+                if let Some(index) = model
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    let (d1, d2, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
+                    dual.gradient[index] = d1;
+                    dual.hessian[index][index] = d2;
+                }
+            }
+            (parameter.id.clone(), dual)
         })
         .collect();
     let empty_kappa: [f64; 0] = [];
@@ -5619,7 +5635,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass(
         let mut random = BTreeMap::new();
         for (index, id) in model.eta_ids.iter().cloned().enumerate() {
             let mut gradient = vec![0.0; width];
-            gradient[index] = 1.0;
+            gradient[fixed_dim + index] = 1.0;
             random.insert(
                 id,
                 SecondOrderDual {
@@ -5633,9 +5649,9 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass(
             let kappa = group_kappa(group);
             for (offset, id) in occasion_block.kappa_ids.iter().cloned().enumerate() {
                 let global_index = if let DerivativeScope::Truncated { lookahead } = scope {
-                    q + lookahead * r + offset
+                    fixed_dim + q + lookahead * r + offset
                 } else {
-                    q + group * r + offset
+                    fixed_dim + q + group * r + offset
                 };
                 let mut gradient = vec![0.0; width];
                 gradient[global_index] = 1.0;

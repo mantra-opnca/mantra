@@ -27,6 +27,13 @@ pub use population_conditional_nll_closure::{
     SubjectLaplaceImplicitFunctionTheoremClosure, SubjectSensitivityMap,
 };
 
+mod occasion_population_closure;
+pub use occasion_population_closure::{
+    occasion_model_at_theta, occasion_theta_coordinates, population_occasion_laplace_nll_closure,
+    subject_occasion_laplace_closure, LogdetGradientCandidate, OccasionClosureSettings,
+    OccasionPopulationClosure, SubjectOccasionLaplaceClosure,
+};
+
 pub mod matrix_free;
 pub use matrix_free::{
     directional_laplace_hessian_vector_product, matrix_free_conditional_gauss_newton,

@@ -2090,11 +2090,88 @@ impl ExecutableModelPlan {
                 self.eta_ids.len()
             )));
         }
-        let kernel = self.analytical_kernel()?;
         let p = self.fixed_parameter_ids.len();
         let dimension = p + self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
-            .model
+        let fixed = self.joint_second_order_fixed_seeds(dimension);
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                (
+                    id,
+                    seeded_second_order_dual(eta[index], p + index, dimension),
+                )
+            })
+            .collect();
+        self.joint_second_order_individual_values_from_maps(&fixed, &random)
+    }
+
+    /// Occasion-aware sibling of [`Self::joint_second_order_individual_values`] (issue #52 Stage 4):
+    /// exact gradient and Hessian of each compiled individual parameter in the *local joint*
+    /// `[fixed_log; eta; kappa_local]` coordinate (dimension `p + q + r`) — one occasion group's
+    /// own kappa alongside eta, with fixed effects seeded exactly as the joint eta-only evaluator
+    /// seeds them (log-positive chart derivatives at their own slot), rather than held constant
+    /// the way [`Self::second_order_individual_values_with_kappa`] holds them. Callers embed the
+    /// result into the subject's shared global width `p + q + r·K` via
+    /// `mantra_engine::occasions::kappa_slot_map(group, p, q, r)` and `SecondOrderDual::embed`.
+    pub fn joint_second_order_individual_values_with_kappa(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+    ) -> Result<JointSecondOrderIndividualValues> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        if kappa.len() != self.kappa_dimension() {
+            return Err(MantraError::Validation(format!(
+                "kappa dimension {} does not match the compiled occasion-level block's dimension {}",
+                kappa.len(),
+                self.kappa_dimension()
+            )));
+        }
+        let p = self.fixed_parameter_ids.len();
+        let q = self.eta_ids.len();
+        let dimension = p + q + kappa.len();
+        let fixed = self.joint_second_order_fixed_seeds(dimension);
+        let mut random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                (
+                    id,
+                    seeded_second_order_dual(eta[index], p + index, dimension),
+                )
+            })
+            .collect();
+        if let Some(occasion_block) = &self.occasion_block {
+            random.extend(occasion_block.kappa_ids.iter().cloned().enumerate().map(
+                |(index, id)| {
+                    (
+                        id,
+                        seeded_second_order_dual(kappa[index], p + q + index, dimension),
+                    )
+                },
+            ));
+        }
+        self.joint_second_order_individual_values_from_maps(&fixed, &random)
+    }
+
+    /// The fixed-effect seeds of a joint second-order carrier of the given `dimension`: every
+    /// estimated fixed effect carries its domain chart's exact first- and second-order coordinate
+    /// derivatives at its own `fixed_parameter_ids` slot; every other parameter is a constant.
+    fn joint_second_order_fixed_seeds(
+        &self,
+        dimension: usize,
+    ) -> BTreeMap<SemanticId, SecondOrderDual> {
+        self.model
             .parameters
             .iter()
             .map(|parameter| {
@@ -2118,25 +2195,17 @@ impl ExecutableModelPlan {
                     },
                 )
             })
-            .collect();
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut gradient = vec![0.0; dimension];
-                gradient[p + index] = 1.0;
-                (
-                    id,
-                    SecondOrderDual {
-                        value: eta[index],
-                        gradient,
-                        hessian: vec![vec![0.0; dimension]; dimension],
-                    },
-                )
-            })
-            .collect();
+            .collect()
+    }
+
+    /// Shared tail of the joint second-order evaluators: runs the generic forward-mode evaluator
+    /// over already-seeded `fixed`/`random` maps and validates the resulting kernel parameters.
+    fn joint_second_order_individual_values_from_maps(
+        &self,
+        fixed: &BTreeMap<SemanticId, SecondOrderDual>,
+        random: &BTreeMap<SemanticId, SecondOrderDual>,
+    ) -> Result<JointSecondOrderIndividualValues> {
+        let kernel = self.analytical_kernel()?;
         let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
@@ -2144,8 +2213,8 @@ impl ExecutableModelPlan {
         let clearance = evaluate_individual_forward(
             &kernel.clearance,
             definitions,
-            &fixed,
-            &random,
+            fixed,
+            random,
             &state,
             &mut cache,
             &mut visiting,
@@ -2153,8 +2222,8 @@ impl ExecutableModelPlan {
         let volume = evaluate_individual_forward(
             &kernel.volume,
             definitions,
-            &fixed,
-            &random,
+            fixed,
+            random,
             &state,
             &mut cache,
             &mut visiting,
@@ -2166,8 +2235,8 @@ impl ExecutableModelPlan {
                 evaluate_individual_forward(
                     id,
                     definitions,
-                    &fixed,
-                    &random,
+                    fixed,
+                    random,
                     &state,
                     &mut cache,
                     &mut visiting,

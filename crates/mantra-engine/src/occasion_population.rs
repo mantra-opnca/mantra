@@ -17,9 +17,53 @@ use crate::composed_latent_treatment::{
     ComposedLatentTreatmentPolicy, ComposedLatentTreatmentResult,
 };
 use crate::occasion_execution::{
-    evaluate_subject_occasion_aware_laplace, KappaCoordinateProvenance,
+    evaluate_subject_occasion_aware_laplace_detailed, KappaCoordinateProvenance,
 };
 use crate::occasions::build_subject_schedule;
+use std::collections::BTreeMap;
+
+/// Warm-start seeds for each subject's occasion-aware mode search (issue #52 Stage 4): the last
+/// accepted full-width mode `[eta; kappa_group_0; ...]` per subject, the `(eta, kappa)` sibling of
+/// the eta-only `crate::SubjectModeCache`. Every Stage 2 evaluation cold-started from zero; an outer
+/// optimizer re-evaluating the same subjects at nearby population parameters reuses the last mode
+/// instead. Only the `JointLaplace` treatment consumes it — the composed pipeline's screened and
+/// truncated searches run in their own reduced coordinates and keep their cold starts.
+#[derive(Debug, Clone, Default)]
+pub struct OccasionSubjectModeCache {
+    modes: BTreeMap<SubjectId, Vec<f64>>,
+}
+
+impl OccasionSubjectModeCache {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn seed_for(&self, subject: &SubjectId) -> Option<&[f64]> {
+        self.modes.get(subject).map(Vec::as_slice)
+    }
+
+    pub fn record(&mut self, subject: SubjectId, mode: Vec<f64>) {
+        self.modes.insert(subject, mode);
+    }
+
+    /// Records every evaluated subject's mode from a population evaluation; failed subjects keep
+    /// whatever seed they had.
+    pub fn record_from_evaluation(&mut self, evaluation: &OccasionPopulationEvaluation) {
+        for outcome in &evaluation.subjects {
+            if let OccasionSubjectOutcome::Evaluated(subject) = outcome {
+                self.record(subject.subject.clone(), subject.mode.clone());
+            }
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.modes.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.modes.is_empty()
+    }
+}
 
 /// Decision Gate 1's population carry-over budget, in nats (issue #52).
 ///
@@ -128,18 +172,23 @@ fn evaluate_one(
     rule: &mantra_model::OccasionRule,
     treatment: OccasionPopulationTreatment,
     settings: &OccasionPopulationSettings,
+    seed: Option<&[f64]>,
 ) -> OccasionSubjectOutcome {
     let evaluated = build_subject_schedule(rule, subject).and_then(|schedule| {
         let group_count = schedule.group_count();
         match treatment {
-            OccasionPopulationTreatment::JointLaplace => evaluate_subject_occasion_aware_laplace(
-                model,
-                subject,
-                &schedule,
-                settings.tolerance,
-                settings.max_iterations,
-                settings.generic_ode_solver,
-            )
+            OccasionPopulationTreatment::JointLaplace => {
+                evaluate_subject_occasion_aware_laplace_detailed(
+                    model,
+                    subject,
+                    &schedule,
+                    settings.tolerance,
+                    settings.max_iterations,
+                    settings.generic_ode_solver,
+                    seed,
+                )
+            }
+            .map(|detailed| detailed.result)
             .map(|result| {
                 let kappa_coordinate_provenance =
                     vec![KappaCoordinateProvenance::Estimated; result.mode.len()];
@@ -239,6 +288,21 @@ pub fn evaluate_population_occasion_aware(
     population: &SegmentedPopulation,
     settings: &OccasionPopulationSettings,
 ) -> Result<OccasionPopulationEvaluation> {
+    evaluate_population_occasion_aware_with_cache(model, population, settings, None)
+}
+
+/// [`evaluate_population_occasion_aware`], warm-starting each `JointLaplace` subject's mode search
+/// from `cache` when it holds a seed for that subject (issue #52 Stage 4). The result is the same
+/// objective up to the mode search's own tolerance; it is not bitwise identical to a cold start,
+/// since the search takes a different path. Record the accepted modes back with
+/// [`OccasionSubjectModeCache::record_from_evaluation`].
+pub fn evaluate_population_occasion_aware_with_cache(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    settings: &OccasionPopulationSettings,
+    cache: Option<&OccasionSubjectModeCache>,
+) -> Result<OccasionPopulationEvaluation> {
+    let seed_for = |subject: &SubjectId| cache.and_then(|cache| cache.seed_for(subject));
     let rule = &model
         .occasion_block
         .as_ref()
@@ -253,7 +317,16 @@ pub fn evaluate_population_occasion_aware(
 
     let mut subjects: Vec<OccasionSubjectOutcome> = ordered
         .par_iter()
-        .map(|subject| evaluate_one(model, subject, rule, settings.treatment, settings))
+        .map(|subject| {
+            evaluate_one(
+                model,
+                subject,
+                rule,
+                settings.treatment,
+                settings,
+                seed_for(&subject.subject),
+            )
+        })
         .collect();
 
     let (estimated_carry_over_error_nats, unestimated_block_subjects) =
@@ -299,7 +372,14 @@ pub fn evaluate_population_occasion_aware(
                 .map(|&index| {
                     (
                         index,
-                        evaluate_one(model, ordered[index], rule, fallback_treatment, settings),
+                        evaluate_one(
+                            model,
+                            ordered[index],
+                            rule,
+                            fallback_treatment,
+                            settings,
+                            seed_for(&ordered[index].subject),
+                        ),
                     )
                 })
                 .collect();
@@ -446,7 +526,7 @@ mod tests {
                 let schedule = build_subject_schedule(rule, subject).unwrap();
                 expected += match treatment {
                     OccasionPopulationTreatment::JointLaplace => {
-                        evaluate_subject_occasion_aware_laplace(
+                        crate::occasion_execution::evaluate_subject_occasion_aware_laplace(
                             &plan,
                             subject,
                             &schedule,
@@ -676,5 +756,72 @@ mod tests {
             &settings(OccasionPopulationTreatment::JointLaplace)
         )
         .is_err());
+    }
+
+    // ----- issue #52 Stage 4: the (eta, kappa) mode cache -----
+
+    /// A warm start from the last accepted mode must land on the same mode (the objective is
+    /// unchanged) and must not need more Newton iterations than the cold start did — at the same
+    /// population parameters it starts converged, so the search ends on its first check.
+    #[test]
+    fn warm_start_from_the_cache_reaches_the_same_mode_in_fewer_iterations() {
+        let _guard = crate::telemetry::test_guard();
+        let plan = oral_ka_iov_plan(0.3);
+        let cohort = cohort();
+        // A tolerance every subject of this cohort reaches cold (the module's 1e-8 default leaves
+        // one subject at the iteration cap, where "starts converged" has no meaning).
+        let settings = OccasionPopulationSettings {
+            tolerance: 1e-6,
+            max_iterations: 200,
+            ..settings(OccasionPopulationTreatment::JointLaplace)
+        };
+        let cold = evaluate_population_occasion_aware(&plan, &cohort, &settings).unwrap();
+        assert_eq!(cold.non_converged_subjects, 0, "fixture must converge cold");
+        let mut cache = OccasionSubjectModeCache::new();
+        assert!(cache.is_empty());
+        cache.record_from_evaluation(&cold);
+        assert_eq!(cache.len(), cohort.subjects.len());
+        let warm =
+            evaluate_population_occasion_aware_with_cache(&plan, &cohort, &settings, Some(&cache))
+                .unwrap();
+        assert!(
+            (warm.objective.unwrap() - cold.objective.unwrap()).abs() < 1e-6,
+            "{:?} vs {:?}",
+            warm.objective,
+            cold.objective
+        );
+        for (cold_outcome, warm_outcome) in cold.subjects.iter().zip(&warm.subjects) {
+            let (OccasionSubjectOutcome::Evaluated(cold), OccasionSubjectOutcome::Evaluated(warm)) =
+                (cold_outcome, warm_outcome)
+            else {
+                panic!("every subject evaluates");
+            };
+            assert!(
+                cold.iterations > 1,
+                "{}: cold start must actually search",
+                cold.subject.0
+            );
+            assert_eq!(
+                warm.iterations, 1,
+                "{}: warm start begins converged",
+                warm.subject.0
+            );
+            for (a, b) in cold.mode.iter().zip(&warm.mode) {
+                assert!((a - b).abs() < 1e-6, "{}: {a} vs {b}", cold.subject.0);
+            }
+        }
+        // A seed of the wrong width is a caller error, surfaced as that subject's own failure
+        // rather than propagated (per-subject errors never abort the population).
+        let mut wrong = OccasionSubjectModeCache::new();
+        wrong.record(SubjectId("a".into()), vec![0.0; 2]);
+        let mixed =
+            evaluate_population_occasion_aware_with_cache(&plan, &cohort, &settings, Some(&wrong))
+                .unwrap();
+        assert_eq!(mixed.failed_subjects, 1);
+        assert!(mixed.objective.is_none());
+        assert!(matches!(
+            &mixed.subjects[0],
+            OccasionSubjectOutcome::Failed(failure) if failure.subject.0 == "a" && failure.message.contains("latent width")
+        ));
     }
 }

@@ -86,7 +86,8 @@ pub(crate) fn full_gradient_and_hessian(
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
     let o = base.omega.len();
-    let d = p + o + r;
+    let k = base.pi.len();
+    let d = p + o + k + r;
 
     let (gradient_decomp, hessian_decomp, unconverged_subjects, damped_subjects) =
         population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
@@ -99,13 +100,15 @@ pub(crate) fn full_gradient_and_hessian(
     let theta = &gradient_decomp.gradient.values;
     let h_raw = &hessian_decomp.information.values;
 
+    // `[fixed; omega; pi; residual]` (this crate) -> `[fixed; residual; omega; pi]` (closure):
+    // omega and pi are contiguous in both, so one shift covers them.
     let coord_to_closure = |i: usize| -> usize {
         if i < p {
             i
-        } else if i < p + o {
+        } else if i < p + o + k {
             p + r + (i - p)
         } else {
-            p + (i - p - o)
+            p + (i - p - o - k)
         }
     };
 
@@ -145,7 +148,8 @@ fn full_gradient_and_hessian_with_sensitivities(
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
     let o = base.omega.len();
-    let d = p + o + r;
+    let k = base.pi.len();
+    let d = p + o + k + r;
 
     let (gradient_decomp, hessian_decomp, sensitivities, unconverged_subjects, damped_subjects) =
         population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
@@ -158,13 +162,15 @@ fn full_gradient_and_hessian_with_sensitivities(
     let theta = &gradient_decomp.gradient.values;
     let h_raw = &hessian_decomp.information.values;
 
+    // `[fixed; omega; pi; residual]` (this crate) -> `[fixed; residual; omega; pi]` (closure):
+    // omega and pi are contiguous in both, so one shift covers them.
     let coord_to_closure = |i: usize| -> usize {
         if i < p {
             i
-        } else if i < p + o {
+        } else if i < p + o + k {
             p + r + (i - p)
         } else {
-            p + (i - p - o)
+            p + (i - p - o - k)
         }
     };
 
@@ -218,8 +224,8 @@ pub(crate) const CURVATURE_DISAGREEMENT_CEILING: f64 = 1e6;
 /// below) changes nothing about `fit_rtr`'s default (`FullImplicitClosure`) behavior; it only lets
 /// `steihaug_toint_tcg`/`curvature_disagreement_ratio` stay agnostic to where a Hessian action
 /// comes from.
-struct DenseHessianAction<'a> {
-    h_euc: &'a [Vec<f64>],
+pub(crate) struct DenseHessianAction<'a> {
+    pub(crate) h_euc: &'a [Vec<f64>],
 }
 
 impl MatrixFreeOperator for DenseHessianAction<'_> {

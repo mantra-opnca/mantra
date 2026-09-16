@@ -319,9 +319,14 @@ fn sample_parameter_draw(
         .collect();
     let omega = sample_diagonal_block(&base.omega, omega_curvature, rng)?;
     let residual = sample_diagonal_block(&base.residual, residual_curvature, rng)?;
+    debug_assert!(
+        base.pi.is_empty(),
+        "uncertainty simulation rejects occasion blocks"
+    );
     Ok(JointCoordinates {
         fixed,
         omega,
+        pi: Vec::new(),
         residual,
     })
 }
@@ -506,6 +511,7 @@ mod tests {
         let base = JointCoordinates {
             fixed: vec![0.0, 0.0],
             omega: vec![0.0],
+            pi: Vec::new(),
             residual: vec![0.0],
         };
         let omega_curvature = vec![5.0];

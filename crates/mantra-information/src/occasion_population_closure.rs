@@ -1,0 +1,868 @@
+//! Occasion-aware population closure over `theta = [fixed_log; residual_log; omega_log_cholesky;
+//! pi_log_cholesky]` (issue #52 Stage 4, designed under issue #21): the exact gradient and
+//! curvature of the `LaplaceContinuous` population objective under the exact `joint_laplace`
+//! latent treatment, where each subject's latent vector is `x_i = [eta_i; kappa_i,0; ...;
+//! kappa_i,K_i-1]` and the population manifold gains the occasion-level covariance `Pi`.
+//!
+//! **What is exact and what is declared.** For every subject the conditional-mode term
+//! `Q_i(x_hat_i(theta), theta)` is differentiated exactly: its gradient by the envelope theorem
+//! (`x_hat_i` is stationary), its Hessian by the implicit function theorem
+//! `d(x_hat)/d(theta) = -H_xx^-1 Q_xtheta` composed with the joint carrier
+//! [`mantra_engine::occasion_execution::conditional_nll_occasion_aware_joint_gradient_hessian`]
+//! — the two-level Schur complement of the arrow matrix `[[H_thth, H_thx],[H_xth, diag_i(H_xx,i)]]`
+//! that issue #21 asked for, applied one subject at a time so the `N (q + K r)` latent block is
+//! never assembled. The Laplace `0.5 log det H_xx,i` term's gradient is supplied by a **declared
+//! candidate** ([`LogdetGradientCandidate`]) rather than the eta-only path's exact dense
+//! third/fourth-order tensors: at a latent width of `q + K r` (184 on the K = 181 cohort) those
+//! tensors are infeasible, and which scalable form to build is Research Question A of
+//! `validation/iov_fitting/README.md`. The Hessian this module reports is the conditional term's
+//! only; every value states this in its `random_effect_treatment`.
+//!
+//! **Sparsity.** `Omega` enters only the eta prior and `Pi` only the kappa prior, so their partial
+//! cross blocks with fixed/residual parameters are exactly zero — the same shortcut
+//! `population_conditional_nll_closure` uses for `Omega` — and every cross block arises through
+//! `d(x_hat)/d(theta)`. The `Pi` block is the sum over occasion groups of the per-group prior's
+//! `Omega`-style closed forms, chained through `Pi`'s own log-Cholesky chart.
+//!
+//! **Latent treatment.** Only `joint_laplace` (with the exact, theta-independent structural
+//! trimming) is a stationary point of a scalar objective; the composed policy's screening and
+//! carry-over switches make the population objective piecewise in `theta`. Callers wanting the
+//! composed policy's cost get a named rejection from the fit layer, never a silently piecewise
+//! gradient.
+
+use mantra_data::{SegmentedPopulation, SubjectEvents};
+use mantra_engine::occasion_execution::{
+    conditional_nll_occasion_aware_joint_gradient_hessian,
+    evaluate_subject_occasion_aware_laplace_detailed, OccasionAwareLaplaceDetailed,
+};
+use mantra_engine::occasion_population::OccasionSubjectModeCache;
+use mantra_engine::occasions::{build_subject_schedule, SubjectOccasionSchedule};
+use mantra_engine::{
+    eta_prior_omega_natural_derivatives, eta_prior_omega_natural_hessian, solve_cholesky,
+};
+use mantra_manifolds::SpdPoint;
+use mantra_model::{cholesky_with_damping_floor, ExecutableModelPlan, RuntimePolicy};
+use mantra_types::{MantraError, Result, SubjectId};
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::population_conditional_nll_closure::{
+    all_subjects_failed_error, theta_parameter_names, OmegaPrecomputedDerivatives,
+    PopulationGradientDecomposition, PopulationGradientKind, PopulationGradientVector,
+    SubjectGradientContribution,
+};
+use crate::{
+    add_matrix, factorization_status, observation_model_name, subject_only_record_contributions,
+    zero_matrix, InformationDecomposition, InformationKind, InformationMatrix,
+    SubjectInformationContribution,
+};
+
+/// How the gradient of each subject's `0.5 log det H_xx,i` Laplace term is obtained (issue #52
+/// Stage 4, Research Question A). Every variant is named in the resulting gradient's
+/// `random_effect_treatment`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LogdetGradientCandidate {
+    /// Leave the term out: the gradient is that of the profiled conditional objective only
+    /// (`Σ_i Q_i(x_hat_i(theta), theta)`), exact for what it declares.
+    Excluded,
+    /// Central finite difference of `log det H_xx,i(x_hat_i(theta), theta)` along each theta
+    /// coordinate, re-solving the subject's mode at every perturbed point from the unperturbed
+    /// mode: `2 theta_dim` warm-started mode solves per subject, no derivative order above two.
+    CentralFiniteDifference { step: f64 },
+}
+
+/// Settings of one occasion-aware closure evaluation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OccasionClosureSettings {
+    pub logdet_gradient: LogdetGradientCandidate,
+}
+
+impl Default for OccasionClosureSettings {
+    fn default() -> Self {
+        Self {
+            logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference { step: 1e-4 },
+        }
+    }
+}
+
+/// One subject's occasion-aware closure at its `joint_laplace` mode.
+#[derive(Debug, Clone)]
+pub struct SubjectOccasionLaplaceClosure {
+    pub subject: SubjectId,
+    /// `[eta; kappa_group_0; ...]`, the accepted conditional mode.
+    pub mode: Vec<f64>,
+    pub group_count: usize,
+    pub conditional_nll: f64,
+    pub laplace_nll: f64,
+    /// Exact gradient of `Q_i(x_hat_i(theta), theta)` (envelope theorem), theta order.
+    pub conditional_gradient: Vec<f64>,
+    /// Exact Hessian of `Q_i(x_hat_i(theta), theta)` (implicit function theorem), theta order.
+    pub conditional_hessian: Vec<Vec<f64>>,
+    /// Gradient of `0.5 log det H_xx,i` by the declared candidate; zeros under `Excluded`.
+    pub logdet_gradient: Vec<f64>,
+    /// `d(x_hat)/d(theta)`, `n_x x theta_dim`.
+    pub latent_theta_sensitivity: Vec<Vec<f64>>,
+    /// `|d(conditional_nll)/d(latent)|` at the reported mode: zero to the search tolerance when
+    /// `converged`, the genuine residual of an inexact (iteration-capped) inner search otherwise.
+    pub latent_gradient_norm: f64,
+    /// `-Q_thetax H_xx^-1 g_x`, theta order: the term the joint `(theta, x)` Newton step adds to
+    /// the population gradient when the inner search is *not* converged (issue #21's
+    /// "simultaneous" step, eliminated through the arrow structure). Exactly zero at a converged
+    /// mode; the fit layer adds it only under an inexact-inner treatment.
+    pub inexact_inner_correction: Vec<f64>,
+    /// Damping the latent Hessian's Cholesky needed (`0.0` when exactly positive definite).
+    pub latent_hessian_damping: f64,
+    pub converged: bool,
+    pub iterations: usize,
+}
+
+impl SubjectOccasionLaplaceClosure {
+    /// `conditional_gradient + logdet_gradient`: this subject's contribution to the population
+    /// `laplace_nll` gradient under the declared candidate.
+    pub fn laplace_gradient(&self) -> Vec<f64> {
+        self.conditional_gradient
+            .iter()
+            .zip(&self.logdet_gradient)
+            .map(|(a, b)| a + b)
+            .collect()
+    }
+}
+
+/// The population closure: `Σ_i` of the subject closures, with declared-treatment metadata.
+#[derive(Debug, Clone)]
+pub struct OccasionPopulationClosure {
+    /// `Σ_i laplace_nll_i` over evaluated subjects (the `LaplaceContinuous` objective under
+    /// `joint_laplace`); `None` when any subject failed, matching
+    /// `evaluate_population_occasion_aware`'s convention.
+    pub objective: Option<f64>,
+    /// The full `laplace_nll` gradient: exact conditional term plus the declared log-det candidate.
+    pub gradient: PopulationGradientDecomposition,
+    /// The conditional term's exact curvature only (see the module doc).
+    pub conditional_hessian: InformationDecomposition,
+    pub unconverged_subjects: Vec<SubjectId>,
+    pub damped_subjects: Vec<SubjectId>,
+    pub subjects: Vec<SubjectOccasionLaplaceClosure>,
+}
+
+impl OccasionPopulationClosure {
+    /// Records every subject's accepted mode into `cache`, for the next evaluation's warm start.
+    pub fn record_modes(&self, cache: &mut OccasionSubjectModeCache) {
+        for subject in &self.subjects {
+            cache.record(subject.subject.clone(), subject.mode.clone());
+        }
+    }
+}
+
+/// `theta = [fixed_log; residual_log; omega_log_cholesky; pi_log_cholesky]` at the plan's
+/// current parameters.
+pub fn occasion_theta_coordinates(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
+    let mut theta = model.fixed_log_coordinates();
+    theta.extend(model.residual_log_coordinates());
+    theta.extend(SpdPoint::new(model.omega.clone())?.coordinates()?);
+    if let Some(block) = model.occasion_block.as_ref() {
+        theta.extend(SpdPoint::new(block.pi.clone())?.coordinates()?);
+    }
+    Ok(theta)
+}
+
+/// The plan at `theta` (see [`occasion_theta_coordinates`]), through the same chart mutators a
+/// fit applies.
+pub fn occasion_model_at_theta(
+    model: &ExecutableModelPlan,
+    theta: &[f64],
+) -> Result<ExecutableModelPlan> {
+    let p = model.fixed_parameter_ids.len();
+    let s = model.residual_parameter_ids().len();
+    let q = model.eta_dimension();
+    let m = q * (q + 1) / 2;
+    let r = model.kappa_dimension();
+    let m_pi = r * (r + 1) / 2;
+    if theta.len() != p + s + m + m_pi {
+        return Err(MantraError::Validation(format!(
+            "theta has {} coordinates; the plan needs {}",
+            theta.len(),
+            p + s + m + m_pi
+        )));
+    }
+    let omega = SpdPoint::from_coordinates(q, &theta[p + s..p + s + m])?;
+    let mut candidate = model
+        .with_fixed_log_coordinates(&theta[..p])?
+        .with_residual_log_coordinates(&theta[p..p + s])?
+        .with_omega(&omega.matrix)?;
+    if m_pi > 0 {
+        let pi = SpdPoint::from_coordinates(r, &theta[p + s + m..])?;
+        candidate = candidate.with_pi(&pi.matrix)?;
+    }
+    Ok(candidate)
+}
+
+fn logdet_of(detailed: &OccasionAwareLaplaceDetailed) -> f64 {
+    let n = detailed.result.mode.len() as f64;
+    2.0 * (detailed.result.laplace_nll - detailed.result.conditional_nll)
+        + n * (2.0 * std::f64::consts::PI).ln()
+}
+
+/// Adds one SPD prior block's chart-chained gradient, latent cross block, and Hessian for the
+/// term `0.5 xᵀ Σ⁻¹ x + 0.5 log det Σ` — `x` occupying latent `slots` — into the theta block
+/// starting at `offset`. Exactly the `Omega` chain rule of
+/// `subject_implicit_function_theorem_closure_with_precomputed_cached`, factored so the `Pi`
+/// block can apply it once per occasion group.
+#[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
+fn add_spd_prior_block(
+    x: &[f64],
+    sigma: &[Vec<f64>],
+    precomputed: &OmegaPrecomputedDerivatives,
+    offset: usize,
+    slots: &[usize],
+    gradient: &mut [f64],
+    cross: &mut [Vec<f64>],
+    hessian: &mut [Vec<f64>],
+) -> Result<()> {
+    let (natural_gradient, natural_cross) = eta_prior_omega_natural_derivatives(x, sigma)?;
+    let natural_hessian = eta_prior_omega_natural_hessian(x, sigma)?;
+    let jacobian = &precomputed.omega_jacobian;
+    let second = &precomputed.omega_second;
+    let rows = precomputed.omega_rows;
+    let m = precomputed.m;
+    for c in 0..m {
+        let mut g = 0.0;
+        for row in 0..rows {
+            g += natural_gradient[row] * jacobian[row][c];
+        }
+        gradient[offset + c] += g;
+        for (local, &slot) in slots.iter().enumerate() {
+            let mut value = 0.0;
+            for row in 0..rows {
+                value += natural_cross[row][local] * jacobian[row][c];
+            }
+            cross[offset + c][slot] += value;
+        }
+        for e in 0..m {
+            let mut value = 0.0;
+            for row_a in 0..rows {
+                for row_b in 0..rows {
+                    value +=
+                        natural_hessian[row_a][row_b] * jacobian[row_a][c] * jacobian[row_b][e];
+                }
+                value += natural_gradient[row_a] * second[row_a][c][e];
+            }
+            hessian[offset + c][offset + e] += value;
+        }
+    }
+    Ok(())
+}
+
+/// One subject's closure (see the module doc). `seed` warm-starts the mode search.
+#[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
+pub fn subject_occasion_laplace_closure(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    policy: &RuntimePolicy,
+    settings: &OccasionClosureSettings,
+    omega_precomputed: &OmegaPrecomputedDerivatives,
+    pi_precomputed: &OmegaPrecomputedDerivatives,
+    seed: Option<&[f64]>,
+) -> Result<SubjectOccasionLaplaceClosure> {
+    let block = model.occasion_block.as_ref().ok_or_else(|| {
+        MantraError::Validation(
+            "subject_occasion_laplace_closure needs an occasion-level block".into(),
+        )
+    })?;
+    let detailed = evaluate_subject_occasion_aware_laplace_detailed(
+        model,
+        subject,
+        schedule,
+        policy.eta_tolerance,
+        policy.eta_max_iterations,
+        policy.generic_ode_solver,
+        seed,
+    )?;
+    let mode = detailed.result.mode.clone();
+    let p = model.fixed_parameter_ids.len();
+    let s = model.residual_parameter_ids().len();
+    let q = model.eta_dimension();
+    let r = model.kappa_dimension();
+    let k = schedule.group_count();
+    let n_x = mode.len();
+    let m = omega_precomputed.m;
+    let m_pi = pi_precomputed.m;
+    let theta_dim = p + s + m + m_pi;
+
+    let (_, joint_gradient, joint_hessian) = conditional_nll_occasion_aware_joint_gradient_hessian(
+        model,
+        subject,
+        schedule,
+        &mode,
+        policy.generic_ode_solver,
+    )?;
+
+    let mut gradient = vec![0.0; theta_dim];
+    let mut hessian = zero_matrix(theta_dim);
+    let mut cross = vec![vec![0.0; n_x]; theta_dim];
+    for i in 0..(p + s) {
+        gradient[i] = joint_gradient[i];
+        for j in 0..(p + s) {
+            hessian[i][j] = joint_hessian[i][j];
+        }
+        for kx in 0..n_x {
+            cross[i][kx] = joint_hessian[i][p + s + kx];
+        }
+    }
+    let eta_slots: Vec<usize> = (0..q).collect();
+    add_spd_prior_block(
+        &mode[..q],
+        &model.omega,
+        omega_precomputed,
+        p + s,
+        &eta_slots,
+        &mut gradient,
+        &mut cross,
+        &mut hessian,
+    )?;
+    for group in 0..k {
+        let start = q + group * r;
+        let slots: Vec<usize> = (start..start + r).collect();
+        add_spd_prior_block(
+            &mode[start..start + r],
+            &block.pi,
+            pi_precomputed,
+            p + s + m,
+            &slots,
+            &mut gradient,
+            &mut cross,
+            &mut hessian,
+        )?;
+    }
+
+    let latent_hessian: Vec<Vec<f64>> = (0..n_x)
+        .map(|i| joint_hessian[p + s + i][p + s..p + s + n_x].to_vec())
+        .collect();
+    let mut latent_hessian_damping = 0.0_f64;
+    let latent_lower = cholesky_with_damping_floor(&latent_hessian, &mut latent_hessian_damping)?;
+    let mut latent_theta_sensitivity = vec![vec![0.0; theta_dim]; n_x];
+    for c in 0..theta_dim {
+        let solved = solve_cholesky(&latent_lower, &cross[c])?;
+        for (kx, value) in solved.into_iter().enumerate() {
+            latent_theta_sensitivity[kx][c] = -value;
+        }
+    }
+    let latent_gradient_norm = detailed.gradient.iter().map(|g| g * g).sum::<f64>().sqrt();
+    let h_inv_g = solve_cholesky(&latent_lower, &detailed.gradient)?;
+    let inexact_inner_correction: Vec<f64> = (0..theta_dim)
+        .map(|c| -(0..n_x).map(|kx| cross[c][kx] * h_inv_g[kx]).sum::<f64>())
+        .collect();
+    let mut total_hessian = zero_matrix(theta_dim);
+    for c in 0..theta_dim {
+        for e in 0..theta_dim {
+            let mut value = hessian[c][e];
+            for kx in 0..n_x {
+                value += cross[c][kx] * latent_theta_sensitivity[kx][e];
+            }
+            total_hessian[c][e] = value;
+        }
+    }
+    for c in 0..theta_dim {
+        for e in (c + 1)..theta_dim {
+            let averaged = 0.5 * (total_hessian[c][e] + total_hessian[e][c]);
+            total_hessian[c][e] = averaged;
+            total_hessian[e][c] = averaged;
+        }
+    }
+
+    let logdet_gradient = match settings.logdet_gradient {
+        LogdetGradientCandidate::Excluded => vec![0.0; theta_dim],
+        LogdetGradientCandidate::CentralFiniteDifference { step } => {
+            let theta = occasion_theta_coordinates(model)?;
+            let mut logdet_gradient = vec![0.0; theta_dim];
+            for c in 0..theta_dim {
+                let mut plus = theta.clone();
+                plus[c] += step;
+                let mut minus = theta.clone();
+                minus[c] -= step;
+                let logdet_at = |point: &[f64]| -> Result<f64> {
+                    let perturbed = occasion_model_at_theta(model, point)?;
+                    let detailed = evaluate_subject_occasion_aware_laplace_detailed(
+                        &perturbed,
+                        subject,
+                        schedule,
+                        policy.eta_tolerance,
+                        policy.eta_max_iterations,
+                        policy.generic_ode_solver,
+                        Some(&mode),
+                    )?;
+                    Ok(logdet_of(&detailed))
+                };
+                logdet_gradient[c] = 0.5 * (logdet_at(&plus)? - logdet_at(&minus)?) / (2.0 * step);
+            }
+            logdet_gradient
+        }
+    };
+
+    Ok(SubjectOccasionLaplaceClosure {
+        subject: subject.subject.clone(),
+        mode,
+        group_count: k,
+        conditional_nll: detailed.result.conditional_nll,
+        laplace_nll: detailed.result.laplace_nll,
+        conditional_gradient: gradient,
+        conditional_hessian: total_hessian,
+        logdet_gradient,
+        latent_theta_sensitivity,
+        latent_gradient_norm,
+        inexact_inner_correction,
+        latent_hessian_damping,
+        converged: detailed.result.converged,
+        iterations: detailed.result.iterations,
+    })
+}
+
+/// The population closure (see the module doc): subjects evaluated in parallel, summed serially
+/// in population order for bitwise thread-count invariance; a subject's hard error aborts the call
+/// unless `policy.capture_subject_failures` is set, in which case it is reported in
+/// `conditional_hessian.failed_subjects` and the objective is `None`.
+pub fn population_occasion_laplace_nll_closure(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    settings: &OccasionClosureSettings,
+    cache: Option<&OccasionSubjectModeCache>,
+) -> Result<OccasionPopulationClosure> {
+    let block = model.occasion_block.as_ref().ok_or_else(|| {
+        MantraError::Validation(
+            "population_occasion_laplace_nll_closure needs an occasion-level block".into(),
+        )
+    })?;
+    let names = theta_parameter_names(model);
+    let theta_dim = names.len();
+    let omega_precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+    let pi_precomputed = OmegaPrecomputedDerivatives::new(&block.pi)?;
+    let rule = &block.rule;
+
+    let evaluate_one = |subject: &SubjectEvents| -> Result<SubjectOccasionLaplaceClosure> {
+        let schedule = build_subject_schedule(rule, subject)?;
+        subject_occasion_laplace_closure(
+            model,
+            subject,
+            &schedule,
+            policy,
+            settings,
+            &omega_precomputed,
+            &pi_precomputed,
+            cache.and_then(|cache| cache.seed_for(&subject.subject)),
+        )
+    };
+    let evaluate_all = || -> Vec<(SubjectId, Result<SubjectOccasionLaplaceClosure>)> {
+        population
+            .subjects
+            .par_iter()
+            .map(|subject| (subject.subject.clone(), evaluate_one(subject)))
+            .collect()
+    };
+    let results = if let Some(threads) = policy.num_threads {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .map_err(|e| {
+                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+            })?;
+        pool.install(evaluate_all)
+    } else {
+        evaluate_all()
+    };
+
+    let mut failed_subjects = Vec::new();
+    let mut failures = Vec::new();
+    let mut subjects = Vec::with_capacity(results.len());
+    for (subject, result) in results {
+        match result {
+            Ok(closure) => subjects.push(closure),
+            Err(error) if policy.capture_subject_failures => {
+                failed_subjects.push(subject.clone());
+                failures.push((subject, error));
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    if subjects.is_empty() {
+        return Err(all_subjects_failed_error(
+            "occasion-aware population closure",
+            population.subjects.len(),
+            failures,
+        ));
+    }
+
+    let mut objective = 0.0;
+    let mut gradient_values = vec![0.0; theta_dim];
+    let mut hessian_values = zero_matrix(theta_dim);
+    let mut gradient_subjects = Vec::with_capacity(subjects.len());
+    let mut hessian_subjects = Vec::with_capacity(subjects.len());
+    let mut record_contributions = Vec::with_capacity(population.total_records);
+    let mut unconverged_subjects = Vec::new();
+    let mut damped_subjects = Vec::new();
+    for closure in &subjects {
+        objective += closure.laplace_nll;
+        let laplace_gradient = closure.laplace_gradient();
+        for (total, value) in gradient_values.iter_mut().zip(&laplace_gradient) {
+            *total += value;
+        }
+        add_matrix(&mut hessian_values, &closure.conditional_hessian);
+        if !closure.converged {
+            unconverged_subjects.push(closure.subject.clone());
+        }
+        if closure.latent_hessian_damping > 0.0 {
+            damped_subjects.push(closure.subject.clone());
+        }
+        gradient_subjects.push(SubjectGradientContribution {
+            subject: closure.subject.clone(),
+            values: laplace_gradient,
+        });
+        hessian_subjects.push(SubjectInformationContribution {
+            subject: closure.subject.clone(),
+            values: closure.conditional_hessian.clone(),
+            damping: closure.latent_hessian_damping,
+        });
+        if let Some(subject) = population
+            .subjects
+            .iter()
+            .find(|s| s.subject == closure.subject)
+        {
+            record_contributions.extend(subject_only_record_contributions(
+                subject,
+                theta_dim,
+                "occasion-aware implicit-function-theorem closure stops at subject granularity; record-level attribution is not defined for a profiled objective's gradient/Hessian",
+            ));
+        }
+    }
+
+    let logdet_treatment = match settings.logdet_gradient {
+        LogdetGradientCandidate::Excluded => "the Laplace log-determinant term is EXCLUDED from \
+            this gradient (declared candidate: excluded)"
+            .to_string(),
+        LogdetGradientCandidate::CentralFiniteDifference { step } => format!(
+            "the Laplace log-determinant term's gradient is a central finite difference (step {step:e}) \
+             of log det H_xx along each theta coordinate with the mode re-solved at every perturbed \
+             point (declared candidate: central_finite_difference)"
+        ),
+    };
+    let random_effect_treatment_gradient = format!(
+        "occasion-aware latent vector [eta; kappa_group_0; ...] at its exact joint_laplace \
+         conditional mode (structural trimming only, no screening or carry-over truncation); the \
+         conditional_nll term is differentiated exactly via the envelope theorem; {logdet_treatment}"
+    );
+    let random_effect_treatment_hessian = "occasion-aware latent vector [eta; kappa_group_0; ...] \
+        at its exact joint_laplace conditional mode; the conditional_nll term is differentiated \
+        exactly via the implicit function theorem (d(x_hat)/d(theta) solved from the latent block of \
+        the joint carrier); the Laplace log-determinant term's curvature is EXCLUDED"
+        .to_string();
+    let chart = "log-positive (fixed effects, residual parameters); log-cholesky (Omega); \
+        log-cholesky (Pi)"
+        .to_string();
+    let censoring_treatment = "BLQ/M3 likelihood contribution included via the declared \
+        conditional likelihood; not separately decomposed by record for this operator"
+        .to_string();
+    let missing_treatment =
+        "excluded from the likelihood; not separately decomposed by record for this operator"
+            .to_string();
+
+    let gradient = PopulationGradientDecomposition {
+        gradient: PopulationGradientVector {
+            kind: PopulationGradientKind::PopulationOccasionLaplaceNllGradient,
+            parameters: names.clone(),
+            chart: chart.clone(),
+            expectation: "none - total derivative of the full laplace_nll objective at the \
+                realized data and current theta, under the declared log-determinant candidate"
+                .into(),
+            random_effect_treatment: random_effect_treatment_gradient,
+            observation_model: observation_model_name(&model.residual).into(),
+            censoring_treatment: censoring_treatment.clone(),
+            missing_treatment: missing_treatment.clone(),
+            values: gradient_values,
+        },
+        subjects: gradient_subjects,
+    };
+    let regularization = hessian_subjects
+        .iter()
+        .map(|s| s.damping)
+        .fold(0.0_f64, f64::max);
+    let conditional_hessian = InformationDecomposition {
+        information: InformationMatrix {
+            kind: InformationKind::PopulationConditionalNllObservedHessian,
+            parameters: names,
+            chart,
+            expectation: "none - exact total derivative (observed curvature) of the \
+                conditional-mode-only term at the realized data and current theta"
+                .into(),
+            random_effect_treatment: random_effect_treatment_hessian,
+            observation_model: observation_model_name(&model.residual).into(),
+            censoring_treatment,
+            missing_treatment,
+            regularization,
+            factorization_status: factorization_status(&hessian_values),
+            values: hessian_values,
+        },
+        subjects: hessian_subjects,
+        records: record_contributions,
+        failed_subjects: failed_subjects.clone(),
+    };
+    Ok(OccasionPopulationClosure {
+        objective: failed_subjects.is_empty().then_some(objective),
+        gradient,
+        conditional_hessian,
+        unconverged_subjects,
+        damped_subjects,
+        subjects,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_engine::occasion_population::{
+        evaluate_population_occasion_aware, OccasionPopulationSettings, OccasionPopulationTreatment,
+    };
+    use mantra_model::load_model_package;
+
+    fn fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let model = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov.events.json"
+        ))
+        .unwrap()
+        .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        (model, population)
+    }
+
+    fn policy() -> RuntimePolicy {
+        RuntimePolicy {
+            eta_tolerance: 1e-9,
+            eta_max_iterations: 200,
+            ..RuntimePolicy::default()
+        }
+    }
+
+    fn population_objective(model: &ExecutableModelPlan, population: &SegmentedPopulation) -> f64 {
+        let policy = policy();
+        evaluate_population_occasion_aware(
+            model,
+            population,
+            &OccasionPopulationSettings {
+                treatment: OccasionPopulationTreatment::JointLaplace,
+                tolerance: policy.eta_tolerance,
+                max_iterations: policy.eta_max_iterations,
+                generic_ode_solver: policy.generic_ode_solver,
+                population_carry_over_budget: None,
+            },
+        )
+        .unwrap()
+        .objective
+        .unwrap()
+    }
+
+    #[test]
+    fn theta_names_append_the_pi_block_after_omega() {
+        let (model, _) = fixture();
+        let names = theta_parameter_names(&model);
+        let p = model.fixed_parameter_ids.len();
+        let s = model.residual_parameter_ids().len();
+        assert_eq!(names.len(), p + s + 6 + 1);
+        assert_eq!(names[p + s], "omega_log_cholesky_0_0");
+        assert_eq!(names.last().unwrap(), "pi_log_cholesky_0_0");
+        assert_eq!(
+            occasion_theta_coordinates(&model).unwrap().len(),
+            names.len()
+        );
+        // An eta-only plan has no Pi names at all.
+        let eta_only = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        assert!(theta_parameter_names(&eta_only)
+            .iter()
+            .all(|name| !name.starts_with("pi_")));
+    }
+
+    /// The closure's objective is the evaluator's, and its full gradient (exact conditional term
+    /// plus the finite-difference log-determinant candidate) matches an independent central
+    /// difference of the population objective itself along every theta coordinate, including the
+    /// Pi block.
+    #[test]
+    fn gradient_matches_finite_differences_of_the_population_objective() {
+        let (model, population) = fixture();
+        let policy = policy();
+        let closure = population_occasion_laplace_nll_closure(
+            &model,
+            &population,
+            &policy,
+            &OccasionClosureSettings::default(),
+            None,
+        )
+        .unwrap();
+        assert!(closure.unconverged_subjects.is_empty());
+        let objective = population_objective(&model, &population);
+        assert!(
+            (closure.objective.unwrap() - objective).abs() < 1e-9,
+            "{:?} vs {objective}",
+            closure.objective
+        );
+        let theta = occasion_theta_coordinates(&model).unwrap();
+        let step = 1e-4;
+        for c in 0..theta.len() {
+            let mut plus = theta.clone();
+            plus[c] += step;
+            let mut minus = theta.clone();
+            minus[c] -= step;
+            let fd = (population_objective(
+                &occasion_model_at_theta(&model, &plus).unwrap(),
+                &population,
+            ) - population_objective(
+                &occasion_model_at_theta(&model, &minus).unwrap(),
+                &population,
+            )) / (2.0 * step);
+            let exact = closure.gradient.gradient.values[c];
+            assert!(
+                (exact - fd).abs() < 2e-4 * exact.abs().max(1.0),
+                "{}: {exact} vs fd {fd}",
+                closure.gradient.gradient.parameters[c]
+            );
+        }
+        // The log-determinant candidate contributes something non-trivial on at least one
+        // coordinate, or the test would pass with the term silently dropped.
+        assert!(closure
+            .subjects
+            .iter()
+            .any(|s| s.logdet_gradient.iter().any(|g| g.abs() > 1e-4)));
+    }
+
+    /// The conditional-term Hessian (implicit function theorem) is the derivative of the exact
+    /// conditional-term gradient (envelope theorem): checked by central differences of the
+    /// `Excluded`-candidate closure, whose gradient is exactly that term.
+    #[test]
+    fn conditional_hessian_matches_finite_differences_of_the_conditional_gradient() {
+        let (model, population) = fixture();
+        let policy = policy();
+        let settings = OccasionClosureSettings {
+            logdet_gradient: LogdetGradientCandidate::Excluded,
+        };
+        let closure =
+            population_occasion_laplace_nll_closure(&model, &population, &policy, &settings, None)
+                .unwrap();
+        assert!(closure
+            .subjects
+            .iter()
+            .all(|s| s.logdet_gradient.iter().all(|g| *g == 0.0)));
+        let theta = occasion_theta_coordinates(&model).unwrap();
+        let hessian = &closure.conditional_hessian.information.values;
+        let step = 1e-4;
+        for c in 0..theta.len() {
+            let mut plus = theta.clone();
+            plus[c] += step;
+            let mut minus = theta.clone();
+            minus[c] -= step;
+            let gradient_at = |point: &[f64]| {
+                population_occasion_laplace_nll_closure(
+                    &occasion_model_at_theta(&model, point).unwrap(),
+                    &population,
+                    &policy,
+                    &settings,
+                    None,
+                )
+                .unwrap()
+                .gradient
+                .gradient
+                .values
+            };
+            let (g_plus, g_minus) = (gradient_at(&plus), gradient_at(&minus));
+            for e in 0..theta.len() {
+                let fd = (g_plus[e] - g_minus[e]) / (2.0 * step);
+                assert!(
+                    (hessian[c][e] - fd).abs() < 1e-3 * hessian[c][e].abs().max(1.0),
+                    "hessian[{c}][{e}] {} vs fd {fd}",
+                    hessian[c][e]
+                );
+            }
+        }
+        assert_eq!(
+            closure.conditional_hessian.information.kind,
+            InformationKind::PopulationConditionalNllObservedHessian
+        );
+        assert!(closure
+            .conditional_hessian
+            .information
+            .random_effect_treatment
+            .contains("EXCLUDED"));
+    }
+
+    #[test]
+    fn closure_is_bitwise_identical_across_thread_counts_and_warm_starts_reproduce_it() {
+        let (model, population) = fixture();
+        let settings = OccasionClosureSettings::default();
+        let one = population_occasion_laplace_nll_closure(
+            &model,
+            &population,
+            &RuntimePolicy {
+                num_threads: Some(1),
+                ..policy()
+            },
+            &settings,
+            None,
+        )
+        .unwrap();
+        let three = population_occasion_laplace_nll_closure(
+            &model,
+            &population,
+            &RuntimePolicy {
+                num_threads: Some(3),
+                ..policy()
+            },
+            &settings,
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            one.objective.unwrap().to_bits(),
+            three.objective.unwrap().to_bits()
+        );
+        assert_eq!(one.gradient.gradient.values, three.gradient.gradient.values);
+        assert_eq!(
+            one.conditional_hessian.information.values,
+            three.conditional_hessian.information.values
+        );
+
+        let mut cache = OccasionSubjectModeCache::new();
+        one.record_modes(&mut cache);
+        assert_eq!(cache.len(), population.subjects.len());
+        let warm = population_occasion_laplace_nll_closure(
+            &model,
+            &population,
+            &policy(),
+            &settings,
+            Some(&cache),
+        )
+        .unwrap();
+        for subject in &warm.subjects {
+            assert_eq!(subject.iterations, 1, "{}", subject.subject.0);
+        }
+        assert!((warm.objective.unwrap() - one.objective.unwrap()).abs() < 1e-9);
+        for (a, b) in warm
+            .gradient
+            .gradient
+            .values
+            .iter()
+            .zip(&one.gradient.gradient.values)
+        {
+            assert!((a - b).abs() < 1e-6 * a.abs().max(1.0), "{a} vs {b}");
+        }
+    }
+}

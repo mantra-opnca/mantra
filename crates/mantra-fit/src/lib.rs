@@ -7,6 +7,8 @@ mod bfgs;
 pub mod geometric_uncertainty;
 #[doc(hidden)]
 pub mod intrinsic_hessian;
+#[doc(hidden)]
+pub mod occasion_fit;
 mod rbfgs;
 mod rtr;
 mod simulate_uncertainty;
@@ -273,6 +275,9 @@ pub(crate) fn objective(
 pub(crate) struct JointCoordinates {
     fixed: Vec<f64>,
     omega: Vec<f64>,
+    /// The occasion-level covariance `Pi`'s log-Cholesky coordinates (issue #52 Stage 4); empty
+    /// for a plan without an occasion block, so every eta-only fit is unchanged bit for bit.
+    pi: Vec<f64>,
     residual: Vec<f64>,
 }
 
@@ -295,11 +300,15 @@ impl JointCoordinates {
         }
     }
 
+    /// `[fixed; omega; pi; residual]` — `pi` is empty without an occasion block, so this is the
+    /// historical `[fixed; omega; residual]` for every eta-only plan.
     pub(crate) fn to_vec(&self) -> Vec<f64> {
-        let mut flat =
-            Vec::with_capacity(self.fixed.len() + self.omega.len() + self.residual.len());
+        let mut flat = Vec::with_capacity(
+            self.fixed.len() + self.omega.len() + self.pi.len() + self.residual.len(),
+        );
         flat.extend_from_slice(&self.fixed);
         flat.extend_from_slice(&self.omega);
+        flat.extend_from_slice(&self.pi);
         flat.extend_from_slice(&self.residual);
         flat
     }
@@ -307,16 +316,18 @@ impl JointCoordinates {
     pub(crate) fn with_vec(&self, flat: &[f64]) -> Self {
         let p = self.fixed.len();
         let o = self.omega.len();
+        let k = self.pi.len();
         let r = self.residual.len();
         assert_eq!(
             flat.len(),
-            p + o + r,
+            p + o + k + r,
             "flat vector length must match coordinates"
         );
         JointCoordinates {
             fixed: flat[..p].to_vec(),
             omega: flat[p..p + o].to_vec(),
-            residual: flat[p + o..].to_vec(),
+            pi: flat[p + o..p + o + k].to_vec(),
+            residual: flat[p + o + k..].to_vec(),
         }
     }
 
@@ -326,19 +337,26 @@ impl JointCoordinates {
     /// predictor-corrector multiplies `eta_theta_sensitivity` against a `theta` in this order;
     /// using `to_vec`'s order here would silently swap the omega and residual sensitivity blocks.
     pub(crate) fn to_theta_order_vec(&self) -> Vec<f64> {
-        let mut flat =
-            Vec::with_capacity(self.fixed.len() + self.residual.len() + self.omega.len());
+        let mut flat = Vec::with_capacity(
+            self.fixed.len() + self.residual.len() + self.omega.len() + self.pi.len(),
+        );
         flat.extend_from_slice(&self.fixed);
         flat.extend_from_slice(&self.residual);
         flat.extend_from_slice(&self.omega);
+        flat.extend_from_slice(&self.pi);
         flat
     }
 }
 
 pub(crate) fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoordinates> {
+    let pi = match model.occasion_block.as_ref() {
+        Some(block) => SpdPoint::new(block.pi.clone())?.coordinates()?,
+        None => Vec::new(),
+    };
     Ok(JointCoordinates {
         fixed: fixed_log_coordinates(model),
         omega: SpdPoint::new(model.omega.clone())?.coordinates()?,
+        pi,
         residual: model.residual_log_coordinates(),
     })
 }
@@ -356,7 +374,19 @@ pub(crate) fn apply_coordinates(
             ))
         })?;
     let with_omega = with_fixed.with_omega(&omega_point.matrix)?;
-    with_omega.with_residual_log_coordinates(&coordinates.residual)
+    let with_pi = if coordinates.pi.is_empty() {
+        with_omega
+    } else {
+        let pi_point = SpdPoint::from_coordinates(model.kappa_dimension(), &coordinates.pi)
+            .map_err(|error| {
+                MantraError::Numerical(format!(
+                    "Pi log-Cholesky retraction failed at coordinates {:?}: {error}",
+                    coordinates.pi
+                ))
+            })?;
+        with_omega.with_pi(&pi_point.matrix)?
+    };
+    with_pi.with_residual_log_coordinates(&coordinates.residual)
 }
 
 fn axpy(base: &[f64], direction: &[f64], alpha: f64) -> Vec<f64> {
@@ -374,6 +404,7 @@ fn step_joint(
     JointCoordinates {
         fixed: axpy(&base.fixed, &direction.fixed, alpha),
         omega: axpy(&base.omega, &direction.omega, alpha),
+        pi: axpy(&base.pi, &direction.pi, alpha),
         residual: axpy(&base.residual, &direction.residual, alpha),
     }
 }
@@ -383,6 +414,7 @@ fn joint_norm(coordinates: &JointCoordinates) -> f64 {
         .fixed
         .iter()
         .chain(&coordinates.omega)
+        .chain(&coordinates.pi)
         .chain(&coordinates.residual)
         .map(|value| value * value)
         .sum::<f64>()
@@ -397,8 +429,15 @@ fn joint_dot(a: &JointCoordinates, b: &JointCoordinates) -> f64 {
     a.fixed
         .iter()
         .chain(&a.omega)
+        .chain(&a.pi)
         .chain(&a.residual)
-        .zip(b.fixed.iter().chain(&b.omega).chain(&b.residual))
+        .zip(
+            b.fixed
+                .iter()
+                .chain(&b.omega)
+                .chain(&b.pi)
+                .chain(&b.residual),
+        )
         .map(|(x, y)| x * y)
         .sum()
 }
@@ -637,10 +676,12 @@ pub(crate) fn full_gradient(
             adjoint.gradient.gradient.values
         }
     };
+    let o = base.omega.len();
     Ok(JointCoordinates {
         fixed: theta[..p].to_vec(),
         residual: theta[p..p + r].to_vec(),
-        omega: theta[p + r..].to_vec(),
+        omega: theta[p + r..p + r + o].to_vec(),
+        pi: theta[p + r + o..].to_vec(),
     })
 }
 
@@ -683,11 +724,13 @@ fn full_gradient_with_sensitivities(
         ));
     });
     let theta = gradient_decomposition.gradient.values;
+    let o = base.omega.len();
     Ok((
         JointCoordinates {
             fixed: theta[..p].to_vec(),
             residual: theta[p..p + r].to_vec(),
-            omega: theta[p + r..].to_vec(),
+            omega: theta[p + r..p + r + o].to_vec(),
+            pi: theta[p + r + o..].to_vec(),
         },
         sensitivities,
     ))
@@ -1025,6 +1068,15 @@ fn boundary_diagnostics(
                 .join(", ")
         ));
     }
+    diagnostics.extend(covariance_boundary_diagnostics(model)?);
+    Ok(diagnostics)
+}
+
+/// The model-only half of [`boundary_diagnostics`] (Omega, Pi, and residual-scale boundary
+/// checks), shared with the occasion-aware fitter, whose population evaluation is a different
+/// type.
+pub(crate) fn covariance_boundary_diagnostics(model: &ExecutableModelPlan) -> Result<Vec<String>> {
+    let mut diagnostics = Vec::new();
     let eigenvalues = symmetric_eigenvalues(&model.omega)?;
     let max_eigenvalue = eigenvalues.iter().cloned().fold(f64::MIN, f64::max);
     let min_eigenvalue = eigenvalues.iter().cloned().fold(f64::MAX, f64::min);
@@ -1055,6 +1107,41 @@ fn boundary_diagnostics(
             diagnostics.push(format!(
                 "residual-error scale {id} has collapsed toward zero ({value:.3e})"
             ));
+        }
+    }
+    if let Some(block) = model.occasion_block.as_ref() {
+        // The same three checks over the occasion-level covariance `Pi` (issue #52 Stage 4),
+        // plus the boundary the Stage 2 variance-component estimator hit most often: `Pi`
+        // collapsing toward zero, where the IOV block contributes nothing and the likelihood-ratio
+        // limit is the 50:50 chi-square mixture, not the nominal one.
+        let eigenvalues = symmetric_eigenvalues(&block.pi)?;
+        let max_eigenvalue = eigenvalues.iter().cloned().fold(f64::MIN, f64::max);
+        let min_eigenvalue = eigenvalues.iter().cloned().fold(f64::MAX, f64::min);
+        if min_eigenvalue <= 0.0 {
+            diagnostics.push(format!(
+                "Pi is at the boundary of the positive-definite cone: minimum eigenvalue {min_eigenvalue:.3e} is non-positive"
+            ));
+        } else if min_eigenvalue < 1e-6 {
+            diagnostics.push(format!(
+                "Pi has collapsed toward zero: minimum eigenvalue {min_eigenvalue:.3e}; the occasion-level \
+                 block is at its lower boundary and its likelihood-ratio test is the 50:50 chi-square mixture"
+            ));
+        } else if max_eigenvalue / min_eigenvalue > 1e4 {
+            diagnostics.push(format!(
+                "Pi is near-singular: eigenvalue ratio {:.3e} exceeds 1e4 (min {min_eigenvalue:.3e}, max {max_eigenvalue:.3e})",
+                max_eigenvalue / min_eigenvalue
+            ));
+        }
+        for i in 0..block.kappa_ids.len() {
+            for j in (i + 1)..block.kappa_ids.len() {
+                let correlation = block.pi[i][j] / (block.pi[i][i].sqrt() * block.pi[j][j].sqrt());
+                if correlation.abs() > 0.95 {
+                    diagnostics.push(format!(
+                        "near-boundary IOV correlation {correlation:.3} between {} and {}",
+                        block.kappa_ids[i].0, block.kappa_ids[j].0
+                    ));
+                }
+            }
         }
     }
     Ok(diagnostics)
@@ -1524,9 +1611,14 @@ pub fn fit_natural_gradient(
                 diagonal_direction(&gradient.omega, &omega_curvature, config.metric_ridge);
             let residual_direction =
                 diagonal_direction(&gradient.residual, &residual_curvature, config.metric_ridge);
+            debug_assert!(
+                gradient.pi.is_empty(),
+                "descent optimizers reject occasion blocks"
+            );
             Ok(JointCoordinates {
                 fixed: fixed_direction,
                 omega: omega_direction,
+                pi: Vec::new(),
                 residual: residual_direction,
             })
         },
@@ -1556,6 +1648,7 @@ pub fn fit_euclidean(
             Ok(JointCoordinates {
                 fixed: gradient.fixed.iter().map(|value| value / scale).collect(),
                 omega: gradient.omega.iter().map(|value| value / scale).collect(),
+                pi: gradient.pi.iter().map(|value| value / scale).collect(),
                 residual: gradient
                     .residual
                     .iter()
@@ -1624,9 +1717,11 @@ pub fn fit_fisher(
                 &gradient.residual,
                 config.metric_ridge,
             )?;
+            debug_assert!(gradient.pi.is_empty(), "descent optimizers reject occasion blocks");
             Ok(JointCoordinates {
                 fixed: fixed_direction,
                 omega: omega_direction,
+                pi: Vec::new(),
                 residual: residual_direction,
             })
         },
@@ -2335,6 +2430,7 @@ mod tests {
         let coordinates = JointCoordinates {
             fixed: vec![1.0, 2.0],
             omega: vec![30.0, 31.0, 32.0],
+            pi: Vec::new(),
             residual: vec![4.0],
         };
         assert_eq!(
@@ -2347,6 +2443,77 @@ mod tests {
             vec![1.0, 2.0, 4.0, 30.0, 31.0, 32.0],
             "to_theta_order_vec must be [fixed; residual; omega], matching \
              mantra-information's theta_parameter_names/eta_theta_sensitivity column order"
+        );
+        // With an occasion block (issue #52 Stage 4) `pi` follows `omega` in both orders, so the
+        // information crate's `[fixed; residual; omega; pi]` theta is one contiguous reorder.
+        let with_pi = JointCoordinates {
+            pi: vec![50.0],
+            ..coordinates.clone()
+        };
+        assert_eq!(
+            with_pi.to_vec(),
+            vec![1.0, 2.0, 30.0, 31.0, 32.0, 50.0, 4.0]
+        );
+        assert_eq!(
+            with_pi.to_theta_order_vec(),
+            vec![1.0, 2.0, 4.0, 30.0, 31.0, 32.0, 50.0]
+        );
+        let round_trip = with_pi.with_vec(&with_pi.to_vec());
+        assert_eq!(round_trip.pi, vec![50.0]);
+        assert_eq!(round_trip.residual, vec![4.0]);
+        assert!((joint_dot(&with_pi, &with_pi) - joint_norm(&with_pi).powi(2)).abs() < 1e-9);
+    }
+
+    /// `read_coordinates`/`apply_coordinates` round-trip the occasion-level covariance through its
+    /// log-Cholesky chart, and leave an eta-only plan's coordinates exactly as before.
+    #[test]
+    fn coordinates_round_trip_the_pi_block_and_stay_empty_without_one() {
+        let eta_only = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let plain = read_coordinates(&eta_only).unwrap();
+        assert!(plain.pi.is_empty());
+        assert_eq!(
+            plain.to_vec().len(),
+            plain.fixed.len() + plain.omega.len() + plain.residual.len()
+        );
+
+        let iov = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let block = iov.occasion_block.as_ref().unwrap();
+        let r = block.kappa_ids.len();
+        let coordinates = read_coordinates(&iov).unwrap();
+        assert_eq!(coordinates.pi.len(), r * (r + 1) / 2);
+        let applied = apply_coordinates(&iov, &coordinates).unwrap();
+        let applied_pi = &applied.occasion_block.as_ref().unwrap().pi;
+        for (row, expected) in applied_pi.iter().zip(&block.pi) {
+            for (a, b) in row.iter().zip(expected) {
+                assert!((a - b).abs() < 1e-12, "{a} vs {b}");
+            }
+        }
+        // Moving the Pi coordinates moves Pi and nothing else.
+        let mut moved = coordinates.clone();
+        moved.pi[0] += 0.3;
+        let applied = apply_coordinates(&iov, &moved).unwrap();
+        let moved_pi = &applied.occasion_block.as_ref().unwrap().pi;
+        assert!((moved_pi[0][0] - block.pi[0][0] * (0.6_f64).exp()).abs() < 1e-9);
+        for (row, expected) in applied.omega.iter().zip(&iov.omega) {
+            for (a, b) in row.iter().zip(expected) {
+                assert!((a - b).abs() < 1e-12, "Omega must be untouched: {a} vs {b}");
+            }
+        }
+        assert_eq!(
+            applied.residual_log_coordinates(),
+            iov.residual_log_coordinates()
         );
     }
 

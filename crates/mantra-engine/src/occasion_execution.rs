@@ -303,12 +303,47 @@ pub(crate) fn occasion_aware_second_order_pass(
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
     scope: DerivativeScope,
 ) -> Result<OccasionSecondOrderPass> {
+    occasion_aware_second_order_pass_with_fixed(
+        model,
+        subject,
+        schedule,
+        latent,
+        generic_ode_solver,
+        scope,
+        0,
+    )
+}
+
+/// [`occasion_aware_second_order_pass`] with an optional leading block of `fixed_dim` fixed-effect
+/// coordinates (issue #52 Stage 4): every dual then runs at width `fixed_dim + q + r·K` in the
+/// order `[fixed_log; eta; kappa_group_0; ...]`, with each estimated fixed effect seeded through
+/// its domain chart exactly as the eta-only joint carrier seeds it
+/// (`ExecutableModelPlan::joint_second_order_individual_values`). `fixed_dim = 0` is the plain
+/// latent-only pass, bit for bit. Only `DerivativeScope::Full` supports a fixed prefix: the
+/// truncated passes are latent-treatment approximations whose dropped-block bookkeeping is
+/// indexed from the eta block, and a population closure has no use for them.
+pub(crate) fn occasion_aware_second_order_pass_with_fixed(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+    scope: DerivativeScope,
+    fixed_dim: usize,
+) -> Result<OccasionSecondOrderPass> {
     require_supported_kernel(model)?;
+    if fixed_dim > 0 && !matches!(scope, DerivativeScope::Full) {
+        return Err(MantraError::Unsupported(
+            "a fixed-effect prefix on the occasion-aware second-order pass requires the full \
+derivative scope; truncated passes are latent-only"
+                .into(),
+        ));
+    }
     let (eta, kappa_by_group) = split_latent(model, schedule, latent)?;
     let n = latent.len();
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
-    let width = scope.width(q, r, n);
+    let width = fixed_dim + scope.width(q, r, n);
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(kernel) => {
             let administration = kernel.administration;
@@ -335,7 +370,7 @@ pub(crate) fn occasion_aware_second_order_pass(
                     hessian: value.eta_hessian,
                 };
                 match scope {
-                    DerivativeScope::Full => local.embed(slot_map, n),
+                    DerivativeScope::Full => local.embed(slot_map, width),
                     DerivativeScope::Truncated { lookahead: 0 } => local,
                     DerivativeScope::Truncated { lookahead } => {
                         let active: Vec<usize> = (0..q)
@@ -346,6 +381,27 @@ pub(crate) fn occasion_aware_second_order_pass(
                 }
             };
             let seed = |group: usize| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
+                if fixed_dim > 0 {
+                    // Joint carrier: fixed effects are live coordinates, seeded through their
+                    // domain charts at local width `p + q + r` and embedded exactly like the
+                    // latent-only case, with the fixed block mapping identically in every group.
+                    let local = model
+                        .joint_second_order_individual_values_with_kappa(eta, group_kappa(group))?;
+                    let slot_map = kappa_slot_map(group, fixed_dim, q, r);
+                    let embed_joint = |value: mantra_model::JointSecondOrderIndividualValue| {
+                        SecondOrderDual {
+                            value: value.value,
+                            gradient: value.gradient,
+                            hessian: value.hessian,
+                        }
+                        .embed(&slot_map, width)
+                    };
+                    return Ok((
+                        embed_joint(local.clearance),
+                        embed_joint(local.volume),
+                        local.absorption_rate.map(embed_joint),
+                    ));
+                }
                 let local = model.second_order_individual_values_with_kappa(eta, group_kappa(group))?;
                 let slot_map = kappa_slot_map(group, 0, q, r);
                 Ok((
@@ -542,7 +598,7 @@ extravascular dose"
             })
         }
         CompiledComponent::GenericOde(_) => {
-            crate::ode::simulate_subject_ode_occasion_aware_second_order_pass(
+            crate::ode::simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
                 model,
                 subject,
                 schedule,
@@ -550,6 +606,7 @@ extravascular dose"
                 generic_ode_solver,
                 crate::telemetry::SolveOrder::Second,
                 scope,
+                fixed_dim,
             )
         }
         _ => unreachable!("require_supported_kernel already rejected every other kernel"),
@@ -611,6 +668,105 @@ pub(crate) fn conditional_nll_occasion_aware_gradient_hessian(
         hessian,
         predictions,
     })
+}
+
+/// Occasion-aware exact gradient and Hessian of the per-subject conditional-mode objective with
+/// respect to the joint `[fixed_log; residual_log; eta; kappa_group_0; ...]` coordinate (issue
+/// #52 Stage 4): the occasion-aware sibling of `conditional_nll_joint_gradient_hessian`, and the
+/// per-subject carrier a population closure over `(theta, Omega, Pi, sigma)` differentiates
+/// through the implicit function theorem. Reuses, rather than re-derives:
+/// - [`occasion_aware_second_order_pass_with_fixed`]'s exact structural sensitivities over
+///   `[fixed_log; eta; kappa]` (fixed effects seeded through their charts, carry-over across
+///   occasion switches preserved at full width),
+/// - `likelihood_derivatives`' closed-form joint `(pred, sigma)` NLL derivatives for the residual
+///   blocks, with the log-positive chart multipliers applied post hoc exactly as the eta-only
+///   joint carrier applies them,
+/// - `LatentPrior` for the `Ω ⊕ (I_K ⊗ Π)` prior over the latent block (Omega and Pi themselves are
+///   not coordinates here; their cross-derivatives are the population closure's job).
+///
+/// The latent block of the result is algebraically identical to
+/// [`conditional_nll_occasion_aware_gradient_hessian`]'s carrier (same formula, same inputs) —
+/// pinned by `joint_carrier_latent_block_matches_the_latent_only_carrier`.
+#[allow(clippy::needless_range_loop)]
+pub fn conditional_nll_occasion_aware_joint_gradient_hessian(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    let p = model.fixed_parameter_ids.len();
+    let s = model.residual_parameter_ids().len();
+    let n_latent = latent.len();
+    let n = p + s + n_latent;
+    let sigma: Vec<f64> = model
+        .residual_parameter_values()
+        .into_iter()
+        .map(|(_, value)| value)
+        .collect();
+    let pass = occasion_aware_second_order_pass_with_fixed(
+        model,
+        subject,
+        schedule,
+        latent,
+        generic_ode_solver,
+        DerivativeScope::Full,
+        p,
+    )?;
+    let mut observation_nll_val = 0.0;
+    let mut gradient = vec![0.0; n];
+    let mut hessian = vec![vec![0.0; n]; n];
+    // Pass duals are `[fixed_log; latent]` (width `p + n_latent`); the residual block sits
+    // between them in the joint coordinate.
+    let struct_index = |k: usize| if k < p { k } else { p + s + (k - p) };
+    for record in &pass.records {
+        let Some((record_nll, local_gradient, local_hessian)) =
+            crate::record_nll_joint_derivatives(&record.prediction, &model.residual)?
+        else {
+            continue;
+        };
+        observation_nll_val += record_nll;
+        let g = &record.dual.gradient;
+        let h = &record.dual.hessian;
+        for i in 0..(p + n_latent) {
+            gradient[struct_index(i)] += local_gradient[0] * g[i];
+            for j in 0..(p + n_latent) {
+                hessian[struct_index(i)][struct_index(j)] +=
+                    local_hessian[0][0] * g[i] * g[j] + local_gradient[0] * h[i][j];
+            }
+        }
+        for a in 0..s {
+            gradient[p + a] += local_gradient[1 + a] * sigma[a];
+            for i in 0..(p + n_latent) {
+                let cross = local_hessian[0][1 + a] * sigma[a] * g[i];
+                hessian[struct_index(i)][p + a] += cross;
+                hessian[p + a][struct_index(i)] += cross;
+            }
+            for b in 0..s {
+                let value = if a == b {
+                    local_hessian[1 + a][1 + a] * sigma[a] * sigma[a]
+                        + local_gradient[1 + a] * sigma[a]
+                } else {
+                    local_hessian[1 + a][1 + b] * sigma[a] * sigma[b]
+                };
+                hessian[p + a][p + b] += value;
+            }
+        }
+    }
+    let prior = LatentPrior::new(model, schedule.group_count())?;
+    let prior_nll = prior.nll(latent)?;
+    let prior_gradient = prior.gradient(latent)?;
+    for (k, value) in prior_gradient.into_iter().enumerate() {
+        gradient[p + s + k] += value;
+    }
+    let mut prior_hessian = vec![vec![0.0; n_latent]; n_latent];
+    prior.hessian_add_into(&mut prior_hessian)?;
+    for k in 0..n_latent {
+        for l in 0..n_latent {
+            hessian[p + s + k][p + s + l] += prior_hessian[k][l];
+        }
+    }
+    Ok((observation_nll_val + prior_nll, gradient, hessian))
 }
 
 /// A kappa coordinate's relationship to the Newton search that produced a latent-treatment
@@ -676,7 +832,80 @@ pub fn evaluate_subject_occasion_aware_laplace(
     max_iterations: usize,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<OccasionAwareLaplaceResult> {
+    Ok(evaluate_subject_occasion_aware_laplace_detailed(
+        model,
+        subject,
+        schedule,
+        tolerance,
+        max_iterations,
+        generic_ode_solver,
+        None,
+    )?
+    .result)
+}
+
+/// [`evaluate_subject_occasion_aware_laplace`]'s outcome together with everything the search
+/// computed at the mode and would otherwise drop (issue #52 Stage 4): the conditional-NLL gradient
+/// and Hessian over the latent vector, the one damping-floored Cholesky factor the log-determinant
+/// and posterior variance were both read from, and why the search stopped. A population closure
+/// over `(theta, Omega, Pi, sigma)` factors the latent Hessian exactly once per subject, so it
+/// consumes this rather than re-deriving the mode's curvature.
+#[derive(Debug, Clone)]
+pub struct OccasionAwareLaplaceDetailed {
+    pub result: OccasionAwareLaplaceResult,
+    /// `d(conditional_nll)/d(latent)` at `result.mode`; the search's own final gradient (zero to
+    /// `tolerance` when `result.converged`, and the authoritative non-zero residual otherwise).
+    pub gradient: Vec<f64>,
+    /// `d²(conditional_nll)/d(latent)²` at `result.mode`, undamped.
+    pub hessian: Vec<Vec<f64>>,
+    /// Cholesky lower triangle of `hessian + hessian_damping·I`
+    /// (`mantra_model::cholesky_with_damping_floor`), the factor both `result.laplace_nll`'s
+    /// log-determinant and `result.posterior_variance` were computed from.
+    pub hessian_lower: Vec<Vec<f64>>,
+    /// The damping that factorization needed; `0.0` whenever the exact Hessian was positive
+    /// definite at the mode.
+    pub hessian_damping: f64,
+    pub termination: SearchTermination,
+}
+
+/// [`evaluate_subject_occasion_aware_laplace`], retaining the mode's carrier and factorization
+/// (see [`OccasionAwareLaplaceDetailed`]) and warm-starting the search from `seed` when one is
+/// given (issue #52 Stage 4's `(eta, kappa)` mode cache). `seed` must have the subject's own
+/// latent width `q + r·K`; the schedule, and so `K`, is a deterministic function of the subject's
+/// records and the block's rule, so a mismatch is a caller error, not a stale cache to fall back
+/// from silently. `None` is the cold zero start every Stage 2 evaluation used.
+#[allow(clippy::too_many_arguments)]
+pub fn evaluate_subject_occasion_aware_laplace_detailed(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    tolerance: f64,
+    max_iterations: usize,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+    seed: Option<&[f64]>,
+) -> Result<OccasionAwareLaplaceDetailed> {
     let n = model.eta_dimension() + model.kappa_dimension() * schedule.group_count();
+    // A warm start begins where the remaining decrease in the conditional NLL is at or below
+    // floating-point resolution, so the plain objective-value merit backtracks every step to its
+    // floor and the search runs to its iteration cap without moving (the regime
+    // `LineSearchMerit::ObjectiveValueWithRoundoffSlack` exists for). A cold start converges
+    // before reaching that regime and keeps the plain merit, bit for bit.
+    let merit = if seed.is_some() {
+        LineSearchMerit::ObjectiveValueWithRoundoffSlack
+    } else {
+        LineSearchMerit::ObjectiveValue
+    };
+    let start = match seed {
+        Some(seed) if seed.len() == n => seed.to_vec(),
+        Some(seed) => {
+            return Err(MantraError::Validation(format!(
+                "occasion-aware mode seed has dimension {} but subject {} has latent width {n}",
+                seed.len(),
+                subject.subject.0
+            )))
+        }
+        None => vec![0.0; n],
+    };
     let outcome = newton_mode_search(
         |point| {
             conditional_nll_occasion_aware_gradient_hessian(
@@ -687,24 +916,43 @@ pub fn evaluate_subject_occasion_aware_laplace(
                 generic_ode_solver,
             )
         },
-        vec![0.0; n],
+        start,
         tolerance,
         max_iterations,
         &DenseDampedCholesky,
-        LineSearchMerit::ObjectiveValue,
+        merit,
         None,
     )?;
-    let logdet = DenseDampedCholesky.log_determinant(&outcome.carrier.hessian)?;
+    // One factorization serves both the log-determinant and the posterior variance: exactly the
+    // computation `DenseDampedCholesky::log_determinant` and
+    // `posterior_variance::dense_posterior_variance_diagonal` each performed on their own.
+    let mut hessian_damping = 0.0;
+    let hessian_lower =
+        mantra_model::cholesky_with_damping_floor(&outcome.carrier.hessian, &mut hessian_damping)?;
+    let logdet = crate::logdet_from_cholesky(&hessian_lower);
     let posterior_variance =
-        crate::posterior_variance::dense_posterior_variance_diagonal(&outcome.carrier.hessian)?;
-    Ok(OccasionAwareLaplaceResult {
-        laplace_nll: laplace_nll_from(outcome.carrier.conditional_nll, logdet, n),
-        mode: outcome.point,
-        posterior_variance,
-        conditional_nll: outcome.carrier.conditional_nll,
-        iterations: outcome.iterations,
-        converged: outcome.converged,
-        gradient_norm: outcome.gradient_norm,
+        crate::posterior_variance::diagonal_of_inverse_from_cholesky(&hessian_lower)?;
+    let SubjectModeCarrier {
+        conditional_nll,
+        gradient,
+        hessian,
+        ..
+    } = outcome.carrier;
+    Ok(OccasionAwareLaplaceDetailed {
+        result: OccasionAwareLaplaceResult {
+            laplace_nll: laplace_nll_from(conditional_nll, logdet, n),
+            mode: outcome.point,
+            posterior_variance,
+            conditional_nll,
+            iterations: outcome.iterations,
+            converged: outcome.converged,
+            gradient_norm: outcome.gradient_norm,
+        },
+        gradient,
+        hessian,
+        hessian_lower,
+        hessian_damping,
+        termination: outcome.termination,
     })
 }
 
@@ -2623,5 +2871,229 @@ mod tests {
         let (plain, plain_evaluations) = run(LineSearchMerit::ObjectiveValue);
         assert!(!plain.converged);
         assert!(plain_evaluations > 50, "{plain_evaluations}");
+    }
+
+    // ----- issue #52 Stage 4: the joint `[fixed_log; residual_log; eta; kappa]` carrier -----
+
+    fn stage4_iv_subject() -> SubjectEvents {
+        crate::iov_test_support::subject_from(
+            &[
+                (0.0, Some(100.0)),
+                (1.0, None),
+                (4.0, None),
+                (24.0, Some(100.0)),
+                (25.0, None),
+                (30.0, None),
+            ],
+            1.0,
+        )
+    }
+
+    fn stage4_iv_plan(kernel: crate::iov_test_support::Kernel) -> ExecutableModelPlan {
+        crate::iov_test_support::iv_iov_plan(
+            kernel,
+            0.3,
+            &[vec![0.04, 0.005], vec![0.005, 0.03]],
+            crate::iov_test_support::Residual::Combined(0.2, 0.1),
+        )
+    }
+
+    fn stage4_latent(n: usize) -> Vec<f64> {
+        (0..n)
+            .map(|i| 0.07 * (i as f64 + 1.0) * if i % 2 == 0 { 1.0 } else { -1.0 })
+            .collect()
+    }
+
+    /// The latent block of the joint carrier must be the latent-only carrier — same formula, same
+    /// inputs — so any divergence is a bug in the joint assembly, not truncation error. Bit for bit
+    /// on the analytical kernel; to solver tolerance on `generic_ode`, whose adaptive steps see the
+    /// wider augmented state.
+    #[test]
+    fn joint_carrier_latent_block_matches_the_latent_only_carrier() {
+        let _guard = crate::telemetry::test_guard();
+        let subject = stage4_iv_subject();
+        let schedule =
+            build_subject_schedule(&crate::iov_test_support::every_dose_rule(), &subject).unwrap();
+        assert_eq!(schedule.group_count(), 2);
+        for (kernel, exact) in [
+            (crate::iov_test_support::Kernel::Analytical, true),
+            (crate::iov_test_support::Kernel::GenericOde, false),
+        ] {
+            let plan = stage4_iv_plan(kernel);
+            let p = plan.fixed_parameter_ids.len();
+            let s = plan.residual_parameter_ids().len();
+            let n_latent = plan.eta_dimension() + plan.kappa_dimension() * schedule.group_count();
+            assert_eq!((p, s, n_latent), (2, 2, 5));
+            let latent = stage4_latent(n_latent);
+            let solver = mantra_model::GenericOdeSolverPolicy::default();
+            let (nll, gradient, hessian) = conditional_nll_occasion_aware_joint_gradient_hessian(
+                &plan, &subject, &schedule, &latent, solver,
+            )
+            .unwrap();
+            let expected = conditional_nll_occasion_aware_gradient_hessian(
+                &plan, &subject, &schedule, &latent, solver,
+            )
+            .unwrap();
+            assert_eq!(gradient.len(), p + s + n_latent);
+            let close = |a: f64, b: f64| {
+                if exact {
+                    a.to_bits() == b.to_bits()
+                } else {
+                    (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0)
+                }
+            };
+            assert!(
+                close(nll, expected.conditional_nll),
+                "{kernel:?}: {nll} vs {}",
+                expected.conditional_nll
+            );
+            for k in 0..n_latent {
+                assert!(
+                    close(gradient[p + s + k], expected.gradient[k]),
+                    "{kernel:?}: latent gradient[{k}] {} vs {}",
+                    gradient[p + s + k],
+                    expected.gradient[k]
+                );
+                for l in 0..n_latent {
+                    assert!(
+                        close(hessian[p + s + k][p + s + l], expected.hessian[k][l]),
+                        "{kernel:?}: latent hessian[{k}][{l}] {} vs {}",
+                        hessian[p + s + k][p + s + l],
+                        expected.hessian[k][l]
+                    );
+                }
+            }
+            // Fixed effects and residual parameters are genuinely live: the joint carrier must
+            // carry non-zero curvature there, or the population closure would see nothing.
+            assert!(
+                gradient[..p + s].iter().any(|g| g.abs() > 1e-6),
+                "{kernel:?}: {gradient:?}"
+            );
+        }
+    }
+
+    /// Independent finite-difference oracle over the whole joint coordinate, rebuilding the plan
+    /// at every perturbed fixed/residual point through the same chart mutators a fit uses.
+    #[test]
+    fn joint_carrier_matches_finite_difference_oracle() {
+        let _guard = crate::telemetry::test_guard();
+        let subject = stage4_iv_subject();
+        let schedule =
+            build_subject_schedule(&crate::iov_test_support::every_dose_rule(), &subject).unwrap();
+        let solver = mantra_model::GenericOdeSolverPolicy::default();
+        let cases: Vec<(ExecutableModelPlan, f64, f64)> = vec![
+            (
+                stage4_iv_plan(crate::iov_test_support::Kernel::Analytical),
+                1e-4,
+                3e-2,
+            ),
+            (
+                crate::iov_test_support::linear_ramp_plan(0.3, 0.2, 0.5),
+                1e-3,
+                5e-2,
+            ),
+        ];
+        for (plan, gradient_tolerance, hessian_tolerance) in cases {
+            let p = plan.fixed_parameter_ids.len();
+            let s = plan.residual_parameter_ids().len();
+            let n_latent = plan.eta_dimension() + plan.kappa_dimension() * schedule.group_count();
+            let latent = stage4_latent(n_latent);
+            let mut x0 = plan.fixed_log_coordinates();
+            x0.extend(plan.residual_log_coordinates());
+            x0.extend(latent.iter().copied());
+            let (_, gradient, hessian) = conditional_nll_occasion_aware_joint_gradient_hessian(
+                &plan, &subject, &schedule, &latent, solver,
+            )
+            .unwrap();
+            let objective = |x: &[f64]| -> std::result::Result<f64, String> {
+                let perturbed = plan
+                    .with_fixed_log_coordinates(&x[..p])
+                    .and_then(|m| m.with_residual_log_coordinates(&x[p..p + s]))
+                    .map_err(|e| e.to_string())?;
+                conditional_nll_occasion_aware_gradient_hessian(
+                    &perturbed,
+                    &subject,
+                    &schedule,
+                    &x[p + s..],
+                    solver,
+                )
+                .map(|carrier| carrier.conditional_nll)
+                .map_err(|e| e.to_string())
+            };
+            let (fd_gradient, fd_hessian) =
+                mantra_reference::finite_difference_gradient_hessian(&x0, 1e-4, &objective)
+                    .unwrap();
+            for (i, (a, b)) in gradient.iter().zip(&fd_gradient).enumerate() {
+                assert!(
+                    (a - b).abs() < gradient_tolerance * a.abs().max(1.0),
+                    "{:?}: gradient[{i}] {a} vs fd {b}",
+                    plan.model.id
+                );
+            }
+            for i in 0..x0.len() {
+                for j in 0..x0.len() {
+                    assert!(
+                        (hessian[i][j] - fd_hessian[i][j]).abs()
+                            < hessian_tolerance * hessian[i][j].abs().max(1.0),
+                        "{:?}: hessian[{i}][{j}] {} vs fd {}",
+                        plan.model.id,
+                        hessian[i][j],
+                        fd_hessian[i][j]
+                    );
+                }
+            }
+        }
+    }
+
+    /// The detailed evaluation reads the log-determinant and the posterior variance from one
+    /// factorization; both must be bitwise what the two separate factorizations produced before.
+    #[test]
+    fn detailed_evaluation_reads_logdet_and_posterior_variance_from_one_factorization() {
+        let subject = stage4_iv_subject();
+        let schedule =
+            build_subject_schedule(&crate::iov_test_support::every_dose_rule(), &subject).unwrap();
+        let plan = stage4_iv_plan(crate::iov_test_support::Kernel::Analytical);
+        let solver = mantra_model::GenericOdeSolverPolicy::default();
+        let detailed = evaluate_subject_occasion_aware_laplace_detailed(
+            &plan, &subject, &schedule, 1e-8, 100, solver, None,
+        )
+        .unwrap();
+        assert!(detailed.result.converged);
+        assert_eq!(detailed.termination, SearchTermination::Converged);
+        assert_eq!(detailed.hessian_damping, 0.0);
+        let n = detailed.result.mode.len();
+        let logdet = DenseDampedCholesky
+            .log_determinant(&detailed.hessian)
+            .unwrap();
+        assert_eq!(
+            detailed.result.laplace_nll.to_bits(),
+            laplace_nll_from(detailed.result.conditional_nll, logdet, n).to_bits()
+        );
+        let variance =
+            crate::posterior_variance::dense_posterior_variance_diagonal(&detailed.hessian)
+                .unwrap();
+        assert_eq!(detailed.result.posterior_variance, variance);
+        // The retained gradient is the search's final gradient, at the mode.
+        let at_mode = conditional_nll_occasion_aware_gradient_hessian(
+            &plan,
+            &subject,
+            &schedule,
+            &detailed.result.mode,
+            solver,
+        )
+        .unwrap();
+        assert_eq!(detailed.gradient, at_mode.gradient);
+        assert_eq!(detailed.hessian, at_mode.hessian);
+        assert!(detailed.gradient.iter().all(|g| g.abs() <= 1e-8));
+        // The plain entry point is the detailed one's `result`, bit for bit.
+        let plain =
+            evaluate_subject_occasion_aware_laplace(&plan, &subject, &schedule, 1e-8, 100, solver)
+                .unwrap();
+        assert_eq!(
+            plain.laplace_nll.to_bits(),
+            detailed.result.laplace_nll.to_bits()
+        );
+        assert_eq!(plain.mode, detailed.result.mode);
+        assert_eq!(plain.posterior_variance, detailed.result.posterior_variance);
     }
 }

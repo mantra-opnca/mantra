@@ -326,6 +326,14 @@ optimizer-ablation:
     python3 validation/scripts/verify_optimizer_oracles.py .
     python3 validation/scripts/plot_optimizer_diagnostics.py . --mode full
 
+# Issue #52 Stage 4: the inner treatments of the experimental occasion-aware trust-region fitter
+# (cold/warm/predictor/inexact-inner latent modes) on synthetic every-dose-IOV cohorts. On-demand
+# only, not part of `just validation` — see validation/iov_fitting/README.md.
+iov-fitting-spike:
+    cargo run --release -p mantra-fit --example iov_fitting_inner_treatments
+    python3 validation/scripts/verify_iov_fitting.py .
+    python3 validation/scripts/plot_iov_fitting.py .
+
 # Issue #167 research ablation: intrinsic (connection-aware) vs. retraction-pullback RTR Hessian
 # across five fixtures (well-conditioned, moderate, mixed-chart, near-singular-Omega, nonlinear
 # generic_ode). On-demand only, not part of `just validation` — see

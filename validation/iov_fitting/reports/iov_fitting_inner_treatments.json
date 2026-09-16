@@ -1,0 +1,5512 @@
+{
+  "eta_only": {
+    "arms": [
+      {
+        "accepted_steps": 14,
+        "arm": "rtr_exact_cross_blocks",
+        "converged": true,
+        "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
+        "objective": -20.909698274740432,
+        "omega": [
+          [
+            0.01857424812088318,
+            -0.005755630114575069
+          ],
+          [
+            -0.005755630114575069,
+            0.011509198168090868
+          ]
+        ],
+        "optimizer": "riemannian_trust_region_product_manifold",
+        "outer_iterations": 15,
+        "parameters": {
+          "CL": 4.032727470049143,
+          "SIGMA_ADD": 0.05037519339065122,
+          "V": 20.085531675811016
+        },
+        "trace": [
+          {
+            "gradient_norm": 3.5387667725939327,
+            "iteration": 0,
+            "objective": 11.673163170708662,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": 1.0
+          },
+          {
+            "gradient_norm": 3.1106153760357538,
+            "iteration": 1,
+            "objective": 5.187290344162344,
+            "rejected": false,
+            "step": 2.0,
+            "trust_region_radius": 2.0
+          },
+          {
+            "gradient_norm": 2.7369979132681364,
+            "iteration": 2,
+            "objective": -5.716902134661922,
+            "rejected": false,
+            "step": 4.0,
+            "trust_region_radius": 4.0
+          },
+          {
+            "gradient_norm": 1.4536014206154422,
+            "iteration": 3,
+            "objective": -16.231320771303476,
+            "rejected": false,
+            "step": 8.0,
+            "trust_region_radius": 8.0
+          },
+          {
+            "gradient_norm": 1.4536014206154422,
+            "iteration": 4,
+            "objective": -16.231320771303476,
+            "rejected": true,
+            "step": 0.0,
+            "trust_region_radius": 8.0
+          },
+          {
+            "gradient_norm": 0.7568989083285529,
+            "iteration": 5,
+            "objective": -18.302781753635692,
+            "rejected": false,
+            "step": 1.9999999999999996,
+            "trust_region_radius": 2.0
+          },
+          {
+            "gradient_norm": 0.8189797235536643,
+            "iteration": 6,
+            "objective": -18.90168610542305,
+            "rejected": false,
+            "step": 3.999999999999999,
+            "trust_region_radius": 4.0
+          },
+          {
+            "gradient_norm": 0.5088122669865492,
+            "iteration": 7,
+            "objective": -19.52021307996099,
+            "rejected": false,
+            "step": 3.9999999999999996,
+            "trust_region_radius": 4.0
+          },
+          {
+            "gradient_norm": 0.3009750964870335,
+            "iteration": 8,
+            "objective": -20.380743897873316,
+            "rejected": false,
+            "step": 8.000000000000002,
+            "trust_region_radius": 8.0
+          },
+          {
+            "gradient_norm": 0.5157966433462348,
+            "iteration": 9,
+            "objective": -20.72685540633515,
+            "rejected": false,
+            "step": 16.0,
+            "trust_region_radius": 16.0
+          },
+          {
+            "gradient_norm": 0.06517306615463608,
+            "iteration": 10,
+            "objective": -20.837567811819657,
+            "rejected": false,
+            "step": 0.3997193201944686,
+            "trust_region_radius": 16.0
+          },
+          {
+            "gradient_norm": 0.04285078806886583,
+            "iteration": 11,
+            "objective": -20.90876332265055,
+            "rejected": false,
+            "step": 4.284711022565655,
+            "trust_region_radius": 16.0
+          },
+          {
+            "gradient_norm": 0.001007428699399904,
+            "iteration": 12,
+            "objective": -20.909666908157003,
+            "rejected": false,
+            "step": 0.041847568689385536,
+            "trust_region_radius": 16.0
+          },
+          {
+            "gradient_norm": 0.000018089177850893076,
+            "iteration": 13,
+            "objective": -20.909698274573806,
+            "rejected": false,
+            "step": 0.07952432950933964,
+            "trust_region_radius": 16.0
+          },
+          {
+            "gradient_norm": 8.32309811216309e-10,
+            "iteration": 14,
+            "objective": -20.909698274740432,
+            "rejected": false,
+            "step": 0.00003242509030908519,
+            "trust_region_radius": 16.0
+          }
+        ],
+        "wall_ms": 33.048125
+      },
+      {
+        "accepted_steps": 14,
+        "arm": "rtr_cross_blocks_masked",
+        "converged": true,
+        "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
+        "objective": -20.90969827474035,
+        "omega": [
+          [
+            0.018574247741736518,
+            -0.0057556299206450185
+          ],
+          [
+            -0.0057556299206450185,
+            0.011509198079214276
+          ]
+        ],
+        "optimizer": "riemannian_trust_region_product_manifold",
+        "outer_iterations": 16,
+        "parameters": {
+          "CL": 4.0327274853998345,
+          "SIGMA_ADD": 0.05037519401869609,
+          "V": 20.0855316707783
+        },
+        "trace": [
+          {
+            "gradient_norm": 3.5387667725939327,
+            "iteration": 0,
+            "objective": 11.673163170708662,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": 1.0
+          },
+          {
+            "gradient_norm": 3.1106153760357538,
+            "iteration": 1,
+            "objective": 5.187290344162344,
+            "rejected": false,
+            "step": 2.0,
+            "trust_region_radius": 2.0
+          },
+          {
+            "gradient_norm": 2.7369979132681364,
+            "iteration": 2,
+            "objective": -5.716902134661922,
+            "rejected": false,
+            "step": 4.0,
+            "trust_region_radius": 4.0
+          },
+          {
+            "gradient_norm": 1.4536014206154422,
+            "iteration": 3,
+            "objective": -16.231320771303476,
+            "rejected": false,
+            "step": 8.0,
+            "trust_region_radius": 8.0
+          },
+          {
+            "gradient_norm": 1.4536014206154422,
+            "iteration": 4,
+            "objective": -16.231320771303476,
+            "rejected": true,
+            "step": 0.0,
+            "trust_region_radius": 16.0
+          },
+          {
+            "gradient_norm": 1.4536014206154422,
+            "iteration": 5,
+            "objective": -16.231320771303476,
+            "rejected": true,
+            "step": 0.0,
+            "trust_region_radius": 4.0
+          },
+          {
+            "gradient_norm": 1.1236635214997848,
+            "iteration": 6,
+            "objective": -17.52626273986076,
+            "rejected": false,
+            "step": 0.9999999999999998,
+            "trust_region_radius": 1.0
+          },
+          {
+            "gradient_norm": 0.39147942757006826,
+            "iteration": 7,
+            "objective": -18.639886761417902,
+            "rejected": false,
+            "step": 1.9999999999999998,
+            "trust_region_radius": 2.0
+          },
+          {
+            "gradient_norm": 0.2891652810736108,
+            "iteration": 8,
+            "objective": -18.916008684172752,
+            "rejected": false,
+            "step": 1.9999999999999998,
+            "trust_region_radius": 2.0
+          },
+          {
+            "gradient_norm": 0.3479504591912279,
+            "iteration": 9,
+            "objective": -19.357300267882135,
+            "rejected": false,
+            "step": 4.0,
+            "trust_region_radius": 4.0
+          },
+          {
+            "gradient_norm": 0.5435008024037715,
+            "iteration": 10,
+            "objective": -20.125874825717496,
+            "rejected": false,
+            "step": 7.999999999999999,
+            "trust_region_radius": 8.0
+          },
+          {
+            "gradient_norm": 0.29460573608511287,
+            "iteration": 11,
+            "objective": -20.860739927613896,
+            "rejected": false,
+            "step": 12.181417524405038,
+            "trust_region_radius": 16.0
+          },
+          {
+            "gradient_norm": 0.04984106855291561,
+            "iteration": 12,
+            "objective": -20.908473540353825,
+            "rejected": false,
+            "step": 0.36309844996200996,
+            "trust_region_radius": 16.0
+          },
+          {
+            "gradient_norm": 0.001184904610648634,
+            "iteration": 13,
+            "objective": -20.909695659639173,
+            "rejected": false,
+            "step": 0.04837614787289852,
+            "trust_region_radius": 16.0
+          },
+          {
+            "gradient_norm": 0.000012114377987690662,
+            "iteration": 14,
+            "objective": -20.90969827465797,
+            "rejected": false,
+            "step": 0.016192182199754965,
+            "trust_region_radius": 16.0
+          },
+          {
+            "gradient_norm": 8.327871764029063e-8,
+            "iteration": 15,
+            "objective": -20.90969827474035,
+            "rejected": false,
+            "step": 0.00003362156892062161,
+            "trust_region_radius": 16.0
+          }
+        ],
+        "wall_ms": 19.198
+      },
+      {
+        "accepted_steps": 60,
+        "arm": "fisher",
+        "converged": false,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense); cross-block curvature approximated as zero",
+        "objective": -19.721136972669367,
+        "omega": [
+          [
+            0.019092230692654484,
+            -0.007451636584601087
+          ],
+          [
+            -0.007451636584601087,
+            0.01706955103374567
+          ]
+        ],
+        "optimizer": "damped_natural_gradient_product_manifold_fisher",
+        "outer_iterations": 60,
+        "parameters": {
+          "CL": 3.942492353388998,
+          "SIGMA_ADD": 0.050379988406380236,
+          "V": 21.630647344732402
+        },
+        "trace": [
+          {
+            "gradient_norm": 52.8396528207348,
+            "iteration": 0,
+            "objective": 15.62564657306272,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 23.714344625593476,
+            "iteration": 1,
+            "objective": 8.509700898320002,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 27.81978756734738,
+            "iteration": 2,
+            "objective": -3.4323288549054523,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.92948431191033,
+            "iteration": 3,
+            "objective": -12.027950925242596,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.15741798624805,
+            "iteration": 4,
+            "objective": -17.005376688621638,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.423953504238053,
+            "iteration": 5,
+            "objective": -18.830029017192267,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.240388783192717,
+            "iteration": 6,
+            "objective": -19.05289124182106,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.2327379724592,
+            "iteration": 7,
+            "objective": -19.06870505403963,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.22581628837351,
+            "iteration": 8,
+            "objective": -19.08173758300358,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.218324458913703,
+            "iteration": 9,
+            "objective": -19.094748310528196,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.210098558268964,
+            "iteration": 10,
+            "objective": -19.107741232845417,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.20113240007421,
+            "iteration": 11,
+            "objective": -19.12071580685697,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.191419626124,
+            "iteration": 12,
+            "objective": -19.133671445241845,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.18095393396223,
+            "iteration": 13,
+            "objective": -19.1466075563469,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.169729080505338,
+            "iteration": 14,
+            "objective": -19.15952354482285,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.157738885274664,
+            "iteration": 15,
+            "objective": -19.172418811748866,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.144977233988158,
+            "iteration": 16,
+            "objective": -19.18529275475417,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.13143808213388,
+            "iteration": 17,
+            "objective": -19.19814476814441,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.11711545843377,
+            "iteration": 18,
+            "objective": -19.210974243031284,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.10200346856844,
+            "iteration": 19,
+            "objective": -19.223780567466388,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.0860962987705,
+            "iteration": 20,
+            "objective": -19.236563126578307,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.069388219565653,
+            "iteration": 21,
+            "objective": -19.24932130271423,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.051873589400106,
+            "iteration": 22,
+            "objective": -19.2620544755846,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.03354685843076,
+            "iteration": 23,
+            "objective": -19.274762022412446,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.014402572302973,
+            "iteration": 24,
+            "objective": -19.287443318085263,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.994435375898036,
+            "iteration": 25,
+            "objective": -19.300097735311752,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.97364001714993,
+            "iteration": 26,
+            "objective": -19.31272464478153,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.952011350869018,
+            "iteration": 27,
+            "objective": -19.32532341532882,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.929544342590177,
+            "iteration": 28,
+            "objective": -19.337893414099476,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.906234072338762,
+            "iteration": 29,
+            "objective": -19.350434006721677,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.882075738612087,
+            "iteration": 30,
+            "objective": -19.362944557480148,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.8570646620712,
+            "iteration": 31,
+            "objective": -19.375424429493897,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.83119628958183,
+            "iteration": 32,
+            "objective": -19.387872984896987,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.804466197883453,
+            "iteration": 33,
+            "objective": -19.40028958502306,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.77687009752653,
+            "iteration": 34,
+            "objective": -19.412673590592703,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.748403836738444,
+            "iteration": 35,
+            "objective": -19.425024361904004,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.719063405131624,
+            "iteration": 36,
+            "objective": -19.43734125902666,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.688844937622417,
+            "iteration": 37,
+            "objective": -19.449623641998393,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.65774471811594,
+            "iteration": 38,
+            "objective": -19.461870871024637,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.625759183357566,
+            "iteration": 39,
+            "objective": -19.474082306680916,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.59288492654864,
+            "iteration": 40,
+            "objective": -19.486257310117956,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.55911870115719,
+            "iteration": 41,
+            "objective": -19.498395243269307,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.5244574244697,
+            "iteration": 42,
+            "objective": -19.510495469061503,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.488898181265704,
+            "iteration": 43,
+            "objective": -19.522557351626116,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.452438227374806,
+            "iteration": 44,
+            "objective": -19.53458025651518,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.41507499317857,
+            "iteration": 45,
+            "objective": -19.546563550917206,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.37680608712423,
+            "iteration": 46,
+            "objective": -19.558506603876175,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.33762929906692,
+            "iteration": 47,
+            "objective": -19.57040878651211,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.29754260364065,
+            "iteration": 48,
+            "objective": -19.58226947224312,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.25654416357058,
+            "iteration": 49,
+            "objective": -19.59408803700894,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.214632332812418,
+            "iteration": 50,
+            "objective": -19.605863859496502,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.17180565971805,
+            "iteration": 51,
+            "objective": -19.61759632136567,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.128062890112652,
+            "iteration": 52,
+            "objective": -19.629284807476953,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.08340297024931,
+            "iteration": 53,
+            "objective": -19.640928706119315,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 28.03782382795664,
+            "iteration": 54,
+            "objective": -19.65252740767871,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 27.991327208086112,
+            "iteration": 55,
+            "objective": -19.664080308459326,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 27.94391150985401,
+            "iteration": 56,
+            "objective": -19.675586809498522,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 27.895576507813768,
+            "iteration": 57,
+            "objective": -19.687046315137767,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 27.846322191697475,
+            "iteration": 58,
+            "objective": -19.69845823425238,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 27.796148767295282,
+            "iteration": 59,
+            "objective": -19.709821980523717,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          }
+        ],
+        "wall_ms": 71.170834
+      },
+      {
+        "accepted_steps": 60,
+        "arm": "natural_gradient",
+        "converged": false,
+        "metric": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive); cross-block curvature approximated as zero",
+        "objective": -19.48312115426158,
+        "omega": [
+          [
+            0.018766905612899936,
+            -0.006891948247022651
+          ],
+          [
+            -0.006891948247022651,
+            0.0181373654269311
+          ]
+        ],
+        "optimizer": "damped_natural_gradient_product_manifold",
+        "outer_iterations": 60,
+        "parameters": {
+          "CL": 3.976598956673161,
+          "SIGMA_ADD": 0.05038127914750766,
+          "V": 21.779670037886707
+        },
+        "trace": [
+          {
+            "gradient_norm": 52.839654193747705,
+            "iteration": 0,
+            "objective": 15.62564664708184,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 49.650108157356996,
+            "iteration": 1,
+            "objective": -12.280346573833778,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 15.281172435301434,
+            "iteration": 2,
+            "objective": -16.112894346074818,
+            "rejected": false,
+            "step": 0.5,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 26.388005043226084,
+            "iteration": 3,
+            "objective": -18.55815005844233,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.384871782121653,
+            "iteration": 4,
+            "objective": -18.737962749232317,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.930170648716903,
+            "iteration": 5,
+            "objective": -18.75879610109387,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.887862033869713,
+            "iteration": 6,
+            "objective": -18.77298349720281,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.8909602669008,
+            "iteration": 7,
+            "objective": -18.786705524142373,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.883618160456837,
+            "iteration": 8,
+            "objective": -18.800385444749985,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.87778466003412,
+            "iteration": 9,
+            "objective": -18.814051978231486,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.871019743167416,
+            "iteration": 10,
+            "objective": -18.827705842404605,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.863763165986022,
+            "iteration": 11,
+            "objective": -18.841346799806907,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.855868764557094,
+            "iteration": 12,
+            "objective": -18.8549743571469,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.84735570849097,
+            "iteration": 13,
+            "objective": -18.8685880516448,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.83820977901284,
+            "iteration": 14,
+            "objective": -18.882187405593513,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.828426390839397,
+            "iteration": 15,
+            "objective": -18.89577193898637,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.81799901568372,
+            "iteration": 16,
+            "objective": -18.909341166309215,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.806921701675765,
+            "iteration": 17,
+            "objective": -18.922894597376608,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.795188399929156,
+            "iteration": 18,
+            "objective": -18.93643173717408,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.782793114502304,
+            "iteration": 19,
+            "objective": -18.949952085964657,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.769729865452998,
+            "iteration": 20,
+            "objective": -18.96345513933439,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.755992700102883,
+            "iteration": 21,
+            "objective": -18.9769403882584,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.741575693400137,
+            "iteration": 22,
+            "objective": -18.99040731916606,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.726472951196637,
+            "iteration": 23,
+            "objective": -19.003855414010452,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.710678612846934,
+            "iteration": 24,
+            "objective": -19.017284150341947,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.6941868540534,
+            "iteration": 25,
+            "objective": -19.030693001384687,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.676991889852562,
+            "iteration": 26,
+            "objective": -19.04408143611715,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.659087977396013,
+            "iteration": 27,
+            "objective": -19.057448919355785,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.640469418998425,
+            "iteration": 28,
+            "objective": -19.070794911843343,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.62113056519741,
+            "iteration": 29,
+            "objective": -19.084118870339797,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.601065817750467,
+            "iteration": 30,
+            "objective": -19.097420247717732,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.58026963282661,
+            "iteration": 31,
+            "objective": -19.110698493061427,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.55873652403085,
+            "iteration": 32,
+            "objective": -19.123953051769377,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.53646106578565,
+            "iteration": 33,
+            "objective": -19.137183365660857,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.513437896390105,
+            "iteration": 34,
+            "objective": -19.150388873086342,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.489661721381584,
+            "iteration": 35,
+            "objective": -19.163569009041513,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.465127316885848,
+            "iteration": 36,
+            "objective": -19.17672320528533,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.43982953284216,
+            "iteration": 37,
+            "objective": -19.189850890461763,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.41376329644354,
+            "iteration": 38,
+            "objective": -19.2029514902254,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.386923615626788,
+            "iteration": 39,
+            "objective": -19.216024427370733,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.35930558230883,
+            "iteration": 40,
+            "objective": -19.229069121965637,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.330904376064385,
+            "iteration": 41,
+            "objective": -19.24208499148791,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.301715267394254,
+            "iteration": 42,
+            "objective": -19.25507145096659,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.271733621457876,
+            "iteration": 43,
+            "objective": -19.268027913125753,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.24095490137331,
+            "iteration": 44,
+            "objective": -19.28095378853342,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.209374671953178,
+            "iteration": 45,
+            "objective": -19.293848485752846,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.17698860309449,
+            "iteration": 46,
+            "objective": -19.306711411498476,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.14379247343418,
+            "iteration": 47,
+            "objective": -19.31954197079475,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.109782173924813,
+            "iteration": 48,
+            "objective": -19.332339567138934,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.074953711323236,
+            "iteration": 49,
+            "objective": -19.34510360266757,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.03930321187483,
+            "iteration": 50,
+            "objective": -19.357833478325528,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 30.002826924806712,
+            "iteration": 51,
+            "objective": -19.370528594039474,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.965521225906976,
+            "iteration": 52,
+            "objective": -19.383188348894254,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.927382621163826,
+            "iteration": 53,
+            "objective": -19.39581214131229,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.88840775019585,
+            "iteration": 54,
+            "objective": -19.408399369236413,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.84859338987334,
+            "iteration": 55,
+            "objective": -19.420949430316004,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.807936457793527,
+            "iteration": 56,
+            "objective": -19.433461722095558,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.766434015774323,
+            "iteration": 57,
+            "objective": -19.44593564220687,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.72408327335475,
+            "iteration": 58,
+            "objective": -19.45837058856329,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          },
+          {
+            "gradient_norm": 29.680881591195327,
+            "iteration": 59,
+            "objective": -19.470765959557568,
+            "rejected": false,
+            "step": 1.0,
+            "trust_region_radius": null
+          }
+        ],
+        "wall_ms": 71.15804200000001
+      }
+    ],
+    "coupling": {
+      "at_rtr_optimum": {
+        "gradient_norm": 2.8244443427624445e-8,
+        "newton_direction_cosine_full_vs_block_diagonal": 0.9999926710069597,
+        "off_diagonal_to_block_diagonal_frobenius_ratio": 0.0029677337890282626
+      },
+      "at_start": {
+        "gradient_norm": 52.8396541937477,
+        "newton_direction_cosine_full_vs_block_diagonal": 0.8669635368963824,
+        "off_diagonal_to_block_diagonal_frobenius_ratio": 0.8578032316345031
+      }
+    },
+    "fixture": "6-subject IV-bolus synthetic population (optimizer_runtime.rs), additive error, D = 6",
+    "start": {
+      "CL": 3.2,
+      "SIGMA_ADD": 0.4,
+      "V": 24.0,
+      "omega": [
+        [
+          0.02,
+          0.0
+        ],
+        [
+          0.0,
+          0.02
+        ]
+      ]
+    },
+    "truth": {
+      "CL": 4.0,
+      "SIGMA_ADD": 0.1,
+      "V": 20.0,
+      "omega": [
+        [
+          0.05,
+          0.01
+        ],
+        [
+          0.01,
+          0.04
+        ]
+      ]
+    }
+  },
+  "iov": [
+    {
+      "arms": [
+        {
+          "accepted_steps": 18,
+          "arm": "cold_start/fd_logdet",
+          "boundary_diagnostics": [
+            "1 of 8 subjects' [eta; kappa] mode did not converge at the fitted point"
+          ],
+          "converged": true,
+          "counters": {
+            "closure_evaluations": 19,
+            "inner_newton_iterations": 3314,
+            "objective_evaluations": 24
+          },
+          "metric": "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) with re-solved modes; inner treatment: cold_start",
+          "non_converged_subjects": 1,
+          "objective": -18.392276672401916,
+          "omega_variance": 0.03625624572314365,
+          "optimizer": "trust_region_occasion_experimental[cold_start]",
+          "outer_iterations": 23,
+          "parameters": {
+            "CL": 3.9029074199803655,
+            "SIGMA_ADD": 0.08081921239238253,
+            "V": 20.112006747665937
+          },
+          "pi_variance": 0.05088174564803488,
+          "trace": [
+            {
+              "gradient_norm": 132.42049940576666,
+              "iteration": 0,
+              "objective": 32.43681471907606,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 83.4766705054434,
+              "iteration": 1,
+              "objective": 19.905029755532947,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 48.09067557251031,
+              "iteration": 2,
+              "objective": 11.076194224533738,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 178.54843822993217,
+              "iteration": 3,
+              "objective": 2.760711227862105,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 358.06693032419093,
+              "iteration": 4,
+              "objective": -4.698928256722066,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 25.139856378662326,
+              "iteration": 5,
+              "objective": -10.983256365531343,
+              "rejected": false,
+              "step": 0.03578814980716723,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 21.422289990627185,
+              "iteration": 6,
+              "objective": -16.019244724726427,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 18.14058015759186,
+              "iteration": 7,
+              "objective": -16.71376043994499,
+              "rejected": false,
+              "step": 1.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 7.327234796505994,
+              "iteration": 8,
+              "objective": -17.90104962113762,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.6115292457942834,
+              "iteration": 9,
+              "objective": -18.182104271969656,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.948979002323634,
+              "iteration": 10,
+              "objective": -18.298424479597834,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.948979002323634,
+              "iteration": 11,
+              "objective": -18.298424479597834,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.0519157819553444,
+              "iteration": 12,
+              "objective": -18.356965563029416,
+              "rejected": false,
+              "step": 0.0625,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 1.846469277691094,
+              "iteration": 13,
+              "objective": -18.35797515776468,
+              "rejected": false,
+              "step": 0.125,
+              "trust_region_radius": 0.125
+            },
+            {
+              "gradient_norm": 0.5287725581191259,
+              "iteration": 14,
+              "objective": -18.38639679900985,
+              "rejected": false,
+              "step": 0.03125,
+              "trust_region_radius": 0.03125
+            },
+            {
+              "gradient_norm": 0.05916520096835256,
+              "iteration": 15,
+              "objective": -18.39200540940396,
+              "rejected": false,
+              "step": 0.025184664337204416,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.05916520096835256,
+              "iteration": 16,
+              "objective": -18.39200540940396,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.05916520096835256,
+              "iteration": 17,
+              "objective": -18.39200540940396,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.015625
+            },
+            {
+              "gradient_norm": 0.481503336539524,
+              "iteration": 18,
+              "objective": -18.392127189721613,
+              "rejected": false,
+              "step": 0.003906249999999999,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.06076124247003205,
+              "iteration": 19,
+              "objective": -18.392219921896316,
+              "rejected": false,
+              "step": 0.00390625,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.028563376987260847,
+              "iteration": 20,
+              "objective": -18.39227151444798,
+              "rejected": false,
+              "step": 0.00390625,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.028563376987260847,
+              "iteration": 21,
+              "objective": -18.39227151444798,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.005110687078236459,
+              "iteration": 22,
+              "objective": -18.392276672401916,
+              "rejected": false,
+              "step": 0.0009765624999999999,
+              "trust_region_radius": 0.0009765625
+            }
+          ],
+          "wall_ms": 500.631417
+        },
+        {
+          "accepted_steps": 18,
+          "arm": "warm_start/fd_logdet",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "counters": {
+            "closure_evaluations": 19,
+            "inner_newton_iterations": 854,
+            "objective_evaluations": 24
+          },
+          "metric": "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) with re-solved modes; inner treatment: warm_start",
+          "non_converged_subjects": 0,
+          "objective": -18.392276672522694,
+          "omega_variance": 0.03625624698960059,
+          "optimizer": "trust_region_occasion_experimental[warm_start]",
+          "outer_iterations": 23,
+          "parameters": {
+            "CL": 3.9029074199955174,
+            "SIGMA_ADD": 0.08081921240020913,
+            "V": 20.112006748041203
+          },
+          "pi_variance": 0.05088174524540784,
+          "trace": [
+            {
+              "gradient_norm": 132.42049940576666,
+              "iteration": 0,
+              "objective": 32.43681471907606,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 83.47667049253145,
+              "iteration": 1,
+              "objective": 19.90502975550959,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 48.09067554574707,
+              "iteration": 2,
+              "objective": 11.076194223704318,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 178.5484381577612,
+              "iteration": 3,
+              "objective": 2.7607112345563216,
+              "rejected": false,
+              "step": 0.49999999999999994,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 358.0669294210036,
+              "iteration": 4,
+              "objective": -4.698928244649762,
+              "rejected": false,
+              "step": 0.49999999999999994,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 25.139856403702503,
+              "iteration": 5,
+              "objective": -10.98325633830208,
+              "rejected": false,
+              "step": 0.035788149771149795,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 21.42229062684241,
+              "iteration": 6,
+              "objective": -16.019244677336793,
+              "rejected": false,
+              "step": 0.49999999999999994,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 18.140601471070482,
+              "iteration": 7,
+              "objective": -16.713760429751055,
+              "rejected": false,
+              "step": 0.9999999999999999,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 7.327238579875038,
+              "iteration": 8,
+              "objective": -17.90104962391372,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.6115296860197736,
+              "iteration": 9,
+              "objective": -18.18210424128885,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.9489775767041633,
+              "iteration": 10,
+              "objective": -18.298424568126205,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.9489775767041633,
+              "iteration": 11,
+              "objective": -18.298424568126205,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.05191489606449,
+              "iteration": 12,
+              "objective": -18.356965603940335,
+              "rejected": false,
+              "step": 0.0625,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 1.8464901490599168,
+              "iteration": 13,
+              "objective": -18.357974883024745,
+              "rejected": false,
+              "step": 0.12499999999999999,
+              "trust_region_radius": 0.125
+            },
+            {
+              "gradient_norm": 0.5287713003446738,
+              "iteration": 14,
+              "objective": -18.38639678574134,
+              "rejected": false,
+              "step": 0.03125,
+              "trust_region_radius": 0.03125
+            },
+            {
+              "gradient_norm": 0.05916526601913113,
+              "iteration": 15,
+              "objective": -18.3920054099902,
+              "rejected": false,
+              "step": 0.02518472728438682,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.05916526601913113,
+              "iteration": 16,
+              "objective": -18.3920054099902,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.05916526601913113,
+              "iteration": 17,
+              "objective": -18.3920054099902,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.015625
+            },
+            {
+              "gradient_norm": 0.4814967934734082,
+              "iteration": 18,
+              "objective": -18.392127190338677,
+              "rejected": false,
+              "step": 0.003906249999999999,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.060760658846999764,
+              "iteration": 19,
+              "objective": -18.392219922689325,
+              "rejected": false,
+              "step": 0.0039062499999999996,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.028563526585140216,
+              "iteration": 20,
+              "objective": -18.392271514457814,
+              "rejected": false,
+              "step": 0.00390625,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.028563526585140216,
+              "iteration": 21,
+              "objective": -18.392271514457814,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.00511058652629781,
+              "iteration": 22,
+              "objective": -18.392276672522694,
+              "rejected": false,
+              "step": 0.0009765625,
+              "trust_region_radius": 0.0009765625
+            }
+          ],
+          "wall_ms": 21.803041
+        },
+        {
+          "accepted_steps": 13,
+          "arm": "warm_start/logdet_excluded",
+          "boundary_diagnostics": [],
+          "converged": false,
+          "counters": {
+            "closure_evaluations": 14,
+            "inner_newton_iterations": 1402,
+            "objective_evaluations": 61
+          },
+          "metric": "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: excluded; inner treatment: warm_start",
+          "non_converged_subjects": 0,
+          "objective": -16.42268435004982,
+          "omega_variance": 0.0005561861234777883,
+          "optimizer": "trust_region_occasion_experimental[warm_start]",
+          "outer_iterations": 60,
+          "parameters": {
+            "CL": 3.889979159351476,
+            "SIGMA_ADD": 0.06779292856209206,
+            "V": 20.108874109560922
+          },
+          "pi_variance": 0.07227576880633947,
+          "trace": [
+            {
+              "gradient_norm": 139.13112044803125,
+              "iteration": 0,
+              "objective": 32.43681471907606,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 92.12222100220573,
+              "iteration": 1,
+              "objective": 21.518964645019192,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 66.48832465612671,
+              "iteration": 2,
+              "objective": 12.300862665687093,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 87.15090153895035,
+              "iteration": 3,
+              "objective": 8.009331574219482,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 76.48258181036528,
+              "iteration": 4,
+              "objective": 3.1516087381994247,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 80.53992246007883,
+              "iteration": 5,
+              "objective": -0.08276163243243673,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 72.78702408330012,
+              "iteration": 6,
+              "objective": -4.670950406122502,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 68.72694087999791,
+              "iteration": 7,
+              "objective": -9.515771734795152,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 53.601843008272155,
+              "iteration": 8,
+              "objective": -13.180168141482929,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 27.80887095448729,
+              "iteration": 9,
+              "objective": -14.122265665132499,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 2.890633124823474,
+              "iteration": 10,
+              "objective": -16.135310742634058,
+              "rejected": false,
+              "step": 0.15960224817582697,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 11,
+              "objective": -16.249325602160678,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 12,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 13,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 14,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.015625
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 15,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 16,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0009765625
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 17,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.000244140625
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 18,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00006103515625
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 19,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0000152587890625
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 20,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 3.814697265625e-6
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 21,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 9.5367431640625e-7
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 22,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 2.384185791015625e-7
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 23,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 5.960464477539063e-8
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 24,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.4901161193847656e-8
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 25,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 3.725290298461914e-9
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 26,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 9.313225746154785e-10
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 27,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 2.3283064365386963e-10
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 28,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 5.820766091346741e-11
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 29,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.4551915228366852e-11
+            },
+            {
+              "gradient_norm": 1.1434065823002428,
+              "iteration": 30,
+              "objective": -16.249325602160678,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 3.637978807091713e-12
+            },
+            {
+              "gradient_norm": 11.253437377733889,
+              "iteration": 31,
+              "objective": -16.421679695055655,
+              "rejected": false,
+              "step": 2.0,
+              "trust_region_radius": 2.0
+            },
+            {
+              "gradient_norm": 11.253437377733889,
+              "iteration": 32,
+              "objective": -16.421679695055655,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 11.253437377733889,
+              "iteration": 33,
+              "objective": -16.421679695055655,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.125
+            },
+            {
+              "gradient_norm": 11.253437377733889,
+              "iteration": 34,
+              "objective": -16.421679695055655,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.03125
+            },
+            {
+              "gradient_norm": 11.253437377733889,
+              "iteration": 35,
+              "objective": -16.421679695055655,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0078125
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 36,
+              "objective": -16.42268435004982,
+              "rejected": false,
+              "step": 0.001953125,
+              "trust_region_radius": 0.001953125
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 37,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00048828125
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 38,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0001220703125
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 39,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.000030517578125
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 40,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 7.62939453125e-6
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 41,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.9073486328125e-6
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 42,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 4.76837158203125e-7
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 43,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.1920928955078125e-7
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 44,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 2.9802322387695312e-8
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 45,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 7.450580596923828e-9
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 46,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.862645149230957e-9
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 47,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 4.656612873077393e-10
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 48,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.1641532182693481e-10
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 49,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 2.9103830456733704e-11
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 50,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 7.275957614183426e-12
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 51,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.8189894035458565e-12
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 52,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 53,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0009765625
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 54,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.000244140625
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 55,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00006103515625
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 56,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0000152587890625
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 57,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 3.814697265625e-6
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 58,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 9.5367431640625e-7
+            },
+            {
+              "gradient_norm": 13.410304663619012,
+              "iteration": 59,
+              "objective": -16.42268435004982,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 2.384185791015625e-7
+            }
+          ],
+          "wall_ms": 11.741375
+        },
+        {
+          "accepted_steps": 18,
+          "arm": "warm_start_with_predictor/fd_logdet",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "counters": {
+            "closure_evaluations": 19,
+            "inner_newton_iterations": 679,
+            "objective_evaluations": 24
+          },
+          "metric": "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) with re-solved modes; inner treatment: warm_start_with_predictor",
+          "non_converged_subjects": 0,
+          "objective": -18.392276672483998,
+          "omega_variance": 0.0362562461971506,
+          "optimizer": "trust_region_occasion_experimental[warm_start_with_predictor]",
+          "outer_iterations": 23,
+          "parameters": {
+            "CL": 3.9029074199390665,
+            "SIGMA_ADD": 0.08081921239361177,
+            "V": 20.112006747785948
+          },
+          "pi_variance": 0.05088174548379278,
+          "trace": [
+            {
+              "gradient_norm": 132.42049940576666,
+              "iteration": 0,
+              "objective": 32.43681471907606,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 83.47667051770614,
+              "iteration": 1,
+              "objective": 19.90502975553922,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 48.090675537183984,
+              "iteration": 2,
+              "objective": 11.076194225457265,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 178.54843818553536,
+              "iteration": 3,
+              "objective": 2.7607112407842234,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 358.06692958259555,
+              "iteration": 4,
+              "objective": -4.698928239533088,
+              "rejected": false,
+              "step": 0.5000000000000001,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 25.139856383049075,
+              "iteration": 5,
+              "objective": -10.983256339878755,
+              "rejected": false,
+              "step": 0.03578814979474842,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 21.422290358285885,
+              "iteration": 6,
+              "objective": -16.019244694141413,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 18.1405389308587,
+              "iteration": 7,
+              "objective": -16.7137604824453,
+              "rejected": false,
+              "step": 0.9999999999999999,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 7.327227705633491,
+              "iteration": 8,
+              "objective": -17.90104962689867,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.6115295541528563,
+              "iteration": 9,
+              "objective": -18.182104263054153,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.9489784633235383,
+              "iteration": 10,
+              "objective": -18.298424510850143,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.9489784633235383,
+              "iteration": 11,
+              "objective": -18.298424510850143,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.05191551169724,
+              "iteration": 12,
+              "objective": -18.35696557722061,
+              "rejected": false,
+              "step": 0.06249999999999999,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 1.8464762694306749,
+              "iteration": 13,
+              "objective": -18.357975065680407,
+              "rejected": false,
+              "step": 0.125,
+              "trust_region_radius": 0.125
+            },
+            {
+              "gradient_norm": 0.5287721059951699,
+              "iteration": 14,
+              "objective": -18.38639679462735,
+              "rejected": false,
+              "step": 0.03125,
+              "trust_region_radius": 0.03125
+            },
+            {
+              "gradient_norm": 0.05916522817448602,
+              "iteration": 15,
+              "objective": -18.392005409646114,
+              "rejected": false,
+              "step": 0.02518468543416549,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.05916522817448602,
+              "iteration": 16,
+              "objective": -18.392005409646114,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.05916522817448602,
+              "iteration": 17,
+              "objective": -18.392005409646114,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.015625
+            },
+            {
+              "gradient_norm": 0.4814988409668778,
+              "iteration": 18,
+              "objective": -18.39212718980414,
+              "rejected": false,
+              "step": 0.00390625,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.06076084878118936,
+              "iteration": 19,
+              "objective": -18.392219922253986,
+              "rejected": false,
+              "step": 0.00390625,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.028563858428211682,
+              "iteration": 20,
+              "objective": -18.39227151437864,
+              "rejected": false,
+              "step": 0.0039062499999999996,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.028563858428211682,
+              "iteration": 21,
+              "objective": -18.39227151437864,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.005110643238415687,
+              "iteration": 22,
+              "objective": -18.392276672483998,
+              "rejected": false,
+              "step": 0.0009765625,
+              "trust_region_radius": 0.0009765625
+            }
+          ],
+          "wall_ms": 19.886625000000002
+        },
+        {
+          "accepted_steps": 18,
+          "arm": "inexact_inner_1/fd_logdet",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "counters": {
+            "closure_evaluations": 19,
+            "inner_newton_iterations": 679,
+            "objective_evaluations": 24
+          },
+          "metric": "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) with re-solved modes; inner treatment: inexact_inner_1",
+          "non_converged_subjects": 0,
+          "objective": -18.392276672488908,
+          "omega_variance": 0.036256246303847696,
+          "optimizer": "trust_region_occasion_experimental[inexact_inner_1]",
+          "outer_iterations": 23,
+          "parameters": {
+            "CL": 3.9029074199905924,
+            "SIGMA_ADD": 0.08081921239447132,
+            "V": 20.112006747735112
+          },
+          "pi_variance": 0.05088174545866792,
+          "trace": [
+            {
+              "gradient_norm": 132.42049946111618,
+              "iteration": 0,
+              "objective": 32.43681471907606,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 83.47667058222098,
+              "iteration": 1,
+              "objective": 19.905029763461403,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 48.09067557599998,
+              "iteration": 2,
+              "objective": 11.076194224836156,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 178.54843821627455,
+              "iteration": 3,
+              "objective": 2.7607112294530305,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 358.06692990539796,
+              "iteration": 4,
+              "objective": -4.698928250164046,
+              "rejected": false,
+              "step": 0.49999999999999994,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 25.139856350257777,
+              "iteration": 5,
+              "objective": -10.983256355256444,
+              "rejected": false,
+              "step": 0.03578814978602276,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 21.422290262467076,
+              "iteration": 6,
+              "objective": -16.019244707931794,
+              "rejected": false,
+              "step": 0.4999999999999999,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 18.140582746156372,
+              "iteration": 7,
+              "objective": -16.713760439666167,
+              "rejected": false,
+              "step": 0.9999999999999999,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 7.327235375632829,
+              "iteration": 8,
+              "objective": -17.901049621617474,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.611529498563228,
+              "iteration": 9,
+              "objective": -18.182104257384754,
+              "rejected": false,
+              "step": 0.24999999999999994,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.9489782853847892,
+              "iteration": 10,
+              "objective": -18.298424521363806,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.9489782853847892,
+              "iteration": 11,
+              "objective": -18.298424521363806,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.0519153962492935,
+              "iteration": 12,
+              "objective": -18.356965581354725,
+              "rejected": false,
+              "step": 0.0625,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 1.8464790437043197,
+              "iteration": 13,
+              "objective": -18.35797502907561,
+              "rejected": false,
+              "step": 0.125,
+              "trust_region_radius": 0.125
+            },
+            {
+              "gradient_norm": 0.5287719573103996,
+              "iteration": 14,
+              "objective": -18.386396792849048,
+              "rejected": false,
+              "step": 0.031249999999999997,
+              "trust_region_radius": 0.03125
+            },
+            {
+              "gradient_norm": 0.059165232150758515,
+              "iteration": 15,
+              "objective": -18.39200540966558,
+              "rejected": false,
+              "step": 0.025184693646433907,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.059165232150758515,
+              "iteration": 16,
+              "objective": -18.39200540966558,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.059165232150758515,
+              "iteration": 17,
+              "objective": -18.39200540966558,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.015625
+            },
+            {
+              "gradient_norm": 0.4815000826957749,
+              "iteration": 18,
+              "objective": -18.3921271900198,
+              "rejected": false,
+              "step": 0.00390625,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.060760908027953,
+              "iteration": 19,
+              "objective": -18.392219922284518,
+              "rejected": false,
+              "step": 0.00390625,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.02856366407019654,
+              "iteration": 20,
+              "objective": -18.392271514420468,
+              "rejected": false,
+              "step": 0.00390625,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.02856366407019654,
+              "iteration": 21,
+              "objective": -18.392271514420468,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.0051106484222159234,
+              "iteration": 22,
+              "objective": -18.392276672488908,
+              "rejected": false,
+              "step": 0.0009765624999999999,
+              "trust_region_radius": 0.0009765625
+            }
+          ],
+          "wall_ms": 18.145417000000002
+        },
+        {
+          "accepted_steps": 18,
+          "arm": "inexact_inner_3/fd_logdet",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "counters": {
+            "closure_evaluations": 19,
+            "inner_newton_iterations": 679,
+            "objective_evaluations": 24
+          },
+          "metric": "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) with re-solved modes; inner treatment: inexact_inner_3",
+          "non_converged_subjects": 0,
+          "objective": -18.392276672489455,
+          "omega_variance": 0.036256246314819114,
+          "optimizer": "trust_region_occasion_experimental[inexact_inner_3]",
+          "outer_iterations": 23,
+          "parameters": {
+            "CL": 3.9029074199538867,
+            "SIGMA_ADD": 0.08081921239459694,
+            "V": 20.112006747711316
+          },
+          "pi_variance": 0.05088174545462626,
+          "trace": [
+            {
+              "gradient_norm": 132.42049945906172,
+              "iteration": 0,
+              "objective": 32.43681471907606,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 83.47667057971822,
+              "iteration": 1,
+              "objective": 19.905029763255683,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 48.090675574521555,
+              "iteration": 2,
+              "objective": 11.076194224643455,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 178.5484382061108,
+              "iteration": 3,
+              "objective": 2.7607112289258176,
+              "rejected": false,
+              "step": 0.49999999999999994,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 358.0669299000597,
+              "iteration": 4,
+              "objective": -4.698928251403256,
+              "rejected": false,
+              "step": 0.49999999999999994,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 25.13985634881373,
+              "iteration": 5,
+              "objective": -10.98325635573313,
+              "rejected": false,
+              "step": 0.03578814978429273,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 21.422290253223387,
+              "iteration": 6,
+              "objective": -16.019244708782267,
+              "rejected": false,
+              "step": 0.49999999999999994,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 18.140594675039814,
+              "iteration": 7,
+              "objective": -16.713760429284488,
+              "rejected": false,
+              "step": 1.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 7.327237457100542,
+              "iteration": 8,
+              "objective": -17.901049620728358,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.6115294700468523,
+              "iteration": 9,
+              "objective": -18.18210425721682,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.9489782573412817,
+              "iteration": 10,
+              "objective": -18.29842452143414,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.9489782573412817,
+              "iteration": 11,
+              "objective": -18.29842452143414,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 1.0519154137421887,
+              "iteration": 12,
+              "objective": -18.35696558123736,
+              "rejected": false,
+              "step": 0.0625,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 1.846478964546074,
+              "iteration": 13,
+              "objective": -18.357975030276837,
+              "rejected": false,
+              "step": 0.125,
+              "trust_region_radius": 0.125
+            },
+            {
+              "gradient_norm": 0.528771957619733,
+              "iteration": 14,
+              "objective": -18.386396792992816,
+              "rejected": false,
+              "step": 0.03125,
+              "trust_region_radius": 0.03125
+            },
+            {
+              "gradient_norm": 0.0591652312813957,
+              "iteration": 15,
+              "objective": -18.392005409670727,
+              "rejected": false,
+              "step": 0.025184693217669606,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.0591652312813957,
+              "iteration": 16,
+              "objective": -18.392005409670727,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.0591652312813957,
+              "iteration": 17,
+              "objective": -18.392005409670727,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.015625
+            },
+            {
+              "gradient_norm": 0.48150011824818034,
+              "iteration": 18,
+              "objective": -18.392127190021778,
+              "rejected": false,
+              "step": 0.00390625,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.06076090655643215,
+              "iteration": 19,
+              "objective": -18.392219922286717,
+              "rejected": false,
+              "step": 0.00390625,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.028563664605863348,
+              "iteration": 20,
+              "objective": -18.392271514419917,
+              "rejected": false,
+              "step": 0.00390625,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.028563664605863348,
+              "iteration": 21,
+              "objective": -18.392271514419917,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.005110649796974807,
+              "iteration": 22,
+              "objective": -18.392276672489455,
+              "rejected": false,
+              "step": 0.0009765624999999999,
+              "trust_region_radius": 0.0009765625
+            }
+          ],
+          "wall_ms": 19.306791999999998
+        }
+      ],
+      "latent_width": 3,
+      "occasions_per_subject": 2,
+      "start": {
+        "CL": 3.0,
+        "SIGMA_ADD": 0.4,
+        "V": 24.0,
+        "omega_variance": 0.04,
+        "pi_variance": 0.01
+      },
+      "subjects": 8,
+      "theta_dim": 5,
+      "truth": {
+        "CL": 4.0,
+        "SIGMA_ADD": 0.2,
+        "V": 20.0,
+        "omega_variance": 0.09,
+        "pi_variance": 0.04
+      }
+    },
+    {
+      "arms": [
+        {
+          "accepted_steps": 16,
+          "arm": "cold_start/fd_logdet",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "counters": {
+            "closure_evaluations": 17,
+            "inner_newton_iterations": 10802,
+            "objective_evaluations": 26
+          },
+          "metric": "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) with re-solved modes; inner treatment: cold_start",
+          "non_converged_subjects": 0,
+          "objective": -57.29952876444118,
+          "omega_variance": 0.03484707919884341,
+          "optimizer": "trust_region_occasion_experimental[cold_start]",
+          "outer_iterations": 25,
+          "parameters": {
+            "CL": 4.00289972913048,
+            "SIGMA_ADD": 0.08115037011530983,
+            "V": 20.0168885671858
+          },
+          "pi_variance": 0.04392993612256586,
+          "trace": [
+            {
+              "gradient_norm": 398.05550780552,
+              "iteration": 0,
+              "objective": 97.2061238408568,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 246.26145343389433,
+              "iteration": 1,
+              "objective": 58.41395258972818,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 148.09863117574673,
+              "iteration": 2,
+              "objective": 30.753259472346656,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 550.4836103372993,
+              "iteration": 3,
+              "objective": 6.146588400021718,
+              "rejected": false,
+              "step": 0.49999999999999994,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 1137.8780628507704,
+              "iteration": 4,
+              "objective": -12.597291331922213,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 78.25503949942987,
+              "iteration": 5,
+              "objective": -34.76406713790586,
+              "rejected": false,
+              "step": 0.039727619666216255,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 66.86509328592663,
+              "iteration": 6,
+              "objective": -50.96999490634743,
+              "rejected": false,
+              "step": 0.49999999999999994,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 66.86509328592663,
+              "iteration": 7,
+              "objective": -50.96999490634743,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 13.948392043762365,
+              "iteration": 8,
+              "objective": -56.878102864153625,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 13.948392043762365,
+              "iteration": 9,
+              "objective": -56.878102864153625,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 2.9552887642261507,
+              "iteration": 10,
+              "objective": -57.257238648019175,
+              "rejected": false,
+              "step": 0.12499999999999997,
+              "trust_region_radius": 0.125
+            },
+            {
+              "gradient_norm": 2.9552887642261507,
+              "iteration": 11,
+              "objective": -57.257238648019175,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 0.9907388277445244,
+              "iteration": 12,
+              "objective": -57.292396827532905,
+              "rejected": false,
+              "step": 0.0625,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.9907388277445244,
+              "iteration": 13,
+              "objective": -57.292396827532905,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.4694514234970993,
+              "iteration": 14,
+              "objective": -57.298947728566645,
+              "rejected": false,
+              "step": 0.015625,
+              "trust_region_radius": 0.015625
+            },
+            {
+              "gradient_norm": 0.4694514234970993,
+              "iteration": 15,
+              "objective": -57.298947728566645,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.03125
+            },
+            {
+              "gradient_norm": 0.1531573067924471,
+              "iteration": 16,
+              "objective": -57.2991975791577,
+              "rejected": false,
+              "step": 0.007812499999999999,
+              "trust_region_radius": 0.0078125
+            },
+            {
+              "gradient_norm": 0.2332284917767501,
+              "iteration": 17,
+              "objective": -57.29922087599556,
+              "rejected": false,
+              "step": 0.0078125,
+              "trust_region_radius": 0.0078125
+            },
+            {
+              "gradient_norm": 0.1252518254242988,
+              "iteration": 18,
+              "objective": -57.299466311846,
+              "rejected": false,
+              "step": 0.001953125,
+              "trust_region_radius": 0.001953125
+            },
+            {
+              "gradient_norm": 0.1252518254242988,
+              "iteration": 19,
+              "objective": -57.299466311846,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.03302566301262676,
+              "iteration": 20,
+              "objective": -57.29952233358363,
+              "rejected": false,
+              "step": 0.0009765624999999999,
+              "trust_region_radius": 0.0009765625
+            },
+            {
+              "gradient_norm": 0.03302566301262676,
+              "iteration": 21,
+              "objective": -57.29952233358363,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.001953125
+            },
+            {
+              "gradient_norm": 0.017989426724327538,
+              "iteration": 22,
+              "objective": -57.29952754486658,
+              "rejected": false,
+              "step": 0.00048828125,
+              "trust_region_radius": 0.00048828125
+            },
+            {
+              "gradient_norm": 0.017989426724327538,
+              "iteration": 23,
+              "objective": -57.29952754486658,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0009765625
+            },
+            {
+              "gradient_norm": 0.0029051269682722537,
+              "iteration": 24,
+              "objective": -57.29952876444118,
+              "rejected": false,
+              "step": 0.000244140625,
+              "trust_region_radius": 0.000244140625
+            }
+          ],
+          "wall_ms": 1276.228167
+        },
+        {
+          "accepted_steps": 16,
+          "arm": "warm_start/fd_logdet",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "counters": {
+            "closure_evaluations": 17,
+            "inner_newton_iterations": 2613,
+            "objective_evaluations": 26
+          },
+          "metric": "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) with re-solved modes; inner treatment: warm_start",
+          "non_converged_subjects": 0,
+          "objective": -57.299528764368986,
+          "omega_variance": 0.034847077740253286,
+          "optimizer": "trust_region_occasion_experimental[warm_start]",
+          "outer_iterations": 25,
+          "parameters": {
+            "CL": 4.00289971412633,
+            "SIGMA_ADD": 0.08115036973528497,
+            "V": 20.01688856707855
+          },
+          "pi_variance": 0.043929934012626765,
+          "trace": [
+            {
+              "gradient_norm": 398.05550780552,
+              "iteration": 0,
+              "objective": 97.2061238408568,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 246.26145330488444,
+              "iteration": 1,
+              "objective": 58.41395258944355,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 148.09863114612534,
+              "iteration": 2,
+              "objective": 30.75325946342787,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 550.4836101637253,
+              "iteration": 3,
+              "objective": 6.146588397994844,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 1137.878061210853,
+              "iteration": 4,
+              "objective": -12.597291330833192,
+              "rejected": false,
+              "step": 0.49999999999999994,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 78.25503968911438,
+              "iteration": 5,
+              "objective": -34.76406708618662,
+              "rejected": false,
+              "step": 0.03972761963593122,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 66.86509394138788,
+              "iteration": 6,
+              "objective": -50.969994973628594,
+              "rejected": false,
+              "step": 0.49999999999999994,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 66.86509394138788,
+              "iteration": 7,
+              "objective": -50.969994973628594,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 13.94839110401523,
+              "iteration": 8,
+              "objective": -56.878102838367845,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 13.94839110401523,
+              "iteration": 9,
+              "objective": -56.878102838367845,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 2.955287126949198,
+              "iteration": 10,
+              "objective": -57.25723866208801,
+              "rejected": false,
+              "step": 0.12499999999999999,
+              "trust_region_radius": 0.125
+            },
+            {
+              "gradient_norm": 2.955287126949198,
+              "iteration": 11,
+              "objective": -57.25723866208801,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 0.9907386585662388,
+              "iteration": 12,
+              "objective": -57.292396823445806,
+              "rejected": false,
+              "step": 0.0625,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.9907386585662388,
+              "iteration": 13,
+              "objective": -57.292396823445806,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.46945115806403553,
+              "iteration": 14,
+              "objective": -57.29894772897042,
+              "rejected": false,
+              "step": 0.015625,
+              "trust_region_radius": 0.015625
+            },
+            {
+              "gradient_norm": 0.46945115806403553,
+              "iteration": 15,
+              "objective": -57.29894772897042,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.03125
+            },
+            {
+              "gradient_norm": 0.15315846368021202,
+              "iteration": 16,
+              "objective": -57.29919757660731,
+              "rejected": false,
+              "step": 0.007812499999999997,
+              "trust_region_radius": 0.0078125
+            },
+            {
+              "gradient_norm": 0.23322882245114432,
+              "iteration": 17,
+              "objective": -57.29922087897904,
+              "rejected": false,
+              "step": 0.0078125,
+              "trust_region_radius": 0.0078125
+            },
+            {
+              "gradient_norm": 0.12524863745050854,
+              "iteration": 18,
+              "objective": -57.299466314071786,
+              "rejected": false,
+              "step": 0.001953125,
+              "trust_region_radius": 0.001953125
+            },
+            {
+              "gradient_norm": 0.12524863745050854,
+              "iteration": 19,
+              "objective": -57.299466314071786,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.03302460503686087,
+              "iteration": 20,
+              "objective": -57.29952233411109,
+              "rejected": false,
+              "step": 0.0009765624999999999,
+              "trust_region_radius": 0.0009765625
+            },
+            {
+              "gradient_norm": 0.03302460503686087,
+              "iteration": 21,
+              "objective": -57.29952233411109,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.001953125
+            },
+            {
+              "gradient_norm": 0.01798582001775001,
+              "iteration": 22,
+              "objective": -57.299527545268745,
+              "rejected": false,
+              "step": 0.00048828124999999995,
+              "trust_region_radius": 0.00048828125
+            },
+            {
+              "gradient_norm": 0.01798582001775001,
+              "iteration": 23,
+              "objective": -57.299527545268745,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0009765625
+            },
+            {
+              "gradient_norm": 0.0029050342394651633,
+              "iteration": 24,
+              "objective": -57.299528764368986,
+              "rejected": false,
+              "step": 0.00024414062499999997,
+              "trust_region_radius": 0.000244140625
+            }
+          ],
+          "wall_ms": 48.114875
+        },
+        {
+          "accepted_steps": 13,
+          "arm": "warm_start/logdet_excluded",
+          "boundary_diagnostics": [],
+          "converged": false,
+          "counters": {
+            "closure_evaluations": 14,
+            "inner_newton_iterations": 4194,
+            "objective_evaluations": 61
+          },
+          "metric": "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: excluded; inner treatment: warm_start",
+          "non_converged_subjects": 0,
+          "objective": -50.85323934932623,
+          "omega_variance": 0.03256045382582469,
+          "optimizer": "trust_region_occasion_experimental[warm_start]",
+          "outer_iterations": 60,
+          "parameters": {
+            "CL": 4.020262894607873,
+            "SIGMA_ADD": 0.06716781381977116,
+            "V": 20.0051149862457
+          },
+          "pi_variance": 0.025261544096560673,
+          "trace": [
+            {
+              "gradient_norm": 418.37966709980776,
+              "iteration": 0,
+              "objective": 97.2061238408568,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 272.9685829047042,
+              "iteration": 1,
+              "objective": 63.46966943586198,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 207.91381904077002,
+              "iteration": 2,
+              "objective": 34.649819985280004,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 275.8064236723012,
+              "iteration": 3,
+              "objective": 20.536794546241687,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 240.64646667158013,
+              "iteration": 4,
+              "objective": 3.959638334842531,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 251.17673317162001,
+              "iteration": 5,
+              "objective": -6.291711788038008,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 229.88986572501628,
+              "iteration": 6,
+              "objective": -18.10762168774587,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 215.9319080671471,
+              "iteration": 7,
+              "objective": -30.67019187270164,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 163.8321258184433,
+              "iteration": 8,
+              "objective": -41.0996461211697,
+              "rejected": false,
+              "step": 0.25000000000000006,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 83.43219456925023,
+              "iteration": 9,
+              "objective": -44.20555215935831,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 10,
+              "objective": -50.36655133123465,
+              "rejected": false,
+              "step": 0.16098618519237437,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 11,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 12,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 13,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.015625
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 14,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 15,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0009765625
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 16,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.000244140625
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 17,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00006103515625
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 18,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0000152587890625
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 19,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 3.814697265625e-6
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 20,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 9.5367431640625e-7
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 21,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 2.384185791015625e-7
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 22,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 5.960464477539063e-8
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 23,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.4901161193847656e-8
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 24,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 3.725290298461914e-9
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 25,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 9.313225746154785e-10
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 26,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 2.3283064365386963e-10
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 27,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 5.820766091346741e-11
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 28,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.4551915228366852e-11
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 29,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 3.637978807091713e-12
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 30,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 2.0
+            },
+            {
+              "gradient_norm": 8.457166462188857,
+              "iteration": 31,
+              "objective": -50.36655133123465,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 3.4172310564017674,
+              "iteration": 32,
+              "objective": -50.399498796575685,
+              "rejected": false,
+              "step": 0.125,
+              "trust_region_radius": 0.125
+            },
+            {
+              "gradient_norm": 5.79600479758331,
+              "iteration": 33,
+              "objective": -50.85250015001351,
+              "rejected": false,
+              "step": 0.03125,
+              "trust_region_radius": 0.03125
+            },
+            {
+              "gradient_norm": 5.79600479758331,
+              "iteration": 34,
+              "objective": -50.85250015001351,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 5.79600479758331,
+              "iteration": 35,
+              "objective": -50.85250015001351,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.015625
+            },
+            {
+              "gradient_norm": 5.79600479758331,
+              "iteration": 36,
+              "objective": -50.85250015001351,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 5.79600479758331,
+              "iteration": 37,
+              "objective": -50.85250015001351,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0009765625
+            },
+            {
+              "gradient_norm": 5.79600479758331,
+              "iteration": 38,
+              "objective": -50.85250015001351,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.000244140625
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 39,
+              "objective": -50.85323934932623,
+              "rejected": false,
+              "step": 0.00006103515625,
+              "trust_region_radius": 0.00006103515625
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 40,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0001220703125
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 41,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.000030517578125
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 42,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 7.62939453125e-6
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 43,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.9073486328125e-6
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 44,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 4.76837158203125e-7
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 45,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.1920928955078125e-7
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 46,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 2.9802322387695312e-8
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 47,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 7.450580596923828e-9
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 48,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.862645149230957e-9
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 49,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 4.656612873077393e-10
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 50,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.1641532182693481e-10
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 51,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 2.9103830456733704e-11
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 52,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 7.275957614183426e-12
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 53,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.8189894035458565e-12
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 54,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0009765625
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 55,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.000244140625
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 56,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00006103515625
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 57,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0000152587890625
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 58,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 3.814697265625e-6
+            },
+            {
+              "gradient_norm": 3.952858762696139,
+              "iteration": 59,
+              "objective": -50.85323934932623,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 9.5367431640625e-7
+            }
+          ],
+          "wall_ms": 28.673083
+        },
+        {
+          "accepted_steps": 16,
+          "arm": "warm_start_with_predictor/fd_logdet",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "counters": {
+            "closure_evaluations": 17,
+            "inner_newton_iterations": 2086,
+            "objective_evaluations": 26
+          },
+          "metric": "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) with re-solved modes; inner treatment: warm_start_with_predictor",
+          "non_converged_subjects": 0,
+          "objective": -57.29952876441411,
+          "omega_variance": 0.03484707735434723,
+          "optimizer": "trust_region_occasion_experimental[warm_start_with_predictor]",
+          "outer_iterations": 25,
+          "parameters": {
+            "CL": 4.002899709859045,
+            "SIGMA_ADD": 0.08115036962610525,
+            "V": 20.016888567046006
+          },
+          "pi_variance": 0.04392993337977437,
+          "trace": [
+            {
+              "gradient_norm": 398.05550780552,
+              "iteration": 0,
+              "objective": 97.2061238408568,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 246.2614533899931,
+              "iteration": 1,
+              "objective": 58.41395258955836,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 148.09863114063293,
+              "iteration": 2,
+              "objective": 30.753259469265394,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 550.483610183245,
+              "iteration": 3,
+              "objective": 6.1465884159359625,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 1137.8780614705738,
+              "iteration": 4,
+              "objective": -12.597291326233375,
+              "rejected": false,
+              "step": 0.49999999999999994,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 78.25503959848753,
+              "iteration": 5,
+              "objective": -34.764067095946494,
+              "rejected": false,
+              "step": 0.0397276196525815,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 66.86509420459289,
+              "iteration": 6,
+              "objective": -50.96999492264776,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 66.86509420459289,
+              "iteration": 7,
+              "objective": -50.96999492264776,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 13.94839121566063,
+              "iteration": 8,
+              "objective": -56.87810283473877,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 13.94839121566063,
+              "iteration": 9,
+              "objective": -56.87810283473877,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 2.9552873031495253,
+              "iteration": 10,
+              "objective": -57.25723865950317,
+              "rejected": false,
+              "step": 0.125,
+              "trust_region_radius": 0.125
+            },
+            {
+              "gradient_norm": 2.9552873031495253,
+              "iteration": 11,
+              "objective": -57.25723865950317,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 0.990738799940292,
+              "iteration": 12,
+              "objective": -57.29239682210529,
+              "rejected": false,
+              "step": 0.0625,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.990738799940292,
+              "iteration": 13,
+              "objective": -57.29239682210529,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.4694510430237956,
+              "iteration": 14,
+              "objective": -57.29894772901384,
+              "rejected": false,
+              "step": 0.015625,
+              "trust_region_radius": 0.015625
+            },
+            {
+              "gradient_norm": 0.4694510430237956,
+              "iteration": 15,
+              "objective": -57.29894772901384,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.03125
+            },
+            {
+              "gradient_norm": 0.15315879601633237,
+              "iteration": 16,
+              "objective": -57.29919757594247,
+              "rejected": false,
+              "step": 0.007812499999999999,
+              "trust_region_radius": 0.0078125
+            },
+            {
+              "gradient_norm": 0.2332287242801036,
+              "iteration": 17,
+              "objective": -57.299220879975856,
+              "rejected": false,
+              "step": 0.0078125,
+              "trust_region_radius": 0.0078125
+            },
+            {
+              "gradient_norm": 0.12524778212869433,
+              "iteration": 18,
+              "objective": -57.299466314721094,
+              "rejected": false,
+              "step": 0.001953125,
+              "trust_region_radius": 0.001953125
+            },
+            {
+              "gradient_norm": 0.12524778212869433,
+              "iteration": 19,
+              "objective": -57.299466314721094,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.03302427678790581,
+              "iteration": 20,
+              "objective": -57.29952233425234,
+              "rejected": false,
+              "step": 0.0009765625000000002,
+              "trust_region_radius": 0.0009765625
+            },
+            {
+              "gradient_norm": 0.03302427678790581,
+              "iteration": 21,
+              "objective": -57.29952233425234,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.001953125
+            },
+            {
+              "gradient_norm": 0.01798475835511388,
+              "iteration": 22,
+              "objective": -57.299527545376456,
+              "rejected": false,
+              "step": 0.00048828124999999995,
+              "trust_region_radius": 0.00048828125
+            },
+            {
+              "gradient_norm": 0.01798475835511388,
+              "iteration": 23,
+              "objective": -57.299527545376456,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0009765625
+            },
+            {
+              "gradient_norm": 0.002905445485339445,
+              "iteration": 24,
+              "objective": -57.29952876441411,
+              "rejected": false,
+              "step": 0.000244140625,
+              "trust_region_radius": 0.000244140625
+            }
+          ],
+          "wall_ms": 48.324375
+        },
+        {
+          "accepted_steps": 16,
+          "arm": "inexact_inner_1/fd_logdet",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "counters": {
+            "closure_evaluations": 17,
+            "inner_newton_iterations": 2086,
+            "objective_evaluations": 26
+          },
+          "metric": "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) with re-solved modes; inner treatment: inexact_inner_1",
+          "non_converged_subjects": 0,
+          "objective": -57.29952876442032,
+          "omega_variance": 0.03484707752943621,
+          "optimizer": "trust_region_occasion_experimental[inexact_inner_1]",
+          "outer_iterations": 25,
+          "parameters": {
+            "CL": 4.002899711622961,
+            "SIGMA_ADD": 0.0811503696735776,
+            "V": 20.01688856706949
+          },
+          "pi_variance": 0.04392993365133528,
+          "trace": [
+            {
+              "gradient_norm": 398.0555079375947,
+              "iteration": 0,
+              "objective": 97.2061238408568,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 246.2614535152625,
+              "iteration": 1,
+              "objective": 58.41395260952943,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 148.09863121106636,
+              "iteration": 2,
+              "objective": 30.75325946680021,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 550.483610368833,
+              "iteration": 3,
+              "objective": 6.146588384155754,
+              "rejected": false,
+              "step": 0.49999999999999994,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 1137.8780627627714,
+              "iteration": 4,
+              "objective": -12.597291332428952,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 78.2550395708611,
+              "iteration": 5,
+              "objective": -34.76406712968021,
+              "rejected": false,
+              "step": 0.03972761965646499,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 66.86509415547935,
+              "iteration": 6,
+              "objective": -50.969994939245595,
+              "rejected": false,
+              "step": 0.49999999999999994,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 66.86509415547935,
+              "iteration": 7,
+              "objective": -50.969994939245595,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 13.948391004535072,
+              "iteration": 8,
+              "objective": -56.8781028364671,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 13.948391004535072,
+              "iteration": 9,
+              "objective": -56.8781028364671,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 2.9552871921858648,
+              "iteration": 10,
+              "objective": -57.25723866150407,
+              "rejected": false,
+              "step": 0.125,
+              "trust_region_radius": 0.125
+            },
+            {
+              "gradient_norm": 2.9552871921858648,
+              "iteration": 11,
+              "objective": -57.25723866150407,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 0.9907394518782361,
+              "iteration": 12,
+              "objective": -57.29239682277536,
+              "rejected": false,
+              "step": 0.06249999999999999,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.9907394518782361,
+              "iteration": 13,
+              "objective": -57.29239682277536,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.4694510332658336,
+              "iteration": 14,
+              "objective": -57.29894772897586,
+              "rejected": false,
+              "step": 0.015625,
+              "trust_region_radius": 0.015625
+            },
+            {
+              "gradient_norm": 0.4694510332658336,
+              "iteration": 15,
+              "objective": -57.29894772897586,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.03125
+            },
+            {
+              "gradient_norm": 0.15315866309454676,
+              "iteration": 16,
+              "objective": -57.29919757620756,
+              "rejected": false,
+              "step": 0.0078125,
+              "trust_region_radius": 0.0078125
+            },
+            {
+              "gradient_norm": 0.23322815681253192,
+              "iteration": 17,
+              "objective": -57.299220879899046,
+              "rejected": false,
+              "step": 0.0078125,
+              "trust_region_radius": 0.0078125
+            },
+            {
+              "gradient_norm": 0.12524862700607242,
+              "iteration": 18,
+              "objective": -57.299466314319076,
+              "rejected": false,
+              "step": 0.001953125,
+              "trust_region_radius": 0.001953125
+            },
+            {
+              "gradient_norm": 0.12524862700607242,
+              "iteration": 19,
+              "objective": -57.299466314319076,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.03302433890058106,
+              "iteration": 20,
+              "objective": -57.29952233419727,
+              "rejected": false,
+              "step": 0.0009765624999999999,
+              "trust_region_radius": 0.0009765625
+            },
+            {
+              "gradient_norm": 0.03302433890058106,
+              "iteration": 21,
+              "objective": -57.29952233419727,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.001953125
+            },
+            {
+              "gradient_norm": 0.017985233862468624,
+              "iteration": 22,
+              "objective": -57.29952754532842,
+              "rejected": false,
+              "step": 0.00048828124999999995,
+              "trust_region_radius": 0.00048828125
+            },
+            {
+              "gradient_norm": 0.017985233862468624,
+              "iteration": 23,
+              "objective": -57.29952754532842,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0009765625
+            },
+            {
+              "gradient_norm": 0.0029053804653106073,
+              "iteration": 24,
+              "objective": -57.29952876442032,
+              "rejected": false,
+              "step": 0.00024414062499999995,
+              "trust_region_radius": 0.000244140625
+            }
+          ],
+          "wall_ms": 47.820834
+        },
+        {
+          "accepted_steps": 16,
+          "arm": "inexact_inner_3/fd_logdet",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "counters": {
+            "closure_evaluations": 17,
+            "inner_newton_iterations": 2086,
+            "objective_evaluations": 26
+          },
+          "metric": "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) with re-solved modes; inner treatment: inexact_inner_3",
+          "non_converged_subjects": 0,
+          "objective": -57.29952876442068,
+          "omega_variance": 0.03484707753735862,
+          "optimizer": "trust_region_occasion_experimental[inexact_inner_3]",
+          "outer_iterations": 25,
+          "parameters": {
+            "CL": 4.00289971172306,
+            "SIGMA_ADD": 0.0811503696757694,
+            "V": 20.016888567062164
+          },
+          "pi_variance": 0.043929933664408095,
+          "trace": [
+            {
+              "gradient_norm": 398.05550793164673,
+              "iteration": 0,
+              "objective": 97.2061238408568,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 246.26145350980036,
+              "iteration": 1,
+              "objective": 58.41395260890823,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 148.09863120879214,
+              "iteration": 2,
+              "objective": 30.75325946625912,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 550.4836103460323,
+              "iteration": 3,
+              "objective": 6.146588382913746,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 1137.8780627644314,
+              "iteration": 4,
+              "objective": -12.597291335605686,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 78.25503956727233,
+              "iteration": 5,
+              "objective": -34.764067131115375,
+              "rejected": false,
+              "step": 0.03972761965518665,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 66.8650941498191,
+              "iteration": 6,
+              "objective": -50.96999493909027,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 66.8650941498191,
+              "iteration": 7,
+              "objective": -50.96999493909027,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 13.948390998825573,
+              "iteration": 8,
+              "objective": -56.87810283656166,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 13.948390998825573,
+              "iteration": 9,
+              "objective": -56.87810283656166,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 2.9552871780205923,
+              "iteration": 10,
+              "objective": -57.257238661531254,
+              "rejected": false,
+              "step": 0.125,
+              "trust_region_radius": 0.125
+            },
+            {
+              "gradient_norm": 2.9552871780205923,
+              "iteration": 11,
+              "objective": -57.257238661531254,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 0.9907391561587281,
+              "iteration": 12,
+              "objective": -57.29239682280578,
+              "rejected": false,
+              "step": 0.06249999999999999,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.9907391561587281,
+              "iteration": 13,
+              "objective": -57.29239682280578,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 0.46945103327726817,
+              "iteration": 14,
+              "objective": -57.29894772897579,
+              "rejected": false,
+              "step": 0.015625,
+              "trust_region_radius": 0.015625
+            },
+            {
+              "gradient_norm": 0.46945103327726817,
+              "iteration": 15,
+              "objective": -57.29894772897579,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.03125
+            },
+            {
+              "gradient_norm": 0.15315865653186359,
+              "iteration": 16,
+              "objective": -57.29919757622134,
+              "rejected": false,
+              "step": 0.0078125,
+              "trust_region_radius": 0.0078125
+            },
+            {
+              "gradient_norm": 0.2332281618040866,
+              "iteration": 17,
+              "objective": -57.299220879876806,
+              "rejected": false,
+              "step": 0.0078125,
+              "trust_region_radius": 0.0078125
+            },
+            {
+              "gradient_norm": 0.1252486420383848,
+              "iteration": 18,
+              "objective": -57.29946631430677,
+              "rejected": false,
+              "step": 0.001953125,
+              "trust_region_radius": 0.001953125
+            },
+            {
+              "gradient_norm": 0.1252486420383848,
+              "iteration": 19,
+              "objective": -57.29946631430677,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.00390625
+            },
+            {
+              "gradient_norm": 0.033024346077937965,
+              "iteration": 20,
+              "objective": -57.29952233419429,
+              "rejected": false,
+              "step": 0.0009765624999999999,
+              "trust_region_radius": 0.0009765625
+            },
+            {
+              "gradient_norm": 0.033024346077937965,
+              "iteration": 21,
+              "objective": -57.29952233419429,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.001953125
+            },
+            {
+              "gradient_norm": 0.017985254996683193,
+              "iteration": 22,
+              "objective": -57.299527545326164,
+              "rejected": false,
+              "step": 0.00048828125,
+              "trust_region_radius": 0.00048828125
+            },
+            {
+              "gradient_norm": 0.017985254996683193,
+              "iteration": 23,
+              "objective": -57.299527545326164,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 0.0009765625
+            },
+            {
+              "gradient_norm": 0.0029053789417731583,
+              "iteration": 24,
+              "objective": -57.29952876442068,
+              "rejected": false,
+              "step": 0.000244140625,
+              "trust_region_radius": 0.000244140625
+            }
+          ],
+          "wall_ms": 46.969292
+        }
+      ],
+      "latent_width": 3,
+      "occasions_per_subject": 2,
+      "start": {
+        "CL": 3.0,
+        "SIGMA_ADD": 0.4,
+        "V": 24.0,
+        "omega_variance": 0.04,
+        "pi_variance": 0.01
+      },
+      "subjects": 24,
+      "theta_dim": 5,
+      "truth": {
+        "CL": 4.0,
+        "SIGMA_ADD": 0.2,
+        "V": 20.0,
+        "omega_variance": 0.09,
+        "pi_variance": 0.04
+      }
+    },
+    {
+      "arms": [
+        {
+          "accepted_steps": 13,
+          "arm": "cold_start/fd_logdet",
+          "boundary_diagnostics": [
+            "2 of 8 subjects' [eta; kappa] mode did not converge at the fitted point"
+          ],
+          "converged": true,
+          "counters": {
+            "closure_evaluations": 14,
+            "inner_newton_iterations": 7785,
+            "objective_evaluations": 15
+          },
+          "metric": "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) with re-solved modes; inner treatment: cold_start",
+          "non_converged_subjects": 2,
+          "objective": -64.6143152556689,
+          "omega_variance": 0.028642288122041778,
+          "optimizer": "trust_region_occasion_experimental[cold_start]",
+          "outer_iterations": 14,
+          "parameters": {
+            "CL": 3.9771578700655397,
+            "SIGMA_ADD": 0.08159151660518166,
+            "V": 20.012806270839057
+          },
+          "pi_variance": 0.03731899657024975,
+          "trace": [
+            {
+              "gradient_norm": 381.42092855502216,
+              "iteration": 0,
+              "objective": 82.4160236220694,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 252.97419001364702,
+              "iteration": 1,
+              "objective": 51.797719371549896,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 173.7177118895864,
+              "iteration": 2,
+              "objective": 25.398736816501646,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 614.6972517785581,
+              "iteration": 3,
+              "objective": 3.0082083064004905,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 1221.6498731640434,
+              "iteration": 4,
+              "objective": -17.19434162276447,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 80.10620601661186,
+              "iteration": 5,
+              "objective": -44.010996095538815,
+              "rejected": false,
+              "step": 0.0451361074726967,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 182.71357880695652,
+              "iteration": 6,
+              "objective": -63.44968224328808,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 12.001803729299615,
+              "iteration": 7,
+              "objective": -63.72335769417569,
+              "rejected": false,
+              "step": 0.002997652210065349,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 1.3380960400325033,
+              "iteration": 8,
+              "objective": -64.59700175325564,
+              "rejected": false,
+              "step": 0.26242322365131304,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.2726228590368208,
+              "iteration": 9,
+              "objective": -64.6126128610343,
+              "rejected": false,
+              "step": 0.06849185423542327,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.09271241715452996,
+              "iteration": 10,
+              "objective": -64.61408997417769,
+              "rejected": false,
+              "step": 0.022742495242078366,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.036632910650593396,
+              "iteration": 11,
+              "objective": -64.6142826573849,
+              "rejected": false,
+              "step": 0.008505155525314539,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.013657201543781586,
+              "iteration": 12,
+              "objective": -64.61431121676246,
+              "rejected": false,
+              "step": 0.0032315590623201587,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.005200516012537187,
+              "iteration": 13,
+              "objective": -64.6143152556689,
+              "rejected": false,
+              "step": 0.0012212550842692817,
+              "trust_region_radius": 1.0
+            }
+          ],
+          "wall_ms": 6535.6039169999995
+        },
+        {
+          "accepted_steps": 13,
+          "arm": "warm_start/fd_logdet",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "counters": {
+            "closure_evaluations": 14,
+            "inner_newton_iterations": 537,
+            "objective_evaluations": 15
+          },
+          "metric": "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) with re-solved modes; inner treatment: warm_start",
+          "non_converged_subjects": 0,
+          "objective": -64.61431525609129,
+          "omega_variance": 0.028642288149711197,
+          "optimizer": "trust_region_occasion_experimental[warm_start]",
+          "outer_iterations": 14,
+          "parameters": {
+            "CL": 3.9771578677507033,
+            "SIGMA_ADD": 0.08159151660616548,
+            "V": 20.012806270793387
+          },
+          "pi_variance": 0.03731899656233624,
+          "trace": [
+            {
+              "gradient_norm": 381.42092855502216,
+              "iteration": 0,
+              "objective": 82.4160236220694,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 252.97418996421638,
+              "iteration": 1,
+              "objective": 51.79771937141371,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 173.7177118943231,
+              "iteration": 2,
+              "objective": 25.398736814623142,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 614.6972519121522,
+              "iteration": 3,
+              "objective": 3.0082083023157065,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 1221.6498748530257,
+              "iteration": 4,
+              "objective": -17.194341629134943,
+              "rejected": false,
+              "step": 0.49999999999999994,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 80.1062064932958,
+              "iteration": 5,
+              "objective": -44.010996098125375,
+              "rejected": false,
+              "step": 0.045136107525390344,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 182.7135795214928,
+              "iteration": 6,
+              "objective": -63.44968224416196,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 12.001803716265979,
+              "iteration": 7,
+              "objective": -63.723357696184934,
+              "rejected": false,
+              "step": 0.002997652221111137,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 1.3380957619770815,
+              "iteration": 8,
+              "objective": -64.59700175324228,
+              "rejected": false,
+              "step": 0.2624232233869485,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.27263392201851905,
+              "iteration": 9,
+              "objective": -64.6126128614162,
+              "rejected": false,
+              "step": 0.06849185381399599,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.09271287633597225,
+              "iteration": 10,
+              "objective": -64.61408997439815,
+              "rejected": false,
+              "step": 0.022742494536353353,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.03663330317348999,
+              "iteration": 11,
+              "objective": -64.61428265849035,
+              "rejected": false,
+              "step": 0.008505154772933832,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.013657582093581174,
+              "iteration": 12,
+              "objective": -64.6143112167449,
+              "rejected": false,
+              "step": 0.0032315595562524995,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.005200706753214227,
+              "iteration": 13,
+              "objective": -64.61431525609129,
+              "rejected": false,
+              "step": 0.001221256249643212,
+              "trust_region_radius": 1.0
+            }
+          ],
+          "wall_ms": 38.905375
+        },
+        {
+          "accepted_steps": 15,
+          "arm": "warm_start/logdet_excluded",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "counters": {
+            "closure_evaluations": 16,
+            "inner_newton_iterations": 635,
+            "objective_evaluations": 17
+          },
+          "metric": "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: excluded; inner treatment: warm_start",
+          "non_converged_subjects": 0,
+          "objective": -59.871517726820855,
+          "omega_variance": 0.022914893712644574,
+          "optimizer": "trust_region_occasion_experimental[warm_start]",
+          "outer_iterations": 16,
+          "parameters": {
+            "CL": 3.977933122560781,
+            "SIGMA_ADD": 0.066897368580112,
+            "V": 20.00293502518251
+          },
+          "pi_variance": 0.03174787557346593,
+          "trace": [
+            {
+              "gradient_norm": 396.3576216074126,
+              "iteration": 0,
+              "objective": 82.4160236220694,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 252.2895611217422,
+              "iteration": 1,
+              "objective": 54.714124764978564,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 205.4030667998427,
+              "iteration": 2,
+              "objective": 29.627457354594938,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 266.65794028612385,
+              "iteration": 3,
+              "objective": 15.371099554444449,
+              "rejected": false,
+              "step": 0.25000000000000006,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 215.15919392575879,
+              "iteration": 4,
+              "objective": -0.7595413613443647,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 238.56713198705665,
+              "iteration": 5,
+              "objective": -11.47888304435474,
+              "rejected": false,
+              "step": 0.25000000000000006,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 207.58818908077154,
+              "iteration": 6,
+              "objective": -27.617394987495004,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 210.1364748040382,
+              "iteration": 7,
+              "objective": -43.45470191771571,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 174.960114351308,
+              "iteration": 8,
+              "objective": -55.20934455646166,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 106.80957259916856,
+              "iteration": 9,
+              "objective": -57.807362491900044,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 16.298376919428932,
+              "iteration": 10,
+              "objective": -58.33449542278156,
+              "rejected": false,
+              "step": 0.0625,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 13.198816864765778,
+              "iteration": 11,
+              "objective": -58.959592071149764,
+              "rejected": false,
+              "step": 0.0625,
+              "trust_region_radius": 0.0625
+            },
+            {
+              "gradient_norm": 4.264766027283526,
+              "iteration": 12,
+              "objective": -59.23684004370992,
+              "rejected": false,
+              "step": 0.12499999999999999,
+              "trust_region_radius": 0.125
+            },
+            {
+              "gradient_norm": 0.7730878304227563,
+              "iteration": 13,
+              "objective": -59.85417239844058,
+              "rejected": false,
+              "step": 0.125,
+              "trust_region_radius": 0.125
+            },
+            {
+              "gradient_norm": 0.020903584057487046,
+              "iteration": 14,
+              "objective": -59.87039746004985,
+              "rejected": false,
+              "step": 0.03495804071973591,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 0.000012272126443756465,
+              "iteration": 15,
+              "objective": -59.871517726820855,
+              "rejected": false,
+              "step": 0.0005917075750516603,
+              "trust_region_radius": 0.25
+            }
+          ],
+          "wall_ms": 12.682875
+        },
+        {
+          "accepted_steps": 13,
+          "arm": "warm_start_with_predictor/fd_logdet",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "counters": {
+            "closure_evaluations": 14,
+            "inner_newton_iterations": 467,
+            "objective_evaluations": 15
+          },
+          "metric": "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) with re-solved modes; inner treatment: warm_start_with_predictor",
+          "non_converged_subjects": 0,
+          "objective": -64.61431525610465,
+          "omega_variance": 0.02864228814649374,
+          "optimizer": "trust_region_occasion_experimental[warm_start_with_predictor]",
+          "outer_iterations": 14,
+          "parameters": {
+            "CL": 3.977157865005876,
+            "SIGMA_ADD": 0.08159151660470434,
+            "V": 20.012806270772376
+          },
+          "pi_variance": 0.03731899656589798,
+          "trace": [
+            {
+              "gradient_norm": 381.42092855502216,
+              "iteration": 0,
+              "objective": 82.4160236220694,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 252.97418995160385,
+              "iteration": 1,
+              "objective": 51.79771937137873,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 173.71771188356823,
+              "iteration": 2,
+              "objective": 25.3987368141526,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 614.6972518811971,
+              "iteration": 3,
+              "objective": 3.008208300040737,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 1221.649874811628,
+              "iteration": 4,
+              "objective": -17.194341631802192,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 80.10620651764422,
+              "iteration": 5,
+              "objective": -44.01099609735335,
+              "rejected": false,
+              "step": 0.04513610752432478,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 182.71357956110995,
+              "iteration": 6,
+              "objective": -63.44968224391278,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 12.001803712588272,
+              "iteration": 7,
+              "objective": -63.72335769606018,
+              "rejected": false,
+              "step": 0.0029976522218124013,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 1.3380959977410047,
+              "iteration": 8,
+              "objective": -64.5970017532112,
+              "rejected": false,
+              "step": 0.26242322341696817,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.27262035363349285,
+              "iteration": 9,
+              "objective": -64.61261286144816,
+              "rejected": false,
+              "step": 0.06849185381696095,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.09271271101441399,
+              "iteration": 10,
+              "objective": -64.61408997440336,
+              "rejected": false,
+              "step": 0.02274249450219717,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.03663303953076521,
+              "iteration": 11,
+              "objective": -64.61428265849142,
+              "rejected": false,
+              "step": 0.008505154728364451,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.013657596561141553,
+              "iteration": 12,
+              "objective": -64.61431121679067,
+              "rejected": false,
+              "step": 0.003231559499451716,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.005200692150249701,
+              "iteration": 13,
+              "objective": -64.61431525610465,
+              "rejected": false,
+              "step": 0.0012212561596804871,
+              "trust_region_radius": 1.0
+            }
+          ],
+          "wall_ms": 38.397875
+        },
+        {
+          "accepted_steps": 13,
+          "arm": "inexact_inner_1/fd_logdet",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "counters": {
+            "closure_evaluations": 14,
+            "inner_newton_iterations": 467,
+            "objective_evaluations": 15
+          },
+          "metric": "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) with re-solved modes; inner treatment: inexact_inner_1",
+          "non_converged_subjects": 0,
+          "objective": -64.61431525610453,
+          "omega_variance": 0.028642288147841956,
+          "optimizer": "trust_region_occasion_experimental[inexact_inner_1]",
+          "outer_iterations": 14,
+          "parameters": {
+            "CL": 3.9771578653807653,
+            "SIGMA_ADD": 0.08159151660471982,
+            "V": 20.012806270758812
+          },
+          "pi_variance": 0.037318996565712484,
+          "trace": [
+            {
+              "gradient_norm": 381.4209286553982,
+              "iteration": 0,
+              "objective": 82.4160236220694,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 252.97418999269524,
+              "iteration": 1,
+              "objective": 51.79771938385027,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 173.71771191082854,
+              "iteration": 2,
+              "objective": 25.398736822324402,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 614.697251920836,
+              "iteration": 3,
+              "objective": 3.0082083125987147,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 1221.6498750063297,
+              "iteration": 4,
+              "objective": -17.194341617162216,
+              "rejected": false,
+              "step": 0.49999999999999994,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 80.10620654268673,
+              "iteration": 5,
+              "objective": -44.01099609364842,
+              "rejected": false,
+              "step": 0.04513610753600516,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 182.71357936494397,
+              "iteration": 6,
+              "objective": -63.449682243744185,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 12.00180372089188,
+              "iteration": 7,
+              "objective": -63.72335769536562,
+              "rejected": false,
+              "step": 0.0029976522189196528,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 1.3380959283335048,
+              "iteration": 8,
+              "objective": -64.59700175318075,
+              "rejected": false,
+              "step": 0.2624232235007852,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.27261913471662674,
+              "iteration": 9,
+              "objective": -64.61261286145002,
+              "rejected": false,
+              "step": 0.06849185387754364,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.09271277094614556,
+              "iteration": 10,
+              "objective": -64.61408997440233,
+              "rejected": false,
+              "step": 0.022742494529383348,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.03663328975510136,
+              "iteration": 11,
+              "objective": -64.61428265849048,
+              "rejected": false,
+              "step": 0.008505154765734031,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.0136576440672845,
+              "iteration": 12,
+              "objective": -64.61431121679068,
+              "rejected": false,
+              "step": 0.003231559523105485,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.005200687902124078,
+              "iteration": 13,
+              "objective": -64.61431525610453,
+              "rejected": false,
+              "step": 0.0012212561796153601,
+              "trust_region_radius": 1.0
+            }
+          ],
+          "wall_ms": 33.262541999999996
+        },
+        {
+          "accepted_steps": 13,
+          "arm": "inexact_inner_3/fd_logdet",
+          "boundary_diagnostics": [],
+          "converged": true,
+          "counters": {
+            "closure_evaluations": 14,
+            "inner_newton_iterations": 467,
+            "objective_evaluations": 15
+          },
+          "metric": "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) with re-solved modes; inner treatment: inexact_inner_3",
+          "non_converged_subjects": 0,
+          "objective": -64.6143152561045,
+          "omega_variance": 0.02864228814959593,
+          "optimizer": "trust_region_occasion_experimental[inexact_inner_3]",
+          "outer_iterations": 14,
+          "parameters": {
+            "CL": 3.9771578650059025,
+            "SIGMA_ADD": 0.08159151660469623,
+            "V": 20.01280627085215
+          },
+          "pi_variance": 0.037318996565518694,
+          "trace": [
+            {
+              "gradient_norm": 381.42092859709874,
+              "iteration": 0,
+              "objective": 82.4160236220694,
+              "rejected": true,
+              "step": 0.0,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 252.9741899751772,
+              "iteration": 1,
+              "objective": 51.797719377613326,
+              "rejected": false,
+              "step": 0.25,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 173.7177118986704,
+              "iteration": 2,
+              "objective": 25.39873681708205,
+              "rejected": false,
+              "step": 0.24999999999999997,
+              "trust_region_radius": 0.25
+            },
+            {
+              "gradient_norm": 614.6972519073929,
+              "iteration": 3,
+              "objective": 3.008208304045006,
+              "rejected": false,
+              "step": 0.5,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 1221.6498749590373,
+              "iteration": 4,
+              "objective": -17.194341629959183,
+              "rejected": false,
+              "step": 0.5000000000000001,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 80.10620652289424,
+              "iteration": 5,
+              "objective": -44.01099609971781,
+              "rejected": false,
+              "step": 0.04513610752614094,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 182.7135793348276,
+              "iteration": 6,
+              "objective": -63.449682244933754,
+              "rejected": false,
+              "step": 0.4999999999999999,
+              "trust_region_radius": 0.5
+            },
+            {
+              "gradient_norm": 12.001803710188929,
+              "iteration": 7,
+              "objective": -63.723357696386906,
+              "rejected": false,
+              "step": 0.0029976522179188487,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 1.3380958826041047,
+              "iteration": 8,
+              "objective": -64.59700175318538,
+              "rejected": false,
+              "step": 0.26242322346930125,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.2726235848835039,
+              "iteration": 9,
+              "objective": -64.61261286142818,
+              "rejected": false,
+              "step": 0.06849185388961904,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.09271257140744328,
+              "iteration": 10,
+              "objective": -64.61408997440174,
+              "rejected": false,
+              "step": 0.022742494538765513,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.03663320029051946,
+              "iteration": 11,
+              "objective": -64.614282658491,
+              "rejected": false,
+              "step": 0.008505154742888914,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.013657736656570581,
+              "iteration": 12,
+              "objective": -64.61431121679033,
+              "rejected": false,
+              "step": 0.003231559534196971,
+              "trust_region_radius": 1.0
+            },
+            {
+              "gradient_norm": 0.005200719304822721,
+              "iteration": 13,
+              "objective": -64.6143152561045,
+              "rejected": false,
+              "step": 0.00122125623924803,
+              "trust_region_radius": 1.0
+            }
+          ],
+          "wall_ms": 37.535542
+        }
+      ],
+      "latent_width": 7,
+      "occasions_per_subject": 6,
+      "start": {
+        "CL": 3.0,
+        "SIGMA_ADD": 0.4,
+        "V": 24.0,
+        "omega_variance": 0.04,
+        "pi_variance": 0.01
+      },
+      "subjects": 8,
+      "theta_dim": 5,
+      "truth": {
+        "CL": 4.0,
+        "SIGMA_ADD": 0.2,
+        "V": 20.0,
+        "omega_variance": 0.09,
+        "pi_variance": 0.04
+      }
+    }
+  ],
+  "issue": 21,
+  "joint_map": {
+    "final_change": 5.771573794083875e-11,
+    "iterations": 6,
+    "objective": "joint_penalized_map over (eta_1..N, Omega) at the Laplace-fitted fixed effects and residual scale; NOT LaplaceContinuous",
+    "omega_joint_map": [
+      [
+        0.01815794008968557,
+        -0.005657050199466123
+      ],
+      [
+        -0.005657050199466123,
+        0.01140039076941727
+      ]
+    ],
+    "omega_laplace": [
+      [
+        0.01857424812088318,
+        -0.005755630114575069
+      ],
+      [
+        -0.005755630114575069,
+        0.011509198168090868
+      ]
+    ],
+    "omega_truth": [
+      [
+        0.05,
+        0.01
+      ],
+      [
+        0.01,
+        0.04
+      ]
+    ],
+    "subjects": 6
+  },
+  "max_iterations": 60,
+  "spike": "joint_fisher_step_spike"
+}

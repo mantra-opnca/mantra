@@ -83,6 +83,11 @@ pub enum PopulationGradientKind {
     PopulationLaplaceNllGradientViaImplicitFunctionTheorem,
     /// Exact full `laplace_nll` gradient obtained with the conditional-mode adjoint equation.
     PopulationLaplaceNllGradientViaImplicitAdjoint,
+    /// The occasion-aware (`[eta; kappa]`, `joint_laplace`) population `laplace_nll` gradient
+    /// (issue #52 Stage 4): the conditional term exactly via the envelope theorem, the
+    /// log-determinant term by the candidate its `random_effect_treatment` declares
+    /// (`crate::occasion_population_closure`).
+    PopulationOccasionLaplaceNllGradient,
 }
 
 /// The vector-shaped analogue of `InformationMatrix`: same declared-treatment metadata
@@ -117,11 +122,13 @@ pub struct PopulationGradientDecomposition {
     pub subjects: Vec<SubjectGradientContribution>,
 }
 
-/// Names every `theta = [fixed_log; residual_log; omega_log_cholesky]` coordinate from the
-/// compiled plan's own semantic ids (fixed/residual) and the Omega chart's row-major
-/// `(a,b)` convention (`SpdPoint::coordinates`), mirroring `parameter_names`'s "never assume
-/// fixed CL/V/Ka-style names" discipline.
-fn theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
+/// Names every `theta = [fixed_log; residual_log; omega_log_cholesky; pi_log_cholesky]`
+/// coordinate from the compiled plan's own semantic ids (fixed/residual) and the Omega/Pi
+/// charts' row-major `(a,b)` convention (`SpdPoint::coordinates`), mirroring `parameter_names`'s
+/// "never assume fixed CL/V/Ka-style names" discipline. The `pi_log_cholesky_*` block (issue #52
+/// Stage 4) is empty for a plan without an occasion block, so the eta-only closures — which
+/// reject occasion blocks outright — never see it.
+pub(crate) fn theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
     let mut names: Vec<String> = model
         .fixed_parameter_ids
         .iter()
@@ -137,6 +144,12 @@ fn theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
     for a in 0..d {
         for b in 0..=a {
             names.push(format!("omega_log_cholesky_{a}_{b}"));
+        }
+    }
+    let r = model.kappa_dimension();
+    for a in 0..r {
+        for b in 0..=a {
+            names.push(format!("pi_log_cholesky_{a}_{b}"));
         }
     }
     names
