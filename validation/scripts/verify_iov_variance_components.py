@@ -96,6 +96,48 @@ if args.mode != "cohort":
         f"continuity: the gap at pi={smallest[0]} is still {smallest[1]:.3g} nats",
     )
 
+    # Decision Gate 1: the nats screening rule must track joint_laplace into the boundary, where the
+    # relative rule does not. This is the check that would have caught the defect Gate 1 fixed: the
+    # relative rule pins every coordinate once 1/pi^2 dominates, so its error stops shrinking with pi
+    # even as the quantity it is approximating does.
+    screened = [
+        r
+        for r in continuity["rows"]
+        if finite(r.get("composed_nats_screening_minus_joint"))
+        and finite(r.get("composed_minus_joint"))
+    ]
+    check(len(screened) >= 3, "continuity: too few rows with both screening rules")
+    for row in screened:
+        nats = abs(row["composed_nats_screening_minus_joint"])
+        relative = abs(row["composed_minus_joint"])
+        # Never worse than the rule it replaces, allowing for rounding where the two agree exactly.
+        check(
+            nats <= relative + 1e-9,
+            f"continuity: at pi={row['pi']} the nats screening rule is {nats:.3g} nats from "
+            f"joint_laplace against the relative rule's {relative:.3g}",
+        )
+        # And bounded on its own terms. Where the exact gain is large enough to be worth keeping,
+        # the composed value must stay below the eta-only objective as the exact one does, rather
+        # than rising above it the way the relative rule did. Deeper into the boundary the rule
+        # legitimately pins everything — each coordinate's own gain really is below the threshold —
+        # so there only the size of the miss is checked, against the gain itself.
+        gain = row.get("composed_nats_screening_minus_eta_only")
+        exact_gain = row.get("joint_minus_eta_only")
+        if finite(gain) and finite(exact_gain):
+            if exact_gain < -0.1:
+                check(
+                    gain < 0.0,
+                    f"continuity: at pi={row['pi']} the nats screening rule puts the composed "
+                    f"objective {gain:.3g} above the eta-only objective, where the exact value is "
+                    f"{exact_gain:.3g} below it",
+                )
+            else:
+                check(
+                    abs(gain) <= abs(exact_gain) + 1e-2,
+                    f"continuity: at pi={row['pi']} the nats screening rule misses the eta-only "
+                    f"objective by {gain:.3g}, more than the {exact_gain:.3g} gain it approximates",
+                )
+
     for row in sections["information"]["result"]["rows"]:
         check(
             row["max_relative_step_disagreement"] < 0.25,

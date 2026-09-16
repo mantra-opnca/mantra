@@ -363,7 +363,7 @@ it.
 The re-run set is a deterministic function of the first pass (worst first, ties on subject order), so
 the objective stays bitwise identical across thread counts.
 
-## Decision Gate 1
+## Decision Gate 1 — decided
 
 RQ1 now has accuracy and cost evidence for all five strategies (README §4). What it shows, without
 choosing defaults:
@@ -440,7 +440,40 @@ The RQ2–RQ4 evidence (README §6) adds four findings, and still picks nothing:
   K = 16 against 0.3), and at π_true = 0 the estimate sits on or near the boundary in 8–15 of 20
   replicates with a median LRT of 0, as the 50:50 χ²₀:χ²₁ mixture predicts.
 
-- **Still needed before Gate 1:** nothing further in evidence — the grid (`just
-  iov-variance-components-full`) and the K = 181 cohort profile (`just iov-variance-components-cohort`)
-  are both recorded in §6. What remains is the choices themselves: the nats tolerance and whatever
-  population-level guard joins it, the search direction, and the screening rule's behaviour as π → 0.
+### The choices
+
+**Gate 1 is decided.** `ComposedLatentTreatmentPolicy::production()` is the policy, and
+`PRODUCTION_POPULATION_CARRY_OVER_BUDGET_NATS` the budget that joins it. The evidence for each is in
+[README §7](README.md#7-decision-gate-1-the-guards-and-the-chosen-policy); the mechanisms are the
+four guards above.
+
+| Choice | Decided | Why, in one line |
+|---|---|---|
+| Structural trimming | on | Exact, never worse. |
+| Screening rule | `EstimatedNats { 1e-3 }` | The relative rule pins everything as π → 0; this holds the same design to 0.003 nats and matches it exactly at π ≥ 0.03. |
+| Carry-over check | lookahead-1 | As accurate as full-width on every case measured, at a cost independent of `K`. |
+| Carry-over tolerance | `PerSwitch { 1e-4, floor 1e-2 }` | An absolute tolerance rejects the rich subjects the fallback costs most on: 2.4 s against joint's 1.8 s at K = 181, where the per-switch form keeps the block result in 32 ms. |
+| Search direction | `LookaheadJacobian` | Converges on 298 of 300 cohort subjects; the arrow direction stalls on 35–50 and each pays twice. |
+| Mode guard | 3 prior sd | A far root 4.17 sd out survived every nats tolerance (+27.6 nats). 6 misses it, 4 leaves +7.8, 3 leaves +0.20. |
+| Population budget | 0.1 nats | Bounds accumulated *estimated* error, which a per-subject rule cannot: +0.138 → +0.041 nats for 7 re-runs at π = 0.57. |
+| Tail gating | none | Lookahead-1's tail indicator maxes at 0.15 across the cohort and moves the estimate by ≤ 0.006 nats. Revisit on a long-half-life design. |
+
+Three findings shaped the choices more than the sweeps did:
+
+- **The two guards are complementary, and neither substitutes for the other.** The population budget
+  does *not* catch a far root: the far root's own estimate is small by construction, so at π = 0.8 the
+  budget moved +27.58 nats to +27.53. The mode guard does not bound accumulated error either — it
+  fires on nothing at π ≤ 0.57, where the budget does its work.
+- **The mode guard never drops a subject.** It sends it to the exact carrier, so a tight limit costs
+  time, not correctness. That is what makes 3 prior standard deviations acceptable when a genuinely
+  distant mode is possible: those subjects are evaluated exactly, just more slowly.
+- **A subject's contribution to the population objective is the wrong scale for its tolerance.** See
+  the negative result under the per-switch tolerance above.
+
+### What Gate 1 did not settle
+
+- `linearized_kappa`'s speed. It stays in issue #52: a first-order-only pass would remove its
+  full-width second-order cost, and only then is FOCE a candidate for anything.
+- Whether the lookahead should rise adaptively on a design whose carry-over reaches two or more
+  segments ahead. Nothing measured so far asks for it.
+- Every value above is a *default*, not a bound: the policy is still explicit at every call site.

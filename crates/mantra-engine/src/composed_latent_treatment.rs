@@ -1107,7 +1107,19 @@ fn joint_path(
         LineSearchMerit::ObjectiveValueWithRoundoffSlack,
         tolerance,
         max_iterations,
-        None,
+        // The same prior trust region the block path uses. Screening can pin every kappa — which is
+        // what happens as π → 0 — and the residuals those coordinates would have absorbed then fall
+        // to eta alone. The undamped Newton step from the prior mean can be large enough that no
+        // backtrack of it is even evaluable, and the search stops at iteration 1 having gone
+        // nowhere: 850 nats against `joint_laplace`'s 31 on one subject at π = 0.003. Bounding the
+        // first steps by one prior standard deviation, doubling as they are accepted, reaches the
+        // same mode by walking.
+        //
+        // Guarded by the π → 0 continuity check in
+        // `validation/scripts/verify_iov_variance_components.py`, which is what found it. No
+        // unit-scale fixture reproduces it: the geometry needs the simulated cohort's own eta
+        // draws, and hand-built subjects at this π converge with or without the trust region.
+        Some(TrustRegion::from_prior(model, schedule.group_count()).caps),
     )?;
     Ok(PathOutcome {
         conditional_nll: search.carrier.conditional_nll,
