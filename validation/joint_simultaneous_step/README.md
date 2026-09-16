@@ -18,11 +18,19 @@ experimental variable.
   search after its initialization** — and on the nonlinear `generic_ode` fixture it does so in
   **11 outer iterations against RTR's 65, 28× less wall time** (343 ms vs. 9650 ms). The carried
   `eta` ends within 1e-4–5e-3 of the conditional modes.
-- **Its weakness is the convergence tail.** On two fixtures (`tier4_moderate`, `near_singular_omega`)
-  the iteration reaches its basin in ~10 steps and then creeps linearly for 60–190 more, because
-  the quadratic model's curvature is `J`'s exact joint Hessian without the log-determinant term's
-  curvature; near the fixed point the Newton model is wrong by exactly that term. Adding it (fourth
-  order) or a secant correction is the next round.
+- **Round 1's weakness was the convergence tail; round 2 step 1 removes it.** With the
+  log-determinant's curvature excluded from the model, two fixtures (`tier4_moderate`,
+  `near_singular_omega`) reached their basin in ~10 steps and then crept linearly for 60–190
+  more — near the fixed point the Newton model was wrong by exactly that term. With its exact
+  fourth-order curvature in the model (`LogDetCurvature::Exact`,
+  `mantra_information::subject_half_logdet_jet_at`), terminal convergence is quadratic on both
+  (gradient 3.7 → 0.41 → 0.015 → 1.7e-4 over the last four steps on `near_singular_omega`):
+  **136 → 26 and 189 → 72 iterations**, the same fixed points, and no change on the four fixtures
+  that had no tail. What remains on Tier 4 is the scalar Levenberg–Marquardt damping fighting an
+  indefinite model (23 rejected trials, damping ending at 47) — a step-control question, not a
+  model one (§3, "where it drags"). The price is one Hessian-graded fourth-order pass per subject
+  per trial: **2.4× wall per fit on the nonlinear `generic_ode` fixture (still 10× under RTR)
+  and 3.4× on Tier 4** (155 ms per trial at `D = 13`).
 - **The joint-penalized merit (joint MAP) converges fastest and is biased everywhere:** marginal
   objective 0.4–13.6 nats worse, fixed effects 5–80% off, Omega diagonals shrunk 0.4–1.0× —
   issue #21 Q1 as a number. Acceptance must be on a marginal-consistent merit.
@@ -76,8 +84,13 @@ that ratio. Nothing re-converges `eta`.
 
 The Laplace merit's gradient is exact: the log-determinant's `theta`- and `eta`-derivatives come
 from third-order joint derivatives at the carried `eta`
-(`subject_half_logdet_and_gradient_at`); its curvature is excluded from the model, which is
-the source of the linear tail (§3). Every simultaneous arm reports, post hoc, the marginal
+(`subject_half_logdet_and_gradient_at`). Its curvature enters the model according to
+`LogDetCurvature`: `excluded` (round 1's baseline, the source of the linear tail in §3) or
+`exact` — the partial Hessian of `½ log det H_etaeta,i` over `(theta, eta_i)`,
+`½[tr(H⁻¹ ∂²H/∂x∂y) − tr(H⁻¹∂H/∂x · H⁻¹∂H/∂y)]`, from one `GradingPolicy::Hessian` fourth-order
+pass per subject per trial (`subject_half_logdet_jet_at`; the same jet the dense RTR closure
+consumes, contracted at the carried `eta` with no implicit `eta_hat(theta)` chain). Both are
+checked against central differences of the exact gradient in `mantra-information`'s tests. Every simultaneous arm reports, post hoc, the marginal
 `LaplaceContinuous` at its final `theta` with the modes re-converged, the gap to RTR's objective,
 the fixed-effect and Omega distance to RTR's estimate, and how far the carried `eta` ended from the
 modes. Not reachable from `OptimizerKind`/the CLI (same status as `fit_rtr_intrinsic_experimental`).
@@ -88,7 +101,8 @@ modes. Not reachable from `OptimizerKind`/the CLI (same status as `fit_rtr_intri
 |---|---|
 | `rtr` | `fit_rtr`: nested profiling, exact cross-block IFT Hessian, trust region on the marginal objective |
 | `rtr_cross_blocks_masked` | `fit_rtr` with every cross block of its Hessian model zeroed, nothing else changed (Q2 in isolation) |
-| `simultaneous/laplace_at_eta/modes` | the joint step, Laplace merit, `eta` initialized at the conditional modes of the initial `theta` (the only mode search it runs) |
+| `simultaneous/laplace_at_eta/modes` | the joint step, Laplace merit, `eta` initialized at the conditional modes of the initial `theta` (the only mode search it runs), log-determinant curvature excluded (round 1's baseline) |
+| `simultaneous/laplace_at_eta/modes/exact_curvature` | the same with the log-determinant's exact fourth-order curvature in the model (round 2, step 1) |
 | `simultaneous/laplace_at_eta/zero` | the same, `eta` initialized at zero (no mode search anywhere) |
 | `simultaneous/joint_penalized/modes` | the joint step on the joint penalized merit |
 
@@ -113,16 +127,19 @@ relative fixed-effect distance to RTR's estimate; `Ω ratio` the diagonal ratios
 | issue21_six_subject_iv | `rtr` | yes | 15 | −20.9097 | | | | | 27 ms |
 | | `rtr_cross_blocks_masked` | yes | 16 | −20.9097 | +8e-14 | 0.00% | | | 19 ms |
 | | `simultaneous/laplace_at_eta/modes` | yes | 12 | −20.9097 | +1.7e-7 | 0.00% | 1.000, 1.000 | 3.8e-4 | 4 ms |
+| | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 12 | −20.9097 | +1.6e-7 | 0.00% | 1.000, 1.000 | 3.8e-4 | 10 ms |
 | | `simultaneous/laplace_at_eta/zero` | yes | 13 | −20.9097 | +2.5e-6 | 0.01% | 1.001, 1.001 | 3.8e-4 | 4 ms |
 | | `simultaneous/joint_penalized/modes` | yes | 12 | −19.5297 | **+1.38** | 22.4% | 0.995, 0.998 | 1e-8 | 2 ms |
 | tier1_well_conditioned | `rtr` | yes | 10 | −116.5725 | | | | | 28 ms |
 | | `rtr_cross_blocks_masked` | yes | 11 | −116.5725 | −3e-10 | 0.00% | | | 28 ms |
 | | `simultaneous/laplace_at_eta/modes` | yes | 10 | −116.5725 | +1.5e-6 | 0.01% | 1.000 | 2.7e-4 | 6 ms |
+| | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 10 | −116.5725 | +1.5e-6 | 0.01% | 1.000 | 2.7e-4 | 18 ms |
 | | `simultaneous/laplace_at_eta/zero` | yes | 10 | −116.5725 | +1.5e-6 | 0.01% | 1.000 | 2.7e-4 | 5 ms |
 | | `simultaneous/joint_penalized/modes` | yes | 10 | −116.1621 | **+0.41** | 5.1% | 0.996 | 7e-7 | 3 ms |
 | mixed_domain_chart | `rtr` | yes | 6 | 18.1781 | | | | | 131 ms |
 | | `rtr_cross_blocks_masked` | yes | 7 | 18.1781 | −5e-8 | 0.00% | | | 140 ms |
 | | `simultaneous/laplace_at_eta/modes` | yes | 4 | 18.1781 | +3.7e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 12 ms |
+| | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 3 | 18.1781 | +3.6e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 69 ms |
 | | `simultaneous/laplace_at_eta/zero` | yes | 13 | 18.1781 | +3.7e-5 | 0.04% | 1.000, 1.000 | 3.1e-3 | 30 ms |
 | | `simultaneous/joint_penalized/modes` | yes | 3 | 22.2373 | **+4.06** | 10.2% | 0.993, 0.974 | 4e-8 | 4 ms |
 
@@ -133,16 +150,19 @@ relative fixed-effect distance to RTR's estimate; `Ω ratio` the diagonal ratios
 | tier4_moderate | `rtr` | **no** (collapsed) | 40 | −9.7916 | | | | | 2302 ms | 2.5 |
 | | `rtr_cross_blocks_masked` | **no** (collapsed) | 50 | −10.7315 | −0.94 | 10.5% | | | 1627 ms | 49 |
 | | `simultaneous/laplace_at_eta/modes` | yes | 189 | −10.8753 | **−1.08** | 11.7% | 0.87, 1.06, 1.07 | 4.4e-3 | 2486 ms | 9.9e-3 |
+| | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | **72** | −10.8806 | **−1.09** | 11.7% | 0.87, 1.06, 1.06 | 4.3e-3 | 11288 ms | 5.6e-3 |
 | | `simultaneous/laplace_at_eta/zero` | yes | 199 | −10.8756 | **−1.08** | 11.7% | 0.87, 1.06, 1.07 | 4.4e-3 | 2593 ms | 9.7e-3 |
 | | `simultaneous/joint_penalized/modes` | error | | | | | | | | Cholesky failed at a trial |
 | near_singular_omega | `rtr` | yes | 10 | −32.9843 | | | | | 60 ms | 1e-8 |
 | | `rtr_cross_blocks_masked` | yes | 11 | −32.9843 | −6e-10 | 0.00% | | | 65 ms | 7e-6 |
 | | `simultaneous/laplace_at_eta/modes` | yes | 136 | −32.9843 | +3.2e-5 | 0.08% | 1.000, 1.002, 1.001 | 5.0e-3 | 93 ms | 9.8e-3 |
+| | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | **26** | −32.9843 | +3.6e-5 | 0.07% | 1.000, 1.002, 1.001 | 5.0e-3 | 156 ms | 1.7e-4 |
 | | `simultaneous/laplace_at_eta/zero` | yes | 74 | −32.9843 | +4.2e-5 | 0.08% | 1.000, 1.002, 1.001 | 5.0e-3 | 52 ms | 9.7e-3 |
 | | `simultaneous/joint_penalized/modes` | no | 200 | −19.3995 | **+13.6** | 80.8% | 0.91, 0.40, 15.0 | 1.2e-4 | 41 ms | 73 |
 | tier6_generic_ode_nonlinear | `rtr` | yes | 65 | 0.50251 | | | | | 9650 ms | 2e-5 |
 | | `rtr_cross_blocks_masked` | yes | 36 | 0.50251 | +8e-7 | 0.00% | | | 10196 ms | 1e-6 |
 | | `simultaneous/laplace_at_eta/modes` | yes | **11** | 0.50251 | −4.9e-6 | 0.05% | 1.000 | 9.4e-5 | **343 ms** | 5e-4 |
+| | `simultaneous/laplace_at_eta/modes/exact_curvature` | yes | 11 | 0.50251 | −4.9e-6 | 0.05% | 1.000 | 9.4e-5 | 1005 ms | 4e-4 |
 | | `simultaneous/laplace_at_eta/zero` | no | 200 | 1265.8 | +1.27e3 | 275% | 0.19 | 1.3 | 1941 ms | 7e11 |
 | | `simultaneous/joint_penalized/modes` | yes | 12 | 1.25887 | **+0.76** | 18.4% | 1.000 | 2e-7 | 331 ms | 2e-4 |
 
@@ -158,11 +178,19 @@ Reading the tables:
   the dense fourth-order closure; it lands 4.9e-6 nats *below* RTR's objective with the carried
   `eta` within 1e-4 of the modes. On the closed-form fixtures it matches RTR's iteration count
   and is 5–11× faster per fit because it never runs a mode search.
-- **Where it drags.** `tier4_moderate` and `near_singular_omega`: 74–199 iterations. The trace
-  is the signature of a Newton method with a wrong Hessian near its fixed point — the merit is
-  within 1e-5 of its final value after ~10 iterations, and the gradient norm then decays by
-  ~1% per step. The missing curvature is the log-determinant term's; its second derivatives are
-  fourth order in the model and were deliberately not built here.
+- **Where it dragged, and what the exact curvature does about it.** With the log-determinant
+  curvature excluded, `tier4_moderate` and `near_singular_omega` take 74–199 iterations: the
+  merit is within 1e-5 of its final value after ~10 and the gradient then decays ~1% per step,
+  the signature of a Newton method with a wrong Hessian near its fixed point. With the exact
+  curvature the terminal phase is quadratic on both — `near_singular_omega` needs 26 iterations
+  (4 rejected), the last four with gradient norms 3.7, 0.41, 0.015, 1.7e-4; `tier4_moderate`
+  needs 72 (23 rejected) and ends the same way (0.15, 0.066, 0.0056). Tier 4's remaining
+  iterations are the scalar Levenberg–Marquardt damping's doing, not the model's: the exact
+  model is indefinite away from the fixed point, `lambda` climbs by rejection (ending at 47) and
+  decays by thirds, and the trace shows runs of nine rejected trials before a 1e-5 step is
+  accepted. That is exactly the robustness question a trust region on the joint step (§5 item 3)
+  is for. The fixed points are unchanged (merits agree to 1e-3, `|η−η̂|` unchanged), and the
+  four fixtures that had no tail are unchanged at 3–12 iterations.
 - **The merit is the whole question.** The joint penalized merit reaches its fixed point in 3–12
   iterations on every fixture where it does not fail, and that fixed point is never the marginal
   optimum: fixed effects off by 5–80%, Omega shrunk (0.40× on the near-singular fixture's
@@ -234,19 +262,17 @@ damping instead of a trust region on the joint step); no log-determinant curvatu
 no Monte Carlo replicate study; no occasion-level fixture (the IOV substrate is
 `validation/iov_fitting/`). The next round, in the order the evidence argues for:
 
-1. **Put the log-determinant curvature into the Laplace-merit model.** The tail on
-   `tier4_moderate`/`near_singular_omega` is the only thing separating this method from RTR's
-   iteration count on every fixture. Its second derivatives at the carried `eta` are fourth-order
-   joint derivatives, which `conditional_nll_joint_higher_order_derivatives` already produces
-   under `GradingPolicy::Hessian` for the eta-only carrier — the `theta`-`theta` block of exactly
-   this term is what the dense RTR closure assembles today (`population_conditional_nll_closure.rs`,
-   the `d2_g`/`logdet_hessian_ab` loop); the `theta`-`eta` and `eta`-`eta` blocks are the same
-   contractions with `eta` indices. Cost: one Hessian-graded fourth-order pass per subject per
-   trial, i.e. what RTR pays per iteration, but with no mode search. Measure the same six
-   fixtures; the expected result is 10–15 iterations everywhere.
-2. **If (1) is too expensive on `generic_ode`, a secant update of the log-determinant blocks
-   only** (SR1 on the difference between the exact merit gradient and `J`'s model gradient),
-   keeping `J`'s Hessian exact. Cheaper than (1), and the comparison decides which one ships.
+1. **Done: the log-determinant curvature in the Laplace-merit model** (`LogDetCurvature::Exact`,
+   `subject_half_logdet_jet_at`). Terminal convergence is quadratic on both tail fixtures
+   (136 → 26, 189 → 72 iterations, same fixed points; unchanged elsewhere). Cost of the
+   Hessian-graded fourth-order pass per subject per trial, measured: Tier 6 `generic_ode`
+   418 → 1005 ms per fit (12 trials; still 10× under RTR's 10.1 s), Tier 4 (`D = 13`)
+   3.3 → 11.3 s per fit (155 ms per trial against 17 ms). The remaining Tier 4 iterations are
+   step control, not curvature (§3).
+2. **A secant update of the log-determinant blocks only** (per-subject SR1 on the difference of
+   the exact log-determinant gradients, keeping `J`'s Hessian exact) — built next as a comparison
+   arm, because the fourth-order pass is 2.4–3.4× per trial and the comparison decides which
+   ships.
 3. **A trust region on the joint step** (Steihaug–Toint tCG against the arrow operator, whose
    matvec is one `q x q` solve per subject) in place of the scalar damping, so the method's
    robustness story matches RTR's before it is compared at scale.

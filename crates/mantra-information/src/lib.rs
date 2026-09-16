@@ -12,8 +12,8 @@ pub use population_conditional_nll_closure::{
     population_laplace_nll_implicit_function_theorem_closure_cached,
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
     population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
-    subject_half_logdet_and_gradient_at, subject_implicit_eta_theta_sensitivity,
-    subject_implicit_function_theorem_closure,
+    subject_half_logdet_and_gradient_at, subject_half_logdet_jet_at,
+    subject_implicit_eta_theta_sensitivity, subject_implicit_function_theorem_closure,
     subject_implicit_function_theorem_closure_with_precomputed,
     subject_implicit_function_theorem_closure_with_precomputed_cached, subject_joint_blocks_at,
     subject_laplace_implicit_adjoint_gradient,
@@ -25,7 +25,7 @@ pub use population_conditional_nll_closure::{
     OmegaPrecomputedDerivatives, PopulationGradientDecomposition, PopulationGradientKind,
     PopulationGradientVector, PopulationLaplaceAdjointGradient, SubjectGradientContribution,
     SubjectImplicitFunctionTheoremClosure, SubjectJointBlocks, SubjectLaplaceAdjointGradient,
-    SubjectLaplaceImplicitFunctionTheoremClosure, SubjectSensitivityMap,
+    SubjectLaplaceImplicitFunctionTheoremClosure, SubjectLogDetJet, SubjectSensitivityMap,
 };
 
 mod occasion_population_closure;
@@ -44,6 +44,8 @@ pub use matrix_free::{
 };
 
 mod laplace_hessian_vector;
+#[cfg(test)]
+pub(crate) mod test_support;
 pub use laplace_hessian_vector::{
     matrix_free_conjugate_gradient_solve, FixedEffectSchurComplementOperator, HessianVectorScope,
     PopulationLaplaceHessianVectorOperator, PopulationLaplaceHessianVectorProductWithLogdetTrace,

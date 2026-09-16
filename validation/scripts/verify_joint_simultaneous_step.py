@@ -17,7 +17,8 @@ if not REPORT.exists():
     sys.exit(f"missing {REPORT}; run `just joint-simultaneous-step-spike` first")
 report = json.loads(REPORT.read_text())
 failures = []
-EXPECTED = {"rtr", "rtr_cross_blocks_masked", "simultaneous/laplace_at_eta/modes", "simultaneous/laplace_at_eta/zero", "simultaneous/joint_penalized/modes"}
+EXPECTED = {"rtr", "rtr_cross_blocks_masked", "simultaneous/laplace_at_eta/modes", "simultaneous/laplace_at_eta/modes/exact_curvature", "simultaneous/laplace_at_eta/zero", "simultaneous/joint_penalized/modes"}
+LAPLACE_ARMS = ("simultaneous/laplace_at_eta/modes", "simultaneous/laplace_at_eta/modes/exact_curvature", "simultaneous/laplace_at_eta/zero")
 # Issue #178's Tier 4 audit: RTR restarted from the Laplace-at-eta arm's final point, plus a
 # per-arm stationarity record (marginal gradient norm, Hessian spectrum) on that fixture only.
 TIER4_EXTRA = {"rtr_restarted_from_laplace_at_eta_point"}
@@ -52,10 +53,17 @@ for fixture in report["fixtures"]:
         # The masked comparator reaches RTR's point or a better one (tier4 has more than one
         # stationary point, and the two paths end at different ones); it must never end worse.
         check(masked["marginal_objective"] <= rtr["marginal_objective"] + 1e-4, f"{name}: masked RTR ended worse than RTR")
-    for label in ("simultaneous/laplace_at_eta/modes", "simultaneous/laplace_at_eta/zero"):
+    for label in LAPLACE_ARMS:
         arm = arms.get(label, {})
         if rtr.get("converged") and arm.get("converged"):
             check(arm["marginal_objective_gap_to_rtr"] < LAPLACE_GAP_NATS, f"{name}/{label}: marginal objective {arm['marginal_objective_gap_to_rtr']:+.3e} nats from RTR")
+    # Round 2, step 1: the exact log-determinant curvature must never cost iterations against the
+    # curvature-free model it corrects (a curvature that does nothing, or is wrong, fails here).
+    excluded = arms.get("simultaneous/laplace_at_eta/modes", {})
+    exact = arms.get("simultaneous/laplace_at_eta/modes/exact_curvature", {})
+    if excluded.get("converged") and exact.get("converged"):
+        check(exact["outer_iterations"] <= excluded["outer_iterations"] + 2, f"{name}: exact curvature took {exact['outer_iterations']} iterations against {excluded['outer_iterations']} without it")
+        check(abs(exact["merit_value"] - excluded["merit_value"]) < 1e-3 * (1 + abs(excluded["merit_value"])), f"{name}: exact and excluded curvature reached different merits")
     jm = arms.get("simultaneous/joint_penalized/modes", {})
     if rtr.get("converged") and jm.get("converged"):
         check(all(r <= 1.0 + 1e-9 for r in jm["omega_diagonal_ratio_to_rtr"]), f"{name}: joint-penalized Omega above RTR's: {jm['omega_diagonal_ratio_to_rtr']}")

@@ -36,7 +36,7 @@ use mantra_engine::{
     eta_prior_omega_natural_hessian, evaluate_subject_seeded, solve_cholesky, SubjectModeCache,
 };
 use mantra_manifolds::SpdPoint;
-use mantra_model::{cholesky, ExecutableModelPlan, GradingPolicy, RuntimePolicy};
+use mantra_model::{cholesky, ExecutableModelPlan, GradingPolicy, HigherOrderDual, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
 use schemars::JsonSchema;
@@ -472,27 +472,31 @@ pub fn subject_joint_blocks_at(
     })
 }
 
-/// `0.5 log det H_etaeta,i(eta, theta)` and its exact gradient with respect to `theta` and `eta`
-/// at an *arbitrary* `eta` (issue #21's "Laplace at the current eta" merit): the Laplace
-/// log-determinant term evaluated away from the conditional mode, differentiated through the
-/// third-order joint derivatives at that point and Omega^-1's chart derivatives. Returns
-/// `(value, d/d(theta), d/d(eta), damping)`, `theta` in `[fixed_log; residual_log;
-/// omega_log_cholesky]`; `damping` is what `eta_hessian`'s Cholesky needed to stay positive
-/// definite (`0.0` when it was).
+/// `H_i^-1` and the first derivatives of `H_i = d²Q_i/d(eta)²` with respect to every joint
+/// coordinate at an arbitrary `(theta, eta)`, read from a joint jet of order ≥ 3 — the shared
+/// substrate of the Laplace log-determinant's value/gradient
+/// ([`subject_half_logdet_and_gradient_at`]) and its curvature ([`subject_half_logdet_jet_at`]).
+struct LogDetFirstOrder {
+    /// `½ log det H_i` (from the damped-if-needed Cholesky factor).
+    value: f64,
+    h_inverse: Vec<Vec<f64>>,
+    /// `dH_i/d(theta_c)`, `theta_dim` matrices of `q x q` (Omega coordinates from the closed form).
+    dh_dtheta: Vec<Vec<Vec<f64>>>,
+    /// `dH_i/d(eta_a)`, `q` matrices of `q x q`.
+    dh_deta: Vec<Vec<Vec<f64>>>,
+    damping: f64,
+}
+
 #[allow(clippy::needless_range_loop)]
-pub fn subject_half_logdet_and_gradient_at(
-    model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-    eta: &[f64],
+fn logdet_first_order(
+    p: usize,
+    r: usize,
     eta_hessian: &[Vec<f64>],
+    higher: &HigherOrderDual,
     precomputed: &OmegaPrecomputedDerivatives,
-    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
-) -> Result<(f64, Vec<f64>, Vec<f64>, f64)> {
-    let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
-    let q = eta.len();
+) -> Result<LogDetFirstOrder> {
+    let q = eta_hessian.len();
     let m = precomputed.m;
-    let theta_dim = p + r + m;
     let eta_pos = |k: usize| p + r + k;
     let mut damping = 0.0_f64;
     let lower = mantra_model::cholesky_with_damping_floor(eta_hessian, &mut damping)?;
@@ -506,6 +510,59 @@ pub fn subject_half_logdet_and_gradient_at(
             h_inverse[row][a] = v;
         }
     }
+    let matrix_of = |entry: &dyn Fn(usize, usize) -> f64| -> Vec<Vec<f64>> {
+        (0..q)
+            .map(|k| (0..q).map(|l| entry(k, l)).collect())
+            .collect()
+    };
+    let mut dh_dtheta = Vec::with_capacity(p + r + m);
+    for c in 0..(p + r) {
+        dh_dtheta.push(matrix_of(&|k, l| higher.d3[[eta_pos(k), eta_pos(l), c]]));
+    }
+    for co in 0..m {
+        dh_dtheta.push(matrix_of(&|k, l| precomputed.d1_omega_inv[co][k][l]));
+    }
+    let dh_deta: Vec<Vec<Vec<f64>>> = (0..q)
+        .map(|a| matrix_of(&|k, l| higher.d3[[eta_pos(k), eta_pos(l), eta_pos(a)]]))
+        .collect();
+    Ok(LogDetFirstOrder {
+        value,
+        h_inverse,
+        dh_dtheta,
+        dh_deta,
+        damping,
+    })
+}
+
+/// `½ tr(A B)` for `q x q` matrices.
+fn half_trace_product(a: &[Vec<f64>], b: &[Vec<f64>]) -> f64 {
+    let q = a.len();
+    let mut total = 0.0;
+    for k in 0..q {
+        for l in 0..q {
+            total += a[k][l] * b[l][k];
+        }
+    }
+    0.5 * total
+}
+
+/// `0.5 log det H_etaeta,i(eta, theta)` and its exact gradient with respect to `theta` and `eta`
+/// at an *arbitrary* `eta` (issue #21's "Laplace at the current eta" merit): the Laplace
+/// log-determinant term evaluated away from the conditional mode, differentiated through the
+/// third-order joint derivatives at that point and Omega^-1's chart derivatives. Returns
+/// `(value, d/d(theta), d/d(eta), damping)`, `theta` in `[fixed_log; residual_log;
+/// omega_log_cholesky]`; `damping` is what `eta_hessian`'s Cholesky needed to stay positive
+/// definite (`0.0` when it was).
+pub fn subject_half_logdet_and_gradient_at(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    eta_hessian: &[Vec<f64>],
+    precomputed: &OmegaPrecomputedDerivatives,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>, Vec<f64>, f64)> {
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
     let higher = conditional_nll_joint_third_order_derivatives(
         model,
         subject,
@@ -513,27 +570,165 @@ pub fn subject_half_logdet_and_gradient_at(
         GradingPolicy::HessianVector,
         generic_ode_solver,
     )?;
-    let trace_with = |derivative: &dyn Fn(usize, usize) -> f64| -> f64 {
+    let first = logdet_first_order(p, r, eta_hessian, &higher, precomputed)?;
+    let theta_gradient: Vec<f64> = first
+        .dh_dtheta
+        .iter()
+        .map(|dh| half_trace_product(&first.h_inverse, dh))
+        .collect();
+    let eta_gradient: Vec<f64> = first
+        .dh_deta
+        .iter()
+        .map(|dh| half_trace_product(&first.h_inverse, dh))
+        .collect();
+    Ok((first.value, theta_gradient, eta_gradient, first.damping))
+}
+
+/// The Laplace log-determinant term `L_i = ½ log det H_etaeta,i(eta, theta)` at an *arbitrary*
+/// `eta` with its exact gradient **and** its exact Hessian blocks over the joint `(theta, eta)`
+/// coordinate — the curvature issue #21's simultaneous step (round 2) adds to its Laplace-merit
+/// model. Partial derivatives at the carried `eta`: no implicit `eta_hat(theta)` path, unlike
+/// [`subject_laplace_implicit_function_theorem_closure_with_precomputed_cached`]'s total
+/// derivative along the modes.
+#[derive(Debug, Clone)]
+pub struct SubjectLogDetJet {
+    pub value: f64,
+    /// `dL/d(theta)`, `theta_dim`.
+    pub theta_gradient: Vec<f64>,
+    /// `dL/d(eta)`, `q`.
+    pub eta_gradient: Vec<f64>,
+    /// `d²L/d(theta)²`, `theta_dim x theta_dim`.
+    pub theta_hessian: Vec<Vec<f64>>,
+    /// `cross[c][a] = d²L/d(theta_c)/d(eta_a)`, `theta_dim x q`.
+    pub cross: Vec<Vec<f64>>,
+    /// `d²L/d(eta)²`, `q x q`.
+    pub eta_hessian: Vec<Vec<f64>>,
+    /// The Cholesky damping `H_etaeta,i` needed (`0.0` when positive definite).
+    pub damping: f64,
+}
+
+/// Computes [`SubjectLogDetJet`] at `eta` from one Hessian-graded fourth-order joint pass
+/// (`GradingPolicy::Hessian`, the same jet the dense RTR closure consumes). With
+/// `X_x = H^-1 dH/dx`,
+///
+/// `d²L/dx dy = ½ [ tr(H^-1 d²H/dx dy) − tr(X_x X_y) ]`,
+///
+/// where `d²H/dx dy` is `d4[[eta_k, eta_l, x, y]]` for fixed/residual/eta coordinates,
+/// `d²Omega^-1/d(omega_a) d(omega_b)` for two Omega-chart coordinates, and exactly zero for every
+/// Omega × (fixed, residual, eta) pair (Omega only enters `H` through the constant `Omega^-1`).
+#[allow(clippy::needless_range_loop)]
+pub fn subject_half_logdet_jet_at(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    eta_hessian: &[Vec<f64>],
+    precomputed: &OmegaPrecomputedDerivatives,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<SubjectLogDetJet> {
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
+    let q = eta.len();
+    let m = precomputed.m;
+    let theta_dim = p + r + m;
+    let eta_pos = |k: usize| p + r + k;
+    let is_omega = |c: usize| c >= p + r;
+    let higher = conditional_nll_joint_higher_order_derivatives(
+        model,
+        subject,
+        eta,
+        GradingPolicy::Hessian,
+        generic_ode_solver,
+    )?;
+    let first = logdet_first_order(p, r, eta_hessian, &higher, precomputed)?;
+    let h_inverse = &first.h_inverse;
+    let multiply = |a: &[Vec<f64>], b: &[Vec<f64>]| -> Vec<Vec<f64>> {
+        (0..q)
+            .map(|k| {
+                (0..q)
+                    .map(|l| (0..q).map(|mm| a[k][mm] * b[mm][l]).sum())
+                    .collect()
+            })
+            .collect()
+    };
+    // X_c = H^-1 dH/d(theta_c), Y_a = H^-1 dH/d(eta_a).
+    let x: Vec<Vec<Vec<f64>>> = first
+        .dh_dtheta
+        .iter()
+        .map(|dh| multiply(h_inverse, dh))
+        .collect();
+    let y: Vec<Vec<Vec<f64>>> = first
+        .dh_deta
+        .iter()
+        .map(|dh| multiply(h_inverse, dh))
+        .collect();
+    let theta_gradient: Vec<f64> = first
+        .dh_dtheta
+        .iter()
+        .map(|dh| half_trace_product(h_inverse, dh))
+        .collect();
+    let eta_gradient: Vec<f64> = first
+        .dh_deta
+        .iter()
+        .map(|dh| half_trace_product(h_inverse, dh))
+        .collect();
+    // ½ tr(H^-1 D) for a second-derivative matrix D given entrywise.
+    let half_trace_with = |entry: &dyn Fn(usize, usize) -> f64| -> f64 {
         let mut total = 0.0;
         for k in 0..q {
             for l in 0..q {
-                total += h_inverse[k][l] * derivative(l, k);
+                total += h_inverse[k][l] * entry(l, k);
             }
         }
         0.5 * total
     };
-    let mut theta_gradient = vec![0.0; theta_dim];
-    for c in 0..(p + r) {
-        theta_gradient[c] = trace_with(&|k, l| higher.d3[[eta_pos(k), eta_pos(l), c]]);
+
+    let mut theta_hessian = vec![vec![0.0; theta_dim]; theta_dim];
+    for a in 0..theta_dim {
+        for b in 0..=a {
+            let direct = if !is_omega(a) && !is_omega(b) {
+                half_trace_with(&|k, l| higher.d4[[eta_pos(k), eta_pos(l), a, b]])
+            } else if is_omega(a) && is_omega(b) {
+                let (co_a, co_b) = (a - (p + r), b - (p + r));
+                half_trace_with(&|k, l| precomputed.d2_omega_inv[co_a][co_b][k][l])
+            } else {
+                0.0
+            };
+            let value = direct - half_trace_product(&x[a], &x[b]);
+            theta_hessian[a][b] = value;
+            theta_hessian[b][a] = value;
+        }
     }
-    for co in 0..m {
-        theta_gradient[p + r + co] = trace_with(&|k, l| precomputed.d1_omega_inv[co][k][l]);
+    let mut cross = vec![vec![0.0; q]; theta_dim];
+    for c in 0..theta_dim {
+        for a in 0..q {
+            let direct = if !is_omega(c) {
+                half_trace_with(&|k, l| higher.d4[[eta_pos(k), eta_pos(l), c, eta_pos(a)]])
+            } else {
+                0.0
+            };
+            cross[c][a] = direct - half_trace_product(&x[c], &y[a]);
+        }
     }
-    let mut eta_gradient = vec![0.0; q];
+    let mut eta_hessian_out = vec![vec![0.0; q]; q];
     for a in 0..q {
-        eta_gradient[a] = trace_with(&|k, l| higher.d3[[eta_pos(k), eta_pos(l), eta_pos(a)]]);
+        for b in 0..=a {
+            let direct = half_trace_with(&|k, l| {
+                higher.d4[[eta_pos(k), eta_pos(l), eta_pos(a), eta_pos(b)]]
+            });
+            let value = direct - half_trace_product(&y[a], &y[b]);
+            eta_hessian_out[a][b] = value;
+            eta_hessian_out[b][a] = value;
+        }
     }
-    Ok((value, theta_gradient, eta_gradient, damping))
+    Ok(SubjectLogDetJet {
+        value: first.value,
+        theta_gradient,
+        eta_gradient,
+        theta_hessian,
+        cross,
+        eta_hessian: eta_hessian_out,
+        damping: first.damping,
+    })
 }
 
 /// Same as [`subject_implicit_function_theorem_closure_with_precomputed`], but warm-starts (and,
@@ -2100,5 +2295,263 @@ mod tests {
         )
         .unwrap();
         assert!(hessian.failed_subjects.is_empty());
+    }
+
+    /// The two log-determinant fixtures for the finite-difference oracles below: the closed-form
+    /// `simple_initial` package (2 etas, correlated Omega, combined residual) and the
+    /// `generic_ode` two-compartment fixture; each at an off-mode `eta` so nothing cancels the
+    /// way it does at `eta_hat`.
+    /// Each fixture carries the tolerance to which two *separately integrated* joint jets (the
+    /// third-order and the fourth-order pass) agree on shared slots: exact for the closed-form
+    /// kernel, the adaptive `generic_ode` solver's tolerance otherwise (the same convention as
+    /// `laplace_hessian_vector.rs`'s `joint_fixtures`).
+    fn logdet_fixtures() -> Vec<(
+        &'static str,
+        ExecutableModelPlan,
+        mantra_data::SubjectEvents,
+        Vec<f64>,
+        RuntimePolicy,
+        f64,
+    )> {
+        let mut out = Vec::new();
+        let (model, population) = {
+            let model = load_model_package(include_bytes!(
+                "../../../validation/basic/fixtures/simple_initial.model.json"
+            ))
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+            let document = mantra_data::load_event_document(include_bytes!(
+                "../../../validation/basic/fixtures/simple_population.events.json"
+            ))
+            .unwrap()
+            .document;
+            (model, compile_events(&document.records).unwrap())
+        };
+        // Off the mode by a fixed offset per component, but near enough that `H_etaeta` stays
+        // positive definite (the log-determinant's derivatives are only meaningful there).
+        let off_mode = |model: &ExecutableModelPlan,
+                        subject: &mantra_data::SubjectEvents,
+                        policy: &RuntimePolicy|
+         -> Vec<f64> {
+            mantra_engine::evaluate_subject_seeded(model, subject, policy, None)
+                .unwrap()
+                .eta
+                .iter()
+                .enumerate()
+                .map(|(k, e)| e + if k % 2 == 0 { 0.05 } else { -0.04 })
+                .collect()
+        };
+        let policy = RuntimePolicy::default();
+        let subject = population.subjects[1].clone();
+        let eta = off_mode(&model, &subject, &policy);
+        out.push(("simple_initial", model, subject, eta, policy, 1e-10));
+        let (model, population) = generic_ode_fixture();
+        let policy = converged_policy();
+        let subject = population.subjects[0].clone();
+        let eta = off_mode(&model, &subject, &policy);
+        out.push((
+            "two_compartment_iv_bolus",
+            model,
+            subject,
+            eta,
+            policy,
+            1e-5,
+        ));
+        out
+    }
+
+    /// `subject_half_logdet_and_gradient_at`'s gradient against central differences of the
+    /// value `½ log det H_etaeta` (from `subject_joint_blocks_at` at the perturbed point) along
+    /// every `theta` and `eta` coordinate. No such check existed before issue #21 round 2.
+    #[test]
+    fn half_logdet_gradient_matches_central_differences_of_the_value() {
+        for (name, model, subject, eta, policy, _) in logdet_fixtures() {
+            let precomputed = OmegaPrecomputedDerivatives::new(&model.omega).unwrap();
+            let solver = policy.generic_ode_solver;
+            let value_at = |model: &ExecutableModelPlan, eta: &[f64]| -> f64 {
+                let precomputed = OmegaPrecomputedDerivatives::new(&model.omega).unwrap();
+                let blocks = subject_joint_blocks_at(
+                    model,
+                    subject_ref(&subject),
+                    eta,
+                    &precomputed,
+                    solver,
+                )
+                .unwrap();
+                let (value, _, _, damping) = subject_half_logdet_and_gradient_at(
+                    model,
+                    &subject,
+                    eta,
+                    &blocks.eta_hessian,
+                    &precomputed,
+                    solver,
+                )
+                .unwrap();
+                assert_eq!(
+                    damping, 0.0,
+                    "{name}: H_etaeta must be positive definite at the test point"
+                );
+                value
+            };
+            let blocks =
+                subject_joint_blocks_at(&model, &subject, &eta, &precomputed, solver).unwrap();
+            let (_, theta_gradient, eta_gradient, _) = subject_half_logdet_and_gradient_at(
+                &model,
+                &subject,
+                &eta,
+                &blocks.eta_hessian,
+                &precomputed,
+                solver,
+            )
+            .unwrap();
+            let theta0 = crate::test_support::joint_coordinates(&model);
+            let h = 1e-4;
+            for c in 0..theta0.len() {
+                let mut plus = theta0.clone();
+                plus[c] += h;
+                let mut minus = theta0.clone();
+                minus[c] -= h;
+                let fd = (value_at(
+                    &crate::test_support::model_at_joint_coordinates(&model, &plus),
+                    &eta,
+                ) - value_at(
+                    &crate::test_support::model_at_joint_coordinates(&model, &minus),
+                    &eta,
+                )) / (2.0 * h);
+                assert!(
+                    (theta_gradient[c] - fd).abs() < 1e-5 * fd.abs().max(1.0),
+                    "{name}: d(logdet)/d(theta_{c}) exact {} vs fd {fd}",
+                    theta_gradient[c]
+                );
+            }
+            for a in 0..eta.len() {
+                let mut plus = eta.clone();
+                plus[a] += h;
+                let mut minus = eta.clone();
+                minus[a] -= h;
+                let fd = (value_at(&model, &plus) - value_at(&model, &minus)) / (2.0 * h);
+                assert!(
+                    (eta_gradient[a] - fd).abs() < 1e-5 * fd.abs().max(1.0),
+                    "{name}: d(logdet)/d(eta_{a}) exact {} vs fd {fd}",
+                    eta_gradient[a]
+                );
+            }
+        }
+    }
+
+    fn subject_ref(subject: &mantra_data::SubjectEvents) -> &mantra_data::SubjectEvents {
+        subject
+    }
+
+    /// `subject_half_logdet_jet_at`'s three Hessian blocks against central differences of the
+    /// exact gradient (`subject_half_logdet_and_gradient_at`) along every `theta` and `eta`
+    /// coordinate, at an off-mode `eta`. Dropping the `−tr(X_x X_y)` term, the mixed
+    /// `d4[[eta, eta, theta_c, eta_a]]` slot, or the Omega-Omega closed form all fail this; so
+    /// does reading a slot `GradingPolicy::Hessian` does not retain (a panic in `Tensor4`).
+    #[test]
+    fn half_logdet_jet_blocks_match_central_differences_of_the_exact_gradient() {
+        for (name, model, subject, eta, policy, jet_tolerance) in logdet_fixtures() {
+            let solver = policy.generic_ode_solver;
+            let gradient_at = |model: &ExecutableModelPlan, eta: &[f64]| -> (Vec<f64>, Vec<f64>) {
+                let precomputed = OmegaPrecomputedDerivatives::new(&model.omega).unwrap();
+                let blocks =
+                    subject_joint_blocks_at(model, &subject, eta, &precomputed, solver).unwrap();
+                let (_, theta_gradient, eta_gradient, _) = subject_half_logdet_and_gradient_at(
+                    model,
+                    &subject,
+                    eta,
+                    &blocks.eta_hessian,
+                    &precomputed,
+                    solver,
+                )
+                .unwrap();
+                (theta_gradient, eta_gradient)
+            };
+            let precomputed = OmegaPrecomputedDerivatives::new(&model.omega).unwrap();
+            let blocks =
+                subject_joint_blocks_at(&model, &subject, &eta, &precomputed, solver).unwrap();
+            let jet = subject_half_logdet_jet_at(
+                &model,
+                &subject,
+                &eta,
+                &blocks.eta_hessian,
+                &precomputed,
+                solver,
+            )
+            .unwrap();
+            let (theta_gradient, eta_gradient) = gradient_at(&model, &eta);
+            for (c, (a, b)) in jet.theta_gradient.iter().zip(&theta_gradient).enumerate() {
+                assert!((a - b).abs() < jet_tolerance * b.abs().max(1.0), "{name}: theta gradient {c} disagrees between the jet and the third-order helper: {a} vs {b}");
+            }
+            for (c, (a, b)) in jet.eta_gradient.iter().zip(&eta_gradient).enumerate() {
+                assert!(
+                    (a - b).abs() < jet_tolerance * b.abs().max(1.0),
+                    "{name}: eta gradient {c} disagrees between the jet and the third-order helper: {a} vs {b}"
+                );
+            }
+            let theta0 = crate::test_support::joint_coordinates(&model);
+            let theta_dim = theta0.len();
+            let q = eta.len();
+            let h = 1e-4;
+            let close = |exact: f64, fd: f64| (exact - fd).abs() < 2e-4 * fd.abs().max(1.0);
+            // Columns of the theta-theta and theta-eta blocks: perturb theta_c.
+            for c in 0..theta_dim {
+                let mut plus = theta0.clone();
+                plus[c] += h;
+                let mut minus = theta0.clone();
+                minus[c] -= h;
+                let (gt_plus, ge_plus) = gradient_at(
+                    &crate::test_support::model_at_joint_coordinates(&model, &plus),
+                    &eta,
+                );
+                let (gt_minus, ge_minus) = gradient_at(
+                    &crate::test_support::model_at_joint_coordinates(&model, &minus),
+                    &eta,
+                );
+                for e in 0..theta_dim {
+                    let fd = (gt_plus[e] - gt_minus[e]) / (2.0 * h);
+                    assert!(
+                        close(jet.theta_hessian[e][c], fd),
+                        "{name}: theta_hessian[{e}][{c}] exact {} vs fd {fd}",
+                        jet.theta_hessian[e][c]
+                    );
+                }
+                for a in 0..q {
+                    let fd = (ge_plus[a] - ge_minus[a]) / (2.0 * h);
+                    assert!(
+                        close(jet.cross[c][a], fd),
+                        "{name}: cross[{c}][{a}] exact {} vs fd {fd}",
+                        jet.cross[c][a]
+                    );
+                }
+            }
+            // Columns of the eta-eta block (and the cross block again, by symmetry): perturb eta_a.
+            for a in 0..q {
+                let mut plus = eta.clone();
+                plus[a] += h;
+                let mut minus = eta.clone();
+                minus[a] -= h;
+                let (gt_plus, ge_plus) = gradient_at(&model, &plus);
+                let (gt_minus, ge_minus) = gradient_at(&model, &minus);
+                for b in 0..q {
+                    let fd = (ge_plus[b] - ge_minus[b]) / (2.0 * h);
+                    assert!(
+                        close(jet.eta_hessian[b][a], fd),
+                        "{name}: eta_hessian[{b}][{a}] exact {} vs fd {fd}",
+                        jet.eta_hessian[b][a]
+                    );
+                }
+                for c in 0..theta_dim {
+                    let fd = (gt_plus[c] - gt_minus[c]) / (2.0 * h);
+                    assert!(
+                        close(jet.cross[c][a], fd),
+                        "{name}: cross[{c}][{a}] (via eta) exact {} vs fd {fd}",
+                        jet.cross[c][a]
+                    );
+                }
+            }
+        }
     }
 }

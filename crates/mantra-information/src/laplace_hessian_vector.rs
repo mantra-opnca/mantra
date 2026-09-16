@@ -2146,36 +2146,7 @@ mod tests {
 
     /// Rebuilds `model` at joint closure-order coordinates `theta = [fixed_log; residual_log;
     /// omega_log_cholesky]` through the plan's own public mutators.
-    fn model_at_joint_coordinates(
-        model: &ExecutableModelPlan,
-        theta: &[f64],
-    ) -> ExecutableModelPlan {
-        let p = model.fixed_parameter_ids.len();
-        let r = model.residual_parameter_ids().len();
-        let q = model.eta_dimension();
-        let omega = mantra_manifolds::SpdPoint::from_coordinates(q, &theta[p + r..])
-            .unwrap()
-            .matrix;
-        model
-            .with_fixed_log_coordinates(&theta[..p])
-            .unwrap()
-            .with_residual_log_coordinates(&theta[p..p + r])
-            .unwrap()
-            .with_omega(&omega)
-            .unwrap()
-    }
-
-    fn joint_coordinates(model: &ExecutableModelPlan) -> Vec<f64> {
-        let mut theta = model.fixed_log_coordinates();
-        theta.extend(model.residual_log_coordinates());
-        theta.extend(
-            mantra_manifolds::SpdPoint::new(model.omega.clone())
-                .unwrap()
-                .coordinates()
-                .unwrap(),
-        );
-        theta
-    }
+    use crate::test_support::{joint_coordinates, model_at_joint_coordinates};
 
     /// Issue #153, independent finite-difference oracle along pure-residual, pure-Omega, and
     /// all-blocks-mixed directions: central-difference the full adjoint gradient, rebuilding the

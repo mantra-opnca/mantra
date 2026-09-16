@@ -19,8 +19,8 @@ report = json.loads(REPORT.read_text())
 plt.style.use("dark_background")
 BG = "#0b1020"
 CARD = "#111827"
-COLORS = {"rtr": "#60a5fa", "rtr_cross_blocks_masked": "#a78bfa", "simultaneous/laplace_at_eta/modes": "#34d399", "simultaneous/laplace_at_eta/zero": "#fbbf24", "simultaneous/joint_penalized/modes": "#f472b6"}
-SHORT = {"rtr": "RTR", "rtr_cross_blocks_masked": "RTR masked", "simultaneous/laplace_at_eta/modes": "sim. Laplace@eta (modes)", "simultaneous/laplace_at_eta/zero": "sim. Laplace@eta (zero)", "simultaneous/joint_penalized/modes": "sim. joint MAP"}
+COLORS = {"rtr": "#60a5fa", "rtr_cross_blocks_masked": "#a78bfa", "simultaneous/laplace_at_eta/modes": "#34d399", "simultaneous/laplace_at_eta/modes/exact_curvature": "#10b981", "simultaneous/laplace_at_eta/zero": "#fbbf24", "simultaneous/joint_penalized/modes": "#f472b6"}
+SHORT = {"rtr": "RTR", "rtr_cross_blocks_masked": "RTR masked", "simultaneous/laplace_at_eta/modes": "sim. Laplace@eta (modes)", "simultaneous/laplace_at_eta/modes/exact_curvature": "sim. Laplace@eta (modes, exact log-det curvature)", "simultaneous/laplace_at_eta/zero": "sim. Laplace@eta (zero)", "simultaneous/joint_penalized/modes": "sim. joint MAP"}
 
 
 def style(ax, title, xlabel, ylabel):

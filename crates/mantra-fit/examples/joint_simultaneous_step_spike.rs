@@ -10,7 +10,10 @@
 //! - `rtr_cross_blocks_masked`: `fit_rtr` with every cross block of its Hessian zeroed — issue #21
 //!   Q2 in isolation, nothing else changed;
 //! - `simultaneous/laplace_at_eta/modes`: the joint step on the Laplace-at-current-eta merit, `eta`
-//!   initialized at the conditional modes of the initial `theta` (the only mode search it runs);
+//!   initialized at the conditional modes of the initial `theta` (the only mode search it runs),
+//!   the log-determinant's curvature excluded from the model (round 1's baseline);
+//! - `simultaneous/laplace_at_eta/modes/exact_curvature`: the same with the log-determinant's
+//!   exact fourth-order curvature in the model (round 2, step 1);
 //! - `simultaneous/laplace_at_eta/zero`: the same with `eta` initialized at zero (no mode search
 //!   anywhere);
 //! - `simultaneous/joint_penalized/modes`: the joint step on the joint penalized objective (joint
@@ -39,7 +42,7 @@ use mantra_data::{
 use mantra_engine::{simulate_population_stochastic, solve_cholesky, SimulationConfig};
 use mantra_fit::joint_simultaneous::{
     fit_joint_simultaneous_experimental, EtaInitialization, JointSimultaneousConfig,
-    JointSimultaneousResult, SimultaneousMerit,
+    JointSimultaneousResult, LogDetCurvature, SimultaneousMerit,
 };
 use mantra_fit::{fit_rtr, fit_rtr_block_diagonal_masked_experimental, FitConfig, FitResult};
 use mantra_information::population_laplace_nll_implicit_function_theorem_closure;
@@ -446,6 +449,7 @@ fn simultaneous_json(
     wall_ms: f64,
     reference: &FitResult,
     stationarity: Option<serde_json::Value>,
+    logdet_curvature: LogDetCurvature,
 ) -> serde_json::Value {
     let parameters = parameters_json(&result.model);
     let omega = &result.model.random_effects[0].covariance;
@@ -458,6 +462,7 @@ fn simultaneous_json(
         "stationarity": stationarity,
         "optimizer": result.optimizer,
         "metric": result.metric,
+        "logdet_curvature": logdet_curvature,
         "converged": result.converged,
         "outer_iterations": result.iterations.len(),
         "wall_ms": wall_ms,
@@ -514,15 +519,17 @@ fn main() {
         max_iterations,
         ..FitConfig::default()
     };
-    let simultaneous_config = |merit, eta_initialization| JointSimultaneousConfig {
-        fit: FitConfig {
-            max_iterations,
-            gradient_tolerance: 1e-4,
-            ..FitConfig::default()
-        },
-        merit,
-        eta_initialization,
-    };
+    let simultaneous_config =
+        |merit, eta_initialization, logdet_curvature| JointSimultaneousConfig {
+            fit: FitConfig {
+                max_iterations,
+                gradient_tolerance: 1e-4,
+                ..FitConfig::default()
+            },
+            merit,
+            eta_initialization,
+            logdet_curvature,
+        };
     let mut fixtures_json = Vec::new();
     for fixture in build_fixtures(&root) {
         println!(
@@ -544,7 +551,7 @@ fn main() {
             }
         };
         println!(
-            "  {:<40} converged={} outer={:>3} marginal={:.6} wall={:.0} ms",
+            "  {:<50} converged={} outer={:>3} marginal={:.6} wall={:.0} ms",
             "rtr",
             rtr.converged,
             rtr.iterations.len(),
@@ -567,7 +574,7 @@ fn main() {
             Ok(result) => {
                 let wall = start.elapsed().as_secs_f64() * 1000.0;
                 println!(
-                    "  {:<40} converged={} outer={:>3} marginal={:.6} wall={:.0} ms",
+                    "  {:<50} converged={} outer={:>3} marginal={:.6} wall={:.0} ms",
                     "rtr_cross_blocks_masked",
                     result.converged,
                     result.iterations.len(),
@@ -588,21 +595,30 @@ fn main() {
             }
         }
         let mut restart_points: Vec<ExecutableModelPlan> = Vec::new();
-        for (label, merit, init) in [
+        for (label, merit, init, curvature) in [
             (
                 "simultaneous/laplace_at_eta/modes",
                 SimultaneousMerit::LaplaceAtCurrentEta,
                 EtaInitialization::ConditionalModes,
+                LogDetCurvature::Excluded,
+            ),
+            (
+                "simultaneous/laplace_at_eta/modes/exact_curvature",
+                SimultaneousMerit::LaplaceAtCurrentEta,
+                EtaInitialization::ConditionalModes,
+                LogDetCurvature::Exact,
             ),
             (
                 "simultaneous/laplace_at_eta/zero",
                 SimultaneousMerit::LaplaceAtCurrentEta,
                 EtaInitialization::Zero,
+                LogDetCurvature::Excluded,
             ),
             (
                 "simultaneous/joint_penalized/modes",
                 SimultaneousMerit::JointPenalized,
                 EtaInitialization::ConditionalModes,
+                LogDetCurvature::Excluded,
             ),
         ] {
             let start = Instant::now();
@@ -610,12 +626,12 @@ fn main() {
                 &fixture.initial,
                 &fixture.population,
                 &policy,
-                &simultaneous_config(merit, init),
+                &simultaneous_config(merit, init, curvature),
             ) {
                 Ok(result) => {
                     let wall = start.elapsed().as_secs_f64() * 1000.0;
                     println!(
-                        "  {:<40} converged={} outer={:>3} marginal={:.6} gap={:+.2e} eta_dist={:.1e} trials={} wall={:.0} ms",
+                        "  {:<50} converged={} outer={:>3} marginal={:.6} gap={:+.2e} eta_dist={:.1e} trials={} wall={:.0} ms",
                         label,
                         result.converged,
                         result.iterations.len(),
@@ -634,6 +650,7 @@ fn main() {
                         wall,
                         &rtr,
                         audit(&result.model),
+                        curvature,
                     ));
                 }
                 Err(error) => {
@@ -653,7 +670,7 @@ fn main() {
                     Ok(result) => {
                         let wall = start.elapsed().as_secs_f64() * 1000.0;
                         println!(
-                            "  {:<40} converged={} outer={:>3} marginal={:.6} wall={:.0} ms",
+                            "  {:<50} converged={} outer={:>3} marginal={:.6} wall={:.0} ms",
                             "rtr_restarted_from_laplace_at_eta_point",
                             result.converged,
                             result.iterations.len(),

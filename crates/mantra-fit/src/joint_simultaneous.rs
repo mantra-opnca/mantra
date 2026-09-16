@@ -33,8 +33,10 @@
 //!   fixed point is a distinct, declared estimator. How far its `theta` lands from RTR's marginal
 //!   optimum is the measurement (`validation/joint_simultaneous_step/README.md`).
 //!
-//! Under both merits the quadratic model's curvature is `J`'s exact joint Hessian (the arrow
-//! matrix; the log-determinant's curvature is excluded, declared in `metric`), damped by a
+//! The quadratic model's curvature is `J`'s exact joint Hessian (the arrow matrix) plus, under
+//! the Laplace merit, whatever [`LogDetCurvature`] says about the log-determinant term: round 1
+//! excluded it (the source of the linear convergence tail on the two hard fixtures); round 2
+//! adds its exact fourth-order blocks (`subject_half_logdet_jet_at`). The model is damped by a
 //! Levenberg–Marquardt `lambda·I` adapted from the actual/predicted reduction ratio. Every
 //! per-subject factorization is `q x q`; the `N q` latent block is never assembled.
 
@@ -43,8 +45,8 @@
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{evaluate_population, solve_cholesky};
 use mantra_information::{
-    subject_half_logdet_and_gradient_at, subject_joint_blocks_at, OmegaPrecomputedDerivatives,
-    SubjectJointBlocks,
+    subject_half_logdet_and_gradient_at, subject_half_logdet_jet_at, subject_joint_blocks_at,
+    OmegaPrecomputedDerivatives, SubjectJointBlocks,
 };
 use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy, ScientificModel};
 use mantra_types::{MantraError, Result, SubjectId};
@@ -87,17 +89,43 @@ pub enum EtaInitialization {
     ConditionalModes,
 }
 
+/// How the Laplace merit's log-determinant term enters the quadratic model's curvature (its
+/// gradient is always exact). A no-op under [`SimultaneousMerit::JointPenalized`], whose merit
+/// has no log-determinant term.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LogDetCurvature {
+    /// Round 1's model: `J`'s exact joint Hessian only. Near the fixed point the Newton model is
+    /// wrong by exactly the missing term, which shows as a linear convergence tail.
+    Excluded,
+    /// The exact partial Hessian of `½ log det H_etaeta,i` over `(theta, eta_i)` from one
+    /// Hessian-graded fourth-order joint pass per subject per trial
+    /// (`mantra_information::subject_half_logdet_jet_at`).
+    Exact,
+}
+
+impl LogDetCurvature {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Excluded => "excluded",
+            Self::Exact => "exact",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct JointSimultaneousConfig {
     pub fit: FitConfig,
     pub merit: SimultaneousMerit,
     pub eta_initialization: EtaInitialization,
+    pub logdet_curvature: LogDetCurvature,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct JointSimultaneousCounters {
     /// Joint derivative evaluations (one per trial; each is one second-order pass per subject,
-    /// plus one third-order pass per subject under `LaplaceAtCurrentEta`).
+    /// plus one third-order pass per subject under `LaplaceAtCurrentEta` with
+    /// `LogDetCurvature::Excluded`, or one Hessian-graded fourth-order pass with `Exact`).
     pub trial_evaluations: usize,
     /// Conditional-mode searches run by the method itself: `N` for `ConditionalModes`
     /// initialization, otherwise 0. The post-hoc re-convergence for reporting is not counted.
@@ -127,15 +155,61 @@ pub struct JointSimultaneousResult {
     pub counters: JointSimultaneousCounters,
 }
 
-/// A trial point's evaluation: the merit and its joint gradient, and `J`'s curvature blocks.
+/// The quadratic model's curvature blocks for one subject: `J`'s exact blocks plus whatever
+/// log-determinant curvature the configuration adds. What [`arrow_step`] factors.
+struct ModelBlocks {
+    theta_hessian: Vec<Vec<f64>>,
+    cross: Vec<Vec<f64>>,
+    eta_hessian: Vec<Vec<f64>>,
+}
+
+impl ModelBlocks {
+    fn from_joint(blocks: &SubjectJointBlocks) -> Self {
+        Self {
+            theta_hessian: blocks.theta_hessian.clone(),
+            cross: blocks.cross.clone(),
+            eta_hessian: blocks.eta_hessian.clone(),
+        }
+    }
+
+    fn add(&mut self, theta_hessian: &[Vec<f64>], cross: &[Vec<f64>], eta_hessian: &[Vec<f64>]) {
+        for (row, add) in self.theta_hessian.iter_mut().zip(theta_hessian) {
+            for (v, a) in row.iter_mut().zip(add) {
+                *v += a;
+            }
+        }
+        for (row, add) in self.cross.iter_mut().zip(cross) {
+            for (v, a) in row.iter_mut().zip(add) {
+                *v += a;
+            }
+        }
+        for (row, add) in self.eta_hessian.iter_mut().zip(eta_hessian) {
+            for (v, a) in row.iter_mut().zip(add) {
+                *v += a;
+            }
+        }
+    }
+}
+
+/// A trial point's evaluation: the merit, its exact joint gradient, and the model's curvature.
 struct Evaluation {
     merit: f64,
     theta_gradient: Vec<f64>,
-    blocks: Vec<SubjectJointBlocks>,
-    /// Per subject, `d(merit)/d(eta_i)` (differs from `blocks[i].eta_gradient` under the Laplace
+    /// Per subject, `d(merit)/d(eta_i)` (differs from `J`'s eta gradient under the Laplace
     /// merit).
     eta_gradients: Vec<Vec<f64>>,
+    /// Per subject, the quadratic model's curvature blocks.
+    model: Vec<ModelBlocks>,
     /// Largest per-subject Cholesky damping the Laplace merit's log-determinant needed.
+    logdet_damping: f64,
+}
+
+/// One subject's contribution to an [`Evaluation`].
+struct SubjectEvaluation {
+    merit: f64,
+    theta_gradient: Vec<f64>,
+    eta_gradient: Vec<f64>,
+    model: ModelBlocks,
     logdet_damping: f64,
 }
 
@@ -154,11 +228,12 @@ fn evaluate(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     merit: SimultaneousMerit,
+    logdet_curvature: LogDetCurvature,
     etas: &[Vec<f64>],
 ) -> Result<Evaluation> {
     let precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
     let q = model.eta_dimension() as f64;
-    let per_subject: Vec<Result<(SubjectJointBlocks, f64, Vec<f64>, Vec<f64>, f64)>> = population
+    let per_subject: Vec<Result<SubjectEvaluation>> = population
         .subjects
         .par_iter()
         .zip(etas.par_iter())
@@ -170,15 +245,23 @@ fn evaluate(
                 &precomputed,
                 policy.generic_ode_solver,
             )?;
-            match merit {
+            let mut model_blocks = ModelBlocks::from_joint(&blocks);
+            let theta_dim = blocks.theta_gradient.len();
+            let (logdet_value, logdet_theta_gradient, logdet_eta_gradient, damping) = match merit {
                 SimultaneousMerit::JointPenalized => {
-                    let eta_gradient = blocks.eta_gradient.clone();
-                    let theta_dim = blocks.theta_gradient.len();
-                    Ok((blocks, 0.0, vec![0.0; theta_dim], eta_gradient, 0.0))
+                    (0.0, vec![0.0; theta_dim], vec![0.0; eta.len()], 0.0)
                 }
-                SimultaneousMerit::LaplaceAtCurrentEta => {
-                    let (value, theta_gradient, eta_gradient, damping) =
-                        subject_half_logdet_and_gradient_at(
+                SimultaneousMerit::LaplaceAtCurrentEta => match logdet_curvature {
+                    LogDetCurvature::Excluded => subject_half_logdet_and_gradient_at(
+                        model,
+                        subject,
+                        eta,
+                        &blocks.eta_hessian,
+                        &precomputed,
+                        policy.generic_ode_solver,
+                    )?,
+                    LogDetCurvature::Exact => {
+                        let jet = subject_half_logdet_jet_at(
                             model,
                             subject,
                             eta,
@@ -186,55 +269,65 @@ fn evaluate(
                             &precomputed,
                             policy.generic_ode_solver,
                         )?;
-                    let total_eta_gradient: Vec<f64> = blocks
-                        .eta_gradient
-                        .iter()
-                        .zip(&eta_gradient)
-                        .map(|(a, b)| a + b)
-                        .collect();
-                    Ok((
-                        blocks,
-                        value - 0.5 * q * (2.0 * std::f64::consts::PI).ln(),
-                        theta_gradient,
-                        total_eta_gradient,
-                        damping,
-                    ))
-                }
-            }
+                        model_blocks.add(&jet.theta_hessian, &jet.cross, &jet.eta_hessian);
+                        (jet.value, jet.theta_gradient, jet.eta_gradient, jet.damping)
+                    }
+                },
+            };
+            let merit_value = blocks.conditional_nll
+                + match merit {
+                    SimultaneousMerit::JointPenalized => 0.0,
+                    SimultaneousMerit::LaplaceAtCurrentEta => {
+                        logdet_value - 0.5 * q * (2.0 * std::f64::consts::PI).ln()
+                    }
+                };
+            Ok(SubjectEvaluation {
+                merit: merit_value,
+                theta_gradient: blocks
+                    .theta_gradient
+                    .iter()
+                    .zip(&logdet_theta_gradient)
+                    .map(|(a, b)| a + b)
+                    .collect(),
+                eta_gradient: blocks
+                    .eta_gradient
+                    .iter()
+                    .zip(&logdet_eta_gradient)
+                    .map(|(a, b)| a + b)
+                    .collect(),
+                model: model_blocks,
+                logdet_damping: damping,
+            })
         })
         .collect();
+    let n = population.subjects.len();
     let mut merit_value = 0.0;
     let mut theta_gradient: Option<Vec<f64>> = None;
-    let mut blocks = Vec::with_capacity(population.subjects.len());
-    let mut eta_gradients = Vec::with_capacity(population.subjects.len());
+    let mut eta_gradients = Vec::with_capacity(n);
+    let mut models = Vec::with_capacity(n);
     let mut logdet_damping = 0.0_f64;
     for entry in per_subject {
-        let (subject_blocks, logdet_value, logdet_theta_gradient, eta_gradient, damping) = entry?;
-        merit_value += subject_blocks.conditional_nll + logdet_value;
-        let total =
-            theta_gradient.get_or_insert_with(|| vec![0.0; subject_blocks.theta_gradient.len()]);
-        for ((t, a), b) in total
-            .iter_mut()
-            .zip(&subject_blocks.theta_gradient)
-            .zip(&logdet_theta_gradient)
-        {
-            *t += a + b;
+        let subject = entry?;
+        merit_value += subject.merit;
+        let total = theta_gradient.get_or_insert_with(|| vec![0.0; subject.theta_gradient.len()]);
+        for (t, a) in total.iter_mut().zip(&subject.theta_gradient) {
+            *t += a;
         }
-        logdet_damping = logdet_damping.max(damping);
-        blocks.push(subject_blocks);
-        eta_gradients.push(eta_gradient);
+        logdet_damping = logdet_damping.max(subject.logdet_damping);
+        eta_gradients.push(subject.eta_gradient);
+        models.push(subject.model);
     }
     Ok(Evaluation {
         merit: merit_value,
         theta_gradient: theta_gradient.unwrap_or_default(),
-        blocks,
         eta_gradients,
+        model: models,
         logdet_damping,
     })
 }
 
 /// The damped joint Newton step through the arrow structure: `(H + lambda I) delta = -g` with
-/// `H` = `J`'s exact joint Hessian. Returns `None` when a damped block is not positive definite
+/// `H` the model's arrow matrix ([`ModelBlocks`]). Returns `None` when a damped block is not positive definite
 /// (the caller raises `lambda`). Also returns the predicted reduction of the *undamped* quadratic
 /// model.
 fn arrow_step(
@@ -242,12 +335,12 @@ fn arrow_step(
     lambda: f64,
 ) -> Result<Option<(Vec<f64>, Vec<Vec<f64>>, f64)>> {
     let theta_dim = evaluation.theta_gradient.len();
-    let n = evaluation.blocks.len();
+    let n = evaluation.model.len();
     // Per-subject damped eta factors, and their contributions to the Schur complement / RHS.
     let mut schur = vec![vec![0.0; theta_dim]; theta_dim];
     let mut rhs: Vec<f64> = evaluation.theta_gradient.iter().map(|g| -g).collect();
     let mut eta_lowers = Vec::with_capacity(n);
-    for (blocks, eta_gradient) in evaluation.blocks.iter().zip(&evaluation.eta_gradients) {
+    for (blocks, eta_gradient) in evaluation.model.iter().zip(&evaluation.eta_gradients) {
         let q = eta_gradient.len();
         let mut damped = blocks.eta_hessian.clone();
         for k in 0..q {
@@ -292,7 +385,7 @@ fn arrow_step(
     let delta_theta = solve_cholesky(&schur_lower, &rhs)?;
     let mut delta_etas = Vec::with_capacity(n);
     for ((blocks, eta_gradient), lower) in evaluation
-        .blocks
+        .model
         .iter()
         .zip(&evaluation.eta_gradients)
         .zip(&eta_lowers)
@@ -320,14 +413,14 @@ fn arrow_step(
             h_form += delta_theta[c]
                 * delta_theta[e]
                 * evaluation
-                    .blocks
+                    .model
                     .iter()
                     .map(|b| b.theta_hessian[c][e])
                     .sum::<f64>();
         }
     }
     for ((blocks, eta_gradient), delta_eta) in evaluation
-        .blocks
+        .model
         .iter()
         .zip(&evaluation.eta_gradients)
         .zip(&delta_etas)
@@ -404,7 +497,14 @@ pub fn fit_joint_simultaneous_experimental(
         }
     };
 
-    let mut current = evaluate(&model, population, policy, config.merit, &etas)?;
+    let mut current = evaluate(
+        &model,
+        population,
+        policy,
+        config.merit,
+        config.logdet_curvature,
+        &etas,
+    )?;
     counters.trial_evaluations += 1;
     let (mut grad_norm, mut eta_grad_max) = joint_gradient_norm(&current);
     let mut lambda = 1e-3_f64;
@@ -460,6 +560,7 @@ pub fn fit_joint_simultaneous_experimental(
                 population,
                 policy,
                 config.merit,
+                config.logdet_curvature,
                 &candidate_etas,
             )?;
             Ok((candidate_model, evaluation))
@@ -547,13 +648,28 @@ pub fn fit_joint_simultaneous_experimental(
     let boundary_diagnostics = covariance_boundary_diagnostics(&model)?;
     let logdet_note = match config.merit {
         SimultaneousMerit::JointPenalized => "no log-determinant term: the merit is the joint penalized objective (joint MAP)".to_string(),
-        SimultaneousMerit::LaplaceAtCurrentEta => format!(
-            "Laplace log-determinant term evaluated at the carried eta, gradient exact via third-order joint derivatives, curvature excluded from the model (largest Cholesky damping {:.1e})",
-            current.logdet_damping
-        ),
+        SimultaneousMerit::LaplaceAtCurrentEta => match config.logdet_curvature {
+            LogDetCurvature::Excluded => format!(
+                "Laplace log-determinant term evaluated at the carried eta, gradient exact via third-order joint derivatives, curvature excluded from the model (largest Cholesky damping {:.1e})",
+                current.logdet_damping
+            ),
+            LogDetCurvature::Exact => format!(
+                "Laplace log-determinant term evaluated at the carried eta, gradient and curvature exact via fourth-order joint derivatives (largest Cholesky damping {:.1e})",
+                current.logdet_damping
+            ),
+        },
+    };
+    let curvature_label = match config.merit {
+        SimultaneousMerit::JointPenalized => String::new(),
+        SimultaneousMerit::LaplaceAtCurrentEta => {
+            format!("[logdet_curvature={}]", config.logdet_curvature.label())
+        }
     };
     Ok(JointSimultaneousResult {
-        optimizer: format!("joint_simultaneous_experimental[{}]", config.merit.label()),
+        optimizer: format!(
+            "joint_simultaneous_experimental[{}]{curvature_label}",
+            config.merit.label()
+        ),
         metric: format!(
             "damped joint Newton (Levenberg-Marquardt) over (theta, eta_1..N) through the arrow structure, \
              merit {}: {}; eta initialized at {}; every trial scored WITHOUT re-converging eta",
@@ -619,7 +735,83 @@ mod tests {
             },
             merit,
             eta_initialization: EtaInitialization::ConditionalModes,
+            logdet_curvature: LogDetCurvature::Excluded,
         }
+    }
+
+    /// `simple_initial` with the ETA_CL/ETA_V covariance set to correlation 0.999 — the study's
+    /// `near_singular_omega` fixture, where round 1's curvature-free model needed 136 iterations.
+    fn near_singular_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let mut value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../validation/basic/fixtures/simple_initial.model.json"
+        ))
+        .unwrap();
+        let covariance = &mut value["scientific_model"]["random_effects"][0]["covariance"];
+        let var_cl = covariance[0][0].as_f64().unwrap();
+        let var_v = covariance[1][1].as_f64().unwrap();
+        let near_singular = 0.999 * (var_cl * var_v).sqrt();
+        covariance[0][1] = serde_json::json!(near_singular);
+        covariance[1][0] = serde_json::json!(near_singular);
+        let model = load_model_package(&serde_json::to_vec(&value).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let population = compile_events(
+            &load_event_document(include_bytes!(
+                "../../../validation/basic/fixtures/simple_population.events.json"
+            ))
+            .unwrap()
+            .document
+            .records,
+        )
+        .unwrap();
+        (model, population)
+    }
+
+    /// Issue #21 round 2, step 1: with the log-determinant's exact curvature in the model, the
+    /// linear tail disappears — the same fixed point in well under half the iterations. A
+    /// curvature that changes nothing fails the iteration bound.
+    #[test]
+    fn exact_logdet_curvature_removes_the_linear_tail_on_near_singular_omega() {
+        let (initial, population) = near_singular_fixture();
+        let policy = RuntimePolicy::default();
+        let run = |curvature| {
+            fit_joint_simultaneous_experimental(
+                &initial,
+                &population,
+                &policy,
+                &JointSimultaneousConfig {
+                    logdet_curvature: curvature,
+                    ..config(SimultaneousMerit::LaplaceAtCurrentEta)
+                },
+            )
+            .unwrap()
+        };
+        let excluded = run(LogDetCurvature::Excluded);
+        let exact = run(LogDetCurvature::Exact);
+        eprintln!(
+            "excluded: {} iterations, merit {:.8}; exact: {} iterations, merit {:.8}",
+            excluded.iterations.len(),
+            excluded.merit_value,
+            exact.iterations.len(),
+            exact.merit_value
+        );
+        assert!(excluded.converged, "{:?}", excluded.iterations.last());
+        assert!(exact.converged, "{:?}", exact.iterations.last());
+        assert!(
+            (exact.merit_value - excluded.merit_value).abs() < 1e-6,
+            "different fixed points: {} vs {}",
+            exact.merit_value,
+            excluded.merit_value
+        );
+        assert!(
+            2 * exact.iterations.len() < excluded.iterations.len(),
+            "exact curvature took {} iterations against {} without it",
+            exact.iterations.len(),
+            excluded.iterations.len()
+        );
+        assert!(exact.optimizer.ends_with("[logdet_curvature=exact]"));
     }
 
     fn parameter(model: &ScientificModel, id: &str) -> f64 {
