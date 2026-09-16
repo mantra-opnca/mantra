@@ -484,8 +484,19 @@ def main() -> None:
         sys.exit(1)
 
     reports_dir = root / "validation" / "calibration_ladder" / "reports"
-    input_file = reports_dir / f"calibration_ladder_{mode}.json"
-    output_file = reports_dir / f"calibration_ladder_verification_{mode}.json"
+    # Issue #21 round 2, step 4: `--report <path>` checks an arbitrary report (e.g. the
+    # `joint-simultaneous` arm's own output) against the same tier gates, instead of the default
+    # `calibration_ladder_<mode>.json` this script has always read. The output file is named from
+    # the input's own stem so a joint-arm run and the default RTR run never overwrite each other's
+    # verification record.
+    if "--report" in args:
+        input_file = pathlib.Path(args[args.index("--report") + 1])
+        if not input_file.is_absolute():
+            input_file = root / input_file
+        output_file = reports_dir / f"{input_file.stem}_verification_{mode}.json"
+    else:
+        input_file = reports_dir / f"calibration_ladder_{mode}.json"
+        output_file = reports_dir / f"calibration_ladder_verification_{mode}.json"
 
     if not input_file.exists():
         print(f"Error: report file {input_file} not found.", file=sys.stderr)

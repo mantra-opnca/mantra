@@ -430,6 +430,17 @@ calibration-ladder-smoke:
     python3 validation/scripts/verify_calibration_ladder.py . --mode smoke
     python3 validation/scripts/plot_calibration_ladder.py . --mode smoke
 
+# Issue #21 round 2, step 4: the same smoke slice, fit with `fit_joint_simultaneous_experimental`
+# (Laplace-at-eta merit, conditional-mode init, SR1 secant log-determinant curvature,
+# Levenberg-Marquardt step control) instead of `Rtr`, at the same seed so it is fit to the exact
+# same simulated datasets as `calibration-ladder-smoke`. Paired comparison via
+# `compare_calibration_ladder_arms.py`; on-demand only, like the RTR smoke target itself.
+calibration-ladder-joint-simultaneous-smoke:
+    python3 validation/scripts/generate_calibration_ladder_events.py .
+    cargo run -q --release -p mantra-fit --example calibration_ladder -- --replicates 20 --tier6-replicates 5 --seed 20260910 --population-optimizer joint-simultaneous --output validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_smoke.json
+    python3 validation/scripts/verify_calibration_ladder.py . --mode smoke --report validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_smoke.json
+    python3 validation/scripts/compare_calibration_ladder_arms.py . --rtr-report validation/calibration_ladder/reports/calibration_ladder_smoke.json --joint-report validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_smoke.json --output validation/calibration_ladder/reports/joint_simultaneous_comparison_smoke.json --plot
+
 # Full Monte Carlo G1 calibration ladder study (issue #10): 500 replicates/tier for Tiers 0/1/2
 # (a ~1.9pp 95% CI half-width on coverage), 30 for Tier 6 (its generic_ode Michaelis-Menten
 # eta-mode search costs materially more per replicate — see validation/calibration_ladder/README.md).
@@ -440,6 +451,15 @@ calibration-ladder:
     cargo run -q --release -p mantra-fit --example calibration_ladder -- --replicates 500 --tier6-replicates 30 --seed 20260910 --output validation/calibration_ladder/reports/calibration_ladder_full.json
     python3 validation/scripts/verify_calibration_ladder.py . --mode full
     python3 validation/scripts/plot_calibration_ladder.py . --mode full
+
+# Issue #21 round 2, step 4: the full-scale joint-simultaneous arm (hours; on demand only, after
+# `calibration-ladder-joint-simultaneous-smoke` looks sane). Same seed as `calibration-ladder`, so
+# it is paired against `calibration_ladder_full.json` replicate-for-replicate.
+calibration-ladder-joint-simultaneous:
+    python3 validation/scripts/generate_calibration_ladder_events.py .
+    cargo run -q --release -p mantra-fit --example calibration_ladder -- --replicates 500 --tier6-replicates 30 --seed 20260910 --population-optimizer joint-simultaneous --output validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_full.json
+    python3 validation/scripts/verify_calibration_ladder.py . --mode full --report validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_full.json
+    python3 validation/scripts/compare_calibration_ladder_arms.py . --rtr-report validation/calibration_ladder/reports/calibration_ladder_full.json --joint-report validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_full.json --output validation/calibration_ladder/reports/joint_simultaneous_comparison_full.json --plot
 
 # Fitted-point optimum audit of the full calibration ladder (issue #162): Tier 0 against its exact
 # closed-form ML/observed-information oracle; Tiers 1/2 multi-start (NaturalGradient + Rtr) refits

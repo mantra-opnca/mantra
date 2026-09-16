@@ -133,6 +133,20 @@ against (`geometric_uncertainty`'s own dense multi-dose design), not a universal
 passing despite being nominally under it (now independently confirmed, not just asserted) is a
 reminder to read it as "worth checking," not "automatically disqualifying."
 
+## Population optimizer arms
+
+This harness's default arm fits every tier with `Rtr` (see "Decision: `Rtr` becomes every tier's
+optimizer" below). `--population-optimizer joint-simultaneous` (issue #21 round 2, step 4) routes
+the identical fixtures/tolerances/seed through
+`mantra_fit::joint_simultaneous::fit_joint_simultaneous_experimental` instead — the genuinely
+simultaneous joint `(theta, eta)` step, scored without re-converging `eta` per replicate — paired
+against the `Rtr` run replicate-for-replicate by
+`validation/scripts/compare_calibration_ladder_arms.py`. Full write-up, including where the two
+arms agree and a real Tier 2 convergence-budget gap this pass surfaced:
+[`validation/joint_simultaneous_step/README.md`](../joint_simultaneous_step/README.md) §6. Smoke
+scale only so far (`just calibration-ladder-joint-simultaneous-smoke`); the full-scale arm
+(`just calibration-ladder-joint-simultaneous`) is on demand.
+
 ## Method
 
 For each tier, `crates/mantra-fit/examples/calibration_ladder.rs`:

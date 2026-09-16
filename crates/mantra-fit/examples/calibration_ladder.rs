@@ -24,6 +24,10 @@ use mantra_engine::{
     observation_nll, simulate_population_stochastic, simulate_subject, telemetry, SimulationConfig,
     SimulationReport,
 };
+use mantra_fit::joint_simultaneous::{
+    fit_joint_simultaneous_experimental, EtaInitialization, JointSimultaneousConfig,
+    JointStepControl, LogDetCurvature, SimultaneousMerit,
+};
 use mantra_fit::{
     estimate_parameter_uncertainty, fit_with_optimizer, FitConfig, FitResult, OptimizerKind,
     ParameterUncertaintyRequest, UncertaintyDrawRequest,
@@ -42,6 +46,30 @@ mod calibration_ladder_support;
 use calibration_ladder_support::{
     empirical_95_coverage, population_from_simulated_replicate, truth_natural_parameter_map,
 };
+
+/// Which population optimizer the harness fits with (issue #21 round 2, step 4). `Rtr` (the
+/// default) reproduces every prior invocation's output byte-for-byte; `JointSimultaneous` routes
+/// the same fixtures, tolerances, and reported quantities through
+/// `fit_joint_simultaneous_experimental` instead, using the Laplace-at-current-eta merit, `eta`
+/// initialized at the conditional modes, and the per-subject SR1 secant model of the
+/// log-determinant curvature (step 2's winner — the exact fourth-order model reaches the same
+/// fixed points at several times the per-trial cost).
+///
+/// Step control (`--joint-step-control`) defaults to `TrustRegion`, not step 3's
+/// Levenberg-Marquardt: on this ladder's own Tier 2 (smoke scale, seed 20260910),
+/// Levenberg-Marquardt failed 2/20 replicates outright (`the damped joint Hessian is not
+/// numerically positive definite at any damping up to 1e12`) while the trust region succeeded on
+/// all 20 at comparable cost — the opposite ranking from
+/// `validation/optimizer_scaling`'s Tier 4 fixture (D=13 mammillary, not a ladder tier), where the
+/// trust region failed to confirm convergence in 200 iterations while Levenberg-Marquardt reached
+/// the fixed point in 66 (`validation/joint_simultaneous_step/README.md` §5 item 3). Neither
+/// control dominates the other in general; this default is chosen for *this* harness's tiers on
+/// measured evidence, and both remain reachable for comparison.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PopulationOptimizer {
+    Rtr,
+    JointSimultaneous,
+}
 
 struct TierSpec {
     index: usize,
@@ -100,6 +128,8 @@ fn parse_args() -> (
     PathBuf,
     EtaOptimizerMode,
     EtaPredictorMode,
+    PopulationOptimizer,
+    JointStepControl,
 ) {
     let mut replicates = 20usize;
     let mut tier6_replicates = None;
@@ -107,6 +137,8 @@ fn parse_args() -> (
     let mut output = None;
     let mut eta_optimizer = EtaOptimizerMode::DampedNewton;
     let mut eta_predictor = EtaPredictorMode::Off;
+    let mut population_optimizer = PopulationOptimizer::Rtr;
+    let mut joint_step_control = JointStepControl::TrustRegion;
     let args: Vec<String> = std::env::args().collect();
     let mut i = 1;
     while i < args.len() {
@@ -158,6 +190,26 @@ fn parse_args() -> (
                 };
                 i += 2;
             }
+            "--population-optimizer" => {
+                population_optimizer = match args[i + 1].as_str() {
+                    "rtr" => PopulationOptimizer::Rtr,
+                    "joint-simultaneous" => PopulationOptimizer::JointSimultaneous,
+                    other => panic!(
+                        "--population-optimizer expects rtr|joint-simultaneous, got '{other}'"
+                    ),
+                };
+                i += 2;
+            }
+            "--joint-step-control" => {
+                joint_step_control = match args[i + 1].as_str() {
+                    "levenberg-marquardt" => JointStepControl::LevenbergMarquardt,
+                    "trust-region" => JointStepControl::TrustRegion,
+                    other => panic!(
+                        "--joint-step-control expects levenberg-marquardt|trust-region, got '{other}'"
+                    ),
+                };
+                i += 2;
+            }
             _ => i += 1,
         }
     }
@@ -172,6 +224,8 @@ fn parse_args() -> (
         output,
         eta_optimizer,
         eta_predictor,
+        population_optimizer,
+        joint_step_control,
     )
 }
 
@@ -193,8 +247,16 @@ fn replicates_for_tier(
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let (replicates, tier6_replicates, seed, output_path, eta_optimizer, eta_predictor) =
-        parse_args();
+    let (
+        replicates,
+        tier6_replicates,
+        seed,
+        output_path,
+        eta_optimizer,
+        eta_predictor,
+        population_optimizer,
+        joint_step_control,
+    ) = parse_args();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let fixtures_dir = root.join("validation/calibration_ladder/fixtures");
     if let Some(parent) = output_path.parent() {
@@ -204,8 +266,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("==========================================================================");
     println!("MANTRA G1 Simulation-Estimation Calibration Ladder (Issue #10)");
     println!(
-        "Tiers 0, 1, 2, 6 | {replicates} replicates/tier (Tier 6: {}) | seed {seed} | eta_optimizer {eta_optimizer:?} | eta_predictor {eta_predictor:?}",
-        replicates_for_tier(&TIERS[3], replicates, tier6_replicates)
+        "Tiers 0, 1, 2, 6 | {replicates} replicates/tier (Tier 6: {}) | seed {seed} | eta_optimizer {eta_optimizer:?} | eta_predictor {eta_predictor:?} | population_optimizer {population_optimizer:?}{}",
+        replicates_for_tier(&TIERS[3], replicates, tier6_replicates),
+        match population_optimizer {
+            PopulationOptimizer::JointSimultaneous => format!(" | joint_step_control {joint_step_control:?}"),
+            PopulationOptimizer::Rtr => String::new(),
+        }
     );
     println!("==========================================================================");
 
@@ -223,6 +289,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             seed,
             eta_optimizer,
             eta_predictor,
+            population_optimizer,
+            joint_step_control,
         )?;
         tier_reports.push(report);
     }
@@ -234,6 +302,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "replicates_per_tier": replicates,
         "tier6_replicates": replicates_for_tier(&TIERS[3], replicates, tier6_replicates),
         "eta_predictor": format!("{eta_predictor:?}"),
+        "population_optimizer": format!("{population_optimizer:?}"),
+        "joint_step_control": format!("{joint_step_control:?}"),
         "tiers": tier_reports,
     });
     fs::write(&output_path, serde_json::to_vec_pretty(&combined)?)?;
@@ -241,6 +311,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_tier(
     tier: &TierSpec,
     fixtures_dir: &Path,
@@ -248,6 +319,8 @@ fn run_tier(
     seed: u64,
     eta_optimizer: EtaOptimizerMode,
     eta_predictor: EtaPredictorMode,
+    population_optimizer: PopulationOptimizer,
+    joint_step_control: JointStepControl,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let truth_bytes = fs::read(fixtures_dir.join(format!("{}_truth.model.json", tier.name)))?;
     let initial_bytes = fs::read(fixtures_dir.join(format!("{}_initial.model.json", tier.name)))?;
@@ -321,6 +394,8 @@ fn run_tier(
             &initial_plan,
             &policy,
             &truth_values,
+            population_optimizer,
+            joint_step_control,
         );
         let runtime_ms = start.elapsed().as_secs_f64() * 1000.0;
         replicate_records.push(match outcome {
@@ -363,6 +438,8 @@ fn run_replicate(
     initial_plan: &ExecutableModelPlan,
     policy: &RuntimePolicy,
     truth_values: &BTreeMap<String, f64>,
+    population_optimizer: PopulationOptimizer,
+    joint_step_control: JointStepControl,
 ) -> Result<serde_json::Value, String> {
     let (replicate_population, simulated_subject_count) =
         population_from_simulated_replicate(population, simulation_report, replicate);
@@ -410,13 +487,57 @@ fn run_replicate(
     // between replicates.
     telemetry::reset();
     telemetry::enable();
-    let fit_outcome = fit_with_optimizer(
-        tier.optimizer,
-        initial_plan,
-        &replicate_population,
-        policy,
-        &config,
-    );
+    // Issue #21 round 2, step 4: `JointSimultaneous` routes through the joint step instead of
+    // `tier.optimizer`, at the same tolerances, and re-evaluates its own final theta as an
+    // ordinary `FitResult` (`JointSimultaneousResult::fit`) so every downstream consumer here
+    // (uncertainty, `per_parameter`, the Laplace-vs-quadrature audit) is unchanged code. Its own
+    // joint gradient norm is Euclidean over `(theta, eta_1..N)`, not `Rtr`'s Fisher-metric norm,
+    // so `config.gradient_tolerance` means a different physical quantity for the two arms; that
+    // is recorded, not hidden, in `joint_simultaneous.gradient_tolerance_is_euclidean` below.
+    let (fit_outcome, joint_extra): (
+        Result<FitResult, mantra_types::MantraError>,
+        Option<serde_json::Value>,
+    ) = match population_optimizer {
+        PopulationOptimizer::Rtr => (
+            fit_with_optimizer(
+                tier.optimizer,
+                initial_plan,
+                &replicate_population,
+                policy,
+                &config,
+            ),
+            None,
+        ),
+        PopulationOptimizer::JointSimultaneous => {
+            let joint_config = JointSimultaneousConfig {
+                fit: config.clone(),
+                merit: SimultaneousMerit::LaplaceAtCurrentEta,
+                eta_initialization: EtaInitialization::ConditionalModes,
+                logdet_curvature: LogDetCurvature::Secant,
+                step_control: joint_step_control,
+            };
+            match fit_joint_simultaneous_experimental(
+                initial_plan,
+                &replicate_population,
+                policy,
+                &joint_config,
+            ) {
+                Ok(joint_result) => {
+                    let extra = serde_json::json!({
+                        "merit_value": joint_result.merit_value,
+                        "trial_evaluations": joint_result.counters.trial_evaluations,
+                        "mode_searches": joint_result.counters.mode_searches,
+                        "final_eta_distance_to_modes": joint_result.final_eta_distance_to_modes,
+                        "joint_converged": joint_result.converged,
+                        "step_control": format!("{joint_step_control:?}"),
+                        "gradient_tolerance_is_euclidean": true,
+                    });
+                    (Ok(joint_result.fit), Some(extra))
+                }
+                Err(error) => (Err(error), None),
+            }
+        }
+    };
     let solver_telemetry = telemetry::snapshot();
     telemetry::disable();
     let fit_result = fit_outcome.map_err(|error| error.to_string())?;
@@ -491,6 +612,7 @@ fn run_replicate(
         "failed_subjects": fit_result.population_evaluation.failed_subjects,
         "per_parameter": per_parameter,
         "laplace_vs_quadrature_abs_error": laplace_vs_quadrature_abs_error,
+        "joint_simultaneous": joint_extra,
         "solver_telemetry": {
             "mean_conditional_mode_iterations": solver_telemetry.mean_conditional_mode_iterations,
             "total_bdf_steps": solver_telemetry.total_bdf_steps,

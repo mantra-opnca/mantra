@@ -46,6 +46,8 @@
 
 #![allow(clippy::type_complexity, clippy::needless_range_loop)]
 
+use std::collections::BTreeMap;
+
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{evaluate_population, solve_cholesky};
 use mantra_information::{
@@ -62,7 +64,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::rtr::{steihaug_toint_tcg_with, update_trust_region_radius};
 use crate::{
-    apply_coordinates, covariance_boundary_diagnostics, read_coordinates, FitConfig, FitIteration,
+    apply_coordinates, finalize_result, read_coordinates, FitConfig, FitIteration, FitResult,
     IterationRejectionReason, JointCoordinates,
 };
 
@@ -236,8 +238,17 @@ pub struct JointSimultaneousResult {
     /// The merit's value at the final `(theta, eta)`.
     pub merit_value: f64,
     /// `LaplaceContinuous` at the final `theta` with every mode re-converged (post hoc, for
-    /// comparison with a marginal fit; not what the method optimized).
+    /// comparison with a marginal fit; not what the method optimized). Equal to `fit.objective`;
+    /// kept as its own field for the study's existing report/plot scripts.
     pub marginal_objective_at_reconverged_modes: f64,
+    /// The final `theta` re-evaluated as an ordinary [`FitResult`] (modes re-converged,
+    /// `converged` here is the joint method's own flag, not this re-evaluation's): what
+    /// `estimate_parameter_uncertainty` and every calibration-ladder harness function consume,
+    /// so this method can be dropped into the ladder's replicate loop like any `OptimizerKind`
+    /// (issue #21 round 2, step 4). Its own `optimizer`/`metric` describe the marginal
+    /// re-evaluation, not the joint method that produced the point — read this struct's own
+    /// `optimizer`/`metric` for that.
+    pub fit: FitResult,
     pub converged: bool,
     pub iterations: Vec<FitIteration>,
     /// Per recorded iteration: the Levenberg–Marquardt damping under
@@ -1026,12 +1037,29 @@ pub fn fit_joint_simultaneous_experimental(
         }
     }
 
-    // Post hoc: where the marginal objective and the conditional modes are at the final theta.
-    let reconverged = evaluate_population(&model, population, policy)?;
-    let marginal_objective = reconverged.objective_value()?;
+    // Post hoc: where the marginal objective and the conditional modes are at the final theta,
+    // as an ordinary `FitResult` (`finalize_result` re-converges every mode itself).
+    let empty_exclusions: BTreeMap<mantra_types::SubjectId, mantra_engine::SubjectFailure> =
+        BTreeMap::new();
+    let marginal_fit = finalize_result(
+        ("joint_simultaneous_marginal_reevaluation", "LaplaceContinuous at the joint method's final theta, every conditional mode re-converged (issue #21 round 2, step 4)"),
+        model.clone(),
+        population,
+        policy,
+        fit,
+        converged,
+        // The joint method's own outer-iteration trace, so `fit.iterations.len()` reflects the
+        // simultaneous step's iteration count (not RTR's, which never ran) -- this is what makes
+        // the calibration-ladder harness's `"iterations"` field meaningful for this arm.
+        trace.clone(),
+        &empty_exclusions,
+        None,
+    )?;
+    let marginal_objective = marginal_fit.objective;
     let mut final_eta_distance_to_modes: f64 = 0.0;
     for (subject, eta) in population.subjects.iter().zip(&etas) {
-        if let Some(mode) = reconverged
+        if let Some(mode) = marginal_fit
+            .population_evaluation
             .subjects
             .iter()
             .find(|s| s.subject == subject.subject)
@@ -1045,7 +1073,7 @@ pub fn fit_joint_simultaneous_experimental(
             final_eta_distance_to_modes = final_eta_distance_to_modes.max(distance);
         }
     }
-    let boundary_diagnostics = covariance_boundary_diagnostics(&model)?;
+    let boundary_diagnostics = marginal_fit.boundary_diagnostics.clone();
     let logdet_note = match config.merit {
         SimultaneousMerit::JointPenalized => "no log-determinant term: the merit is the joint penalized objective (joint MAP)".to_string(),
         SimultaneousMerit::LaplaceAtCurrentEta => match config.logdet_curvature {
@@ -1095,6 +1123,7 @@ pub fn fit_joint_simultaneous_experimental(
         model: model.model.clone(),
         merit_value: current.merit,
         marginal_objective_at_reconverged_modes: marginal_objective,
+        fit: marginal_fit,
         converged,
         iterations: trace,
         dampings,
