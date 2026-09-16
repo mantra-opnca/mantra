@@ -23,7 +23,10 @@
 //!    fails, the same trimmed subject is re-run at full width (screened with full-width
 //!    information, then `joint_laplace`). The block attempt is kept in the result either way.
 //!
-//! No threshold or tolerance has a default: those are Decision Gate 1's to choose.
+//! **Decision Gate 1 chose the production defaults** ([`ComposedLatentTreatmentPolicy::production`]).
+//! Every field is still explicit at every call site; the constructor names one policy, it does not
+//! impose it. The evidence for each choice is in `validation/iov/README.md` §7 and the derivations
+//! in `validation/iov/STRATEGIES.md`.
 
 use mantra_data::SubjectEvents;
 use mantra_model::{cholesky, cholesky_with_damping_floor, ExecutableModelPlan};
@@ -56,6 +59,62 @@ pub struct ComposedLatentTreatmentPolicy {
     /// Which kappa coordinates are pinned to their conditional prior mean instead of searched.
     pub screening: ScreeningRule,
     pub carry_over: CarryOverTreatment,
+}
+
+/// Decision Gate 1's per-coordinate screening allowance, in nats (issue #52).
+pub const PRODUCTION_SCREENING_NATS: f64 = 1e-3;
+/// Decision Gate 1's carry-over allowance per occasion switch, in nats.
+pub const PRODUCTION_PER_SWITCH_NATS: f64 = 1e-4;
+/// Decision Gate 1's floor under that allowance, for subjects with few switches.
+pub const PRODUCTION_TOLERANCE_FLOOR_NATS: f64 = 1e-2;
+/// Decision Gate 1's limit on a kept block mode's distance from the prior mean, in prior standard
+/// deviations.
+pub const PRODUCTION_MODE_GUARD: f64 = 3.0;
+
+impl ComposedLatentTreatmentPolicy {
+    /// The policy Decision Gate 1 chose (issue #52 Stage 2), with the evidence for each part in
+    /// `validation/iov/README.md` §7:
+    ///
+    /// - **Structural trimming on.** Exact, and never worse than not trimming.
+    /// - **Screening on estimated nats.** The relative rule pins every coordinate as `π → 0`
+    ///   whatever the data say; on a 16-dose design at `π = 0.01` that put the composed objective
+    ///   3.58 nats above `joint_laplace`, and *above* the eta-only objective the exact value sits
+    ///   2.84 below. The nats rule holds the same design to 0.003, and matches the relative rule
+    ///   exactly at `π ≥ 0.03`, so it costs nothing where the old rule was already right.
+    /// - **A per-switch carry-over tolerance.** An absolute one does not scale with `K`: on the
+    ///   #16 cohort's richest subject at K = 181 it rejected the block result and cost 2.4 s
+    ///   against `joint_laplace`'s 1.8 s. The per-switch allowance keeps it, in 32 ms, 0.014 nats
+    ///   from joint — 8e-5 nats per switch.
+    /// - **The lookahead-1 Jacobian direction.** It converges on 298 of 300 cohort subjects where
+    ///   the arrow direction stalls on 35–50 from the zero start, at ~1.2× its time.
+    /// - **A mode guard of 3 prior standard deviations.** At `π = 0.8` on 60 subjects a far root
+    ///   4.17 standard deviations out survived every nats tolerance, because both checks estimate
+    ///   the error local to whichever root was reached: +27.6 nats on the population objective. A
+    ///   limit of 6 misses it and 4 leaves +7.8; 3 leaves +0.20, for two more fallbacks out of 60.
+    ///   The guard never drops a subject — it sends it to the exact carrier — so a tight limit
+    ///   costs time, not correctness.
+    ///
+    /// A population-level budget is the remaining guard and lives on the population evaluator, not
+    /// here: see `crate::occasion_population::PRODUCTION_POPULATION_CARRY_OVER_BUDGET_NATS`.
+    pub fn production() -> Self {
+        Self {
+            structural_marginalization: true,
+            screening: ScreeningRule::EstimatedNats {
+                nats_threshold: PRODUCTION_SCREENING_NATS,
+                subject_budget: None,
+            },
+            carry_over: CarryOverTreatment::BlockElimination {
+                check: CarryOverCheck::LookaheadOneStep {
+                    tolerance: CarryOverTolerance::PerSwitch {
+                        per_switch_nats: PRODUCTION_PER_SWITCH_NATS,
+                        floor_nats: PRODUCTION_TOLERANCE_FLOOR_NATS,
+                    },
+                },
+                direction: BlockSearchDirection::LookaheadJacobian,
+                mode_guard: Some(PRODUCTION_MODE_GUARD),
+            },
+        }
+    }
 }
 
 /// Which kappa coordinates the composed treatment pins to their conditional prior mean (issue #52
@@ -163,32 +222,43 @@ pub enum CarryOverTolerance {
     /// the richly sampled subjects — the ones the full-width path costs most on — to the fallback
     /// (`validation/iov/README.md` §5).
     Absolute { nats: f64 },
-    /// `max(floor_nats, relative · |L_block|)`: what the subject may be wrong by, scaled by what it
-    /// contributes to the population objective. `floor_nats` keeps a subject contributing almost
-    /// nothing from being allowed an arbitrarily bad block result.
-    Contribution { relative: f64, floor_nats: f64 },
+    /// `max(floor_nats, per_switch_nats · switches)`: an error budget per occasion switch.
+    ///
+    /// The truncation drops carry-over at every switch and the resulting error accumulates over
+    /// them, so a subject's block error grows with how many switches it has. This allowance grows
+    /// the same way, instead of rejecting exactly the richly sampled subjects the full-width
+    /// fallback costs most on.
+    ///
+    /// **Negative result:** scaling instead by the subject's own `laplace_nll` — what it
+    /// contributes to the population objective — does not work. That value is near zero and
+    /// unrelated to how much the subject's data say: on the #16 cohort at K = 181 the richest
+    /// subject contributes −0.58 nats and the sparsest 2.85, so the floor would decide every case.
+    PerSwitch {
+        per_switch_nats: f64,
+        floor_nats: f64,
+    },
 }
 
 impl CarryOverTolerance {
-    /// The tolerance in nats for a block result worth `block_laplace_nll`.
-    fn resolve(self, block_laplace_nll: f64) -> f64 {
+    /// The tolerance in nats for a block result that truncated `switches` occasion switches.
+    fn resolve(self, switches: usize) -> f64 {
         match self {
             CarryOverTolerance::Absolute { nats } => nats,
-            CarryOverTolerance::Contribution {
-                relative,
+            CarryOverTolerance::PerSwitch {
+                per_switch_nats,
                 floor_nats,
-            } => floor_nats.max(relative * block_laplace_nll.abs()),
+            } => floor_nats.max(per_switch_nats * switches as f64),
         }
     }
 
     fn parameters(self) -> Vec<(&'static str, f64)> {
         match self {
             CarryOverTolerance::Absolute { nats } => vec![("carry-over check tolerance", nats)],
-            CarryOverTolerance::Contribution {
-                relative,
+            CarryOverTolerance::PerSwitch {
+                per_switch_nats,
                 floor_nats,
             } => vec![
-                ("carry-over check relative tolerance", relative),
+                ("carry-over check per-switch tolerance", per_switch_nats),
                 ("carry-over check tolerance floor", floor_nats),
             ],
         }
@@ -196,14 +266,12 @@ impl CarryOverTolerance {
 }
 
 impl CarryOverCheck {
-    /// The check's tolerance in its own units, for a block result worth `block_laplace_nll`.
-    fn resolve_tolerance(self, block_laplace_nll: f64) -> f64 {
+    /// The check's tolerance in its own units, for a block result over `switches` occasion switches.
+    fn resolve_tolerance(self, switches: usize) -> f64 {
         match self {
             CarryOverCheck::NormalizedSensitivity { tolerance } => tolerance,
             CarryOverCheck::FullWidthOneStep { tolerance }
-            | CarryOverCheck::LookaheadOneStep { tolerance } => {
-                tolerance.resolve(block_laplace_nll)
-            }
+            | CarryOverCheck::LookaheadOneStep { tolerance } => tolerance.resolve(switches),
         }
     }
 
@@ -488,7 +556,8 @@ pub fn evaluate_subject_occasion_aware_composed(
                     CarryOverCheck::FullWidthOneStep { .. } => Some(covering_lookahead(schedule)),
                     CarryOverCheck::LookaheadOneStep { .. } => Some(1),
                 };
-                let tolerance = check.resolve_tolerance(outcome.laplace_nll);
+                // One entry per occasion switch the truncation dropped carry-over at.
+                let tolerance = check.resolve_tolerance(outcome.dropped.len());
                 let outside = mode_guard.is_some_and(|limit| distance.is_nan() || distance > limit);
                 if !outcome.converged {
                     fallback = Some(FallbackReason::BlockNotConverged {
@@ -1210,29 +1279,89 @@ mod tests {
         assert_eq!(attempt.carry_over_estimate, None);
     }
 
-    /// A per-subject tolerance in absolute nats does not scale with `K`: the block truncation's
-    /// error accumulates over a subject's informative switches, so the subjects it rejects are the
-    /// richly sampled ones the full-width fallback costs most on (`validation/iov/README.md` §5).
-    /// The contribution form scales the allowance by what the subject contributes to the
-    /// population objective, with a floor for subjects that contribute almost nothing.
+    /// Decision Gate 1's policy, pinned to the shape its evidence chose (issue #52). A default
+    /// nobody can see changing is a default nobody checked: this fails if one is edited without
+    /// the evidence being revisited.
     #[test]
-    fn the_contribution_tolerance_scales_with_what_the_subject_contributes() {
-        // Resolution is a pure function of the block value: exercise both sides of the `max`.
-        let scaled = CarryOverTolerance::Contribution {
-            relative: 1e-3,
+    fn the_production_policy_is_the_one_gate_1_chose() {
+        let policy = ComposedLatentTreatmentPolicy::production();
+        assert!(policy.structural_marginalization);
+        assert_eq!(
+            policy.screening,
+            ScreeningRule::EstimatedNats {
+                nats_threshold: 1e-3,
+                subject_budget: None,
+            }
+        );
+        let CarryOverTreatment::BlockElimination {
+            check,
+            direction,
+            mode_guard,
+        } = policy.carry_over
+        else {
+            panic!(
+                "Gate 1 chose the block carrier, got {:?}",
+                policy.carry_over
+            );
+        };
+        assert_eq!(direction, BlockSearchDirection::LookaheadJacobian);
+        assert_eq!(mode_guard, Some(3.0));
+        let CarryOverCheck::LookaheadOneStep { tolerance } = check else {
+            panic!("Gate 1 chose the lookahead-1 check, got {check:?}");
+        };
+        assert_eq!(
+            tolerance,
+            CarryOverTolerance::PerSwitch {
+                per_switch_nats: 1e-4,
+                floor_nats: 1e-2,
+            }
+        );
+
+        // It is a valid policy, and it runs: the every-dose Ka subject keeps its block result and
+        // lands within the allowance its switch count grants.
+        let plan = oral_ka_iov_plan(0.3);
+        let subject = every_dose_ka_subject();
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let reference = joint(&plan, &subject, &schedule);
+        let result = composed(&plan, &subject, &schedule, &policy);
+        assert_eq!(
+            result.carrier,
+            ComposedCarrier::BlockElimination,
+            "{result:?}"
+        );
+        assert!(result.converged);
+        let switches = result
+            .block_attempt
+            .as_ref()
+            .unwrap()
+            .dropped_carry_over_sensitivity
+            .len();
+        let allowed = 1e-2_f64.max(1e-4 * switches as f64);
+        let error = (result.laplace_nll - reference.laplace_nll).abs();
+        assert!(error <= allowed, "error={error} allowed={allowed}");
+    }
+
+    /// A per-subject tolerance in absolute nats does not scale with `K`: the block truncation's
+    /// error accumulates over a subject's occasion switches, so the subjects it rejects are the
+    /// richly sampled ones the full-width fallback costs most on (`validation/iov/README.md` §5).
+    /// The per-switch form grants the allowance the same way the error accrues.
+    #[test]
+    fn the_per_switch_tolerance_scales_with_a_subjects_occasion_switches() {
+        // Resolution is a pure function of the switch count: exercise both sides of the `max`.
+        let scaled = CarryOverTolerance::PerSwitch {
+            per_switch_nats: 1e-3,
             floor_nats: 0.01,
         };
-        // A rich subject contributing 300 nats is allowed 0.3, not 0.01.
-        assert!((scaled.resolve(300.0) - 0.3).abs() < 1e-12);
-        // A sparse one contributing 2 nats falls back on the floor, not on 0.002.
-        assert!((scaled.resolve(2.0) - 0.01).abs() < 1e-12);
-        // Sign of the contribution is irrelevant; only its size is.
-        assert_eq!(scaled.resolve(-300.0), scaled.resolve(300.0));
+        // A subject with 180 switches is allowed 0.18, not 0.01.
+        assert!((scaled.resolve(180) - 0.18).abs() < 1e-12);
+        // One with 3 falls back on the floor, not on 0.003.
+        assert!((scaled.resolve(3) - 0.01).abs() < 1e-12);
         let absolute = CarryOverTolerance::Absolute { nats: 0.01 };
-        assert_eq!(absolute.resolve(300.0), 0.01);
+        assert_eq!(absolute.resolve(180), 0.01);
+        assert_eq!(absolute.resolve(3), 0.01);
 
-        // End to end: the same subject and check, kept under the contribution form and rejected
-        // under an absolute tolerance the accumulated block error exceeds.
+        // End to end: the same subject and check, rejected under an absolute tolerance its
+        // accumulated block error exceeds and kept under a per-switch allowance that admits it.
         let plan = oral_ka_iov_plan(0.3);
         let samples: Vec<(usize, f64)> = (0..6)
             .flat_map(|d| [1.0, 4.0, 12.0].into_iter().map(move |h| (d, h)))
@@ -1251,18 +1380,28 @@ mod tests {
                 ),
             )
         };
-        let tight = run(CarryOverTolerance::Absolute { nats: 1e-3 });
+        let tight = run(CarryOverTolerance::Absolute { nats: 5e-3 });
         assert_eq!(tight.carrier, ComposedCarrier::Joint, "{tight:?}");
-        let contribution = tight.laplace_nll.abs();
-        assert!(contribution > 10.0, "contribution={contribution}");
-        let kept = run(CarryOverTolerance::Contribution {
-            relative: 1e-2,
-            floor_nats: 1e-3,
+        let switches = tight
+            .block_attempt
+            .as_ref()
+            .unwrap()
+            .dropped_carry_over_sensitivity
+            .len();
+        assert_eq!(switches, 5, "six occasions, five switches");
+
+        // The same 5e-3, now granted per switch: 5 × 5e-3 = 0.025 admits this subject's
+        // accumulated 0.019 nats, where the flat 5e-3 rejected it.
+        let kept = run(CarryOverTolerance::PerSwitch {
+            per_switch_nats: 5e-3,
+            floor_nats: 0.0,
         });
         assert_eq!(kept.carrier, ComposedCarrier::BlockElimination, "{kept:?}");
-        // The block result it kept is inside the allowance the contribution form granted.
         let error = (kept.laplace_nll - tight.laplace_nll).abs();
-        assert!(error <= 1e-2 * contribution, "error={error}");
+        assert!(
+            (5e-3..=5e-3 * switches as f64).contains(&error),
+            "error={error}"
+        );
     }
 
     /// The relative rule is exactly the `logdet` half of the nats estimate, so the estimate is

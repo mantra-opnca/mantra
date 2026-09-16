@@ -5,31 +5,39 @@
   "sections": {
     "continuity": {
       "result": {
-        "description": "Occasion-aware objective as pi -> 0 against the eta-only objective of the same model without its occasion block (omega at truth).",
+        "description": "Occasion-aware objective as pi -> 0 against the eta-only objective of the same model without its occasion block (omega at truth), under both screening rules.",
         "design": "kappa_on_ka_k16_rich",
         "eta_only_nll": 4117.00085934709,
         "rows": [
           {
             "composed_minus_eta_only": -435.2701468262826,
+            "composed_minus_joint": 0.13888295204606038,
+            "composed_nats_screening_minus_eta_only": -435.2701468262826,
+            "composed_nats_screening_minus_joint": 0.13888295204606038,
+            "composed_nats_screening_nll": 3681.7307125208076,
             "composed_tol_0_01_nll": 3681.7307125208076,
             "joint_laplace_nll": 3681.5918295687616,
             "joint_minus_eta_only": -435.40902977832866,
             "pi": 0.1,
             "tally": {
-              "evaluations": 2,
+              "evaluations": 3,
               "failed_evaluations": 0,
-              "fallback_subject_evaluations": 7,
+              "fallback_subject_evaluations": 14,
               "non_converged_subject_evaluations": 2
             }
           },
           {
             "composed_minus_eta_only": -63.23839283618054,
+            "composed_minus_joint": 0.060147749281441065,
+            "composed_nats_screening_minus_eta_only": -63.23839283618054,
+            "composed_nats_screening_minus_joint": 0.060147749281441065,
+            "composed_nats_screening_nll": 4053.7624665109097,
             "composed_tol_0_01_nll": 4053.7624665109097,
             "joint_laplace_nll": 4053.7023187616282,
             "joint_minus_eta_only": -63.29854058546198,
             "pi": 0.03,
             "tally": {
-              "evaluations": 2,
+              "evaluations": 3,
               "failed_evaluations": 0,
               "fallback_subject_evaluations": 0,
               "non_converged_subject_evaluations": 4
@@ -37,12 +45,16 @@
           },
           {
             "composed_minus_eta_only": 1.889018175226738,
+            "composed_minus_joint": 9.443007980918992,
+            "composed_nats_screening_minus_eta_only": -7.545896971290858,
+            "composed_nats_screening_minus_joint": 0.008092834401395521,
+            "composed_nats_screening_nll": 4109.454962375799,
             "composed_tol_0_01_nll": 4118.889877522317,
             "joint_laplace_nll": 4109.446869541398,
             "joint_minus_eta_only": -7.553989805692254,
             "pi": 0.01,
             "tally": {
-              "evaluations": 2,
+              "evaluations": 3,
               "failed_evaluations": 0,
               "fallback_subject_evaluations": 0,
               "non_converged_subject_evaluations": 2
@@ -50,25 +62,33 @@
           },
           {
             "composed_minus_eta_only": 0.1704863301029036,
+            "composed_minus_joint": 0.8564605412775563,
+            "composed_nats_screening_minus_eta_only": 1274.7493222429866,
+            "composed_nats_screening_minus_joint": 1275.4352964541613,
+            "composed_nats_screening_nll": 5391.750181590077,
             "composed_tol_0_01_nll": 4117.171345677193,
             "joint_laplace_nll": 4116.314885135916,
             "joint_minus_eta_only": -0.6859742111746527,
             "pi": 0.003,
             "tally": {
-              "evaluations": 2,
+              "evaluations": 3,
               "failed_evaluations": 0,
-              "fallback_subject_evaluations": 0,
-              "non_converged_subject_evaluations": 2
+              "fallback_subject_evaluations": 5,
+              "non_converged_subject_evaluations": 4
             }
           },
           {
             "composed_minus_eta_only": 0.018947572881188535,
+            "composed_minus_joint": 0.09522770833427785,
+            "composed_nats_screening_minus_eta_only": 0.0014864278782624751,
+            "composed_nats_screening_minus_joint": 0.07776656333135179,
+            "composed_nats_screening_nll": 4117.0023457749685,
             "composed_tol_0_01_nll": 4117.019806919971,
             "joint_laplace_nll": 4116.924579211637,
             "joint_minus_eta_only": -0.07628013545308931,
             "pi": 0.001,
             "tally": {
-              "evaluations": 2,
+              "evaluations": 3,
               "failed_evaluations": 0,
               "fallback_subject_evaluations": 0,
               "non_converged_subject_evaluations": 3
@@ -77,7 +97,312 @@
         ],
         "subjects": 60
       },
-      "wall_time_s": 13.392638458
+      "wall_time_s": 15.702066334
+    },
+    "guards": {
+      "result": {
+        "description": "Decision Gate 1's guards on the design that kept a far root: the nats screening rule, a sweep of the block-mode prior-range guard, and the population carry-over budget, each against joint_laplace at the same (omega, pi).",
+        "design": "kappa_on_ka_k16_sparse",
+        "mode_guard_sweep": [
+          6.0,
+          4.0,
+          3.0
+        ],
+        "population_budget_nats": 0.1,
+        "rows": [
+          {
+            "joint_laplace_nll": 988.850408294132,
+            "joint_tally": {
+              "evaluations": 1,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 0,
+              "non_converged_subject_evaluations": 1
+            },
+            "pi": 0.3,
+            "variants": [
+              {
+                "budget_reruns": 0,
+                "estimated_carry_over_error_nats": 0.15624586032779522,
+                "estimated_carry_over_error_nats_after_budget": 0.15624586032779522,
+                "fallback_subjects": 27,
+                "max_block_mode_prior_distance": 2.0337600844195958,
+                "nll": 988.9701005252973,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 0.11969223116534522,
+                "variant": "relative_screening_tol_0_01",
+                "wall_time_s": 0.029652209
+              },
+              {
+                "budget_reruns": 0,
+                "estimated_carry_over_error_nats": 0.15624586032779522,
+                "estimated_carry_over_error_nats_after_budget": 0.15624586032779522,
+                "fallback_subjects": 27,
+                "max_block_mode_prior_distance": 2.0337600844195958,
+                "nll": 988.9701005252973,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 0.11969223116534522,
+                "variant": "nats_screening_tol_0_01",
+                "wall_time_s": 0.030604458
+              },
+              {
+                "budget_reruns": 0,
+                "estimated_carry_over_error_nats": 0.15624586032779522,
+                "estimated_carry_over_error_nats_after_budget": 0.15624586032779522,
+                "fallback_subjects": 27,
+                "max_block_mode_prior_distance": 2.0337600844195958,
+                "nll": 988.9701005252973,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 0.11969223116534522,
+                "variant": "nats_screening_mode_guard_6",
+                "wall_time_s": 0.032258917
+              },
+              {
+                "budget_reruns": 0,
+                "estimated_carry_over_error_nats": 0.15624586032779522,
+                "estimated_carry_over_error_nats_after_budget": 0.15624586032779522,
+                "fallback_subjects": 27,
+                "max_block_mode_prior_distance": 2.0337600844195958,
+                "nll": 988.9701005252973,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 0.11969223116534522,
+                "variant": "nats_screening_mode_guard_4",
+                "wall_time_s": 0.028374834
+              },
+              {
+                "budget_reruns": 0,
+                "estimated_carry_over_error_nats": 0.15624586032779522,
+                "estimated_carry_over_error_nats_after_budget": 0.15624586032779522,
+                "fallback_subjects": 27,
+                "max_block_mode_prior_distance": 2.0337600844195958,
+                "nll": 988.9701005252973,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 0.11969223116534522,
+                "variant": "nats_screening_mode_guard_3",
+                "wall_time_s": 0.028010167
+              },
+              {
+                "budget_reruns": 7,
+                "estimated_carry_over_error_nats": 0.15624586032779522,
+                "estimated_carry_over_error_nats_after_budget": 0.0999576494652221,
+                "fallback_subjects": 27,
+                "max_block_mode_prior_distance": 2.020437585310752,
+                "nll": 988.957027477616,
+                "non_converged_subjects": 1,
+                "offset_vs_joint": 0.10661918348398558,
+                "variant": "nats_screening_population_budget",
+                "wall_time_s": 1.077710583
+              },
+              {
+                "budget_reruns": 7,
+                "estimated_carry_over_error_nats": 0.15624586032779522,
+                "estimated_carry_over_error_nats_after_budget": 0.0999576494652221,
+                "fallback_subjects": 27,
+                "max_block_mode_prior_distance": 2.020437585310752,
+                "nll": 988.957027477616,
+                "non_converged_subjects": 1,
+                "offset_vs_joint": 0.10661918348398558,
+                "variant": "nats_screening_mode_guard_and_budget",
+                "wall_time_s": 1.065546667
+              }
+            ]
+          },
+          {
+            "joint_laplace_nll": 1103.5173804442418,
+            "joint_tally": {
+              "evaluations": 1,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 0,
+              "non_converged_subject_evaluations": 0
+            },
+            "pi": 0.57,
+            "variants": [
+              {
+                "budget_reruns": 0,
+                "estimated_carry_over_error_nats": 0.1553417656529848,
+                "estimated_carry_over_error_nats_after_budget": 0.1553417656529848,
+                "fallback_subjects": 31,
+                "max_block_mode_prior_distance": 1.9033107273792838,
+                "nll": 1103.6549916833833,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 0.1376112391415063,
+                "variant": "relative_screening_tol_0_01",
+                "wall_time_s": 0.03835225
+              },
+              {
+                "budget_reruns": 0,
+                "estimated_carry_over_error_nats": 0.1553417656529848,
+                "estimated_carry_over_error_nats_after_budget": 0.1553417656529848,
+                "fallback_subjects": 31,
+                "max_block_mode_prior_distance": 1.9033107273792838,
+                "nll": 1103.6549916833833,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 0.1376112391415063,
+                "variant": "nats_screening_tol_0_01",
+                "wall_time_s": 0.038579416
+              },
+              {
+                "budget_reruns": 0,
+                "estimated_carry_over_error_nats": 0.1553417656529848,
+                "estimated_carry_over_error_nats_after_budget": 0.1553417656529848,
+                "fallback_subjects": 31,
+                "max_block_mode_prior_distance": 1.9033107273792838,
+                "nll": 1103.6549916833833,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 0.1376112391415063,
+                "variant": "nats_screening_mode_guard_6",
+                "wall_time_s": 0.035941541
+              },
+              {
+                "budget_reruns": 0,
+                "estimated_carry_over_error_nats": 0.1553417656529848,
+                "estimated_carry_over_error_nats_after_budget": 0.1553417656529848,
+                "fallback_subjects": 31,
+                "max_block_mode_prior_distance": 1.9033107273792838,
+                "nll": 1103.6549916833833,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 0.1376112391415063,
+                "variant": "nats_screening_mode_guard_4",
+                "wall_time_s": 0.039709
+              },
+              {
+                "budget_reruns": 0,
+                "estimated_carry_over_error_nats": 0.1553417656529848,
+                "estimated_carry_over_error_nats_after_budget": 0.1553417656529848,
+                "fallback_subjects": 31,
+                "max_block_mode_prior_distance": 1.9033107273792838,
+                "nll": 1103.6549916833833,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 0.1376112391415063,
+                "variant": "nats_screening_mode_guard_3",
+                "wall_time_s": 0.038821083
+              },
+              {
+                "budget_reruns": 7,
+                "estimated_carry_over_error_nats": 0.1553417656529848,
+                "estimated_carry_over_error_nats_after_budget": 0.09245707478762641,
+                "fallback_subjects": 31,
+                "max_block_mode_prior_distance": 1.6777855626639793,
+                "nll": 1103.5585845679877,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 0.04120412374595617,
+                "variant": "nats_screening_population_budget",
+                "wall_time_s": 0.056710792
+              },
+              {
+                "budget_reruns": 7,
+                "estimated_carry_over_error_nats": 0.1553417656529848,
+                "estimated_carry_over_error_nats_after_budget": 0.09245707478762641,
+                "fallback_subjects": 31,
+                "max_block_mode_prior_distance": 1.6777855626639793,
+                "nll": 1103.5585845679877,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 0.04120412374595617,
+                "variant": "nats_screening_mode_guard_and_budget",
+                "wall_time_s": 0.056302709
+              }
+            ]
+          },
+          {
+            "joint_laplace_nll": 1240.3775485982164,
+            "joint_tally": {
+              "evaluations": 1,
+              "failed_evaluations": 0,
+              "fallback_subject_evaluations": 0,
+              "non_converged_subject_evaluations": 0
+            },
+            "pi": 0.8,
+            "variants": [
+              {
+                "budget_reruns": 0,
+                "estimated_carry_over_error_nats": 0.1329625063206683,
+                "estimated_carry_over_error_nats_after_budget": 0.1329625063206683,
+                "fallback_subjects": 32,
+                "max_block_mode_prior_distance": 4.165941504791064,
+                "nll": 1267.9598458930402,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 27.582297294823775,
+                "variant": "relative_screening_tol_0_01",
+                "wall_time_s": 0.056250542
+              },
+              {
+                "budget_reruns": 0,
+                "estimated_carry_over_error_nats": 0.1329625063206683,
+                "estimated_carry_over_error_nats_after_budget": 0.1329625063206683,
+                "fallback_subjects": 32,
+                "max_block_mode_prior_distance": 4.165941504791064,
+                "nll": 1267.9598458930402,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 27.582297294823775,
+                "variant": "nats_screening_tol_0_01",
+                "wall_time_s": 0.050285208
+              },
+              {
+                "budget_reruns": 0,
+                "estimated_carry_over_error_nats": 0.1329625063206683,
+                "estimated_carry_over_error_nats_after_budget": 0.1329625063206683,
+                "fallback_subjects": 32,
+                "max_block_mode_prior_distance": 4.165941504791064,
+                "nll": 1267.9598458930402,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 27.582297294823775,
+                "variant": "nats_screening_mode_guard_6",
+                "wall_time_s": 0.061513916
+              },
+              {
+                "budget_reruns": 0,
+                "estimated_carry_over_error_nats": 0.12693749985316252,
+                "estimated_carry_over_error_nats_after_budget": 0.12693749985316252,
+                "fallback_subjects": 33,
+                "max_block_mode_prior_distance": 3.6395920285424292,
+                "nll": 1248.1498139022144,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 7.772265303997983,
+                "variant": "nats_screening_mode_guard_4",
+                "wall_time_s": 0.072245709
+              },
+              {
+                "budget_reruns": 0,
+                "estimated_carry_over_error_nats": 0.12509795275506358,
+                "estimated_carry_over_error_nats_after_budget": 0.12509795275506358,
+                "fallback_subjects": 34,
+                "max_block_mode_prior_distance": 1.6637446525634016,
+                "nll": 1240.5789473669847,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 0.20139876876828566,
+                "variant": "nats_screening_mode_guard_3",
+                "wall_time_s": 0.060355292
+              },
+              {
+                "budget_reruns": 4,
+                "estimated_carry_over_error_nats": 0.1329625063206683,
+                "estimated_carry_over_error_nats_after_budget": 0.09565562168336386,
+                "fallback_subjects": 32,
+                "max_block_mode_prior_distance": 4.165941504791064,
+                "nll": 1267.9078020994589,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 27.53025350124244,
+                "variant": "nats_screening_population_budget",
+                "wall_time_s": 0.069588792
+              },
+              {
+                "budget_reruns": 3,
+                "estimated_carry_over_error_nats": 0.12693749985316252,
+                "estimated_carry_over_error_nats_after_budget": 0.0987223490103426,
+                "fallback_subjects": 33,
+                "max_block_mode_prior_distance": 3.6395920285424292,
+                "nll": 1248.0789244572047,
+                "non_converged_subjects": 0,
+                "offset_vs_joint": 7.7013758589882855,
+                "variant": "nats_screening_mode_guard_and_budget",
+                "wall_time_s": 0.066149291
+              }
+            ]
+          }
+        ],
+        "screening_nats_threshold": 0.001,
+        "subjects": 60
+      },
+      "wall_time_s": 4.232460958
     },
     "information": {
       "result": {
@@ -2509,7 +2834,7 @@
           }
         ]
       },
-      "wall_time_s": 60.686166125
+      "wall_time_s": 64.630540167
     },
     "linear_control": {
       "result": {
@@ -2642,7 +2967,7 @@
         },
         "subjects": 12
       },
-      "wall_time_s": 1.806887958
+      "wall_time_s": 2.178117625
     },
     "oracle_profile": {
       "result": {
@@ -2751,7 +3076,7 @@
         ],
         "subjects": 24
       },
-      "wall_time_s": 18.794402667
+      "wall_time_s": 18.367184459
     },
     "profile_smoothness": {
       "result": {
@@ -3047,7 +3372,7 @@
         },
         "subjects": 60
       },
-      "wall_time_s": 14.649255
+      "wall_time_s": 16.100825417
     },
     "recovery": {
       "result": {
@@ -3077,7 +3402,7 @@
                       "fallback_subject_evaluations": 556,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.112981083
+                    "wall_time_s": 1.354441625
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -3093,7 +3418,7 @@
                       "fallback_subject_evaluations": 206,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.105951958
+                    "wall_time_s": 0.945093042
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -3109,7 +3434,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 16
                     },
-                    "wall_time_s": 9.51895625
+                    "wall_time_s": 4.106443041
                   }
                 },
                 "iiv_only": {
@@ -3134,7 +3459,7 @@
                       "fallback_subject_evaluations": 670,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 1.529551833
+                    "wall_time_s": 2.055045583
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -3150,7 +3475,7 @@
                       "fallback_subject_evaluations": 141,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.116557625
+                    "wall_time_s": 1.255807084
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -3166,7 +3491,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 1.310624792
+                    "wall_time_s": 2.144355042
                   }
                 },
                 "iiv_only": {
@@ -3191,7 +3516,7 @@
                       "fallback_subject_evaluations": 5367,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 4.201376375
+                    "wall_time_s": 3.155644083
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -3207,7 +3532,7 @@
                       "fallback_subject_evaluations": 170,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.449342667
+                    "wall_time_s": 1.111572042
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -3223,7 +3548,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 9
                     },
-                    "wall_time_s": 2.020807208
+                    "wall_time_s": 3.285474042
                   }
                 },
                 "iiv_only": {
@@ -3248,7 +3573,7 @@
                       "fallback_subject_evaluations": 4959,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 3.496746292
+                    "wall_time_s": 2.6704955420000003
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -3264,7 +3589,7 @@
                       "fallback_subject_evaluations": 134,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.927438625
+                    "wall_time_s": 2.287185584
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -3280,7 +3605,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 1.5099947500000002
+                    "wall_time_s": 1.878562583
                   }
                 },
                 "iiv_only": {
@@ -3305,7 +3630,7 @@
                       "fallback_subject_evaluations": 876,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.9756166670000002
+                    "wall_time_s": 2.769495
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -3321,7 +3646,7 @@
                       "fallback_subject_evaluations": 151,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.821084083
+                    "wall_time_s": 2.2415055
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -3337,7 +3662,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 1.664216417
+                    "wall_time_s": 1.44913775
                   }
                 },
                 "iiv_only": {
@@ -3362,7 +3687,7 @@
                       "fallback_subject_evaluations": 4979,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 2.965177583
+                    "wall_time_s": 3.266725208
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -3378,7 +3703,7 @@
                       "fallback_subject_evaluations": 207,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.55425075
+                    "wall_time_s": 0.71915625
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -3394,7 +3719,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 26
                     },
-                    "wall_time_s": 3.928182125
+                    "wall_time_s": 3.868784584
                   }
                 },
                 "iiv_only": {
@@ -3419,7 +3744,7 @@
                       "fallback_subject_evaluations": 649,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.31151425
+                    "wall_time_s": 0.533754708
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -3435,7 +3760,7 @@
                       "fallback_subject_evaluations": 143,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.964855792
+                    "wall_time_s": 0.319986917
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -3451,7 +3776,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 1.154700083
+                    "wall_time_s": 0.70646925
                   }
                 },
                 "iiv_only": {
@@ -3476,7 +3801,7 @@
                       "fallback_subject_evaluations": 6377,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 6.39567775
+                    "wall_time_s": 2.093961375
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -3492,7 +3817,7 @@
                       "fallback_subject_evaluations": 192,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.491343167
+                    "wall_time_s": 0.938194958
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -3508,7 +3833,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 1.4830832919999999
+                    "wall_time_s": 0.983902041
                   }
                 },
                 "iiv_only": {
@@ -3533,7 +3858,7 @@
                       "fallback_subject_evaluations": 876,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 1.153410542
+                    "wall_time_s": 2.652927291
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -3549,7 +3874,7 @@
                       "fallback_subject_evaluations": 244,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.752397
+                    "wall_time_s": 1.026350208
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -3565,7 +3890,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 1.600391125
+                    "wall_time_s": 0.987192958
                   }
                 },
                 "iiv_only": {
@@ -3590,7 +3915,7 @@
                       "fallback_subject_evaluations": 592,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.089862875
+                    "wall_time_s": 1.023147209
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -3606,7 +3931,7 @@
                       "fallback_subject_evaluations": 146,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.797651667
+                    "wall_time_s": 0.790410875
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -3622,7 +3947,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 1.6481982080000002
+                    "wall_time_s": 0.859200833
                   }
                 },
                 "iiv_only": {
@@ -3647,7 +3972,7 @@
                       "fallback_subject_evaluations": 4792,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 3.352531833
+                    "wall_time_s": 3.170618334
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -3663,7 +3988,7 @@
                       "fallback_subject_evaluations": 165,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.646159542
+                    "wall_time_s": 1.4164080000000001
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -3679,7 +4004,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 1.237992042
+                    "wall_time_s": 2.157607084
                   }
                 },
                 "iiv_only": {
@@ -3704,7 +4029,7 @@
                       "fallback_subject_evaluations": 1021,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 6.540864917
+                    "wall_time_s": 0.771841459
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -3720,7 +4045,7 @@
                       "fallback_subject_evaluations": 164,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.177137834
+                    "wall_time_s": 0.123988791
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -3736,7 +4061,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 1.638658084
+                    "wall_time_s": 1.00535675
                   }
                 },
                 "iiv_only": {
@@ -3761,7 +4086,7 @@
                       "fallback_subject_evaluations": 3022,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 2.289185625
+                    "wall_time_s": 1.2015111250000001
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -3777,7 +4102,7 @@
                       "fallback_subject_evaluations": 416,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 2.402025166
+                    "wall_time_s": 0.865027
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -3793,7 +4118,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 1.608292333
+                    "wall_time_s": 1.6522350000000001
                   }
                 },
                 "iiv_only": {
@@ -3818,7 +4143,7 @@
                       "fallback_subject_evaluations": 585,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.174113
+                    "wall_time_s": 0.304599708
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -3834,7 +4159,7 @@
                       "fallback_subject_evaluations": 204,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.428399584
+                    "wall_time_s": 0.24449175
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -3850,7 +4175,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 7
                     },
-                    "wall_time_s": 1.8705910000000001
+                    "wall_time_s": 1.248987125
                   }
                 },
                 "iiv_only": {
@@ -3875,7 +4200,7 @@
                       "fallback_subject_evaluations": 621,
                       "non_converged_subject_evaluations": 11
                     },
-                    "wall_time_s": 2.501181542
+                    "wall_time_s": 1.943778291
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -3891,7 +4216,7 @@
                       "fallback_subject_evaluations": 197,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 2.3246154580000002
+                    "wall_time_s": 1.092906792
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -3907,7 +4232,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 1.324845583
+                    "wall_time_s": 0.528449583
                   }
                 },
                 "iiv_only": {
@@ -3932,7 +4257,7 @@
                       "fallback_subject_evaluations": 608,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 5.227265792
+                    "wall_time_s": 1.9662816250000001
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -3948,7 +4273,7 @@
                       "fallback_subject_evaluations": 173,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.540992791
+                    "wall_time_s": 1.313479833
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -3964,7 +4289,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 7
                     },
-                    "wall_time_s": 2.026928542
+                    "wall_time_s": 2.8074598330000002
                   }
                 },
                 "iiv_only": {
@@ -3989,7 +4314,7 @@
                       "fallback_subject_evaluations": 5901,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.610668209
+                    "wall_time_s": 3.062756666
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -4005,7 +4330,7 @@
                       "fallback_subject_evaluations": 200,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.239901417
+                    "wall_time_s": 0.716310584
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -4021,7 +4346,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 9
                     },
-                    "wall_time_s": 2.555943209
+                    "wall_time_s": 3.164931458
                   }
                 },
                 "iiv_only": {
@@ -4046,7 +4371,7 @@
                       "fallback_subject_evaluations": 559,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 2.500021791
+                    "wall_time_s": 1.6634199170000001
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -4062,7 +4387,7 @@
                       "fallback_subject_evaluations": 133,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.392844167
+                    "wall_time_s": 0.601472625
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -4078,7 +4403,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 5
                     },
-                    "wall_time_s": 1.3013505
+                    "wall_time_s": 0.89136575
                   }
                 },
                 "iiv_only": {
@@ -4103,7 +4428,7 @@
                       "fallback_subject_evaluations": 1068,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 0.30537025
+                    "wall_time_s": 1.6022785000000002
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -4119,7 +4444,7 @@
                       "fallback_subject_evaluations": 159,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.2043905
+                    "wall_time_s": 0.7722735
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -4135,7 +4460,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 8
                     },
-                    "wall_time_s": 0.884842125
+                    "wall_time_s": 1.698063083
                   }
                 },
                 "iiv_only": {
@@ -4160,7 +4485,7 @@
                       "fallback_subject_evaluations": 658,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.793977792
+                    "wall_time_s": 0.614009
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -4176,7 +4501,7 @@
                       "fallback_subject_evaluations": 138,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.83515725
+                    "wall_time_s": 0.574528667
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -4192,7 +4517,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 10
                     },
-                    "wall_time_s": 1.970760208
+                    "wall_time_s": 2.298382375
                   }
                 },
                 "iiv_only": {
@@ -4228,7 +4553,7 @@
                       "fallback_subject_evaluations": 5800,
                       "non_converged_subject_evaluations": 9
                     },
-                    "wall_time_s": 6.449111125
+                    "wall_time_s": 6.800087625
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -4244,7 +4569,7 @@
                       "fallback_subject_evaluations": 4824,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 3.683402792
+                    "wall_time_s": 4.0776745
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -4260,7 +4585,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 6
                     },
-                    "wall_time_s": 1.972281333
+                    "wall_time_s": 2.321812208
                   }
                 },
                 "iiv_only": {
@@ -4285,7 +4610,7 @@
                       "fallback_subject_evaluations": 4295,
                       "non_converged_subject_evaluations": 5
                     },
-                    "wall_time_s": 4.325951459
+                    "wall_time_s": 4.6486975
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -4301,7 +4626,7 @@
                       "fallback_subject_evaluations": 2373,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 2.462522542
+                    "wall_time_s": 2.398923667
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -4317,7 +4642,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 1.81598075
+                    "wall_time_s": 2.309125583
                   }
                 },
                 "iiv_only": {
@@ -4342,7 +4667,7 @@
                       "fallback_subject_evaluations": 3670,
                       "non_converged_subject_evaluations": 5
                     },
-                    "wall_time_s": 3.8760063750000002
+                    "wall_time_s": 3.852356083
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -4358,7 +4683,7 @@
                       "fallback_subject_evaluations": 4696,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 8.500975166
+                    "wall_time_s": 5.02941875
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -4374,7 +4699,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 5
                     },
-                    "wall_time_s": 2.023045167
+                    "wall_time_s": 2.332892041
                   }
                 },
                 "iiv_only": {
@@ -4399,7 +4724,7 @@
                       "fallback_subject_evaluations": 6546,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 3.296193333
+                    "wall_time_s": 3.415467167
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -4415,7 +4740,7 @@
                       "fallback_subject_evaluations": 2509,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 0.852374708
+                    "wall_time_s": 1.234824125
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -4431,7 +4756,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 1.444358875
+                    "wall_time_s": 2.191856125
                   }
                 },
                 "iiv_only": {
@@ -4456,7 +4781,7 @@
                       "fallback_subject_evaluations": 3652,
                       "non_converged_subject_evaluations": 6
                     },
-                    "wall_time_s": 2.045152541
+                    "wall_time_s": 2.5121165
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -4472,7 +4797,7 @@
                       "fallback_subject_evaluations": 2491,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 0.919939333
+                    "wall_time_s": 1.5913582910000001
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -4488,7 +4813,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 13
                     },
-                    "wall_time_s": 2.252805666
+                    "wall_time_s": 2.834288125
                   }
                 },
                 "iiv_only": {
@@ -4513,7 +4838,7 @@
                       "fallback_subject_evaluations": 6499,
                       "non_converged_subject_evaluations": 8
                     },
-                    "wall_time_s": 6.5844635
+                    "wall_time_s": 7.153149083
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -4529,7 +4854,7 @@
                       "fallback_subject_evaluations": 5430,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 7.257745125
+                    "wall_time_s": 4.770228375
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -4545,7 +4870,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 1.360276416
+                    "wall_time_s": 1.606891667
                   }
                 },
                 "iiv_only": {
@@ -4570,7 +4895,7 @@
                       "fallback_subject_evaluations": 3601,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 4.162251208
+                    "wall_time_s": 3.968884708
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -4586,7 +4911,7 @@
                       "fallback_subject_evaluations": 2435,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 3.177732375
+                    "wall_time_s": 3.0717235
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -4602,7 +4927,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 1.817358417
+                    "wall_time_s": 2.010371625
                   }
                 },
                 "iiv_only": {
@@ -4627,7 +4952,7 @@
                       "fallback_subject_evaluations": 3857,
                       "non_converged_subject_evaluations": 8
                     },
-                    "wall_time_s": 4.560724584
+                    "wall_time_s": 4.776123416
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -4643,7 +4968,7 @@
                       "fallback_subject_evaluations": 2208,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 2.226262166
+                    "wall_time_s": 2.27336025
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -4659,7 +4984,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 17
                     },
-                    "wall_time_s": 3.30862725
+                    "wall_time_s": 3.642063292
                   }
                 },
                 "iiv_only": {
@@ -4684,7 +5009,7 @@
                       "fallback_subject_evaluations": 3576,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 0.927027
+                    "wall_time_s": 1.311279209
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -4700,7 +5025,7 @@
                       "fallback_subject_evaluations": 5448,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 2.255646833
+                    "wall_time_s": 3.663841666
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -4716,7 +5041,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 1.1441544160000001
+                    "wall_time_s": 1.405922625
                   }
                 },
                 "iiv_only": {
@@ -4741,7 +5066,7 @@
                       "fallback_subject_evaluations": 3867,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 1.839253625
+                    "wall_time_s": 2.243955916
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -4757,7 +5082,7 @@
                       "fallback_subject_evaluations": 3610,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.7018395
+                    "wall_time_s": 2.360513084
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -4773,7 +5098,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 1.806628292
+                    "wall_time_s": 1.923335959
                   }
                 },
                 "iiv_only": {
@@ -4798,7 +5123,7 @@
                       "fallback_subject_evaluations": 3583,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 3.57188925
+                    "wall_time_s": 3.877538208
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -4814,7 +5139,7 @@
                       "fallback_subject_evaluations": 2778,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 2.877399
+                    "wall_time_s": 3.039884792
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -4830,7 +5155,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 1.844044542
+                    "wall_time_s": 2.105272541
                   }
                 },
                 "iiv_only": {
@@ -4855,7 +5180,7 @@
                       "fallback_subject_evaluations": 3702,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 2.311361334
+                    "wall_time_s": 3.555936625
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -4871,7 +5196,7 @@
                       "fallback_subject_evaluations": 2428,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 1.64506625
+                    "wall_time_s": 2.988784208
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -4887,7 +5212,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 1.38210025
+                    "wall_time_s": 1.838986
                   }
                 },
                 "iiv_only": {
@@ -4912,7 +5237,7 @@
                       "fallback_subject_evaluations": 3838,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 3.748428917
+                    "wall_time_s": 3.912577541
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -4928,7 +5253,7 @@
                       "fallback_subject_evaluations": 2978,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 3.431731709
+                    "wall_time_s": 10.453496333
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -4944,7 +5269,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 1.913103833
+                    "wall_time_s": 2.118269916
                   }
                 },
                 "iiv_only": {
@@ -4969,7 +5294,7 @@
                       "fallback_subject_evaluations": 3702,
                       "non_converged_subject_evaluations": 9
                     },
-                    "wall_time_s": 4.546659042
+                    "wall_time_s": 2.971950166
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -4985,7 +5310,7 @@
                       "fallback_subject_evaluations": 2339,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 2.274713708
+                    "wall_time_s": 1.4303742910000001
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -5001,7 +5326,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 11
                     },
-                    "wall_time_s": 2.840650541
+                    "wall_time_s": 2.702037958
                   }
                 },
                 "iiv_only": {
@@ -5026,7 +5351,7 @@
                       "fallback_subject_evaluations": 3933,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 3.280528834
+                    "wall_time_s": 2.164245792
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -5042,7 +5367,7 @@
                       "fallback_subject_evaluations": 6259,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 5.31119975
+                    "wall_time_s": 3.142908917
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -5058,7 +5383,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.294233625
+                    "wall_time_s": 1.848097542
                   }
                 },
                 "iiv_only": {
@@ -5083,7 +5408,7 @@
                       "fallback_subject_evaluations": 3716,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 3.5899039999999998
+                    "wall_time_s": 3.727605042
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -5099,7 +5424,7 @@
                       "fallback_subject_evaluations": 4164,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 9.141470958
+                    "wall_time_s": 10.702554833
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -5115,7 +5440,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 1.678313584
+                    "wall_time_s": 1.810329792
                   }
                 },
                 "iiv_only": {
@@ -5140,7 +5465,7 @@
                       "fallback_subject_evaluations": 3990,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 3.8259740840000003
+                    "wall_time_s": 4.099853416
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -5156,7 +5481,7 @@
                       "fallback_subject_evaluations": 4135,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 4.150004875
+                    "wall_time_s": 4.364853167
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -5172,7 +5497,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.459411958
+                    "wall_time_s": 1.787652459
                   }
                 },
                 "iiv_only": {
@@ -5197,7 +5522,7 @@
                       "fallback_subject_evaluations": 5943,
                       "non_converged_subject_evaluations": 23
                     },
-                    "wall_time_s": 7.693880375
+                    "wall_time_s": 13.702497333
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -5213,7 +5538,7 @@
                       "fallback_subject_evaluations": 4417,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 3.288338666
+                    "wall_time_s": 0.853924833
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -5229,7 +5554,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 10
                     },
-                    "wall_time_s": 2.760468292
+                    "wall_time_s": 3.197574958
                   }
                 },
                 "iiv_only": {
@@ -5254,7 +5579,7 @@
                       "fallback_subject_evaluations": 3809,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 3.632758375
+                    "wall_time_s": 3.895536333
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -5270,7 +5595,7 @@
                       "fallback_subject_evaluations": 2489,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 2.848335333
+                    "wall_time_s": 3.211982042
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -5286,7 +5611,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 1.797182416
+                    "wall_time_s": 1.964422833
                   }
                 },
                 "iiv_only": {
@@ -5311,7 +5636,7 @@
                       "fallback_subject_evaluations": 3821,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 0.606699166
+                    "wall_time_s": 4.047363083
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -5327,7 +5652,7 @@
                       "fallback_subject_evaluations": 4613,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.401729041
+                    "wall_time_s": 10.50208075
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -5343,7 +5668,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 6.4281633750000005
+                    "wall_time_s": 2.096510375
                   }
                 },
                 "iiv_only": {
@@ -5379,7 +5704,7 @@
                       "fallback_subject_evaluations": 747,
                       "non_converged_subject_evaluations": 63
                     },
-                    "wall_time_s": 31.04016475
+                    "wall_time_s": 24.316415208
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -5395,7 +5720,7 @@
                       "fallback_subject_evaluations": 131,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 6.428281083
+                    "wall_time_s": 7.954488
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -5411,7 +5736,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 23
                     },
-                    "wall_time_s": 62.774915084
+                    "wall_time_s": 89.696140084
                   }
                 },
                 "iiv_only": {
@@ -5436,7 +5761,7 @@
                       "fallback_subject_evaluations": 496,
                       "non_converged_subject_evaluations": 8
                     },
-                    "wall_time_s": 7.909721833
+                    "wall_time_s": 8.461754958
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -5452,7 +5777,7 @@
                       "fallback_subject_evaluations": 149,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 4.7251375
+                    "wall_time_s": 4.950392292
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -5468,7 +5793,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 13
                     },
-                    "wall_time_s": 36.519235667
+                    "wall_time_s": 57.205694583
                   }
                 },
                 "iiv_only": {
@@ -5493,7 +5818,7 @@
                       "fallback_subject_evaluations": 1252,
                       "non_converged_subject_evaluations": 13
                     },
-                    "wall_time_s": 20.425262917
+                    "wall_time_s": 11.483796125
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -5509,7 +5834,7 @@
                       "fallback_subject_evaluations": 188,
                       "non_converged_subject_evaluations": 6
                     },
-                    "wall_time_s": 2.135240125
+                    "wall_time_s": 10.560564167
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -5525,7 +5850,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 23
                     },
-                    "wall_time_s": 61.794528541
+                    "wall_time_s": 83.406729541
                   }
                 },
                 "iiv_only": {
@@ -5550,7 +5875,7 @@
                       "fallback_subject_evaluations": 481,
                       "non_converged_subject_evaluations": 8
                     },
-                    "wall_time_s": 2.847029167
+                    "wall_time_s": 2.599450292
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -5566,7 +5891,7 @@
                       "fallback_subject_evaluations": 162,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 9.892432291
+                    "wall_time_s": 1.4040745829999999
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -5582,7 +5907,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 34
                     },
-                    "wall_time_s": 78.040269208
+                    "wall_time_s": 157.932021875
                   }
                 },
                 "iiv_only": {
@@ -5607,7 +5932,7 @@
                       "fallback_subject_evaluations": 490,
                       "non_converged_subject_evaluations": 11
                     },
-                    "wall_time_s": 4.337583625
+                    "wall_time_s": 13.40093625
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -5623,7 +5948,7 @@
                       "fallback_subject_evaluations": 160,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.772191583
+                    "wall_time_s": 5.601051042
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -5639,7 +5964,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 8
                     },
-                    "wall_time_s": 33.133416208
+                    "wall_time_s": 52.829916834
                   }
                 },
                 "iiv_only": {
@@ -5664,7 +5989,7 @@
                       "fallback_subject_evaluations": 473,
                       "non_converged_subject_evaluations": 10
                     },
-                    "wall_time_s": 8.7866155
+                    "wall_time_s": 2.119256083
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -5680,7 +6005,7 @@
                       "fallback_subject_evaluations": 164,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 6.781122208
+                    "wall_time_s": 1.258961375
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -5696,7 +6021,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 20
                     },
-                    "wall_time_s": 58.044571833
+                    "wall_time_s": 134.39946225
                   }
                 },
                 "iiv_only": {
@@ -5721,7 +6046,7 @@
                       "fallback_subject_evaluations": 444,
                       "non_converged_subject_evaluations": 6
                     },
-                    "wall_time_s": 9.045854375
+                    "wall_time_s": 4.584457584
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -5737,7 +6062,7 @@
                       "fallback_subject_evaluations": 150,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 6.912233292
+                    "wall_time_s": 0.630648041
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -5753,7 +6078,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 5
                     },
-                    "wall_time_s": 26.547636667
+                    "wall_time_s": 35.8194085
                   }
                 },
                 "iiv_only": {
@@ -5778,7 +6103,7 @@
                       "fallback_subject_evaluations": 890,
                       "non_converged_subject_evaluations": 45
                     },
-                    "wall_time_s": 20.156339084
+                    "wall_time_s": 3.16733775
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -5794,7 +6119,7 @@
                       "fallback_subject_evaluations": 164,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 11.792321667
+                    "wall_time_s": 4.418628542
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -5810,7 +6135,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 11
                     },
-                    "wall_time_s": 34.297952209
+                    "wall_time_s": 82.798670291
                   }
                 },
                 "iiv_only": {
@@ -5835,7 +6160,7 @@
                       "fallback_subject_evaluations": 845,
                       "non_converged_subject_evaluations": 84
                     },
-                    "wall_time_s": 24.378953417
+                    "wall_time_s": 10.252640292
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -5851,7 +6176,7 @@
                       "fallback_subject_evaluations": 142,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 6.256245958
+                    "wall_time_s": 1.687400125
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -5867,7 +6192,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 11
                     },
-                    "wall_time_s": 36.788454875
+                    "wall_time_s": 37.9617155
                   }
                 },
                 "iiv_only": {
@@ -5892,7 +6217,7 @@
                       "fallback_subject_evaluations": 490,
                       "non_converged_subject_evaluations": 11
                     },
-                    "wall_time_s": 2.958821792
+                    "wall_time_s": 6.002138292
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -5908,7 +6233,7 @@
                       "fallback_subject_evaluations": 161,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.568627708
+                    "wall_time_s": 9.055334625
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -5924,7 +6249,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 11
                     },
-                    "wall_time_s": 33.957288958
+                    "wall_time_s": 37.765058458
                   }
                 },
                 "iiv_only": {
@@ -5949,7 +6274,7 @@
                       "fallback_subject_evaluations": 882,
                       "non_converged_subject_evaluations": 63
                     },
-                    "wall_time_s": 21.076576083
+                    "wall_time_s": 18.706583
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -5965,7 +6290,7 @@
                       "fallback_subject_evaluations": 157,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 8.462854042
+                    "wall_time_s": 3.815085417
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -5981,7 +6306,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 30
                     },
-                    "wall_time_s": 72.444250416
+                    "wall_time_s": 104.772544
                   }
                 },
                 "iiv_only": {
@@ -6006,7 +6331,7 @@
                       "fallback_subject_evaluations": 1658,
                       "non_converged_subject_evaluations": 8
                     },
-                    "wall_time_s": 3.801122833
+                    "wall_time_s": 3.04677225
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -6022,7 +6347,7 @@
                       "fallback_subject_evaluations": 147,
                       "non_converged_subject_evaluations": 6
                     },
-                    "wall_time_s": 2.403686125
+                    "wall_time_s": 2.115262917
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -6038,7 +6363,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 34
                     },
-                    "wall_time_s": 68.601665625
+                    "wall_time_s": 175.809389208
                   }
                 },
                 "iiv_only": {
@@ -6063,7 +6388,7 @@
                       "fallback_subject_evaluations": 483,
                       "non_converged_subject_evaluations": 10
                     },
-                    "wall_time_s": 10.656795
+                    "wall_time_s": 11.463010375
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -6079,7 +6404,7 @@
                       "fallback_subject_evaluations": 136,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 5.667322958
+                    "wall_time_s": 17.144948
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -6095,7 +6420,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 12
                     },
-                    "wall_time_s": 35.192181
+                    "wall_time_s": 56.638543292
                   }
                 },
                 "iiv_only": {
@@ -6120,7 +6445,7 @@
                       "fallback_subject_evaluations": 880,
                       "non_converged_subject_evaluations": 59
                     },
-                    "wall_time_s": 24.882221542
+                    "wall_time_s": 5.0494215
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -6136,7 +6461,7 @@
                       "fallback_subject_evaluations": 169,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 3.8997660830000003
+                    "wall_time_s": 3.405510958
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -6152,7 +6477,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 31
                     },
-                    "wall_time_s": 75.846453917
+                    "wall_time_s": 156.993118917
                   }
                 },
                 "iiv_only": {
@@ -6177,7 +6502,7 @@
                       "fallback_subject_evaluations": 852,
                       "non_converged_subject_evaluations": 74
                     },
-                    "wall_time_s": 74.305136916
+                    "wall_time_s": 36.963796292
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -6193,7 +6518,7 @@
                       "fallback_subject_evaluations": 178,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.987162208
+                    "wall_time_s": 3.5970615
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -6209,7 +6534,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 16
                     },
-                    "wall_time_s": 47.466825208
+                    "wall_time_s": 70.038386375
                   }
                 },
                 "iiv_only": {
@@ -6234,7 +6559,7 @@
                       "fallback_subject_evaluations": 771,
                       "non_converged_subject_evaluations": 40
                     },
-                    "wall_time_s": 7.996167167
+                    "wall_time_s": 8.577298333
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -6250,7 +6575,7 @@
                       "fallback_subject_evaluations": 149,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 4.854366541
+                    "wall_time_s": 11.411927583
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -6266,7 +6591,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 43
                     },
-                    "wall_time_s": 91.649690583
+                    "wall_time_s": 116.0696455
                   }
                 },
                 "iiv_only": {
@@ -6291,7 +6616,7 @@
                       "fallback_subject_evaluations": 488,
                       "non_converged_subject_evaluations": 7
                     },
-                    "wall_time_s": 5.883931042
+                    "wall_time_s": 6.513760709
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -6307,7 +6632,7 @@
                       "fallback_subject_evaluations": 199,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 10.542585875
+                    "wall_time_s": 3.622199791
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -6323,7 +6648,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 17
                     },
-                    "wall_time_s": 38.93687375
+                    "wall_time_s": 33.869063541
                   }
                 },
                 "iiv_only": {
@@ -6348,7 +6673,7 @@
                       "fallback_subject_evaluations": 906,
                       "non_converged_subject_evaluations": 66
                     },
-                    "wall_time_s": 14.946957083000001
+                    "wall_time_s": 14.902434875
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -6364,7 +6689,7 @@
                       "fallback_subject_evaluations": 173,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 15.713367458
+                    "wall_time_s": 11.051601292
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -6380,7 +6705,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 28
                     },
-                    "wall_time_s": 70.371735042
+                    "wall_time_s": 92.644109583
                   }
                 },
                 "iiv_only": {
@@ -6405,7 +6730,7 @@
                       "fallback_subject_evaluations": 891,
                       "non_converged_subject_evaluations": 40
                     },
-                    "wall_time_s": 4.074982958
+                    "wall_time_s": 13.1221945
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -6421,7 +6746,7 @@
                       "fallback_subject_evaluations": 164,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 1.374529333
+                    "wall_time_s": 5.014265917
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -6437,7 +6762,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 21
                     },
-                    "wall_time_s": 43.581925708
+                    "wall_time_s": 77.772306834
                   }
                 },
                 "iiv_only": {
@@ -6462,7 +6787,7 @@
                       "fallback_subject_evaluations": 580,
                       "non_converged_subject_evaluations": 32
                     },
-                    "wall_time_s": 2.211202209
+                    "wall_time_s": 3.898039625
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -6478,7 +6803,7 @@
                       "fallback_subject_evaluations": 173,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 1.465486125
+                    "wall_time_s": 2.346182042
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -6494,7 +6819,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 17
                     },
-                    "wall_time_s": 50.142986375
+                    "wall_time_s": 53.623499917
                   }
                 },
                 "iiv_only": {
@@ -6530,7 +6855,7 @@
                       "fallback_subject_evaluations": 4073,
                       "non_converged_subject_evaluations": 39
                     },
-                    "wall_time_s": 222.693032583
+                    "wall_time_s": 180.9215315
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -6546,7 +6871,7 @@
                       "fallback_subject_evaluations": 7429,
                       "non_converged_subject_evaluations": 49
                     },
-                    "wall_time_s": 67.720506125
+                    "wall_time_s": 74.902554125
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -6562,7 +6887,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 39
                     },
-                    "wall_time_s": 95.864595417
+                    "wall_time_s": 107.594831958
                   }
                 },
                 "iiv_only": {
@@ -6587,7 +6912,7 @@
                       "fallback_subject_evaluations": 4129,
                       "non_converged_subject_evaluations": 20
                     },
-                    "wall_time_s": 70.497991834
+                    "wall_time_s": 73.464886167
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -6603,7 +6928,7 @@
                       "fallback_subject_evaluations": 3321,
                       "non_converged_subject_evaluations": 15
                     },
-                    "wall_time_s": 42.58529825
+                    "wall_time_s": 186.976588333
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -6619,7 +6944,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 31
                     },
-                    "wall_time_s": 74.29252875
+                    "wall_time_s": 84.148369584
                   }
                 },
                 "iiv_only": {
@@ -6644,7 +6969,7 @@
                       "fallback_subject_evaluations": 3891,
                       "non_converged_subject_evaluations": 13
                     },
-                    "wall_time_s": 56.753206375
+                    "wall_time_s": 61.43662025
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -6660,7 +6985,7 @@
                       "fallback_subject_evaluations": 3429,
                       "non_converged_subject_evaluations": 8
                     },
-                    "wall_time_s": 45.246225125
+                    "wall_time_s": 49.10726375
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -6676,7 +7001,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 13
                     },
-                    "wall_time_s": 48.466600792
+                    "wall_time_s": 55.385169584
                   }
                 },
                 "iiv_only": {
@@ -6701,7 +7026,7 @@
                       "fallback_subject_evaluations": 3822,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 44.334893333
+                    "wall_time_s": 24.615452666
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -6717,7 +7042,7 @@
                       "fallback_subject_evaluations": 3470,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 40.518175167
+                    "wall_time_s": 15.143452792
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -6733,7 +7058,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 5
                     },
-                    "wall_time_s": 39.5792765
+                    "wall_time_s": 111.2327545
                   }
                 },
                 "iiv_only": {
@@ -6758,7 +7083,7 @@
                       "fallback_subject_evaluations": 3953,
                       "non_converged_subject_evaluations": 17
                     },
-                    "wall_time_s": 39.756573292
+                    "wall_time_s": 32.699152916
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -6774,7 +7099,7 @@
                       "fallback_subject_evaluations": 6995,
                       "non_converged_subject_evaluations": 14
                     },
-                    "wall_time_s": 56.10395175
+                    "wall_time_s": 62.727895791
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -6790,7 +7115,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 15
                     },
-                    "wall_time_s": 47.292584042
+                    "wall_time_s": 37.974483208
                   }
                 },
                 "iiv_only": {
@@ -6815,7 +7140,7 @@
                       "fallback_subject_evaluations": 6302,
                       "non_converged_subject_evaluations": 7
                     },
-                    "wall_time_s": 68.437921125
+                    "wall_time_s": 75.133837625
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -6831,7 +7156,7 @@
                       "fallback_subject_evaluations": 6182,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 52.8791825
+                    "wall_time_s": 62.729974542
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -6847,7 +7172,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 31.085470125
+                    "wall_time_s": 36.525205667
                   }
                 },
                 "iiv_only": {
@@ -6872,7 +7197,7 @@
                       "fallback_subject_evaluations": 3850,
                       "non_converged_subject_evaluations": 6
                     },
-                    "wall_time_s": 48.233427542
+                    "wall_time_s": 19.799818416
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -6888,7 +7213,7 @@
                       "fallback_subject_evaluations": 3301,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 39.373053291
+                    "wall_time_s": 23.656339875
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -6904,7 +7229,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 7
                     },
-                    "wall_time_s": 38.4655505
+                    "wall_time_s": 50.024222084
                   }
                 },
                 "iiv_only": {
@@ -6929,7 +7254,7 @@
                       "fallback_subject_evaluations": 3946,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 37.437448833
+                    "wall_time_s": 7.557859875
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -6945,7 +7270,7 @@
                       "fallback_subject_evaluations": 3149,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 31.436283958
+                    "wall_time_s": 5.756164167
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -6961,7 +7286,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 27.999414542
+                    "wall_time_s": 142.774330208
                   }
                 },
                 "iiv_only": {
@@ -6986,7 +7311,7 @@
                       "fallback_subject_evaluations": 8353,
                       "non_converged_subject_evaluations": 36
                     },
-                    "wall_time_s": 54.788745375
+                    "wall_time_s": 70.78634525
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -7002,7 +7327,7 @@
                       "fallback_subject_evaluations": 5812,
                       "non_converged_subject_evaluations": 18
                     },
-                    "wall_time_s": 27.212739875
+                    "wall_time_s": 42.647102458
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -7018,7 +7343,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 13
                     },
-                    "wall_time_s": 198.535450916
+                    "wall_time_s": 30.946706625
                   }
                 },
                 "iiv_only": {
@@ -7043,7 +7368,7 @@
                       "fallback_subject_evaluations": 5259,
                       "non_converged_subject_evaluations": 10
                     },
-                    "wall_time_s": 33.640996666
+                    "wall_time_s": 30.044095042
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -7059,7 +7384,7 @@
                       "fallback_subject_evaluations": 3125,
                       "non_converged_subject_evaluations": 8
                     },
-                    "wall_time_s": 26.255496041
+                    "wall_time_s": 18.7570725
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -7075,7 +7400,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 14
                     },
-                    "wall_time_s": 48.832950792
+                    "wall_time_s": 32.329967042
                   }
                 },
                 "iiv_only": {
@@ -7100,7 +7425,7 @@
                       "fallback_subject_evaluations": 3934,
                       "non_converged_subject_evaluations": 31
                     },
-                    "wall_time_s": 81.670697167
+                    "wall_time_s": 87.478147959
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -7116,7 +7441,7 @@
                       "fallback_subject_evaluations": 3303,
                       "non_converged_subject_evaluations": 11
                     },
-                    "wall_time_s": 49.667380166
+                    "wall_time_s": 169.413250584
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -7132,7 +7457,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 24
                     },
-                    "wall_time_s": 61.887076208
+                    "wall_time_s": 70.840929917
                   }
                 },
                 "iiv_only": {
@@ -7157,7 +7482,7 @@
                       "fallback_subject_evaluations": 4015,
                       "non_converged_subject_evaluations": 29
                     },
-                    "wall_time_s": 220.830085291
+                    "wall_time_s": 87.921823083
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -7173,7 +7498,7 @@
                       "fallback_subject_evaluations": 3558,
                       "non_converged_subject_evaluations": 20
                     },
-                    "wall_time_s": 29.854577083
+                    "wall_time_s": 39.966278167
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -7189,7 +7514,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 29
                     },
-                    "wall_time_s": 73.870495834
+                    "wall_time_s": 83.643784875
                   }
                 },
                 "iiv_only": {
@@ -7214,7 +7539,7 @@
                       "fallback_subject_evaluations": 4089,
                       "non_converged_subject_evaluations": 14
                     },
-                    "wall_time_s": 61.160986333
+                    "wall_time_s": 66.339393416
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -7230,7 +7555,7 @@
                       "fallback_subject_evaluations": 3361,
                       "non_converged_subject_evaluations": 15
                     },
-                    "wall_time_s": 62.878154958
+                    "wall_time_s": 139.798761458
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -7246,7 +7571,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 9
                     },
-                    "wall_time_s": 43.080409292
+                    "wall_time_s": 50.045740084
                   }
                 },
                 "iiv_only": {
@@ -7271,7 +7596,7 @@
                       "fallback_subject_evaluations": 7655,
                       "non_converged_subject_evaluations": 12
                     },
-                    "wall_time_s": 95.454876333
+                    "wall_time_s": 101.435567959
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -7287,7 +7612,7 @@
                       "fallback_subject_evaluations": 3297,
                       "non_converged_subject_evaluations": 6
                     },
-                    "wall_time_s": 37.95031375
+                    "wall_time_s": 40.87159825
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -7303,7 +7628,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 7
                     },
-                    "wall_time_s": 41.774810791
+                    "wall_time_s": 47.572253208
                   }
                 },
                 "iiv_only": {
@@ -7328,7 +7653,7 @@
                       "fallback_subject_evaluations": 3899,
                       "non_converged_subject_evaluations": 8
                     },
-                    "wall_time_s": 37.047940375
+                    "wall_time_s": 55.101604625
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -7344,7 +7669,7 @@
                       "fallback_subject_evaluations": 6940,
                       "non_converged_subject_evaluations": 23
                     },
-                    "wall_time_s": 54.101725291
+                    "wall_time_s": 182.756484833
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -7360,7 +7685,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 13
                     },
-                    "wall_time_s": 58.936535667
+                    "wall_time_s": 55.5510425
                   }
                 },
                 "iiv_only": {
@@ -7385,7 +7710,7 @@
                       "fallback_subject_evaluations": 4170,
                       "non_converged_subject_evaluations": 26
                     },
-                    "wall_time_s": 220.595560666
+                    "wall_time_s": 83.548125542
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -7401,7 +7726,7 @@
                       "fallback_subject_evaluations": 2929,
                       "non_converged_subject_evaluations": 17
                     },
-                    "wall_time_s": 38.52619925
+                    "wall_time_s": 124.059942625
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -7417,7 +7742,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 26
                     },
-                    "wall_time_s": 67.285857458
+                    "wall_time_s": 77.324316708
                   }
                 },
                 "iiv_only": {
@@ -7442,7 +7767,7 @@
                       "fallback_subject_evaluations": 4069,
                       "non_converged_subject_evaluations": 11
                     },
-                    "wall_time_s": 54.869215625
+                    "wall_time_s": 59.391277041
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -7458,7 +7783,7 @@
                       "fallback_subject_evaluations": 3652,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 43.73786
+                    "wall_time_s": 45.349775167
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -7474,7 +7799,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 11
                     },
-                    "wall_time_s": 44.371263958
+                    "wall_time_s": 50.8954615
                   }
                 },
                 "iiv_only": {
@@ -7499,7 +7824,7 @@
                       "fallback_subject_evaluations": 6490,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 68.284099042
+                    "wall_time_s": 75.537772792
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -7515,7 +7840,7 @@
                       "fallback_subject_evaluations": 5701,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 61.341911666
+                    "wall_time_s": 71.566740417
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -7531,7 +7856,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 30.999902417
+                    "wall_time_s": 36.360224792
                   }
                 },
                 "iiv_only": {
@@ -7556,7 +7881,7 @@
                       "fallback_subject_evaluations": 4078,
                       "non_converged_subject_evaluations": 21
                     },
-                    "wall_time_s": 38.160615208
+                    "wall_time_s": 160.43170525
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -7572,7 +7897,7 @@
                       "fallback_subject_evaluations": 6572,
                       "non_converged_subject_evaluations": 15
                     },
-                    "wall_time_s": 40.259027167
+                    "wall_time_s": 44.5682805
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -7588,7 +7913,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 36
                     },
-                    "wall_time_s": 63.623266167
+                    "wall_time_s": 94.3129235
                   }
                 },
                 "iiv_only": {
@@ -7613,7 +7938,7 @@
                       "fallback_subject_evaluations": 3845,
                       "non_converged_subject_evaluations": 23
                     },
-                    "wall_time_s": 45.756397958
+                    "wall_time_s": 77.33176825
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -7629,7 +7954,7 @@
                       "fallback_subject_evaluations": 3719,
                       "non_converged_subject_evaluations": 22
                     },
-                    "wall_time_s": 34.732399958
+                    "wall_time_s": 64.278670208
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -7645,7 +7970,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 24
                     },
-                    "wall_time_s": 61.530596708
+                    "wall_time_s": 73.711476458
                   }
                 },
                 "iiv_only": {
@@ -7681,7 +8006,7 @@
                       "fallback_subject_evaluations": 92,
                       "non_converged_subject_evaluations": 35
                     },
-                    "wall_time_s": 2.5101195
+                    "wall_time_s": 2.499388
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -7697,7 +8022,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.915112084
+                    "wall_time_s": 1.034222875
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -7713,7 +8038,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 1.280967042
+                    "wall_time_s": 1.198207083
                   }
                 },
                 "iiv_only": {
@@ -7738,7 +8063,7 @@
                       "fallback_subject_evaluations": 85,
                       "non_converged_subject_evaluations": 54
                     },
-                    "wall_time_s": 2.374765792
+                    "wall_time_s": 2.441279041
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -7754,7 +8079,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.569434458
+                    "wall_time_s": 1.698629875
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -7770,7 +8095,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 1.2913501250000001
+                    "wall_time_s": 1.221146375
                   }
                 },
                 "iiv_only": {
@@ -7795,7 +8120,7 @@
                       "fallback_subject_evaluations": 143,
                       "non_converged_subject_evaluations": 47
                     },
-                    "wall_time_s": 4.288756083
+                    "wall_time_s": 4.249646167
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -7811,7 +8136,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.453087334
+                    "wall_time_s": 0.491084584
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -7827,7 +8152,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 10
                     },
-                    "wall_time_s": 2.5381377499999997
+                    "wall_time_s": 2.499044084
                   }
                 },
                 "iiv_only": {
@@ -7852,7 +8177,7 @@
                       "fallback_subject_evaluations": 298,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 2.307501459
+                    "wall_time_s": 5.019157958
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -7868,7 +8193,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.214894
+                    "wall_time_s": 0.22646225
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -7884,7 +8209,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 7
                     },
-                    "wall_time_s": 2.138827166
+                    "wall_time_s": 2.189306
                   }
                 },
                 "iiv_only": {
@@ -7909,7 +8234,7 @@
                       "fallback_subject_evaluations": 164,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 5.026701083
+                    "wall_time_s": 5.200813375
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -7925,7 +8250,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.663446084
+                    "wall_time_s": 0.54923275
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -7941,7 +8266,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 1.4445627079999999
+                    "wall_time_s": 1.4293845
                   }
                 },
                 "iiv_only": {
@@ -7966,7 +8291,7 @@
                       "fallback_subject_evaluations": 91,
                       "non_converged_subject_evaluations": 36
                     },
-                    "wall_time_s": 1.927348042
+                    "wall_time_s": 2.315946791
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -7982,7 +8307,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.257906458
+                    "wall_time_s": 1.5198044579999999
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -7998,7 +8323,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 1.390273291
+                    "wall_time_s": 1.4202213750000001
                   }
                 },
                 "iiv_only": {
@@ -8023,7 +8348,7 @@
                       "fallback_subject_evaluations": 9,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.376570542
+                    "wall_time_s": 1.513124334
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -8039,7 +8364,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.7206465
+                    "wall_time_s": 1.487119416
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -8055,7 +8380,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.98680075
+                    "wall_time_s": 1.037091709
                   }
                 },
                 "iiv_only": {
@@ -8080,7 +8405,7 @@
                       "fallback_subject_evaluations": 23,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 1.369958709
+                    "wall_time_s": 1.487477833
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -8096,7 +8421,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 4.6078865
+                    "wall_time_s": 1.013180417
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -8112,7 +8437,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 1.4678692500000001
+                    "wall_time_s": 1.435202167
                   }
                 },
                 "iiv_only": {
@@ -8137,7 +8462,7 @@
                       "fallback_subject_evaluations": 16,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.916169416
+                    "wall_time_s": 0.843110542
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -8153,7 +8478,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.945027917
+                    "wall_time_s": 0.9189895
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -8169,7 +8494,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 1.241865292
+                    "wall_time_s": 1.336270541
                   }
                 },
                 "iiv_only": {
@@ -8194,7 +8519,7 @@
                       "fallback_subject_evaluations": 99,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 2.127013333
+                    "wall_time_s": 2.411134
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -8210,7 +8535,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.603003583
+                    "wall_time_s": 1.453832917
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -8226,7 +8551,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 1.649560583
+                    "wall_time_s": 1.711306042
                   }
                 },
                 "iiv_only": {
@@ -8251,7 +8576,7 @@
                       "fallback_subject_evaluations": 101,
                       "non_converged_subject_evaluations": 8
                     },
-                    "wall_time_s": 4.70584325
+                    "wall_time_s": 1.809290291
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -8267,7 +8592,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.546634417
+                    "wall_time_s": 1.508343292
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -8283,7 +8608,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 1.5618899160000002
+                    "wall_time_s": 1.694761958
                   }
                 },
                 "iiv_only": {
@@ -8308,7 +8633,7 @@
                       "fallback_subject_evaluations": 27,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.274237209
+                    "wall_time_s": 0.790004458
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -8324,7 +8649,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.314011042
+                    "wall_time_s": 0.539729
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -8340,7 +8665,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.165256084
+                    "wall_time_s": 1.146160541
                   }
                 },
                 "iiv_only": {
@@ -8365,7 +8690,7 @@
                       "fallback_subject_evaluations": 27,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.08508325
+                    "wall_time_s": 1.050083166
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -8381,7 +8706,7 @@
                       "fallback_subject_evaluations": 2,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.195958375
+                    "wall_time_s": 1.037040375
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -8397,7 +8722,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 1.445749167
+                    "wall_time_s": 1.374656917
                   }
                 },
                 "iiv_only": {
@@ -8422,7 +8747,7 @@
                       "fallback_subject_evaluations": 212,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.223710625
+                    "wall_time_s": 1.261724667
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -8438,7 +8763,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.600547666
+                    "wall_time_s": 0.71834225
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -8454,7 +8779,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 1.157721959
+                    "wall_time_s": 1.130625834
                   }
                 },
                 "iiv_only": {
@@ -8479,7 +8804,7 @@
                       "fallback_subject_evaluations": 57,
                       "non_converged_subject_evaluations": 5
                     },
-                    "wall_time_s": 1.138959666
+                    "wall_time_s": 1.308297875
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -8495,7 +8820,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.629925125
+                    "wall_time_s": 0.7293765
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -8511,7 +8836,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.178243167
+                    "wall_time_s": 0.972749458
                   }
                 },
                 "iiv_only": {
@@ -8536,7 +8861,7 @@
                       "fallback_subject_evaluations": 9,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.014065375
+                    "wall_time_s": 1.114506125
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -8552,7 +8877,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.988833333
+                    "wall_time_s": 1.047781458
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -8568,7 +8893,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 0.933770916
+                    "wall_time_s": 1.093808792
                   }
                 },
                 "iiv_only": {
@@ -8593,7 +8918,7 @@
                       "fallback_subject_evaluations": 37,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 1.269184042
+                    "wall_time_s": 1.3109242079999999
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -8609,7 +8934,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.696237041
+                    "wall_time_s": 0.710957334
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -8625,7 +8950,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.077664041
+                    "wall_time_s": 0.866015417
                   }
                 },
                 "iiv_only": {
@@ -8650,7 +8975,7 @@
                       "fallback_subject_evaluations": 14,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 0.194085041
+                    "wall_time_s": 0.965817959
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -8666,7 +8991,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.115110625
+                    "wall_time_s": 3.782518333
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -8682,7 +9007,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 0.691382709
+                    "wall_time_s": 1.860374084
                   }
                 },
                 "iiv_only": {
@@ -8707,7 +9032,7 @@
                       "fallback_subject_evaluations": 21,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.79657825
+                    "wall_time_s": 0.314395333
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -8723,7 +9048,7 @@
                       "fallback_subject_evaluations": 2,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.522421792
+                    "wall_time_s": 0.241932417
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -8739,7 +9064,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 0.85974825
+                    "wall_time_s": 0.477558917
                   }
                 },
                 "iiv_only": {
@@ -8764,7 +9089,7 @@
                       "fallback_subject_evaluations": 140,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.298856875
+                    "wall_time_s": 1.493976916
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -8780,7 +9105,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.628936959
+                    "wall_time_s": 0.812361875
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -8796,7 +9121,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 1.105614625
+                    "wall_time_s": 0.833040125
                   }
                 },
                 "iiv_only": {
@@ -8832,7 +9157,7 @@
                       "fallback_subject_evaluations": 502,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.314724583
+                    "wall_time_s": 1.358609583
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -8848,7 +9173,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 2.950009209
+                    "wall_time_s": 1.107653541
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -8864,7 +9189,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.0759107079999999
+                    "wall_time_s": 1.090177708
                   }
                 },
                 "iiv_only": {
@@ -8889,7 +9214,7 @@
                       "fallback_subject_evaluations": 655,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.473683375
+                    "wall_time_s": 1.483299625
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -8905,7 +9230,7 @@
                       "fallback_subject_evaluations": 1,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 3.06852125
+                    "wall_time_s": 3.305373833
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -8921,7 +9246,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.204078
+                    "wall_time_s": 1.175376083
                   }
                 },
                 "iiv_only": {
@@ -8946,7 +9271,7 @@
                       "fallback_subject_evaluations": 597,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 2.197438875
+                    "wall_time_s": 2.262214833
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -8962,7 +9287,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.943531708
+                    "wall_time_s": 2.416286875
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -8978,7 +9303,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.13551275
+                    "wall_time_s": 1.089217083
                   }
                 },
                 "iiv_only": {
@@ -9003,7 +9328,7 @@
                       "fallback_subject_evaluations": 462,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.350679084
+                    "wall_time_s": 1.387484833
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -9019,7 +9344,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.110999667
+                    "wall_time_s": 2.955302416
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -9035,7 +9360,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.19911525
+                    "wall_time_s": 1.094355625
                   }
                 },
                 "iiv_only": {
@@ -9060,7 +9385,7 @@
                       "fallback_subject_evaluations": 522,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.615166542
+                    "wall_time_s": 1.340001375
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -9076,7 +9401,7 @@
                       "fallback_subject_evaluations": 2,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.383516542
+                    "wall_time_s": 2.808406459
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -9092,7 +9417,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.18152175
+                    "wall_time_s": 1.4172095
                   }
                 },
                 "iiv_only": {
@@ -9117,7 +9442,7 @@
                       "fallback_subject_evaluations": 240,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.171443875
+                    "wall_time_s": 1.1533025829999999
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -9133,7 +9458,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.071536792
+                    "wall_time_s": 2.826988792
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -9149,7 +9474,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 1.535230291
+                    "wall_time_s": 1.513941583
                   }
                 },
                 "iiv_only": {
@@ -9174,7 +9499,7 @@
                       "fallback_subject_evaluations": 845,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.65023125
+                    "wall_time_s": 1.493413333
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -9190,7 +9515,7 @@
                       "fallback_subject_evaluations": 2,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.388353208
+                    "wall_time_s": 0.979542708
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -9206,7 +9531,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 1.171234666
+                    "wall_time_s": 1.287289833
                   }
                 },
                 "iiv_only": {
@@ -9231,7 +9556,7 @@
                       "fallback_subject_evaluations": 1177,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.846215834
+                    "wall_time_s": 2.253005708
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -9247,7 +9572,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.440748667
+                    "wall_time_s": 0.558632875
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -9263,7 +9588,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 0.847010292
+                    "wall_time_s": 1.263298167
                   }
                 },
                 "iiv_only": {
@@ -9288,7 +9613,7 @@
                       "fallback_subject_evaluations": 304,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.582442
+                    "wall_time_s": 0.432297
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -9304,7 +9629,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.378252209
+                    "wall_time_s": 0.397316875
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -9320,7 +9645,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 1.199809708
+                    "wall_time_s": 0.775183541
                   }
                 },
                 "iiv_only": {
@@ -9345,7 +9670,7 @@
                       "fallback_subject_evaluations": 424,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.523266417
+                    "wall_time_s": 0.484676375
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -9361,7 +9686,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.632054125
+                    "wall_time_s": 0.431996125
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -9377,7 +9702,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.44122375
+                    "wall_time_s": 0.537931583
                   }
                 },
                 "iiv_only": {
@@ -9402,7 +9727,7 @@
                       "fallback_subject_evaluations": 1324,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 2.5707345
+                    "wall_time_s": 2.3157575
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -9418,7 +9743,7 @@
                       "fallback_subject_evaluations": 2,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.475973291
+                    "wall_time_s": 0.507653417
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -9434,7 +9759,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 5
                     },
-                    "wall_time_s": 1.6597415
+                    "wall_time_s": 1.6274709170000001
                   }
                 },
                 "iiv_only": {
@@ -9459,7 +9784,7 @@
                       "fallback_subject_evaluations": 922,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.883427833
+                    "wall_time_s": 1.557796417
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -9475,7 +9800,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.550110209
+                    "wall_time_s": 3.36889175
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -9491,7 +9816,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.522068375
+                    "wall_time_s": 1.059495208
                   }
                 },
                 "iiv_only": {
@@ -9516,7 +9841,7 @@
                       "fallback_subject_evaluations": 314,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.195469041
+                    "wall_time_s": 1.216778542
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -9532,7 +9857,7 @@
                       "fallback_subject_evaluations": 1,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.223463167
+                    "wall_time_s": 1.162462458
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -9548,7 +9873,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.123727334
+                    "wall_time_s": 1.088873041
                   }
                 },
                 "iiv_only": {
@@ -9573,7 +9898,7 @@
                       "fallback_subject_evaluations": 610,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.347564209
+                    "wall_time_s": 1.439214792
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -9589,7 +9914,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.164427083
+                    "wall_time_s": 2.444847166
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -9605,7 +9930,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 1.329517542
+                    "wall_time_s": 1.31522625
                   }
                 },
                 "iiv_only": {
@@ -9630,7 +9955,7 @@
                       "fallback_subject_evaluations": 449,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.456286125
+                    "wall_time_s": 1.359284125
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -9646,7 +9971,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 3.203350375
+                    "wall_time_s": 3.337166625
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -9662,7 +9987,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 1.31244325
+                    "wall_time_s": 1.380335584
                   }
                 },
                 "iiv_only": {
@@ -9687,7 +10012,7 @@
                       "fallback_subject_evaluations": 956,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 4.625662042
+                    "wall_time_s": 4.006572334
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -9703,7 +10028,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.120505916
+                    "wall_time_s": 0.379607875
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -9719,7 +10044,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 1.332412375
+                    "wall_time_s": 1.381031791
                   }
                 },
                 "iiv_only": {
@@ -9744,7 +10069,7 @@
                       "fallback_subject_evaluations": 1092,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 2.998011417
+                    "wall_time_s": 1.353000542
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -9760,7 +10085,7 @@
                       "fallback_subject_evaluations": 2,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.864615708
+                    "wall_time_s": 0.261420708
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -9776,7 +10101,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 1.415958083
+                    "wall_time_s": 0.634914583
                   }
                 },
                 "iiv_only": {
@@ -9801,7 +10126,7 @@
                       "fallback_subject_evaluations": 483,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.4267855
+                    "wall_time_s": 0.319495375
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -9817,7 +10142,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 3.335315667
+                    "wall_time_s": 0.156303584
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -9833,7 +10158,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.212500208
+                    "wall_time_s": 0.398935416
                   }
                 },
                 "iiv_only": {
@@ -9858,7 +10183,7 @@
                       "fallback_subject_evaluations": 428,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.23269875
+                    "wall_time_s": 0.479380708
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -9874,7 +10199,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 3.372515958
+                    "wall_time_s": 0.420485208
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -9890,7 +10215,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 1.2910485
+                    "wall_time_s": 0.658410458
                   }
                 },
                 "iiv_only": {
@@ -9915,7 +10240,7 @@
                       "fallback_subject_evaluations": 277,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.161196083
+                    "wall_time_s": 0.432351542
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -9931,7 +10256,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.153478125
+                    "wall_time_s": 0.399440875
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -9947,7 +10272,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 1.2712142499999999
+                    "wall_time_s": 0.783891959
                   }
                 },
                 "iiv_only": {
@@ -9983,7 +10308,7 @@
                       "fallback_subject_evaluations": 856,
                       "non_converged_subject_evaluations": 103
                     },
-                    "wall_time_s": 15.281970916
+                    "wall_time_s": 7.336033834
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -9999,7 +10324,7 @@
                       "fallback_subject_evaluations": 3,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 8.693778541
+                    "wall_time_s": 2.39032075
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -10015,7 +10340,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 40
                     },
-                    "wall_time_s": 91.037169333
+                    "wall_time_s": 61.210620667
                   }
                 },
                 "iiv_only": {
@@ -10040,7 +10365,7 @@
                       "fallback_subject_evaluations": 85,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 5.442015209
+                    "wall_time_s": 5.81784725
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -10056,7 +10381,7 @@
                       "fallback_subject_evaluations": 7,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 61.901713459
+                    "wall_time_s": 2.971055333
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -10072,7 +10397,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 16
                     },
-                    "wall_time_s": 49.721158625
+                    "wall_time_s": 53.260680458
                   }
                 },
                 "iiv_only": {
@@ -10097,7 +10422,7 @@
                       "fallback_subject_evaluations": 852,
                       "non_converged_subject_evaluations": 28
                     },
-                    "wall_time_s": 135.776879667
+                    "wall_time_s": 2.173274125
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -10113,7 +10438,7 @@
                       "fallback_subject_evaluations": 3,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.774616458
+                    "wall_time_s": 1.093561917
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -10129,7 +10454,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 16
                     },
-                    "wall_time_s": 48.749607333
+                    "wall_time_s": 23.578478875
                   }
                 },
                 "iiv_only": {
@@ -10154,7 +10479,7 @@
                       "fallback_subject_evaluations": 872,
                       "non_converged_subject_evaluations": 51
                     },
-                    "wall_time_s": 32.962990125
+                    "wall_time_s": 6.721838417
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -10170,7 +10495,7 @@
                       "fallback_subject_evaluations": 8,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 3.349643791
+                    "wall_time_s": 16.328528959
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -10186,7 +10511,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 24
                     },
-                    "wall_time_s": 60.171420708
+                    "wall_time_s": 68.713608625
                   }
                 },
                 "iiv_only": {
@@ -10211,7 +10536,7 @@
                       "fallback_subject_evaluations": 1364,
                       "non_converged_subject_evaluations": 8
                     },
-                    "wall_time_s": 34.827542583
+                    "wall_time_s": 14.034759208
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -10227,7 +10552,7 @@
                       "fallback_subject_evaluations": 114,
                       "non_converged_subject_evaluations": 8
                     },
-                    "wall_time_s": 18.618709417
+                    "wall_time_s": 9.602696125
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -10243,7 +10568,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 30
                     },
-                    "wall_time_s": 67.1641485
+                    "wall_time_s": 138.510191958
                   }
                 },
                 "iiv_only": {
@@ -10268,7 +10593,7 @@
                       "fallback_subject_evaluations": 113,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 5.7197964169999995
+                    "wall_time_s": 5.988301042
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -10284,7 +10609,7 @@
                       "fallback_subject_evaluations": 2,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 5.044484625
+                    "wall_time_s": 11.436530708
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -10300,7 +10625,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 15
                     },
-                    "wall_time_s": 47.22361
+                    "wall_time_s": 49.150126667
                   }
                 },
                 "iiv_only": {
@@ -10325,7 +10650,7 @@
                       "fallback_subject_evaluations": 1047,
                       "non_converged_subject_evaluations": 67
                     },
-                    "wall_time_s": 32.069855
+                    "wall_time_s": 12.996030833
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -10341,7 +10666,7 @@
                       "fallback_subject_evaluations": 11,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 3.69444175
+                    "wall_time_s": 8.74670525
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -10357,7 +10682,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 23
                     },
-                    "wall_time_s": 59.830027292
+                    "wall_time_s": 55.347575875
                   }
                 },
                 "iiv_only": {
@@ -10382,7 +10707,7 @@
                       "fallback_subject_evaluations": 581,
                       "non_converged_subject_evaluations": 101
                     },
-                    "wall_time_s": 72.70851375
+                    "wall_time_s": 3.204373084
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -10398,7 +10723,7 @@
                       "fallback_subject_evaluations": 9,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 2.675571
+                    "wall_time_s": 0.836632167
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -10414,7 +10739,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 21
                     },
-                    "wall_time_s": 51.317636584
+                    "wall_time_s": 19.190648834
                   }
                 },
                 "iiv_only": {
@@ -10439,7 +10764,7 @@
                       "fallback_subject_evaluations": 639,
                       "non_converged_subject_evaluations": 53
                     },
-                    "wall_time_s": 18.757559333
+                    "wall_time_s": 85.4833715
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -10455,7 +10780,7 @@
                       "fallback_subject_evaluations": 8,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 8.666786083
+                    "wall_time_s": 1.58077575
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -10471,7 +10796,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 13
                     },
-                    "wall_time_s": 38.488774459
+                    "wall_time_s": 40.693582208
                   }
                 },
                 "iiv_only": {
@@ -10496,7 +10821,7 @@
                       "fallback_subject_evaluations": 1276,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 24.893210125
+                    "wall_time_s": 8.145413625
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -10512,7 +10837,7 @@
                       "fallback_subject_evaluations": 60,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 11.647359666
+                    "wall_time_s": 4.640092292
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -10528,7 +10853,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 20
                     },
-                    "wall_time_s": 58.538462042
+                    "wall_time_s": 67.724149708
                   }
                 },
                 "iiv_only": {
@@ -10553,7 +10878,7 @@
                       "fallback_subject_evaluations": 896,
                       "non_converged_subject_evaluations": 10
                     },
-                    "wall_time_s": 17.941636459
+                    "wall_time_s": 26.368324167
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -10569,7 +10894,7 @@
                       "fallback_subject_evaluations": 149,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 2.212623542
+                    "wall_time_s": 9.288360084
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -10585,7 +10910,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 48
                     },
-                    "wall_time_s": 145.719103459
+                    "wall_time_s": 93.334723875
                   }
                 },
                 "iiv_only": {
@@ -10610,7 +10935,7 @@
                       "fallback_subject_evaluations": 1027,
                       "non_converged_subject_evaluations": 45
                     },
-                    "wall_time_s": 2.8526293750000002
+                    "wall_time_s": 9.799415042
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -10626,7 +10951,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.861227292
+                    "wall_time_s": 7.976735916
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -10642,7 +10967,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 46
                     },
-                    "wall_time_s": 98.639651708
+                    "wall_time_s": 96.69471725
                   }
                 },
                 "iiv_only": {
@@ -10667,7 +10992,7 @@
                       "fallback_subject_evaluations": 110,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 5.1575625
+                    "wall_time_s": 5.459237667
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -10683,7 +11008,7 @@
                       "fallback_subject_evaluations": 4,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 4.5226391249999995
+                    "wall_time_s": 5.20695775
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -10699,7 +11024,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 11
                     },
-                    "wall_time_s": 35.910249042
+                    "wall_time_s": 36.975411291
                   }
                 },
                 "iiv_only": {
@@ -10724,7 +11049,7 @@
                       "fallback_subject_evaluations": 1866,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 4.00695375
+                    "wall_time_s": 19.757272584
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -10740,7 +11065,7 @@
                       "fallback_subject_evaluations": 121,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 4.598555667
+                    "wall_time_s": 8.618240583
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -10756,7 +11081,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 46
                     },
-                    "wall_time_s": 67.725399792
+                    "wall_time_s": 91.560641334
                   }
                 },
                 "iiv_only": {
@@ -10781,7 +11106,7 @@
                       "fallback_subject_evaluations": 1199,
                       "non_converged_subject_evaluations": 70
                     },
-                    "wall_time_s": 5.132600916
+                    "wall_time_s": 44.084274167
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -10797,7 +11122,7 @@
                       "fallback_subject_evaluations": 5,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 3.281930875
+                    "wall_time_s": 9.282697583
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -10813,7 +11138,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 33
                     },
-                    "wall_time_s": 55.856986834
+                    "wall_time_s": 72.825782666
                   }
                 },
                 "iiv_only": {
@@ -10838,7 +11163,7 @@
                       "fallback_subject_evaluations": 1999,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 19.010689
+                    "wall_time_s": 12.379491084
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -10854,7 +11179,7 @@
                       "fallback_subject_evaluations": 3,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 2.8882734169999997
+                    "wall_time_s": 18.068317541
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -10870,7 +11195,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 27
                     },
-                    "wall_time_s": 64.400120708
+                    "wall_time_s": 65.86064125
                   }
                 },
                 "iiv_only": {
@@ -10895,7 +11220,7 @@
                       "fallback_subject_evaluations": 95,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.387918291
+                    "wall_time_s": 8.810633541
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -10911,7 +11236,7 @@
                       "fallback_subject_evaluations": 12,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.340284042
+                    "wall_time_s": 1.4706112089999999
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -10927,7 +11252,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 27
                     },
-                    "wall_time_s": 21.882795916
+                    "wall_time_s": 55.578084458
                   }
                 },
                 "iiv_only": {
@@ -10952,7 +11277,7 @@
                       "fallback_subject_evaluations": 862,
                       "non_converged_subject_evaluations": 54
                     },
-                    "wall_time_s": 31.776007791
+                    "wall_time_s": 20.143243625
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -10968,7 +11293,7 @@
                       "fallback_subject_evaluations": 29,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 6.461479875
+                    "wall_time_s": 13.982480458
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -10984,7 +11309,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 23
                     },
-                    "wall_time_s": 61.948573291
+                    "wall_time_s": 73.244166542
                   }
                 },
                 "iiv_only": {
@@ -11009,7 +11334,7 @@
                       "fallback_subject_evaluations": 77,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 2.758381209
+                    "wall_time_s": 7.342967917
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": true,
@@ -11025,7 +11350,7 @@
                       "fallback_subject_evaluations": 5,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 2.076023125
+                    "wall_time_s": 6.379034459
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -11041,7 +11366,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 12
                     },
-                    "wall_time_s": 44.680750583
+                    "wall_time_s": 43.737906209
                   }
                 },
                 "iiv_only": {
@@ -11066,7 +11391,7 @@
                       "fallback_subject_evaluations": 172,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 4.3835855
+                    "wall_time_s": 7.84681325
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -11082,7 +11407,7 @@
                       "fallback_subject_evaluations": 20,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 3.360094625
+                    "wall_time_s": 18.452500334
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
@@ -11098,7 +11423,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 16
                     },
-                    "wall_time_s": 48.622285291
+                    "wall_time_s": 50.0371205
                   }
                 },
                 "iiv_only": {
@@ -11134,7 +11459,7 @@
                       "fallback_subject_evaluations": 698,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 8.214339417
+                    "wall_time_s": 8.473198958
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -11150,7 +11475,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 5.09342825
+                    "wall_time_s": 5.096025083
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -11166,7 +11491,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 7
                     },
-                    "wall_time_s": 27.955361166
+                    "wall_time_s": 29.699217167
                   }
                 },
                 "iiv_only": {
@@ -11191,7 +11516,7 @@
                       "fallback_subject_evaluations": 1280,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 12.399118375
+                    "wall_time_s": 14.28131675
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -11207,7 +11532,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 12.806056958
+                    "wall_time_s": 0.485368917
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -11223,7 +11548,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 14
                     },
-                    "wall_time_s": 43.692661958
+                    "wall_time_s": 48.042144375
                   }
                 },
                 "iiv_only": {
@@ -11248,7 +11573,7 @@
                       "fallback_subject_evaluations": 1271,
                       "non_converged_subject_evaluations": 13
                     },
-                    "wall_time_s": 41.090509833
+                    "wall_time_s": 17.561925167
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -11264,7 +11589,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 5.464437084
+                    "wall_time_s": 0.367122917
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -11280,7 +11605,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 34
                     },
-                    "wall_time_s": 73.188590708
+                    "wall_time_s": 55.135123083
                   }
                 },
                 "iiv_only": {
@@ -11305,7 +11630,7 @@
                       "fallback_subject_evaluations": 1390,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 22.642034
+                    "wall_time_s": 28.452934
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -11321,7 +11646,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 9.497005709
+                    "wall_time_s": 0.74707825
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -11337,7 +11662,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 14
                     },
-                    "wall_time_s": 45.311246791
+                    "wall_time_s": 51.39773075
                   }
                 },
                 "iiv_only": {
@@ -11362,7 +11687,7 @@
                       "fallback_subject_evaluations": 1439,
                       "non_converged_subject_evaluations": 14
                     },
-                    "wall_time_s": 34.224819625
+                    "wall_time_s": 40.460014
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -11378,7 +11703,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 4.191944583
+                    "wall_time_s": 3.037327958
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -11394,7 +11719,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 21
                     },
-                    "wall_time_s": 58.502804333
+                    "wall_time_s": 57.865701125
                   }
                 },
                 "iiv_only": {
@@ -11419,7 +11744,7 @@
                       "fallback_subject_evaluations": 856,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 84.265068833
+                    "wall_time_s": 6.645389084
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -11435,7 +11760,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 6.797996458
+                    "wall_time_s": 0.742060125
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -11451,7 +11776,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 8
                     },
-                    "wall_time_s": 32.716676208
+                    "wall_time_s": 23.404745917
                   }
                 },
                 "iiv_only": {
@@ -11476,7 +11801,7 @@
                       "fallback_subject_evaluations": 1629,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 15.420067667
+                    "wall_time_s": 16.175497667
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -11492,7 +11817,7 @@
                       "fallback_subject_evaluations": 1,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 101.871024
+                    "wall_time_s": 13.280575667
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -11508,7 +11833,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 2
                     },
-                    "wall_time_s": 24.649699875
+                    "wall_time_s": 25.658943709
                   }
                 },
                 "iiv_only": {
@@ -11533,7 +11858,7 @@
                       "fallback_subject_evaluations": 1063,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 12.931648125
+                    "wall_time_s": 18.838626
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -11549,7 +11874,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 5.214482208
+                    "wall_time_s": 2.304979125
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -11565,7 +11890,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 10
                     },
-                    "wall_time_s": 33.767278666
+                    "wall_time_s": 34.4153315
                   }
                 },
                 "iiv_only": {
@@ -11590,7 +11915,7 @@
                       "fallback_subject_evaluations": 1236,
                       "non_converged_subject_evaluations": 7
                     },
-                    "wall_time_s": 34.217688208
+                    "wall_time_s": 15.1640155
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -11606,7 +11931,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 8.724609667
+                    "wall_time_s": 3.159177834
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -11622,7 +11947,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 10
                     },
-                    "wall_time_s": 37.74085075
+                    "wall_time_s": 27.426432083
                   }
                 },
                 "iiv_only": {
@@ -11647,7 +11972,7 @@
                       "fallback_subject_evaluations": 1375,
                       "non_converged_subject_evaluations": 7
                     },
-                    "wall_time_s": 24.092617334
+                    "wall_time_s": 18.019382208
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -11663,7 +11988,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 5.099826916
+                    "wall_time_s": 2.9351161660000002
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -11679,7 +12004,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 14
                     },
-                    "wall_time_s": 49.367231958
+                    "wall_time_s": 52.093999542
                   }
                 },
                 "iiv_only": {
@@ -11704,7 +12029,7 @@
                       "fallback_subject_evaluations": 1500,
                       "non_converged_subject_evaluations": 9
                     },
-                    "wall_time_s": 113.879691458
+                    "wall_time_s": 24.967059459
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -11720,7 +12045,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.423720083
+                    "wall_time_s": 0.443326084
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -11736,7 +12061,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 9
                     },
-                    "wall_time_s": 36.157313542
+                    "wall_time_s": 18.321300125
                   }
                 },
                 "iiv_only": {
@@ -11761,7 +12086,7 @@
                       "fallback_subject_evaluations": 1416,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 8.710803208
+                    "wall_time_s": 11.059517042
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -11777,7 +12102,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.6749537920000002
+                    "wall_time_s": 10.951533584
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -11793,7 +12118,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 24
                     },
-                    "wall_time_s": 139.682855625
+                    "wall_time_s": 36.590721916
                   }
                 },
                 "iiv_only": {
@@ -11818,7 +12143,7 @@
                       "fallback_subject_evaluations": 1074,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 12.101078167
+                    "wall_time_s": 15.006971959
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -11834,7 +12159,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.486513833
+                    "wall_time_s": 6.20799875
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -11850,7 +12175,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 25
                     },
-                    "wall_time_s": 127.97565025
+                    "wall_time_s": 77.290767209
                   }
                 },
                 "iiv_only": {
@@ -11875,7 +12200,7 @@
                       "fallback_subject_evaluations": 2657,
                       "non_converged_subject_evaluations": 14
                     },
-                    "wall_time_s": 48.404667417
+                    "wall_time_s": 55.699259791
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -11891,7 +12216,7 @@
                       "fallback_subject_evaluations": 1,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.450520667
+                    "wall_time_s": 0.511970542
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -11907,7 +12232,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 7
                     },
-                    "wall_time_s": 46.867159541
+                    "wall_time_s": 34.12315925
                   }
                 },
                 "iiv_only": {
@@ -11932,7 +12257,7 @@
                       "fallback_subject_evaluations": 1278,
                       "non_converged_subject_evaluations": 1
                     },
-                    "wall_time_s": 5.9592842919999995
+                    "wall_time_s": 13.775637834
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -11948,7 +12273,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.009858417
+                    "wall_time_s": 11.598544792
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -11964,7 +12289,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 18
                     },
-                    "wall_time_s": 51.996437875
+                    "wall_time_s": 53.02611775
                   }
                 },
                 "iiv_only": {
@@ -11989,7 +12314,7 @@
                       "fallback_subject_evaluations": 959,
                       "non_converged_subject_evaluations": 4
                     },
-                    "wall_time_s": 32.815934416
+                    "wall_time_s": 25.03275325
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -12005,7 +12330,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 8.502676125
+                    "wall_time_s": 0.605103958
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -12021,7 +12346,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 16
                     },
-                    "wall_time_s": 50.171771625
+                    "wall_time_s": 50.57375925
                   }
                 },
                 "iiv_only": {
@@ -12046,7 +12371,7 @@
                       "fallback_subject_evaluations": 1327,
                       "non_converged_subject_evaluations": 5
                     },
-                    "wall_time_s": 26.012120917
+                    "wall_time_s": 31.387570666
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -12062,7 +12387,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 8.951875709
+                    "wall_time_s": 8.855200375
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -12078,7 +12403,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 8
                     },
-                    "wall_time_s": 47.047475959
+                    "wall_time_s": 42.481789084
                   }
                 },
                 "iiv_only": {
@@ -12103,7 +12428,7 @@
                       "fallback_subject_evaluations": 1334,
                       "non_converged_subject_evaluations": 14
                     },
-                    "wall_time_s": 34.5853455
+                    "wall_time_s": 45.416716584
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -12119,7 +12444,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.9663515409999999
+                    "wall_time_s": 3.8388092499999997
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -12135,7 +12460,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 12
                     },
-                    "wall_time_s": 40.014452625
+                    "wall_time_s": 42.294877792
                   }
                 },
                 "iiv_only": {
@@ -12160,7 +12485,7 @@
                       "fallback_subject_evaluations": 1629,
                       "non_converged_subject_evaluations": 15
                     },
-                    "wall_time_s": 26.743954667
+                    "wall_time_s": 30.422943375
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -12176,7 +12501,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.696194625
+                    "wall_time_s": 1.222892667
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -12192,7 +12517,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 32
                     },
-                    "wall_time_s": 72.238072
+                    "wall_time_s": 84.945453791
                   }
                 },
                 "iiv_only": {
@@ -12217,7 +12542,7 @@
                       "fallback_subject_evaluations": 1465,
                       "non_converged_subject_evaluations": 3
                     },
-                    "wall_time_s": 19.477402
+                    "wall_time_s": 14.696013333
                   },
                   "composed_tol_0_1": {
                     "at_pi_bound": false,
@@ -12233,7 +12558,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 1.019781709
+                    "wall_time_s": 0.511054791
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
@@ -12249,7 +12574,7 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 20
                     },
-                    "wall_time_s": 54.042672333
+                    "wall_time_s": 51.777590416
                   }
                 },
                 "iiv_only": {
@@ -12264,11 +12589,16 @@
           }
         ]
       },
-      "wall_time_s": 887.672898583
+      "wall_time_s": 953.83842575
     }
   },
   "settings": {
     "max_iterations": 100,
+    "mode_guard_sweep": [
+      6.0,
+      4.0,
+      3.0
+    ],
     "omega_bounds": [
       0.01,
       3.0
@@ -12277,11 +12607,12 @@
     "pi_max": 3.0,
     "pi_min": 0.001,
     "relative_threshold": 0.01,
+    "screening_nats_threshold": 0.001,
     "seed": 20260915,
     "sigma_prop": 0.1,
     "threads": 14,
     "tolerance": 1e-6
   },
   "stage": 2,
-  "wall_time_s": 997.004075334
+  "wall_time_s": 1075.052635333
 }

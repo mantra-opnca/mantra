@@ -19,12 +19,25 @@ use crate::composed_latent_treatment::{
 use crate::occasion_execution::evaluate_subject_occasion_aware_laplace;
 use crate::occasions::build_subject_schedule;
 
+/// Decision Gate 1's population carry-over budget, in nats (issue #52).
+///
+/// It is an absolute number, not one scaled by the cohort size, because what it protects — the
+/// population objective's comparability between two parameter values, against a likelihood-ratio
+/// resolution of order a nat — does not scale with the number of subjects either.
+///
+/// It bounds *honestly estimated* accumulated error, and only that: at `π = 0.57` on 60 subjects it
+/// brought a +0.138 nat offset to +0.041 for 7 re-runs. It does **not** catch a far root, whose
+/// estimate is small by construction (+27.58 nats became +27.53) — that is the mode guard's job,
+/// and neither guard substitutes for the other.
+pub const PRODUCTION_POPULATION_CARRY_OVER_BUDGET_NATS: f64 = 0.1;
+
 /// The latent treatment every subject is evaluated under.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum OccasionPopulationTreatment {
     /// Full-width `joint_laplace`.
     JointLaplace,
-    /// The composed pipeline, with an explicit policy (it has no default).
+    /// The composed pipeline, with an explicit policy
+    /// ([`ComposedLatentTreatmentPolicy::production`] is Decision Gate 1's).
     Composed(ComposedLatentTreatmentPolicy),
 }
 

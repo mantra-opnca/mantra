@@ -37,13 +37,14 @@ use mantra_data::{
 use mantra_engine::block_elimination::BlockSearchDirection;
 use mantra_engine::composed_latent_treatment::{
     CarryOverCheck, CarryOverTolerance, CarryOverTreatment, ComposedLatentTreatmentPolicy,
-    ScreeningRule,
+    ScreeningRule, PRODUCTION_MODE_GUARD, PRODUCTION_SCREENING_NATS,
 };
 use mantra_engine::observation_nll;
 use mantra_engine::occasion_execution::simulate_subject_occasion_aware;
 use mantra_engine::occasion_population::{
     evaluate_population_occasion_aware, OccasionPopulationEvaluation, OccasionPopulationSettings,
     OccasionPopulationTreatment, OccasionSubjectOutcome,
+    PRODUCTION_POPULATION_CARRY_OVER_BUDGET_NATS,
 };
 use mantra_engine::occasions::build_subject_schedule;
 use mantra_engine::simulate::{
@@ -73,6 +74,11 @@ const SIGMA_PROP: f64 = 0.1;
 const TOLERANCE: f64 = 1e-6;
 const MAX_ITERATIONS: usize = 100;
 /// Composed evidence settings, not Gate 1 defaults.
+/// Gate 1's per-coordinate screening allowance, the value it chose.
+const SCREENING_NATS_THRESHOLD: f64 = PRODUCTION_SCREENING_NATS;
+/// The limits swept for the block mode's distance from the prior mean, in prior sd. Gate 1 chose
+/// the last of them; the sweep is what shows why the looser two are not enough.
+const MODE_GUARD_SWEEP: [f64; 3] = [6.0, 4.0, PRODUCTION_MODE_GUARD];
 const RELATIVE_THRESHOLD: f64 = 0.01;
 const SEED: u64 = 20260915;
 
@@ -397,6 +403,160 @@ fn composed(nats_tolerance: f64) -> OccasionPopulationTreatment {
             direction: BlockSearchDirection::LookaheadJacobian,
             mode_guard: None,
         },
+    })
+}
+
+/// A composed policy with every Gate 1 knob explicit.
+fn composed_with(
+    screening: ScreeningRule,
+    tolerance: CarryOverTolerance,
+    mode_guard: Option<f64>,
+) -> OccasionPopulationTreatment {
+    OccasionPopulationTreatment::Composed(ComposedLatentTreatmentPolicy {
+        structural_marginalization: true,
+        screening,
+        carry_over: CarryOverTreatment::BlockElimination {
+            check: CarryOverCheck::LookaheadOneStep { tolerance },
+            direction: BlockSearchDirection::LookaheadJacobian,
+            mode_guard,
+        },
+    })
+}
+
+fn relative_screening() -> ScreeningRule {
+    ScreeningRule::RelativeInformation {
+        threshold: RELATIVE_THRESHOLD,
+    }
+}
+
+fn nats_screening() -> ScreeningRule {
+    ScreeningRule::EstimatedNats {
+        nats_threshold: SCREENING_NATS_THRESHOLD,
+        subject_budget: None,
+    }
+}
+
+fn absolute(nats: f64) -> CarryOverTolerance {
+    CarryOverTolerance::Absolute { nats }
+}
+
+/// One guarded evaluation: its objective against the `joint_laplace` reference, what the population
+/// estimate said before and after any budget pass, and what the guards actually did.
+#[allow(clippy::too_many_arguments)]
+fn guard_row(
+    name: &str,
+    plan: &ExecutableModelPlan,
+    data: &SegmentedPopulation,
+    treatment: OccasionPopulationTreatment,
+    budget: Option<f64>,
+    omega: f64,
+    pi: f64,
+    reference: Option<f64>,
+) -> Value {
+    let model = with_variance_components(plan, omega, pi);
+    let settings = OccasionPopulationSettings {
+        population_carry_over_budget: budget,
+        ..settings(treatment)
+    };
+    let started = Instant::now();
+    let evaluation = evaluate_population_occasion_aware(&model, data, &settings).unwrap();
+    let seconds = started.elapsed().as_secs_f64();
+    json!({
+        "variant": name,
+        "nll": evaluation.objective,
+        "offset_vs_joint": evaluation.objective.zip(reference).map(|(c, j)| c - j),
+        "estimated_carry_over_error_nats": evaluation.estimated_carry_over_error_nats,
+        "estimated_carry_over_error_nats_after_budget":
+            evaluation.estimated_carry_over_error_nats_after_budget,
+        "budget_reruns": evaluation.budget_reruns,
+        "fallback_subjects": evaluation.fallback_subjects,
+        "non_converged_subjects": evaluation.non_converged_subjects,
+        "max_block_mode_prior_distance": max_block_mode_prior_distance(&evaluation),
+        "wall_time_s": seconds,
+    })
+}
+
+/// The largest block-mode distance from the prior mean, in prior standard deviations, over the
+/// subjects that kept a block result — the quantity `mode_guard` gates on.
+fn max_block_mode_prior_distance(evaluation: &OccasionPopulationEvaluation) -> f64 {
+    evaluation
+        .subjects
+        .iter()
+        .filter_map(|outcome| {
+            let OccasionSubjectOutcome::Evaluated(subject) = outcome else {
+                return None;
+            };
+            let composed = subject.composed.as_ref()?;
+            if composed.fallback.is_some() {
+                return None;
+            }
+            Some(composed.block_attempt.as_ref()?.max_group_prior_distance)
+        })
+        .fold(0.0, f64::max)
+}
+
+/// Decision Gate 1's three guards, on the design and the large-π points where a per-subject nats
+/// tolerance was shown not to be enough (`validation/iov/README.md` §6): a far root survived the
+/// 0.01 tolerance at 60 subjects, and screening's relative rule shifted the π → 0 limit.
+fn guards(design: &Design, pis: &[f64], budget: f64) -> Value {
+    let truth = oral_plan(design.placement, OMEGA_TRUE, Some(0.3));
+    // The same dataset the profile-smoothness section uses, so the far root is the same one.
+    let data = simulate_population(&truth, &design_population(design), 0, "profile_smoothness");
+    let rows: Vec<Value> = pis
+        .iter()
+        .map(|&pi| {
+            let mut tally = Tally::default();
+            let reference = occasion_objective(
+                &truth,
+                &data,
+                OccasionPopulationTreatment::JointLaplace,
+                OMEGA_TRUE,
+                pi,
+                &mut tally,
+            )
+            .objective;
+            let row = |name: &str, treatment, budget| {
+                guard_row(
+                    name, &truth, &data, treatment, budget, OMEGA_TRUE, pi, reference,
+                )
+            };
+            let baseline = composed_with(relative_screening(), absolute(0.01), None);
+            let mut variants = vec![
+                row("relative_screening_tol_0_01", baseline, None),
+                row(
+                    "nats_screening_tol_0_01",
+                    composed_with(nats_screening(), absolute(0.01), None),
+                    None,
+                ),
+            ];
+            for limit in MODE_GUARD_SWEEP {
+                variants.push(row(
+                    &format!("nats_screening_mode_guard_{limit}"),
+                    composed_with(nats_screening(), absolute(0.01), Some(limit)),
+                    None,
+                ));
+            }
+            variants.push(row(
+                "nats_screening_population_budget",
+                composed_with(nats_screening(), absolute(0.01), None),
+                Some(budget),
+            ));
+            variants.push(row(
+                "nats_screening_mode_guard_and_budget",
+                composed_with(nats_screening(), absolute(0.01), Some(MODE_GUARD_SWEEP[1])),
+                Some(budget),
+            ));
+            json!({"pi": pi, "joint_laplace_nll": reference, "variants": variants,
+                   "joint_tally": tally.json()})
+        })
+        .collect();
+    json!({
+        "description": "Decision Gate 1's guards on the design that kept a far root: the nats screening rule, a sweep of the block-mode prior-range guard, and the population carry-over budget, each against joint_laplace at the same (omega, pi).",
+        "design": design.label(), "subjects": design.subjects,
+        "screening_nats_threshold": SCREENING_NATS_THRESHOLD,
+        "mode_guard_sweep": MODE_GUARD_SWEEP,
+        "population_budget_nats": budget,
+        "rows": rows,
     })
 }
 
@@ -944,18 +1104,34 @@ fn continuity(design: &Design) -> Value {
             let composed_value =
                 occasion_objective(&truth, &data, composed(0.01), OMEGA_TRUE, pi, &mut tally)
                     .objective;
+            // The same pipeline with the nats screening rule in place of the relative one: the
+            // only difference between these two columns is which coordinates screening pinned.
+            let nats_screened = occasion_objective(
+                &truth,
+                &data,
+                composed_with(nats_screening(), absolute(0.01), None),
+                OMEGA_TRUE,
+                pi,
+                &mut tally,
+            )
+            .objective;
             json!({
                 "pi": pi,
                 "joint_laplace_nll": joint,
                 "composed_tol_0_01_nll": composed_value,
+                "composed_nats_screening_nll": nats_screened,
                 "joint_minus_eta_only": joint.zip(eta_only).map(|(j, e)| j - e),
                 "composed_minus_eta_only": composed_value.zip(eta_only).map(|(c, e)| c - e),
+                "composed_nats_screening_minus_eta_only":
+                    nats_screened.zip(eta_only).map(|(c, e)| c - e),
+                "composed_minus_joint": composed_value.zip(joint).map(|(c, j)| c - j),
+                "composed_nats_screening_minus_joint": nats_screened.zip(joint).map(|(c, j)| c - j),
                 "tally": tally.json(),
             })
         })
         .collect();
     json!({
-        "description": "Occasion-aware objective as pi -> 0 against the eta-only objective of the same model without its occasion block (omega at truth).",
+        "description": "Occasion-aware objective as pi -> 0 against the eta-only objective of the same model without its occasion block (omega at truth), under both screening rules.",
         "design": design.label(), "subjects": design.subjects,
         "eta_only_nll": eta_only, "rows": rows,
     })
@@ -1438,6 +1614,28 @@ fn main() {
                 };
                 information(&designs, 0.3)
             });
+            timed("guards", &mut || {
+                let guard_design = design(
+                    Placement::DifferentParameter,
+                    16,
+                    Sampling::Sparse,
+                    subjects,
+                );
+                if full {
+                    // The large-pi points where the far root and the screening shift both appear.
+                    guards(
+                        &guard_design,
+                        &[0.3, 0.57, 0.8],
+                        PRODUCTION_POPULATION_CARRY_OVER_BUDGET_NATS,
+                    )
+                } else {
+                    guards(
+                        &guard_design,
+                        &[0.3, 0.8],
+                        PRODUCTION_POPULATION_CARRY_OVER_BUDGET_NATS,
+                    )
+                }
+            });
             timed("profile_smoothness", &mut || {
                 profile_smoothness(
                     &design(
@@ -1481,6 +1679,8 @@ fn main() {
             "omega_true": OMEGA_TRUE, "sigma_prop": SIGMA_PROP, "pi_min": PI_MIN, "pi_max": PI_MAX,
             "omega_bounds": [OMEGA_BOUNDS.0, OMEGA_BOUNDS.1], "tolerance": TOLERANCE,
             "max_iterations": MAX_ITERATIONS, "relative_threshold": RELATIVE_THRESHOLD, "seed": SEED,
+            "screening_nats_threshold": SCREENING_NATS_THRESHOLD,
+            "mode_guard_sweep": MODE_GUARD_SWEEP,
             "threads": rayon::current_num_threads(),
         },
         "wall_time_s": started.elapsed().as_secs_f64(),

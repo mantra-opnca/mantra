@@ -157,10 +157,13 @@ default:
 1. `structural_marginalization`'s trimming, when requested. If the design forbids it (a pooled
    group interleaved across the cutoff), the reason is reported and the subject runs untrimmed —
    exact, only slower.
-2. Screening. A kappa coordinate is pinned to its conditional prior mean when
-   `data_information_ll / (Π⁻¹)_ll < threshold`. This is the relative form §3's evidence pointed to,
-   and it uses the same lift as `shrink_to_prior_mean`, now stored block-diagonally so that
-   projecting an arrow Hessian keeps it arrow-shaped with per-group block sizes.
+2. Screening. A kappa coordinate is pinned to its conditional prior mean when the policy's
+   [`ScreeningRule`] says the data cannot pay for searching it — either
+   `data_information_ll / (Π⁻¹)_ll < threshold` (the relative form §3's evidence pointed to, and the
+   rule every §2–§6 number was measured under) or the estimated nats that pinning costs (Gate 1's
+   guards, below). Either way it uses the same lift as `shrink_to_prior_mean`, stored
+   block-diagonally so that projecting an arrow Hessian keeps it arrow-shaped with per-group block
+   sizes.
 3. Carrier. `block_elimination` searches the screened coordinates with the arrow solve. When it
    fails, does not converge, or its `CarryOverCheck` rejects it, the same trimmed subject is
    screened with *full-width* information and solved by `joint_laplace`. The block attempt stays in
@@ -295,6 +298,70 @@ nats number with the Laplace `logdet` term included.
 - **Fix in `block_elimination`.** Per-block damping of an indefinite arrow Hessian took ~1e10 steps
   that the gradient-norm merit accepted. The arrow solve now damps uniformly, exactly like the dense
   damped Cholesky. See README §5.
+
+## Decision Gate 1's four guards
+
+Gate 1's open choices (below) could not be made from the Stage 2 evidence alone, because two of the
+three needed a mechanism that did not exist. These four are that mechanism.
+
+### 1. Screening on estimated nats (`ScreeningRule::EstimatedNats`)
+
+At the screening point, with `I_ll` the data-only Fisher information, `(Π⁻¹)_ll` the prior precision,
+`H_ll = I_ll + (Π⁻¹)_ll` and `g_l` the gradient, the second-order gain from *freeing* coordinate `l`
+rather than pinning it to its conditional prior mean is
+
+`gain_l ≈ ½ g_l² / H_ll + ½ log(H_ll / (Π⁻¹)_ll) = ½ g_l² / H_ll + ½ log(1 + relative_l)`.
+
+The second term depends only on the relative information, so **`RelativeInformation` is exactly the
+`logdet` half of this estimate**, and the missing half is a Newton decrement — the same two terms,
+in the same roles, as the `CarryOverCheck`. Every composed decision is then on one scale.
+
+`H_ll > 0` always (`Π` is positive definite and `I_ll` is a sum of squares), so the estimate needs no
+indefiniteness handling of its own. A `NaN` gain is never pinned. Both diagnostics are computed under
+either rule, so one run's report scores both. `subject_budget` additionally pins cheapest-first while
+a running total stays within it, bounding what screening can cost a subject however many occasions it
+has.
+
+**Why the relative rule breaks and this does not.** `(Π⁻¹)_ll = 1/π²` for a scalar block, so as π
+falls the relative rule pins *every* coordinate whatever the data say. This rule asks what each
+coordinate is individually worth, which does not run away with π.
+
+### 2. A per-switch carry-over tolerance (`CarryOverTolerance::PerSwitch`)
+
+`max(floor_nats, per_switch_nats · switches)`. The truncation drops carry-over at every occasion
+switch and the error accumulates over them, so a subject's block error grows with its switch count;
+an absolute tolerance does not, and therefore rejects exactly the richly sampled subjects the
+full-width fallback costs most on.
+
+**Negative result: the subject's own contribution is the wrong scale.** Scaling by `|laplace_nll|`
+was implemented first and discarded. A per-subject Laplace NLL is near zero and unrelated to how much
+that subject's data say — on the #16 cohort at K = 181 the richest subject contributes −0.58 nats and
+the sparsest 2.85 — so the floor decides every case and the form does nothing.
+
+### 3. A far-root mode guard (`mode_guard`)
+
+Rejects a converged block result whose mode sits further than a given number of prior standard
+deviations from the prior mean, measured per occasion group as `sqrt(κ_gᵀ Π⁻¹ κ_g)` (the full
+Mahalanobis norm, by forward substitution on `Π`'s Cholesky factor — not the diagonal).
+
+The estimating equation has more than one root on sparse data at large `π`, and **both nats checks
+estimate the error local to whichever root was reached**: at a far root they can report 0.60 nats
+against an actual 64. The prior trust region (§5) bounds each block *step*; this bounds the mode the
+search settles on, which is the thing the checks cannot judge for themselves. It runs *before* the
+estimate, so a rejected subject never pays for the check pass. The distance is reported whether or
+not the policy gates on it.
+
+### 4. A population carry-over budget (`population_carry_over_budget`)
+
+A per-subject tolerance admits each subject on its own; the accepted errors then add up over the
+cohort, and nothing bounds the total. `evaluate_population_occasion_aware` now sums
+`|estimated nats error|` over the kept block results — reported always, as the population-level
+counterpart of the per-subject check — and, when a budget is set and exceeded, re-evaluates the
+worst-estimated subjects on the full-width carrier, worst first, until the remaining total is within
+it.
+
+The re-run set is a deterministic function of the first pass (worst first, ties on subject order), so
+the objective stays bitwise identical across thread counts.
 
 ## Decision Gate 1
 

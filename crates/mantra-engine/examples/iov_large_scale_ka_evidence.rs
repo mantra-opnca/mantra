@@ -31,7 +31,8 @@ use mantra_engine::block_elimination::{
 use mantra_engine::composed_latent_treatment::{
     evaluate_subject_occasion_aware_composed, CarryOverCheck, CarryOverErrorEstimate,
     CarryOverTolerance, CarryOverTreatment, ComposedCarrier, ComposedLatentTreatmentPolicy,
-    ComposedLatentTreatmentResult, ScreeningRule,
+    ComposedLatentTreatmentResult, ScreeningRule, PRODUCTION_PER_SWITCH_NATS,
+    PRODUCTION_TOLERANCE_FLOOR_NATS,
 };
 use mantra_engine::occasion_execution::{
     evaluate_subject_occasion_aware_laplace, simulate_subject_occasion_aware,
@@ -51,8 +52,11 @@ const MAX_ITERATIONS: usize = 100;
 /// Evidence settings, not Gate 1 defaults.
 const RELATIVE_THRESHOLD: f64 = 0.01;
 const NATS_TOLERANCE: f64 = 0.01;
+/// The per-switch carry-over allowance this measure isolates, matching Gate 1's own choice.
+const PER_SWITCH_NATS: f64 = PRODUCTION_PER_SWITCH_NATS;
+const TOLERANCE_FLOOR_NATS: f64 = PRODUCTION_TOLERANCE_FLOOR_NATS;
 const SMOKE_SUBJECTS: [&str; 2] = ["SUBJ-001", "SUBJ-151"];
-const STRATEGIES: [&str; 8] = [
+const STRATEGIES: [&str; 10] = [
     "joint_laplace",
     "structural_marginalization",
     "block_elimination",
@@ -61,6 +65,8 @@ const STRATEGIES: [&str; 8] = [
     "composed_lookahead_check",
     "composed_lookahead_check_jacobian",
     "composed_full_width_check",
+    "composed_per_switch_tolerance",
+    "composed_gate1_default",
 ];
 
 /// The #16 truth model with an every-dose, independent `KAPPA_KA` block added to `Ka_i`.
@@ -267,6 +273,15 @@ fn composed_json(
                 .and_then(|a| a.termination.map(|t| format!("{t:?}"))),
             "max_normalized_dropped_carry_over_sensitivity":
                 r.block_attempt.as_ref().map(|a| a.max_normalized_dropped_carry_over_sensitivity()),
+            "block_mode_prior_distance":
+                r.block_attempt.as_ref().map(|a| a.max_group_prior_distance),
+            "block_mode_prior_distance_group":
+                r.block_attempt.as_ref().map(|a| a.max_group_prior_distance_group),
+            "estimated_screening_cost_nats":
+                r.shrunk_coordinates.iter().map(|&index| {
+                    let q = r.reduced_latent_dimension - r.estimated_screening_cost_nats.len();
+                    r.estimated_screening_cost_nats[index - q]
+                }).sum::<f64>(),
             "carry_over_estimate":
                 estimate_json(r.block_attempt.as_ref().and_then(|a| a.carry_over_estimate.as_ref())),
             "marginalized_count": r.marginalized_groups.len(),
@@ -403,9 +418,17 @@ fn evaluate(
         },
         carry_over,
     };
+    // Gate 1's chosen policy itself, so this measure reports what production actually runs.
+    let gate1_policy = ComposedLatentTreatmentPolicy::production();
     let lookahead = CarryOverCheck::LookaheadOneStep {
         tolerance: CarryOverTolerance::Absolute {
             nats: NATS_TOLERANCE,
+        },
+    };
+    let contribution_check = CarryOverCheck::LookaheadOneStep {
+        tolerance: CarryOverTolerance::PerSwitch {
+            per_switch_nats: PER_SWITCH_NATS,
+            floor_nats: TOLERANCE_FLOOR_NATS,
         },
     };
     let variants = [
@@ -438,12 +461,27 @@ fn evaluate(
                 mode_guard: None,
             },
         ),
+        // The tolerance form alone, against `composed_lookahead_check_jacobian`: same screening,
+        // same direction, no mode guard.
+        (
+            "composed_per_switch_tolerance",
+            CarryOverTreatment::BlockElimination {
+                check: contribution_check,
+                direction: BlockSearchDirection::LookaheadJacobian,
+                mode_guard: None,
+            },
+        ),
     ];
     let mut screened_joint = f64::NAN;
     let mut information = Value::Null;
     let mut attempts: BTreeMap<&str, ComposedLatentTreatmentResult> = BTreeMap::new();
-    for (name, carry_over) in variants {
-        let choice = policy(carry_over);
+    let gate1_default = ("composed_gate1_default", gate1_policy.carry_over);
+    for (name, carry_over) in variants.into_iter().chain([gate1_default]) {
+        let choice = if name == "composed_gate1_default" {
+            gate1_policy
+        } else {
+            policy(carry_over)
+        };
         let (millis, result) = timed(repeats, || {
             evaluate_subject_occasion_aware_composed(
                 plan,
@@ -808,6 +846,9 @@ fn main() {
         "settings": {
             "pi_ka": PI_KA, "tolerance": TOLERANCE, "max_iterations": MAX_ITERATIONS,
             "relative_information_threshold": RELATIVE_THRESHOLD, "nats_tolerance": NATS_TOLERANCE,
+            "per_switch_nats": PER_SWITCH_NATS,
+            "tolerance_floor_nats": TOLERANCE_FLOOR_NATS,
+            "gate1_default_policy": format!("{:?}", ComposedLatentTreatmentPolicy::production()),
             "structural_marginalization": true,
             "threads": if mode == "full" { rayon::current_num_threads() } else { 1 },
             "wall_time_note": if mode == "full" {
