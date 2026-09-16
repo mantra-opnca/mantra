@@ -8,17 +8,20 @@
 //! There is no re-evaluation and no derivative with respect to `Π` here.
 //!
 //! `validation/iov/SHRINKAGE.md` names five candidate diagnostics for this stage: pooled,
-//! per-index, posterior-variance, stratified, geometry-first. Two are implemented here —
+//! per-index, posterior-variance, stratified, geometry-first. Three are implemented here —
 //! **posterior-variance** (the direct occasion-level analogue of
-//! `crate::diagnostics::SubjectDiagnostic.individual_shrinkage_percent`) and **pooled** (the
+//! `crate::diagnostics::SubjectDiagnostic.individual_shrinkage_percent`), **pooled** (the
 //! analogue of `crate::diagnostics::EtaShrinkage`'s SD/variance-of-EBE shrinkage, pooling every
-//! occasion of every subject into one empirical spread per kappa dimension); the other three are
-//! separate landings toward Decision Gate 2.
+//! occasion of every subject into one empirical spread per kappa dimension), and **per-index**
+//! (the same SD/variance-of-EBE formula as pooled, but reported as a profile over occasion
+//! position instead of one pooled number); the other two are separate landings toward Decision
+//! Gate 2.
 //!
-//! The two candidates report genuinely different statistics — one reads posterior curvature at a
-//! single subject's mode, the other reads empirical spread across many subjects' modes — so
-//! [`KappaShrinkage`] is an enum over one struct per candidate rather than one struct with fields
-//! that mean different things depending on which candidate produced them.
+//! The three candidates report genuinely different statistics — one reads posterior curvature at a
+//! single subject's mode, the other two read empirical spread across many subjects' modes, at
+//! different granularities — so [`KappaShrinkage`] is an enum over one struct per candidate rather
+//! than one struct with fields that mean different things depending on which candidate produced
+//! them.
 //!
 //! The one thing every candidate must get right, and the reason [`KappaCoordinateProvenance`] is
 //! consulted at every step below rather than only at the edges: a
@@ -36,19 +39,32 @@ use crate::occasions::{build_subject_schedule, OccasionInformativeness};
 use mantra_data::SegmentedPopulation;
 use mantra_model::ExecutableModelPlan;
 use mantra_types::{MantraError, Result, SubjectId};
+use std::collections::BTreeMap;
 
 /// Which of Stage 3's five named candidates ([`validation/iov/SHRINKAGE.md`]) a report was
 /// computed under. A report always states this explicitly rather than letting a caller assume
 /// "the" shrinkage number — the same "state the expectation/treatment explicitly" requirement this
-/// repo already applies to any FIM-adjacent quantity. Only [`Self::PosteriorVariance`] and
-/// [`Self::Pooled`] are implemented so far; `PerIndex`, `Stratified`, and `GeometryFirst` are
-/// separate landings, added to this enum only once implemented (an unimplemented variant that
-/// silently no-ops or panics would be worse than not having the variant at all).
+/// repo already applies to any FIM-adjacent quantity. Only [`Self::PosteriorVariance`],
+/// [`Self::Pooled`], and [`Self::PerIndex`] are implemented so far; `Stratified` and
+/// `GeometryFirst` are separate landings, added to this enum only once implemented (an
+/// unimplemented variant that silently no-ops or panics would be worse than not having the variant
+/// at all).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KappaShrinkageCandidate {
     PosteriorVariance,
     Pooled,
+    PerIndex,
 }
+
+/// Minimum `Estimated`-coordinate count an occasion-index bucket needs before
+/// [`KappaShrinkageCandidate::PerIndex`] reports a shrinkage percentage for it. Below this, `SD`
+/// of one or two points is not evidence about the coordinate's spread — it is either undefined
+/// (`n = 0`) or trivially `0.0` (`n = 1`), neither of which means "fully shrunk." `5` is a
+/// provisional Stage 3 default (stricter than the bare `n ≥ 2` a nonzero-df `SD` needs, looser
+/// than the `n ≥ 10` `crate::diagnostics::DiagnosticsConfig::enable_shash` gate, which tests a
+/// higher moment than a plain spread does); Decision Gate 2 is where the real threshold gets
+/// chosen, against evidence (`validation/iov/SHRINKAGE.md`).
+const MIN_INDEX_BUCKET_ESTIMATED_COUNT: usize = 5;
 
 /// One occasion group's kappa diagnostic for one subject.
 #[derive(Debug, Clone, PartialEq)]
@@ -57,6 +73,15 @@ pub struct OccasionSubjectKappaDiagnostic {
     /// The group's index within this subject's own schedule (`OccasionGroup::index`), matching the
     /// latent-vector layout `crate::occasions::kappa_slot_map` uses.
     pub group: usize,
+    /// This group's occasion-ordinal position within the subject's own timeline, for
+    /// [`KappaShrinkageCandidate::PerIndex`]'s bucketing. Under `OccasionSharing::Independent`
+    /// (one draw per occasion) this is exactly that occasion's own `Occasion::ordinal`. Under
+    /// `OccasionSharing::PooledByKey` a single group can span several occasions sharing one draw,
+    /// so this is the *earliest* ordinal among them — a deliberate simplification, not a claim that
+    /// pooled groups have a single well-defined position; `group.label` (the pooling key) would be
+    /// the more faithful bucketing key for a pooled design, and stays available on this struct for
+    /// a future candidate to use instead of `index`.
+    pub index: usize,
     pub label: String,
     pub informativeness: OccasionInformativeness,
     /// `kappa_ids.len()` values, in model order.
@@ -77,6 +102,7 @@ pub struct OccasionSubjectKappaDiagnostic {
 pub enum KappaShrinkage {
     PosteriorVariance(PosteriorVarianceKappaShrinkage),
     Pooled(PooledKappaShrinkage),
+    PerIndex(PerIndexKappaShrinkage),
 }
 
 /// The posterior-variance candidate's rollup for one kappa dimension `l`.
@@ -132,6 +158,46 @@ pub struct PooledKappaShrinkage {
     pub marginalized_count: usize,
 }
 
+/// One occasion-index bucket of the per-index candidate's profile for one kappa dimension `l`.
+///
+/// `sd_shrinkage_percent`/`var_shrinkage_percent` are `None` whenever `estimated_count <
+/// MIN_INDEX_BUCKET_ESTIMATED_COUNT` — a bucket with too few `Estimated` coordinates to say
+/// anything about spread reports as explicitly unsupported rather than as a spurious 100% (`SD` of
+/// zero or one points) or a noisy near-100%. `low_n` restates that gate as a `bool` so a caller can
+/// filter on it without pattern-matching two `Option`s; the two must always agree.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KappaIndexBucket {
+    pub index: usize,
+    pub estimated_count: usize,
+    /// Sample mean of `{κ̂_{i,g,l} : index(i,g) = index, Estimated}`. `0.0` when `estimated_count
+    /// == 0` (not itself gated by `low_n`, since a mean of zero points is unambiguous, unlike SD).
+    pub empirical_mean: f64,
+    /// Sample SD (ddof = 1). `0.0` when `estimated_count < 2`.
+    pub empirical_sd: f64,
+    pub sd_shrinkage_percent: Option<f64>,
+    pub var_shrinkage_percent: Option<f64>,
+    pub pinned_count: usize,
+    pub marginalized_count: usize,
+    /// `true` iff `estimated_count < MIN_INDEX_BUCKET_ESTIMATED_COUNT`.
+    pub low_n: bool,
+}
+
+/// The per-index candidate's rollup for one kappa dimension `l` — [`PooledKappaShrinkage`]'s same
+/// SD/variance-of-EBE formula, but reported as a profile over occasion-index buckets
+/// ([`OccasionSubjectKappaDiagnostic::index`]) instead of one number pooling the whole population.
+/// `buckets` is sorted ascending by `index` and includes every index observed anywhere in the
+/// population for this dimension, even one with zero `Estimated` coordinates (reported with
+/// `low_n: true`, not omitted — a missing bucket and a low-n bucket are different facts).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PerIndexKappaShrinkage {
+    pub name: String,
+    /// `Π_ll`, the occasion-level population variance for this kappa dimension.
+    pub population_variance: f64,
+    /// `sqrt(Π_ll)`.
+    pub population_sd: f64,
+    pub buckets: Vec<KappaIndexBucket>,
+}
+
 /// Total kappa-coordinate counts by provenance, across every subject and dimension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ProvenanceSummary {
@@ -168,7 +234,9 @@ pub fn compute_occasion_population_diagnostics(
     candidate: KappaShrinkageCandidate,
 ) -> Result<OccasionPopulationDiagnostics> {
     match candidate {
-        KappaShrinkageCandidate::PosteriorVariance | KappaShrinkageCandidate::Pooled => {}
+        KappaShrinkageCandidate::PosteriorVariance
+        | KappaShrinkageCandidate::Pooled
+        | KappaShrinkageCandidate::PerIndex => {}
     }
 
     let occasion_block = model.occasion_block.as_ref().ok_or_else(|| {
@@ -191,11 +259,24 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
         )));
     }
 
+    /// One occasion-index bucket's running accumulation, for [`KappaShrinkageCandidate::PerIndex`].
+    /// Populated unconditionally (like `estimated_variances`/`estimated_values` already are for the
+    /// other two candidates) so the aggregation is exercised the same way regardless of which
+    /// candidate was actually asked for — the cost is a handful of small `Vec`s, not a re-walk.
+    #[derive(Default, Clone)]
+    struct IndexAccumulator {
+        estimated_values: Vec<f64>,
+        pinned_count: usize,
+        marginalized_count: usize,
+    }
+
     let mut subjects = Vec::new();
     let mut estimated_variances: Vec<Vec<f64>> = vec![Vec::new(); kappa_dim];
     let mut estimated_values: Vec<Vec<f64>> = vec![Vec::new(); kappa_dim];
     let mut pinned_variances: Vec<Vec<f64>> = vec![Vec::new(); kappa_dim];
     let mut marginalized_counts = vec![0usize; kappa_dim];
+    let mut index_accumulators: Vec<BTreeMap<usize, IndexAccumulator>> =
+        vec![BTreeMap::new(); kappa_dim];
     let mut summary = ProvenanceSummary::default();
 
     for (subject_events, outcome) in ordered.iter().zip(&evaluation.subjects) {
@@ -204,23 +285,42 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
         };
         let schedule = build_subject_schedule(rule, subject_events)?;
         for group in &schedule.groups {
+            // See `OccasionSubjectKappaDiagnostic::index`'s doc comment: the earliest occasion
+            // ordinal drawing this group's effects. Every group has at least one occasion by
+            // construction (`build_subject_schedule` never emits an empty group); `unwrap_or`
+            // falls back to the group's own slot index only as a defensive default, never expected
+            // to trigger.
+            let occasion_index = schedule
+                .occasions
+                .iter()
+                .filter(|occasion| occasion.group == group.index)
+                .map(|occasion| occasion.ordinal)
+                .min()
+                .unwrap_or(group.index);
+
             let mut kappa = vec![0.0; kappa_dim];
             let mut kappa_posterior_variance = vec![None; kappa_dim];
             let mut provenance = Vec::with_capacity(kappa_dim);
             for l in 0..kappa_dim {
-                let index = eta_dim + group.index * kappa_dim + l;
-                kappa[l] = subject_eval.mode.get(index).copied().unwrap_or(f64::NAN);
+                let flat_index = eta_dim + group.index * kappa_dim + l;
+                kappa[l] = subject_eval
+                    .mode
+                    .get(flat_index)
+                    .copied()
+                    .unwrap_or(f64::NAN);
                 let entry_provenance = subject_eval
                     .kappa_coordinate_provenance
-                    .get(index)
+                    .get(flat_index)
                     .copied()
                     .unwrap_or(KappaCoordinateProvenance::Marginalized);
+                let bucket = index_accumulators[l].entry(occasion_index).or_default();
                 match entry_provenance {
                     KappaCoordinateProvenance::Estimated => {
-                        let variance = subject_eval.posterior_variance[index];
+                        let variance = subject_eval.posterior_variance[flat_index];
                         kappa_posterior_variance[l] = Some(variance);
                         estimated_variances[l].push(variance);
                         estimated_values[l].push(kappa[l]);
+                        bucket.estimated_values.push(kappa[l]);
                         summary.estimated += 1;
                     }
                     KappaCoordinateProvenance::Pinned {
@@ -228,10 +328,12 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
                     } => {
                         kappa_posterior_variance[l] = Some(conditional_prior_variance);
                         pinned_variances[l].push(conditional_prior_variance);
+                        bucket.pinned_count += 1;
                         summary.pinned += 1;
                     }
                     KappaCoordinateProvenance::Marginalized => {
                         marginalized_counts[l] += 1;
+                        bucket.marginalized_count += 1;
                         summary.marginalized += 1;
                     }
                 }
@@ -240,6 +342,7 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
             subjects.push(OccasionSubjectKappaDiagnostic {
                 subject: subject_events.subject.clone(),
                 group: group.index,
+                index: occasion_index,
                 label: group.label.clone(),
                 informativeness: group.informativeness,
                 kappa,
@@ -308,6 +411,45 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
                     var_shrinkage_percent,
                     pinned_count: pinned.len(),
                     marginalized_count: marginalized_counts[l],
+                }));
+            }
+            KappaShrinkageCandidate::PerIndex => {
+                let population_sd = population_variance.sqrt();
+                let buckets = index_accumulators[l]
+                    .iter()
+                    .map(|(&index, accumulator)| {
+                        let (empirical_mean, empirical_sd) =
+                            pooled_mean_and_sd(&accumulator.estimated_values);
+                        let estimated_count = accumulator.estimated_values.len();
+                        let low_n = estimated_count < MIN_INDEX_BUCKET_ESTIMATED_COUNT;
+                        let (sd_shrinkage_percent, var_shrinkage_percent) = if low_n
+                            || population_sd <= 0.0
+                        {
+                            (None, None)
+                        } else {
+                            (
+                                Some((1.0 - empirical_sd / population_sd) * 100.0),
+                                Some((1.0 - empirical_sd.powi(2) / population_variance) * 100.0),
+                            )
+                        };
+                        KappaIndexBucket {
+                            index,
+                            estimated_count,
+                            empirical_mean,
+                            empirical_sd,
+                            sd_shrinkage_percent,
+                            var_shrinkage_percent,
+                            pinned_count: accumulator.pinned_count,
+                            marginalized_count: accumulator.marginalized_count,
+                            low_n,
+                        }
+                    })
+                    .collect();
+                kappa_shrinkage.push(KappaShrinkage::PerIndex(PerIndexKappaShrinkage {
+                    name: kappa_id.0.clone(),
+                    population_variance,
+                    population_sd,
+                    buckets,
                 }));
             }
         }
@@ -425,15 +567,20 @@ mod tests {
             .unwrap()
     }
 
-    /// Four richly-sampled every-dose IV occasions, every occasion directly observed.
-    fn rich_subject() -> SubjectEvents {
+    /// `count` richly-sampled every-12h IV occasions, every occasion directly observed.
+    fn subject_with_occasion_count(count: usize) -> SubjectEvents {
         let mut records = Vec::new();
-        for occasion in 0..4 {
+        for occasion in 0..count {
             let start = 12.0 * occasion as f64;
             records.push((start, Some(100.0)));
             records.extend((1..=4).map(|i| (start + 2.0 * i as f64, None)));
         }
         subject_from(&records, 1.0)
+    }
+
+    /// Four richly-sampled every-dose IV occasions, every occasion directly observed.
+    fn rich_subject() -> SubjectEvents {
+        subject_with_occasion_count(4)
     }
 
     fn population(subjects: Vec<SubjectEvents>) -> SegmentedPopulation {
@@ -804,5 +951,220 @@ provenance-filtered number: naive {naive_sd_shrinkage_percent} vs filtered \
 
         assert_eq!(pooled_mean_and_sd(&[]), (0.0, 0.0));
         assert_eq!(pooled_mean_and_sd(&[5.0]), (5.0, 0.0));
+    }
+
+    /// Issue #52 Stage 3, `PerIndex`'s reason for existing: a heterogeneous-K population (5
+    /// subjects with 6 occasions each, 1 subject with 9) produces low-index buckets every subject
+    /// contributes to and high-index buckets only the K=9 subject reaches. `JointLaplace` (no
+    /// screening) keeps every coordinate `Estimated`, isolating the low-n guard from provenance
+    /// filtering (the next test covers that). Bucket membership is exact and known in advance —
+    /// this also checks that directly, not just the guard.
+    #[test]
+    fn per_index_profile_reflects_heterogeneous_k_bucket_membership_and_flags_low_n() {
+        let model = iv_plan(false, 0.3, 0.4);
+        let mut subjects: Vec<SubjectEvents> = (0..5)
+            .map(|i| renamed(subject_with_occasion_count(6), &format!("s{i}")))
+            .collect();
+        subjects.push(renamed(subject_with_occasion_count(9), "s-long"));
+        let pop = population(subjects);
+        let evaluation = evaluate_joint(&model, &pop);
+
+        let report = compute_occasion_population_diagnostics(
+            &model,
+            &pop,
+            "heterogeneous-k",
+            &evaluation,
+            KappaShrinkageCandidate::PerIndex,
+        )
+        .unwrap();
+
+        let KappaShrinkage::PerIndex(profile) = &report.kappa_shrinkage[0] else {
+            panic!("expected PerIndex rollup");
+        };
+        assert_eq!(
+            profile.buckets.len(),
+            9,
+            "expected one bucket per occasion index 0..=8 (the K=9 subject's widest span)"
+        );
+        // Buckets come out of a `BTreeMap`, so ascending index order is structural, not incidental.
+        assert!(profile
+            .buckets
+            .windows(2)
+            .all(|pair| pair[0].index < pair[1].index));
+
+        for bucket in &profile.buckets {
+            let expected_count = if bucket.index < 6 { 6 } else { 1 };
+            assert_eq!(
+                bucket.estimated_count, expected_count,
+                "index {} should have {expected_count} contributing subjects, bucket: {bucket:?}",
+                bucket.index
+            );
+            assert_eq!(bucket.pinned_count, 0);
+            assert_eq!(bucket.marginalized_count, 0);
+            if expected_count < MIN_INDEX_BUCKET_ESTIMATED_COUNT {
+                assert!(
+                    bucket.low_n,
+                    "index {} has only {expected_count} subjects, below the n={MIN_INDEX_BUCKET_ESTIMATED_COUNT} guard, \
+but was not flagged low_n",
+                    bucket.index
+                );
+                assert!(
+                    bucket.sd_shrinkage_percent.is_none() && bucket.var_shrinkage_percent.is_none(),
+                    "a low-n bucket must never report a shrinkage percentage, got {bucket:?}"
+                );
+            } else {
+                assert!(
+                    !bucket.low_n,
+                    "index {} should be well-supported",
+                    bucket.index
+                );
+                assert!(
+                    bucket.sd_shrinkage_percent.is_some() && bucket.var_shrinkage_percent.is_some(),
+                    "a well-supported bucket must report a shrinkage percentage, got {bucket:?}"
+                );
+            }
+        }
+
+        // The single-subject tail buckets (index 6..=8) must not silently read as spurious 100%
+        // shrinkage — `SD` of one point is trivially `0.0`, which `low_n` exists to keep from being
+        // interpreted as "fully shrunk."
+        let tail_bucket = profile.buckets.iter().find(|b| b.index == 8).unwrap();
+        assert_eq!(tail_bucket.estimated_count, 1);
+        assert_eq!(tail_bucket.empirical_sd, 0.0);
+        assert!(tail_bucket.sd_shrinkage_percent.is_none());
+    }
+
+    /// Issue #52 Stage 3: the per-index candidate's provenance filtering must apply per bucket, not
+    /// just to the population-wide pool `Pooled` already covers. Two subjects with the sparse/rich
+    /// occasion pattern *swapped* relative to each other (`subject_a` pins occasions 0 and 2,
+    /// estimates 1 and 3; `subject_b` is the mirror image) guarantee every index has one `Estimated`
+    /// and one `Pinned` contribution — the exact case where "exclude from the pool" and "exclude
+    /// from the global pool but leave in each bucket" would give different, both-wrong answers if
+    /// filtering only happened once instead of per bucket.
+    #[test]
+    fn per_index_bucket_excludes_pinned_coordinates_seen_at_the_same_index() {
+        use crate::composed_latent_treatment::{
+            CarryOverTreatment, ComposedLatentTreatmentPolicy, ScreeningRule,
+        };
+
+        let model = iv_plan(false, 0.3, 0.5);
+        let subject_a = renamed(
+            subject_from(
+                &[
+                    (0.0, Some(100.0)),
+                    (2.0, None),
+                    (4.0, None),
+                    (6.0, None),
+                    (8.0, None),
+                    (12.0, Some(100.0)),
+                    (24.0, Some(100.0)),
+                    (26.0, None),
+                    (28.0, None),
+                    (30.0, None),
+                    (32.0, None),
+                    (36.0, Some(100.0)),
+                ],
+                1.0,
+            ),
+            "a",
+        );
+        let subject_b = renamed(
+            subject_from(
+                &[
+                    (0.0, Some(100.0)),
+                    (12.0, Some(100.0)),
+                    (14.0, None),
+                    (16.0, None),
+                    (18.0, None),
+                    (20.0, None),
+                    (24.0, Some(100.0)),
+                    (36.0, Some(100.0)),
+                    (38.0, None),
+                    (40.0, None),
+                    (42.0, None),
+                    (44.0, None),
+                ],
+                1.0,
+            ),
+            "b",
+        );
+        let pop = population(vec![subject_a, subject_b]);
+        let evaluation = evaluate_population_occasion_aware(
+            &model,
+            &pop,
+            &OccasionPopulationSettings {
+                treatment: OccasionPopulationTreatment::Composed(ComposedLatentTreatmentPolicy {
+                    structural_marginalization: false,
+                    screening: ScreeningRule::RelativeInformation { threshold: 1e-4 },
+                    carry_over: CarryOverTreatment::Joint,
+                }),
+                tolerance: 1e-6,
+                max_iterations: 100,
+                generic_ode_solver: GenericOdeSolverPolicy::default(),
+                population_carry_over_budget: None,
+            },
+        )
+        .unwrap();
+
+        let report = compute_occasion_population_diagnostics(
+            &model,
+            &pop,
+            "mixed-index",
+            &evaluation,
+            KappaShrinkageCandidate::PerIndex,
+        )
+        .unwrap();
+
+        let mixed_index = report
+            .subjects
+            .iter()
+            .filter(|s| matches!(s.provenance[0], KappaCoordinateProvenance::Estimated))
+            .map(|s| s.index)
+            .find(|&index| {
+                report.subjects.iter().any(|other| {
+                    other.index == index
+                        && matches!(
+                            other.provenance[0],
+                            KappaCoordinateProvenance::Pinned { .. }
+                        )
+                })
+            })
+            .expect(
+                "the swapped sparse/rich design should produce at least one index with mixed \
+provenance across subject_a and subject_b",
+            );
+
+        let KappaShrinkage::PerIndex(profile) = &report.kappa_shrinkage[0] else {
+            panic!("expected PerIndex rollup");
+        };
+        let bucket = profile
+            .buckets
+            .iter()
+            .find(|bucket| bucket.index == mixed_index)
+            .unwrap();
+
+        let estimated_values_at_index: Vec<f64> = report
+            .subjects
+            .iter()
+            .filter(|s| {
+                s.index == mixed_index
+                    && matches!(s.provenance[0], KappaCoordinateProvenance::Estimated)
+            })
+            .map(|s| s.kappa[0])
+            .collect();
+        assert!(
+            bucket.pinned_count > 0,
+            "expected the mixed index to have a pinned contribution too, bucket: {bucket:?}"
+        );
+        assert_eq!(bucket.estimated_count, estimated_values_at_index.len());
+
+        let (expected_mean, expected_sd) = pooled_mean_and_sd(&estimated_values_at_index);
+        assert!(
+            (bucket.empirical_mean - expected_mean).abs() < 1e-12,
+            "bucket empirical_mean must reflect only the Estimated contribution(s) at this index, \
+not the Pinned one too: got {}, expected {expected_mean}",
+            bucket.empirical_mean
+        );
+        assert!((bucket.empirical_sd - expected_sd).abs() < 1e-12);
     }
 }
