@@ -261,9 +261,9 @@ enum Command {
     /// experimental occasion-aware trust-region fitter. Not `mantra fit`'s `--optimizer` surface:
     /// `fit_trust_region_occasion_experimental`'s result is not `FitResult`-shaped, and its
     /// closure is fixed to the exact `joint_laplace` latent treatment (the only one its gradient
-    /// is mathematically valid under). Gate A (a scalable log-determinant backend) and Gate B (an
-    /// expected-information Pi block, `fit_rtr` integration) remain open — parameter uncertainty
-    /// cannot be estimated for this fit, hence `--acknowledge-no-uncertainty`.
+    /// is mathematically valid under). No expected-information block exists for Pi yet, so this
+    /// fitter cannot be wired into `fit_rtr` proper and parameter uncertainty cannot be estimated
+    /// for this fit, hence `--acknowledge-no-uncertainty`.
     FitOccasion {
         model: PathBuf,
         events: PathBuf,
@@ -277,8 +277,8 @@ enum Command {
         logdet_finite_difference_step: f64,
         #[arg(long)]
         threads: Option<usize>,
-        /// Required: no expected-information block exists for Pi yet (Gate B, issue #52 Stage 4),
-        /// so parameter uncertainty cannot be estimated for this fit.
+        /// Required: no expected-information block exists for Pi yet (issue #52 Stage 4), so
+        /// parameter uncertainty cannot be estimated for this fit.
         #[arg(long)]
         acknowledge_no_uncertainty: bool,
         #[arg(long)]
@@ -1477,7 +1477,7 @@ fn run(cli: Cli) -> Result<()> {
             anyhow::ensure!(
                 acknowledge_no_uncertainty,
                 "mantra fit-occasion cannot estimate parameter uncertainty (no expected-information \
-                 block exists for Pi yet — Gate B, issue #52 Stage 4); pass \
+                 block exists for Pi yet, issue #52 Stage 4); pass \
                  --acknowledge-no-uncertainty to proceed anyway"
             );
             let (package, population) = load(&source, &events)?;

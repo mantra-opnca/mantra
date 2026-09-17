@@ -337,8 +337,10 @@ iov-fitting-spike:
     python3 validation/scripts/plot_iov_fitting.py .
 
 # Issue #52 Stage 4: `mantra fit-occasion` end to end on the checked-in IOV fixture. On-demand
-# only, not part of `just validation` — the experimental fitter inherits Gate A/B's open caveats
-# (validation/iov_fitting/README.md §4), so this is a reachability check, not a calibrated result.
+# only, not part of `just validation` — the experimental fitter inherits the open items from
+# validation/iov_fitting/README.md §4 (a scalable log-determinant backend; an expected-information
+# Pi block still to be wired into fit_rtr proper), so this is a reachability check, not a
+# calibrated result.
 iov-fit-occasion-spike:
     cargo run --release -p mantra-cli -- fit-occasion fixtures/one_compartment_oral_iov_formulation.model.json fixtures/one_compartment_oral_iov.events.json --acknowledge-no-uncertainty --output validation/iov/reports/fit_occasion_spike.json
 

@@ -945,7 +945,8 @@ pub fn compute_population_diagnostics(
 /// `crate::occasion_execution::conditional_nll_occasion_aware_joint_gradient_hessian`) — but
 /// assembling the joint `V = J_eta Ω J_eta^T + J_kappa Π J_kappa^T + Σ` residual formula and an
 /// NPDE simulator that also draws kappa is a new diagnostics algorithm, not schema/CLI wiring, and
-/// stays out of scope here (the same judgment already applied to `fit_rtr`'s Π-metric, Gate B).
+/// stays out of scope here (the same judgment already applied to `fit_rtr`'s still-unwired
+/// Π-metric).
 pub fn compute_population_diagnostics_for_occasion_block(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,

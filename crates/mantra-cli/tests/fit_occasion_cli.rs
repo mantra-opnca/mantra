@@ -37,7 +37,7 @@ fn fit_occasion_refuses_without_acknowledge_no_uncertainty() {
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("Gate B") || stderr.contains("acknowledge-no-uncertainty"),
+        stderr.contains("expected-information") || stderr.contains("acknowledge-no-uncertainty"),
         "refusal must name why uncertainty isn't available: {stderr}"
     );
 }
@@ -67,9 +67,10 @@ fn fit_occasion_refuses_an_eta_only_model() {
 /// Fails under: the subcommand is wired up but no-ops (never calls the fitter), or the bundle
 /// capture silently drops the occasion-specific artifacts `mantra fit`'s own bundle has no
 /// equivalent for. Convergence itself is not asserted here — this fixture (3 subjects) is not one
-/// of the calibration fixtures Gate A/B evidence was measured on, and `fit-occasion` inherits their
-/// open caveats — but the command must run, produce a well-formed occasion population evaluation,
-/// and capture it in the bundle.
+/// of the calibration fixtures `validation/iov_fitting/README.md`'s evidence was measured on, and
+/// `fit-occasion` inherits that spike's open items (a scalable log-determinant backend; wiring an
+/// expected-information Pi block into `fit_rtr` proper) — but the command must run, produce a
+/// well-formed occasion population evaluation, and capture it in the bundle.
 #[test]
 fn fit_occasion_runs_end_to_end_and_bundles_the_occasion_population_evaluation() {
     let bundle_dir = temporary_dir("bundle");
@@ -103,8 +104,9 @@ fn fit_occasion_runs_end_to_end_and_bundles_the_occasion_population_evaluation()
         .as_str()
         .unwrap()
         .starts_with("trust_region_occasion_experimental"));
-    // The default inner treatment is warm start plus the predictor seed
-    // (validation/iov_fitting/README.md Gate B), not plain warm start.
+    // The default inner treatment is warm start plus the predictor seed, per
+    // validation/iov_fitting/README.md §4's own decided recommendation ("Gate B" there) — not
+    // plain warm start.
     assert!(estimates["optimizer"]
         .as_str()
         .unwrap()
