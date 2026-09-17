@@ -1904,4 +1904,147 @@ mod tests {
             }
         }
     }
+
+    /// Issue #21 round 4: does Tier 2's joint-specific failure set (converges under RTR, fails
+    /// under the joint step — 69/72 of the joint method's 72/500 full-scale Tier 2 failures) show
+    /// the carried eta staying measurably off its conditional mode while the trust-region's
+    /// model-agreement check keeps failing? `eta_gradient_norms` is a free per-iteration proxy for
+    /// mode distance (the profile likelihood's eta-gradient is exactly zero at the mode), and
+    /// `iterations` already records each outer step's rejection reason — no algorithm change
+    /// needed to look. Diagnostic-only: the outcome is not known a priori, so this asserts nothing
+    /// beyond "it ran," and its result is written up in the README either way.
+    #[test]
+    fn joint_specific_tier2_failures_show_whether_eta_stays_off_mode_through_rejected_steps() {
+        use std::collections::BTreeSet;
+
+        use mantra_data::EventKind;
+        use mantra_engine::{simulate_population_stochastic, SimulationConfig};
+        use mantra_model::RuntimePolicy;
+
+        let truth_pkg = load_model_package(include_bytes!(
+            "../../../validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse_truth.model.json"
+        ))
+        .unwrap()
+        .package;
+        let truth_plan = truth_pkg.compile().unwrap();
+        let initial_plan = load_model_package(include_bytes!(
+            "../../../validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse_initial.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let population = compile_events(
+            &load_event_document(include_bytes!(
+                "../../../validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse.events.json"
+            ))
+            .unwrap()
+            .document
+            .records,
+        )
+        .unwrap();
+
+        let policy = RuntimePolicy {
+            capture_subject_failures: true,
+            ..RuntimePolicy::default()
+        };
+        let run_id = "calibration-ladder-tier2".to_string();
+        let sim_config = SimulationConfig {
+            seed: 20260910,
+            replicates: 500,
+            with_random_effects: true,
+            with_residual_noise: true,
+            run_id: Some(run_id.clone()),
+            capture_failures: true,
+            generic_ode_solver: policy.generic_ode_solver,
+        };
+        let report =
+            simulate_population_stochastic(&truth_plan, &population, &sim_config, &policy, &run_id)
+                .unwrap();
+
+        let replicate_population = |replicate: usize| {
+            let mut values: BTreeMap<(String, usize), f64> = BTreeMap::new();
+            let mut simulated_subjects: BTreeSet<String> = BTreeSet::new();
+            for record in &report.records {
+                if record.replicate != replicate {
+                    continue;
+                }
+                simulated_subjects.insert(record.subject.0.clone());
+                if let Some(value) = record.simulated_observation {
+                    values.insert((record.subject.0.clone(), record.source_row), value);
+                }
+            }
+            let mut replicate_population = population.clone();
+            replicate_population
+                .subjects
+                .retain(|subject| simulated_subjects.contains(&subject.subject.0));
+            for subject in &mut replicate_population.subjects {
+                for event in &mut subject.events {
+                    if let EventKind::Observation { value } = &mut event.event {
+                        if let Some(&simulated) =
+                            values.get(&(subject.subject.0.clone(), event.source_row))
+                        {
+                            *value = simulated;
+                        }
+                    }
+                }
+            }
+            replicate_population
+        };
+
+        let fit_config = FitConfig {
+            max_iterations: 250,
+            initial_step: 1.0,
+            objective_tolerance: 1e-9,
+            ..FitConfig::default()
+        };
+        let run = |replicate: usize| {
+            fit_joint_simultaneous_experimental(
+                &initial_plan,
+                &replicate_population(replicate),
+                &policy,
+                &JointSimultaneousConfig {
+                    fit: fit_config.clone(),
+                    merit: SimultaneousMerit::LaplaceAtCurrentEta,
+                    eta_initialization: EtaInitialization::ConditionalModes,
+                    logdet_curvature: LogDetCurvature::Secant,
+                    step_control: JointStepControl::TrustRegion,
+                    trust_region_metric: TrustRegionMetric::BlockJacobi,
+                },
+            )
+        };
+
+        // Joint-only failures (converge under RTR, fail under the joint step; full-scale seed
+        // 20260910 report), known-converged controls, and one RTR-shared failure (101) as a
+        // contrast case: if the mechanism is joint-specific, 101 should look different from the
+        // joint-only failures, since both optimizers already struggle with it for some other
+        // reason.
+        for replicate in [0usize, 6, 23, 40, 90, 101, 5, 10] {
+            match run(replicate) {
+                Ok(result) => {
+                    eprintln!(
+                        "replicate {replicate}: {} it. converged {} merit {:.6}",
+                        result.iterations.len(),
+                        result.converged,
+                        result.merit_value,
+                    );
+                    eprintln!(
+                        "  eta_gradient_norms: {:?}",
+                        result
+                            .eta_gradient_norms
+                            .iter()
+                            .map(|g| format!("{g:.4}"))
+                            .collect::<Vec<_>>()
+                    );
+                    for it in &result.iterations {
+                        eprintln!(
+                            "    it {}: objective {:.6} radius {:?} rejection {:?}",
+                            it.iteration, it.objective, it.trust_region_radius, it.rejection_reason,
+                        );
+                    }
+                }
+                Err(err) => eprintln!("replicate {replicate}: error {err:?}"),
+            }
+        }
+    }
 }

@@ -671,3 +671,83 @@ any smoke-scale sweep was run (per §8's own promotion-bar discipline). `TrustRe
 not promoted to a default or a production candidate. Step 5's `OptimizerKind` decision remains
 exactly as open as §8 left it: a larger iteration cap, a better `eta` predictor, or accepting `Rtr`
 as the sole production path for Tier 2's regime.
+
+## 10. Why Tier 2 specifically: an eta runaway in a near-flat direction, found by comparing against RTR's own failures
+
+**Motivation.** §§8-9 ruled out two candidate fixes without establishing *why* Tier 2 is the one
+tier where the joint step's convergence budget breaks down. RTR itself is not 100% converged on
+Tier 2 either (489/500 full-scale) — its own failures are a control worth comparing against, not
+just a baseline to beat. Cross-referencing the full-scale (n=500) reports
+(`calibration_ladder_full.json` for RTR, `calibration_ladder_joint_simultaneous_full.json` for the
+joint step) replicate-by-replicate: RTR fails on 11/500, the joint step on 72/500, and **only 3
+replicates (101, 375, 446) fail under both** — 69 of the joint step's 72 failures converge fine
+under RTR, and 8 of RTR's 11 converge fine under the joint step. So the bulk of the gap is a
+joint-specific mechanism, not "Tier 2 datasets are objectively hard for any optimizer." Separately,
+Tier 2 is the only ladder tier combining two correlated random effects
+(`omega_covariance[ETA_CL,ETA_V]` correlation 0.5) with sparse per-subject sampling (3
+observations/subject); Tier 1 shares the identical two-eta structure and marginal variances but is
+richly sampled (12 obs/subject) with zero correlation, and matches RTR bit-for-bit; Tier 6 is
+sparse but has only one random effect. Neither factor is tested alone anywhere else in the ladder.
+
+**Method.** A new diagnostic test
+(`joint_simultaneous::tests::joint_specific_tier2_failures_show_whether_eta_stays_off_mode_through_rejected_steps`)
+runs the joint step's actual default configuration (`BlockJacobi`/`TrustRegion`/`Secant`/
+`ConditionalModes`) on the full-scale (n=500, seed 20260910) Tier 2 stream, on: five joint-only
+failures (converge under RTR, fail under the joint step: 0, 6, 23, 40, 90), one RTR-shared failure
+as a contrast case (101), and two known-converged controls (5, 10). No library code changed —
+`JointSimultaneousResult` already returns `iterations: Vec<FitIteration>` (objective,
+`trust_region_radius`, `rejection_reason` per outer step) and `eta_gradient_norms: Vec<f64>` (the
+max per-subject eta gradient norm per outer step — a free proxy for distance from the conditional
+mode, since the profile likelihood's eta-gradient is exactly zero at the mode).
+
+**Result.** All six failures (five joint-only, plus the RTR-shared replicate 101) show the *same*
+signature, absent from both converged controls:
+
+1. The fit descends normally for the first ~10-15 outer iterations (accepted steps, `rejection:
+   None`, objective dropping steadily) — no sign of trouble.
+2. At one specific accepted step, `eta_gradient_norms` jumps by 1-2 orders of magnitude in a single
+   iteration, while the objective itself barely moves. Replicate 0's iteration 11 is a clean
+   example: an accepted step (`rejection: None`) takes the objective from 104.49 → 103.26 (a real,
+   modest improvement — this step legitimately passes the `rho > 1e-4` acceptance test) while
+   `eta_gradient_norms` jumps from 95.1 to 1443.6 in that same step. The step improves the merit
+   in aggregate while simultaneously overshooting badly along some subject's near-flat eta
+   direction.
+3. From that point on, `eta_gradient_norms` climbs geometrically for dozens more iterations —
+   replicate 6 reaches ~5e15 before saturating (float range, not a meaningful physical value) — all
+   the while the objective is completely frozen (`103.260855`... unchanged for the rest of
+   replicate 0's run) and every candidate is rejected (`PoorModelAgreement`).
+4. The trust-region radius, having nothing else to do once every candidate fails the model-quality
+   check, halves every iteration until it hits the floor (`delta_min ≈ 1e-12`), and the run ends in
+   `TrustRegionCollapsed` — every one of the six failing replicates ends exactly this way.
+
+The two converged controls (5, 10) show no such jump: `eta_gradient_norms` decays smoothly and
+monotonically from single digits/tens down to `<0.001` as the fit converges.
+
+**Why, as directly observed (not further confirmed beyond these seven replicates):** a single
+accepted step drives some subject's eta far along a direction the local quadratic model treats as
+still improving the merit, but which is a near-flat/poorly-curved direction of that subject's true
+conditional likelihood — consistent with Tier 2's structural combination of correlated omega and
+only 3 observations/subject, which together can leave a particular linear combination of
+`(eta_CL, eta_V)` weakly identified for an unlucky subject. Once that subject's eta has overshot
+into that badly-scaled regime, the local quadratic model built there is so poor that essentially no
+further candidate passes the aggregate, scalar `rho > 1e-4` test — the acceptance rule looks only
+at total merit change, not at whether an individual block's step size is sane, so it cannot catch
+the bad step at the moment it happens; it can only watch every subsequent trial fail. The trust
+region then has no way to *undo* the accepted overshoot, only to shrink around it, which is
+mechanically why it collapses rather than recovers. RTR does not share this exact fragility because
+it fully re-solves each subject's eta to its own conditional mode every trial (bounded by its own
+Newton/line-search machinery) rather than carrying a single joint iterate across trials; RTR's own
+Tier 2 failures (the 3-way overlap: 101, 375, 446) are a different, rarer phenomenon — datasets hard
+enough that even a from-scratch per-trial mode re-solve struggles.
+
+**What this settles:** this identifies a specific, verifiable mechanism — an unchecked
+per-subject eta overshoot into a near-flat curvature direction, permitted because step acceptance
+is judged only in aggregate — rather than a generic "off-mode quadratic models are imprecise"
+story. It is consistent with, and sharper than, §9's correlated-omega motivation: the failure isn't
+that the trust-region metric ignores the `theta`-`eta` coupling (§9's hypothesis, measured and
+ruled out), but that nothing checks whether an *accepted* step is sane at the per-subject level
+before committing to it. This was confirmed-or-denied only, per scope — no fix is designed or
+implemented here. It does narrow the field for step 5's `OptimizerKind` decision: a fix would need
+to guard step acceptance (or the step itself) at the per-subject/per-block level, not just refine
+the aggregate trust-region metric or curvature model, which is a different kind of change than
+anything tried in §§8-9.
