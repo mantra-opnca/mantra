@@ -256,6 +256,38 @@ impl TrustRegionMetric {
     }
 }
 
+/// Issue #21 round 5, a robustness measure (not a convergence fix — see
+/// `validation/joint_simultaneous_step/README.md` §11): a single step can be *accepted* because the
+/// aggregate `rho` looks fine while one subject's own `eta_i` overshoots into a near-flat curvature
+/// direction, since nothing before this checked any individual subject's own step. Mirrors the
+/// per-subject step cap and per-subject accept/reject rule `mantra-engine`'s own conditional-mode
+/// search already uses (`trust_region_eta_search`/`damped_newton_eta_search`,
+/// `crates/mantra-engine/src/lib.rs`) — the reason RTR itself never exhibits this failure. Measured
+/// (§11) to reliably bound every subject's own eta gradient (no more runaway to non-physical values
+/// on any replicate tested, vs. up to `~1e16` disabled) but to *not* reliably restore full
+/// convergence on Tier 2's known joint-only failures — once a subject's own gradient is at the
+/// ceiling, the fit is often stuck there rather than finding a corrective direction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PerSubjectSafeguard {
+    /// Rounds 2-4 behavior, unchanged: no per-subject step cap, no per-subject acceptance check.
+    Disabled,
+    /// Round 5: caps each subject's own eta step to [`PER_SUBJECT_ETA_STEP_CAP`] (raw Euclidean
+    /// norm) after the step is solved, and rejects an otherwise-accepted step if any subject's own
+    /// eta gradient norm at the candidate exceeds [`ETA_GRADIENT_CEILING`] and is no smaller than
+    /// it already was.
+    Enabled,
+}
+
+impl PerSubjectSafeguard {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Disabled => "disabled",
+            Self::Enabled => "enabled",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct JointSimultaneousConfig {
     pub fit: FitConfig,
@@ -264,6 +296,7 @@ pub struct JointSimultaneousConfig {
     pub logdet_curvature: LogDetCurvature,
     pub step_control: JointStepControl,
     pub trust_region_metric: TrustRegionMetric,
+    pub per_subject_safeguard: PerSubjectSafeguard,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
@@ -497,6 +530,42 @@ fn evaluate(
     })
 }
 
+/// A one-shot post-hoc safety clip on a subject's own eta step, independent of whatever
+/// trust-region/damping machinery produced it. Reuses the bound `crates/mantra-engine`'s per-subject
+/// Newton/trust-region eta search already uses for the same standard-normal-scale `eta` quantity
+/// (`DAMPED_NEWTON_RADIUS_MAX`/`DELTA_MAX`, `crates/mantra-engine/src/lib.rs:3169-3170,3289-3291`).
+/// Issue #21 round 4 found a single joint step can be accepted in aggregate while sending one
+/// subject's `eta_i` into a near-flat curvature direction the shared trust-region metric doesn't
+/// see; round 5 adds this cap under [`PerSubjectSafeguard::Enabled`]. Measured in the raw Euclidean
+/// norm, not the metric's own norm: the runaway direction is exactly where that subject's own
+/// metric block is small/ill-scaled, so a metric-weighted cap would inherit the same blindness that
+/// let the bad step through in the first place.
+const PER_SUBJECT_ETA_STEP_CAP: f64 = 100.0;
+
+/// Per-subject acceptance backstop (issue #21 round 5, [`PerSubjectSafeguard::Enabled`]): a step
+/// that leaves any subject's own eta gradient norm both above this floor *and* no smaller than it
+/// already was is flagged as disagreement, regardless of the aggregate step — a ratchet, not a hard
+/// wall: once a subject's gradient is already above the floor, a step that reduces it (correcting
+/// toward the mode) is always allowed, only further escalation is blocked, so the safeguard cannot
+/// itself strand the fit at a point it has no legal move out of. Calibrated against Tier 2's own
+/// known traces (`joint_simultaneous::tests`): every known-converged replicate's per-subject eta
+/// gradient stays in ordinary double digits en route to its own conditional mode; every known
+/// joint-only failure's diverges well past this, whether via a single 1-2-order-of-magnitude jump or
+/// a slow geometric walk compounding over many accepted steps (both patterns measured directly).
+const ETA_GRADIENT_CEILING: f64 = 200.0;
+
+/// Rescales `eta`'s own slice down to [`PER_SUBJECT_ETA_STEP_CAP`] in place, preserving direction,
+/// when it exceeds the cap. A no-op otherwise.
+fn clip_subject_eta_step(eta: &mut [f64], cap: f64) {
+    let norm = eta.iter().map(|v| v * v).sum::<f64>().sqrt();
+    if norm > cap {
+        let scale = cap / norm;
+        for v in eta.iter_mut() {
+            *v *= scale;
+        }
+    }
+}
+
 /// The damped joint Newton step through the arrow structure: `(H + lambda I) delta = -g` with
 /// `H` the model's arrow matrix ([`ModelBlocks`]). Returns `None` when a damped block is not positive definite
 /// (the caller raises `lambda`). Also returns the predicted reduction of the *undamped* quadratic
@@ -505,6 +574,7 @@ fn arrow_step(
     evaluation: &Evaluation,
     model: &[ModelBlocks],
     lambda: f64,
+    per_subject_safeguard: PerSubjectSafeguard,
 ) -> Result<Option<(Vec<f64>, Vec<Vec<f64>>, f64)>> {
     let theta_dim = evaluation.theta_gradient.len();
     let n = model.len();
@@ -568,6 +638,11 @@ fn arrow_step(
             rhs_eta[k] = -(eta_gradient[k] + cross_delta);
         }
         delta_etas.push(solve_cholesky(lower, &rhs_eta)?);
+    }
+    if per_subject_safeguard == PerSubjectSafeguard::Enabled {
+        for delta_eta in &mut delta_etas {
+            clip_subject_eta_step(delta_eta, PER_SUBJECT_ETA_STEP_CAP);
+        }
     }
     // Predicted reduction of the undamped model: -g·delta - ½ delta·H·delta.
     let mut g_dot = evaluation
@@ -782,6 +857,7 @@ fn trust_region_step(
     model: &[ModelBlocks],
     delta: f64,
     metric_kind: TrustRegionMetric,
+    per_subject_safeguard: PerSubjectSafeguard,
 ) -> Result<(Vec<f64>, Vec<Vec<f64>>, f64, bool, f64, f64)> {
     let theta_dim = evaluation.theta_gradient.len();
     let q = evaluation.eta_gradients.first().map_or(0, |g| g.len());
@@ -797,7 +873,7 @@ fn trust_region_step(
     let grad_norm = metric.inner(&grad_riemann, &grad_riemann).abs().sqrt();
     // `fit_rtr`'s inexactness rule: superlinear forcing, relative to the metric gradient norm.
     let cg_tolerance = (grad_norm.sqrt() * 0.1).min(0.1) * grad_norm;
-    let (step, hit_boundary) = steihaug_toint_tcg_with(
+    let (mut step, hit_boundary) = steihaug_toint_tcg_with(
         &|a, b| metric.inner(a, b),
         &|v| metric.precondition(v),
         &gradient,
@@ -805,6 +881,12 @@ fn trust_region_step(
         delta,
         cg_tolerance,
     )?;
+    if per_subject_safeguard == PerSubjectSafeguard::Enabled {
+        for i in 0..model.len() {
+            let range = theta_dim + i * q..theta_dim + (i + 1) * q;
+            clip_subject_eta_step(&mut step[range], PER_SUBJECT_ETA_STEP_CAP);
+        }
+    }
     let h_step = operator.apply(&step)?;
     let g_dot: f64 = gradient.iter().zip(&step).map(|(g, d)| g * d).sum();
     let h_form: f64 = step.iter().zip(&h_step).map(|(d, h)| d * h).sum();
@@ -956,7 +1038,7 @@ pub fn fit_joint_simultaneous_experimental(
             JointStepControl::LevenbergMarquardt => {
                 // Raise the damping until every damped block factors.
                 let step = loop {
-                    match arrow_step(&current, &curvature, lambda)? {
+                    match arrow_step(&current, &curvature, lambda, config.per_subject_safeguard)? {
                         Some(step) => break step,
                         None => {
                             lambda *= 10.0;
@@ -972,7 +1054,13 @@ pub fn fit_joint_simultaneous_experimental(
             }
             JointStepControl::TrustRegion => {
                 let (delta_theta, delta_etas, predicted, hit_boundary, step_norm, damping) =
-                    trust_region_step(&current, &curvature, delta, config.trust_region_metric)?;
+                    trust_region_step(
+                        &current,
+                        &curvature,
+                        delta,
+                        config.trust_region_metric,
+                        config.per_subject_safeguard,
+                    )?;
                 metric_damping_max = metric_damping_max.max(damping);
                 (delta_theta, delta_etas, predicted, hit_boundary, step_norm)
             }
@@ -1023,6 +1111,33 @@ pub fn fit_joint_simultaneous_experimental(
                     }
                 }
                 actual = current.merit - candidate.merit;
+                // Issue #21 round 4's mechanism: a step can improve the population's summed merit
+                // while one subject's own `eta` overshoots into a near-flat curvature direction —
+                // and *because* that direction is near-flat, the subject's own merit barely moves
+                // (that is what "near-flat" means), so a merit-regression check can't see it
+                // (measured directly: it caught the mechanism on only 2/5 known joint-only
+                // failures). A single-step relative-growth check doesn't reliably work either: on
+                // some replicates the divergence is a single 1-2-order-of-magnitude jump, but on
+                // others it's a slow geometric walk where each individual accepted step only grows
+                // a subject's own eta gradient by a modest 1.5-5x (nearly identical, small aggregate
+                // improvement each time), compounding over dozens of iterations into the same
+                // astronomical values without any single step exceeding a relative-growth
+                // threshold (measured directly on replicates 6/23/90). What both patterns share is
+                // the absolute destination: no subject's own eta gradient norm on this fixture's
+                // known-converged replicates ever needs to exceed ordinary double digits en route to
+                // its own conditional mode. Flag a candidate that leaves any subject's own eta
+                // gradient above a flat ceiling, regardless of how it got there.
+                let subject_disagreement = config.per_subject_safeguard
+                    == PerSubjectSafeguard::Enabled
+                    && current
+                        .eta_gradients
+                        .iter()
+                        .zip(&candidate.eta_gradients)
+                        .any(|(c, d)| {
+                            let current_norm = c.iter().map(|v| v * v).sum::<f64>().sqrt();
+                            let candidate_norm = d.iter().map(|v| v * v).sum::<f64>().sqrt();
+                            candidate_norm > current_norm.max(ETA_GRADIENT_CEILING)
+                        });
                 let ratio = if predicted.abs() > 1e-14 {
                     actual / predicted
                 } else if actual > 0.0 {
@@ -1030,23 +1145,31 @@ pub fn fit_joint_simultaneous_experimental(
                 } else {
                     0.0
                 };
-                rho = Some(ratio);
-                if ratio > 1e-4 {
-                    accepted = true;
-                    model = candidate_model;
-                    coordinates = candidate_coords;
-                    theta = candidate_theta;
-                    etas = candidate_etas;
-                    current = candidate;
-                    let norms = joint_gradient_norm(&current);
-                    grad_norm = norms.0;
-                    eta_grad_max = norms.1;
-                    if ratio > 0.75 {
-                        lambda = (lambda / 3.0).max(1e-12);
-                    }
-                } else {
-                    rejection_reason = Some(IterationRejectionReason::PoorModelAgreement);
+                if subject_disagreement {
+                    // Leave `rho` at `None`: a step judged unsafe at the per-subject level must not
+                    // be allowed to grow the trust-region radius, even if the aggregate ratio was
+                    // large (mirrors `fit_rtr`'s `SubjectEvaluationDropout` treatment).
+                    rejection_reason = Some(IterationRejectionReason::SubjectStepDisagreement);
                     lambda = (lambda * 4.0).min(1e12);
+                } else {
+                    rho = Some(ratio);
+                    if ratio > 1e-4 {
+                        accepted = true;
+                        model = candidate_model;
+                        coordinates = candidate_coords;
+                        theta = candidate_theta;
+                        etas = candidate_etas;
+                        current = candidate;
+                        let norms = joint_gradient_norm(&current);
+                        grad_norm = norms.0;
+                        eta_grad_max = norms.1;
+                        if ratio > 0.75 {
+                            lambda = (lambda / 3.0).max(1e-12);
+                        }
+                    } else {
+                        rejection_reason = Some(IterationRejectionReason::PoorModelAgreement);
+                        lambda = (lambda * 4.0).min(1e12);
+                    }
                 }
             }
             _ => {
@@ -1176,7 +1299,7 @@ pub fn fit_joint_simultaneous_experimental(
             config.trust_region_metric.label()
         ),
     };
-    let step_control_label = match config.step_control {
+    let mut step_control_label = match config.step_control {
         JointStepControl::LevenbergMarquardt => config.step_control.label().to_string(),
         JointStepControl::TrustRegion => format!(
             "{}[trust_region_metric={}]",
@@ -1184,6 +1307,12 @@ pub fn fit_joint_simultaneous_experimental(
             config.trust_region_metric.label()
         ),
     };
+    if config.per_subject_safeguard == PerSubjectSafeguard::Enabled {
+        step_control_label.push_str(&format!(
+            "[per_subject_safeguard={}]",
+            config.per_subject_safeguard.label()
+        ));
+    }
     Ok(JointSimultaneousResult {
         optimizer: format!(
             "joint_simultaneous_experimental[{}]{curvature_label}[{step_control_label}]",
@@ -1257,6 +1386,7 @@ mod tests {
             logdet_curvature: LogDetCurvature::Excluded,
             step_control: JointStepControl::LevenbergMarquardt,
             trust_region_metric: TrustRegionMetric::BlockJacobi,
+            per_subject_safeguard: PerSubjectSafeguard::Disabled,
         }
     }
 
@@ -1396,9 +1526,10 @@ mod tests {
             &fitted_etas,
         )
         .unwrap();
-        let (lm_theta, lm_etas, lm_predicted) = arrow_step(&at_end, &at_end.model, 1e-12)
-            .unwrap()
-            .expect("J's arrow matrix is positive definite at the fitted point");
+        let (lm_theta, lm_etas, lm_predicted) =
+            arrow_step(&at_end, &at_end.model, 1e-12, PerSubjectSafeguard::Disabled)
+                .unwrap()
+                .expect("J's arrow matrix is positive definite at the fitted point");
         // tCG to machine tolerance (the production forcing rule truncates relative to the
         // gradient norm, which is what makes the trust-region step cheap, not what is tested).
         let operator = JointArrowOperator {
@@ -1442,8 +1573,14 @@ mod tests {
             - 0.5 * step.iter().zip(&h_step).map(|(d, h)| d * h).sum::<f64>();
         assert!((lm_predicted - predicted).abs() < 1e-6 * lm_predicted.abs().max(1e-300));
         // And the production step at a large radius is at least the same direction.
-        let (tr_theta, _, _, hit, _, _) =
-            trust_region_step(&at_end, &at_end.model, 1e6, TrustRegionMetric::BlockJacobi).unwrap();
+        let (tr_theta, _, _, hit, _, _) = trust_region_step(
+            &at_end,
+            &at_end.model,
+            1e6,
+            TrustRegionMetric::BlockJacobi,
+            PerSubjectSafeguard::Disabled,
+        )
+        .unwrap();
         assert!(!hit);
         let dot: f64 = tr_theta.iter().zip(&lm_theta).map(|(a, b)| a * b).sum();
         assert!(dot > 0.0);
@@ -1872,6 +2009,7 @@ mod tests {
                     logdet_curvature: LogDetCurvature::Secant,
                     step_control: JointStepControl::TrustRegion,
                     trust_region_metric,
+                    per_subject_safeguard: PerSubjectSafeguard::Disabled,
                 },
             )
         };
@@ -2010,6 +2148,7 @@ mod tests {
                     logdet_curvature: LogDetCurvature::Secant,
                     step_control: JointStepControl::TrustRegion,
                     trust_region_metric: TrustRegionMetric::BlockJacobi,
+                    per_subject_safeguard: PerSubjectSafeguard::Disabled,
                 },
             )
         };
@@ -2045,6 +2184,351 @@ mod tests {
                 }
                 Err(err) => eprintln!("replicate {replicate}: error {err:?}"),
             }
+        }
+    }
+
+    #[test]
+    fn clip_subject_eta_step_rescales_to_the_cap_and_preserves_direction() {
+        let mut oversized = vec![300.0, 400.0]; // norm 500
+        clip_subject_eta_step(&mut oversized, 100.0);
+        let norm = oversized.iter().map(|v| v * v).sum::<f64>().sqrt();
+        assert!((norm - 100.0).abs() < 1e-9);
+        assert!((oversized[0] / oversized[1] - 300.0 / 400.0).abs() < 1e-9);
+
+        let mut small = vec![1.0, 2.0];
+        let before = small.clone();
+        clip_subject_eta_step(&mut small, 100.0);
+        assert_eq!(small, before);
+    }
+
+    /// Issue #21 round 5: does [`PerSubjectSafeguard::Enabled`] actually prevent the round 4
+    /// runaway on the replicate where it was traced exactly (replicate 0, iteration 11: aggregate
+    /// 104.49 -> 103.26, `eta_gradient_norms` 95.1 -> 1443.6)? Checked via the new
+    /// `SubjectStepDisagreement` rejection reason showing up in the trace and the runaway no longer
+    /// happening — no new instrumentation needed beyond what round 4 already exposed.
+    #[test]
+    fn per_subject_safeguard_prevents_tier2_replicate_0_runaway() {
+        use std::collections::BTreeSet;
+
+        use mantra_data::EventKind;
+        use mantra_engine::{simulate_population_stochastic, SimulationConfig};
+        use mantra_model::RuntimePolicy;
+
+        let truth_pkg = load_model_package(include_bytes!(
+            "../../../validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse_truth.model.json"
+        ))
+        .unwrap()
+        .package;
+        let truth_plan = truth_pkg.compile().unwrap();
+        let initial_plan = load_model_package(include_bytes!(
+            "../../../validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse_initial.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let population = compile_events(
+            &load_event_document(include_bytes!(
+                "../../../validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse.events.json"
+            ))
+            .unwrap()
+            .document
+            .records,
+        )
+        .unwrap();
+
+        let policy = RuntimePolicy {
+            capture_subject_failures: true,
+            ..RuntimePolicy::default()
+        };
+        let run_id = "calibration-ladder-tier2".to_string();
+        let sim_config = SimulationConfig {
+            seed: 20260910,
+            replicates: 500,
+            with_random_effects: true,
+            with_residual_noise: true,
+            run_id: Some(run_id.clone()),
+            capture_failures: true,
+            generic_ode_solver: policy.generic_ode_solver,
+        };
+        let report =
+            simulate_population_stochastic(&truth_plan, &population, &sim_config, &policy, &run_id)
+                .unwrap();
+
+        let replicate_population = |replicate: usize| {
+            let mut values: BTreeMap<(String, usize), f64> = BTreeMap::new();
+            let mut simulated_subjects: BTreeSet<String> = BTreeSet::new();
+            for record in &report.records {
+                if record.replicate != replicate {
+                    continue;
+                }
+                simulated_subjects.insert(record.subject.0.clone());
+                if let Some(value) = record.simulated_observation {
+                    values.insert((record.subject.0.clone(), record.source_row), value);
+                }
+            }
+            let mut replicate_population = population.clone();
+            replicate_population
+                .subjects
+                .retain(|subject| simulated_subjects.contains(&subject.subject.0));
+            for subject in &mut replicate_population.subjects {
+                for event in &mut subject.events {
+                    if let EventKind::Observation { value } = &mut event.event {
+                        if let Some(&simulated) =
+                            values.get(&(subject.subject.0.clone(), event.source_row))
+                        {
+                            *value = simulated;
+                        }
+                    }
+                }
+            }
+            replicate_population
+        };
+
+        let fit_config = FitConfig {
+            max_iterations: 250,
+            initial_step: 1.0,
+            objective_tolerance: 1e-9,
+            ..FitConfig::default()
+        };
+        let run = |replicate: usize, per_subject_safeguard: PerSubjectSafeguard| {
+            fit_joint_simultaneous_experimental(
+                &initial_plan,
+                &replicate_population(replicate),
+                &policy,
+                &JointSimultaneousConfig {
+                    fit: fit_config.clone(),
+                    merit: SimultaneousMerit::LaplaceAtCurrentEta,
+                    eta_initialization: EtaInitialization::ConditionalModes,
+                    logdet_curvature: LogDetCurvature::Secant,
+                    step_control: JointStepControl::TrustRegion,
+                    trust_region_metric: TrustRegionMetric::BlockJacobi,
+                    per_subject_safeguard,
+                },
+            )
+        };
+
+        let disabled = run(0, PerSubjectSafeguard::Disabled).unwrap();
+        assert!(
+            !disabled.converged,
+            "baseline regression: replicate 0 should still fail under Disabled"
+        );
+        assert!(
+            disabled
+                .iterations
+                .iter()
+                .any(|it| it.rejection_reason == Some(IterationRejectionReason::TrustRegionCollapsed)),
+            "baseline regression: replicate 0 should still end in TrustRegionCollapsed under Disabled"
+        );
+        assert!(
+            disabled.eta_gradient_norms.iter().cloned().fold(0.0, f64::max) > 1000.0,
+            "baseline regression: replicate 0's eta_gradient_norms should still explode under Disabled"
+        );
+
+        let enabled = run(0, PerSubjectSafeguard::Enabled).unwrap();
+        eprintln!(
+            "enabled run: {} it. converged {} merit {:.6}",
+            enabled.iterations.len(),
+            enabled.converged,
+            enabled.merit_value,
+        );
+        for it in &enabled.iterations {
+            eprintln!(
+                "    it {}: objective {:.6} radius {:?} rejection {:?}",
+                it.iteration, it.objective, it.trust_region_radius, it.rejection_reason,
+            );
+        }
+        eprintln!(
+            "  eta_gradient_norms: {:?}",
+            enabled
+                .eta_gradient_norms
+                .iter()
+                .map(|g| format!("{g:.4}"))
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            enabled
+                .eta_gradient_norms
+                .iter()
+                .cloned()
+                .fold(0.0, f64::max)
+                <= ETA_GRADIENT_CEILING + 1e-6,
+            "the per-subject safeguard should keep replicate 0's eta gradient under its ceiling"
+        );
+        assert!(
+            !enabled
+                .iterations
+                .iter()
+                .any(|it| it.rejection_reason
+                    == Some(IterationRejectionReason::TrustRegionCollapsed)),
+            "the per-subject safeguard should prevent replicate 0 from collapsing"
+        );
+    }
+
+    /// Issue #21 round 5: across every known joint-only Tier 2 failure (round 4: converge under
+    /// RTR, fail under the joint step), does the safeguard reliably bound every subject's own eta
+    /// gradient (the safety property it is designed for), and does it leave already-converged
+    /// replicates alone (same fixed point, within round 3's `1e-4` tolerance)? Measured directly:
+    /// it does NOT reliably recover full convergence (see the per-replicate `eprintln!`s below) —
+    /// on most of these replicates the fit still cannot proceed once a subject's gradient reaches
+    /// the ceiling, so it still ends in `TrustRegionCollapsed`, just with a bounded, sane final
+    /// state instead of an astronomical one. That is a real robustness property (no more runaway
+    /// to non-physical values), not a complete fix for Tier 2's convergence gap.
+    #[test]
+    fn per_subject_safeguard_bounds_joint_only_tier2_failures_without_regressing_controls() {
+        use std::collections::BTreeSet;
+
+        use mantra_data::EventKind;
+        use mantra_engine::{simulate_population_stochastic, SimulationConfig};
+        use mantra_model::RuntimePolicy;
+
+        let truth_pkg = load_model_package(include_bytes!(
+            "../../../validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse_truth.model.json"
+        ))
+        .unwrap()
+        .package;
+        let truth_plan = truth_pkg.compile().unwrap();
+        let initial_plan = load_model_package(include_bytes!(
+            "../../../validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse_initial.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let population = compile_events(
+            &load_event_document(include_bytes!(
+                "../../../validation/calibration_ladder/fixtures/tier2_1cmt_oral_sparse.events.json"
+            ))
+            .unwrap()
+            .document
+            .records,
+        )
+        .unwrap();
+
+        let policy = RuntimePolicy {
+            capture_subject_failures: true,
+            ..RuntimePolicy::default()
+        };
+        let run_id = "calibration-ladder-tier2".to_string();
+        let sim_config = SimulationConfig {
+            seed: 20260910,
+            replicates: 500,
+            with_random_effects: true,
+            with_residual_noise: true,
+            run_id: Some(run_id.clone()),
+            capture_failures: true,
+            generic_ode_solver: policy.generic_ode_solver,
+        };
+        let report =
+            simulate_population_stochastic(&truth_plan, &population, &sim_config, &policy, &run_id)
+                .unwrap();
+
+        let replicate_population = |replicate: usize| {
+            let mut values: BTreeMap<(String, usize), f64> = BTreeMap::new();
+            let mut simulated_subjects: BTreeSet<String> = BTreeSet::new();
+            for record in &report.records {
+                if record.replicate != replicate {
+                    continue;
+                }
+                simulated_subjects.insert(record.subject.0.clone());
+                if let Some(value) = record.simulated_observation {
+                    values.insert((record.subject.0.clone(), record.source_row), value);
+                }
+            }
+            let mut replicate_population = population.clone();
+            replicate_population
+                .subjects
+                .retain(|subject| simulated_subjects.contains(&subject.subject.0));
+            for subject in &mut replicate_population.subjects {
+                for event in &mut subject.events {
+                    if let EventKind::Observation { value } = &mut event.event {
+                        if let Some(&simulated) =
+                            values.get(&(subject.subject.0.clone(), event.source_row))
+                        {
+                            *value = simulated;
+                        }
+                    }
+                }
+            }
+            replicate_population
+        };
+
+        let fit_config = FitConfig {
+            max_iterations: 250,
+            initial_step: 1.0,
+            objective_tolerance: 1e-9,
+            ..FitConfig::default()
+        };
+        let run = |replicate: usize, per_subject_safeguard: PerSubjectSafeguard| {
+            fit_joint_simultaneous_experimental(
+                &initial_plan,
+                &replicate_population(replicate),
+                &policy,
+                &JointSimultaneousConfig {
+                    fit: fit_config.clone(),
+                    merit: SimultaneousMerit::LaplaceAtCurrentEta,
+                    eta_initialization: EtaInitialization::ConditionalModes,
+                    logdet_curvature: LogDetCurvature::Secant,
+                    step_control: JointStepControl::TrustRegion,
+                    trust_region_metric: TrustRegionMetric::BlockJacobi,
+                    per_subject_safeguard,
+                },
+            )
+        };
+
+        for replicate in [0usize, 6, 23, 40, 90] {
+            let result = run(replicate, PerSubjectSafeguard::Enabled).unwrap();
+            let max_eta_grad = result
+                .eta_gradient_norms
+                .iter()
+                .cloned()
+                .fold(0.0, f64::max);
+            eprintln!(
+                "replicate {replicate}: {} it. converged {} merit {:.6} max_eta_grad {:.3} collapsed {}",
+                result.iterations.len(),
+                result.converged,
+                result.merit_value,
+                max_eta_grad,
+                result
+                    .iterations
+                    .iter()
+                    .any(|it| it.rejection_reason
+                        == Some(IterationRejectionReason::TrustRegionCollapsed)),
+            );
+            // The safety property the safeguard actually guarantees: no subject's own eta gradient
+            // can exceed its ceiling, regardless of whether the fit ultimately converges. This is
+            // the property to hold to a hard assertion; full convergence is diagnostic only (see
+            // this test's own doc comment).
+            assert!(
+                max_eta_grad <= ETA_GRADIENT_CEILING + 1e-6,
+                "replicate {replicate} should never show an eta gradient above the safeguard's ceiling"
+            );
+        }
+
+        // 101 is the RTR-shared failure (round 4: a different/rarer phenomenon) -- diagnostic only.
+        if let Ok(result) = run(101, PerSubjectSafeguard::Enabled) {
+            eprintln!(
+                "replicate 101 (RTR-shared, diagnostic only): {} it. converged {} merit {:.6}",
+                result.iterations.len(),
+                result.converged,
+                result.merit_value,
+            );
+        }
+
+        for replicate in [5usize, 10] {
+            let disabled = run(replicate, PerSubjectSafeguard::Disabled).unwrap();
+            let enabled = run(replicate, PerSubjectSafeguard::Enabled).unwrap();
+            assert!(
+                disabled.converged && enabled.converged,
+                "replicate {replicate} must keep converging"
+            );
+            assert!(
+                (disabled.merit_value - enabled.merit_value).abs() < 1e-4,
+                "replicate {replicate}: fixed point changed under the per-subject safeguard \
+                 (disabled {} vs enabled {})",
+                disabled.merit_value,
+                enabled.merit_value,
+            );
         }
     }
 }

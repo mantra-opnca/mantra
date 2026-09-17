@@ -191,6 +191,11 @@ pub enum IterationRejectionReason {
     /// A subject that evaluated successfully at the current iterate failed to evaluate at the
     /// candidate point, so the step was rejected regardless of the agreement ratio.
     SubjectEvaluationDropout,
+    /// `fit_joint_simultaneous_experimental`'s per-subject safeguard (issue #21 round 5): the
+    /// aggregate agreement ratio looked fine, but the candidate left one subject's own eta gradient
+    /// norm above its ceiling and no smaller than it already was, so the step was rejected
+    /// regardless of the aggregate ratio.
+    SubjectStepDisagreement,
     /// The candidate model itself failed to construct or evaluate.
     CandidateEvaluationError,
     /// The gradient norm was already below tolerance when this (synthetic, trailing) iteration

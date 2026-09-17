@@ -26,7 +26,7 @@ use mantra_engine::{
 };
 use mantra_fit::joint_simultaneous::{
     fit_joint_simultaneous_experimental, EtaInitialization, JointSimultaneousConfig,
-    JointStepControl, LogDetCurvature, SimultaneousMerit, TrustRegionMetric,
+    JointStepControl, LogDetCurvature, PerSubjectSafeguard, SimultaneousMerit, TrustRegionMetric,
 };
 use mantra_fit::{
     estimate_parameter_uncertainty, fit_with_optimizer, FitConfig, FitResult, OptimizerKind,
@@ -57,9 +57,10 @@ use calibration_ladder_support::{
 /// invocation still reproduces byte-for-byte: `--joint-step-control` (default `trust-region`, see
 /// below), `--logdet-curvature` (default `secant` — the per-subject SR1 secant model, step 2's
 /// winner: the exact fourth-order model reaches the same fixed points at several times the
-/// per-trial cost), and `--eta-initialization` (default `conditional-modes`). Issue #21 round 2,
-/// step 5 prep sweeps the latter two across Tier 2 to check whether either is masking or causing
-/// part of Tier 2's convergence-budget gap (§6/§8).
+/// per-trial cost), `--eta-initialization` (default `conditional-modes`), `--trust-region-metric`
+/// (default `block-jacobi`, round 3), and `--per-subject-safeguard` (default `disabled`, round 5).
+/// Issue #21 round 2, step 5 prep sweeps these across Tier 2 to check whether any is masking or
+/// causing part of Tier 2's convergence-budget gap (§6/§8/§10).
 ///
 /// Step control (`--joint-step-control`) defaults to `TrustRegion`, not step 3's
 /// Levenberg-Marquardt: on this ladder's own Tier 2 (smoke scale, seed 20260910),
@@ -140,6 +141,7 @@ fn parse_args() -> (
     LogDetCurvature,
     EtaInitialization,
     TrustRegionMetric,
+    PerSubjectSafeguard,
 ) {
     let mut replicates = 20usize;
     let mut tier6_replicates = None;
@@ -152,6 +154,7 @@ fn parse_args() -> (
     let mut logdet_curvature = LogDetCurvature::Secant;
     let mut eta_initialization = EtaInitialization::ConditionalModes;
     let mut trust_region_metric = TrustRegionMetric::BlockJacobi;
+    let mut per_subject_safeguard = PerSubjectSafeguard::Disabled;
     let args: Vec<String> = std::env::args().collect();
     let mut i = 1;
     while i < args.len() {
@@ -264,6 +267,22 @@ fn parse_args() -> (
                 };
                 i += 2;
             }
+            // Issue #21 round 5: caps each subject's own eta step (raw Euclidean, 100.0) after the
+            // step is solved, and rejects an otherwise-accepted step if any subject's own merit got
+            // substantially worse even though the aggregate improved — a fix for the mechanism
+            // round 4 traced (a single accepted step can send one subject's eta into a near-flat
+            // curvature direction the aggregate agreement ratio can't see). `disabled` (the
+            // default) reproduces every prior invocation's output byte-for-byte.
+            "--per-subject-safeguard" => {
+                per_subject_safeguard = match args[i + 1].as_str() {
+                    "disabled" => PerSubjectSafeguard::Disabled,
+                    "enabled" => PerSubjectSafeguard::Enabled,
+                    other => {
+                        panic!("--per-subject-safeguard expects disabled|enabled, got '{other}'")
+                    }
+                };
+                i += 2;
+            }
             _ => i += 1,
         }
     }
@@ -283,6 +302,7 @@ fn parse_args() -> (
         logdet_curvature,
         eta_initialization,
         trust_region_metric,
+        per_subject_safeguard,
     )
 }
 
@@ -316,6 +336,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         logdet_curvature,
         eta_initialization,
         trust_region_metric,
+        per_subject_safeguard,
     ) = parse_args();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let fixtures_dir = root.join("validation/calibration_ladder/fixtures");
@@ -330,7 +351,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         replicates_for_tier(&TIERS[3], replicates, tier6_replicates),
         match population_optimizer {
             PopulationOptimizer::JointSimultaneous => format!(
-                " | joint_step_control {joint_step_control:?} | logdet_curvature {logdet_curvature:?} | eta_initialization {eta_initialization:?} | trust_region_metric {trust_region_metric:?}"
+                " | joint_step_control {joint_step_control:?} | logdet_curvature {logdet_curvature:?} | eta_initialization {eta_initialization:?} | trust_region_metric {trust_region_metric:?} | per_subject_safeguard {per_subject_safeguard:?}"
             ),
             PopulationOptimizer::Rtr => String::new(),
         }
@@ -356,6 +377,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             logdet_curvature,
             eta_initialization,
             trust_region_metric,
+            per_subject_safeguard,
         )?;
         tier_reports.push(report);
     }
@@ -372,6 +394,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "logdet_curvature": format!("{logdet_curvature:?}"),
         "eta_initialization": format!("{eta_initialization:?}"),
         "trust_region_metric": format!("{trust_region_metric:?}"),
+        "per_subject_safeguard": format!("{per_subject_safeguard:?}"),
         "tiers": tier_reports,
     });
     fs::write(&output_path, serde_json::to_vec_pretty(&combined)?)?;
@@ -392,6 +415,7 @@ fn run_tier(
     logdet_curvature: LogDetCurvature,
     eta_initialization: EtaInitialization,
     trust_region_metric: TrustRegionMetric,
+    per_subject_safeguard: PerSubjectSafeguard,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let truth_bytes = fs::read(fixtures_dir.join(format!("{}_truth.model.json", tier.name)))?;
     let initial_bytes = fs::read(fixtures_dir.join(format!("{}_initial.model.json", tier.name)))?;
@@ -470,6 +494,7 @@ fn run_tier(
             logdet_curvature,
             eta_initialization,
             trust_region_metric,
+            per_subject_safeguard,
         );
         let runtime_ms = start.elapsed().as_secs_f64() * 1000.0;
         replicate_records.push(match outcome {
@@ -517,6 +542,7 @@ fn run_replicate(
     logdet_curvature: LogDetCurvature,
     eta_initialization: EtaInitialization,
     trust_region_metric: TrustRegionMetric,
+    per_subject_safeguard: PerSubjectSafeguard,
 ) -> Result<serde_json::Value, String> {
     let (replicate_population, simulated_subject_count) =
         population_from_simulated_replicate(population, simulation_report, replicate);
@@ -593,6 +619,7 @@ fn run_replicate(
                 logdet_curvature,
                 step_control: joint_step_control,
                 trust_region_metric,
+                per_subject_safeguard,
             };
             match fit_joint_simultaneous_experimental(
                 initial_plan,
@@ -611,6 +638,7 @@ fn run_replicate(
                         "logdet_curvature": format!("{logdet_curvature:?}"),
                         "eta_initialization": format!("{eta_initialization:?}"),
                         "trust_region_metric": format!("{trust_region_metric:?}"),
+                        "per_subject_safeguard": format!("{per_subject_safeguard:?}"),
                         "gradient_tolerance_is_euclidean": true,
                     });
                     (Ok(joint_result.fit), Some(extra))

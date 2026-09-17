@@ -751,3 +751,91 @@ implemented here. It does narrow the field for step 5's `OptimizerKind` decision
 to guard step acceptance (or the step itself) at the per-subject/per-block level, not just refine
 the aggregate trust-region metric or curvature model, which is a different kind of change than
 anything tried in §§8-9.
+
+## 11. A per-subject step-sanity safeguard: prevents the runaway, does not by itself recover convergence
+
+**Motivation.** §10 diagnosed the mechanism but explicitly did not attempt a fix. The user asked for
+a fix hypothesis built from that diagnosis, prioritizing a robust joint method over a merit- or
+metric-only patch, and noted a preference for one that would generalize to the per-subject
+conditional-mode search too if that came naturally. MANTRA had already solved almost exactly this
+class of failure once before, in that single-subject setting: `crates/mantra-engine/src/lib.rs`'s
+`trust_region_eta_search`/`damped_newton_eta_search` (used by `Rtr`'s own per-subject mode search)
+compute their accept/reject `rho` from that *one subject's own* predicted-vs-actual reduction — never
+a population aggregate — and independently cap the raw step length (`DAMPED_NEWTON_RADIUS_MIN/MAX =
+1e-12/100.0`), added for issue #150's own single-subject version of this exact pathology ("a full,
+undamped-enough Newton direction can still satisfy Armijo while jumping many units past the true
+mode"). This is *why* RTR itself never exhibits the joint method's bug: it never carries `eta` as
+shared iteration state to begin with.
+
+**Implementation.** A new `PerSubjectSafeguard` (`Disabled`/`Enabled`, default `Disabled`,
+`crates/mantra-fit/src/joint_simultaneous.rs`) adds two mechanisms to `JointStepControl::TrustRegion`
+(and, since both live in code shared by both step-control arms, `LevenbergMarquardt` picks up the
+step cap too, for free):
+
+1. **A per-subject step-length cap** (`clip_subject_eta_step`, `PER_SUBJECT_ETA_STEP_CAP = 100.0`,
+   the same bound as `mantra-engine`'s): after the joint step is solved (`trust_region_step`/
+   `arrow_step`), any subject whose own raw Euclidean eta-step norm exceeds the cap is rescaled down
+   to it, direction preserved, before the candidate is even evaluated.
+2. **A per-subject acceptance backstop**: a candidate is rejected — via a new
+   `IterationRejectionReason::SubjectStepDisagreement`, with `rho` left `None` so a step judged
+   unsafe can never grow the trust-region radius — if any subject's own eta gradient norm at the
+   candidate exceeds `ETA_GRADIENT_CEILING = 200.0` and is no smaller than it already was (a
+   ratchet: escalation is blocked, but a step that reduces an already-large gradient toward the mode
+   is always still allowed, so the safeguard cannot itself strand the fit at a point it has no legal
+   move out of).
+
+Two earlier, discarded designs are worth recording since they measurably didn't work, per this
+project's own honesty discipline: (a) gating on a per-subject *merit* regression (rather than
+gradient) misses the mechanism almost by construction — the runaway direction is near-flat, so the
+subject's own merit barely changes even as its gradient explodes (measured: caught only 2/5 known
+joint-only failures); (b) gating on a single-step *relative* gradient-growth factor (e.g. "5x larger
+than last step") also fails, because on some replicates the divergence is a slow geometric walk
+where each individual accepted step only grows by a modest 1.5-5x, compounding over dozens of
+iterations into the same astronomical values without any single step ever tripping a relative
+threshold (measured directly on replicates 6/23/90). Only a flat, absolute ceiling on the gradient
+itself reliably catches both patterns.
+
+**Result: it works as a safety property, not as a fix.** Two new tests
+(`joint_simultaneous::tests::per_subject_safeguard_prevents_tier2_replicate_0_runaway` and
+`per_subject_safeguard_bounds_joint_only_tier2_failures_without_regressing_controls`) check this on
+the full-scale (n=500, seed 20260910) known joint-only failures (0, 6, 23, 40, 90 — converge under
+RTR, fail under the joint step), the RTR-shared failure (101), and the known-converged controls (5,
+10):
+
+| replicate | disabled: max eta grad | disabled: outcome | enabled: max eta grad | enabled: outcome |
+|---|---:|---|---:|---|
+| 0 | 1443.6+ (grows to 1e14+ over the run) | fails, `TrustRegionCollapsed` | 139.1 (bounded) | fails, but **no longer collapses** — runs the full 250-iteration budget instead |
+| 6 | grows to ~5e15 | fails, `TrustRegionCollapsed` | 200.0 (bounded, at the ceiling) | fails, `TrustRegionCollapsed` |
+| 23 | grows to ~1e16 | fails, `TrustRegionCollapsed` | 200.0 (bounded) | fails, `TrustRegionCollapsed` |
+| 40 | grows to ~1e14 | fails, `TrustRegionCollapsed` | 200.0 (bounded) | fails, `TrustRegionCollapsed` |
+| 90 | grows to ~1e16 | fails, `TrustRegionCollapsed` | 200.0 (bounded) | fails, `TrustRegionCollapsed` |
+| 5 (control) | decays to <0.001 | converges | decays to <0.001 | converges, same fixed point (within `1e-4`) |
+| 10 (control) | decays to <0.001 | converges | decays to <0.001 | converges, same fixed point (within `1e-4`) |
+
+Every tested replicate's `eta_gradient_norms` now stays bounded at or under the 200.0 ceiling —
+**zero exceptions across every replicate tested, where the disabled baseline reached values up to
+`~1e16`** — and the two known-converged controls are provably unaffected (identical fixed point).
+That is the safeguard's actual, verified contribution: a joint fit that fails now fails with sane,
+bounded internal state (no risk of propagating non-physical `eta` values of magnitude `1e14+` into
+downstream consumers — uncertainty estimation, coverage calculations, reports), not a numerical
+catastrophe. Only replicate 0 additionally avoids `TrustRegionCollapsed` outright; the other four
+still end in collapse once a subject's own gradient reaches the ceiling and no further corrective
+step can be found — the fit is stuck at a boundary, not making progress, but it no longer produces
+nonsense while stuck.
+
+**Why it doesn't recover full convergence:** once a subject's own gradient is at the ceiling, *any*
+proposed correction that would reduce it apparently also fails the ordinary aggregate `rho` test (or
+none is found before the trust-region radius exhausts its bounded reset budget) — the safeguard
+prevents the fit from making the specific mistake that leads to numerical blowup, but it does not
+supply an alternative, *good* direction out of the underlying near-singular curvature Tier 2's
+sparse-plus-correlated geometry creates for that subject. That remains open.
+
+**What this settles:** the diagnosis in §10 is now backed by a concrete, measured mitigation for its
+worst consequence (unbounded numerical divergence), landed as `PerSubjectSafeguard::Enabled`
+(opt-in, default `Disabled`, so every existing invocation reproduces byte-for-byte) — a genuine
+robustness improvement for any caller of the joint method, independent of whether it is ever chosen
+as a production default. It is not a fix for Tier 2's convergence gap itself: step 5's `OptimizerKind`
+decision remains exactly where §8 left it — a larger iteration cap, a better `eta` predictor, or
+accepting `Rtr` as the sole production path for Tier 2's regime — now informed by the fact that
+whichever of those is pursued, the joint method's failure mode in the meantime is bounded and safe,
+not catastrophic.
