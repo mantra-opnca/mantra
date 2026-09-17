@@ -1210,6 +1210,7 @@ mod tests {
         let sid = |name: &str| SemanticId(name.to_string());
         let unit = |symbol: &str| Unit::new(symbol).expect("valid unit symbol");
         let model = ScientificModel {
+            iov_lumped: Vec::new(),
             id: sid("well_identified_one_compartment"),
             parameters: vec![
                 PopulationParameter {

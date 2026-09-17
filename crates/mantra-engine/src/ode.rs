@@ -6996,6 +6996,7 @@ mod tests {
     /// prediction has a known closed form (`Dose * exp(-(CL/V) * t)`) to check against.
     fn one_compartment_generic_ode_model(cl: f64, v: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
+            iov_lumped: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -7105,6 +7106,7 @@ mod tests {
     /// numerically-integrated comparison like every other fixture in this spike.
     fn stiff_linear_generic_ode_model(k_ab: f64, k_b_elim: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
+            iov_lumped: Vec::new(),
             id: SemanticId("stiff_linear".into()),
             parameters: vec![
                 PopulationParameter {
@@ -7224,6 +7226,7 @@ mod tests {
     /// positive and away from `1.0` so the two factors are numerically distinguishable.
     fn one_compartment_generic_ode_model_real_cl(cl: f64, v: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
+            iov_lumped: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -7324,6 +7327,7 @@ mod tests {
     /// oracle (see `generic_ode_conditional_nll_gradient_hessian_matches_analytical_kernel_at_fixed_eta`).
     fn one_compartment_analytical_model(cl: f64, v: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
+            iov_lumped: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -7809,6 +7813,7 @@ mod tests {
     /// PD-Hessian global minimum at `eta ~= 3.007425` — +15 prior SDs from zero.
     fn mm_stiff_model() -> ExecutableModelPlan {
         let model = ScientificModel {
+            iov_lumped: Vec::new(),
             id: SemanticId("mm_stiff".into()),
             parameters: vec![
                 PopulationParameter {
@@ -8057,6 +8062,7 @@ mod tests {
             row[i] = 0.04;
         }
         let model = ScientificModel {
+            iov_lumped: Vec::new(),
             id: SemanticId("exchangeable_decoys".into()),
             parameters: vec![
                 PopulationParameter {

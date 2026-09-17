@@ -77,6 +77,7 @@ fn noise_unit(index: usize) -> f64 {
 /// not dynamics, is what this fixture varies.
 fn base_model() -> ScientificModel {
     ScientificModel {
+        iov_lumped: Vec::new(),
         id: SemanticId("DoseBoundaryRestartCost".into()),
         parameters: vec![
             PopulationParameter {

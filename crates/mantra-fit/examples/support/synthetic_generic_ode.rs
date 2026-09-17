@@ -344,6 +344,7 @@ pub fn synthetic_chain_model_with_residual(
     }
 
     let model = ScientificModel {
+        iov_lumped: Vec::new(),
         id: sid("synthetic_chain"),
         parameters,
         random_effects,

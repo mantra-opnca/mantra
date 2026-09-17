@@ -61,6 +61,7 @@ const NOISE_UNITS: [f64; 8] = [0.3, -0.2, 0.1, -0.1, 0.25, -0.15, 0.05, -0.3];
 /// additive-normal residual error, IV bolus dosing into a single `Central` compartment.
 fn base_model(cl: f64, omega: f64, sigma_add: f64) -> ScientificModel {
     ScientificModel {
+        iov_lumped: Vec::new(),
         id: SemanticId("OdeFitCostTwin".into()),
         parameters: vec![
             PopulationParameter {

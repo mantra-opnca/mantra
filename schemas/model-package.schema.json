@@ -1085,6 +1085,44 @@
       ],
       "type": "object"
     },
+    "IovLumpedDeclaration": {
+      "additionalProperties": false,
+      "description": "A lighter-weight alternative to an occasion-level (kappa/Pi) block for small, known occasion\ncounts (issue #183): declares that a fixed set of `max_groups` etas already present in a\nsubject-level `RandomEffectBlock` each represent one occasion group's contribution to\n`parameter`, with occasion boundaries determined by the same event-triggered `rule` the\noccasion-level path uses (`crates/mantra-engine/src/occasions.rs`), reused here purely for\nboundary detection. Execution masks every eta except the active segment's to zero and\nre-evaluates `parameter`'s expression per occasion segment — see\n`mantra_engine::iov_lumped`. This does not, by itself, make the tagged etas share a variance;\npair with `RandomEffectBlock.same` for that (issue #186), which `compile()` cross-checks when\nboth are present.",
+      "properties": {
+        "group_etas": {
+          "description": "Exactly `max_groups` entries, index == occasion-group ordinal (0-based), each one of the\nowning subject-level `RandomEffectBlock`'s own `effects`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "max_groups": {
+          "description": "The declared maximum number of occasion groups any bound subject may produce for `rule`.\nA model-level constant, checked (never silently truncated) against each subject's actual\noccasion count at data-binding time.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "parameter": {
+          "description": "The individual parameter these etas drive (e.g. `CL`).",
+          "type": "string"
+        },
+        "rule": {
+          "$ref": "#/$defs/OccasionRule",
+          "description": "Boundary detection only, reused as-is from the occasion-level grammar (issue #52)."
+        }
+      },
+      "required": [
+        "id",
+        "parameter",
+        "rule",
+        "max_groups",
+        "group_etas"
+      ],
+      "type": "object"
+    },
     "LinearElimination": {
       "additionalProperties": false,
       "properties": {
@@ -1861,6 +1899,13 @@
         "individual_parameters": {
           "items": {
             "$ref": "#/$defs/IndividualParameter"
+          },
+          "type": "array"
+        },
+        "iov_lumped": {
+          "description": "Lumped-eta IOV declarations (issue #183): empty for every model that doesn't use it,\nincluding every pre-existing fixture, so `random_effects`-only code paths and the\nsemantic hash are unaffected — same zero-cost-when-unused precedent as\n`RandomEffectBlock.same`.",
+          "items": {
+            "$ref": "#/$defs/IovLumpedDeclaration"
           },
           "type": "array"
         },

@@ -1095,6 +1095,7 @@ mod tests {
             StructuralComponent, Unit, MODEL_PACKAGE_SCHEMA,
         };
         let model = ScientificModel {
+            iov_lumped: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {

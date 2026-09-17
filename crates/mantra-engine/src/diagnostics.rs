@@ -476,6 +476,14 @@ pub fn compute_population_diagnostics(
                 .into(),
         ));
     }
+    // Issue #183 research spike: the per-subject `simulate_subject`/`simulate_subject_with_
+    // sensitivities`/`conditional_nll_gradient_hessian` calls below evaluate individual
+    // parameters once per subject, unaware of `iov_lumped`'s masked, per-occasion-segment
+    // contract. Reject explicitly rather than silently reporting shrinkage/CWRES/NPDE computed
+    // from the known-unsound naive full-eta-sum evaluation. Kappa-shaped reporting for
+    // `iov_lumped` etas is not yet built — it needs a masked-eta-aware conditional-mode search
+    // this spike doesn't implement (plain forward simulation only).
+    crate::reject_iov_lumped(model, "compute_population_diagnostics")?;
     let q = model.eta_dimension();
     let omega = &model.omega;
     let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();

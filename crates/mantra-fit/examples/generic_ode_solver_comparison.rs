@@ -166,6 +166,7 @@ fn one_subject(model: ScientificModel, dose: f64, times: &[f64], eta: Vec<f64>) 
 /// "nothing is stiff, nothing is wide" control.
 fn linear_twin_fixture() -> Fixture {
     let model = ScientificModel {
+        iov_lumped: Vec::new(),
         id: SemanticId("linear_twin".into()),
         parameters: vec![
             PopulationParameter {
@@ -246,6 +247,7 @@ fn linear_twin_fixture() -> Fixture {
 /// dimension 3 (`VMAX`, `KM`, `ETA_VMAX`).
 fn mm_stiff_fixture() -> Fixture {
     let model = ScientificModel {
+        iov_lumped: Vec::new(),
         id: SemanticId("mm_stiff".into()),
         parameters: vec![
             PopulationParameter {
@@ -390,6 +392,7 @@ fn wide_carrier_fixture() -> Fixture {
         });
     }
     let model = ScientificModel {
+        iov_lumped: Vec::new(),
         id: SemanticId("wide_carrier".into()),
         parameters,
         random_effects: vec![RandomEffectBlock {

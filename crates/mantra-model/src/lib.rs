@@ -216,6 +216,33 @@ pub struct CovarianceReplicationGroup {
     pub replicas: Vec<Vec<SemanticId>>,
 }
 
+/// A lighter-weight alternative to an occasion-level (kappa/Pi) block for small, known occasion
+/// counts (issue #183): declares that a fixed set of `max_groups` etas already present in a
+/// subject-level `RandomEffectBlock` each represent one occasion group's contribution to
+/// `parameter`, with occasion boundaries determined by the same event-triggered `rule` the
+/// occasion-level path uses (`crates/mantra-engine/src/occasions.rs`), reused here purely for
+/// boundary detection. Execution masks every eta except the active segment's to zero and
+/// re-evaluates `parameter`'s expression per occasion segment — see
+/// `mantra_engine::iov_lumped`. This does not, by itself, make the tagged etas share a variance;
+/// pair with `RandomEffectBlock.same` for that (issue #186), which `compile()` cross-checks when
+/// both are present.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct IovLumpedDeclaration {
+    pub id: SemanticId,
+    /// The individual parameter these etas drive (e.g. `CL`).
+    pub parameter: SemanticId,
+    /// Boundary detection only, reused as-is from the occasion-level grammar (issue #52).
+    pub rule: OccasionRule,
+    /// The declared maximum number of occasion groups any bound subject may produce for `rule`.
+    /// A model-level constant, checked (never silently truncated) against each subject's actual
+    /// occasion count at data-binding time.
+    pub max_groups: usize,
+    /// Exactly `max_groups` entries, index == occasion-group ordinal (0-based), each one of the
+    /// owning subject-level `RandomEffectBlock`'s own `effects`.
+    pub group_etas: Vec<SemanticId>,
+}
+
 /// The level at which a random-effect block is drawn (issue #52).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
@@ -957,6 +984,12 @@ pub struct ScientificModel {
     pub individual_parameters: Vec<IndividualParameter>,
     pub components: Vec<StructuralComponent>,
     pub endpoints: Vec<Endpoint>,
+    /// Lumped-eta IOV declarations (issue #183): empty for every model that doesn't use it,
+    /// including every pre-existing fixture, so `random_effects`-only code paths and the
+    /// semantic hash are unaffected — same zero-cost-when-unused precedent as
+    /// `RandomEffectBlock.same`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub iov_lumped: Vec<IovLumpedDeclaration>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1406,6 +1439,18 @@ pub struct CompiledCovarianceReplica {
     pub replica_indices: Vec<usize>,
 }
 
+/// A compiled lumped-eta IOV declaration (issue #183): `eta_indices` are index positions into
+/// the owning `ExecutableModelPlan.eta_ids`/`omega`, resolved once here so the engine never
+/// re-resolves `SemanticId`s per subject. `eta_indices[g]` is occasion group `g`'s eta.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledIovLumped {
+    pub id: SemanticId,
+    pub parameter: SemanticId,
+    pub rule: OccasionRule,
+    pub max_groups: usize,
+    pub eta_indices: Vec<usize>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExecutableModelPlan {
     pub model: ScientificModel,
@@ -1421,6 +1466,11 @@ pub struct ExecutableModelPlan {
     /// `expand_omega_like` below instead of `eta_dimension()`/the raw `omega` matrix directly, or a
     /// replicated model's tied coordinates will silently stay free.
     pub omega_replicas: Vec<CompiledCovarianceReplica>,
+    /// Lumped-eta IOV declarations (issue #183): empty for every model without them, including
+    /// every pre-existing fixture. Execution that masks/re-evaluates per occasion segment (see
+    /// `mantra_engine::iov_lumped`) must check this; every other consumer treats the tagged etas
+    /// as ordinary Omega/eta, which they structurally still are.
+    pub iov_lumped: Vec<CompiledIovLumped>,
     /// The occasion-level random-effect block, when the model declares one (issue #52 Stage 2).
     /// Execution (kernels, Laplace, information, fit) that does not yet understand occasions must
     /// check this and reject explicitly rather than silently ignoring it — see
@@ -7215,6 +7265,8 @@ impl ScientificModel {
             definitions.insert(parameter.id.clone(), &parameter.expression);
         }
         validate_expression_references(&definitions, &fixed, &random_set)?;
+        let iov_lumped =
+            resolve_iov_lumped(&self.iov_lumped, block, &definitions, &mut identifiers)?;
         if self.components.len() != 1 {
             return Err(MantraError::Unsupported(
                 "multi-component execution is not supported by the initial compiler".into(),
@@ -7877,6 +7929,7 @@ transit_absorption_linear component"
             eta_ids: block.effects.clone(),
             omega: block.covariance.clone(),
             omega_replicas,
+            iov_lumped,
             occasion_block,
             residual,
             fixed_parameter_ids,
@@ -8565,6 +8618,129 @@ fn validate_covariance(matrix: &[Vec<f64>], dimension: usize) -> Result<()> {
     cholesky(matrix).map(|_| ())
 }
 
+/// Validates and compiles `ScientificModel.iov_lumped` declarations into index-space
+/// `CompiledIovLumped` entries (issue #183). `block` is the single subject-level
+/// `RandomEffectBlock` `compile()` already resolved; `definitions` is the individual-parameter
+/// id -> expression map built just before this is called. Each declared id is registered in
+/// `identifiers` for the model-wide uniqueness check every other compiled construct participates
+/// in.
+fn resolve_iov_lumped(
+    declarations: &[IovLumpedDeclaration],
+    block: &RandomEffectBlock,
+    definitions: &BTreeMap<SemanticId, &Expression>,
+    identifiers: &mut BTreeSet<SemanticId>,
+) -> Result<Vec<CompiledIovLumped>> {
+    let index_of: BTreeMap<&SemanticId, usize> = block
+        .effects
+        .iter()
+        .enumerate()
+        .map(|(index, id)| (id, index))
+        .collect();
+    let mut claimed: BTreeSet<SemanticId> = BTreeSet::new();
+    let mut compiled = Vec::new();
+    for declaration in declarations {
+        require_unique(identifiers, &declaration.id, "iov lumped declaration")?;
+        if !definitions.contains_key(&declaration.parameter) {
+            return Err(MantraError::Validation(format!(
+                "iov_lumped declaration {} references unresolved individual parameter {}",
+                declaration.id.0, declaration.parameter.0
+            )));
+        }
+        declaration.rule.validate()?;
+        if declaration.max_groups == 0 {
+            return Err(MantraError::Validation(format!(
+                "iov_lumped declaration {} max_groups must be at least 1",
+                declaration.id.0
+            )));
+        }
+        if declaration.group_etas.len() != declaration.max_groups {
+            return Err(MantraError::Validation(format!(
+                "iov_lumped declaration {} declares max_groups={} but lists {} group_etas",
+                declaration.id.0,
+                declaration.max_groups,
+                declaration.group_etas.len()
+            )));
+        }
+        let mut seen = BTreeSet::new();
+        let mut eta_indices = Vec::with_capacity(declaration.group_etas.len());
+        for id in &declaration.group_etas {
+            if !seen.insert(id.clone()) {
+                return Err(MantraError::Validation(format!(
+                    "iov_lumped declaration {} repeats group eta {}",
+                    declaration.id.0, id.0
+                )));
+            }
+            let index = index_of.get(id).copied().ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "iov_lumped declaration {} group eta {} is not one of the subject-level \
+random-effect block's own effects",
+                    declaration.id.0, id.0
+                ))
+            })?;
+            eta_indices.push(index);
+        }
+        if !claimed.is_disjoint(&seen) {
+            return Err(MantraError::Validation(format!(
+                "iov_lumped declaration {} claims an eta already tagged by another iov_lumped \
+declaration — each eta plays at most one IOV role",
+                declaration.id.0
+            )));
+        }
+        claimed.extend(seen.iter().cloned());
+        // If declared, cross-check consistency with `same`: the first occasion group's eta must
+        // not itself be a replica target, and if it is a `same` source, every other declared
+        // group must be tied to it as a replica (catches "declared a lumped role but forgot to
+        // tie the variance" at authoring time; independent per-group variances remain legal when
+        // the first group's eta is not a `same` source at all).
+        let first = &declaration.group_etas[0];
+        let is_replica_target = block
+            .same
+            .iter()
+            .any(|group| group.replicas.iter().any(|replica| replica.contains(first)));
+        if is_replica_target {
+            return Err(MantraError::Validation(format!(
+                "iov_lumped declaration {}'s first occasion group's eta {} must be a `same` \
+source (or untied), not a `same` replica",
+                declaration.id.0, first.0
+            )));
+        }
+        if let Some(group) = block.same.iter().find(|group| group.source.contains(first)) {
+            for extra in &declaration.group_etas[1..] {
+                let tied = group.replicas.iter().any(|replica| replica.contains(extra));
+                if !tied {
+                    return Err(MantraError::Validation(format!(
+                        "iov_lumped declaration {}'s occasion group eta {} is not tied via `same` \
+to group eta {}, which is a `same` source — either tie every group eta via `same` or none",
+                        declaration.id.0, extra.0, first.0
+                    )));
+                }
+            }
+        }
+        compiled.push(CompiledIovLumped {
+            id: declaration.id.clone(),
+            parameter: declaration.parameter.clone(),
+            rule: declaration.rule.clone(),
+            max_groups: declaration.max_groups,
+            eta_indices,
+        });
+    }
+    // Execution (`mantra_engine::iov_lumped`) resolves one occasion schedule from
+    // `iov_lumped[0]`'s own rule and reuses it for every declaration's masking, rather than
+    // reconciling several independently-boundaried schedules — a spike-scoped simplification
+    // (issue #183), not a fundamental limit. Reject the case it doesn't handle instead of
+    // silently misapplying one declaration's boundaries to another's etas.
+    if let Some(first) = compiled.first() {
+        if compiled.iter().any(|decl| decl.rule != first.rule) {
+            return Err(MantraError::Unsupported(
+                "every iov_lumped declaration on a model must share one identical occasion rule \
+(issue #183 research spike does not yet reconcile independently-boundaried schedules)"
+                    .into(),
+            ));
+        }
+    }
+    Ok(compiled)
+}
+
 /// Validates and compiles a `RandomEffectBlock`'s `same` declarations into index-space
 /// `CompiledCovarianceReplica` entries (issues #98/#186). Called after `validate_covariance` has
 /// already confirmed `block.covariance` is a well-formed, symmetric, positive-definite matrix.
@@ -9232,6 +9408,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
     let package = ModelPackage {
         schema_version: MODEL_PACKAGE_SCHEMA.into(),
         scientific_model: ScientificModel {
+            iov_lumped: Vec::new(),
             id,
             parameters: population_parameters,
             random_effects: vec![RandomEffectBlock {
@@ -9894,6 +10071,7 @@ mod tests {
         v: f64,
     ) -> ExecutableModelPlan {
         let model = ScientificModel {
+            iov_lumped: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -10059,6 +10237,7 @@ mod tests {
         // compiled below, so a mismatched convention would have failed to compile at all.
         let ka = 1.5;
         let model = ScientificModel {
+            iov_lumped: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![PopulationParameter {
                 id: SemanticId("KA".into()),
@@ -11414,6 +11593,7 @@ mod tests {
     /// valid and deliberately-invalid declarations against the identical base model.
     fn model_with_covariance_replication(same: Vec<CovarianceReplicationGroup>) -> ScientificModel {
         ScientificModel {
+            iov_lumped: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -11612,6 +11792,180 @@ mod tests {
             level: RandomEffectLevel::Subject,
             same: Vec::new(),
         });
+        let error = model.compile().unwrap_err();
+        assert!(
+            matches!(error, MantraError::Unsupported(_)),
+            "expected Unsupported, got {error:?}"
+        );
+    }
+
+    fn every_dose_rule() -> OccasionRule {
+        OccasionRule {
+            trigger: OccasionTrigger::Dose {
+                every_nth: None,
+                administration_change: false,
+                tag_change: None,
+            },
+            sharing: OccasionSharing::Independent,
+            before_first_boundary: PreBoundaryPolicy::OwnOccasion,
+            missing_value: None,
+        }
+    }
+
+    fn valid_iov_lumped() -> Vec<IovLumpedDeclaration> {
+        vec![IovLumpedDeclaration {
+            id: SemanticId("CL_IOV".into()),
+            parameter: SemanticId("CL_i".into()),
+            rule: every_dose_rule(),
+            max_groups: 3,
+            group_etas: vec![
+                SemanticId("ETA_CL_OCC1".into()),
+                SemanticId("ETA_CL_OCC2".into()),
+                SemanticId("ETA_CL_OCC3".into()),
+            ],
+        }]
+    }
+
+    fn model_with_iov_lumped(
+        iov_lumped: Vec<IovLumpedDeclaration>,
+        same: Vec<CovarianceReplicationGroup>,
+    ) -> ScientificModel {
+        let mut model = model_with_covariance_replication(same);
+        model.iov_lumped = iov_lumped;
+        model
+    }
+
+    #[test]
+    fn iov_lumped_compiles_and_resolves_eta_indices_in_the_blocks_own_coordinate_space() {
+        let plan = model_with_iov_lumped(valid_iov_lumped(), Vec::new())
+            .compile()
+            .unwrap();
+        assert_eq!(plan.iov_lumped.len(), 1);
+        // ETA_V=0, ETA_CL_OCC1=1, ETA_CL_OCC2=2, ETA_CL_OCC3=3 in `block.effects` order.
+        assert_eq!(plan.iov_lumped[0].eta_indices, vec![1, 2, 3]);
+        assert_eq!(plan.iov_lumped[0].max_groups, 3);
+        assert_eq!(plan.iov_lumped[0].parameter, SemanticId("CL_i".into()));
+    }
+
+    #[test]
+    fn iov_lumped_pairs_with_same_when_the_tie_is_declared_consistently() {
+        let plan = model_with_iov_lumped(valid_iov_lumped(), valid_replication())
+            .compile()
+            .unwrap();
+        assert_eq!(plan.iov_lumped.len(), 1);
+        assert_eq!(plan.omega_free_dimension(), 2);
+    }
+
+    #[test]
+    fn iov_lumped_rejects_group_etas_length_mismatch_with_max_groups() {
+        let mut declarations = valid_iov_lumped();
+        declarations[0].max_groups = 2;
+        let model = model_with_iov_lumped(declarations, Vec::new());
+        assert!(model.compile().is_err());
+    }
+
+    #[test]
+    fn iov_lumped_rejects_duplicate_group_eta() {
+        let mut declarations = valid_iov_lumped();
+        declarations[0].group_etas[2] = declarations[0].group_etas[0].clone();
+        let model = model_with_iov_lumped(declarations, Vec::new());
+        assert!(model.compile().is_err());
+    }
+
+    #[test]
+    fn iov_lumped_rejects_an_eta_claimed_by_two_declarations() {
+        let mut declarations = valid_iov_lumped();
+        let mut second = declarations[0].clone();
+        second.id = SemanticId("CL_IOV_2".into());
+        declarations.push(second);
+        let model = model_with_iov_lumped(declarations, Vec::new());
+        assert!(model.compile().is_err());
+    }
+
+    #[test]
+    fn iov_lumped_rejects_an_unresolved_parameter() {
+        let mut declarations = valid_iov_lumped();
+        declarations[0].parameter = SemanticId("NOT_A_PARAMETER".into());
+        let model = model_with_iov_lumped(declarations, Vec::new());
+        assert!(model.compile().is_err());
+    }
+
+    #[test]
+    fn iov_lumped_rejects_a_group_eta_outside_the_subject_level_block() {
+        let mut declarations = valid_iov_lumped();
+        declarations[0].group_etas[2] = SemanticId("NOT_AN_EFFECT".into());
+        let model = model_with_iov_lumped(declarations, Vec::new());
+        assert!(model.compile().is_err());
+    }
+
+    #[test]
+    fn iov_lumped_rejects_when_first_group_eta_is_a_same_replica() {
+        // ETA_CL_OCC1 (group_etas[0]) named as a *replica* elsewhere, not the source — the
+        // convention requires the first occasion group's eta to be free (a `same` source or
+        // untied), never itself a mirrored replica.
+        let same = vec![CovarianceReplicationGroup {
+            source: vec![SemanticId("ETA_V".into())],
+            replicas: vec![vec![SemanticId("ETA_CL_OCC1".into())]],
+        }];
+        let mut model = model_with_iov_lumped(valid_iov_lumped(), Vec::new());
+        model.random_effects[0].covariance = vec![
+            vec![0.04, 0.00, 0.00, 0.00],
+            vec![0.00, 0.04, 0.00, 0.00],
+            vec![0.00, 0.00, 0.02, 0.00],
+            vec![0.00, 0.00, 0.00, 0.02],
+        ];
+        model.random_effects[0].same = same;
+        assert!(model.compile().is_err());
+    }
+
+    #[test]
+    fn iov_lumped_rejects_a_partial_same_tie() {
+        // ETA_CL_OCC2 tied to ETA_CL_OCC1 via `same`, but ETA_CL_OCC3 left untied — exactly the
+        // "declared a lumped role but forgot to tie the variance" authoring mistake this check
+        // catches.
+        let same = vec![CovarianceReplicationGroup {
+            source: vec![SemanticId("ETA_CL_OCC1".into())],
+            replicas: vec![vec![SemanticId("ETA_CL_OCC2".into())]],
+        }];
+        let mut model = model_with_iov_lumped(valid_iov_lumped(), Vec::new());
+        model.random_effects[0].covariance = vec![
+            vec![0.04, 0.00, 0.00, 0.00],
+            vec![0.00, 0.02, 0.00, 0.00],
+            vec![0.00, 0.00, 0.02, 0.00],
+            vec![0.00, 0.00, 0.00, 0.02],
+        ];
+        model.random_effects[0].same = same;
+        assert!(model.compile().is_err());
+    }
+
+    #[test]
+    fn iov_lumped_allows_independent_variances_when_the_first_group_eta_is_not_a_same_source() {
+        // No `same` at all: each occasion group's eta keeps its own independently-fit variance.
+        // Legal — `same` is a convenience, not a requirement.
+        let plan = model_with_iov_lumped(valid_iov_lumped(), Vec::new())
+            .compile()
+            .unwrap();
+        assert_eq!(plan.omega_free_dimension(), 4);
+    }
+
+    #[test]
+    fn iov_lumped_rejects_declarations_with_different_rules() {
+        let mut declarations = valid_iov_lumped();
+        let mut second = declarations[0].clone();
+        second.id = SemanticId("V_IOV".into());
+        second.parameter = SemanticId("V_i".into());
+        // A single-group declaration over the one eta the first declaration doesn't claim
+        // (ETA_V), so this test isolates the "different rule" rejection from the unrelated
+        // duplicate-eta / cross-declaration-claim checks.
+        second.max_groups = 1;
+        second.group_etas = vec![SemanticId("ETA_V".into())];
+        second.rule.trigger = OccasionTrigger::Dose {
+            every_nth: Some(2),
+            administration_change: false,
+            tag_change: None,
+        };
+        declarations.push(second);
+        let model = model_with_iov_lumped(declarations, Vec::new());
         let error = model.compile().unwrap_err();
         assert!(
             matches!(error, MantraError::Unsupported(_)),

@@ -3009,6 +3009,7 @@ mod tests {
         use mantra_types::Unit;
 
         let model = ScientificModel {
+            iov_lumped: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -3121,6 +3122,7 @@ mod tests {
         use mantra_types::Unit;
 
         let model = ScientificModel {
+            iov_lumped: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {

@@ -1,6 +1,7 @@
 pub mod block_elimination;
 pub mod composed_latent_treatment;
 pub mod diagnostics;
+pub mod iov_lumped;
 #[cfg(test)]
 mod iov_test_support;
 pub(crate) mod latent_prior;
@@ -330,6 +331,25 @@ pub fn reject_occasion_level_random_effects(
     Ok(())
 }
 
+/// Rejects a plan that declares `iov_lumped` on a path that evaluates individual parameters
+/// once per subject rather than once per occasion segment (issue #183). Without this guard, a
+/// caller unaware of `iov_lumped` would silently fall through to naive full-eta evaluation — the
+/// exact known-unsound "sum every occasion group's eta into one expression" pattern
+/// `validation/iov/README.md` flags — rather than an explicit error. Only
+/// `mantra_engine::iov_lumped::simulate_subject_with_iov_lumped` understands `iov_lumped` so far
+/// (issue #183 research spike: plain forward simulation only); every other entry point that
+/// would otherwise misapply plain per-subject evaluation must call this first.
+pub fn reject_iov_lumped(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
+    if !model.iov_lumped.is_empty() {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} does not support iov_lumped declarations, which require per-occasion-\
+segment masked evaluation; use mantra_engine::iov_lumped::simulate_subject_with_iov_lumped \
+(issue #183 research spike)"
+        )));
+    }
+    Ok(())
+}
+
 pub fn simulate_subject(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -337,6 +357,7 @@ pub fn simulate_subject(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<Prediction>> {
     reject_occasion_level_random_effects(model, "simulate_subject")?;
+    reject_iov_lumped(model, "simulate_subject")?;
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
             let individual = model.individual_values(eta)?;

@@ -174,6 +174,7 @@ fn wide_carrier_fixture() -> (ExecutableModelPlan, SubjectEvents) {
         });
     }
     let model = ScientificModel {
+        iov_lumped: Vec::new(),
         id: SemanticId("wide_carrier".into()),
         parameters,
         random_effects: vec![RandomEffectBlock {
@@ -235,6 +236,7 @@ fn wide_carrier_fixture() -> (ExecutableModelPlan, SubjectEvents) {
 /// `mm_stiff_fixture` (same reasoning as `wide_carrier_fixture` above).
 fn mm_stiff_fixture() -> (ExecutableModelPlan, SubjectEvents) {
     let model = ScientificModel {
+        iov_lumped: Vec::new(),
         id: SemanticId("mm_stiff".into()),
         parameters: vec![
             PopulationParameter {

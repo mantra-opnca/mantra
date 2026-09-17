@@ -178,6 +178,27 @@ externally-supplied parameter point (see `validation/covariance_replication/READ
 issue #98's "same" convenience restricted to whole diagonal sub-blocks; #98's "factor" and
 relational (`lt`/`le`/`gt`/`ge`) forms, and a general per-scalar tie, remain unimplemented research.
 
+**Lumped-eta IOV (issue #183, research spike round 1).** A model may declare
+`ScientificModel.iov_lumped`, a list of `IovLumpedDeclaration`s: each names the driven individual
+parameter, reuses `OccasionRule` for occasion-boundary detection only, a declared **maximum**
+occasion-group count `max_groups`, and exactly `max_groups` `group_etas` — ordinary subject-level
+etas, one per occasion group, ordinal-ordered. This is a lighter-weight alternative to an
+occasion-level block for small, known occasion counts: the model compiles with `occasion_block:
+None`, so it is an ordinary Omega/eta plan everywhere except execution, which — for the
+one-compartment analytical kernel's plain forward simulation only so far
+(`mantra_engine::iov_lumped::simulate_subject_with_iov_lumped`) — masks every occasion group's eta
+except the one active for a given record to zero and re-evaluates the individual-parameter
+expression per occasion segment, carrying ODE state continuously across segment boundaries. A
+subject whose realized occasion count exceeds a declaration's `max_groups` is a hard error, never
+truncated or pooled. Pair with `same` to tie `group_etas[1..]` back to `group_etas[0]` so every
+group shares one fitted variance (`compile()` cross-checks that the tie, when declared, covers
+every group). See `validation/iov_lumped_eta/README.md` for the full round-1 evidence and open
+items — sensitivities, `generic_ode`, and every production fit/geometry/information/diagnostics
+entry point remain unimplemented; only plain `simulate_subject`/`compute_population_diagnostics`
+explicitly reject an `iov_lumped` model so far (`mantra_engine::reject_iov_lumped`), rather than
+silently misapplying the naive full-eta-sum evaluation `fixtures/
+one_compartment_oral_iov_same.model.json` illustrates as unsound.
+
 A `generic_ode` component names its state vector (`compartments`, an ordered list of
 ids), one right-hand-side `derivatives[i]` expression per compartment (aligned 1:1,
 evaluated with `state` references bound to the current state vector), and a

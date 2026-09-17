@@ -1315,6 +1315,7 @@ mod tests {
             }
         }
         let model = ScientificModel {
+            iov_lumped: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
