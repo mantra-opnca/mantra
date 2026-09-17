@@ -289,6 +289,59 @@ pub fn simulate_subject_occasion_aware_with_second_order_sensitivities(
     .collect())
 }
 
+/// One prediction's joint first-order sensitivity over `[fixed_log; eta; kappa_group_0; ...]`
+/// (issue #52 Stage 4 Gate B): the occasion-aware, fixed-effect-inclusive analogue of
+/// `simulate_subject_with_sensitivities`'s per-record Jacobian.
+#[derive(Debug, Clone)]
+pub struct JointOccasionSensitivity {
+    pub prediction: Prediction,
+    /// `d(prediction)/d(fixed_log)`, length `p`.
+    pub fixed_log_gradient: Vec<f64>,
+    /// `d(prediction)/d(latent)`, `[eta; kappa_group_0; ...]` order, length `q + r*K`.
+    pub latent_gradient: Vec<f64>,
+}
+
+/// [`simulate_subject_occasion_aware_with_second_order_sensitivities`]'s sibling with a leading
+/// `[fixed_log]` block instead of a bare latent-only pass (issue #52 Stage 4 Gate B): needed
+/// because `simulate_subject_with_sensitivities` (the eta-only path's own Jacobian primitive)
+/// consumes each subject's raw, unlowered event stream directly and cannot process an
+/// occasion-tagged record set at all — an occasion model's fixed/Omega/residual/Pi
+/// expected-information blocks all need this occasion-aware Jacobian instead, evaluated either at
+/// each subject's own conditional mode (Omega, residual, Pi) or at `latent = 0` (the fixed block,
+/// mirroring `expected_fim_eta_zero`'s eta-zero evaluation point). Reuses
+/// `occasion_aware_second_order_pass_with_fixed` and discards its curvature — the linearized
+/// (Gauss-Newton/REML-style) expected-information blocks this feeds only need the Jacobian, never
+/// the Hessian.
+pub fn simulate_subject_occasion_aware_with_joint_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<Vec<JointOccasionSensitivity>> {
+    let p = model.fixed_parameter_ids.len();
+    Ok(occasion_aware_second_order_pass_with_fixed(
+        model,
+        subject,
+        schedule,
+        latent,
+        generic_ode_solver,
+        DerivativeScope::Full,
+        p,
+    )?
+    .records
+    .into_iter()
+    .map(|record| {
+        let g = record.dual.gradient;
+        JointOccasionSensitivity {
+            prediction: record.prediction,
+            fixed_log_gradient: g[..p].to_vec(),
+            latent_gradient: g[p..].to_vec(),
+        }
+    })
+    .collect())
+}
+
 /// Both kernels' second-order occasion-aware pass: the full global-width pass
 /// (`DerivativeScope::Full`, what [`simulate_subject_occasion_aware_with_second_order_sensitivities`]
 /// returns), or a truncated pass (`DerivativeScope::Truncated { lookahead }`, issue #52 Stage 2;

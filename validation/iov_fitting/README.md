@@ -150,8 +150,10 @@ now uses that merit for seeded searches only; cold starts keep the plain merit, 
 | retained mode factorization | `occasion_execution::evaluate_subject_occasion_aware_laplace_detailed` | log-det and posterior variance bitwise what the two separate factorizations produced |
 | `(eta, kappa)` mode cache and warm start | `occasion_population::{OccasionSubjectModeCache, evaluate_population_occasion_aware_with_cache}` | warm start reaches the same modes and begins converged; a wrong-width seed is a per-subject failure, never a silent fallback |
 | `Pi` in the fit coordinates and boundary diagnostics | `mantra-fit`'s `JointCoordinates.pi`, `read_/apply_coordinates`, the RTR permutation, `covariance_boundary_diagnostics` | round trip through the log-Cholesky chart; eta-only plans unchanged (empty block) |
+| `Pi` expected-information block, nested variance-component sandwich | `mantra_information::occasion_expected_information_blocks_cached` (new `occasion_information` module) | independent-oracle check: converges to `expected_fim_eta_zero`/`expected_information_omega_log_cholesky_cached`/`expected_information_residual_log_positive_cached` as Pi's true variance shrinks to zero; scales with occasion count K; handles varying K per subject |
 | occasion-aware population closure (§1) | `mantra_information::occasion_population_closure` | §1 |
 | experimental fitter (§2) | `mantra_fit::occasion_fit` | all inner treatments reach the same optimum and move every block toward truth |
+| block-diagonal `[fixed; omega; pi; residual]` Riemannian metric in `fit_trust_region_occasion_experimental` (replacing the identity metric) | `mantra_fit::occasion_fit::assemble_occasion_metric` | existing inner-treatment/truth-recovery tests pass unchanged under the new metric; block placement verified against a hand-assembled reference |
 
 ## 4. Decision gates and what is not settled
 
@@ -177,9 +179,30 @@ now uses that merit for seeded searches only; cold starts keep the plain merit, 
   path into `fit_rtr` proper (with an expected-information or observed block for `Pi` in the
   metric, and a `FitResult` that can carry an occasion-aware population evaluation) is production
   work for #52 Stage 4, not this spike.
+- **`Pi`'s expected-information block, and where it is (and is not) wired in.** `Pi` now has an
+  expected-information block (`mantra_information::occasion_expected_information_blocks_cached`,
+  §3) — a nested variance-component sandwich, not a copy of Omega's, since Pi's random effect is
+  nested within Omega's (records inside one occasion share both `eta` and that occasion's own
+  `kappa_g`; records in a different occasion of the same subject share only `eta`). It replaces
+  `fit_trust_region_occasion_experimental`'s Euclidean (identity) metric with a Riemannian,
+  block-diagonal `[fixed; omega; pi; residual]` expected-information metric — the fitter's own
+  module doc comment has the exact construction. **The Omega x Pi cross-information block is
+  measured, not assumed zero**: ~11% of `sqrt(omega * pi)` on a representative synthetic cohort
+  (`occasion_information::tests::omega_pi_cross_information_relative_magnitude`) — real, so the
+  block-diagonal metric is a declared approximation (consistent with how `crate::rbfgs::
+  assemble_metric` already treats every other block pair against the true observed Hessian), not
+  an asserted-zero cross term; the fitter's own acceptance rule still uses the exact objective, so
+  this changes the trust-region path, never the fitted point. **Still not done**: this block is
+  not wired into `fit_rtr` proper (still rejects every occasion-block model outright), nor into
+  `fit_fisher`/`fit_natural_gradient`; that merge was deliberately deferred to a future round
+  rather than attempted here, mirroring how `joint_simultaneous_step`'s own step 5 was named and
+  left open rather than folded in eagerly. Uncertainty reporting (`ParameterUncertaintyReport`)
+  for an occasion-block model is also not wired — `PopulationMetricField` (the eta-only path's own
+  metric/field abstraction `estimate_parameter_uncertainty` consumes) has no occasion-aware
+  counterpart yet, and building one is a comparable-sized task to what this round already built,
+  not a small follow-on; the CLI's `--acknowledge-no-uncertainty` requirement stays in place.
 - **Scope limits.** Analytical one-compartment kernel only in §4 (the closure and carrier are
   tested on `generic_ode`; the fitter is not yet exercised there); no K = 181 run — one exact
   population evaluation on that cohort is ~30 min, and the point of §4 is that the warm start is
-  what makes repeated evaluations affordable there; `Pi` has no expected-information block, so
-  `fit_fisher`/`fit_natural_gradient` cannot yet fit an IOV model; the composed latent-treatment
-  policy is rejected at fit entry as non-differentiable rather than frozen per iterate.
+  what makes repeated evaluations affordable there; the composed latent-treatment policy is
+  rejected at fit entry as non-differentiable rather than frozen per iterate.

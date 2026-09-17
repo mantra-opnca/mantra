@@ -8,34 +8,41 @@
 //! model with an occasion-level random-effect block at all, and so the four inner treatments of
 //! [`OccasionInnerTreatment`] can be compared on one otherwise-identical outer loop.
 //!
-//! **Method, declared.** A Euclidean trust-region Newton method (identity metric) on the product
-//! chart `[fixed_log; omega_log_cholesky; pi_log_cholesky; residual_log]`, accepting every step
-//! against the exact `LaplaceContinuous` population objective under the exact `joint_laplace`
-//! latent treatment (`mantra_engine::occasion_population::evaluate_population_occasion_aware`).
-//! Its quadratic model uses the exact conditional-term implicit-function-theorem Hessian and the
+//! **Method, declared.** A Riemannian trust-region Newton method on the product chart
+//! `[fixed_log; omega_log_cholesky; pi_log_cholesky; residual_log]`, accepting every step against
+//! the exact `LaplaceContinuous` population objective under the exact `joint_laplace` latent
+//! treatment (`mantra_engine::occasion_population::evaluate_population_occasion_aware`). Its
+//! quadratic model uses the exact conditional-term implicit-function-theorem Hessian and the
 //! conditional-term envelope gradient from
 //! `mantra_information::population_occasion_laplace_nll_closure`, plus the Laplace log-determinant
 //! gradient by the declared [`LogdetGradientCandidate`]; the log-determinant's *curvature* is
-//! excluded from the model (Research Question A of `validation/iov_fitting/README.md`). Because
-//! acceptance uses the exact objective, the model's approximations affect the path, never the
-//! estimand. `fit_rtr`'s Steihaug-Toint solver, curvature-disagreement fallback, and radius rule
-//! are reused unchanged; only the metric (`G = I`, since no expected-information block exists for
-//! `Pi` yet) and the per-subject latent treatment differ.
+//! excluded from the model (Research Question A of `validation/iov_fitting/README.md`, still
+//! open — see `validation/occasion_logdet_backend_spike/README.md`). Because acceptance uses the
+//! exact objective, the model's approximations affect the path, never the estimand. `fit_rtr`'s
+//! Steihaug-Toint solver, curvature-disagreement fallback, and radius rule are reused unchanged;
+//! the metric (issue #52 Stage 4 Gate B) is the block-diagonal `[fixed; omega; pi; residual]`
+//! expected-information tensor from
+//! `mantra_information::occasion_expected_information_blocks_cached` (`assemble_occasion_metric`
+//! below), and the per-subject latent treatment differs from `fit_rtr`'s eta-only path.
+
+#![allow(clippy::needless_range_loop, clippy::type_complexity)]
 
 use mantra_data::SegmentedPopulation;
 use mantra_engine::occasion_population::{
     evaluate_population_occasion_aware_with_cache, OccasionPopulationEvaluation,
     OccasionPopulationSettings, OccasionPopulationTreatment, OccasionSubjectModeCache,
 };
+use mantra_engine::solve_cholesky;
 use mantra_information::{
-    population_occasion_laplace_nll_closure, LogdetGradientCandidate, OccasionClosureSettings,
-    OccasionPopulationClosure,
+    occasion_expected_information_blocks_cached, population_occasion_laplace_nll_closure,
+    LogdetGradientCandidate, OccasionClosureSettings, OccasionPopulationClosure,
 };
 use mantra_manifolds::MatrixFreeOperator;
-use mantra_model::{ExecutableModelPlan, RuntimePolicy, ScientificModel};
+use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy, ScientificModel};
 use mantra_types::{MantraError, Result, SubjectId};
 use serde::{Deserialize, Serialize};
 
+use crate::rbfgs::riemannian_inner_product;
 use crate::rtr::{
     cauchy_point_fallback, curvature_disagreement_ratio, steihaug_toint_tcg,
     update_trust_region_radius, DenseHessianAction, CURVATURE_DISAGREEMENT_CEILING,
@@ -44,6 +51,85 @@ use crate::{
     apply_coordinates, covariance_boundary_diagnostics, read_coordinates, FitConfig, FitIteration,
     IterationRejectionReason, JointCoordinates,
 };
+
+/// The block-diagonal `[fixed; omega; pi; residual]` expected-information metric for an
+/// occasion-aware model (issue #52 Stage 4 Gate B) — the occasion-fit analogue of
+/// `crate::rbfgs::assemble_metric`, using
+/// `mantra_information::occasion_expected_information_blocks_cached` for every block instead of
+/// the eta-only path's blocks (which cannot process an occasion-tagged event stream at all; see
+/// that module's own doc comment).
+///
+/// **Block-diagonal, not the full sandwich.** `occasion_expected_information_blocks_cached` also
+/// computes the Omega x Pi (and Omega x residual, Pi x residual) cross-information blocks, since
+/// unlike Omega-vs-residual, Omega and Pi are not structurally independent in the marginal
+/// covariance sandwich (see that function's own doc comment). This assembly drops every cross
+/// block deliberately, but not on an unmeasured assumption:
+/// `occasion_information::tests::omega_pi_cross_information_relative_magnitude` measured the
+/// Omega x Pi cross term at ~11% of `sqrt(omega * pi)` on a representative synthetic cohort —
+/// real, not negligible, so this is a declared approximation rather than an asserted-zero cross
+/// term (consistent with `crate::rbfgs::assemble_metric`'s own block-diagonal treatment of every
+/// other pair, which is also not zero against the true observed Hessian). Because acceptance here
+/// always uses the exact `LaplaceContinuous` objective, an imperfect metric changes the trust-
+/// region path, never the fitted point — the existing `moves_every_block_toward_truth` test still
+/// converges correctly under this approximation. Including the cross block properly (and
+/// propagating it into uncertainty reporting) is left for a follow-up if the block-diagonal
+/// approximation is ever found to cost real iterations, not attempted here.
+fn assemble_occasion_metric(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    cache: Option<&OccasionSubjectModeCache>,
+) -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>)> {
+    let blocks = occasion_expected_information_blocks_cached(
+        model,
+        population,
+        policy,
+        config.finite_difference_step,
+        cache,
+    )?;
+    let p = blocks.fixed.len();
+    let o = blocks.omega.len();
+    let k = blocks.pi.len();
+    let r = blocks.residual.len();
+    let d = p + o + k + r;
+    let mut g = vec![vec![0.0; d]; d];
+    for i in 0..p {
+        for j in 0..p {
+            g[i][j] = blocks.fixed[i][j];
+        }
+    }
+    for i in 0..o {
+        for j in 0..o {
+            g[p + i][p + j] = blocks.omega[i][j];
+        }
+    }
+    for i in 0..k {
+        for j in 0..k {
+            g[p + o + i][p + o + j] = blocks.pi[i][j];
+        }
+    }
+    for i in 0..r {
+        for j in 0..r {
+            g[p + o + k + i][p + o + k + j] = blocks.residual[i][j];
+        }
+    }
+
+    let mut ridge = config.metric_ridge;
+    for _ in 0..5 {
+        let mut g_reg = g.clone();
+        for i in 0..d {
+            g_reg[i][i] += ridge * g_reg[i][i].abs().max(1.0);
+        }
+        if let Ok(lower) = cholesky(&g_reg) {
+            return Ok((g_reg, lower));
+        }
+        ridge *= 10.0;
+    }
+    Err(MantraError::Numerical(
+        "failed to Cholesky factorize the occasion-aware Riemannian metric tensor".into(),
+    ))
+}
 
 /// How each subject's `[eta; kappa]` mode search is treated inside the outer loop — issue #21's
 /// arms, on one outer loop.
@@ -315,7 +401,6 @@ pub fn fit_trust_region_occasion_experimental(
     let mut model = initial.clone();
     let mut coordinates = read_coordinates(&model)?;
     let mut x_k = coordinates.to_vec();
-    let d = x_k.len();
 
     let (mut current_obj, mut current_eval) =
         objective_at(&model, population, policy, None, &mut counters)?;
@@ -336,16 +421,14 @@ pub fn fit_trust_region_occasion_experimental(
     if use_cache && !matches!(config.inner, OccasionInnerTreatment::InexactInner { .. }) {
         closure.record_modes(&mut cache);
     }
-    let mut grad_norm = derivatives
-        .gradient
-        .iter()
-        .map(|g| g * g)
-        .sum::<f64>()
+    let seeds_for_metric = cache_ref(&cache);
+    let (mut g_k, mut lower_k) =
+        assemble_occasion_metric(&model, population, policy, fit, seeds_for_metric.as_ref())?;
+    let mut grad_riemann = solve_cholesky(&lower_k, &derivatives.gradient)?;
+    let mut grad_norm = riemannian_inner_product(&g_k, &grad_riemann, &grad_riemann)
+        .abs()
         .sqrt();
 
-    let identity: Vec<Vec<f64>> = (0..d)
-        .map(|i| (0..d).map(|j| if i == j { 1.0 } else { 0.0 }).collect())
-        .collect();
     let mut delta = fit.initial_step.max(1.0);
     let delta_max = 100.0;
     let delta_min = 1e-12;
@@ -373,26 +456,21 @@ pub fn fit_trust_region_occasion_experimental(
             h_euc: &derivatives.hessian,
         };
         let grad_norm_sq = grad_norm * grad_norm;
-        let chi = curvature_disagreement_ratio(&derivatives.gradient, grad_norm_sq, &action)?;
+        let chi = curvature_disagreement_ratio(&grad_riemann, grad_norm_sq, &action)?;
         let used_curvature_fallback = chi >= CURVATURE_DISAGREEMENT_CEILING;
         let (eta, hit_boundary) = if used_curvature_fallback {
-            cauchy_point_fallback(
-                &derivatives.gradient,
-                grad_norm_sq,
-                chi * grad_norm_sq,
-                delta,
-            )
+            cauchy_point_fallback(&grad_riemann, grad_norm_sq, chi * grad_norm_sq, delta)
         } else {
             steihaug_toint_tcg(
-                &identity,
-                &identity,
+                &g_k,
+                &lower_k,
                 &derivatives.gradient,
                 &action,
                 delta,
                 cg_tol,
             )?
         };
-        let step_norm = eta.iter().map(|e| e * e).sum::<f64>().sqrt();
+        let step_norm = riemannian_inner_product(&g_k, &eta, &eta).abs().sqrt();
         let h_eta = action.apply(&eta)?;
         let g_dot_eta: f64 = derivatives
             .gradient
@@ -469,12 +547,22 @@ pub fn fit_trust_region_occasion_experimental(
                         closure.record_modes(&mut cache);
                     }
                     derivatives = next;
-                    grad_norm = derivatives
-                        .gradient
-                        .iter()
-                        .map(|g| g * g)
-                        .sum::<f64>()
-                        .sqrt();
+                    let seeds_for_metric = cache_ref(&cache);
+                    let (next_g, next_lower) = assemble_occasion_metric(
+                        &model,
+                        population,
+                        policy,
+                        fit,
+                        seeds_for_metric.as_ref(),
+                    )?;
+                    let next_grad_riemann = solve_cholesky(&next_lower, &derivatives.gradient)?;
+                    grad_norm =
+                        riemannian_inner_product(&next_g, &next_grad_riemann, &next_grad_riemann)
+                            .abs()
+                            .sqrt();
+                    g_k = next_g;
+                    lower_k = next_lower;
+                    grad_riemann = next_grad_riemann;
                 } else {
                     rejection_reason = Some(IterationRejectionReason::PoorModelAgreement);
                 }
@@ -562,11 +650,12 @@ pub fn fit_trust_region_occasion_experimental(
             config.inner.label()
         ),
         metric: format!(
-            "euclidean trust region (identity metric) on log-fixed x log-Cholesky-Omega x \
-             log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact joint_laplace \
-             over [eta; kappa]; model Hessian: exact conditional-term implicit-function-theorem \
-             curvature (Laplace log-determinant curvature excluded); log-determinant gradient: \
-             {logdet}; inner treatment: {}",
+            "riemannian trust region (block-diagonal [fixed; omega; pi; residual] \
+             expected-information metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega \
+             x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact \
+             joint_laplace over [eta; kappa]; model Hessian: exact conditional-term \
+             implicit-function-theorem curvature (Laplace log-determinant curvature excluded); \
+             log-determinant gradient: {logdet}; inner treatment: {}",
             config.inner.label()
         ),
         model: model.model.clone(),
@@ -921,6 +1010,99 @@ pub(crate) mod tests {
         ));
         assert!(result.metric.contains("log-Cholesky-Pi"));
         assert!(result.metric.contains("log-determinant curvature excluded"));
+    }
+
+    /// `assemble_occasion_metric` places each block at the offset `JointCoordinates::block_lengths`
+    /// (`p, o, k, r` — fixed, omega, pi, residual) implies, and every cross-block cell stays exactly
+    /// zero — catches an indexing bug that overlaps two blocks or silently smuggles a cross term in.
+    #[test]
+    fn metric_places_blocks_at_the_right_offsets_and_stays_block_diagonal() {
+        let model = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
+        let population = synthetic_cohort(&model, 8);
+        let policy = policy();
+        let fit = FitConfig::default();
+        let blocks = mantra_information::occasion_expected_information_blocks_cached(
+            &model,
+            &population,
+            &policy,
+            fit.finite_difference_step,
+            None,
+        )
+        .unwrap();
+        let (g, lower) =
+            assemble_occasion_metric(&model, &population, &policy, &fit, None).unwrap();
+
+        let p = blocks.fixed.len();
+        let o = blocks.omega.len();
+        let k = blocks.pi.len();
+        let r = blocks.residual.len();
+        let d = p + o + k + r;
+        assert_eq!(g.len(), d);
+        assert_eq!(lower.len(), d);
+
+        let ridge_bound = |value: f64| fit.metric_ridge * value.abs().max(1.0) * 10.0;
+        for i in 0..p {
+            for j in 0..p {
+                let tol = if i == j {
+                    ridge_bound(blocks.fixed[i][j])
+                } else {
+                    0.0
+                };
+                assert!((g[i][j] - blocks.fixed[i][j]).abs() <= tol.max(1e-9));
+            }
+        }
+        for i in 0..o {
+            for j in 0..o {
+                let tol = if i == j {
+                    ridge_bound(blocks.omega[i][j])
+                } else {
+                    0.0
+                };
+                assert!((g[p + i][p + j] - blocks.omega[i][j]).abs() <= tol.max(1e-9));
+            }
+        }
+        for i in 0..k {
+            for j in 0..k {
+                let tol = if i == j {
+                    ridge_bound(blocks.pi[i][j])
+                } else {
+                    0.0
+                };
+                assert!((g[p + o + i][p + o + j] - blocks.pi[i][j]).abs() <= tol.max(1e-9));
+            }
+        }
+        for i in 0..r {
+            for j in 0..r {
+                let tol = if i == j {
+                    ridge_bound(blocks.residual[i][j])
+                } else {
+                    0.0
+                };
+                assert!(
+                    (g[p + o + k + i][p + o + k + j] - blocks.residual[i][j]).abs()
+                        <= tol.max(1e-9)
+                );
+            }
+        }
+        // Every cross-block cell is exactly zero (never written).
+        for i in 0..p {
+            for j in p..d {
+                assert_eq!(g[i][j], 0.0, "fixed x other at ({i},{j})");
+                assert_eq!(g[j][i], 0.0, "other x fixed at ({j},{i})");
+            }
+        }
+        for i in p..p + o {
+            for j in p + o..d {
+                assert_eq!(g[i][j], 0.0, "omega x other at ({i},{j})");
+                assert_eq!(g[j][i], 0.0, "other x omega at ({j},{i})");
+            }
+        }
+        for i in p + o..p + o + k {
+            for j in p + o + k..d {
+                assert_eq!(g[i][j], 0.0, "pi x residual at ({i},{j})");
+                assert_eq!(g[j][i], 0.0, "residual x pi at ({j},{i})");
+            }
+        }
     }
 
     #[test]

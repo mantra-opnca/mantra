@@ -35,6 +35,11 @@ pub use occasion_population_closure::{
     OccasionPopulationClosure, SubjectOccasionLaplaceClosure,
 };
 
+mod occasion_information;
+pub use occasion_information::{
+    occasion_expected_information_blocks_cached, OccasionExpectedInformationBlocks,
+};
+
 pub mod matrix_free;
 pub use matrix_free::{
     directional_laplace_hessian_vector_product, matrix_free_conditional_gauss_newton,
