@@ -80,7 +80,7 @@ impl OccasionInnerTreatment {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct OccasionFitConfig {
     pub fit: FitConfig,
     pub inner: OccasionInnerTreatment,
@@ -112,6 +112,17 @@ pub struct OccasionFitResult {
     /// Subjects whose mode search had not converged at the final point.
     pub non_converged_subjects: usize,
     pub total_subjects: usize,
+    /// The full occasion-aware population evaluation at the final accepted point (issue #52 Stage
+    /// 4) — computed as part of the fit's own objective/gradient loop, so surfacing it here is
+    /// free; a caller wanting per-subject kappa modes, provenance, or carry-over diagnostics no
+    /// longer has to re-run `evaluate_population_occasion_aware` separately.
+    pub occasion_population_evaluation:
+        mantra_engine::occasion_population::OccasionPopulationEvaluation,
+    /// Kappa shrinkage/EBE diagnostics at the fitted point (issue #52 Stage 4), computed under
+    /// [`mantra_engine::OccasionDiagnosticsRequest::default`]. `None` only if that computation
+    /// itself errors — a diagnostics failure never fails the fit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diagnostics: Option<mantra_engine::PopulationDiagnostics>,
 }
 
 /// `[fixed; omega; pi; residual]` (this crate's chart) index of theta-order coordinate `t`.
@@ -535,6 +546,16 @@ pub fn fit_trust_region_occasion_experimental(
             format!("central finite difference (step {step:e}) with re-solved modes")
         }
     };
+    let model_id = model.model.id.0.clone();
+    let diagnostics = mantra_engine::compute_population_diagnostics_for_occasion_block(
+        &model,
+        population,
+        &model_id,
+        &current_eval,
+        &mantra_engine::OccasionDiagnosticsRequest::default(),
+        policy.generic_ode_solver,
+    )
+    .ok();
     Ok(OccasionFitResult {
         optimizer: format!(
             "trust_region_occasion_experimental[{}]",
@@ -556,6 +577,8 @@ pub fn fit_trust_region_occasion_experimental(
         counters,
         non_converged_subjects: current_eval.non_converged_subjects,
         total_subjects: current_eval.total_subjects,
+        occasion_population_evaluation: current_eval,
+        diagnostics,
     })
 }
 

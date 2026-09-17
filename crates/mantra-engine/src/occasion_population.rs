@@ -11,6 +11,8 @@ use mantra_data::SegmentedPopulation;
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 use crate::composed_latent_treatment::{
     evaluate_subject_occasion_aware_composed, CarryOverTreatment, ComposedCarrier,
@@ -105,7 +107,8 @@ pub struct OccasionPopulationSettings {
     pub population_carry_over_budget: Option<f64>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct OccasionSubjectEvaluation {
     pub subject: SubjectId,
     pub group_count: usize,
@@ -125,19 +128,22 @@ pub struct OccasionSubjectEvaluation {
     pub composed: Option<ComposedLatentTreatmentResult>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct OccasionSubjectFailure {
     pub subject: SubjectId,
     pub message: String,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "outcome", rename_all = "snake_case", deny_unknown_fields)]
 pub enum OccasionSubjectOutcome {
     Evaluated(Box<OccasionSubjectEvaluation>),
     Failed(OccasionSubjectFailure),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct OccasionPopulationEvaluation {
     /// `Σ laplace_nll` over every subject; `None` when any subject failed.
     pub objective: Option<f64>,

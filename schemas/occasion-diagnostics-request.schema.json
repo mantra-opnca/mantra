@@ -1,0 +1,47 @@
+{
+  "$defs": {
+    "KappaShrinkageCandidate": {
+      "description": "Which of Stage 3's five named candidates ([`validation/iov/SHRINKAGE.md`]) a report was\ncomputed under. A report always states this explicitly rather than letting a caller assume\n\"the\" shrinkage number — the same \"state the expectation/treatment explicitly\" requirement this\nrepo already applies to any FIM-adjacent quantity. All five are implemented; each was added to\nthis enum only once implemented (an unimplemented variant that silently no-ops or panics would\nbe worse than not having the variant at all).",
+      "enum": [
+        "posterior_variance",
+        "pooled",
+        "per_index",
+        "stratified",
+        "geometry_first"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.occasion-diagnostics-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A caller's request for occasion-level kappa shrinkage diagnostics (issue #52 Stage 4): which\ncandidates to compute, and how much per-(subject, occasion-group) detail to keep. Mirrors\n`mantra_geometry::GeometryRequest`'s shape (a versioned, schema'd document rather than CLI\nflags) so this request can be exchanged, checked into a run bundle, and validated the same way.",
+  "properties": {
+    "candidates": {
+      "default": [
+        "posterior_variance",
+        "pooled",
+        "per_index",
+        "stratified"
+      ],
+      "description": "Which of [`KappaShrinkageCandidate`]'s five candidates to compute. List membership is the\nonly opt-in mechanism ([`KappaShrinkageCandidate::default_candidates`]'s own doc comment):\nduplicates are preserved, not deduplicated, matching\n[`compute_occasion_population_diagnostics`].",
+      "items": {
+        "$ref": "#/$defs/KappaShrinkageCandidate"
+      },
+      "type": "array"
+    },
+    "include_subject_detail": {
+      "default": false,
+      "description": "Whether the returned [`OccasionPopulationDiagnostics.subjects`] detail array is kept.\n`false` by default: at K = 181 cohort scale that per-(subject, occasion-group) detail is\n~13MB, roughly three orders of magnitude larger than the five `kappa_shrinkage` rollups\n(`validation/iov/README.md`), so most callers want the rollups only.",
+      "type": "boolean"
+    },
+    "schema_version": {
+      "const": "mantra.occasion-diagnostics-request/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version"
+  ],
+  "title": "MANTRA occasion-level kappa shrinkage diagnostics request",
+  "type": "object"
+}

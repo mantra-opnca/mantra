@@ -14,7 +14,7 @@ reference: [`docs/model-ir.md`](../../docs/model-ir.md); series and dose-tag bin
 | 1 | Typed substrate: events v1alpha5 (declared series, dose tags), data-binding v1alpha2 (OCC/series/tag columns lowered to events), model v1alpha5 occasion-level blocks, occasion schedule and `mantra inspect-occasions` | **Complete — evidence below** |
 | 2 | Research: inner-problem dimensionality and identifiability (latent-treatment strategies, recovery, ω/π confounding, π → 0 boundary) → decision gate 1 | **Complete — Decision Gate 1 is decided (§7).** All five RQ1 latent treatments are implemented for both Stage 2-supported kernels and compared on shared designs (§4), composed into one evaluator whose fallback is gated by a nats-calibrated carry-over check (§5), and measured on the K = 181 acceptance scenario (§5). RQ2–RQ4 have an estimator and their full evidence (§6): ω/π recovery against an exact control and the 3D oracle, identifiability in (log ω², log π²), and π → 0. Gate 1 added four guards — nats screening, a per-switch carry-over tolerance, a far-root mode guard, and a population carry-over budget — and chose `ComposedLatentTreatmentPolicy::production()` from their evidence (§7, [`STRATEGIES.md`](STRATEGIES.md)) |
 | 3 | Research: shrinkage and EBE diagnostics under IOV (pooled vs per-index vs posterior-variance vs stratified vs geometry-first) → decision gate 2 | **Complete — Decision Gate 2 is decided (§9, [`SHRINKAGE.md`](SHRINKAGE.md)).** All five candidates are implemented, compared on shared designs, and measured at K = 181 cohort scale. Unlike Gate 1, Gate 2 does not pick a winner: production reports all five together, with `GeometryFirst` opt-in (≈3,300× the other four's cost at cohort scale) and the other four (`KappaShrinkageCandidate::default_candidates()`) computed by default. A properly powered recovery-accuracy check stays open in issue #52 as a loose end, not a blocker. |
-| 4 | Production completion across kernels, information, fitting, simulation, diagnostics | Pending |
+| 4 | Production completion across kernels, information, fitting, simulation, diagnostics | **In progress.** User-facing API surfacing is landed (§10): `kappa_shrinkage` on `PopulationDiagnostics`, `OccasionDiagnosticsRequest`, `RuntimePolicy.occasion_latent_treatment`, `mantra diagnostics --bundle`, and `mantra fit-occasion`. Still open: Gate A (a scalable log-determinant backend), Gate B (an expected-information Π block wired into `fit_rtr` proper), `information`/`geometry` support, and a K = 181 fit. |
 
 Occasion-level packages already load, validate, and hash. Execution is implemented for exactly two
 kernels — the analytical one-compartment kernel and `generic_ode` — under all five Stage 2
@@ -1396,3 +1396,83 @@ A properly powered recovery-accuracy check (repeated draws, or a wider informati
 negative result above) is real, unresolved work — but no candidate's inclusion depends on it, so it
 does not block closing the gate. It stays tracked in #52 as a loose end, the same way
 `linearized_kappa`'s speed and adaptive lookahead stayed open after Decision Gate 1 closed.
+
+## 10. Production surfacing: schema, CLI, and run bundles (Stage 4)
+
+The user-facing API wiring `SHRINKAGE.md` deferred to Stage 4 (`kappa_shrinkage`'s schema section,
+every CLI/schema wiring question it raised, and the opt-in-vs-default expression) is landed.
+
+### `kappa_shrinkage` on `PopulationDiagnostics`
+
+`crate::occasion_diagnostics`'s types (`KappaShrinkageCandidate`, `KappaShrinkage` and its five
+payload variants, `OccasionPopulationDiagnostics`) now derive `Serialize`/`Deserialize`/
+`JsonSchema`, and a new `OccasionDiagnosticsRequest` (`mantra.occasion-diagnostics-request/v1alpha1`,
+`schemas/occasion-diagnostics-request.schema.json`) mirrors `GeometryRequest`'s shape: a
+`candidates` list (defaulting to `KappaShrinkageCandidate::default_candidates()`, per §9's decided
+default) and an `include_subject_detail` flag (default `false` — the per-subject detail array is
+~13MB at K = 181 cohort scale, three orders of magnitude larger than the five rollups; §9's own
+"worth flagging for Stage 4's schema design" note).
+
+`PopulationDiagnostics` gains two additive fields on the same `mantra.diagnostics-report/v1alpha1`
+schema (no version bump, matching how `variability` was added): `kappa_shrinkage:
+Option<OccasionPopulationDiagnostics>` and `eta_level_diagnostics_computed: bool`. `None` means the
+model has no occasion-level block at all (structurally inapplicable, the field is omitted from
+JSON, never serialized as `null`); `Some(report)` with an empty inner `kappa_shrinkage` list means
+an occasion block exists but the request's candidate list was empty. `compute_population_diagnostics`
+now rejects an occasion-block model explicitly; a new sibling,
+`compute_population_diagnostics_for_occasion_block`, computes the occasion-block report and leaves
+`eta_shrinkage`/`residuals`/`subjects`/`variability`/`epsilon_shrinkage` empty/placeholder
+(`eta_level_diagnostics_computed: false` states this explicitly, never a fabricated zero) — building
+the real joint eta+kappa CWRES/leverage/NPDE formulas is a new diagnostics algorithm, not schema/CLI
+wiring, and stays out of scope here (the same judgment already applied to `fit_rtr`'s Π-metric).
+
+### `RuntimePolicy.occasion_latent_treatment`
+
+A named preset (`OccasionLatentTreatmentMode::{Production, JointLaplace}`, mirroring
+`UnidentifiableEtaPolicy`), not the raw `ComposedLatentTreatmentPolicy` struct — that struct
+deliberately has no default. `Production` is `ComposedLatentTreatmentPolicy::production()` (§7's
+decision), the default. **Consulted only by forward-evaluation paths** (`mantra diagnostics`'s
+occasion-block branch): `mantra fit-occasion`'s closure is mathematically defined only under the
+exact `joint_laplace` treatment (§5's composed policy makes the population objective piecewise in
+θ, non-differentiable at switch boundaries), so the fitter is fixed to `joint_laplace` regardless of
+this setting and never exposes the choice.
+
+### `mantra diagnostics` and `mantra fit-occasion`
+
+`mantra diagnostics` now detects an occasion-level block and branches to
+`evaluate_population_occasion_aware` + `compute_population_diagnostics_for_occasion_block`, with a
+new `--occasion-diagnostics-request <path>` flag. It also gains `--bundle`/`--overwrite` (it had
+neither before — a diagnostics-only run had no atomic-capture route at all), capturing
+`diagnostics.json` always and, for an occasion-block model, `occasion-diagnostics-request.json` and
+`occasion-population-evaluation.json` as their own artifacts (a genuinely different type from the
+eta-only `PopulationEvaluation` `mantra fit` already captures under `subject-results`).
+
+`mantra fit-occasion` is a new, separate subcommand wrapping
+`fit_trust_region_occasion_experimental` — not a new `mantra fit --optimizer` value, because
+`OccasionFitResult` is not `FitResult`-shaped (no `uncertainty` field, a bespoke config type) and
+forcing it into that shape would need an invasive breaking change. It requires
+`--acknowledge-no-uncertainty` (Gate B: no expected-information Π block exists yet, so parameter
+uncertainty cannot be estimated) and defaults `--inner-treatment` to `warm-start-with-predictor`,
+matching `validation/iov_fitting/README.md` §4 Gate B's measured recommendation rather than plain
+`warm-start`. `OccasionFitResult` now also carries the fit's own final
+`occasion_population_evaluation` and a `diagnostics: Option<PopulationDiagnostics>` (computed the
+same way `fit_with_optimizer` auto-populates its own `diagnostics` field) — both were computed
+internally already and previously discarded. Its bundle captures `estimates.json`,
+`configuration.json`, `occasion-population-evaluation.json`, and `diagnostics.json` (reusing the
+`population_diagnostics` artifact kind unchanged, since the payload type is identical regardless of
+which fitter produced it).
+
+Covered by `crates/mantra-cli/tests/occasion_diagnostics_cli.rs` and
+`crates/mantra-cli/tests/fit_occasion_cli.rs` — each test targets a specific plausible wrong
+implementation (silently dropping `kappa_shrinkage` from a bundle, defaulting to the wrong candidate
+set, `include_subject_detail` parsed but not consulted, `Option::None` serializing as `null`
+instead of being omitted, `--acknowledge-no-uncertainty` added but not enforced), not a bare round
+trip.
+
+### Still open
+
+Gate A (a scalable log-determinant backend), Gate B (an expected-information Π block wired into
+`fit_rtr` proper, so `fit_fisher`/`fit_natural_gradient` can reach an IOV model and parameter
+uncertainty becomes available), `information`/`geometry` support for an occasion-block model, a K =
+181 fit, and a `generic_ode` fit (the closure and carrier are tested on it; the fitter is not yet
+exercised there).

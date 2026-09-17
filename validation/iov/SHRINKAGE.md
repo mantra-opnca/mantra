@@ -241,8 +241,13 @@ incorrectly, so no new guard code was needed; recorded here rather than adding a
   candidate defect — and this does not block the gate, since no candidate's inclusion depends on
   it. It stays tracked in issue #52 as a loose end, the same way `linearized_kappa`'s speed and
   adaptive lookahead stayed open after Decision Gate 1 closed.
-- The `kappa_shrinkage` schema section itself, and every CLI/schema wiring question it raises
+- ~~The `kappa_shrinkage` schema section itself, and every CLI/schema wiring question it raises
   (nesting, field naming, whether `GeometryFirst`'s absence from a report is distinguishable from
-  it being computed and empty) — Stage 4's job.
+  it being computed and empty) — Stage 4's job.~~ **Landed** (`validation/iov/README.md` §10):
+  `kappa_shrinkage: Option<OccasionPopulationDiagnostics>` on `PopulationDiagnostics`, nested one
+  level under the candidate it came from (`KappaShrinkage`'s own enum tag); `GeometryFirst`'s
+  absence is exactly "not present in the `kappa_shrinkage` list," distinguishable from "present
+  with an empty distribution" by construction, since a requested candidate always contributes at
+  least one entry when the underlying evaluation succeeded.
 - Every value above is a *default*, not a bound: a caller can always request `GeometryFirst`
   explicitly, the same way `enable_shash` can always be forced on below its own auto-enable count.

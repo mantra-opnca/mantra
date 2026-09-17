@@ -252,6 +252,535 @@
       ],
       "type": "object"
     },
+    "KappaCoordinateProvenance": {
+      "description": "A kappa coordinate's relationship to the Newton search that produced a latent-treatment\nresult (issue #52 Stage 3): whether it was actually searched, pinned to its conditional prior\nmean by screening (`crate::shrink_to_prior_mean`, or composed screening), or never entered the\nlatent vector at all because `crate::structural_marginalization` trimmed its whole group away.\n\nThis is the one classification every Stage 3 shrinkage/EBE candidate must consult before\ntouching a kappa coordinate's mode or posterior variance: a pinned coordinate's value is\ndeterministic given the identified coordinates and the prior (not an independent draw about\n`π`), and a marginalized group has no realized value or posterior variance at all — conflating\neither with a freely estimated coordinate is exactly the wrong-implementation failure mode\n`validation/iov/SHRINKAGE.md` documents for the pooled/per-index/stratified candidates.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Freely searched by the Newton mode search.",
+          "properties": {
+            "kind": {
+              "const": "estimated",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Pinned to its conditional prior mean by screening; `conditional_prior_variance` is\n`Π_UU - Π_UA Π_AA⁻¹ Π_AU` for this coordinate, the conditional variance under the prior\nalone given the identified coordinates (`crate::shrink_to_prior_mean`'s own conditional-mean\nalgebra, `κ_U = Π_UA Π_AA⁻¹ κ_A`, extended to its matching variance term).",
+          "properties": {
+            "conditional_prior_variance": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "pinned",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "conditional_prior_variance"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Trimmed away by structural marginalization: never entered the latent vector.",
+          "properties": {
+            "kind": {
+              "const": "marginalized",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "KappaIndexBucket": {
+      "additionalProperties": false,
+      "description": "One occasion-index bucket of the per-index candidate's profile for one kappa dimension `l`.\n\n`sd_shrinkage_percent`/`var_shrinkage_percent` are `None` whenever `estimated_count <\nMIN_INDEX_BUCKET_ESTIMATED_COUNT` — a bucket with too few `Estimated` coordinates to say\nanything about spread reports as explicitly unsupported rather than as a spurious 100% (`SD` of\nzero or one points) or a noisy near-100%. `low_n` restates that gate as a `bool` so a caller can\nfilter on it without pattern-matching two `Option`s; the two must always agree.",
+      "properties": {
+        "empirical_mean": {
+          "description": "Sample mean of `{κ̂_{i,g,l} : index(i,g) = index, Estimated}`. `0.0` when `estimated_count\n== 0` (not itself gated by `low_n`, since a mean of zero points is unambiguous, unlike SD).",
+          "format": "double",
+          "type": "number"
+        },
+        "empirical_sd": {
+          "description": "Sample SD (ddof = 1). `0.0` when `estimated_count < 2`.",
+          "format": "double",
+          "type": "number"
+        },
+        "estimated_count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "low_n": {
+          "description": "`true` iff `estimated_count < MIN_INDEX_BUCKET_ESTIMATED_COUNT`.",
+          "type": "boolean"
+        },
+        "marginalized_count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pinned_count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sd_shrinkage_percent": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "var_shrinkage_percent": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "index",
+        "estimated_count",
+        "empirical_mean",
+        "empirical_sd",
+        "pinned_count",
+        "marginalized_count",
+        "low_n"
+      ],
+      "type": "object"
+    },
+    "KappaShrinkage": {
+      "description": "Population- and dimension-level rollup for one kappa dimension `l`, tagged by which candidate\nproduced it (except [`Self::GeometryFirst`], which is population-level only — see its own doc\ncomment). Each variant reports a genuinely different statistic (posterior curvature, empirical\nspread of point estimates at various granularities, or information-weighted distance); keeping\nthem as distinct payloads rather than optional fields on one struct means a field's meaning\nnever depends on which candidate ran.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The posterior-variance candidate's rollup for one kappa dimension `l`.\n`mean_individual_shrinkage_percent` is `(1 - mean(posterior_variance)/Π_ll) * 100` over\n[`KappaCoordinateProvenance::Estimated`] coordinates only — the exact analogue of\n`crate::diagnostics::EtaShrinkage::mean_individual_shrinkage_percent`. Pinned coordinates get\ntheir own separate mean (`pinned_mean_shrinkage_percent`), never folded into the same average:\na pinned coordinate's variance is a property of the prior and the identified coordinates alone,\nnot of what this subject's data said about `l`, so mixing the two would make the estimated\nnumber's meaning depend on how much screening a policy happened to do.",
+          "properties": {
+            "candidate": {
+              "const": "posterior_variance",
+              "type": "string"
+            },
+            "estimated_count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "marginalized_count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mean_individual_shrinkage_percent": {
+              "format": "double",
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            },
+            "pinned_count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "pinned_mean_shrinkage_percent": {
+              "description": "`None` when no coordinate of this dimension was pinned anywhere in the population.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "population_variance": {
+              "description": "`Π_ll`, the occasion-level population variance for this kappa dimension.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "candidate",
+            "name",
+            "population_variance",
+            "estimated_count",
+            "mean_individual_shrinkage_percent",
+            "pinned_count",
+            "marginalized_count"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The pooled candidate's rollup for one kappa dimension `l` — the occasion-level analogue of\n`crate::diagnostics::EtaShrinkage`: `sd_shrinkage_percent = (1 - SD{κ̂}/π_l) * 100` and\n`var_shrinkage_percent = (1 - Var{κ̂}/Π_ll) * 100`, both over every\n[`KappaCoordinateProvenance::Estimated`] `(subject, occasion)` coordinate of dimension `l`,\npooled across the whole population.\n\n[`KappaCoordinateProvenance::Pinned`] and [`KappaCoordinateProvenance::Marginalized`]\ncoordinates are excluded from the pooled set entirely, not down-weighted or zero-filled: a\npinned coordinate sits exactly at its conditional prior mean by construction, so folding it in\nwould shrink the empirical spread — and therefore inflate the reported shrinkage — for a reason\nthat has nothing to do with what the *estimated* coordinates' data said. `estimated_count`,\n`pinned_count`, and `marginalized_count` are reported alongside the statistic so a caller can\ntell \"the estimated coordinates really shrank\" from \"almost everything was pinned and only a\nfew coordinates went into the pool.\"",
+          "properties": {
+            "candidate": {
+              "const": "pooled",
+              "type": "string"
+            },
+            "empirical_mean": {
+              "description": "Sample mean of `{κ̂_{i,g,l} : Estimated}`. `0.0` when `estimated_count == 0`.",
+              "format": "double",
+              "type": "number"
+            },
+            "empirical_sd": {
+              "description": "Sample SD (ddof = 1) of the same set. `0.0` when `estimated_count < 2`.",
+              "format": "double",
+              "type": "number"
+            },
+            "estimated_count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "marginalized_count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "pinned_count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "population_sd": {
+              "description": "`sqrt(Π_ll)`.",
+              "format": "double",
+              "type": "number"
+            },
+            "population_variance": {
+              "description": "`Π_ll`, the occasion-level population variance for this kappa dimension.",
+              "format": "double",
+              "type": "number"
+            },
+            "sd_shrinkage_percent": {
+              "format": "double",
+              "type": "number"
+            },
+            "var_shrinkage_percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "candidate",
+            "name",
+            "population_variance",
+            "population_sd",
+            "estimated_count",
+            "empirical_mean",
+            "empirical_sd",
+            "sd_shrinkage_percent",
+            "var_shrinkage_percent",
+            "pinned_count",
+            "marginalized_count"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The per-index candidate's rollup for one kappa dimension `l` — [`PooledKappaShrinkage`]'s same\nSD/variance-of-EBE formula, but reported as a profile over occasion-index buckets\n([`OccasionSubjectKappaDiagnostic::index`]) instead of one number pooling the whole population.\n`buckets` is sorted ascending by `index` and includes every index observed anywhere in the\npopulation for this dimension, even one with zero `Estimated` coordinates (reported with\n`low_n: true`, not omitted — a missing bucket and a low-n bucket are different facts).",
+          "properties": {
+            "buckets": {
+              "items": {
+                "$ref": "#/$defs/KappaIndexBucket"
+              },
+              "type": "array"
+            },
+            "candidate": {
+              "const": "per_index",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "population_sd": {
+              "description": "`sqrt(Π_ll)`.",
+              "format": "double",
+              "type": "number"
+            },
+            "population_variance": {
+              "description": "`Π_ll`, the occasion-level population variance for this kappa dimension.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "candidate",
+            "name",
+            "population_variance",
+            "population_sd",
+            "buckets"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The stratified candidate's rollup for one kappa dimension `l` — [`StratumCell`]s bucketed by\n[`OccasionInformativeness`] (timeline-derived, independent of any screening/marginalization\npolicy choice) crossed with [`KappaCoordinateProvenance`]. `validation/iov/SHRINKAGE.md`'s\nanti-circularity requirement: the stratum boundaries are always `OccasionInformativeness`, never\nthe screening rule's own threshold or outcome — a stratification on the policy's own cutoff\nwould trivially read \"100% shrinkage below threshold\" by construction, since the cutoff is what\ndecides `Pinned` vs. `Estimated` in the first place. Provenance is only ever a secondary\ncross-tab within an already policy-independent stratum.\n\nWhere `Pooled`/`PerIndex` exclude `Pinned`/`Marginalized` coordinates from their reported\nnumbers entirely, `Stratified` exists specifically so those populations get their own reported\nsummary instead of silently vanishing from every other candidate's pool.\n\n`cells` is sorted ascending by `(informativeness, variant order Estimated < Pinned <\nMarginalized)` — `OccasionInformativeness`'s own declared order runs least- to\nmost-informative (`StructurallyNonInformative`, `CarryOverOnly`, `DirectlyObserved`).",
+          "properties": {
+            "candidate": {
+              "const": "stratified",
+              "type": "string"
+            },
+            "cells": {
+              "items": {
+                "$ref": "#/$defs/StratumCell"
+              },
+              "type": "array"
+            },
+            "name": {
+              "type": "string"
+            },
+            "population_sd": {
+              "description": "`sqrt(Π_ll)`.",
+              "format": "double",
+              "type": "number"
+            },
+            "population_variance": {
+              "description": "`Π_ll`, the occasion-level population variance for this kappa dimension.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "candidate",
+            "name",
+            "population_variance",
+            "population_sd",
+            "cells"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The geometry-first candidate's population-level rollup: a distribution summary of\n`κ̂_g^T I_g(κ̂_g) κ̂_g` (see [`OccasionSubjectKappaDiagnostic::information_distance`]) over every\noccasion group whose kappa vector was fully evaluated (i.e. not\n[`KappaCoordinateProvenance::Marginalized`]) anywhere in the population.\n\nUnlike every other [`KappaShrinkage`] variant, this is **not** per kappa dimension — `d_info²_g`\nis a joint quadratic form over a group's whole kappa vector, so exactly one\n`GeometryFirstKappaShrinkage` is produced regardless of `kappa_dim` (see the module doc comment).\n\nMedian/p90 rather than mean/SD, matching how this repo already reports a distribution rather\nthan collapsing it to one number when spread itself is the point (Stage 2's own evidence tables,\n`validation/iov/README.md`) — an information-weighted distance has no natural population scale\nto normalize a mean by the way `sd_shrinkage_percent` normalizes by `π_l`, so a percentile\nprofile is the more honest summary.\n\n[`Estimated`](KappaCoordinateProvenance::Estimated) and\n[`Pinned`](KappaCoordinateProvenance::Pinned) groups are kept in separate distributions for the\nsame reason every other candidate here never averages the two: a pinned group's information\ndistance is a *predicted* quantity from a value screening chose rather than searched for, not a\ndata-driven one.",
+          "properties": {
+            "candidate": {
+              "const": "geometry_first",
+              "type": "string"
+            },
+            "estimated_count": {
+              "description": "Groups where every kappa coordinate is [`Estimated`](KappaCoordinateProvenance::Estimated).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "estimated_median_information_distance": {
+              "description": "`None` when `estimated_count == 0`.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "estimated_p90_information_distance": {
+              "description": "`None` when `estimated_count == 0`.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "marginalized_count": {
+              "description": "Groups where every kappa coordinate is [`Marginalized`](KappaCoordinateProvenance::Marginalized).\nNo information distance exists for these, by construction — see\n[`OccasionSubjectKappaDiagnostic::information_distance`].",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mixed_provenance_count": {
+              "description": "Groups with a mix of [`Estimated`](KappaCoordinateProvenance::Estimated) and\n[`Pinned`](KappaCoordinateProvenance::Pinned) coordinates (possible only when `kappa_dim >\n1`; every fixture in this repo today has `kappa_dim == 1`, so this is always `0` in practice)\n— folded into `estimated_count`'s distribution, since the group's Fisher information still\nreflects real data curvature on at least one coordinate, but counted separately here so that\nfact isn't hidden.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "pinned_count": {
+              "description": "Groups where every kappa coordinate is [`Pinned`](KappaCoordinateProvenance::Pinned).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "pinned_median_information_distance": {
+              "description": "`None` when `pinned_count == 0`.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "candidate",
+            "estimated_count",
+            "pinned_count",
+            "marginalized_count",
+            "mixed_provenance_count"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "KappaShrinkageCandidate": {
+      "description": "Which of Stage 3's five named candidates ([`validation/iov/SHRINKAGE.md`]) a report was\ncomputed under. A report always states this explicitly rather than letting a caller assume\n\"the\" shrinkage number — the same \"state the expectation/treatment explicitly\" requirement this\nrepo already applies to any FIM-adjacent quantity. All five are implemented; each was added to\nthis enum only once implemented (an unimplemented variant that silently no-ops or panics would\nbe worse than not having the variant at all).",
+      "enum": [
+        "posterior_variance",
+        "pooled",
+        "per_index",
+        "stratified",
+        "geometry_first"
+      ],
+      "type": "string"
+    },
+    "OccasionInformativeness": {
+      "description": "What the timeline alone says about whether a group's effects can reach the likelihood.",
+      "oneOf": [
+        {
+          "const": "structurally_non_informative",
+          "description": "No included (observed or censored) observation is ordered at or after the group's first\nrecord, so its effects cannot affect any likelihood term.",
+          "type": "string"
+        },
+        {
+          "const": "carry_over_only",
+          "description": "The group contains no included observation, but later observations exist; its effects\ncan reach the likelihood only through carried-over state or doses.",
+          "type": "string"
+        },
+        {
+          "const": "directly_observed",
+          "description": "The group contains at least one included observation.",
+          "type": "string"
+        }
+      ]
+    },
+    "OccasionPopulationDiagnostics": {
+      "additionalProperties": false,
+      "description": "The full occasion-level shrinkage/EBE report for one or more candidates (issue #52 Stage 3).",
+      "properties": {
+        "candidates": {
+          "description": "Exactly the slice [`compute_occasion_population_diagnostics`] was called with, in the same\norder (duplicates preserved, not deduplicated — a caller who passes the same candidate\ntwice gets its `KappaShrinkage` entries twice, which is wasteful but not incorrect, and\ndeduplicating silently would hide a caller bug instead of just costing it some time).",
+          "items": {
+            "$ref": "#/$defs/KappaShrinkageCandidate"
+          },
+          "type": "array"
+        },
+        "kappa_shrinkage": {
+          "description": "One entry per (kappa dimension, requested candidate) pair, in `candidates` order within\neach dimension (`KappaShrinkageCandidate::GeometryFirst` contributes exactly one entry\ntotal instead, appended last — see [`GeometryFirstKappaShrinkage`]'s doc comment).",
+          "items": {
+            "$ref": "#/$defs/KappaShrinkage"
+          },
+          "type": "array"
+        },
+        "model_hash": {
+          "type": "string"
+        },
+        "provenance_summary": {
+          "$ref": "#/$defs/ProvenanceSummary"
+        },
+        "subjects": {
+          "description": "One entry per (subject, occasion group) that was actually evaluated; a failed subject\ncontributes nothing here (its outcome carries the failure separately in `evaluation`).\nCandidate-independent except `information_distance`, which is populated only when\n`candidates` includes `GeometryFirst` — every other field here (`kappa`,\n`kappa_posterior_variance`, `provenance`) is the same regardless of which candidates were\nrequested, so this list is never duplicated per candidate.",
+          "items": {
+            "$ref": "#/$defs/OccasionSubjectKappaDiagnostic"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "model_hash",
+        "candidates",
+        "kappa_shrinkage",
+        "subjects",
+        "provenance_summary"
+      ],
+      "type": "object"
+    },
+    "OccasionSubjectKappaDiagnostic": {
+      "additionalProperties": false,
+      "description": "One occasion group's kappa diagnostic for one subject.",
+      "properties": {
+        "group": {
+          "description": "The group's index within this subject's own schedule (`OccasionGroup::index`), matching the\nlatent-vector layout `crate::occasions::kappa_slot_map` uses.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "index": {
+          "description": "This group's occasion-ordinal position within the subject's own timeline, for\n[`KappaShrinkageCandidate::PerIndex`]'s bucketing. Under `OccasionSharing::Independent`\n(one draw per occasion) this is exactly that occasion's own `Occasion::ordinal`. Under\n`OccasionSharing::PooledByKey` a single group can span several occasions sharing one draw,\nso this is the *earliest* ordinal among them — a deliberate simplification, not a claim that\npooled groups have a single well-defined position; `group.label` (the pooling key) would be\nthe more faithful bucketing key for a pooled design, and stays available on this struct for\na future candidate to use instead of `index`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "information_distance": {
+          "description": "`κ̂_g^T I_g(κ̂_g) κ̂_g`, [`KappaShrinkageCandidate::GeometryFirst`]'s information-weighted\ndistance over this group's *whole* kappa vector jointly (not per dimension — see\n[`GeometryFirstKappaShrinkage`]). `None` under every other candidate (never computed, since\nit requires this module's one deliberate re-evaluation), and `None` under `GeometryFirst`\nitself when any coordinate of this group is [`KappaCoordinateProvenance::Marginalized`] — a\nmarginalized group's kappa was never part of any evaluated problem, so no information\ndistance exists to report, fabricated or otherwise. A\n[`KappaCoordinateProvenance::Pinned`] coordinate's contribution here is a *predicted*\nquantity (computed the way it would have been estimated, not from data that actually moved\nit) — reported, but `provenance` still marks it as pinned.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "informativeness": {
+          "$ref": "#/$defs/OccasionInformativeness"
+        },
+        "kappa": {
+          "description": "`kappa_ids.len()` values, in model order.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "kappa_posterior_variance": {
+          "description": "One per kappa dimension, same order as `kappa`. `None` only for a\n[`KappaCoordinateProvenance::Marginalized`] coordinate — no posterior variance is fabricated\nfor it. A [`KappaCoordinateProvenance::Pinned`] coordinate reports its conditional prior\nvariance here, not a data-informed posterior; consult `provenance` to tell them apart.",
+          "items": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "label": {
+          "type": "string"
+        },
+        "provenance": {
+          "items": {
+            "$ref": "#/$defs/KappaCoordinateProvenance"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "group",
+        "index",
+        "label",
+        "informativeness",
+        "kappa",
+        "kappa_posterior_variance",
+        "provenance"
+      ],
+      "type": "object"
+    },
     "ParameterDomain": {
       "oneOf": [
         {
@@ -363,6 +892,33 @@
         "excluded"
       ],
       "type": "string"
+    },
+    "ProvenanceSummary": {
+      "additionalProperties": false,
+      "description": "Total kappa-coordinate counts by provenance, across every subject and dimension.",
+      "properties": {
+        "estimated": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "marginalized": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pinned": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "estimated",
+        "pinned",
+        "marginalized"
+      ],
+      "type": "object"
     },
     "ResidualRecord": {
       "additionalProperties": false,
@@ -491,6 +1047,111 @@
       ],
       "type": "string"
     },
+    "StratumCell": {
+      "description": "One `(informativeness, provenance)` cell of the stratified candidate's report for one kappa\ndimension `l`. One variant per provenance rather than optional fields on a single struct, same\nreasoning as [`KappaShrinkage`]: `Estimated` and `Pinned` cells report genuinely different\nstatistics (empirical spread of freely searched values vs. how much a pinned population's\n*prior-conditional* variance fell below `Π_ll`), and a `Marginalized` cell has no variance\nstatistic to report at all.\n\nOnly cells with a nonzero count are ever produced — unlike\n[`KappaIndexBucket`], where every occasion index has a structural expectation of being\ncontributed to by every subject that reaches it (so a missing bucket and a low-n bucket are\ndifferent facts worth telling apart), a `(informativeness, provenance)` combination that no\ncoordinate anywhere in the population actually landed in is unambiguously \"did not occur\" for\nthis finite, already-evaluated population, not a gap that could hide something.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "[`PooledKappaShrinkage`]'s same SD/variance-of-EBE formula, restricted to the `Estimated`\ncoordinates of one [`OccasionInformativeness`] stratum.",
+          "properties": {
+            "empirical_mean": {
+              "format": "double",
+              "type": "number"
+            },
+            "empirical_sd": {
+              "format": "double",
+              "type": "number"
+            },
+            "estimated_count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "informativeness": {
+              "$ref": "#/$defs/OccasionInformativeness"
+            },
+            "provenance": {
+              "const": "estimated",
+              "type": "string"
+            },
+            "sd_shrinkage_percent": {
+              "format": "double",
+              "type": "number"
+            },
+            "var_shrinkage_percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "provenance",
+            "informativeness",
+            "estimated_count",
+            "empirical_mean",
+            "empirical_sd",
+            "sd_shrinkage_percent",
+            "var_shrinkage_percent"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "How much this stratum's `Pinned` coordinates were pinned by:\n`(1 - mean(conditional_prior_variance)/Π_ll) * 100`, the same formula\n[`PosteriorVarianceKappaShrinkage::pinned_mean_shrinkage_percent`] uses — a pinned\ncoordinate has no empirical spread of its own (it is deterministic given the identified\ncoordinates and the prior), so a variance-ratio statistic, not an SD-of-EBE one, is the\nonly well-defined number here.",
+          "properties": {
+            "informativeness": {
+              "$ref": "#/$defs/OccasionInformativeness"
+            },
+            "mean_shrinkage_percent": {
+              "description": "`None` only if `Π_ll <= 0.0` (a degenerate design) — never fabricated when\n`pinned_count > 0` and the prior is non-degenerate.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "pinned_count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "provenance": {
+              "const": "pinned",
+              "type": "string"
+            }
+          },
+          "required": [
+            "provenance",
+            "informativeness",
+            "pinned_count"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A trimmed stratum: count only, no variance statistic exists to report\n(`crate::occasion_execution::KappaCoordinateProvenance::Marginalized`'s own \"never\nfabricate a number for a coordinate that was never part of any evaluated problem\" rule).",
+          "properties": {
+            "informativeness": {
+              "$ref": "#/$defs/OccasionInformativeness"
+            },
+            "marginalized_count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "provenance": {
+              "const": "marginalized",
+              "type": "string"
+            }
+          },
+          "required": [
+            "provenance",
+            "informativeness",
+            "marginalized_count"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "SubjectDiagnostic": {
       "additionalProperties": false,
       "description": "Subject-level empirical Bayes estimates and geometry diagnostics.",
@@ -601,11 +1262,27 @@
     "epsilon_shrinkage": {
       "$ref": "#/$defs/EpsilonShrinkage"
     },
+    "eta_level_diagnostics_computed": {
+      "default": true,
+      "description": "`false` only for an occasion-level model (issue #52 Stage 4):\n`eta_shrinkage`/`residuals`/`subjects`/`variability`/`epsilon_shrinkage` are not computed\n(empty/placeholder), never fabricated as real zeros. Defaults to `true` so every historical\n(pre-Stage-4) report — always eta-only — deserializes as \"computed\", matching what it\nalways was.",
+      "type": "boolean"
+    },
     "eta_shrinkage": {
       "items": {
         "$ref": "#/$defs/EtaShrinkage"
       },
       "type": "array"
+    },
+    "kappa_shrinkage": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/OccasionPopulationDiagnostics"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Occasion-level kappa shrinkage/EBE diagnostics (issue #52 Stage 4). `None` means the model\nhas no occasion-level block at all — structurally inapplicable, not \"computed and empty.\"\n`Some(report)` with an empty inner `report.kappa_shrinkage` means an occasion block exists\nbut the request's candidate list was empty, a legal if unhelpful request\n(`crate::occasion_diagnostics::compute_occasion_population_diagnostics`'s own documented\nbehavior). These two facts are never conflated."
     },
     "model_hash": {
       "type": "string"

@@ -65,6 +65,8 @@ use crate::occasions::{build_subject_schedule, OccasionInformativeness};
 use mantra_data::SegmentedPopulation;
 use mantra_model::ExecutableModelPlan;
 use mantra_types::{MantraError, Result, SubjectId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Which of Stage 3's five named candidates ([`validation/iov/SHRINKAGE.md`]) a report was
@@ -73,7 +75,8 @@ use std::collections::BTreeMap;
 /// repo already applies to any FIM-adjacent quantity. All five are implemented; each was added to
 /// this enum only once implemented (an unimplemented variant that silently no-ops or panics would
 /// be worse than not having the variant at all).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum KappaShrinkageCandidate {
     PosteriorVariance,
     Pooled,
@@ -118,7 +121,8 @@ impl KappaShrinkageCandidate {
 const MIN_INDEX_BUCKET_ESTIMATED_COUNT: usize = 5;
 
 /// One occasion group's kappa diagnostic for one subject.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct OccasionSubjectKappaDiagnostic {
     pub subject: SubjectId,
     /// The group's index within this subject's own schedule (`OccasionGroup::index`), matching the
@@ -162,7 +166,8 @@ pub struct OccasionSubjectKappaDiagnostic {
 /// spread of point estimates at various granularities, or information-weighted distance); keeping
 /// them as distinct payloads rather than optional fields on one struct means a field's meaning
 /// never depends on which candidate ran.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "candidate", rename_all = "snake_case", deny_unknown_fields)]
 pub enum KappaShrinkage {
     PosteriorVariance(PosteriorVarianceKappaShrinkage),
     Pooled(PooledKappaShrinkage),
@@ -179,7 +184,8 @@ pub enum KappaShrinkage {
 /// a pinned coordinate's variance is a property of the prior and the identified coordinates alone,
 /// not of what this subject's data said about `l`, so mixing the two would make the estimated
 /// number's meaning depend on how much screening a policy happened to do.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct PosteriorVarianceKappaShrinkage {
     pub name: String,
     /// `Π_ll`, the occasion-level population variance for this kappa dimension.
@@ -206,7 +212,8 @@ pub struct PosteriorVarianceKappaShrinkage {
 /// `pinned_count`, and `marginalized_count` are reported alongside the statistic so a caller can
 /// tell "the estimated coordinates really shrank" from "almost everything was pinned and only a
 /// few coordinates went into the pool."
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct PooledKappaShrinkage {
     pub name: String,
     /// `Π_ll`, the occasion-level population variance for this kappa dimension.
@@ -231,7 +238,8 @@ pub struct PooledKappaShrinkage {
 /// anything about spread reports as explicitly unsupported rather than as a spurious 100% (`SD` of
 /// zero or one points) or a noisy near-100%. `low_n` restates that gate as a `bool` so a caller can
 /// filter on it without pattern-matching two `Option`s; the two must always agree.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct KappaIndexBucket {
     pub index: usize,
     pub estimated_count: usize,
@@ -254,7 +262,8 @@ pub struct KappaIndexBucket {
 /// `buckets` is sorted ascending by `index` and includes every index observed anywhere in the
 /// population for this dimension, even one with zero `Estimated` coordinates (reported with
 /// `low_n: true`, not omitted — a missing bucket and a low-n bucket are different facts).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct PerIndexKappaShrinkage {
     pub name: String,
     /// `Π_ll`, the occasion-level population variance for this kappa dimension.
@@ -277,7 +286,8 @@ pub struct PerIndexKappaShrinkage {
 /// different facts worth telling apart), a `(informativeness, provenance)` combination that no
 /// coordinate anywhere in the population actually landed in is unambiguously "did not occur" for
 /// this finite, already-evaluated population, not a gap that could hide something.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "provenance", rename_all = "snake_case", deny_unknown_fields)]
 pub enum StratumCell {
     /// [`PooledKappaShrinkage`]'s same SD/variance-of-EBE formula, restricted to the `Estimated`
     /// coordinates of one [`OccasionInformativeness`] stratum.
@@ -327,7 +337,8 @@ pub enum StratumCell {
 /// `cells` is sorted ascending by `(informativeness, variant order Estimated < Pinned <
 /// Marginalized)` — `OccasionInformativeness`'s own declared order runs least- to
 /// most-informative (`StructurallyNonInformative`, `CarryOverOnly`, `DirectlyObserved`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct StratifiedKappaShrinkage {
     pub name: String,
     /// `Π_ll`, the occasion-level population variance for this kappa dimension.
@@ -357,7 +368,8 @@ pub struct StratifiedKappaShrinkage {
 /// same reason every other candidate here never averages the two: a pinned group's information
 /// distance is a *predicted* quantity from a value screening chose rather than searched for, not a
 /// data-driven one.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct GeometryFirstKappaShrinkage {
     /// Groups where every kappa coordinate is [`Estimated`](KappaCoordinateProvenance::Estimated).
     pub estimated_count: usize,
@@ -383,7 +395,8 @@ pub struct GeometryFirstKappaShrinkage {
 }
 
 /// Total kappa-coordinate counts by provenance, across every subject and dimension.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ProvenanceSummary {
     pub estimated: usize,
     pub pinned: usize,
@@ -391,7 +404,8 @@ pub struct ProvenanceSummary {
 }
 
 /// The full occasion-level shrinkage/EBE report for one or more candidates (issue #52 Stage 3).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct OccasionPopulationDiagnostics {
     pub model_hash: String,
     /// Exactly the slice [`compute_occasion_population_diagnostics`] was called with, in the same
@@ -411,6 +425,57 @@ pub struct OccasionPopulationDiagnostics {
     /// requested, so this list is never duplicated per candidate.
     pub subjects: Vec<OccasionSubjectKappaDiagnostic>,
     pub provenance_summary: ProvenanceSummary,
+}
+
+pub const OCCASION_DIAGNOSTICS_REQUEST_SCHEMA: &str =
+    "mantra.occasion-diagnostics-request/v1alpha1";
+
+fn default_kappa_shrinkage_candidates() -> Vec<KappaShrinkageCandidate> {
+    KappaShrinkageCandidate::default_candidates().to_vec()
+}
+
+/// A caller's request for occasion-level kappa shrinkage diagnostics (issue #52 Stage 4): which
+/// candidates to compute, and how much per-(subject, occasion-group) detail to keep. Mirrors
+/// `mantra_geometry::GeometryRequest`'s shape (a versioned, schema'd document rather than CLI
+/// flags) so this request can be exchanged, checked into a run bundle, and validated the same way.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OccasionDiagnosticsRequest {
+    pub schema_version: String,
+    /// Which of [`KappaShrinkageCandidate`]'s five candidates to compute. List membership is the
+    /// only opt-in mechanism ([`KappaShrinkageCandidate::default_candidates`]'s own doc comment):
+    /// duplicates are preserved, not deduplicated, matching
+    /// [`compute_occasion_population_diagnostics`].
+    #[serde(default = "default_kappa_shrinkage_candidates")]
+    pub candidates: Vec<KappaShrinkageCandidate>,
+    /// Whether the returned [`OccasionPopulationDiagnostics.subjects`] detail array is kept.
+    /// `false` by default: at K = 181 cohort scale that per-(subject, occasion-group) detail is
+    /// ~13MB, roughly three orders of magnitude larger than the five `kappa_shrinkage` rollups
+    /// (`validation/iov/README.md`), so most callers want the rollups only.
+    #[serde(default)]
+    pub include_subject_detail: bool,
+}
+
+impl Default for OccasionDiagnosticsRequest {
+    fn default() -> Self {
+        Self {
+            schema_version: OCCASION_DIAGNOSTICS_REQUEST_SCHEMA.into(),
+            candidates: default_kappa_shrinkage_candidates(),
+            include_subject_detail: false,
+        }
+    }
+}
+
+impl OccasionDiagnosticsRequest {
+    pub fn validate(&self) -> Result<()> {
+        if self.schema_version != OCCASION_DIAGNOSTICS_REQUEST_SCHEMA {
+            return Err(MantraError::Validation(format!(
+                "unsupported occasion diagnostics request schema version {}",
+                self.schema_version
+            )));
+        }
+        Ok(())
+    }
 }
 
 /// Computes the occasion-level kappa shrinkage/EBE report for the requested candidates from an

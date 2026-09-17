@@ -18,6 +18,8 @@ use mantra_model::{
     SecondOrderDual,
 };
 use mantra_types::{MantraError, Result};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 use crate::latent_prior::LatentPrior;
 use crate::occasions::{kappa_slot_map, lower_for_execution, SubjectOccasionSchedule};
@@ -780,7 +782,8 @@ pub fn conditional_nll_occasion_aware_joint_gradient_hessian(
 /// `π`), and a marginalized group has no realized value or posterior variance at all — conflating
 /// either with a freely estimated coordinate is exactly the wrong-implementation failure mode
 /// `validation/iov/SHRINKAGE.md` documents for the pooled/per-index/stratified candidates.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum KappaCoordinateProvenance {
     /// Freely searched by the Newton mode search.
     Estimated,
@@ -1000,7 +1003,8 @@ pub(crate) struct NewtonModeOutcome {
 }
 
 /// Why a Newton mode search stopped (issue #52 Stage 2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum SearchTermination {
     /// The gradient norm reached the tolerance.
     Converged,

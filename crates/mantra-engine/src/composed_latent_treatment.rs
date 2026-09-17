@@ -31,6 +31,8 @@
 use mantra_data::SubjectEvents;
 use mantra_model::{cholesky, cholesky_with_damping_floor, ExecutableModelPlan};
 use mantra_types::{MantraError, Result};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 use crate::block_elimination::{
     direction_sensitivity_width, evaluate_subject_occasion_aware_block_elimination,
@@ -295,7 +297,8 @@ impl CarryOverCheck {
 /// The first term is the objective still to gain by a Newton step from `x_b` (the block search
 /// zeroes the *truncated* gradient, not this one); the second is the `logdet` error of the dropped
 /// curvature. Both are second-order local estimates, not bounds.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct CarryOverErrorEstimate {
     /// Lookahead depth of the check carrier; covering every occasion segment for the full-width
     /// check, 1 for the lookahead check.
@@ -318,13 +321,15 @@ pub struct CarryOverErrorEstimate {
 }
 
 /// Which search produced the reported value.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum ComposedCarrier {
     Joint,
     BlockElimination,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "reason", rename_all = "snake_case", deny_unknown_fields)]
 pub enum FallbackReason {
     DroppedSensitivityAboveTolerance {
         max_normalized: f64,
@@ -354,7 +359,8 @@ pub enum FallbackReason {
 }
 
 /// The `block_elimination` stage of a composed evaluation, reported whether or not it was used.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct BlockAttempt {
     /// `None` when the attempt failed with an error.
     pub laplace_nll: Option<f64>,
@@ -391,7 +397,8 @@ impl BlockAttempt {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ComposedLatentTreatmentResult {
     /// Full width `[eta; kappa_group_0; ...; kappa_group_{K-1}]` of the untrimmed subject:
     /// marginalized groups at 0, shrunk coordinates at their conditional prior mean.

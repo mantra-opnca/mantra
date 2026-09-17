@@ -157,8 +157,18 @@ enum Command {
         enable_shash: bool,
         #[arg(long)]
         disable_shash: bool,
+        /// Occasion-level kappa shrinkage diagnostics request (issue #52 Stage 4). Only consulted
+        /// when the model declares an occasion-level random-effect block; ignored otherwise.
+        /// Defaults to `KappaShrinkageCandidate::default_candidates()` (every candidate except the
+        /// expensive `geometry_first`) with no per-subject detail when omitted.
+        #[arg(long)]
+        occasion_diagnostics_request: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
     },
     Information {
         model: PathBuf,
@@ -240,6 +250,37 @@ enum Command {
         uncertainty_d_ofv: bool,
         #[arg(long)]
         no_uncertainty: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
+    /// Fit a model with an occasion-level random-effect block (issue #52 Stage 4), via the
+    /// experimental occasion-aware trust-region fitter. Not `mantra fit`'s `--optimizer` surface:
+    /// `fit_trust_region_occasion_experimental`'s result is not `FitResult`-shaped, and its
+    /// closure is fixed to the exact `joint_laplace` latent treatment (the only one its gradient
+    /// is mathematically valid under). Gate A (a scalable log-determinant backend) and Gate B (an
+    /// expected-information Pi block, `fit_rtr` integration) remain open — parameter uncertainty
+    /// cannot be estimated for this fit, hence `--acknowledge-no-uncertainty`.
+    FitOccasion {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long, default_value_t = 30)]
+        max_iterations: usize,
+        #[arg(long, default_value = "warm-start-with-predictor", value_parser = ["cold-start", "warm-start", "warm-start-with-predictor", "inexact-inner"])]
+        inner_treatment: String,
+        #[arg(long, default_value_t = 1)]
+        inexact_inner_max_iterations: usize,
+        #[arg(long, default_value_t = 1e-4)]
+        logdet_finite_difference_step: f64,
+        #[arg(long)]
+        threads: Option<usize>,
+        /// Required: no expected-information block exists for Pi yet (Gate B, issue #52 Stage 4),
+        /// so parameter uncertainty cannot be estimated for this fit.
+        #[arg(long)]
+        acknowledge_no_uncertainty: bool,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -429,6 +470,13 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             contract_schema::<fit::ParameterUncertaintyReport>(
                 fit::PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
                 "MANTRA geometry-first population-parameter uncertainty report",
+            )?,
+        ),
+        (
+            "occasion-diagnostics-request.schema.json",
+            contract_schema::<engine::OccasionDiagnosticsRequest>(
+                engine::OCCASION_DIAGNOSTICS_REQUEST_SCHEMA,
+                "MANTRA occasion-level kappa shrinkage diagnostics request",
             )?,
         ),
         (
@@ -855,7 +903,10 @@ fn run(cli: Cli) -> Result<()> {
             seed,
             enable_shash,
             disable_shash,
+            occasion_diagnostics_request,
             output,
+            bundle,
+            overwrite,
         } => {
             let (package, population) = load(&source, &events)?;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
@@ -863,31 +914,135 @@ fn run(cli: Cli) -> Result<()> {
                 generic_ode_solver,
                 ..model::RuntimePolicy::default()
             };
-            let eval = engine::evaluate_population(&plan, &population, &policy)
-                .map_err(anyhow::Error::msg)?;
             let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
-            let shash_toggle = if disable_shash {
-                Some(false)
-            } else if enable_shash {
-                Some(true)
+
+            let (result, occasion_request, occasion_evaluation) = if plan.occasion_block.is_some() {
+                let request: engine::OccasionDiagnosticsRequest = match occasion_diagnostics_request
+                {
+                    Some(ref path) => read_json(path)?,
+                    None => engine::OccasionDiagnosticsRequest::default(),
+                };
+                let settings = engine::occasion_population::OccasionPopulationSettings {
+                    treatment: match policy.occasion_latent_treatment {
+                        model::OccasionLatentTreatmentMode::Production => {
+                            engine::occasion_population::OccasionPopulationTreatment::Composed(
+                                engine::composed_latent_treatment::ComposedLatentTreatmentPolicy::production(),
+                            )
+                        }
+                        model::OccasionLatentTreatmentMode::JointLaplace => {
+                            engine::occasion_population::OccasionPopulationTreatment::JointLaplace
+                        }
+                    },
+                    tolerance: policy.eta_tolerance,
+                    max_iterations: policy.eta_max_iterations,
+                    generic_ode_solver: policy.generic_ode_solver,
+                    population_carry_over_budget: matches!(
+                        policy.occasion_latent_treatment,
+                        model::OccasionLatentTreatmentMode::Production
+                    )
+                    .then_some(
+                        engine::occasion_population::PRODUCTION_POPULATION_CARRY_OVER_BUDGET_NATS,
+                    ),
+                };
+                let evaluation = engine::occasion_population::evaluate_population_occasion_aware(
+                    &plan,
+                    &population,
+                    &settings,
+                )
+                .map_err(anyhow::Error::msg)?;
+                let result = engine::compute_population_diagnostics_for_occasion_block(
+                    &plan,
+                    &population,
+                    &model_hash,
+                    &evaluation,
+                    &request,
+                    generic_ode_solver,
+                )
+                .map_err(anyhow::Error::msg)?;
+                (result, Some(request), Some(evaluation))
             } else {
-                None
+                let eval = engine::evaluate_population(&plan, &population, &policy)
+                    .map_err(anyhow::Error::msg)?;
+                let shash_toggle = if disable_shash {
+                    Some(false)
+                } else if enable_shash {
+                    Some(true)
+                } else {
+                    None
+                };
+                let config = engine::DiagnosticsConfig {
+                    npde_replicates,
+                    npde_seed: seed,
+                    enable_shash: shash_toggle,
+                };
+                let result = engine::compute_population_diagnostics(
+                    &plan,
+                    &population,
+                    &model_hash,
+                    &policy,
+                    &eval,
+                    &config,
+                )
+                .map_err(anyhow::Error::msg)?;
+                (result, None, None)
             };
-            let config = engine::DiagnosticsConfig {
-                npde_replicates,
-                npde_seed: seed,
-                enable_shash: shash_toggle,
-            };
-            let result = engine::compute_population_diagnostics(
-                &plan,
-                &population,
-                &model_hash,
-                &policy,
-                &eval,
-                &config,
-            )
-            .map_err(anyhow::Error::msg)?;
-            write_json(&result, output.as_deref())?;
+
+            if let Some(ref bundle_dir) = bundle {
+                let model_bytes = fs::read(&source)
+                    .with_context(|| format!("read model package from {}", source.display()))?;
+                let events_bytes = fs::read(&events)
+                    .with_context(|| format!("read events from {}", events.display()))?;
+                let policy_bytes =
+                    serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
+                let env = bundle::BundleEnvironment::capture(std::env::args().collect());
+                let bundle_id = format!(
+                    "run-{}",
+                    bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                        .replace(['-', ':', 'T', 'Z'], "")
+                );
+                let mut builder = bundle::RunBundleBuilder::new(
+                    bundle_id,
+                    "diagnostics",
+                    bundle::RunBundleStatus::Success,
+                    env,
+                    model_bytes,
+                    events_bytes,
+                    policy_bytes,
+                )
+                .with_artifact(
+                    "diagnostics",
+                    "diagnostics.json",
+                    "population_diagnostics",
+                    serde_json::to_vec_pretty(&result).context("serialize diagnostics")?,
+                );
+                if let (Some(request), Some(evaluation)) = (&occasion_request, &occasion_evaluation)
+                {
+                    builder = builder
+                        .with_artifact(
+                            "occasion-diagnostics-request",
+                            "occasion-diagnostics-request.json",
+                            "occasion_diagnostics_request",
+                            serde_json::to_vec_pretty(request)
+                                .context("serialize occasion diagnostics request")?,
+                        )
+                        .with_artifact(
+                            "occasion-population-evaluation",
+                            "occasion-population-evaluation.json",
+                            "occasion_population_evaluation",
+                            serde_json::to_vec_pretty(evaluation)
+                                .context("serialize occasion population evaluation")?,
+                        );
+                }
+                let manifest = builder
+                    .write_atomically(bundle_dir, overwrite)
+                    .map_err(anyhow::Error::msg)?;
+                if output.is_none() {
+                    println!("{}", serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                write_json(&result, output.as_deref())?;
+            }
         }
         Command::Information {
             model: source,
@@ -1302,6 +1457,132 @@ fn run(cli: Cli) -> Result<()> {
                 }
             }
 
+            if output.is_some() || bundle.is_none() {
+                write_json(&result, output.as_deref())?;
+            }
+        }
+        Command::FitOccasion {
+            model: source,
+            events,
+            max_iterations,
+            inner_treatment,
+            inexact_inner_max_iterations,
+            logdet_finite_difference_step,
+            threads,
+            acknowledge_no_uncertainty,
+            output,
+            bundle,
+            overwrite,
+        } => {
+            anyhow::ensure!(
+                acknowledge_no_uncertainty,
+                "mantra fit-occasion cannot estimate parameter uncertainty (no expected-information \
+                 block exists for Pi yet — Gate B, issue #52 Stage 4); pass \
+                 --acknowledge-no-uncertainty to proceed anyway"
+            );
+            let (package, population) = load(&source, &events)?;
+            let plan = package.compile().map_err(anyhow::Error::msg)?;
+            anyhow::ensure!(
+                plan.occasion_block.is_some(),
+                "mantra fit-occasion requires an occasion-level random-effect block; use `mantra \
+                 fit` for an eta-only model"
+            );
+            let inner = match inner_treatment.as_str() {
+                "cold-start" => fit::occasion_fit::OccasionInnerTreatment::ColdStart,
+                "warm-start" => fit::occasion_fit::OccasionInnerTreatment::WarmStart,
+                "inexact-inner" => fit::occasion_fit::OccasionInnerTreatment::InexactInner {
+                    max_inner_iterations: inexact_inner_max_iterations,
+                },
+                _ => fit::occasion_fit::OccasionInnerTreatment::WarmStartWithPredictor,
+            };
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let config = fit::occasion_fit::OccasionFitConfig {
+                fit: fit::FitConfig {
+                    max_iterations,
+                    ..fit::FitConfig::default()
+                },
+                inner,
+                logdet_gradient: information::LogdetGradientCandidate::CentralFiniteDifference {
+                    step: logdet_finite_difference_step,
+                },
+            };
+            let result = fit::occasion_fit::fit_trust_region_occasion_experimental(
+                &plan,
+                &population,
+                &policy,
+                &config,
+            )
+            .map_err(anyhow::Error::msg)?;
+
+            if let Some(ref bundle_dir) = bundle {
+                let model_bytes = fs::read(&source)
+                    .with_context(|| format!("read model package from {}", source.display()))?;
+                let events_bytes = fs::read(&events)
+                    .with_context(|| format!("read events from {}", events.display()))?;
+                let policy_bytes =
+                    serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
+                let status = if result.converged {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let env = bundle::BundleEnvironment::capture(std::env::args().collect());
+                let bundle_id = format!(
+                    "run-{}",
+                    bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                        .replace(['-', ':', 'T', 'Z'], "")
+                );
+                let mut builder = bundle::RunBundleBuilder::new(
+                    bundle_id,
+                    "fit-occasion",
+                    status,
+                    env,
+                    model_bytes,
+                    events_bytes,
+                    policy_bytes,
+                )
+                .with_artifact(
+                    "estimates",
+                    "estimates.json",
+                    "fit_estimates",
+                    serde_json::to_vec_pretty(&result).context("serialize estimates")?,
+                )
+                .with_artifact(
+                    "configuration",
+                    "configuration.json",
+                    "fit_configuration",
+                    serde_json::to_vec_pretty(&config).context("serialize configuration")?,
+                )
+                .with_artifact(
+                    "occasion-population-evaluation",
+                    "occasion-population-evaluation.json",
+                    "occasion_population_evaluation",
+                    serde_json::to_vec_pretty(&result.occasion_population_evaluation)
+                        .context("serialize occasion population evaluation")?,
+                )
+                .with_counts(
+                    result.non_converged_subjects,
+                    result.occasion_population_evaluation.failed_subjects,
+                );
+                if let Some(ref diagnostics) = result.diagnostics {
+                    builder = builder.with_artifact(
+                        "diagnostics",
+                        "diagnostics.json",
+                        "population_diagnostics",
+                        serde_json::to_vec_pretty(diagnostics).context("serialize diagnostics")?,
+                    );
+                }
+                let manifest = builder
+                    .write_atomically(bundle_dir, overwrite)
+                    .map_err(anyhow::Error::msg)?;
+                if output.is_none() {
+                    println!("{}", serde_json::to_string_pretty(&manifest)?);
+                }
+            }
             if output.is_some() || bundle.is_none() {
                 write_json(&result, output.as_deref())?;
             }

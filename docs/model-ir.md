@@ -145,9 +145,12 @@ Series and dose-tag declarations live in `mantra.events/v1alpha5` event document
 ([`data-binding.md`](data-binding.md)); expressions cannot reference series values (issue #60).
 
 **Execution status.** Occasion-level packages load, validate (every reference, uniqueness,
-covariance, and zero-point evaluation check), and hash, but `compile()` for execution returns an
-explicit unsupported error while the occasion schedule, kernels, Laplace treatment, and
-diagnostics are researched and landed under issue #52.
+covariance, and zero-point evaluation check), and hash. `compile()` populates `occasion_block` for
+the two Stage 2-supported kernels (the analytical one-compartment kernel and `generic_ode`); every
+other kernel still returns an explicit, kernel-named unsupported error when an occasion-level block
+is present. `mantra inspect-occasions` resolves the occasion schedule; `mantra diagnostics` and
+`mantra fit-occasion` surface occasion-aware population evaluation, kappa shrinkage diagnostics,
+and fitting (issue #52 Stage 4) — see `validation/iov/README.md` for the full staged history.
 
 A `generic_ode` component names its state vector (`compartments`, an ordered list of
 ids), one right-hand-side `derivatives[i]` expression per compartment (aligned 1:1,

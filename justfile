@@ -118,6 +118,8 @@ validation:
     cargo run -q --release -p mantra-engine --example iov_shrinkage_evidence -- --mode smoke --output validation/iov/reports/shrinkage_smoke.json
     python3 validation/scripts/verify_iov_shrinkage.py . --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_shrinkage.py . --mode smoke
+    cargo run -q --release -p mantra-cli -- diagnostics fixtures/one_compartment_oral_iov_formulation.model.json fixtures/one_compartment_oral_iov.events.json --output validation/iov/reports/kappa_shrinkage_diagnostics_smoke.json
+    python3 validation/scripts/verify_iov_kappa_shrinkage_cli.py .
     cargo run -q --release -p mantra-engine --example bounded_variability_validation
     python3 validation/scripts/verify_bounded_variability_oracle.py .
     python3 validation/scripts/plot_bounded_variability.py .
@@ -333,6 +335,12 @@ iov-fitting-spike:
     cargo run --release -p mantra-fit --example iov_fitting_inner_treatments
     python3 validation/scripts/verify_iov_fitting.py .
     python3 validation/scripts/plot_iov_fitting.py .
+
+# Issue #52 Stage 4: `mantra fit-occasion` end to end on the checked-in IOV fixture. On-demand
+# only, not part of `just validation` — the experimental fitter inherits Gate A/B's open caveats
+# (validation/iov_fitting/README.md §4), so this is a reachability check, not a calibrated result.
+iov-fit-occasion-spike:
+    cargo run --release -p mantra-cli -- fit-occasion fixtures/one_compartment_oral_iov_formulation.model.json fixtures/one_compartment_oral_iov.events.json --acknowledge-no-uncertainty --output validation/iov/reports/fit_occasion_spike.json
 
 # Issue #21: the genuinely simultaneous joint (theta, eta) step — scored without re-converging eta,
 # merit function as the experimental variable — against fit_rtr and its cross-block-masked

@@ -32,9 +32,17 @@ pub use matrix_exponential::{
 };
 
 pub use diagnostics::{
-    compute_population_diagnostics, DiagnosticsConfig, DiagnosticsProvenance, EpsilonShrinkage,
-    EtaShrinkage, PopulationDiagnostics, ResidualRecord, SubjectDiagnostic,
-    SubjectIndividualParameter, DIAGNOSTICS_REPORT_SCHEMA,
+    compute_population_diagnostics, compute_population_diagnostics_for_occasion_block,
+    DiagnosticsConfig, DiagnosticsProvenance, EpsilonShrinkage, EtaShrinkage,
+    PopulationDiagnostics, ResidualRecord, SubjectDiagnostic, SubjectIndividualParameter,
+    DIAGNOSTICS_REPORT_SCHEMA,
+};
+pub use occasion_diagnostics::{
+    compute_occasion_population_diagnostics, GeometryFirstKappaShrinkage, KappaIndexBucket,
+    KappaShrinkage, KappaShrinkageCandidate, OccasionDiagnosticsRequest,
+    OccasionPopulationDiagnostics, OccasionSubjectKappaDiagnostic, PerIndexKappaShrinkage,
+    PooledKappaShrinkage, PosteriorVarianceKappaShrinkage, ProvenanceSummary,
+    StratifiedKappaShrinkage, StratumCell, OCCASION_DIAGNOSTICS_REQUEST_SCHEMA,
 };
 pub use rng::{derive_stream_seed, KeyedRng};
 pub use simulate::{

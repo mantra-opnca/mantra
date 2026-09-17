@@ -8304,6 +8304,28 @@ pub enum UnidentifiableEtaPolicy {
     StrictError,
 }
 
+/// Which occasion-level latent treatment a pure forward evaluation (e.g. `mantra diagnostics`)
+/// uses for a model with an occasion-level random-effect block (issue #52 Stage 4). A named
+/// preset, not the raw policy struct: `mantra_engine::composed_latent_treatment`'s own module doc
+/// states its policy has no default by design ("the constructor names one policy, it does not
+/// impose it"), which would conflict with `RuntimePolicy: Default`. This field is consulted only
+/// by forward-evaluation paths — `mantra fit-occasion`'s fitter is fixed to `JointLaplace`
+/// regardless of this setting, since its gradient/Hessian closure is mathematically defined only
+/// under that exact treatment (the composed policy's screening/carry-over switches make the
+/// population objective piecewise in theta, non-differentiable at switch boundaries).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OccasionLatentTreatmentMode {
+    /// `mantra_engine::composed_latent_treatment::ComposedLatentTreatmentPolicy::production()` —
+    /// Decision Gate 1's chosen defaults (issue #52 Stage 2).
+    #[default]
+    Production,
+    /// Full-width `joint_laplace`: every kappa coordinate searched, no screening, no structural
+    /// marginalization, no block-elimination carrier. Exact but expensive at cohort scale
+    /// (`validation/iov/README.md`) — a reference/debugging treatment, not the production default.
+    JointLaplace,
+}
+
 /// Selects the diffsol (or, for `Rodas4`/`Rodas4Jet`, MANTRA-native) time-stepping method used
 /// for one `generic_ode` derivative order (issue #137 research spike). `Bdf` is the default and
 /// the most thoroughly exercised variant; `Rodas4Jet` (issue #145) is a production-supported
@@ -8393,6 +8415,11 @@ pub struct RuntimePolicy {
     pub identifiability_threshold: f64,
     #[serde(default)]
     pub generic_ode_solver: GenericOdeSolverPolicy,
+    /// Which latent treatment a pure forward evaluation uses for an occasion-block model (issue
+    /// #52 Stage 4). See [`OccasionLatentTreatmentMode`]'s own doc comment for why this does not
+    /// apply to `mantra fit-occasion`.
+    #[serde(default)]
+    pub occasion_latent_treatment: OccasionLatentTreatmentMode,
 }
 
 impl Default for RuntimePolicy {
@@ -8417,6 +8444,7 @@ impl Default for RuntimePolicy {
             unidentifiable_eta_policy: UnidentifiableEtaPolicy::default(),
             identifiability_threshold: default_identifiability_threshold(),
             generic_ode_solver: GenericOdeSolverPolicy::default(),
+            occasion_latent_treatment: OccasionLatentTreatmentMode::default(),
         }
     }
 }
@@ -10786,6 +10814,7 @@ mod tests {
             unidentifiable_eta_policy: UnidentifiableEtaPolicy::ShrinkToPriorMean,
             identifiability_threshold: 1e-6,
             generic_ode_solver: GenericOdeSolverPolicy::default(),
+            occasion_latent_treatment: OccasionLatentTreatmentMode::JointLaplace,
         };
         assert_ne!(
             serde_json::to_string(&default_policy).unwrap(),

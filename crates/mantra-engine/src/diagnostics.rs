@@ -181,6 +181,25 @@ pub struct PopulationDiagnostics {
     pub provenance: DiagnosticsProvenance,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub variability: Vec<crate::variability::ParameterVariabilityDiagnostic>,
+    /// Occasion-level kappa shrinkage/EBE diagnostics (issue #52 Stage 4). `None` means the model
+    /// has no occasion-level block at all — structurally inapplicable, not "computed and empty."
+    /// `Some(report)` with an empty inner `report.kappa_shrinkage` means an occasion block exists
+    /// but the request's candidate list was empty, a legal if unhelpful request
+    /// (`crate::occasion_diagnostics::compute_occasion_population_diagnostics`'s own documented
+    /// behavior). These two facts are never conflated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kappa_shrinkage: Option<crate::occasion_diagnostics::OccasionPopulationDiagnostics>,
+    /// `false` only for an occasion-level model (issue #52 Stage 4):
+    /// `eta_shrinkage`/`residuals`/`subjects`/`variability`/`epsilon_shrinkage` are not computed
+    /// (empty/placeholder), never fabricated as real zeros. Defaults to `true` so every historical
+    /// (pre-Stage-4) report — always eta-only — deserializes as "computed", matching what it
+    /// always was.
+    #[serde(default = "default_true")]
+    pub eta_level_diagnostics_computed: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 /// Computes inverse standard normal cumulative distribution function (Acklam's algorithm).
@@ -450,6 +469,13 @@ pub fn compute_population_diagnostics(
     evaluation: &PopulationEvaluation,
     config: &DiagnosticsConfig,
 ) -> Result<PopulationDiagnostics> {
+    if model.occasion_block.is_some() {
+        return Err(MantraError::Unsupported(
+            "compute_population_diagnostics does not support an occasion-level model; use \
+             compute_population_diagnostics_for_occasion_block (issue #52)"
+                .into(),
+        ));
+    }
     let q = model.eta_dimension();
     let omega = &model.omega;
     let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
@@ -900,6 +926,90 @@ pub fn compute_population_diagnostics(
         residuals: all_residuals,
         provenance,
         variability,
+        kappa_shrinkage: None,
+        eta_level_diagnostics_computed: true,
+    })
+}
+
+/// Computes occasion-level kappa shrinkage/EBE diagnostics for a model with an occasion-level
+/// random-effect block (issue #52 Stage 4), embedded in the same [`PopulationDiagnostics`] report
+/// shape [`compute_population_diagnostics`] returns for an eta-only model.
+///
+/// The eta-level sections (`eta_shrinkage`, `residuals`, `subjects`, `variability`,
+/// `epsilon_shrinkage`) are left empty/placeholder here, never fabricated as real zeros —
+/// `eta_level_diagnostics_computed: false` states this explicitly. Every occasion-block model also
+/// carries exactly one subject-level block (`ExecutableModelPlan::compile()` requires it), so
+/// building the real joint eta+kappa CWRES/leverage/NPDE formulas is possible in principle — the
+/// sensitivity substrate exists
+/// (`crate::occasion_execution::simulate_subject_occasion_aware_with_second_order_sensitivities`,
+/// `crate::occasion_execution::conditional_nll_occasion_aware_joint_gradient_hessian`) — but
+/// assembling the joint `V = J_eta Ω J_eta^T + J_kappa Π J_kappa^T + Σ` residual formula and an
+/// NPDE simulator that also draws kappa is a new diagnostics algorithm, not schema/CLI wiring, and
+/// stays out of scope here (the same judgment already applied to `fit_rtr`'s Π-metric, Gate B).
+pub fn compute_population_diagnostics_for_occasion_block(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    model_hash: &str,
+    occasion_evaluation: &crate::occasion_population::OccasionPopulationEvaluation,
+    request: &crate::occasion_diagnostics::OccasionDiagnosticsRequest,
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<PopulationDiagnostics> {
+    if model.occasion_block.is_none() {
+        return Err(MantraError::Validation(
+            "compute_population_diagnostics_for_occasion_block needs an occasion-level block \
+             (issue #52); use compute_population_diagnostics for an eta-only model"
+                .into(),
+        ));
+    }
+    request.validate()?;
+
+    let mut report = crate::occasion_diagnostics::compute_occasion_population_diagnostics(
+        model,
+        population,
+        model_hash,
+        occasion_evaluation,
+        &request.candidates,
+        generic_ode_solver,
+    )?;
+    if !request.include_subject_detail {
+        report.subjects.clear();
+    }
+
+    let provenance = DiagnosticsProvenance {
+        cwres_linearization: "not computed for an occasion-level model (issue #52 Stage 4); see \
+                              eta_level_diagnostics_computed"
+            .into(),
+        npde_replicates: None,
+        npde_seed: None,
+        shrinkage_definition:
+            "eta-level sections not computed for this occasion-block model; see kappa_shrinkage \
+             and eta_level_diagnostics_computed (issue #52 Stage 4)"
+                .into(),
+        geometry_metric: "not computed for an occasion-level model (issue #52 Stage 4)".into(),
+    };
+
+    Ok(PopulationDiagnostics {
+        schema_version: DIAGNOSTICS_REPORT_SCHEMA.into(),
+        model_id: model.model.id.0.clone(),
+        model_hash: model_hash.into(),
+        eta_shrinkage: Vec::new(),
+        // Not computed for an occasion-level model (see this function's doc comment) — `NaN`
+        // rather than `0.0` so a consumer that ignores `eta_level_diagnostics_computed` cannot
+        // mistake this for a measured "no shrinkage" result; `observation_count: 0` is the one
+        // honestly true value here (no eta-level residual pass ran).
+        epsilon_shrinkage: EpsilonShrinkage {
+            sd_shrinkage_fraction: f64::NAN,
+            sd_shrinkage_percent: f64::NAN,
+            sd_iwres: f64::NAN,
+            sd_npde: None,
+            observation_count: 0,
+        },
+        subjects: Vec::new(),
+        residuals: Vec::new(),
+        provenance,
+        variability: Vec::new(),
+        kappa_shrinkage: Some(report),
+        eta_level_diagnostics_computed: false,
     })
 }
 
