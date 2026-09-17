@@ -2480,11 +2480,13 @@ mod tests {
     /// Rebuilds a model at `theta = [fixed_log; residual_log; omega_log_cholesky]`, the same
     /// coordinate `population_conditional_nll_implicit_function_theorem_closure` uses — shared by
     /// the implicit-function-theorem tests below so each one's FD oracle perturbs exactly the
-    /// coordinate the production code differentiates with respect to.
+    /// coordinate the production code differentiates with respect to. The `omega_log_cholesky`
+    /// block is built on `omega_free_dimension()` (the free, non-replica submatrix) and expanded
+    /// via `expand_omega_like`, provably a no-op when `omega_replicas` is empty (issues #98/#186).
     fn apply_theta(model: &ExecutableModelPlan, theta: &[f64]) -> ExecutableModelPlan {
         let p = model.fixed_parameter_ids.len();
         let r = model.residual_parameter_ids().len();
-        let d = model.eta_dimension();
+        let free_dim = model.omega_free_dimension();
         let (fixed_log, rest) = theta.split_at(p);
         let (residual_log, omega_coordinates) = rest.split_at(r);
         let updated = model
@@ -2492,9 +2494,10 @@ mod tests {
             .unwrap()
             .with_residual_log_coordinates(residual_log)
             .unwrap();
-        let omega = SpdPoint::from_coordinates(d, omega_coordinates)
+        let free_omega = SpdPoint::from_coordinates(free_dim, omega_coordinates)
             .unwrap()
             .matrix;
+        let omega = model.expand_omega_like(&free_omega);
         updated.with_omega(&omega).unwrap()
     }
 
@@ -2502,7 +2505,7 @@ mod tests {
         let mut theta = model.fixed_log_coordinates();
         theta.extend(model.residual_log_coordinates());
         theta.extend(
-            SpdPoint::new(model.omega.clone())
+            SpdPoint::new(model.free_omega_matrix())
                 .unwrap()
                 .coordinates()
                 .unwrap(),
@@ -2670,6 +2673,209 @@ mod tests {
                 (analytic - fd).abs() < 5e-3 * fd.abs().max(1.0),
                 "c={c}: analytic={analytic}, fd={fd}"
             );
+        }
+    }
+
+    /// Issues #98/#186: a one-compartment IV-bolus model with `ETA_CL_2` declared `same` as
+    /// `ETA_CL_1`, alongside an independent `ETA_V`. Three etas (`q=3`), two free
+    /// (`omega_free_dimension()=2`), three chart coordinates (`omega_coordinate_dimension()=3`) —
+    /// enough to exercise a genuine off-diagonal free chart coordinate (the `ETA_V`/`ETA_CL_1`
+    /// covariance) alongside the replica's forced-zero cross terms and mirrored diagonal.
+    fn iv_model_with_replicated_omega() -> ExecutableModelPlan {
+        use mantra_model::{
+            CovarianceReplicationGroup, Endpoint, Expression, IndividualParameter, ModelPackage,
+            ParameterDomain, ParameterRole, PopulationParameter, PredictionSource,
+            RandomEffectBlock, ScientificModel, Unit, MODEL_PACKAGE_SCHEMA,
+        };
+        let model = ScientificModel {
+            id: SemanticId("M".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 4.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 20.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: 0.4,
+                    unit: Unit::new("mg/L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![
+                    SemanticId("ETA_V".into()),
+                    SemanticId("ETA_CL_1".into()),
+                    SemanticId("ETA_CL_2".into()),
+                ],
+                covariance: vec![
+                    vec![0.05, 0.01, 0.0],
+                    vec![0.01, 0.03, 0.0],
+                    vec![0.0, 0.0, 0.03],
+                ],
+                level: Default::default(),
+                same: vec![CovarianceReplicationGroup {
+                    source: vec![SemanticId("ETA_CL_1".into())],
+                    replicas: vec![vec![SemanticId("ETA_CL_2".into())]],
+                }],
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::Add {
+                                    args: vec![
+                                        Expression::RandomEffect {
+                                            id: SemanticId("ETA_CL_1".into()),
+                                        },
+                                        Expression::RandomEffect {
+                                            id: SemanticId("ETA_CL_2".into()),
+                                        },
+                                    ],
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("V".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_V".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: None,
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        let package = ModelPackage {
+            schema_version: MODEL_PACKAGE_SCHEMA.into(),
+            scientific_model: model,
+            data_bindings: Vec::new(),
+            capability_requirements: Vec::new(),
+            extensions: Default::default(),
+        };
+        package.compile().unwrap()
+    }
+
+    #[test]
+    fn population_conditional_nll_gradient_and_curvature_match_finite_difference_oracle_with_covariance_replication(
+    ) {
+        let model = iv_model_with_replicated_omega();
+        assert_eq!(model.eta_dimension(), 3);
+        assert_eq!(model.omega_free_dimension(), 2);
+        assert_eq!(model.omega_coordinate_dimension(), 3);
+
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+
+        let (gradient_decomposition, hessian_decomposition) =
+            population_conditional_nll_implicit_function_theorem_closure(
+                &model,
+                &population,
+                &policy,
+            )
+            .unwrap();
+
+        let p = model.fixed_parameter_ids.len();
+        let r = model.residual_parameter_ids().len();
+        assert_eq!(
+            gradient_decomposition.gradient.parameters.len(),
+            p + r + model.omega_coordinate_dimension(),
+            "theta dimension must shrink to omega_coordinate_dimension() (3), not eta_dimension()*(eta_dimension()+1)/2 (6)"
+        );
+        assert_eq!(
+            gradient_decomposition.gradient.values.len(),
+            p + r + model.omega_coordinate_dimension()
+        );
+
+        let theta0 = theta_coordinates(&model);
+        assert_eq!(theta0.len(), p + r + model.omega_coordinate_dimension());
+        let population_conditional_nll = |plan: &ExecutableModelPlan| -> f64 {
+            population
+                .subjects
+                .iter()
+                .map(|subject| {
+                    evaluate_subject(plan, subject, &policy)
+                        .unwrap()
+                        .conditional_nll
+                })
+                .sum()
+        };
+
+        let h = 1e-4;
+        let center = population_conditional_nll(&model);
+        for c in 0..theta0.len() {
+            let mut plus = theta0.clone();
+            let mut minus = theta0.clone();
+            plus[c] += h;
+            minus[c] -= h;
+            let value_plus = population_conditional_nll(&apply_theta(&model, &plus));
+            let value_minus = population_conditional_nll(&apply_theta(&model, &minus));
+            let fd_gradient = (value_plus - value_minus) / (2.0 * h);
+            let analytic_gradient = gradient_decomposition.gradient.values[c];
+            assert!(
+                (analytic_gradient - fd_gradient).abs() < 5e-3 * fd_gradient.abs().max(1.0),
+                "gradient c={c}: analytic={analytic_gradient}, fd={fd_gradient}"
+            );
+            let fd_curvature = (value_plus - 2.0 * center + value_minus) / (h * h);
+            let analytic_curvature = hessian_decomposition.information.values[c][c];
+            assert!(
+                (analytic_curvature - fd_curvature).abs() < 1e-1 * fd_curvature.abs().max(1.0),
+                "curvature diag c={c}: analytic={analytic_curvature}, fd={fd_curvature}"
+            );
+        }
+
+        let n = theta0.len();
+        for i in 0..n {
+            for j in 0..n {
+                assert!(
+                    (hessian_decomposition.information.values[i][j]
+                        - hessian_decomposition.information.values[j][i])
+                        .abs()
+                        < 1e-8,
+                    "hessian not symmetric at [{i}][{j}]"
+                );
+            }
         }
     }
 

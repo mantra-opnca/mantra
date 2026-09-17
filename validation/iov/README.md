@@ -29,14 +29,14 @@ shows the JSON shape a #183 toggle would eventually generate (three occasion eta
 individual parameter), but that construction only identifies their *sum* from data, not the tie
 itself, so it is a grammar/syntax illustration only. `validation/covariance_replication/README.md`
 is the actual identifiability-sound, numerically evidenced worked example (two *different*
-structural parameters' etas tied to one shared variance) and documents a real limitation found
-while building it: every `mantra fit` optimizer needs the exact `FullImplicitClosure`/
-`ImplicitAdjoint` Laplace closure gradient, which is not yet wired for covariance replication and
-rejects a replicated model explicitly rather than compute a wrong gradient — so a `same`-declared
-model cannot be fit yet, only declared, validated, simulated, diagnosed, and reported on around an
-externally-supplied parameter point. `same` is also rejected outright on an occasion-level block
-itself, and combining a subject-level `same` declaration with a separate occasion-level block is
-rejected too (`OccasionMetricField`) — the two approaches are alternatives, not intended to compose.
+structural parameters' etas tied to one shared variance) and documents that `same` is fully usable
+end to end: every `mantra fit` optimizer's exact `FullImplicitClosure`/`ImplicitAdjoint` Laplace
+closure gradient now differentiates the reduced, free-only Omega chart and expands back to the full
+shape, so a `same`-declared model can be declared, validated, simulated, diagnosed, fit, and
+reported on around either a fitted or an externally-supplied parameter point. `same` is still
+rejected outright on an occasion-level block itself, and combining a subject-level `same`
+declaration with a separate occasion-level block is rejected too (`OccasionMetricField`) — the two
+approaches are alternatives, not intended to compose.
 See `docs/model-ir.md`'s "Covariance replication" section for the full grammar/reporting contract.
 
 Occasion-level packages already load, validate, and hash. Execution is implemented for exactly two

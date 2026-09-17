@@ -127,7 +127,10 @@ pub struct PopulationGradientDecomposition {
 /// charts' row-major `(a,b)` convention (`SpdPoint::coordinates`), mirroring `parameter_names`'s
 /// "never assume fixed CL/V/Ka-style names" discipline. The `pi_log_cholesky_*` block (issue #52
 /// Stage 4) is empty for a plan without an occasion block, so the eta-only closures — which
-/// reject occasion blocks outright — never see it.
+/// reject occasion blocks outright — never see it. The `omega_log_cholesky_*` block is sized by
+/// `omega_free_dimension()`, not `eta_dimension()`, so a replica contributes no coordinate of its
+/// own (issues #98/#186) — this count must match `OmegaPrecomputedDerivatives::for_omega`'s own
+/// `m` exactly, since callers size `theta_dim` from this function independently of `for_omega`.
 pub(crate) fn theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
     let mut names: Vec<String> = model
         .fixed_parameter_ids
@@ -140,7 +143,7 @@ pub(crate) fn theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> 
             .iter()
             .map(|id| format!("log_{}", id.0)),
     );
-    let d = model.eta_dimension();
+    let d = model.omega_free_dimension();
     for a in 0..d {
         for b in 0..=a {
             names.push(format!("omega_log_cholesky_{a}_{b}"));
@@ -225,36 +228,91 @@ fn matrix_multiply(a: &[Vec<f64>], b: &[Vec<f64>]) -> Vec<Vec<f64>> {
 
 impl OmegaPrecomputedDerivatives {
     /// The Omega-specific entry point every exact-closure caller should use (as opposed to
-    /// [`Self::new`], which stays a generic any-matrix chart builder also used for Pi). Issues
-    /// #98/#186's covariance replication ("same") is landed for the model grammar, the fitting
-    /// coordinate round-trip (`read_coordinates`/`apply_coordinates`), and expected-information/
-    /// uncertainty reporting, but **not yet** for this exact-closure Jacobian/Hessian machinery:
-    /// `Self::new` differentiates the log-Cholesky chart against the *full*, unreduced Omega
-    /// matrix, so a replica's "coordinate" would silently get its own free entry here even though
-    /// `read_coordinates` no longer produces one for it — a dimension mismatch at best, a silently
-    /// wrong gradient at worst. Reject explicitly until this is wired, rather than let either
-    /// happen.
+    /// [`Self::new`], which stays a generic any-matrix chart builder also used for Pi). Builds the
+    /// log-Cholesky chart on `model.free_omega_matrix()` (the reduced principal submatrix restricted
+    /// to non-replica etas) and expands each Jacobian column and Hessian slice back to the full
+    /// `eta_dimension()` shape via `model.expand_omega_like(...)` before flattening into
+    /// `omega_jacobian`/`omega_second`'s natural-lower-triangle row layout (issues #98/#186). This
+    /// expansion is a fixed, value-independent 0/1/copy selection map (a replica's cell is an exact
+    /// copy of its source's; every cross-block cell is exactly zero), so it commutes exactly with
+    /// differentiation — the same map already used for natural values and for the fitting
+    /// coordinate round-trip. On a model with no `omega_replicas`, `free_omega_matrix()` and
+    /// `expand_omega_like` are both provable no-ops, so this is unconditional: no separate
+    /// replicated/unreplicated branch.
     pub fn for_omega(model: &ExecutableModelPlan) -> Result<Self> {
-        if !model.omega_replicas.is_empty() {
-            return Err(MantraError::Unsupported(
-                "covariance replication ('same', issues #98/#186) is not yet wired into the exact \
-                 Laplace closure's Omega chart derivatives — FullImplicitClosure/ImplicitAdjoint \
-                 gradient backends still differentiate against the full, unreduced Omega matrix"
-                    .into(),
-            ));
-        }
-        Self::new(&model.omega)
+        Self::new_with_free_chart(&model.omega, &model.free_omega_matrix(), |free| {
+            model.expand_omega_like(free)
+        })
+    }
+
+    pub fn new(omega: &[Vec<f64>]) -> Result<Self> {
+        Self::new_with_free_chart(omega, omega, |free| free.to_vec())
     }
 
     #[allow(clippy::needless_range_loop)]
-    pub fn new(omega: &[Vec<f64>]) -> Result<Self> {
+    fn new_with_free_chart(
+        omega: &[Vec<f64>],
+        free_omega: &[Vec<f64>],
+        expand: impl Fn(&[Vec<f64>]) -> Vec<Vec<f64>>,
+    ) -> Result<Self> {
         let q = omega.len();
-        let omega_point = SpdPoint::new(omega.to_vec())?;
-        let (_, omega_jacobian) = omega_point.natural_lower_triangle_and_coordinate_jacobian()?;
-        let (_, omega_second) =
-            omega_point.natural_lower_triangle_second_coordinate_derivatives()?;
-        let omega_rows = omega_jacobian.len();
-        let m = omega_jacobian.first().map_or(0, |row| row.len());
+        let free_dim = free_omega.len();
+        let free_point = SpdPoint::new(free_omega.to_vec())?;
+        let (_, free_jacobian) = free_point.natural_lower_triangle_and_coordinate_jacobian()?;
+        let (_, free_second) = free_point.natural_lower_triangle_second_coordinate_derivatives()?;
+        let m = free_jacobian.first().map_or(0, |row| row.len());
+        let omega_rows = q * (q + 1) / 2;
+
+        // Expand each chart coordinate's Jacobian column from the reduced free_dim x free_dim
+        // shape to the full q x q shape (a replica's entry becomes an exact copy of its source's),
+        // then flatten the expansion's lower triangle into this column of the full Jacobian.
+        let mut omega_jacobian = vec![vec![0.0; m]; omega_rows];
+        for c in 0..m {
+            let mut column_matrix = vec![vec![0.0; free_dim]; free_dim];
+            let mut row = 0;
+            for i in 0..free_dim {
+                for j in 0..=i {
+                    let val = free_jacobian[row][c];
+                    column_matrix[i][j] = val;
+                    column_matrix[j][i] = val;
+                    row += 1;
+                }
+            }
+            let expanded = expand(&column_matrix);
+            let mut out_row = 0;
+            for i in 0..q {
+                for j in 0..=i {
+                    omega_jacobian[out_row][c] = expanded[i][j];
+                    out_row += 1;
+                }
+            }
+        }
+
+        // Same reshape-expand-flatten for each (c, e) coordinate pair of the chart's second
+        // derivatives.
+        let mut omega_second = vec![vec![vec![0.0; m]; m]; omega_rows];
+        for c in 0..m {
+            for e in 0..m {
+                let mut slice_matrix = vec![vec![0.0; free_dim]; free_dim];
+                let mut row = 0;
+                for i in 0..free_dim {
+                    for j in 0..=i {
+                        let val = free_second[row][c][e];
+                        slice_matrix[i][j] = val;
+                        slice_matrix[j][i] = val;
+                        row += 1;
+                    }
+                }
+                let expanded = expand(&slice_matrix);
+                let mut out_row = 0;
+                for i in 0..q {
+                    for j in 0..=i {
+                        omega_second[out_row][c][e] = expanded[i][j];
+                        out_row += 1;
+                    }
+                }
+            }
+        }
 
         let lower = cholesky(omega)?;
         let mut omega_inverse = vec![vec![0.0; q]; q];
@@ -2624,13 +2682,17 @@ mod tests {
         }
     }
 
-    /// Issues #98/#186: the exact-closure Omega chart derivatives (`OmegaPrecomputedDerivatives`)
-    /// are not yet wired for covariance replication — a "same"-tied coordinate would otherwise
-    /// silently keep its own free entry here even though the fitting coordinate round-trip no
-    /// longer produces one for it. `for_omega` must reject explicitly rather than let that happen
-    /// or panic on a dimension mismatch.
+    /// Issues #98/#186: `OmegaPrecomputedDerivatives::for_omega` builds the log-Cholesky chart on
+    /// the *reduced* (free-only) Omega submatrix and expands each Jacobian column/Hessian slice
+    /// back to the full shape via `expand_omega_like`, rather than differentiating the full,
+    /// unreduced matrix. This asserts exact, zero-tolerance structural properties chosen to catch
+    /// specific plausible-wrong implementations, not just "doesn't panic": `m` must actually shrink
+    /// to the free coordinate count (catches "forgot to reduce"); the replica's own diagonal row
+    /// must exactly mirror its source's (catches "reduced `m` but zero-padded the replica instead
+    /// of copying it"); and every cross row between source and replica must be exactly zero
+    /// (catches "left a cross-term free").
     #[test]
-    fn for_omega_rejects_a_model_with_covariance_replication() {
+    fn for_omega_builds_a_structurally_exact_chart_for_a_replicated_model() {
         use mantra_model::{
             AdministrationRoute, CovarianceReplicationGroup, Endpoint, Expression,
             IndividualParameter, ModelPackage, ObservationLikelihood, ParameterDomain,
@@ -2732,10 +2794,45 @@ mod tests {
             !plan.omega_replicas.is_empty(),
             "control: model does declare replication"
         );
-        let error = OmegaPrecomputedDerivatives::for_omega(&plan).unwrap_err();
-        assert!(
-            matches!(error, MantraError::Unsupported(_)),
-            "expected Unsupported, got {error:?}"
+        assert_eq!(plan.omega_free_dimension(), 1);
+        assert_eq!(plan.omega_coordinate_dimension(), 1);
+
+        let precomputed = OmegaPrecomputedDerivatives::for_omega(&plan).unwrap();
+        assert_eq!(
+            precomputed.m,
+            plan.omega_coordinate_dimension(),
+            "chart coordinate count must shrink to the free dimension (1), not the full \
+             eta_dimension()*(eta_dimension()+1)/2 (3)"
         );
+        assert_eq!(
+            precomputed.omega_rows, 3,
+            "natural row count (q*(q+1)/2 for q=2) is unaffected by replication"
+        );
+
+        // Natural row order is (0,0), (1,0), (1,1) — source variance, cross, replica variance.
+        let source_row = 0;
+        let cross_row = 1;
+        let replica_row = 2;
+        for c in 0..precomputed.m {
+            assert_eq!(
+                precomputed.omega_jacobian[replica_row][c], precomputed.omega_jacobian[source_row][c],
+                "replica's diagonal Jacobian column must exactly mirror its source's, coordinate {c}"
+            );
+            assert_eq!(
+                precomputed.omega_jacobian[cross_row][c], 0.0,
+                "source/replica cross-term Jacobian column must be exactly zero, coordinate {c}"
+            );
+            for e in 0..precomputed.m {
+                assert_eq!(
+                    precomputed.omega_second[replica_row][c][e],
+                    precomputed.omega_second[source_row][c][e],
+                    "replica's diagonal Hessian slice must exactly mirror its source's, ({c}, {e})"
+                );
+                assert_eq!(
+                    precomputed.omega_second[cross_row][c][e], 0.0,
+                    "source/replica cross-term Hessian slice must be exactly zero, ({c}, {e})"
+                );
+            }
+        }
     }
 }

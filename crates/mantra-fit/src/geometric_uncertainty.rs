@@ -223,10 +223,12 @@ impl<'a> PopulationMetricField<'a> {
     /// Coordinate labels in `coordinates()`'s own order — `[log_<fixed>; log_<residual>;
     /// omega_log_cholesky_<a>_<b>]`, at the *free* (non-replica) Omega dimension (issues
     /// #98/#186). Built directly from the model's static structure, not by evaluating any
-    /// subject: unlike the exact `FullImplicitClosure`/`ImplicitAdjoint` Laplace closure (whose
-    /// own theta labeling genuinely needs the full, unreduced dimension, since that closure isn't
-    /// wired for covariance replication), nothing about naming this metric field's own
-    /// coordinates depends on the Hessian/gradient backend `self.kind` selects.
+    /// subject: naming this metric field's own coordinates doesn't depend on the Hessian/gradient
+    /// backend `self.kind` selects, so there is no need to construct the exact
+    /// `FullImplicitClosure`/`ImplicitAdjoint` Laplace closure (`OmegaPrecomputedDerivatives::for_omega`)
+    /// just to fetch label strings — its own `theta_parameter_names` uses the identical
+    /// `omega_free_dimension()` count and would agree, but evaluating it here would be pure
+    /// overhead.
     pub fn parameter_names(&self) -> Result<Vec<String>> {
         let mut names: Vec<String> = self
             .model

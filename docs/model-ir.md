@@ -167,16 +167,16 @@ never omitted, never fabricated as independent; a forced-zero cross term is repo
 folded into either the independent or tied case. Every replica id remains its own declared,
 individually addressable random effect (own row/column, own empirical Bayes estimate) — `same`
 changes fitting treatment only, never merges identifiers. `same` on an occasion-level block is
-rejected as unsupported; this landing covers only the subject-level Omega chart, and only the
-fitting coordinate round-trip and expected-information/uncertainty reporting paths — the exact
-Laplace closure's Omega chart derivatives (`FullImplicitClosure`/`ImplicitAdjoint` gradient
-backends) are not yet wired and reject a replicated model explicitly rather than compute a wrong
-gradient. Every `mantra fit` optimizer needs that gradient, so **a model declaring `same` cannot yet
-be fit** — it can be declared, validated, simulated, diagnosed, and reported on around an
-externally-supplied parameter point (see `validation/covariance_replication/README.md`), but not
-optimized to one. This is issue #98's "same" convenience restricted to whole diagonal sub-blocks;
-#98's "factor" and relational (`lt`/`le`/`gt`/`ge`) forms, and a general per-scalar tie, remain
-unimplemented research.
+rejected as unsupported; this landing covers only the subject-level Omega chart. The exact Laplace
+closure's Omega chart derivatives (`FullImplicitClosure`/`ImplicitAdjoint` gradient backends,
+`OmegaPrecomputedDerivatives::for_omega`) build the log-Cholesky chart on the free (non-replica)
+submatrix and expand each Jacobian column/Hessian slice back to the full shape through the same
+reduced/expanded linear map the fitting coordinate round-trip and expected-information/uncertainty
+reporting paths use, so every `mantra fit` optimizer can fit a model declaring `same` — it can be
+declared, validated, simulated, diagnosed, fit, and reported on around either a fitted or an
+externally-supplied parameter point (see `validation/covariance_replication/README.md`). This is
+issue #98's "same" convenience restricted to whole diagonal sub-blocks; #98's "factor" and
+relational (`lt`/`le`/`gt`/`ge`) forms, and a general per-scalar tie, remain unimplemented research.
 
 A `generic_ode` component names its state vector (`compartments`, an ordered list of
 ids), one right-hand-side `derivatives[i]` expression per compartment (aligned 1:1,
