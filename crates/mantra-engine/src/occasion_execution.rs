@@ -841,6 +841,15 @@ pub fn conditional_nll_occasion_aware_joint_gradient_hessian(
 /// each eta/kappa coordinate's own first-order tangent — eta and kappa have trivial (identity)
 /// charts, so this needs no `seeded_coordinate_through_order` machinery (see
 /// [`mantra_model::ExecutableModelPlan::joint_higher_order_seeds_with_kappa`]'s own doc comment).
+///
+/// `local_policy`/`global_policy` (issue #52 Stage 4 Gate A round 2) let a caller substitute an
+/// occasion-block-aware grading for the plain `HessianVector` grading round 1 hardcoded here:
+/// `local_policy` seeds each occasion group's own local `[fixed_log; eta; kappa_local; w]` dual
+/// (a singleton "block" locally, so an occasion-block grading and a plain gradient grading admit
+/// exactly the same slots there), and `global_policy` is what the embed widens into (`block_count
+/// = K` instead of the local pass's implicit 1). Round 1's own caller passes `HessianVector` for
+/// both, which makes `embed_graded` below reduce exactly to what plain `embed` already computed.
+#[allow(clippy::too_many_arguments)]
 fn occasion_aware_directed_third_order_pass(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -849,6 +858,8 @@ fn occasion_aware_directed_third_order_pass(
     fixed_residual_direction: Option<&[f64]>,
     latent_direction: &[f64],
     max_order: u8,
+    local_policy: GradingPolicy,
+    global_policy: GradingPolicy,
 ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
     let p = model.fixed_parameter_ids.len();
     let q = model.eta_dimension();
@@ -879,13 +890,29 @@ fn occasion_aware_directed_third_order_pass(
             let eta = &latent[..q];
             let dimension = p + n_latent + 1;
             let w_global = p + n_latent;
-            let policy = GradingPolicy::HessianVector;
+            // `state` (and every event-amount constant added into it) lives at the *global*
+            // width from the start and is arithmetically combined with `cl`/`v`/`ka` after those
+            // have already been embedded into that same global width — so it must carry
+            // `global_policy`'s grading, not `local_policy`'s (issue #52 Stage 4 Gate A round 2:
+            // these differ once `local_policy`'s `block_count` is 1 and `global_policy`'s is `K`,
+            // where round 1's identical local/global `HessianVector` policy made the distinction
+            // moot).
             let zero = || {
-                HigherOrderDual::constant_through_order_graded(0.0, dimension, max_order, p, policy)
+                HigherOrderDual::constant_through_order_graded(
+                    0.0,
+                    dimension,
+                    max_order,
+                    p,
+                    global_policy,
+                )
             };
             let constant = |value: f64| {
                 HigherOrderDual::constant_through_order_graded(
-                    value, dimension, max_order, p, policy,
+                    value,
+                    dimension,
+                    max_order,
+                    p,
+                    global_policy,
                 )
             };
             let empty_kappa: [f64; 0] = [];
@@ -905,7 +932,7 @@ fn occasion_aware_directed_third_order_pass(
             };
             let seed = |group: usize| -> Result<(HigherOrderDual, HigherOrderDual, Option<HigherOrderDual>)> {
                 let seeding = JointJetSeeding {
-                    policy,
+                    policy: local_policy,
                     fixed_direction: fixed_residual_direction,
                     max_order,
                 };
@@ -918,7 +945,14 @@ fn occasion_aware_directed_third_order_pass(
                 )?;
                 let mut slot_map = kappa_slot_map(group, p, q, r);
                 slot_map.push(w_global);
-                let embed = |value: HigherOrderDual| value.embed(&slot_map, dimension, p);
+                let embed = |value: HigherOrderDual| {
+                    value.embed_graded(
+                        &slot_map,
+                        dimension,
+                        global_policy.tensor3_grading(p),
+                        global_policy.tensor4_grading(p),
+                    )
+                };
                 Ok((
                     embed(individual.clearance),
                     embed(individual.volume),
@@ -1148,6 +1182,8 @@ residual parameters (p + s = {})",
         Some(&fixed_residual_direction[..p]),
         latent_direction,
         3,
+        GradingPolicy::HessianVector,
+        GradingPolicy::HessianVector,
     )?;
     let n = p + s + n_latent + 1;
     let w = n - 1;
@@ -1203,6 +1239,145 @@ residual parameters (p + s = {})",
         .map(|k| {
             (0..n_latent)
                 .map(|l| total.d3[[p + s + k, p + s + l, w]])
+                .collect()
+        })
+        .collect();
+    Ok(result)
+}
+
+/// Issue #52 Stage 4 Gate A round 2: as
+/// [`conditional_nll_occasion_aware_directional_third_order_contraction`], but seeds
+/// [`occasion_aware_directed_third_order_pass`] with `GradingPolicy::OccasionBlockGradient`
+/// instead of `HessianVector`, so the third-order tensor stays near-linear in the occasion count
+/// `K` (one block per occasion, each `O(r^3)`, plus a shared `O(q^3)` eta block) instead of dense
+/// over the full `O((q + K*r)^3)` latent width — `DerivativeScope::Full` is kept (not
+/// `Truncated`), so the `[fixed_log; residual_log]` prefix a population closure needs is still
+/// supported.
+///
+/// **This is an approximation, not a re-derivation of an exact sparsity**: it drops third-order
+/// carry-over sensitivity across an occasion switch whenever the earlier occasion hasn't fully
+/// washed out — see [`mantra_model::Grading::occasion_block_gradient`]'s doc comment (re-exported
+/// as [`GradingPolicy::OccasionBlockGradient`]) and [`DerivativeScope::Truncated`]'s doc for the
+/// already-accepted second-order precedent this generalizes. Callers must validate the resulting
+/// error against their own tolerance before relying on it — see
+/// `validation/occasion_logdet_backend_spike/README.md`'s round 2 for the measured cost/error
+/// trade-off this candidate was built to check.
+///
+/// Analytical kernel only; `generic_ode` is rejected explicitly by
+/// [`occasion_aware_directed_third_order_pass`] rather than silently approximated (out of scope,
+/// tracked under issue #129).
+pub fn conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    latent: &[f64],
+    fixed_residual_direction: &[f64],
+    latent_direction: &[f64],
+) -> Result<Vec<Vec<f64>>> {
+    let p = model.fixed_parameter_ids.len();
+    let s = model.residual_parameter_ids().len();
+    if fixed_residual_direction.len() != p + s {
+        return Err(MantraError::Validation(format!(
+            "fixed/residual direction has length {} but the model has {p} fixed effects and {s} \
+residual parameters (p + s = {})",
+            fixed_residual_direction.len(),
+            p + s
+        )));
+    }
+    let n_latent = latent.len();
+    let q = model.eta_dimension();
+    let r = model.kappa_dimension();
+    let group_count = schedule.group_count();
+    let sigma: Vec<f64> = model
+        .residual_parameter_values()
+        .into_iter()
+        .map(|(_, value)| value)
+        .collect();
+    let local_policy = GradingPolicy::OccasionBlockGradient {
+        shared_eta: q,
+        block_width: r,
+        block_count: 1,
+        direction_columns: 1,
+    };
+    let global_policy = GradingPolicy::OccasionBlockGradient {
+        shared_eta: q,
+        block_width: r,
+        block_count: group_count,
+        direction_columns: 1,
+    };
+    let sensitivities = occasion_aware_directed_third_order_pass(
+        model,
+        subject,
+        schedule,
+        latent,
+        Some(&fixed_residual_direction[..p]),
+        latent_direction,
+        3,
+        local_policy,
+        global_policy,
+    )?;
+    let n = p + s + n_latent + 1;
+    let w = n - 1;
+    let mut total = match sensitivities.first() {
+        Some(first) => HigherOrderDual::dimension_zeros_graded(
+            n,
+            first.dual.max_order,
+            first.dual.d3.grading().with_theta_count(p + s),
+            first.dual.d4.grading().with_theta_count(p + s),
+        ),
+        None => HigherOrderDual::dimension_zeros_graded(
+            n,
+            3,
+            global_policy.tensor3_grading(p + s),
+            global_policy.tensor4_grading(p + s),
+        ),
+    };
+    let sigma_duals: Vec<HigherOrderDual> = sigma
+        .iter()
+        .enumerate()
+        .map(|(a, &value)| {
+            let scale = model.chart_scale.as_ref().map_or(1.0, |cs| cs[p + a]);
+            seed_residual_log_positive_through_directed(
+                n,
+                p + a,
+                value,
+                3,
+                total.d3.grading(),
+                total.d4.grading(),
+                scale,
+                Some((w, fixed_residual_direction[p + a])),
+            )
+        })
+        .collect();
+    for sensitivity in &sensitivities {
+        let pred = widen_structural(&sensitivity.dual, p, s, n_latent + 1);
+        let Some(local) = record_nll_dual(
+            &sensitivity.prediction,
+            &model.residual,
+            &pred,
+            &sigma_duals,
+        )?
+        else {
+            continue;
+        };
+        total = total.add_owned(&local);
+    }
+    // Unlike the exact contraction this mirrors, a `(k, l)` pair spanning two different occasion
+    // blocks is a slot `GradingPolicy::OccasionBlockGradient` drops by design (its own doc
+    // comment): substituting 0.0 here *is* the approximation (dropped third-order carry-over
+    // sensitivity), not a missing value, so this must check `retains` before indexing rather than
+    // read every pair unconditionally the way the exact contraction safely does.
+    let result = (0..n_latent)
+        .map(|k| {
+            (0..n_latent)
+                .map(|l| {
+                    let idx = [p + s + k, p + s + l, w];
+                    if total.d3.retains(idx) {
+                        total.d3[idx]
+                    } else {
+                        0.0
+                    }
+                })
                 .collect()
         })
         .collect();
@@ -2062,6 +2237,127 @@ mod tests {
             (predictions[1].prediction - expected1).abs() < 1e-9,
             "{} vs {expected1}",
             predictions[1].prediction
+        );
+    }
+
+    /// With a single occasion group, `block_count = 1` in both the local and global
+    /// `OccasionBlockGradient` layouts, so there is no second block to ever disagree with —
+    /// `conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse` must
+    /// reproduce the exact contraction bit-for-bit here, exactly as
+    /// `occasion_block_gradient_with_zero_blocks_matches_plain_gradient`
+    /// (`mantra_model::tensor`) shows the underlying grading degenerates identically.
+    #[test]
+    fn block_sparse_contraction_matches_the_exact_contraction_when_there_is_only_one_occasion() {
+        let plan = iov_plan();
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                tagged_dose(0.0, "tablet"),
+                observation(1.0, 1, 0.0),
+                observation(6.0, 2, 0.0),
+            ],
+        };
+        let schedule = build_subject_schedule(&formulation_rule(), &subject).unwrap();
+        assert_eq!(schedule.group_count(), 1);
+        let latent = [0.05, -0.1, 0.03, 0.2];
+        let p = plan.fixed_parameter_ids.len();
+        let s = plan.residual_parameter_ids().len();
+        let mut fixed_residual_direction = vec![0.0; p + s];
+        fixed_residual_direction[0] = 1.0;
+        let latent_direction: Vec<f64> = (0..latent.len()).map(|i| 0.3 + 0.1 * i as f64).collect();
+
+        let exact = conditional_nll_occasion_aware_directional_third_order_contraction(
+            &plan,
+            &subject,
+            &schedule,
+            &latent,
+            &fixed_residual_direction,
+            &latent_direction,
+        )
+        .unwrap();
+        let block_sparse =
+            conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse(
+                &plan,
+                &subject,
+                &schedule,
+                &latent,
+                &fixed_residual_direction,
+                &latent_direction,
+            )
+            .unwrap();
+        for (row_a, row_b) in exact.iter().zip(&block_sparse) {
+            for (a, b) in row_a.iter().zip(row_b) {
+                assert!((a - b).abs() < 1e-9, "{a} vs {b}");
+            }
+        }
+    }
+
+    /// Across a real occasion switch (the same short-washout fixture
+    /// `a_switch_between_two_occasions_changes_clearance_but_state_carries_over` uses), the
+    /// block-sparse candidate drops genuine cross-occasion carry-over sensitivity — it is an
+    /// approximation, not a re-derivation of an exact sparsity (`GradingPolicy::
+    /// OccasionBlockGradient`'s doc comment). This checks the gap stays small against the exact
+    /// contraction (issue #52's round-1 primitive, itself validated to oracle precision), without
+    /// asserting it is exactly zero.
+    #[test]
+    fn block_sparse_contraction_stays_close_to_the_exact_contraction_across_a_switch() {
+        let plan = iov_plan();
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                tagged_dose(0.0, "tablet"),
+                observation(1.0, 1, 0.0),
+                observation(6.0, 2, 0.0),
+                tagged_dose(48.0, "solution"),
+                observation(49.0, 4, 0.0),
+                observation(54.0, 5, 0.0),
+            ],
+        };
+        let schedule = build_subject_schedule(&formulation_rule(), &subject).unwrap();
+        assert_eq!(schedule.group_count(), 2);
+        let latent = [0.05, -0.1, 0.03, 0.2, -0.15];
+        let p = plan.fixed_parameter_ids.len();
+        let s = plan.residual_parameter_ids().len();
+        let mut fixed_residual_direction = vec![0.0; p + s];
+        fixed_residual_direction[0] = 1.0;
+        let latent_direction: Vec<f64> = (0..latent.len()).map(|i| 0.3 + 0.1 * i as f64).collect();
+
+        let exact = conditional_nll_occasion_aware_directional_third_order_contraction(
+            &plan,
+            &subject,
+            &schedule,
+            &latent,
+            &fixed_residual_direction,
+            &latent_direction,
+        )
+        .unwrap();
+        let block_sparse =
+            conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse(
+                &plan,
+                &subject,
+                &schedule,
+                &latent,
+                &fixed_residual_direction,
+                &latent_direction,
+            )
+            .unwrap();
+        let max_abs =
+            |m: &[Vec<f64>]| -> f64 { m.iter().flatten().map(|v| v.abs()).fold(0.0, f64::max) };
+        let max_diff: f64 = exact
+            .iter()
+            .zip(&block_sparse)
+            .flat_map(|(a, b)| a.iter().zip(b))
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f64::max);
+        let scale = max_abs(&exact).max(1.0);
+        // Measured relative gap on this fixture is ~6e-6 (`validation/occasion_logdet_backend_spike/README.md`,
+        // round 2); this bound is loose enough to tolerate model/fixture drift while still
+        // catching a regression back to the pre-fix aliasing bug (issue #52 Stage 4 Gate A round
+        // 2), which produced an O(1) relative gap on this same fixture.
+        assert!(
+            max_diff / scale < 1e-3,
+            "block-sparse vs exact relative gap {} too large (max_diff={max_diff}, scale={scale})",
+            max_diff / scale
         );
     }
 

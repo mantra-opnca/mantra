@@ -78,26 +78,65 @@ pub enum GradingPolicy {
     /// as `(eta, eta, theta_c, direction)` has theta-degree 1 and is retained, while the
     /// `(eta, eta, theta_a, theta_b)` slots the dense Hessian needs (theta-degree 2) are not.
     HessianVector,
+    /// Issue #52 Stage 4 Gate A round 2: as `HessianVector` (at most 1 theta-typed index, at both
+    /// order 3 and 4), plus an occasion-block-aware eta cap —
+    /// `Grading::occasion_block_gradient`'s "at most one occasion block per slot" rule. Built for
+    /// the occasion-aware log-determinant-gradient contraction, where the plain `HessianVector`
+    /// grading's eta-typed block (subject eta, every occasion's kappa, and the direction column)
+    /// stays fully dense over the whole `q + K*r` latent width regardless of how the theta
+    /// direction is seeded — this caps that instead, at the cost of being an **approximation**
+    /// (it drops third-order carry-over sensitivity across an occasion switch; see
+    /// `crate::tensor::Grading::occasion_block_gradient`'s doc comment, and
+    /// `mantra_engine::occasion_execution::DerivativeScope::Truncated`'s doc for the accepted
+    /// second-order precedent this generalizes).
+    OccasionBlockGradient {
+        /// Width of the eta block shared across all occasions (the subject-level random effects).
+        shared_eta: usize,
+        /// Width of one occasion's own kappa block.
+        block_width: usize,
+        /// Number of occasion blocks (`K`).
+        block_count: usize,
+        /// Width of the trailing wildcard direction column(s) appended after the last block.
+        direction_columns: usize,
+    },
 }
 
 impl GradingPolicy {
-    fn tensor3_grading(self, theta_count: usize) -> Grading {
+    /// The `Tensor3` grading this policy implies at a given `theta_count`. `pub` (issue #52 Stage
+    /// 4 Gate A round 2) so a caller building a dual with `embed_graded` rather than through
+    /// `constant_through_order_graded`/`seeded_coordinate_through_order` can compute the exact
+    /// same grading those do, without duplicating this match.
+    pub fn tensor3_grading(self, theta_count: usize) -> Grading {
         match self {
             GradingPolicy::Dense => Grading::dense(),
             GradingPolicy::Hessian => Grading::hessian(theta_count),
             GradingPolicy::Gradient | GradingPolicy::HessianVector => {
                 Grading::gradient(theta_count)
             }
+            GradingPolicy::OccasionBlockGradient {
+                shared_eta,
+                block_width,
+                block_count,
+                direction_columns,
+            } => Grading::occasion_block_gradient(
+                theta_count,
+                shared_eta,
+                block_width,
+                block_count,
+                direction_columns,
+            ),
         }
     }
 
-    fn tensor4_grading(self, theta_count: usize) -> Grading {
+    /// The `Tensor4` sibling of [`Self::tensor3_grading`].
+    pub fn tensor4_grading(self, theta_count: usize) -> Grading {
         match self {
             GradingPolicy::Dense => Grading::dense(),
             GradingPolicy::Hessian => Grading::hessian(theta_count),
             // Never read: the Gradient policy's d4 is always zero-dimensional (max_order < 4).
             GradingPolicy::Gradient => Grading::dense(),
             GradingPolicy::HessianVector => Grading::gradient(theta_count),
+            GradingPolicy::OccasionBlockGradient { .. } => self.tensor3_grading(theta_count),
         }
     }
 }
@@ -318,8 +357,29 @@ impl HigherOrderDual {
     /// here). Every output slot with no source in `slot_map` — including any new theta-typed slot
     /// introduced by a widened `theta_count` — is exactly zero, which is correct precisely when
     /// that slot has no dependency on any of `self`'s own coordinates.
-    #[allow(clippy::needless_range_loop)]
     pub fn embed(&self, slot_map: &[usize], n: usize, theta_count: usize) -> Self {
+        self.embed_graded(
+            slot_map,
+            n,
+            self.d3.grading().with_theta_count(theta_count),
+            self.d4.grading().with_theta_count(theta_count),
+        )
+    }
+
+    /// As `embed`, but the destination's own `d3`/`d4` grading is supplied explicitly rather than
+    /// derived from `self`'s own grading re-tagged at a new `theta_count` — needed whenever
+    /// embedding changes more than the theta/eta split. `Grading::with_theta_count` can re-anchor
+    /// an occasion-block layout's `theta_count`, but it cannot change the layout itself, so it
+    /// cannot turn a single occasion group's locally-seeded `block_count = 1` dual into the
+    /// subject's shared `block_count = K` layout — this is that seam.
+    #[allow(clippy::needless_range_loop)]
+    pub fn embed_graded(
+        &self,
+        slot_map: &[usize],
+        n: usize,
+        d3_grading: Grading,
+        d4_grading: Grading,
+    ) -> Self {
         debug_assert_eq!(slot_map.len(), self.d1.len());
         let mut inverse: Vec<Option<usize>> = vec![None; n];
         for (local, &global) in slot_map.iter().enumerate() {
@@ -329,12 +389,7 @@ impl HigherOrderDual {
             );
             inverse[global] = Some(local);
         }
-        let mut out = Self::dimension_zeros_graded(
-            n,
-            self.max_order,
-            self.d3.grading().with_theta_count(theta_count),
-            self.d4.grading().with_theta_count(theta_count),
-        );
+        let mut out = Self::dimension_zeros_graded(n, self.max_order, d3_grading, d4_grading);
         out.value = self.value;
         let m = slot_map.len();
         for i in 0..m {

@@ -25,6 +25,20 @@
 //! one pair of warm mode re-solves (`LogdetGradientCandidate::CentralFiniteDifference`'s own unit
 //! of work), at graduated occasion-group count `K`, analytical kernel only.
 //!
+//! **Round 2 (issue #52 Stage 4 Gate A, this session).** Round 1's own primitive above is
+//! validated but too slow (measured negative, see the README) because `GradingPolicy::HessianVector`
+//! still materializes a tensor dense over the *whole* eta/kappa-typed block regardless of how the
+//! theta direction is seeded. This round adds
+//! `conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse`, built on a
+//! new `GradingPolicy::OccasionBlockGradient` that caps *both* the theta-typed degree (as
+//! `HessianVector` does) *and* requires every eta-typed entry that falls in an occasion's own
+//! kappa block to stay within one block — an **approximation** (it drops third-order carry-over
+//! sensitivity across an occasion switch), not a re-derivation of an exact sparsity, mirroring
+//! `DerivativeScope::Truncated`'s already-accepted second-order precedent. Checked here against
+//! the same independent FD oracle as round 1, plus directly against round 1's own (slower but
+//! validated-exact) primitive at the same K sweep extended to K = 181, the cohort scale that
+//! motivated this whole research question.
+//!
 //! Reports to stdout; findings recorded in `validation/occasion_logdet_backend_spike/README.md`.
 
 use std::time::Instant;
@@ -35,6 +49,7 @@ use mantra_data::{
 };
 use mantra_engine::occasion_execution::{
     conditional_nll_occasion_aware_directional_third_order_contraction,
+    conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse,
     conditional_nll_occasion_aware_joint_gradient_hessian,
     evaluate_subject_occasion_aware_laplace_detailed,
 };
@@ -230,7 +245,100 @@ fn schedule_group_count(schedule: &mantra_engine::occasions::SubjectOccasionSche
     schedule.group_count()
 }
 
-fn cost_check(model: &ExecutableModelPlan, k: usize) {
+/// Round 2: the same correctness check as [`correctness_check`], but for
+/// `conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse` — checked
+/// against the same independent FD oracle, and directly against round 1's own primitive (which is
+/// itself already validated to oracle precision, so a gap there is exactly this approximation's
+/// dropped third-order carry-over sensitivity, not a bug).
+fn correctness_check_block_sparse(model: &ExecutableModelPlan, subject: &SubjectEvents) {
+    let rule = &model.occasion_block.as_ref().unwrap().rule;
+    let schedule = build_subject_schedule(rule, subject).unwrap();
+    let policy = RuntimePolicy {
+        eta_tolerance: 1e-9,
+        eta_max_iterations: 200,
+        ..RuntimePolicy::default()
+    };
+    let detailed = evaluate_subject_occasion_aware_laplace_detailed(
+        model,
+        subject,
+        &schedule,
+        policy.eta_tolerance,
+        policy.eta_max_iterations,
+        policy.generic_ode_solver,
+        None,
+    )
+    .unwrap();
+    let mode = detailed.result.mode.clone();
+    let p = model.fixed_parameter_ids.len();
+    let s = model.residual_parameter_ids().len();
+    let n_x = mode.len();
+
+    let mut w_theta = vec![0.0; p + s];
+    w_theta[0] = 1.0;
+    let w_x: Vec<f64> = (0..n_x).map(|i| 0.3 + 0.1 * (i as f64)).collect();
+
+    let exact = conditional_nll_occasion_aware_directional_third_order_contraction(
+        model, subject, &schedule, &mode, &w_theta, &w_x,
+    )
+    .unwrap();
+    let block_sparse =
+        conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse(
+            model, subject, &schedule, &mode, &w_theta, &w_x,
+        )
+        .unwrap();
+
+    let theta0 = occasion_theta_coordinates(model).unwrap();
+    let eps = 1e-4;
+    let hessian_at = |sign: f64| -> Vec<Vec<f64>> {
+        let mut theta = theta0.clone();
+        theta[0] += sign * eps * w_theta[0];
+        let perturbed = occasion_model_at_theta(model, &theta).unwrap();
+        let x: Vec<f64> = mode
+            .iter()
+            .zip(&w_x)
+            .map(|(m, w)| m + sign * eps * w)
+            .collect();
+        let (_, _, hessian) = conditional_nll_occasion_aware_joint_gradient_hessian(
+            &perturbed,
+            subject,
+            &schedule,
+            &x,
+            policy.generic_ode_solver,
+        )
+        .unwrap();
+        hessian_latent_block(&hessian, p, s, n_x)
+    };
+    let plus = hessian_at(1.0);
+    let minus = hessian_at(-1.0);
+    let fd: Vec<Vec<f64>> = plus
+        .iter()
+        .zip(&minus)
+        .map(|(row_p, row_m)| {
+            row_p
+                .iter()
+                .zip(row_m)
+                .map(|(p, m)| (p - m) / (2.0 * eps))
+                .collect()
+        })
+        .collect();
+
+    let diff_fd = max_abs_diff(&block_sparse, &fd);
+    let diff_exact = max_abs_diff(&block_sparse, &exact);
+    let scale = max_abs(&fd).max(1.0);
+    println!(
+        "correctness, block-sparse (K={}, n_x={n_x}): max|block_sparse - FD| = {diff_fd:.3e} \
+(relative {:.3e}), max|block_sparse - exact| = {diff_exact:.3e} (relative {:.3e})",
+        schedule_group_count(&schedule),
+        diff_fd / scale,
+        diff_exact / scale
+    );
+}
+
+/// `include_round1_exact` times round 1's own `O(latent_width^3)`-tensor primitive too; skip it at
+/// large `K` (round 1 never measured past K=60 since the trend already answered its own research
+/// question, and its own per-call cost grows fast enough that measuring it once at K=181 would
+/// itself take minutes).
+fn cost_check(model: &ExecutableModelPlan, k: usize, include_round1_exact: bool) {
     let subject = synthetic_subject_at_k(k);
     let rule = every_dose_occasion_rule();
     let schedule = build_subject_schedule(&rule, &subject).unwrap();
@@ -256,16 +364,27 @@ fn cost_check(model: &ExecutableModelPlan, k: usize) {
     let mut w_theta = vec![0.0; p + s];
     w_theta[0] = 1.0;
     let w_x: Vec<f64> = (0..n_x).map(|i| 0.3 + 0.1 * (i as f64)).collect();
+    let iterations = 5;
+
+    let round1_per_call = include_round1_exact.then(|| {
+        let start = Instant::now();
+        for _ in 0..iterations {
+            conditional_nll_occasion_aware_directional_third_order_contraction(
+                model, &subject, &schedule, &mode, &w_theta, &w_x,
+            )
+            .unwrap();
+        }
+        start.elapsed() / iterations
+    });
 
     let start = Instant::now();
-    let iterations = 5;
     for _ in 0..iterations {
-        conditional_nll_occasion_aware_directional_third_order_contraction(
+        conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse(
             model, &subject, &schedule, &mode, &w_theta, &w_x,
         )
         .unwrap();
     }
-    let directional_per_call = start.elapsed() / iterations;
+    let block_sparse_per_call = start.elapsed() / iterations;
 
     let theta0 = occasion_theta_coordinates(model).unwrap();
     let step = 1e-4;
@@ -291,23 +410,35 @@ fn cost_check(model: &ExecutableModelPlan, k: usize) {
     }
     let fd_per_call = start.elapsed() / iterations;
 
-    println!(
-        "cost (K={k}, n_x={n_x}): directional = {:?}/call, FD (2 warm re-solves) = {:?}/call, ratio = {:.3}x",
-        directional_per_call,
-        fd_per_call,
-        directional_per_call.as_secs_f64() / fd_per_call.as_secs_f64()
-    );
+    match round1_per_call {
+        Some(round1) => println!(
+            "cost (K={k}, n_x={n_x}): round1(exact) = {round1:?}/call ({:.3}x FD), \
+round2(block_sparse) = {block_sparse_per_call:?}/call ({:.3}x FD), FD = {fd_per_call:?}/call",
+            round1.as_secs_f64() / fd_per_call.as_secs_f64(),
+            block_sparse_per_call.as_secs_f64() / fd_per_call.as_secs_f64(),
+        ),
+        None => println!(
+            "cost (K={k}, n_x={n_x}): round2(block_sparse) = {block_sparse_per_call:?}/call \
+({:.3}x FD), FD = {fd_per_call:?}/call [round1(exact) skipped -- infeasible to even measure once \
+at this K]",
+            block_sparse_per_call.as_secs_f64() / fd_per_call.as_secs_f64(),
+        ),
+    }
 }
 
 fn main() {
     let (model, subject) = fixed_iov_fixture();
     println!("=== correctness (fixed fixture subject) ===");
     correctness_check(&model, &subject);
+    correctness_check_block_sparse(&model, &subject);
 
     println!("\n=== cost, graduated K (synthetic subjects, same model) ===");
     for k in [2usize, 6, 24, 60] {
-        cost_check(&model, k);
+        cost_check(&model, k, true);
     }
+    // The cohort scale that motivated this whole research question (issue #52 Stage 4 Gate A);
+    // round 1's own O(latent_width^3) tensor is skipped here as infeasible to measure at all.
+    cost_check(&model, 181, false);
     let _ = GenericOdeSolverPolicy::default();
     let _ = DoseAdministration::Iv;
 }

@@ -1,5 +1,11 @@
 # Issue #52 Stage 4 Gate A, Research Question A: a directional log-determinant backend — negative
 
+**Update (round 2, issue #182):** a second attempt, built on a genuinely new `Grading` concept
+this round's own "what a real fix would need" section called for, substantially closes the gap
+round 1 measured below but still does not beat the FD candidate at the K = 181 cohort scale that
+motivates this whole research question. See "Round 2" below; round 1's own negative result stands
+unchanged as the record of what was tried first and why it failed.
+
 `validation/iov_fitting/README.md` §4 named Gate A's open problem as Research Question A: the
 occasion-aware population Laplace closure's log-determinant gradient
 (`population_occasion_laplace_nll_closure`, `crates/mantra-information/src/occasion_population_closure.rs`)
@@ -138,10 +144,127 @@ path; Research Question A stays open.
 question); it would need adjoint-style directional differentiation machinery in the same family as
 issue #129's still-open research questions, which does not exist for the occasion carrier today.
 
+## Round 2 (issue #182): occasion-block-aware grading — closes most of the gap, not all of it
+
+Filed as its own issue (#182, "Design a new AD Grading variant for a scalable occasion-aware
+log-determinant gradient") because closing this for real needed exactly the new AD-infrastructure
+concept round 1's "what a real fix would need" section named: a `Grading` variant, not a
+consumer-side fix.
+
+### The idea, and the correction it required
+
+Round 1's own retrospective suggested "a distinguished column `w`, dense in the rest of the
+eta-typed set" as the missing concept. Investigating that literally first (re-reading
+`occasion_execution.rs`'s own `evaluate_subject_occasion_aware_laplace_detailed` and a checked-in
+test comment on `carrier.hessian[3][4]`) surfaced a more useful structural fact instead: occasion
+blocks are genuinely *conditionally independent given the subject's own eta*, except for real (if
+often small) carry-over sensitivity across a switch when the earlier occasion hasn't fully washed
+out. `H_xx` is **block-arrowhead** — dense `q×q` (eta-eta), dense `q×r` per occasion (eta-kappa),
+and (up to that carry-over) zero cross-occasion (`kappa_k`-`kappa_j`, `j != k`). This is exactly the
+same approximation `block_elimination`'s `DerivativeScope::Truncated{lookahead}` already makes and
+diagnoses one derivative order lower, extended here to a third-order AD grading.
+
+**This makes the new candidate an approximation, not a re-derivation of an exact sparsity** — the
+opposite of round 1's own primitive, which was exact but too slow. `GradingPolicy::
+OccasionBlockGradient` (`crates/mantra-model/src/tensor.rs`, `higher_order_dual.rs`) caps theta-typed
+degree exactly as `HessianVector` does, and additionally requires every eta-typed entry of a
+retained slot that falls inside an occasion's own kappa block to stay within *one* block (shared eta
+and a trailing direction column are wildcards, compatible with any block). Building this uncovered a
+real bug in `Grading::offset` along the way: the theta-degree cap was asserted, but the new
+block-uniformity rule was not, so a genuinely cross-block read (which should panic, matching the
+existing "read of a dropped slot panics" contract) instead silently *aliased* onto another slot's
+storage — caught by comparing the new candidate against round 1's own exact primitive on a fixture
+at increasing occasion-gap (washout) and noticing the discrepancy stayed *constant* regardless of
+gap, which a genuine (washout-dependent) approximation error cannot do. Fixed by asserting block
+uniformity in `offset` too; the final per-theta-coordinate readout now explicitly substitutes `0.0`
+for a cross-block `(k, l)` pair (the approximation's own semantics) rather than reading it
+unconditionally.
+
+New engine primitive:
+`conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse`
+(`crates/mantra-engine/src/occasion_execution.rs`), a sibling of round 1's function (which is
+untouched) sharing the same accumulation loop, parameterized to use the new grading and
+`HigherOrderDual::embed_graded` (new: an `embed` that takes the destination grading explicitly,
+needed because a local occasion group's singleton `block_count = 1` layout must widen into the
+subject's shared `block_count = K` layout, which `Grading::with_theta_count` alone can't express).
+
+### Correctness
+
+Same independent oracle as round 1, on the same fixed fixture (K = 2, `n_x` = 5):
+
+```
+max|block_sparse - FD| = 1.501e-4 (relative 9.585e-8)
+max|block_sparse - exact (round 1)| = 1.248e-8 (relative 7.969e-12)
+```
+
+Indistinguishable from round 1's own exact primitive at this small, short-washout scale, as
+expected. A dedicated regression test in `mantra-engine::occasion_execution`'s test module
+(`block_sparse_contraction_stays_close_to_the_exact_contraction_across_a_switch`) checks the same
+property on a real cross-occasion switch and measures the gap growing from exactly `0.0` (K = 1,
+nothing to drop) to a small but genuine relative gap (`block_sparse_contraction_matches_the_exact_
+contraction_when_there_is_only_one_occasion` covers the K = 1 case bit-for-bit).
+
+### Cost
+
+Same methodology as round 1 (synthetic every-dose-occasion subjects, fixed fixture's model,
+graduated K), now including K = 181 — round 1's own exact primitive is skipped there as infeasible
+to even measure once (its own trend already implies a multi-minute single call):
+
+| K   | n_latent | round 1 (exact) / call | round 2 (block-sparse) / call | FD (2 re-solves) / call | round 1 ÷ FD | round 2 ÷ FD |
+|-----|----------|------------------------:|--------------------------------:|---------------------------:|---------------:|---------------:|
+| 2   | 5        | 1.13 ms                 | 2.55 ms                         | 0.27 ms                    | 4.3×            | 9.6×            |
+| 6   | 9        | 9.75 ms                 | 15.25 ms                        | 0.87 ms                    | 11.3×           | 17.6×           |
+| 24  | 27       | 473.7 ms                | 204.0 ms                        | 12.3 ms                    | 38.5×           | 16.6×           |
+| 60  | 63       | 11.36 s                 | 1.28 s                          | 186.9 ms                   | 60.8×           | 6.9×            |
+| 181 | 184      | *(not measured)*        | 18.53 s                         | 4.43 s                     | *(infeasible)*  | 4.2×            |
+
+**Header finding for round 2: measured positive-but-insufficient.** Unlike round 1's ratio (which
+diverges — 4.3×, 11.3×, 38.5×, 60.8×, worsening every step), round 2's ratio to FD *shrinks* as K
+grows past 6 (17.6× → 16.6× → 6.9× → 4.2×) — the new grading is doing exactly what it was built to
+do, trading the old `O((q+Kr)^3)` blowup for something close to linear in `K`. But at K = 181, the
+cohort scale that motivates this whole research question, **it is still 4.2× slower than FD, not
+faster** — the decision gate this issue was scoped around (`validation/occasion_logdet_backend_spike/
+README.md`'s own criterion: beat FD by a meaningful margin at K = 181, and stay within FD's own
+error tolerance on a real carry-over fixture) is not cleared. Two further honest notes for whoever
+picks this up next:
+
+- These numbers measure only the raw contraction call, one theta coordinate's worth. The candidate
+  as wired into `LogdetGradientCandidate::OccasionBlockDirectionalContraction`
+  (`crates/mantra-information/src/occasion_population_closure.rs`) additionally needs
+  `trace(H_xx^-1 · D_w[H_xx])` per coordinate — an `O(n_latent^2)` `solve_cholesky` pass this
+  benchmark does not include, and which FD's own unit of work (a scalar central difference) never
+  needs. The true gap at K = 181 is therefore somewhat worse than 4.2×, not better.
+- The ratio's own downward trend (17.6× → 16.6× → 6.9× → 4.2× across K = 6/24/60/181) suggests a
+  further-refined approach *could* cross below 1× at large enough K, but extrapolating a trend is
+  not a substitute for measuring it — this is a lead for a future round, not a claim.
+
+### Disposition
+
+`GradingPolicy::OccasionBlockGradient` and
+`conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse` are kept
+(validated to the correctness bar above, additive, zero change to any existing grading's byte
+layout or cost) as real, reusable AD infrastructure and a documented partial result.
+`LogdetGradientCandidate::OccasionBlockDirectionalContraction` is wired in as an **opt-in, non-default**
+candidate — `OccasionClosureSettings::default()` is unchanged (`CentralFiniteDifference`) — so a
+caller who wants to experiment with it (e.g., on a cohort where the omega/pi columns dominate
+`theta_dim` and the fixed/residual columns this candidate accelerates are the minority, or who
+wants to measure it end-to-end including the trace step above) can, without it being recommended
+for production fitting. `validation/iov_fitting`'s inner-treatment sweep was **not** re-run to add
+an arm for this candidate, per its own decision gate: that step is for when a candidate has cleared
+the cost bar, and this one hasn't. Research Question A stays open; the next attempt's two honest
+leads are the trace-step cost above and `DerivativeScope::Truncated`-style truncation at the
+seed/pass level (round 1's "Path A", set aside in favor of the grading-level approach here) as an
+alternative that might avoid paying for the still-dense `d1`/`d2` tensors at the full latent width.
+
+`generic_ode` support remains out of scope, for the same reason round 1 left it out (issue #129's
+still-open adjoint-style directional differentiation research).
+
 ## Reproducing
 
 ```sh
 cargo run -p mantra-fit --release --example occasion_logdet_backend_spike
 ```
 
-Not part of `just validation` (exploratory spike, not a scientific-invariant gate).
+Prints both rounds' correctness checks and the extended K-sweep (round 1 up to K = 60, round 2 and
+FD through K = 181). Not part of `just validation` (exploratory spike, not a scientific-invariant
+gate).

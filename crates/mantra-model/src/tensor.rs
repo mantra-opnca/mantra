@@ -50,19 +50,135 @@ pub struct Tensor4 {
 
 /// Declares which multi-indices of a packed `Tensor3`/`Tensor4` are retained: a sorted index
 /// `alpha` is retained iff its *theta-degree* (the count of its entries below `theta_count`, i.e.
-/// "theta-typed" as opposed to eta-typed) is at most `max_theta_degree`. `mantra-model` never
-/// assumes which coordinate layout `theta_count` refers to — that's the caller's convention (see
+/// "theta-typed" as opposed to eta-typed) is at most `max_theta_degree`, **and**, when
+/// `occasion_blocks` is set, its eta-typed entries that fall inside an occasion's kappa block all
+/// belong to the *same* block (entries in the shared eta prefix or in a trailing direction column
+/// are wildcards, compatible with any block). `mantra-model` never assumes which coordinate layout
+/// `theta_count`/`occasion_blocks` refers to — that's the caller's convention (see
 /// `GradingPolicy`'s doc comment).
 ///
-/// `Grading::dense()` uses `theta_count = 0`, under which every index has theta-degree zero
-/// regardless of `max_theta_degree` (no `usize` can be less than 0), so every slot is retained —
-/// this is not a special case in `offset`/`packed_len` below, just the `T = 0` instance of the same
-/// formula, and it is what makes every existing `Tensor3`/`Tensor4` byte layout provably unchanged
-/// for dense tensors.
+/// `Grading::dense()` uses `theta_count = 0` and no occasion blocks, under which every index has
+/// theta-degree zero regardless of `max_theta_degree` (no `usize` can be less than 0), so every
+/// slot is retained — this is not a special case in `offset`/`packed_len` below, just the `T = 0`,
+/// `occasion_blocks = None` instance of the same formulas, and it is what makes every existing
+/// `Tensor3`/`Tensor4` byte layout provably unchanged for dense tensors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Grading {
     theta_count: usize,
     max_theta_degree: u8,
+    occasion_blocks: Option<OccasionBlockLayout>,
+}
+
+/// Issue #52 Stage 4 Gate A round 2: the eta-typed axis, past `theta_count`, is laid out as
+/// `[shared_eta (wildcard) | block_0 | block_1 | ... | block_{block_count-1} | direction columns
+/// (wildcard)]` — the physical layout `mantra_engine::occasion_execution`'s occasion-aware passes
+/// already build (subject-level eta shared across occasions, one contiguous `kappa` slice per
+/// occasion group, a trailing directional-derivative column). "Wildcard" entries (shared eta or a
+/// direction column) are compatible with any block choice, or none; entries inside two *different*
+/// occasion blocks are never allowed in the same retained slot.
+///
+/// This is a genuine approximation, not a re-derivation of an exact sparsity: occasion blocks are
+/// only *exactly* independent in the closed-form random-effect prior
+/// (`Ω⁻¹ ⊕ I_{block_count}⊗Π⁻¹`), not in the data term, which carries real (if often small)
+/// carry-over sensitivity across an occasion switch whenever the earlier occasion hasn't fully
+/// washed out — see `crate::occasion_execution`'s `DerivativeScope::Truncated`, which already
+/// makes and diagnoses the same approximation one derivative order lower.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct OccasionBlockLayout {
+    shared_eta: usize,
+    block_width: usize,
+    block_count: usize,
+    direction_columns: usize,
+}
+
+impl OccasionBlockLayout {
+    fn wildcard_width(&self) -> usize {
+        self.shared_eta + self.direction_columns
+    }
+
+    /// Which occasion block eta-relative position `j` (`j = raw_index - theta_count`) belongs to,
+    /// or `None` if it's a wildcard (shared eta or a direction column).
+    fn block_of(&self, j: usize) -> Option<usize> {
+        let block_region_end = self.shared_eta + self.block_width * self.block_count;
+        if j >= self.shared_eta && j < block_region_end {
+            Some((j - self.shared_eta) / self.block_width)
+        } else {
+            None
+        }
+    }
+
+    /// Renumbers a wildcard eta-relative position `j` (`block_of(j).is_none()`) into `0..wildcard_width()`,
+    /// moving the trailing direction columns to sit right after the shared-eta prefix.
+    fn wildcard_position(&self, j: usize) -> usize {
+        if j < self.shared_eta {
+            j
+        } else {
+            let block_region_end = self.shared_eta + self.block_width * self.block_count;
+            self.shared_eta + (j - block_region_end)
+        }
+    }
+
+    fn raw_from_wildcard_position(&self, pos: usize) -> usize {
+        if pos < self.shared_eta {
+            pos
+        } else {
+            self.shared_eta + self.block_width * self.block_count + (pos - self.shared_eta)
+        }
+    }
+
+    fn raw_from_block(&self, block: usize, within: usize) -> usize {
+        self.shared_eta + block * self.block_width + within
+    }
+
+    /// The number of retained eta-typed multi-indices of length `m`: entirely wildcard
+    /// (`multiset_len(w, m)`), plus, for each of the `block_count` blocks, the combinations that
+    /// use at least one entry from that block (`multiset_len(w + r, m) - multiset_len(w, m)`,
+    /// i.e. every wildcard-or-block-b combination minus the all-wildcard ones already counted).
+    fn eta_retained_len(&self, m: usize) -> usize {
+        let w = self.wildcard_width();
+        let per_block = multiset_len(w + self.block_width, m).saturating_sub(multiset_len(w, m));
+        multiset_len(w, m) + self.block_count * per_block
+    }
+
+    /// The rank of a sorted, retained eta-part (raw absolute indices, `>= theta_count`) within the
+    /// `eta_retained_len(m)`-sized packed space: ranks `0..multiset_len(w,m)` are the all-wildcard
+    /// combinations (colex rank over the `w`-wide wildcard alphabet); ranks
+    /// `multiset_len(w,m) + b*per_block .. multiset_len(w,m) + (b+1)*per_block` are the
+    /// combinations using block `b` (colex rank over the `w+r`-wide wildcard-plus-block-b
+    /// alphabet, shifted past the all-wildcard prefix that alphabet's own colex order shares).
+    fn eta_rank(&self, sorted_eta_part: &[usize], theta_count: usize, m: usize) -> usize {
+        let w = self.wildcard_width();
+        let r = self.block_width;
+        let block = sorted_eta_part
+            .iter()
+            .find_map(|&i| self.block_of(i - theta_count));
+        match block {
+            None => {
+                let mut mapped: Vec<usize> = sorted_eta_part
+                    .iter()
+                    .map(|&i| self.wildcard_position(i - theta_count))
+                    .collect();
+                mapped.sort_unstable();
+                colex_rank(&mapped)
+            }
+            Some(b) => {
+                let mut mapped: Vec<usize> = sorted_eta_part
+                    .iter()
+                    .map(|&i| {
+                        let j = i - theta_count;
+                        match self.block_of(j) {
+                            Some(_) => w + (j - self.shared_eta - b * r),
+                            None => self.wildcard_position(j),
+                        }
+                    })
+                    .collect();
+                mapped.sort_unstable();
+                let per_block = multiset_len(w + r, m).saturating_sub(multiset_len(w, m));
+                let local = colex_rank(&mapped) - multiset_len(w, m);
+                multiset_len(w, m) + b * per_block + local
+            }
+        }
+    }
 }
 
 impl Grading {
@@ -71,6 +187,7 @@ impl Grading {
         Grading {
             theta_count: 0,
             max_theta_degree: u8::MAX,
+            occasion_blocks: None,
         }
     }
 
@@ -79,6 +196,7 @@ impl Grading {
         Grading {
             theta_count,
             max_theta_degree: 2,
+            occasion_blocks: None,
         }
     }
 
@@ -89,14 +207,43 @@ impl Grading {
         Grading {
             theta_count,
             max_theta_degree: 1,
+            occasion_blocks: None,
         }
     }
 
-    /// Re-tags this grading's theta/eta split at a new `theta_count`, keeping its cap. Used when a
-    /// dual is widened into a larger joint coordinate that inserts more theta-typed slots ahead of
-    /// the existing eta block (`mantra_engine::widen_structural`): the retained/dropped partition
-    /// is preserved because widening never turns a theta-typed index into an eta-typed one or vice
-    /// versa, only shifts its position.
+    /// Issue #52 Stage 4 Gate A round 2: as `gradient` (at most 1 theta-typed index), plus: an
+    /// eta-typed entry past `theta_count + shared_eta` belongs to occasion block
+    /// `(j - shared_eta) / block_width`, and a slot is retained only if every entry's block
+    /// membership agrees (entries in the shared eta prefix or a trailing direction column are
+    /// wildcards). See `OccasionBlockLayout`'s doc comment for why this is an approximation, not
+    /// an exact grading.
+    #[allow(clippy::too_many_arguments)]
+    pub fn occasion_block_gradient(
+        theta_count: usize,
+        shared_eta: usize,
+        block_width: usize,
+        block_count: usize,
+        direction_columns: usize,
+    ) -> Self {
+        Grading {
+            theta_count,
+            max_theta_degree: 1,
+            occasion_blocks: Some(OccasionBlockLayout {
+                shared_eta,
+                block_width,
+                block_count,
+                direction_columns,
+            }),
+        }
+    }
+
+    /// Re-tags this grading's theta/eta split at a new `theta_count`, keeping its cap and any
+    /// occasion-block layout. Used when a dual is widened into a larger joint coordinate that
+    /// inserts more theta-typed slots ahead of the existing eta block
+    /// (`mantra_engine::widen_structural`): the retained/dropped partition is preserved because
+    /// widening never turns a theta-typed index into an eta-typed one or vice versa, only shifts
+    /// its position, and an occasion-block layout is already defined relative to `theta_count`, so
+    /// re-tagging it alone re-anchors the whole layout correctly too.
     pub fn with_theta_count(self, theta_count: usize) -> Self {
         Grading {
             theta_count,
@@ -104,13 +251,13 @@ impl Grading {
         }
     }
 
-    /// Issue #123: `theta_count == 0` is exactly `Grading::dense()`'s condition — every index has
-    /// theta-degree zero regardless of `max_theta_degree` (see the module doc comment), so
-    /// `offset`'s two-part rank always degenerates to the plain colexicographic rank for a dense
-    /// grading. Used to skip straight to that formula instead of deriving the same answer through
-    /// the graded one.
+    /// Issue #123: `theta_count == 0` (and no occasion-block layout) is exactly
+    /// `Grading::dense()`'s condition — every index has theta-degree zero regardless of
+    /// `max_theta_degree` (see the module doc comment), so `offset`'s two-part rank always
+    /// degenerates to the plain colexicographic rank for a dense grading. Used to skip straight to
+    /// that formula instead of deriving the same answer through the graded one.
     fn is_dense(&self) -> bool {
-        self.theta_count == 0
+        self.theta_count == 0 && self.occasion_blocks.is_none()
     }
 
     fn theta_degree(&self, sorted_idx: &[usize]) -> usize {
@@ -120,8 +267,31 @@ impl Grading {
             .count()
     }
 
+    fn eta_len(&self, dim: usize, m: usize) -> usize {
+        match &self.occasion_blocks {
+            None => multiset_len(dim - self.theta_count, m),
+            Some(layout) => layout.eta_retained_len(m),
+        }
+    }
+
     fn retains_sorted(&self, sorted_idx: &[usize]) -> bool {
-        self.theta_degree(sorted_idx) <= self.max_theta_degree as usize
+        let g = self.theta_degree(sorted_idx);
+        if g > self.max_theta_degree as usize {
+            return false;
+        }
+        if let Some(layout) = &self.occasion_blocks {
+            let mut seen_block: Option<usize> = None;
+            for &i in &sorted_idx[g..] {
+                if let Some(b) = layout.block_of(i - self.theta_count) {
+                    match seen_block {
+                        None => seen_block = Some(b),
+                        Some(sb) if sb != b => return false,
+                        _ => {}
+                    }
+                }
+            }
+        }
+        true
     }
 
     /// The two-part rank of a sorted multi-index within this grading's packed storage: a
@@ -154,14 +324,35 @@ impl Grading {
              (issue #119), not a caller bug; check whether a lower-theta-degree entry was meant",
             self.max_theta_degree
         );
+        if let Some(layout) = &self.occasion_blocks {
+            let mut seen_block: Option<usize> = None;
+            for &i in &sorted_idx[g..] {
+                if let Some(b) = layout.block_of(i - self.theta_count) {
+                    match seen_block {
+                        None => seen_block = Some(b),
+                        Some(sb) => assert!(
+                            sb == b,
+                            "index {sorted_idx:?} spans occasion blocks {sb} and {b}, but this \
+                             tensor's grading retains at most one occasion block per slot (issue \
+                             #52 Stage 4 Gate A round 2) -- this slot was dropped by design, not \
+                             a caller bug; a caller reading every (k, l) pair over the full latent \
+                             width must check `retains` first and substitute the approximation's \
+                             own zero for a dropped cross-block entry"
+                        ),
+                    }
+                }
+            }
+        }
         let t = self.theta_count;
-        let e = dim - t;
         let block_offset: usize = (0..g)
-            .map(|degree| multiset_len(t, degree) * multiset_len(e, order - degree))
+            .map(|degree| multiset_len(t, degree) * self.eta_len(dim, order - degree))
             .sum();
         let theta_rank = colex_rank(&sorted_idx[..g]);
-        let eta_rank = colex_rank_offset(&sorted_idx[g..], t);
-        block_offset + theta_rank * multiset_len(e, order - g) + eta_rank
+        let eta_rank = match &self.occasion_blocks {
+            None => colex_rank_offset(&sorted_idx[g..], t),
+            Some(layout) => layout.eta_rank(&sorted_idx[g..], t, order - g),
+        };
+        block_offset + theta_rank * self.eta_len(dim, order - g) + eta_rank
     }
 
     /// The number of retained canonical multi-indices of the given `order` over `0..dim` under
@@ -177,7 +368,6 @@ impl Grading {
             return multiset_len(dim, order);
         }
         let t = self.theta_count;
-        let e = dim - t;
         let cap = (self.max_theta_degree as usize).min(order);
         // Bounded only by `cap`/`order`, not by `t`: these are combinations *with* repetition, so
         // a theta-degree `g` can exceed `t` (e.g. the same lone theta coordinate picked 3 times).
@@ -185,7 +375,7 @@ impl Grading {
         // is needed -- an earlier `.min(t)` here silently undercounted storage for small `t` and
         // produced out-of-bounds `offset()`s for indices `retained_indices` then omitted too.
         (0..=cap)
-            .map(|g| multiset_len(t, g) * multiset_len(e, order - g))
+            .map(|g| multiset_len(t, g) * self.eta_len(dim, order - g))
             .sum()
     }
 }
@@ -225,12 +415,51 @@ fn retained_indices(dim: usize, grading: Grading, order: usize) -> Vec<Vec<usize
     let cap = (grading.max_theta_degree as usize).min(order);
     let mut out = Vec::new();
     // See `Grading::packed_len`'s comment: no `.min(t)` here either, for the same reason.
-    for g in 0..=cap {
-        for theta_part in canonical_tuples(t, g) {
-            for eta_part in canonical_tuples(e, order - g) {
-                let mut idx = theta_part.clone();
-                idx.extend(eta_part.iter().map(|&v| v + t));
-                out.push(idx);
+    match &grading.occasion_blocks {
+        None => {
+            for g in 0..=cap {
+                for theta_part in canonical_tuples(t, g) {
+                    for eta_part in canonical_tuples(e, order - g) {
+                        let mut idx = theta_part.clone();
+                        idx.extend(eta_part.iter().map(|&v| v + t));
+                        out.push(idx);
+                    }
+                }
+            }
+        }
+        Some(layout) => {
+            let w = layout.wildcard_width();
+            for g in 0..=cap {
+                let m = order - g;
+                for theta_part in canonical_tuples(t, g) {
+                    for wildcard_part in canonical_tuples(w, m) {
+                        let mut idx = theta_part.clone();
+                        idx.extend(
+                            wildcard_part
+                                .iter()
+                                .map(|&p| t + layout.raw_from_wildcard_position(p)),
+                        );
+                        idx.sort_unstable();
+                        out.push(idx);
+                    }
+                    for b in 0..layout.block_count {
+                        for combo in canonical_tuples(w + layout.block_width, m) {
+                            if combo.iter().all(|&v| v < w) {
+                                continue; // all-wildcard: already produced above
+                            }
+                            let mut idx = theta_part.clone();
+                            idx.extend(combo.iter().map(|&v| {
+                                t + if v < w {
+                                    layout.raw_from_wildcard_position(v)
+                                } else {
+                                    layout.raw_from_block(b, v - w)
+                                }
+                            }));
+                            idx.sort_unstable();
+                            out.push(idx);
+                        }
+                    }
+                }
             }
         }
     }
@@ -850,5 +1079,121 @@ mod tests {
         expected.sort();
         actual.sort();
         assert_eq!(actual, expected);
+    }
+
+    // theta_count=2, shared_eta=1 (raw index 2), block_width=2, block_count=3 (raw indices
+    // 3..9, i.e. block 0 = {3,4}, block 1 = {5,6}, block 2 = {7,8}), direction_columns=1 (raw
+    // index 9). dim = 10.
+    fn occasion_fixture_grading() -> Grading {
+        Grading::occasion_block_gradient(2, 1, 2, 3, 1)
+    }
+
+    #[test]
+    fn occasion_block_gradient_retains_wildcard_and_same_block_but_drops_cross_block() {
+        let g = occasion_fixture_grading();
+        // All wildcard (shared eta + direction column), 0 theta-typed: retained.
+        assert!(g.retains_sorted(&[2, 2, 9]));
+        // One theta-typed plus two entries from the same block: retained (theta-degree 1).
+        assert!(g.retains_sorted(&[0, 3, 4]));
+        // Wildcard mixed with a single block: retained.
+        assert!(g.retains_sorted(&[2, 3, 9]));
+        // Two different blocks in the same slot: dropped regardless of theta-degree.
+        assert!(!g.retains_sorted(&[3, 5, 9]));
+        assert!(!g.retains_sorted(&[0, 4, 6]));
+        // Theta-degree still capped at 1, exactly as plain `gradient`.
+        assert!(!g.retains_sorted(&[0, 1, 3]));
+    }
+
+    #[test]
+    fn occasion_block_gradient_matches_a_brute_force_filter_of_all_canonical_tuples() {
+        let dim = 10;
+        let grading = occasion_fixture_grading();
+        for order in [3, 4] {
+            let mut expected: Vec<Vec<usize>> = canonical_tuples(dim, order)
+                .into_iter()
+                .filter(|idx| grading.retains_sorted(idx))
+                .collect();
+            let mut actual: Vec<Vec<usize>> = retained_indices(dim, grading, order);
+            expected.sort();
+            actual.sort();
+            assert_eq!(actual, expected, "order={order}");
+        }
+    }
+
+    #[test]
+    fn occasion_block_gradient_packed_len_matches_hand_computed_multiset_formula() {
+        // w = shared_eta + direction_columns = 2, r = block_width = 2, K = block_count = 3.
+        // Order 3, cap 1: g in {0,1}.
+        //   g=0: eta_retained(3) = multiset_len(2,3) + 3*(multiset_len(4,3)-multiset_len(2,3))
+        //                        = 4 + 3*(20-4) = 4 + 48 = 52
+        //   g=1: multiset_len(2,1)*eta_retained(2), eta_retained(2)=multiset_len(2,2)+3*(multiset_len(4,2)-multiset_len(2,2))
+        //                        = 3 + 3*(10-3) = 3+21 = 24; times multiset_len(2,1)=2 -> 48
+        // total = 52 + 48 = 100
+        let grading = occasion_fixture_grading();
+        assert_eq!(Tensor3::zeros(10, grading).packed_len(), 100);
+    }
+
+    #[test]
+    fn occasion_block_gradient_round_trips_every_retained_index() {
+        let dim = 10;
+        let grading = occasion_fixture_grading();
+        let mut t3 = Tensor3::zeros(dim, grading);
+        for (n, &idx) in retained_indices_order3(dim, grading).iter().enumerate() {
+            t3[idx] = n as f64 + 0.5;
+        }
+        for (n, &idx) in retained_indices_order3(dim, grading).iter().enumerate() {
+            assert_eq!(t3[idx], n as f64 + 0.5, "{idx:?}");
+        }
+        let mut t4 = Tensor4::zeros(dim, grading);
+        for (n, &idx) in retained_indices_order4(dim, grading).iter().enumerate() {
+            t4[idx] = n as f64 + 0.5;
+        }
+        for (n, &idx) in retained_indices_order4(dim, grading).iter().enumerate() {
+            assert_eq!(t4[idx], n as f64 + 0.5, "{idx:?}");
+        }
+    }
+
+    #[test]
+    fn occasion_block_gradient_read_of_a_cross_block_slot_panics_instead_of_aliasing() {
+        // Regression: `offset()` used to only assert the theta-degree cap, so a genuinely
+        // cross-block index (dropped by `retains_sorted`) silently computed *some* in-bounds
+        // offset rather than panicking -- aliasing onto another slot's storage and returning that
+        // slot's value instead of failing loudly. This exact shape (two different kappa blocks
+        // plus a wildcard direction column) is what
+        // `conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse`'s
+        // final readout must guard with `retains` before indexing.
+        let dim = 10;
+        let grading = occasion_fixture_grading();
+        assert!(
+            !grading.retains_sorted(&[3, 5, 9]),
+            "block 0 vs block 1: must be dropped"
+        );
+        let t = Tensor3::zeros(dim, grading);
+        let result = catch_unwind_silently(std::panic::AssertUnwindSafe(|| t[[3, 5, 9]]));
+        assert!(
+            result.is_err(),
+            "reading a cross-block slot must panic, not alias"
+        );
+    }
+
+    #[test]
+    fn occasion_block_gradient_with_zero_blocks_matches_plain_gradient() {
+        // block_count=0 must degenerate exactly to `Grading::gradient` over the remaining
+        // (wildcard-only) width.
+        let dim = 6;
+        let plain = Grading::gradient(2);
+        let degenerate = Grading::occasion_block_gradient(2, 4, 2, 0, 0);
+        for order in [3, 4] {
+            assert_eq!(
+                plain.packed_len(dim, order),
+                degenerate.packed_len(dim, order),
+                "order={order}"
+            );
+            let mut expected: Vec<Vec<usize>> = retained_indices(dim, plain, order);
+            let mut actual: Vec<Vec<usize>> = retained_indices(dim, degenerate, order);
+            expected.sort();
+            actual.sort();
+            assert_eq!(actual, expected, "order={order}");
+        }
     }
 }

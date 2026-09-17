@@ -32,6 +32,7 @@
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::occasion_execution::{
+    conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse,
     conditional_nll_occasion_aware_joint_gradient_hessian,
     evaluate_subject_occasion_aware_laplace_detailed, OccasionAwareLaplaceDetailed,
 };
@@ -70,6 +71,21 @@ pub enum LogdetGradientCandidate {
     /// coordinate, re-solving the subject's mode at every perturbed point from the unperturbed
     /// mode: `2 theta_dim` warm-started mode solves per subject, no derivative order above two.
     CentralFiniteDifference { step: f64 },
+    /// Issue #52 Stage 4 Gate A round 2, **not the default and not validated as a wholesale
+    /// replacement for `CentralFiniteDifference`** (see
+    /// `validation/occasion_logdet_backend_spike/README.md`'s round 2 before using this in
+    /// production). Fixed/residual theta coordinates use
+    /// `conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse`, an
+    /// **approximation** that drops third-order carry-over sensitivity across an occasion switch
+    /// (see that function's doc comment) but stays near-linear in the occasion count `K` instead
+    /// of `CentralFiniteDifference`'s per-coordinate re-solve cost, which scales with the full
+    /// latent width `q + K*r` regardless of which theta coordinate is perturbed. Omega/Pi
+    /// coordinates fall back to the same central-finite-difference re-solve
+    /// `CentralFiniteDifference` uses (`fallback_step`): the data term's own directional
+    /// derivative along a pure-Omega/Pi direction is exactly zero (the data term never depends on
+    /// Omega/Pi), so the fast contraction has nothing to contribute there, and these columns don't
+    /// scale with `K` in the first place.
+    OccasionBlockDirectionalContraction { fallback_step: f64 },
 }
 
 /// Settings of one occasion-aware closure evaluation.
@@ -398,6 +414,64 @@ pub fn subject_occasion_laplace_closure(
             }
             logdet_gradient
         }
+        LogdetGradientCandidate::OccasionBlockDirectionalContraction { fallback_step } => {
+            let mut logdet_gradient = vec![0.0; theta_dim];
+            // Fixed/residual coordinates: the fast, occasion-block-approximate contraction whose
+            // cost is meant to stay near-linear in K instead of scaling with the full latent
+            // width q + K*r the way CentralFiniteDifference's re-solves do.
+            for c in 0..(p + s) {
+                let mut fixed_residual_direction = vec![0.0; p + s];
+                fixed_residual_direction[c] = 1.0;
+                let latent_direction: Vec<f64> =
+                    (0..n_x).map(|kx| latent_theta_sensitivity[kx][c]).collect();
+                let d_w = conditional_nll_occasion_aware_directional_third_order_contraction_block_sparse(
+                    model,
+                    subject,
+                    schedule,
+                    &mode,
+                    &fixed_residual_direction,
+                    &latent_direction,
+                )?;
+                // 0.5 * d(logdet H_xx)/d(theta_c) = 0.5 * tr(H_xx^-1 * D_w[H_xx]); D_w[H_xx] is
+                // symmetric (H_xx is, at every theta), so summing solve_cholesky(L, D_w[H_xx][kx])[kx]
+                // over kx computes the trace without forming H_xx^-1 explicitly.
+                let mut trace = 0.0;
+                for (kx, row) in d_w.iter().enumerate() {
+                    let solved = solve_cholesky(&latent_lower, row)?;
+                    trace += solved[kx];
+                }
+                logdet_gradient[c] = 0.5 * trace;
+            }
+            // Omega/Pi coordinates: the data term doesn't depend on Omega/Pi at all, so the fast
+            // contraction (a data-term-only primitive) has nothing to contribute here; these
+            // columns don't scale with K, so a plain re-solve is not the cost problem this
+            // candidate targets.
+            if p + s < theta_dim {
+                let theta = occasion_theta_coordinates(model)?;
+                for c in (p + s)..theta_dim {
+                    let mut plus = theta.clone();
+                    plus[c] += fallback_step;
+                    let mut minus = theta.clone();
+                    minus[c] -= fallback_step;
+                    let logdet_at = |point: &[f64]| -> Result<f64> {
+                        let perturbed = occasion_model_at_theta(model, point)?;
+                        let detailed = evaluate_subject_occasion_aware_laplace_detailed(
+                            &perturbed,
+                            subject,
+                            schedule,
+                            policy.eta_tolerance,
+                            policy.eta_max_iterations,
+                            policy.generic_ode_solver,
+                            Some(&mode),
+                        )?;
+                        Ok(logdet_of(&detailed))
+                    };
+                    logdet_gradient[c] =
+                        0.5 * (logdet_at(&plus)? - logdet_at(&minus)?) / (2.0 * fallback_step);
+                }
+            }
+            logdet_gradient
+        }
     };
 
     Ok(SubjectOccasionLaplaceClosure {
@@ -544,6 +618,14 @@ pub fn population_occasion_laplace_nll_closure(
             "the Laplace log-determinant term's gradient is a central finite difference (step {step:e}) \
              of log det H_xx along each theta coordinate with the mode re-solved at every perturbed \
              point (declared candidate: central_finite_difference)"
+        ),
+        LogdetGradientCandidate::OccasionBlockDirectionalContraction { fallback_step } => format!(
+            "the Laplace log-determinant term's gradient uses an occasion-block-approximate \
+             directional contraction for fixed/residual coordinates (drops third-order carry-over \
+             sensitivity across an occasion switch -- not validated as a default, see \
+             validation/occasion_logdet_backend_spike/README.md) and a central finite difference \
+             (step {fallback_step:e}) for omega/pi coordinates (declared candidate: \
+             occasion_block_directional_contraction)"
         ),
     };
     let random_effect_treatment_gradient = format!(

@@ -641,6 +641,12 @@ pub fn fit_trust_region_occasion_experimental(
         LogdetGradientCandidate::CentralFiniteDifference { step } => {
             format!("central finite difference (step {step:e}) with re-solved modes")
         }
+        LogdetGradientCandidate::OccasionBlockDirectionalContraction { fallback_step } => {
+            format!(
+                "occasion-block directional contraction (approximate, not validated as a \
+default; omega/pi fallback step {fallback_step:e})"
+            )
+        }
     };
     let model_id = model.model.id.0.clone();
     let diagnostics = mantra_engine::compute_population_diagnostics_for_occasion_block(
