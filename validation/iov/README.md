@@ -1449,12 +1449,15 @@ eta-only `PopulationEvaluation` `mantra fit` already captures under `subject-res
 
 `mantra fit-occasion` is a new, separate subcommand wrapping
 `fit_trust_region_occasion_experimental` — not a new `mantra fit --optimizer` value, because
-`OccasionFitResult` is not `FitResult`-shaped (no `uncertainty` field, a bespoke config type) and
-forcing it into that shape would need an invasive breaking change. It requires
-`--acknowledge-no-uncertainty` (no expected-information Π block exists yet, so parameter
-uncertainty cannot be estimated) and defaults `--inner-treatment` to `warm-start-with-predictor`,
-matching `validation/iov_fitting/README.md` §4's own decided recommendation ("Gate B" there) rather
-than plain `warm-start`. `OccasionFitResult` now also carries the fit's own final
+`OccasionFitResult` is not `FitResult`-shaped and forcing it into that shape would need an invasive
+breaking change. `OccasionFitResult` did not originally carry an `uncertainty` field and the
+subcommand required `--acknowledge-no-uncertainty`; a later Stage 4 round added
+`OccasionMetricField`/`estimate_occasion_parameter_uncertainty`
+(`validation/iov_uncertainty/README.md`) and dropped that requirement — `mantra fit-occasion` now
+estimates uncertainty by default, the same as `mantra fit`. It defaults `--inner-treatment` to
+`warm-start-with-predictor`, matching `validation/iov_fitting/README.md` §4's own decided
+recommendation ("Gate B" there) rather than plain `warm-start`. `OccasionFitResult` also carries the
+fit's own final
 `occasion_population_evaluation` and a `diagnostics: Option<PopulationDiagnostics>` (computed the
 same way `fit_with_optimizer` auto-populates its own `diagnostics` field) — both were computed
 internally already and previously discarded. Its bundle captures `estimates.json`,
@@ -1466,13 +1469,13 @@ Covered by `crates/mantra-cli/tests/occasion_diagnostics_cli.rs` and
 `crates/mantra-cli/tests/fit_occasion_cli.rs` — each test targets a specific plausible wrong
 implementation (silently dropping `kappa_shrinkage` from a bundle, defaulting to the wrong candidate
 set, `include_subject_detail` parsed but not consulted, `Option::None` serializing as `null`
-instead of being omitted, `--acknowledge-no-uncertainty` added but not enforced), not a bare round
-trip.
+instead of being omitted, `--no-uncertainty` accepted but not honored), not a bare round trip.
 
 ### Still open
 
-A scalable log-determinant backend, an expected-information Π block wired into `fit_rtr` proper
-(so `fit_fisher`/`fit_natural_gradient` can reach an IOV model and parameter uncertainty becomes
-available), `information`/`geometry` support for an occasion-block model, a K = 181 fit, and a
-`generic_ode` fit (the closure and carrier are tested on it; the fitter is not yet
-exercised there).
+A scalable log-determinant backend, an expected-information Π block wired into `fit_rtr` proper (so
+`fit_fisher`/`fit_natural_gradient` can reach an IOV model — parameter uncertainty for
+`fit_trust_region_occasion_experimental` itself no longer depends on this, see
+`validation/iov_uncertainty/README.md`), `information`/`geometry` support for an occasion-block
+model, a K = 181 fit, and a `generic_ode` fit (the closure and carrier are tested on it; the fitter
+is not yet exercised there).

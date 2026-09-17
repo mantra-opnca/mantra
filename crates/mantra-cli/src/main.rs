@@ -261,9 +261,11 @@ enum Command {
     /// experimental occasion-aware trust-region fitter. Not `mantra fit`'s `--optimizer` surface:
     /// `fit_trust_region_occasion_experimental`'s result is not `FitResult`-shaped, and its
     /// closure is fixed to the exact `joint_laplace` latent treatment (the only one its gradient
-    /// is mathematically valid under). No expected-information block exists for Pi yet, so this
-    /// fitter cannot be wired into `fit_rtr` proper and parameter uncertainty cannot be estimated
-    /// for this fit, hence `--acknowledge-no-uncertainty`.
+    /// is mathematically valid under). Parameter uncertainty is estimated via
+    /// `estimate_occasion_parameter_uncertainty`/`OccasionMetricField` — an expected-information
+    /// metric (not an observed-Hessian one; see `OccasionExperimentalMetricKind`'s doc comment for
+    /// why), dense (cross-information included) among Omega, Pi, and residual. See
+    /// `validation/iov_uncertainty/README.md`.
     FitOccasion {
         model: PathBuf,
         events: PathBuf,
@@ -277,10 +279,14 @@ enum Command {
         logdet_finite_difference_step: f64,
         #[arg(long)]
         threads: Option<usize>,
-        /// Required: no expected-information block exists for Pi yet (issue #52 Stage 4), so
-        /// parameter uncertainty cannot be estimated for this fit.
         #[arg(long)]
-        acknowledge_no_uncertainty: bool,
+        uncertainty_request: Option<PathBuf>,
+        #[arg(long, num_args = 0..=1, default_missing_value = "1000")]
+        uncertainty_draws: Option<usize>,
+        #[arg(long)]
+        uncertainty_d_ofv: bool,
+        #[arg(long)]
+        no_uncertainty: bool,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -312,6 +318,25 @@ fn parameter_uncertainty_request(
     enable_d_ofv: bool,
 ) -> Result<fit::ParameterUncertaintyRequest> {
     let mut request: fit::ParameterUncertaintyRequest =
+        path.map(read_json).transpose()?.unwrap_or_default();
+    if let Some(count) = draw_count {
+        let draws = request.draws.get_or_insert_with(Default::default);
+        draws.count = count;
+    }
+    if enable_d_ofv {
+        request.draws.get_or_insert_with(Default::default);
+        request.d_ofv.get_or_insert_with(Default::default);
+    }
+    request.validate().map_err(anyhow::Error::msg)?;
+    Ok(request)
+}
+
+fn parameter_occasion_uncertainty_request(
+    path: Option<&Path>,
+    draw_count: Option<usize>,
+    enable_d_ofv: bool,
+) -> Result<fit::OccasionParameterUncertaintyRequest> {
+    let mut request: fit::OccasionParameterUncertaintyRequest =
         path.map(read_json).transpose()?.unwrap_or_default();
     if let Some(count) = draw_count {
         let draws = request.draws.get_or_insert_with(Default::default);
@@ -480,6 +505,20 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "occasion-parameter-uncertainty-request.schema.json",
+            contract_schema::<fit::OccasionParameterUncertaintyRequest>(
+                fit::OCCASION_PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
+                "MANTRA occasion-aware (IOV) population-parameter uncertainty request",
+            )?,
+        ),
+        (
+            "occasion-parameter-uncertainty-report.schema.json",
+            contract_schema::<fit::OccasionParameterUncertaintyReport>(
+                fit::OCCASION_PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
+                "MANTRA occasion-aware (IOV) geometry-first population-parameter uncertainty report",
+            )?,
+        ),
+        (
             "simulation-report-with-parameter-uncertainty.schema.json",
             contract_schema::<fit::UncertaintySimulationReport>(
                 fit::PARAMETER_UNCERTAINTY_SIMULATION_REPORT_SCHEMA,
@@ -552,7 +591,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 11] = [
+        let cases: [(&str, &[&str]); 13] = [
             (
                 "model-package.schema.json",
                 &[
@@ -620,6 +659,14 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "simulation-report-with-parameter-uncertainty.schema.json",
                 &["validation/simulation/reports/oral_simulation_parameter_uncertainty.json"],
+            ),
+            (
+                "occasion-parameter-uncertainty-request.schema.json",
+                &["validation/iov_uncertainty/fixtures/occasion.uncertainty-request.json"],
+            ),
+            (
+                "occasion-parameter-uncertainty-report.schema.json",
+                &["validation/iov_uncertainty/reports/occasion_uncertainty_round_trip.json"],
             ),
         ];
         for (schema_name, paths) in cases {
@@ -1469,17 +1516,14 @@ fn run(cli: Cli) -> Result<()> {
             inexact_inner_max_iterations,
             logdet_finite_difference_step,
             threads,
-            acknowledge_no_uncertainty,
+            uncertainty_request,
+            uncertainty_draws,
+            uncertainty_d_ofv,
+            no_uncertainty,
             output,
             bundle,
             overwrite,
         } => {
-            anyhow::ensure!(
-                acknowledge_no_uncertainty,
-                "mantra fit-occasion cannot estimate parameter uncertainty (no expected-information \
-                 block exists for Pi yet, issue #52 Stage 4); pass \
-                 --acknowledge-no-uncertainty to proceed anyway"
-            );
             let (package, population) = load(&source, &events)?;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
             anyhow::ensure!(
@@ -1510,13 +1554,41 @@ fn run(cli: Cli) -> Result<()> {
                     step: logdet_finite_difference_step,
                 },
             };
-            let result = fit::occasion_fit::fit_trust_region_occasion_experimental(
+            let mut result = fit::occasion_fit::fit_trust_region_occasion_experimental(
                 &plan,
                 &population,
                 &policy,
                 &config,
             )
             .map_err(anyhow::Error::msg)?;
+
+            anyhow::ensure!(
+                !no_uncertainty
+                    || (uncertainty_request.is_none()
+                        && uncertainty_draws.is_none()
+                        && !uncertainty_d_ofv),
+                "--no-uncertainty cannot be combined with uncertainty request, draw, or dOFV options"
+            );
+            let uncertainty_request_document = (!no_uncertainty)
+                .then(|| {
+                    parameter_occasion_uncertainty_request(
+                        uncertainty_request.as_deref(),
+                        uncertainty_draws,
+                        uncertainty_d_ofv,
+                    )
+                })
+                .transpose()?;
+            if let Some(ref request_document) = uncertainty_request_document {
+                let uncertainty = fit::estimate_occasion_parameter_uncertainty(
+                    &package,
+                    &result,
+                    &population,
+                    &policy,
+                    request_document,
+                )
+                .map_err(anyhow::Error::msg)?;
+                result.uncertainty = Some(uncertainty);
+            }
 
             if let Some(ref bundle_dir) = bundle {
                 let model_bytes = fs::read(&source)
@@ -1525,7 +1597,11 @@ fn run(cli: Cli) -> Result<()> {
                     .with_context(|| format!("read events from {}", events.display()))?;
                 let policy_bytes =
                     serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
-                let status = if result.converged {
+                let uncertainty_qualified = result
+                    .uncertainty
+                    .as_ref()
+                    .is_none_or(|report| report.qualification.qualified);
+                let status = if result.converged && uncertainty_qualified {
                     bundle::RunBundleStatus::Success
                 } else {
                     bundle::RunBundleStatus::Partial
@@ -1575,6 +1651,23 @@ fn run(cli: Cli) -> Result<()> {
                         "population_diagnostics",
                         serde_json::to_vec_pretty(diagnostics).context("serialize diagnostics")?,
                     );
+                }
+                if let (Some(request_document), Some(uncertainty)) =
+                    (&uncertainty_request_document, &result.uncertainty)
+                {
+                    builder = builder
+                        .with_artifact(
+                            "uncertainty-request",
+                            "uncertainty-request.json",
+                            "occasion_parameter_uncertainty_request",
+                            serde_json::to_vec_pretty(request_document)?,
+                        )
+                        .with_artifact(
+                            "parameter-uncertainty",
+                            "parameter-uncertainty.json",
+                            "occasion_parameter_uncertainty_report",
+                            serde_json::to_vec_pretty(uncertainty)?,
+                        );
                 }
                 let manifest = builder
                     .write_atomically(bundle_dir, overwrite)

@@ -25,21 +25,62 @@ const IOV_EVENTS: &str = "fixtures/one_compartment_oral_iov.events.json";
 const ETA_ONLY_MODEL: &str = "fixtures/one_compartment_oral.model.json";
 const ETA_ONLY_EVENTS: &str = "fixtures/one_compartment_oral.events.json";
 
-/// Fails under: `--acknowledge-no-uncertainty` is added to the CLI but never actually enforced, so
-/// the fit silently runs (and could silently be mistaken for a fit that supports uncertainty).
+/// Fails under: `mantra fit-occasion` no longer requires `--acknowledge-no-uncertainty` (issue #52
+/// Stage 4's occasion-aware uncertainty round) but the subcommand doesn't actually estimate
+/// uncertainty by default the way `mantra fit` does — an `estimate_occasion_parameter_uncertainty`
+/// call that's wired up but never invoked would be indistinguishable from one that is.
 #[test]
-fn fit_occasion_refuses_without_acknowledge_no_uncertainty() {
+fn fit_occasion_estimates_uncertainty_by_default() {
     let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
         .current_dir(root())
-        .args(["fit-occasion", IOV_MODEL, IOV_EVENTS])
+        .args([
+            "fit-occasion",
+            IOV_MODEL,
+            IOV_EVENTS,
+            "--max-iterations",
+            "5",
+        ])
         .output()
         .unwrap();
-    assert!(!output.status.success());
-    let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("expected-information") || stderr.contains("acknowledge-no-uncertainty"),
-        "refusal must name why uncertainty isn't available: {stderr}"
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
     );
+    let result: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(
+        result["uncertainty"].is_object(),
+        "expected an uncertainty report by default: {result}"
+    );
+    assert_eq!(
+        result["uncertainty"]["schema_version"],
+        "mantra.occasion-parameter-uncertainty-report/v1alpha1"
+    );
+}
+
+/// Fails under: `--no-uncertainty` is accepted but not actually honored, silently estimating
+/// uncertainty anyway (the mirror image of the default-on test above).
+#[test]
+fn fit_occasion_no_uncertainty_skips_the_report() {
+    let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args([
+            "fit-occasion",
+            IOV_MODEL,
+            IOV_EVENTS,
+            "--max-iterations",
+            "5",
+            "--no-uncertainty",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let result: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(result["uncertainty"].is_null(), "{result}");
 }
 
 /// Fails under: `fit-occasion` accepts an eta-only model (an occasion-aware fitter silently
@@ -48,12 +89,7 @@ fn fit_occasion_refuses_without_acknowledge_no_uncertainty() {
 fn fit_occasion_refuses_an_eta_only_model() {
     let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
         .current_dir(root())
-        .args([
-            "fit-occasion",
-            ETA_ONLY_MODEL,
-            ETA_ONLY_EVENTS,
-            "--acknowledge-no-uncertainty",
-        ])
+        .args(["fit-occasion", ETA_ONLY_MODEL, ETA_ONLY_EVENTS])
         .output()
         .unwrap();
     assert!(!output.status.success());
@@ -66,10 +102,11 @@ fn fit_occasion_refuses_an_eta_only_model() {
 
 /// Fails under: the subcommand is wired up but no-ops (never calls the fitter), or the bundle
 /// capture silently drops the occasion-specific artifacts `mantra fit`'s own bundle has no
-/// equivalent for. Convergence itself is not asserted here — this fixture (3 subjects) is not one
-/// of the calibration fixtures `validation/iov_fitting/README.md`'s evidence was measured on, and
-/// `fit-occasion` inherits that spike's open items (a scalable log-determinant backend; wiring an
-/// expected-information Pi block into `fit_rtr` proper) — but the command must run, produce a
+/// equivalent for — including the uncertainty-request/parameter-uncertainty artifacts now
+/// estimated by default (issue #52 Stage 4's occasion-aware uncertainty round). Convergence itself
+/// is not asserted here — this fixture (3 subjects) is not one of the calibration fixtures
+/// `validation/iov_fitting/README.md`'s evidence was measured on, and `fit-occasion` inherits that
+/// spike's open item (a scalable log-determinant backend) — but the command must run, produce a
 /// well-formed occasion population evaluation, and capture it in the bundle.
 #[test]
 fn fit_occasion_runs_end_to_end_and_bundles_the_occasion_population_evaluation() {
@@ -83,7 +120,6 @@ fn fit_occasion_runs_end_to_end_and_bundles_the_occasion_population_evaluation()
             IOV_EVENTS,
             "--max-iterations",
             "5",
-            "--acknowledge-no-uncertainty",
             "--bundle",
         ])
         .arg(&bundle_dir)
@@ -93,6 +129,8 @@ fn fit_occasion_runs_end_to_end_and_bundles_the_occasion_population_evaluation()
 
     assert!(bundle_dir.join("estimates.json").exists());
     assert!(bundle_dir.join("configuration.json").exists());
+    assert!(bundle_dir.join("uncertainty-request.json").exists());
+    assert!(bundle_dir.join("parameter-uncertainty.json").exists());
     let evaluation_path = bundle_dir.join("occasion-population-evaluation.json");
     assert!(evaluation_path.exists());
     let evaluation: Value = serde_json::from_slice(&fs::read(&evaluation_path).unwrap()).unwrap();

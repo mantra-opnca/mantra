@@ -157,71 +157,87 @@ impl ParameterUncertaintyRequest {
                 self.schema_version
             )));
         }
-        if !self.finite_difference_step.is_finite() || self.finite_difference_step <= 0.0 {
+        validate_regularization_and_draws(
+            self.finite_difference_step,
+            &self.regularization,
+            &self.draws,
+            &self.d_ofv,
+        )
+    }
+}
+
+/// The regularization/draws/dOFV checks common to [`ParameterUncertaintyRequest::validate`] and
+/// `OccasionParameterUncertaintyRequest::validate` (`occasion_uncertainty.rs`) — a pure extraction,
+/// no behavior change for the eta-only request.
+pub(crate) fn validate_regularization_and_draws(
+    finite_difference_step: f64,
+    regularization: &MetricRegularizationPolicy,
+    draws: &Option<UncertaintyDrawRequest>,
+    d_ofv: &Option<DofvQualificationPolicy>,
+) -> Result<()> {
+    if !finite_difference_step.is_finite() || finite_difference_step <= 0.0 {
+        return Err(MantraError::Validation(
+            "finite_difference_step must be positive and finite".into(),
+        ));
+    }
+    if !regularization.initial_relative_ridge.is_finite()
+        || regularization.initial_relative_ridge <= 0.0
+        || !regularization.multiplier.is_finite()
+        || regularization.multiplier <= 1.0
+        || regularization.maximum_attempts == 0
+    {
+        return Err(MantraError::Validation(
+            "regularization requires a positive finite initial ridge, multiplier greater than one, and at least one attempt".into(),
+        ));
+    }
+    if let Some(draws) = draws {
+        if draws.count < 2 {
             return Err(MantraError::Validation(
-                "finite_difference_step must be positive and finite".into(),
+                "parameter uncertainty draw count must be at least two".into(),
             ));
         }
-        let regularization = &self.regularization;
-        if !regularization.initial_relative_ridge.is_finite()
-            || regularization.initial_relative_ridge <= 0.0
-            || !regularization.multiplier.is_finite()
-            || regularization.multiplier <= 1.0
-            || regularization.maximum_attempts == 0
+        if !draws.metric_derivative_step.is_finite() || draws.metric_derivative_step <= 0.0 {
+            return Err(MantraError::Validation(
+                "metric_derivative_step must be positive and finite".into(),
+            ));
+        }
+        if !draws.maximum_failure_fraction.is_finite()
+            || draws.maximum_failure_fraction < 0.0
+            || draws.maximum_failure_fraction >= 1.0
         {
             return Err(MantraError::Validation(
-                "regularization requires a positive finite initial ridge, multiplier greater than one, and at least one attempt".into(),
+                "maximum_failure_fraction must be in [0,1)".into(),
             ));
         }
-        if let Some(draws) = &self.draws {
-            if draws.count < 2 {
-                return Err(MantraError::Validation(
-                    "parameter uncertainty draw count must be at least two".into(),
-                ));
-            }
-            if !draws.metric_derivative_step.is_finite() || draws.metric_derivative_step <= 0.0 {
-                return Err(MantraError::Validation(
-                    "metric_derivative_step must be positive and finite".into(),
-                ));
-            }
-            if !draws.maximum_failure_fraction.is_finite()
-                || draws.maximum_failure_fraction < 0.0
-                || draws.maximum_failure_fraction >= 1.0
-            {
-                return Err(MantraError::Validation(
-                    "maximum_failure_fraction must be in [0,1)".into(),
-                ));
-            }
-            if draws.quantile_probabilities.is_empty()
-                || draws
-                    .quantile_probabilities
-                    .iter()
-                    .any(|p| !p.is_finite() || *p <= 0.0 || *p >= 1.0)
-                || draws
-                    .quantile_probabilities
-                    .windows(2)
-                    .any(|pair| pair[0] >= pair[1])
-            {
-                return Err(MantraError::Validation(
-                    "quantile_probabilities must be non-empty, strictly increasing, and in (0,1)"
-                        .into(),
-                ));
-            }
+        if draws.quantile_probabilities.is_empty()
+            || draws
+                .quantile_probabilities
+                .iter()
+                .any(|p| !p.is_finite() || *p <= 0.0 || *p >= 1.0)
+            || draws
+                .quantile_probabilities
+                .windows(2)
+                .any(|pair| pair[0] >= pair[1])
+        {
+            return Err(MantraError::Validation(
+                "quantile_probabilities must be non-empty, strictly increasing, and in (0,1)"
+                    .into(),
+            ));
         }
-        if let Some(d_ofv) = &self.d_ofv {
-            if self.draws.is_none() {
-                return Err(MantraError::Validation(
-                    "d_ofv assessment requires uncertainty draws".into(),
-                ));
-            }
-            if !d_ofv.alpha.is_finite() || d_ofv.alpha <= 0.0 || d_ofv.alpha >= 1.0 {
-                return Err(MantraError::Validation(
-                    "d_ofv alpha must be in (0,1)".into(),
-                ));
-            }
-        }
-        Ok(())
     }
+    if let Some(d_ofv) = d_ofv {
+        if draws.is_none() {
+            return Err(MantraError::Validation(
+                "d_ofv assessment requires uncertainty draws".into(),
+            ));
+        }
+        if !d_ofv.alpha.is_finite() || d_ofv.alpha <= 0.0 || d_ofv.alpha >= 1.0 {
+            return Err(MantraError::Validation(
+                "d_ofv alpha must be in (0,1)".into(),
+            ));
+        }
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -374,7 +390,10 @@ pub struct ParameterUncertaintyReport {
     pub qualification: UncertaintyQualification,
 }
 
-fn validate_fit_structure(base: &ScientificModel, fitted: &ScientificModel) -> Result<()> {
+pub(crate) fn validate_fit_structure(
+    base: &ScientificModel,
+    fitted: &ScientificModel,
+) -> Result<()> {
     let mut normalized = fitted.clone();
     if normalized.parameters.len() != base.parameters.len()
         || normalized.random_effects.len() != base.random_effects.len()
@@ -440,7 +459,7 @@ fn regularized_field_and_metric<'a>(
     }))
 }
 
-fn empirical_quantile(values: &[f64], probability: f64) -> f64 {
+pub(crate) fn empirical_quantile(values: &[f64], probability: f64) -> f64 {
     let mut ordered = values.to_vec();
     ordered.sort_by(f64::total_cmp);
     let position = probability * (ordered.len() - 1) as f64;
@@ -449,7 +468,7 @@ fn empirical_quantile(values: &[f64], probability: f64) -> f64 {
     ordered[lower] + (position - lower as f64) * (ordered[upper] - ordered[lower])
 }
 
-fn scale_summary(
+pub(crate) fn scale_summary(
     values: &[f64],
     estimate: f64,
     variance: f64,
@@ -494,7 +513,7 @@ fn scale_summary(
     }
 }
 
-fn covariance_summary(
+pub(crate) fn covariance_summary(
     parameters: Vec<String>,
     method: impl Into<String>,
     covariance: Vec<Vec<f64>>,
@@ -519,7 +538,10 @@ fn covariance_summary(
     }
 }
 
-fn empirical_matrix_summary(parameters: Vec<String>, rows: &[Vec<f64>]) -> MatrixSummary {
+pub(crate) fn empirical_matrix_summary(
+    parameters: Vec<String>,
+    rows: &[Vec<f64>],
+) -> MatrixSummary {
     if rows.len() < 2 {
         return MatrixSummary {
             parameters,
@@ -552,7 +574,7 @@ fn empirical_matrix_summary(parameters: Vec<String>, rows: &[Vec<f64>]) -> Matri
     )
 }
 
-fn inverse_metric(metric: &MetricTensor) -> Result<Vec<Vec<f64>>> {
+pub(crate) fn inverse_metric(metric: &MetricTensor) -> Result<Vec<Vec<f64>>> {
     let dimension = metric.dimension();
     let mut inverse = vec![vec![0.0; dimension]; dimension];
     for column in 0..dimension {
@@ -566,7 +588,7 @@ fn inverse_metric(metric: &MetricTensor) -> Result<Vec<Vec<f64>>> {
     Ok(inverse)
 }
 
-fn delta_covariance(jacobian: &[Vec<f64>], coordinate: &[Vec<f64>]) -> Vec<Vec<f64>> {
+pub(crate) fn delta_covariance(jacobian: &[Vec<f64>], coordinate: &[Vec<f64>]) -> Vec<Vec<f64>> {
     let dimension = jacobian.len();
     let mut result = vec![vec![0.0; dimension]; dimension];
     for i in 0..dimension {
@@ -650,7 +672,7 @@ fn regularized_gamma_p(shape: f64, x: f64) -> f64 {
     }
 }
 
-fn chi_square_cdf(value: f64, degrees_of_freedom: usize) -> f64 {
+pub(crate) fn chi_square_cdf(value: f64, degrees_of_freedom: usize) -> f64 {
     if value <= 0.0 {
         0.0
     } else {
@@ -658,7 +680,7 @@ fn chi_square_cdf(value: f64, degrees_of_freedom: usize) -> f64 {
     }
 }
 
-fn d_ofv_qualification(
+pub(crate) fn d_ofv_qualification(
     values: &[f64],
     dimension: usize,
     policy: &DofvQualificationPolicy,

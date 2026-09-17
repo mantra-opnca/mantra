@@ -209,6 +209,14 @@ pub struct OccasionFitResult {
     /// itself errors — a diagnostics failure never fails the fit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diagnostics: Option<mantra_engine::PopulationDiagnostics>,
+    /// Populated by an uncertainty orchestration layer, mirroring [`crate::FitResult::uncertainty`]
+    /// — `mantra fit-occasion` adds this by calling
+    /// [`crate::occasion_uncertainty::estimate_occasion_parameter_uncertainty`] unless
+    /// `--no-uncertainty` is passed. `None` on a fit result that has not yet had uncertainty
+    /// estimated against it, including every result produced before issue #52 Stage 4's Gate B
+    /// follow-on (`#[serde(default)]` keeps older bundled `OccasionFitResult` JSON deserializing).
+    #[serde(default)]
+    pub uncertainty: Option<crate::occasion_uncertainty::OccasionParameterUncertaintyReport>,
 }
 
 /// `[fixed; omega; pi; residual]` (this crate's chart) index of theta-order coordinate `t`.
@@ -229,7 +237,7 @@ struct Derivatives {
     sensitivities: Vec<(SubjectId, Vec<f64>, Vec<Vec<f64>>)>,
 }
 
-fn settings_for(policy: &RuntimePolicy) -> OccasionPopulationSettings {
+pub(crate) fn settings_for(policy: &RuntimePolicy) -> OccasionPopulationSettings {
     OccasionPopulationSettings {
         treatment: OccasionPopulationTreatment::JointLaplace,
         tolerance: policy.eta_tolerance,
@@ -668,6 +676,7 @@ pub fn fit_trust_region_occasion_experimental(
         total_subjects: current_eval.total_subjects,
         occasion_population_evaluation: current_eval,
         diagnostics,
+        uncertainty: None,
     })
 }
 

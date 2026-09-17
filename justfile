@@ -336,13 +336,21 @@ iov-fitting-spike:
     python3 validation/scripts/verify_iov_fitting.py .
     python3 validation/scripts/plot_iov_fitting.py .
 
-# Issue #52 Stage 4: `mantra fit-occasion` end to end on the checked-in IOV fixture. On-demand
-# only, not part of `just validation` — the experimental fitter inherits the open items from
-# validation/iov_fitting/README.md §4 (a scalable log-determinant backend; an expected-information
-# Pi block still to be wired into fit_rtr proper), so this is a reachability check, not a
-# calibrated result.
+# Issue #52 Stage 4: `mantra fit-occasion` end to end on the checked-in IOV fixture, uncertainty
+# included. On-demand only, not part of `just validation` — the experimental fitter still inherits
+# the open item from validation/iov_fitting/README.md §4 (a scalable log-determinant backend), so
+# this is a reachability check, not a calibrated result.
 iov-fit-occasion-spike:
-    cargo run --release -p mantra-cli -- fit-occasion fixtures/one_compartment_oral_iov_formulation.model.json fixtures/one_compartment_oral_iov.events.json --acknowledge-no-uncertainty --output validation/iov/reports/fit_occasion_spike.json
+    cargo run --release -p mantra-cli -- fit-occasion fixtures/one_compartment_oral_iov_formulation.model.json fixtures/one_compartment_oral_iov.events.json --uncertainty-draws 200 --output validation/iov/reports/fit_occasion_spike.json
+
+# Issue #52 Stage 4: an independent Monte Carlo cross-check of
+# estimate_occasion_parameter_uncertainty's dense [fixed; omega; pi; residual] covariance against
+# repeated refits from independently simulated cohorts, and against a block-diagonal comparator
+# that drops the measured Omega x Pi / Omega x residual / Pi x residual cross-information terms.
+# On-demand only, not part of `just validation` — see validation/iov_uncertainty/README.md.
+iov-uncertainty-spike:
+    cargo run --release -p mantra-fit --example occasion_uncertainty_monte_carlo
+    python3 validation/scripts/verify_iov_uncertainty.py .
 
 # Issue #21: the genuinely simultaneous joint (theta, eta) step — scored without re-converging eta,
 # merit function as the experimental variable — against fit_rtr and its cross-block-masked

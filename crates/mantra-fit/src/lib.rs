@@ -6,11 +6,14 @@ mod bfgs;
 #[doc(hidden)]
 pub mod geometric_uncertainty;
 #[doc(hidden)]
+pub mod geometric_uncertainty_occasion;
+#[doc(hidden)]
 pub mod intrinsic_hessian;
 #[doc(hidden)]
 pub mod joint_simultaneous;
 #[doc(hidden)]
 pub mod occasion_fit;
+pub mod occasion_uncertainty;
 mod rbfgs;
 mod rtr;
 mod simulate_uncertainty;
@@ -18,6 +21,12 @@ pub mod uncertainty;
 
 pub use bfgs::{fit_bfgs, fit_lbfgs};
 pub use intrinsic_hessian::fit_rtr_intrinsic_experimental;
+pub use occasion_uncertainty::{
+    estimate_occasion_parameter_uncertainty, OccasionFitQualification, OccasionParameterSummary,
+    OccasionParameterUncertaintyReport, OccasionParameterUncertaintyRequest,
+    OccasionUncertaintyProvenance, OccasionUncertaintyQualification,
+    OCCASION_PARAMETER_UNCERTAINTY_REPORT_SCHEMA, OCCASION_PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
+};
 pub use rbfgs::fit_rbfgs;
 pub use rtr::fit_rtr;
 #[doc(hidden)]

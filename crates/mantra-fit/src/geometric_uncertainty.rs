@@ -285,9 +285,7 @@ impl<'a> PopulationMetricField<'a> {
                 block_diagonal(&[fixed, residual, omega])
             }
         };
-        for (i, row) in values.iter_mut().enumerate() {
-            row[i] += self.ridge * row[i].abs().max(1.0);
-        }
+        apply_relative_ridge(&mut values, self.ridge);
         MetricTensor::new(values)
     }
 
@@ -540,7 +538,16 @@ impl<'a> PopulationMetricField<'a> {
     }
 }
 
-fn determinant(matrix: &[Vec<f64>]) -> f64 {
+/// Diagonally loads a metric's values by `ridge * |diagonal value|.max(1.0)` in place — shared by
+/// [`PopulationMetricField::metric_at`] and `OccasionMetricField::metric_at`
+/// (`geometric_uncertainty_occasion.rs`), a pure extraction with no behavior change.
+pub(crate) fn apply_relative_ridge(values: &mut [Vec<f64>], ridge: f64) {
+    for (i, row) in values.iter_mut().enumerate() {
+        row[i] += ridge * row[i].abs().max(1.0);
+    }
+}
+
+pub(crate) fn determinant(matrix: &[Vec<f64>]) -> f64 {
     let mut work = matrix.to_vec();
     let mut determinant = 1.0;
     for column in 0..work.len() {

@@ -1,0 +1,715 @@
+//! Occasion-aware (issue #52 Stage 4) metric-field primitives, the sibling of
+//! `geometric_uncertainty.rs` for a model with an occasion-level random-effect block.
+//!
+//! **Not an extension of [`crate::geometric_uncertainty::PopulationMetricField`].** Every prior
+//! Stage 4 decision (`occasion_fit`, `mantra_information::occasion_information`,
+//! `occasion_fit::assemble_occasion_metric`) built an independent occasion-aware sibling rather
+//! than generalizing the eta-only path in place, and this module follows the same pattern: the
+//! eta-only field's coordinate chart, natural-parameter kinds, and `ExperimentalMetricKind` stay
+//! exactly as they are for every eta-only fit.
+//!
+//! **Chart.** `[fixed_log; omega_log_cholesky; pi_log_cholesky; residual_log]` —
+//! `crate::JointCoordinates`'s own block order (`crate::read_coordinates`/`crate::apply_coordinates`,
+//! also what `crate::occasion_fit`'s RTR permutation and Riemannian metric use) — deliberately
+//! *not* the eta-only field's `[fixed_log; residual_log; omega_log_cholesky]` order.
+//!
+//! **Metric kind.** Only one is in scope this round: a blockwise expected-information assembly
+//! built on `mantra_information::occasion_expected_information_blocks_cached`, dense (cross-
+//! information included) among Omega, Pi, and residual. See
+//! [`OccasionExperimentalMetricKind`]'s own doc comment for why an occasion-aware analog of the
+//! eta-only path's `ObservedLaplaceHessian` kind is out of scope.
+
+#![allow(clippy::needless_range_loop)]
+
+use mantra_data::SegmentedPopulation;
+use mantra_engine::occasion_population::evaluate_population_occasion_aware;
+use mantra_information::{
+    occasion_expected_information_blocks_cached, OccasionExpectedInformationBlocks,
+};
+use mantra_manifolds::{
+    finite_difference_metric_jet, levi_civita_connection, LeviCivitaConnection, MetricJet,
+    MetricTensor, SpdPoint,
+};
+use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
+use mantra_types::{MantraError, Result};
+use serde::{Deserialize, Serialize};
+
+use crate::geometric_uncertainty::{apply_relative_ridge, determinant, ParameterPoint};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OccasionExperimentalMetricKind {
+    /// A blockwise expected-information assembly reusing
+    /// `mantra_information::occasion_expected_information_blocks_cached`, dense (cross-information
+    /// included) among Omega, Pi, and residual — see `OccasionMetricField::metric_at`.
+    ///
+    /// An occasion-aware analog of the eta-only path's `ObservedLaplaceHessian` kind is out of
+    /// scope this round: the occasion population closure's Hessian
+    /// (`mantra_information::population_occasion_laplace_nll_closure`) deliberately excludes the
+    /// Laplace log-determinant's curvature (Research Question A,
+    /// `validation/occasion_logdet_backend_spike/README.md`, still open), so there is no dense
+    /// observed-information primitive to build an occasion analog from without new AD
+    /// infrastructure — a separate, larger piece of work, not attempted here.
+    ExpectedBlockProductWithVarianceComponentCrossTerms,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OccasionNaturalParameterKind {
+    FixedReal,
+    FixedPositive,
+    FixedBounded,
+    ResidualScale,
+    OmegaVariance,
+    OmegaCovariance,
+    PiVariance,
+    PiCovariance,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OccasionNaturalParameterDescriptor {
+    pub parameter: String,
+    pub coordinate_parameter: String,
+    pub kind: OccasionNaturalParameterKind,
+    pub chart: String,
+    pub lower_bound: Option<f64>,
+    pub upper_bound: Option<f64>,
+    pub percent_rse_meaningful: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OccasionMetricProvenance {
+    pub kind: OccasionExperimentalMetricKind,
+    pub objective: String,
+    pub expectation: String,
+    pub chart: String,
+    pub random_effect_treatment: String,
+    pub block_treatment: String,
+    pub ridge: f64,
+}
+
+pub struct OccasionMetricField<'a> {
+    model: &'a ExecutableModelPlan,
+    population: &'a SegmentedPopulation,
+    policy: &'a RuntimePolicy,
+    kind: OccasionExperimentalMetricKind,
+    finite_difference_step: f64,
+    ridge: f64,
+}
+
+impl<'a> OccasionMetricField<'a> {
+    pub fn new(
+        model: &'a ExecutableModelPlan,
+        population: &'a SegmentedPopulation,
+        policy: &'a RuntimePolicy,
+        kind: OccasionExperimentalMetricKind,
+        finite_difference_step: f64,
+        ridge: f64,
+    ) -> Result<Self> {
+        if model.occasion_block.is_none() {
+            return Err(MantraError::Validation(
+                "OccasionMetricField needs an occasion-level random-effect block; use \
+                 PopulationMetricField for an eta-only model"
+                    .into(),
+            ));
+        }
+        if !finite_difference_step.is_finite() || finite_difference_step <= 0.0 {
+            return Err(MantraError::Validation(
+                "metric finite-difference step must be finite and positive".into(),
+            ));
+        }
+        if !ridge.is_finite() || ridge < 0.0 {
+            return Err(MantraError::Validation(
+                "metric ridge must be finite and nonnegative".into(),
+            ));
+        }
+        Ok(Self {
+            model,
+            population,
+            policy,
+            kind,
+            finite_difference_step,
+            ridge,
+        })
+    }
+
+    /// `[fixed_log; omega_log_cholesky; pi_log_cholesky; residual_log]` (this module's doc).
+    pub fn coordinates(&self) -> Result<Vec<f64>> {
+        Ok(crate::read_coordinates(self.model)?.to_vec())
+    }
+
+    /// In the same `[fixed; omega; pi; residual]` order as `coordinates()`/
+    /// `natural_parameter_descriptors()`.
+    pub fn parameter_names(&self) -> Vec<String> {
+        let occasion = self
+            .model
+            .occasion_block
+            .as_ref()
+            .expect("occasion block validated in OccasionMetricField::new");
+        let mut names: Vec<String> = self
+            .model
+            .fixed_parameter_ids
+            .iter()
+            .map(|id| id.0.clone())
+            .collect();
+        for i in 0..self.model.eta_dimension() {
+            for j in 0..=i {
+                names.push(if i == j {
+                    format!("omega_variance[{}]", self.model.eta_ids[i].0)
+                } else {
+                    format!(
+                        "omega_covariance[{},{}]",
+                        self.model.eta_ids[i].0, self.model.eta_ids[j].0
+                    )
+                });
+            }
+        }
+        for i in 0..occasion.kappa_ids.len() {
+            for j in 0..=i {
+                names.push(if i == j {
+                    format!("pi_variance[{}]", occasion.kappa_ids[i].0)
+                } else {
+                    format!(
+                        "pi_covariance[{},{}]",
+                        occasion.kappa_ids[i].0, occasion.kappa_ids[j].0
+                    )
+                });
+            }
+        }
+        names.extend(
+            self.model
+                .residual_parameter_ids()
+                .iter()
+                .map(|id| id.0.clone()),
+        );
+        names
+    }
+
+    pub fn provenance(&self) -> OccasionMetricProvenance {
+        OccasionMetricProvenance {
+            kind: self.kind,
+            objective: "none: optimization-style metric evaluated around a LaplaceContinuous joint_laplace fit".into(),
+            expectation: "blockwise expected information: fixed effects at latent=0 (eta=kappa=0); Omega, Pi, and residual at each subject's own joint (eta, kappa) conditional mode".into(),
+            chart: "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky; Pi log-Cholesky".into(),
+            random_effect_treatment: "heterogeneous by declared block provider; no claim of a single exact marginal Fisher metric; Pi is nested within Omega (mantra_information::occasion_information's module doc)".into(),
+            block_treatment: "block diagonal between fixed and {omega, pi, residual}; dense (omega x pi, omega x residual, pi x residual cross-information included) among omega, pi, and residual".into(),
+            ridge: self.ridge,
+        }
+    }
+
+    pub fn apply_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
+        let base = crate::read_coordinates(self.model)?;
+        let expected = base.to_vec().len();
+        if coordinates.len() != expected {
+            return Err(MantraError::Validation(format!(
+                "occasion metric coordinate dimension mismatch: expected {expected}, got {}",
+                coordinates.len()
+            )));
+        }
+        crate::apply_coordinates(self.model, &base.with_vec(coordinates))
+    }
+
+    pub fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor> {
+        let candidate = self.apply_coordinates(coordinates)?;
+        let blocks = occasion_expected_information_blocks_cached(
+            &candidate,
+            self.population,
+            self.policy,
+            self.finite_difference_step,
+            None,
+        )?;
+        let mut values = assemble_occasion_metric_dense(&blocks);
+        apply_relative_ridge(&mut values, self.ridge);
+        MetricTensor::new(values)
+    }
+
+    pub fn metric_jet(&self, derivative_step: f64) -> Result<MetricJet> {
+        finite_difference_metric_jet(&self.coordinates()?, derivative_step, &|coordinates| {
+            self.metric_at(coordinates)
+        })
+    }
+
+    pub fn connection(&self, derivative_step: f64) -> Result<LeviCivitaConnection> {
+        levi_civita_connection(&self.metric_jet(derivative_step)?)
+    }
+
+    pub fn laplace_nll_at(&self, coordinates: &[f64]) -> Result<f64> {
+        let candidate = self.apply_coordinates(coordinates)?;
+        let settings = crate::occasion_fit::settings_for(self.policy);
+        let evaluation =
+            evaluate_population_occasion_aware(&candidate, self.population, &settings)?;
+        evaluation.objective.ok_or_else(|| {
+            MantraError::Numerical(format!(
+                "{} of {} subjects failed evaluation at this point",
+                evaluation.failed_subjects, evaluation.total_subjects
+            ))
+        })
+    }
+
+    pub fn natural_parameter_descriptors(&self) -> Result<Vec<OccasionNaturalParameterDescriptor>> {
+        let occasion = self
+            .model
+            .occasion_block
+            .as_ref()
+            .expect("occasion block validated in OccasionMetricField::new");
+        let mut descriptors = Vec::new();
+        for id in &self.model.fixed_parameter_ids {
+            let parameter = self
+                .model
+                .model
+                .parameters
+                .iter()
+                .find(|parameter| parameter.id == *id)
+                .expect("compiled fixed parameter");
+            let (kind, chart, lower_bound, upper_bound, percent_rse_meaningful) =
+                match parameter.domain {
+                    ParameterDomain::Real => (
+                        OccasionNaturalParameterKind::FixedReal,
+                        "identity_euclidean".into(),
+                        None,
+                        None,
+                        false,
+                    ),
+                    ParameterDomain::Positive => (
+                        OccasionNaturalParameterKind::FixedPositive,
+                        "log_positive".into(),
+                        Some(0.0),
+                        None,
+                        true,
+                    ),
+                    ParameterDomain::Bounded { lower, upper } => (
+                        OccasionNaturalParameterKind::FixedBounded,
+                        "scaled_logit_bounded".into(),
+                        Some(lower),
+                        Some(upper),
+                        false,
+                    ),
+                    ParameterDomain::Nonnegative => {
+                        return Err(MantraError::Unsupported(format!(
+                            "fixed parameter {} has no supported continuous chart",
+                            id.0
+                        )));
+                    }
+                };
+            descriptors.push(OccasionNaturalParameterDescriptor {
+                parameter: id.0.clone(),
+                coordinate_parameter: format!("coordinate_{}", id.0),
+                kind,
+                chart,
+                lower_bound,
+                upper_bound,
+                percent_rse_meaningful,
+            });
+        }
+        for i in 0..self.model.eta_dimension() {
+            for j in 0..=i {
+                let (parameter, kind, meaningful) = if i == j {
+                    (
+                        format!("omega_variance[{}]", self.model.eta_ids[i].0),
+                        OccasionNaturalParameterKind::OmegaVariance,
+                        true,
+                    )
+                } else {
+                    (
+                        format!(
+                            "omega_covariance[{},{}]",
+                            self.model.eta_ids[i].0, self.model.eta_ids[j].0
+                        ),
+                        OccasionNaturalParameterKind::OmegaCovariance,
+                        false,
+                    )
+                };
+                descriptors.push(OccasionNaturalParameterDescriptor {
+                    parameter,
+                    coordinate_parameter: format!("omega_log_cholesky_{i}_{j}"),
+                    kind,
+                    chart: "row_major_log_cholesky_to_omega_lower_triangle".into(),
+                    lower_bound: (i == j).then_some(0.0),
+                    upper_bound: None,
+                    percent_rse_meaningful: meaningful,
+                });
+            }
+        }
+        for i in 0..occasion.kappa_ids.len() {
+            for j in 0..=i {
+                let (parameter, kind, meaningful) = if i == j {
+                    (
+                        format!("pi_variance[{}]", occasion.kappa_ids[i].0),
+                        OccasionNaturalParameterKind::PiVariance,
+                        true,
+                    )
+                } else {
+                    (
+                        format!(
+                            "pi_covariance[{},{}]",
+                            occasion.kappa_ids[i].0, occasion.kappa_ids[j].0
+                        ),
+                        OccasionNaturalParameterKind::PiCovariance,
+                        false,
+                    )
+                };
+                descriptors.push(OccasionNaturalParameterDescriptor {
+                    parameter,
+                    coordinate_parameter: format!("pi_log_cholesky_{i}_{j}"),
+                    kind,
+                    chart: "row_major_log_cholesky_to_pi_lower_triangle".into(),
+                    lower_bound: (i == j).then_some(0.0),
+                    upper_bound: None,
+                    percent_rse_meaningful: meaningful,
+                });
+            }
+        }
+        for id in self.model.residual_parameter_ids() {
+            let parameter = self
+                .model
+                .model
+                .parameters
+                .iter()
+                .find(|parameter| parameter.id == id)
+                .expect("compiled residual parameter");
+            let (chart, lower_bound, upper_bound) = match parameter.domain {
+                ParameterDomain::Positive | ParameterDomain::Nonnegative => {
+                    ("log_positive".into(), Some(0.0), None)
+                }
+                ParameterDomain::Bounded { lower, upper } => {
+                    ("scaled_logit_bounded".into(), Some(lower), Some(upper))
+                }
+                ParameterDomain::Real => ("identity_euclidean".into(), None, None),
+            };
+            descriptors.push(OccasionNaturalParameterDescriptor {
+                parameter: id.0.clone(),
+                coordinate_parameter: format!("coordinate_{}", id.0),
+                kind: OccasionNaturalParameterKind::ResidualScale,
+                chart,
+                lower_bound,
+                upper_bound,
+                percent_rse_meaningful: matches!(
+                    parameter.domain,
+                    ParameterDomain::Positive | ParameterDomain::Nonnegative
+                ),
+            });
+        }
+        Ok(descriptors)
+    }
+
+    pub fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint> {
+        let candidate = self.apply_coordinates(coordinates)?;
+        let p = candidate.fixed_parameter_ids.len();
+        let o = candidate.eta_dimension() * (candidate.eta_dimension() + 1) / 2;
+        let k_dim = candidate.kappa_dimension();
+        let k = k_dim * (k_dim + 1) / 2;
+        let mut natural_values = Vec::with_capacity(coordinates.len());
+        let mut jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
+
+        for (index, id) in candidate.fixed_parameter_ids.iter().enumerate() {
+            let parameter = candidate
+                .model
+                .parameters
+                .iter()
+                .find(|parameter| parameter.id == *id)
+                .expect("compiled fixed parameter");
+            natural_values.push(parameter.value);
+            jacobian[index][index] = parameter.domain.coordinate_derivatives(parameter.value).0;
+        }
+
+        let omega = SpdPoint::new(candidate.omega.clone())?;
+        let (omega_values, omega_jacobian) =
+            omega.natural_lower_triangle_and_coordinate_jacobian()?;
+        natural_values.extend(omega_values);
+        for (i, row) in omega_jacobian.iter().enumerate() {
+            for (j, value) in row.iter().enumerate() {
+                jacobian[p + i][p + j] = *value;
+            }
+        }
+
+        let occasion = candidate
+            .occasion_block
+            .as_ref()
+            .expect("occasion block validated in OccasionMetricField::new");
+        let pi = SpdPoint::new(occasion.pi.clone())?;
+        let (pi_values, pi_jacobian) = pi.natural_lower_triangle_and_coordinate_jacobian()?;
+        natural_values.extend(pi_values);
+        for (i, row) in pi_jacobian.iter().enumerate() {
+            for (j, value) in row.iter().enumerate() {
+                jacobian[p + o + i][p + o + j] = *value;
+            }
+        }
+
+        for (offset, id) in candidate.residual_parameter_ids().iter().enumerate() {
+            let parameter = candidate
+                .model
+                .parameters
+                .iter()
+                .find(|parameter| parameter.id == *id)
+                .expect("compiled residual parameter");
+            let index = p + o + k + offset;
+            natural_values.push(parameter.value);
+            jacobian[index][index] = match parameter.domain {
+                ParameterDomain::Positive | ParameterDomain::Nonnegative => parameter.value,
+                _ => parameter.domain.coordinate_derivatives(parameter.value).0,
+            };
+        }
+
+        let determinant = determinant(&jacobian);
+        if !determinant.is_finite() || determinant.abs() <= f64::MIN_POSITIVE {
+            return Err(MantraError::Numerical(
+                "coordinate-to-natural Jacobian is singular or non-finite".into(),
+            ));
+        }
+        Ok(ParameterPoint {
+            coordinates: coordinates.to_vec(),
+            natural_values,
+            natural_jacobian: jacobian,
+            log_abs_natural_jacobian_determinant: determinant.abs().ln(),
+        })
+    }
+
+    pub fn coordinates_from_natural_values(&self, natural_values: &[f64]) -> Result<Vec<f64>> {
+        let p = self.model.fixed_parameter_ids.len();
+        let o = self.model.eta_dimension() * (self.model.eta_dimension() + 1) / 2;
+        let k_dim = self.model.kappa_dimension();
+        let k = k_dim * (k_dim + 1) / 2;
+        let residual_ids = self.model.residual_parameter_ids();
+        let r = residual_ids.len();
+        if natural_values.len() != p + o + k + r {
+            return Err(MantraError::Validation(format!(
+                "natural parameter dimension mismatch: expected {}, got {}",
+                p + o + k + r,
+                natural_values.len()
+            )));
+        }
+        let mut coordinates = Vec::with_capacity(natural_values.len());
+        for (id, value) in self
+            .model
+            .fixed_parameter_ids
+            .iter()
+            .zip(&natural_values[..p])
+        {
+            let parameter = self
+                .model
+                .model
+                .parameters
+                .iter()
+                .find(|parameter| parameter.id == *id)
+                .expect("compiled fixed parameter");
+            coordinates.push(parameter.domain.to_coordinate(*value)?);
+        }
+        let mut omega = vec![vec![0.0; self.model.eta_dimension()]; self.model.eta_dimension()];
+        let mut cursor = p;
+        for i in 0..self.model.eta_dimension() {
+            for j in 0..=i {
+                omega[i][j] = natural_values[cursor];
+                omega[j][i] = natural_values[cursor];
+                cursor += 1;
+            }
+        }
+        coordinates.extend(SpdPoint::new(omega)?.coordinates()?);
+        let mut pi = vec![vec![0.0; k_dim]; k_dim];
+        for i in 0..k_dim {
+            for j in 0..=i {
+                pi[i][j] = natural_values[cursor];
+                pi[j][i] = natural_values[cursor];
+                cursor += 1;
+            }
+        }
+        coordinates.extend(SpdPoint::new(pi)?.coordinates()?);
+        for (id, value) in residual_ids.iter().zip(&natural_values[p + o + k..]) {
+            let parameter = self
+                .model
+                .model
+                .parameters
+                .iter()
+                .find(|parameter| parameter.id == *id)
+                .expect("compiled residual parameter");
+            coordinates.push(match parameter.domain {
+                ParameterDomain::Positive | ParameterDomain::Nonnegative => {
+                    if !value.is_finite() || *value <= 0.0 {
+                        return Err(MantraError::Validation(format!(
+                            "residual parameter {} must remain positive",
+                            id.0
+                        )));
+                    }
+                    value.ln()
+                }
+                _ => parameter.domain.to_coordinate(*value)?,
+            });
+        }
+        Ok(coordinates)
+    }
+}
+
+/// Places `blocks.{fixed,omega,pi,residual}` on the diagonal at the same offsets
+/// `crate::occasion_fit::assemble_occasion_metric` uses, plus writes the `omega_pi_cross`,
+/// `omega_residual_cross`, and `pi_residual_cross` blocks (and their transposes) into the
+/// off-diagonal cells that function leaves at zero. `fixed` stays block-diagonal against every
+/// other block — `occasion_expected_information_blocks_cached` never computes a fixed-cross term,
+/// matching the eta-only `ExpectedBlockProduct` metric's own precedent.
+///
+/// This is the intentionally distinct, dense sibling of
+/// `crate::occasion_fit::assemble_occasion_metric`: that function deliberately drops these same
+/// cross blocks because its only consumer (the trust-region fitter) always accepts steps against
+/// the exact objective, so an imperfect metric only costs iterations, never correctness. A
+/// reported *uncertainty* covariance has no such downstream correction, and
+/// `mantra_information::occasion_information::tests::omega_pi_cross_information_relative_magnitude`
+/// measured the Omega x Pi cross term at ~11% of `sqrt(omega * pi)` on a representative synthetic
+/// cohort — real, not negligible — so it (and the other two sandwich-derived cross terms) is
+/// included here.
+fn assemble_occasion_metric_dense(blocks: &OccasionExpectedInformationBlocks) -> Vec<Vec<f64>> {
+    let p = blocks.fixed.len();
+    let o = blocks.omega.len();
+    let k = blocks.pi.len();
+    let r = blocks.residual.len();
+    let d = p + o + k + r;
+    let mut values = vec![vec![0.0; d]; d];
+    for i in 0..p {
+        for j in 0..p {
+            values[i][j] = blocks.fixed[i][j];
+        }
+    }
+    for i in 0..o {
+        for j in 0..o {
+            values[p + i][p + j] = blocks.omega[i][j];
+        }
+    }
+    for i in 0..k {
+        for j in 0..k {
+            values[p + o + i][p + o + j] = blocks.pi[i][j];
+        }
+    }
+    for i in 0..r {
+        for j in 0..r {
+            values[p + o + k + i][p + o + k + j] = blocks.residual[i][j];
+        }
+    }
+    for i in 0..o {
+        for j in 0..k {
+            let value = blocks.omega_pi_cross[i][j];
+            values[p + i][p + o + j] = value;
+            values[p + o + j][p + i] = value;
+        }
+    }
+    for i in 0..o {
+        for j in 0..r {
+            let value = blocks.omega_residual_cross[i][j];
+            values[p + i][p + o + k + j] = value;
+            values[p + o + k + j][p + i] = value;
+        }
+    }
+    for i in 0..k {
+        for j in 0..r {
+            let value = blocks.pi_residual_cross[i][j];
+            values[p + o + i][p + o + k + j] = value;
+            values[p + o + k + j][p + o + i] = value;
+        }
+    }
+    values
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::occasion_fit::tests::{iov_plan, synthetic_cohort, TRUTH};
+
+    fn policy() -> RuntimePolicy {
+        RuntimePolicy {
+            eta_tolerance: 1e-7,
+            eta_max_iterations: 200,
+            ..RuntimePolicy::default()
+        }
+    }
+
+    fn field<'a>(
+        model: &'a ExecutableModelPlan,
+        population: &'a SegmentedPopulation,
+        policy: &'a RuntimePolicy,
+    ) -> OccasionMetricField<'a> {
+        OccasionMetricField::new(
+            model,
+            population,
+            policy,
+            OccasionExperimentalMetricKind::ExpectedBlockProductWithVarianceComponentCrossTerms,
+            1e-4,
+            1e-6,
+        )
+        .unwrap()
+    }
+
+    /// Distinguishes this metric from `occasion_fit::assemble_occasion_metric`'s own
+    /// block-diagonal one: the omega x pi cross block matches
+    /// `occasion_expected_information_blocks_cached`'s own (nonzero) value exactly, while fixed
+    /// stays block-diagonal against everything else.
+    #[test]
+    fn metric_is_dense_across_omega_pi_residual_and_block_diagonal_against_fixed() {
+        let model = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
+        let population = synthetic_cohort(&model, 8);
+        let policy = policy();
+        let blocks =
+            occasion_expected_information_blocks_cached(&model, &population, &policy, 1e-4, None)
+                .unwrap();
+        let field = field(&model, &population, &policy);
+        let coordinates = field.coordinates().unwrap();
+        let metric = field.metric_at(&coordinates).unwrap();
+        let values = metric.values();
+
+        let p = blocks.fixed.len();
+        let o = blocks.omega.len();
+        let k = blocks.pi.len();
+        let d = p + o + k + blocks.residual.len();
+
+        for i in 0..p {
+            for j in p..d {
+                assert_eq!(values[i][j], 0.0, "fixed x other at ({i},{j})");
+                assert_eq!(values[j][i], 0.0, "other x fixed at ({j},{i})");
+            }
+        }
+        for i in 0..o {
+            for j in 0..k {
+                assert_eq!(values[p + i][p + o + j], blocks.omega_pi_cross[i][j]);
+                assert_eq!(values[p + o + j][p + i], blocks.omega_pi_cross[i][j]);
+            }
+        }
+        assert!(
+            blocks
+                .omega_pi_cross
+                .iter()
+                .flatten()
+                .any(|value| value.abs() > 1e-9),
+            "expected a nonzero omega x pi cross block on this cohort"
+        );
+    }
+
+    #[test]
+    fn natural_map_round_trips_and_jacobian_matches_differences() {
+        let model = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
+        let population = synthetic_cohort(&model, 8);
+        let policy = policy();
+        let field = field(&model, &population, &policy);
+        let coordinates = field.coordinates().unwrap();
+        let point = field.parameter_point_at(&coordinates).unwrap();
+        let recovered = field
+            .coordinates_from_natural_values(&point.natural_values)
+            .unwrap();
+        for (actual, expected) in recovered.iter().zip(&coordinates) {
+            assert!((actual - expected).abs() < 1e-9);
+        }
+        let h = 1e-6;
+        for column in 0..coordinates.len() {
+            let mut plus = coordinates.clone();
+            let mut minus = coordinates.clone();
+            plus[column] += h;
+            minus[column] -= h;
+            let plus = field.parameter_point_at(&plus).unwrap();
+            let minus = field.parameter_point_at(&minus).unwrap();
+            for row in 0..coordinates.len() {
+                let finite_difference =
+                    (plus.natural_values[row] - minus.natural_values[row]) / (2.0 * h);
+                assert!(
+                    (finite_difference - point.natural_jacobian[row][column]).abs() < 2e-7,
+                    "Jacobian mismatch at ({row},{column})"
+                );
+            }
+        }
+    }
+}

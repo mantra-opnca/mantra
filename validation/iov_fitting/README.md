@@ -196,11 +196,14 @@ now uses that merit for seeded searches only; cold starts keep the plain merit, 
   not wired into `fit_rtr` proper (still rejects every occasion-block model outright), nor into
   `fit_fisher`/`fit_natural_gradient`; that merge was deliberately deferred to a future round
   rather than attempted here, mirroring how `joint_simultaneous_step`'s own step 5 was named and
-  left open rather than folded in eagerly. Uncertainty reporting (`ParameterUncertaintyReport`)
-  for an occasion-block model is also not wired — `PopulationMetricField` (the eta-only path's own
-  metric/field abstraction `estimate_parameter_uncertainty` consumes) has no occasion-aware
-  counterpart yet, and building one is a comparable-sized task to what this round already built,
-  not a small follow-on; the CLI's `--acknowledge-no-uncertainty` requirement stays in place.
+  left open rather than folded in eagerly. **Closed in a follow-on round**: uncertainty reporting
+  for an occasion-block model — `OccasionMetricField`/`estimate_occasion_parameter_uncertainty`
+  (`crates/mantra-fit/src/geometric_uncertainty_occasion.rs`, `occasion_uncertainty.rs`) build the
+  dense `[fixed; omega; pi; residual]` expected-information metric, including the three cross
+  blocks above (a reported covariance has no exact-objective correction the way the fitter's own
+  trust-region path does, so they are not dropped here), wired into `mantra fit-occasion` in place
+  of the old `--acknowledge-no-uncertainty` requirement. See
+  `validation/iov_uncertainty/README.md` for the round-trip and independent Monte Carlo evidence.
 - **Scope limits.** Analytical one-compartment kernel only in §4 (the closure and carrier are
   tested on `generic_ode`; the fitter is not yet exercised there); no K = 181 run — one exact
   population evaluation on that cohort is ~30 min, and the point of §4 is that the warm start is
