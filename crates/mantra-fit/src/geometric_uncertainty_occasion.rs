@@ -115,6 +115,18 @@ impl<'a> OccasionMetricField<'a> {
                     .into(),
             ));
         }
+        if !model.omega_replicas.is_empty() {
+            // Issues #98/#186: covariance replication is landed for the eta-only
+            // `PopulationMetricField`/`ParameterUncertaintyReport` path, but this occasion-aware
+            // sibling's coordinate/Jacobian bookkeeping below still assumes every Omega entry has
+            // its own free coordinate — combining a subject-level `same` declaration with an
+            // occasion-level block is unsupported until that is wired.
+            return Err(MantraError::Unsupported(
+                "covariance replication ('same', issues #98/#186) on the subject-level Omega \
+                 block is not yet supported together with an occasion-level random-effect block"
+                    .into(),
+            ));
+        }
         if !finite_difference_step.is_finite() || finite_difference_step <= 0.0 {
             return Err(MantraError::Validation(
                 "metric finite-difference step must be finite and positive".into(),
@@ -397,7 +409,7 @@ impl<'a> OccasionMetricField<'a> {
     pub fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint> {
         let candidate = self.apply_coordinates(coordinates)?;
         let p = candidate.fixed_parameter_ids.len();
-        let o = candidate.eta_dimension() * (candidate.eta_dimension() + 1) / 2;
+        let o = candidate.omega_coordinate_dimension();
         let k_dim = candidate.kappa_dimension();
         let k = k_dim * (k_dim + 1) / 2;
         let mut natural_values = Vec::with_capacity(coordinates.len());
@@ -468,7 +480,7 @@ impl<'a> OccasionMetricField<'a> {
 
     pub fn coordinates_from_natural_values(&self, natural_values: &[f64]) -> Result<Vec<f64>> {
         let p = self.model.fixed_parameter_ids.len();
-        let o = self.model.eta_dimension() * (self.model.eta_dimension() + 1) / 2;
+        let o = self.model.omega_coordinate_dimension();
         let k_dim = self.model.kappa_dimension();
         let k = k_dim * (k_dim + 1) / 2;
         let residual_ids = self.model.residual_parameter_ids();

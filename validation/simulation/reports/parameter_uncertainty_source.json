@@ -45,7 +45,8 @@
       "first_order": "bdf",
       "second_order": "bdf",
       "higher_order": "bdf"
-    }
+    },
+    "occasion_latent_treatment": "production"
   },
   "fitted_point": {
     "coordinates": [
@@ -160,7 +161,10 @@
       "chart": "log_positive",
       "lower_bound": 0.0,
       "upper_bound": null,
-      "percent_rse_meaningful": true
+      "percent_rse_meaningful": true,
+      "derivation": {
+        "kind": "independent"
+      }
     },
     {
       "parameter": "V",
@@ -169,7 +173,10 @@
       "chart": "log_positive",
       "lower_bound": 0.0,
       "upper_bound": null,
-      "percent_rse_meaningful": true
+      "percent_rse_meaningful": true,
+      "derivation": {
+        "kind": "independent"
+      }
     },
     {
       "parameter": "Ka",
@@ -178,7 +185,10 @@
       "chart": "log_positive",
       "lower_bound": 0.0,
       "upper_bound": null,
-      "percent_rse_meaningful": true
+      "percent_rse_meaningful": true,
+      "derivation": {
+        "kind": "independent"
+      }
     },
     {
       "parameter": "SIGMA_ADD",
@@ -187,7 +197,10 @@
       "chart": "log_positive",
       "lower_bound": 0.0,
       "upper_bound": null,
-      "percent_rse_meaningful": true
+      "percent_rse_meaningful": true,
+      "derivation": {
+        "kind": "independent"
+      }
     },
     {
       "parameter": "SIGMA_PROP",
@@ -196,7 +209,10 @@
       "chart": "log_positive",
       "lower_bound": 0.0,
       "upper_bound": null,
-      "percent_rse_meaningful": true
+      "percent_rse_meaningful": true,
+      "derivation": {
+        "kind": "independent"
+      }
     },
     {
       "parameter": "omega_variance[ETA_CL]",
@@ -205,7 +221,10 @@
       "chart": "row_major_log_cholesky_to_omega_lower_triangle",
       "lower_bound": 0.0,
       "upper_bound": null,
-      "percent_rse_meaningful": true
+      "percent_rse_meaningful": true,
+      "derivation": {
+        "kind": "independent"
+      }
     },
     {
       "parameter": "omega_covariance[ETA_V,ETA_CL]",
@@ -214,7 +233,10 @@
       "chart": "row_major_log_cholesky_to_omega_lower_triangle",
       "lower_bound": null,
       "upper_bound": null,
-      "percent_rse_meaningful": false
+      "percent_rse_meaningful": false,
+      "derivation": {
+        "kind": "independent"
+      }
     },
     {
       "parameter": "omega_variance[ETA_V]",
@@ -223,7 +245,10 @@
       "chart": "row_major_log_cholesky_to_omega_lower_triangle",
       "lower_bound": 0.0,
       "upper_bound": null,
-      "percent_rse_meaningful": true
+      "percent_rse_meaningful": true,
+      "derivation": {
+        "kind": "independent"
+      }
     }
   ],
   "metric": {
@@ -1117,7 +1142,10 @@
         "chart": "log_positive",
         "lower_bound": 0.0,
         "upper_bound": null,
-        "percent_rse_meaningful": true
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
       },
       "coordinate": {
         "estimate": 0.5670744379222725,
@@ -1174,7 +1202,10 @@
         "chart": "log_positive",
         "lower_bound": 0.0,
         "upper_bound": null,
-        "percent_rse_meaningful": true
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
       },
       "coordinate": {
         "estimate": 2.7621477086719706,
@@ -1231,7 +1262,10 @@
         "chart": "log_positive",
         "lower_bound": 0.0,
         "upper_bound": null,
-        "percent_rse_meaningful": true
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
       },
       "coordinate": {
         "estimate": 0.003114908389398179,
@@ -1288,7 +1322,10 @@
         "chart": "log_positive",
         "lower_bound": 0.0,
         "upper_bound": null,
-        "percent_rse_meaningful": true
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
       },
       "coordinate": {
         "estimate": -3.094459627263632,
@@ -1345,7 +1382,10 @@
         "chart": "log_positive",
         "lower_bound": 0.0,
         "upper_bound": null,
-        "percent_rse_meaningful": true
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
       },
       "coordinate": {
         "estimate": -2.488579335192678,
@@ -1402,7 +1442,10 @@
         "chart": "row_major_log_cholesky_to_omega_lower_triangle",
         "lower_bound": 0.0,
         "upper_bound": null,
-        "percent_rse_meaningful": true
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
       },
       "coordinate": {
         "estimate": -1.1716912724344928,
@@ -1459,7 +1502,10 @@
         "chart": "row_major_log_cholesky_to_omega_lower_triangle",
         "lower_bound": null,
         "upper_bound": null,
-        "percent_rse_meaningful": false
+        "percent_rse_meaningful": false,
+        "derivation": {
+          "kind": "independent"
+        }
       },
       "coordinate": {
         "estimate": 0.025476884800524836,
@@ -1516,7 +1562,10 @@
         "chart": "row_major_log_cholesky_to_omega_lower_triangle",
         "lower_bound": 0.0,
         "upper_bound": null,
-        "percent_rse_meaningful": true
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
       },
       "coordinate": {
         "estimate": -1.70739156377959,
@@ -1568,14 +1617,14 @@
   ],
   "coordinate_matrix_summary": {
     "parameters": [
-      "CL",
-      "V",
-      "Ka",
-      "SIGMA_ADD",
-      "SIGMA_PROP",
-      "omega_variance[ETA_CL]",
-      "omega_covariance[ETA_V,ETA_CL]",
-      "omega_variance[ETA_V]"
+      "log_CL",
+      "log_V",
+      "log_Ka",
+      "log_SIGMA_ADD",
+      "log_SIGMA_PROP",
+      "omega_log_cholesky_0_0",
+      "omega_log_cholesky_1_0",
+      "omega_log_cholesky_1_1"
     ],
     "method": "inverse selected metric in the declared coordinate chart",
     "covariance": [
@@ -1922,14 +1971,14 @@
   },
   "draw_coordinate_matrix_summary": {
     "parameters": [
-      "CL",
-      "V",
-      "Ka",
-      "SIGMA_ADD",
-      "SIGMA_PROP",
-      "omega_variance[ETA_CL]",
-      "omega_covariance[ETA_V,ETA_CL]",
-      "omega_variance[ETA_V]"
+      "log_CL",
+      "log_V",
+      "log_Ka",
+      "log_SIGMA_ADD",
+      "log_SIGMA_PROP",
+      "omega_log_cholesky_0_0",
+      "omega_log_cholesky_1_0",
+      "omega_log_cholesky_1_1"
     ],
     "method": "empirical covariance of successful draws",
     "covariance": [

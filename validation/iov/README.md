@@ -16,6 +16,29 @@ reference: [`docs/model-ir.md`](../../docs/model-ir.md); series and dose-tag bin
 | 3 | Research: shrinkage and EBE diagnostics under IOV (pooled vs per-index vs posterior-variance vs stratified vs geometry-first) → decision gate 2 | **Complete — Decision Gate 2 is decided (§9, [`SHRINKAGE.md`](SHRINKAGE.md)).** All five candidates are implemented, compared on shared designs, and measured at K = 181 cohort scale. Unlike Gate 1, Gate 2 does not pick a winner: production reports all five together, with `GeometryFirst` opt-in (≈3,300× the other four's cost at cohort scale) and the other four (`KappaShrinkageCandidate::default_candidates()`) computed by default. A properly powered recovery-accuracy check stays open in issue #52 as a loose end, not a blocker. |
 | 4 | Production completion across kernels, information, fitting, simulation, diagnostics | **In progress.** User-facing API surfacing is landed (§10): `kappa_shrinkage` on `PopulationDiagnostics`, `OccasionDiagnosticsRequest`, `RuntimePolicy.occasion_latent_treatment`, `mantra diagnostics --bundle`, and `mantra fit-occasion`. Still open: a scalable log-determinant backend, an expected-information Π block wired into `fit_rtr` proper, `information`/`geometry` support, and a K = 181 fit. |
 
+**A lighter-weight alternative for small K (issue #183).** The kappa/Π machinery above is the
+theoretically general path, but it is heavyweight by construction (a separate diagnostics type
+hierarchy, `O((q+Kr)^3)` Newton cost, five latent-treatment strategies to choose among). Issue #183
+proposes letting small-K models opt into the ordinary IIV/eta machinery instead: one eta per
+IOV-carrying parameter per occasion group, with groups after the first tied to the first via
+covariance replication ("same," issue #98) so they share one fitted variance rather than each
+needing its own. The "same" primitive itself — subject-level Omega covariance replication, its
+grammar (`RandomEffectBlock.same`), fitting coordinate reduction, and expected-information/
+uncertainty reporting — is landed in issue #186; `fixtures/one_compartment_oral_iov_same.model.json`
+shows the JSON shape a #183 toggle would eventually generate (three occasion etas summing into one
+individual parameter), but that construction only identifies their *sum* from data, not the tie
+itself, so it is a grammar/syntax illustration only. `validation/covariance_replication/README.md`
+is the actual identifiability-sound, numerically evidenced worked example (two *different*
+structural parameters' etas tied to one shared variance) and documents a real limitation found
+while building it: every `mantra fit` optimizer needs the exact `FullImplicitClosure`/
+`ImplicitAdjoint` Laplace closure gradient, which is not yet wired for covariance replication and
+rejects a replicated model explicitly rather than compute a wrong gradient — so a `same`-declared
+model cannot be fit yet, only declared, validated, simulated, diagnosed, and reported on around an
+externally-supplied parameter point. `same` is also rejected outright on an occasion-level block
+itself, and combining a subject-level `same` declaration with a separate occasion-level block is
+rejected too (`OccasionMetricField`) — the two approaches are alternatives, not intended to compose.
+See `docs/model-ir.md`'s "Covariance replication" section for the full grammar/reporting contract.
+
 Occasion-level packages already load, validate, and hash. Execution is implemented for exactly two
 kernels — the analytical one-compartment kernel and `generic_ode` — under all five Stage 2
 latent-treatment strategies (`joint_laplace`, `structural_marginalization`,

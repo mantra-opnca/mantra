@@ -133,6 +133,7 @@ fn wide_carrier_fixture() -> (ExecutableModelPlan, SubjectEvents) {
             id: SemanticId("OMEGA".into()),
             effects: vec![SemanticId("ETA_CL".into())],
             covariance: vec![vec![0.09]],
+            same: Vec::new(),
         }],
         individual_parameters: vec![IndividualParameter {
             id: SemanticId("CL_i".into()),

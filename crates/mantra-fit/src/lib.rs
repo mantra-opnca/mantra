@@ -408,6 +408,28 @@ impl JointCoordinates {
     }
 }
 
+/// Builds the log-Cholesky chart `SpdPoint` for `model`'s subject-level Omega block, restricted to
+/// its free (non-replica) sub-matrix (issues #98/#186). Every consumer that reads/writes Omega
+/// through the log-Cholesky chart must go through this (or [`omega_from_free_coordinates`]) rather
+/// than calling `SpdPoint::new(model.omega...)`/`SpdPoint::from_coordinates(model.eta_dimension()...)`
+/// directly, or a "same"-tied coordinate silently stays free. A no-op on every model without
+/// `same` declarations: `model.free_omega_matrix()` equals `model.omega` exactly when
+/// `omega_replicas` is empty.
+pub(crate) fn omega_chart_point(model: &ExecutableModelPlan) -> Result<SpdPoint> {
+    SpdPoint::new(model.free_omega_matrix())
+}
+
+/// Inverse of [`omega_chart_point`]'s coordinates: retracts `coordinates` (length
+/// `model.omega_coordinate_dimension()`) back to the full `eta_dimension()`-square natural Omega
+/// matrix, expanding replica sub-blocks via `expand_omega_like` (issues #98/#186).
+pub(crate) fn omega_from_free_coordinates(
+    model: &ExecutableModelPlan,
+    coordinates: &[f64],
+) -> Result<Vec<Vec<f64>>> {
+    let free = SpdPoint::from_coordinates(model.omega_free_dimension(), coordinates)?;
+    Ok(model.expand_omega_like(&free.matrix))
+}
+
 pub(crate) fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoordinates> {
     let pi = match model.occasion_block.as_ref() {
         Some(block) => SpdPoint::new(block.pi.clone())?.coordinates()?,
@@ -415,7 +437,7 @@ pub(crate) fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoord
     };
     Ok(JointCoordinates {
         fixed: fixed_log_coordinates(model),
-        omega: SpdPoint::new(model.omega.clone())?.coordinates()?,
+        omega: omega_chart_point(model)?.coordinates()?,
         pi,
         residual: model.residual_log_coordinates(),
     })
@@ -426,14 +448,13 @@ pub(crate) fn apply_coordinates(
     coordinates: &JointCoordinates,
 ) -> Result<ExecutableModelPlan> {
     let with_fixed = model.with_fixed_log_coordinates(&coordinates.fixed)?;
-    let omega_point = SpdPoint::from_coordinates(model.eta_dimension(), &coordinates.omega)
-        .map_err(|error| {
-            MantraError::Numerical(format!(
-                "Omega log-Cholesky retraction failed at coordinates {:?}: {error}",
-                coordinates.omega
-            ))
-        })?;
-    let with_omega = with_fixed.with_omega(&omega_point.matrix)?;
+    let omega_matrix = omega_from_free_coordinates(model, &coordinates.omega).map_err(|error| {
+        MantraError::Numerical(format!(
+            "Omega log-Cholesky retraction failed at coordinates {:?}: {error}",
+            coordinates.omega
+        ))
+    })?;
+    let with_omega = with_fixed.with_omega(&omega_matrix)?;
     let with_pi = if coordinates.pi.is_empty() {
         with_omega
     } else {
@@ -1407,7 +1428,7 @@ fn run_descent(
     // with fewer subjects than that, population covariance estimation is not well-posed (the
     // objective has an unbounded ascent direction shrinking some Cholesky diagonal to zero) and
     // fails downstream with an opaque numerical error instead of this explicit one.
-    let omega_dimension = initial.eta_dimension() * (initial.eta_dimension() + 1) / 2;
+    let omega_dimension = initial.omega_coordinate_dimension();
     if population.subjects.len() < omega_dimension {
         return Err(MantraError::Validation(format!(
             "Omega has {omega_dimension} free log-Cholesky coordinates (eta dimension {}) but the \
@@ -3017,6 +3038,7 @@ mod tests {
                 id: SemanticId("OMEGA".into()),
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![omega]],
+                same: Vec::new(),
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -3128,6 +3150,7 @@ mod tests {
                 id: SemanticId("OMEGA".into()),
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![omega]],
+                same: Vec::new(),
             }],
             individual_parameters: vec![
                 IndividualParameter {

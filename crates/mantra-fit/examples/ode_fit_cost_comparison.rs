@@ -83,6 +83,7 @@ fn base_model(cl: f64, omega: f64, sigma_add: f64) -> ScientificModel {
             id: SemanticId("OMEGA".into()),
             effects: vec![SemanticId("ETA_CL".into())],
             covariance: vec![vec![omega]],
+            same: Vec::new(),
         }],
         individual_parameters: vec![IndividualParameter {
             id: SemanticId("CL_i".into()),

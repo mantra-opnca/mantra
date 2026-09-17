@@ -8,7 +8,7 @@
 
 use crate::geometric_uncertainty::{
     affine_draw, connection_corrected_draw, standard_normal_draws, ExperimentalMetricKind,
-    ExperimentalMetricProvenance, NaturalParameterDescriptor, ParameterPoint,
+    ExperimentalMetricProvenance, NaturalParameterDescriptor, ParameterDerivation, ParameterPoint,
     PopulationMetricField,
 };
 use crate::FitResult;
@@ -263,7 +263,11 @@ pub struct ScaleSummary {
 #[serde(deny_unknown_fields)]
 pub struct ParameterSummary {
     pub descriptor: NaturalParameterDescriptor,
-    pub coordinate: ScaleSummary,
+    /// `None` for a natural parameter that isn't independently estimated (a covariance-
+    /// replication `TiedTo`/`FixedZero` entry, issues #98/#186) — it has no coordinate of its
+    /// own to summarize, and none is fabricated. Always `Some` otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coordinate: Option<ScaleSummary>,
     pub natural: ScaleSummary,
     pub relative_standard_error_percent: Option<f64>,
     pub relative_standard_error_status: String,
@@ -588,14 +592,22 @@ pub(crate) fn inverse_metric(metric: &MetricTensor) -> Result<Vec<Vec<f64>>> {
     Ok(inverse)
 }
 
+/// `J * coordinate * J^T`. `jacobian` is `natural_dimension x coordinate_dimension` — square
+/// (`natural_dimension == coordinate_dimension`) for every model without covariance replication
+/// (issues #98/#186), rectangular (more natural rows than free coordinate columns) for one with
+/// it, since a replica's natural entry has no coordinate of its own. The inner contraction must
+/// run over `coordinate`'s own dimension, not `jacobian`'s row count, or a rectangular Jacobian
+/// indexes past the end of each row.
 pub(crate) fn delta_covariance(jacobian: &[Vec<f64>], coordinate: &[Vec<f64>]) -> Vec<Vec<f64>> {
-    let dimension = jacobian.len();
-    let mut result = vec![vec![0.0; dimension]; dimension];
-    for i in 0..dimension {
-        for j in 0..dimension {
-            result[i][j] = (0..dimension)
+    let natural_dimension = jacobian.len();
+    let coordinate_dimension = coordinate.len();
+    let mut result = vec![vec![0.0; natural_dimension]; natural_dimension];
+    for i in 0..natural_dimension {
+        for j in 0..natural_dimension {
+            result[i][j] = (0..coordinate_dimension)
                 .flat_map(|a| {
-                    (0..dimension).map(move |b| jacobian[i][a] * coordinate[a][b] * jacobian[j][b])
+                    (0..coordinate_dimension)
+                        .map(move |b| jacobian[i][a] * coordinate[a][b] * jacobian[j][b])
                 })
                 .sum();
         }
@@ -739,6 +751,13 @@ pub fn estimate_parameter_uncertainty(
         .iter()
         .map(|descriptor| descriptor.parameter.clone())
         .collect::<Vec<_>>();
+    // Issues #98/#186: `coordinate_names` (one per *free* coordinate) and `parameter_names`
+    // (one per natural parameter, including a replica's) are the same length and order for every
+    // model without covariance replication, but diverge once a replica removes a natural
+    // parameter's own coordinate — each must pair with the summary built on its own dimension
+    // (`coordinate_covariance`/`coordinate_rows` vs. `natural_covariance`/`natural_rows`), never
+    // the other's.
+    let coordinate_names = field.parameter_names()?;
     let coordinate_covariance = inverse_metric(&metric)?;
     let natural_covariance =
         delta_covariance(&fitted_point.natural_jacobian, &coordinate_covariance);
@@ -814,14 +833,31 @@ pub fn estimate_parameter_uncertainty(
         }
     }
 
+    // Issues #98/#186: `parameters`/`fitted_point.natural_values` (one entry per natural
+    // parameter, including a replica's) is longer than `coordinates`/`fitted_point.coordinates`
+    // (one entry per *free* coordinate) whenever the model declares covariance replication. A
+    // natural parameter has its own coordinate iff it is `Independent` (never a replica or a
+    // forced-zero cross term) — and, walked in `parameters`' own declared order, the k-th
+    // `Independent` entry is exactly the k-th coordinate (`natural_parameter_descriptors()` and
+    // `coordinates()`/`apply_coordinates()` build both lists in the identical fixed/residual/
+    // omega-lower-triangle order, and covariance replication only ever removes entries from the
+    // *tail* of that correspondence, never reorders it). A `TiedTo`/`FixedZero` parameter has no
+    // coordinate of its own; its `coordinate` summary is honestly omitted rather than fabricated.
+    let mut coordinate_index_of = Vec::with_capacity(parameters.len());
+    let mut next_coordinate_index = 0usize;
+    for descriptor in &parameters {
+        if matches!(descriptor.derivation, ParameterDerivation::Independent) {
+            coordinate_index_of.push(Some(next_coordinate_index));
+            next_coordinate_index += 1;
+        } else {
+            coordinate_index_of.push(None);
+        }
+    }
+    debug_assert_eq!(next_coordinate_index, coordinates.len());
     let parameter_summaries = parameters
         .iter()
         .enumerate()
         .map(|(index, descriptor)| {
-            let coordinate_values = successful_points
-                .iter()
-                .map(|point| point.coordinates[index])
-                .collect::<Vec<_>>();
             let natural_values = successful_points
                 .iter()
                 .map(|point| point.natural_values[index])
@@ -830,14 +866,20 @@ pub fn estimate_parameter_uncertainty(
                 .draws
                 .as_ref()
                 .map_or(&[][..], |draws| draws.quantile_probabilities.as_slice());
-            let coordinate = scale_summary(
-                &coordinate_values,
-                fitted_point.coordinates[index],
-                coordinate_covariance[index][index],
-                probabilities,
-                None,
-                None,
-            );
+            let coordinate = coordinate_index_of[index].map(|coordinate_index| {
+                let coordinate_values = successful_points
+                    .iter()
+                    .map(|point| point.coordinates[coordinate_index])
+                    .collect::<Vec<_>>();
+                scale_summary(
+                    &coordinate_values,
+                    fitted_point.coordinates[coordinate_index],
+                    coordinate_covariance[coordinate_index][coordinate_index],
+                    probabilities,
+                    None,
+                    None,
+                )
+            });
             let natural = scale_summary(
                 &natural_values,
                 fitted_point.natural_values[index],
@@ -969,7 +1011,7 @@ pub fn estimate_parameter_uncertainty(
         draws,
         parameter_summaries,
         coordinate_matrix_summary: covariance_summary(
-            parameter_names.clone(),
+            coordinate_names.clone(),
             "inverse selected metric in the declared coordinate chart",
             coordinate_covariance,
         ),
@@ -979,7 +1021,7 @@ pub fn estimate_parameter_uncertainty(
             natural_covariance,
         ),
         draw_coordinate_matrix_summary: request.draws.as_ref().map(|_| {
-            empirical_matrix_summary(parameter_names.clone(), &coordinate_rows)
+            empirical_matrix_summary(coordinate_names, &coordinate_rows)
         }),
         draw_natural_matrix_summary: request
             .draws
@@ -1037,5 +1079,211 @@ mod tests {
         assert_eq!(short, repeated);
         assert_eq!(short, long[..4]);
         assert_ne!(short, other_seed);
+    }
+
+    /// A model where `ETA_KA` is declared `same` as `ETA_CL` (issues #98/#186): full-round-trip
+    /// coverage of `estimate_parameter_uncertainty` against the non-gated
+    /// `ExpectedBlockProductInformation` metric operator, catching the three bugs found while
+    /// building `validation/covariance_replication/`'s worked example (a rectangular-Jacobian
+    /// out-of-bounds panic in `delta_covariance`, a coordinate/natural parameter-name mix-up in
+    /// the matrix summaries, and an unconditional exact-closure call inside `parameter_names()`).
+    fn replicated_package() -> mantra_model::ModelPackage {
+        use mantra_model::{
+            AdministrationRoute, CovarianceReplicationGroup, Endpoint, Expression,
+            IndividualParameter, ObservationLikelihood, ParameterDomain, ParameterRole,
+            PopulationParameter, PredictionSource, RandomEffectBlock, ScientificModel, SemanticId,
+            StructuralComponent, Unit, MODEL_PACKAGE_SCHEMA,
+        };
+        let model = ScientificModel {
+            id: SemanticId("M".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 4.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 20.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("Ka".into()),
+                    value: 1.2,
+                    unit: Unit::new("1/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_PROP".into()),
+                    value: 0.1,
+                    unit: Unit::new("1").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![
+                    SemanticId("ETA_CL".into()),
+                    SemanticId("ETA_V".into()),
+                    SemanticId("ETA_KA".into()),
+                ],
+                covariance: vec![
+                    vec![0.09, 0.00, 0.00],
+                    vec![0.00, 0.16, 0.00],
+                    vec![0.00, 0.00, 0.09],
+                ],
+                level: Default::default(),
+                same: vec![CovarianceReplicationGroup {
+                    source: vec![SemanticId("ETA_CL".into())],
+                    replicas: vec![vec![SemanticId("ETA_KA".into())]],
+                }],
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_CL".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("V".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_V".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("Ka_i".into()),
+                    unit: Unit::new("1/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("Ka".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_KA".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::ExtravascularFirstOrder,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: Some(SemanticId("Ka_i".into())),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::ProportionalNormal {
+                    sigma_prop: SemanticId("SIGMA_PROP".into()),
+                },
+            }],
+        };
+        mantra_model::ModelPackage {
+            schema_version: MODEL_PACKAGE_SCHEMA.into(),
+            scientific_model: model,
+            data_bindings: Vec::new(),
+            capability_requirements: Vec::new(),
+            extensions: Default::default(),
+        }
+    }
+
+    #[test]
+    fn estimate_parameter_uncertainty_round_trips_a_covariance_replicated_model() {
+        let package = replicated_package();
+        let model = package.compile().unwrap();
+        let events = mantra_data::load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        let population = mantra_data::compile_events(&events.document.records).unwrap();
+        let policy = RuntimePolicy::default();
+        let population_evaluation =
+            mantra_engine::evaluate_population(&model, &population, &policy).unwrap();
+        let fit = FitResult {
+            optimizer: "test_fixture_not_a_real_fit".into(),
+            metric: "n/a".into(),
+            model: package.scientific_model.clone(),
+            objective: population_evaluation.objective.unwrap(),
+            converged: false,
+            iterations: Vec::new(),
+            uncertainty: None,
+            boundary_diagnostics: Vec::new(),
+            diagnostics: None,
+            population_evaluation,
+        };
+        let request = ParameterUncertaintyRequest {
+            metric_operator: MetricOperator::ExpectedBlockProductInformation,
+            ..ParameterUncertaintyRequest::default()
+        };
+        let report =
+            estimate_parameter_uncertainty(&package, &fit, &population, &policy, &request).unwrap();
+
+        let by_name = |name: &str| {
+            report
+                .parameter_summaries
+                .iter()
+                .find(|summary| summary.descriptor.parameter == name)
+                .unwrap_or_else(|| panic!("missing summary {name}"))
+        };
+        let source = by_name("omega_variance[ETA_CL]");
+        let replica = by_name("omega_variance[ETA_KA]");
+        assert!(source.coordinate.is_some());
+        assert!(
+            replica.coordinate.is_none(),
+            "a replica has no coordinate of its own"
+        );
+        assert_eq!(source.natural.estimate, replica.natural.estimate);
+        assert_eq!(
+            source.natural.standard_deviation,
+            replica.natural.standard_deviation
+        );
+        let fixed_zero = by_name("omega_covariance[ETA_KA,ETA_CL]");
+        assert!(fixed_zero.coordinate.is_none());
+        assert_eq!(fixed_zero.natural.estimate, 0.0);
+        assert_eq!(fixed_zero.natural.standard_deviation, Some(0.0));
+
+        // Coordinate-space and natural-space matrix summaries must each carry their own,
+        // differently-sized label list (issue found via this test: they were swapped).
+        assert_eq!(
+            report.coordinate_matrix_summary.parameters.len(),
+            model.omega_coordinate_dimension() + 4 // + fixed(CL,V,Ka) + residual(SIGMA_PROP)
+        );
+        assert_eq!(
+            report.natural_matrix_summary.parameters.len(),
+            report.parameter_summaries.len()
+        );
+        assert!(report.coordinate_matrix_summary.parameters[0].starts_with("log_"));
     }
 }

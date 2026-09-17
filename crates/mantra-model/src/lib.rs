@@ -187,6 +187,33 @@ pub struct RandomEffectBlock {
     /// blocks, so pre-v1alpha5 packages keep their canonical form and semantic hash.
     #[serde(default, skip_serializing_if = "RandomEffectLevel::is_subject")]
     pub level: RandomEffectLevel,
+    /// "same" covariance replication groups for this block (issues #98/#186). Empty for every
+    /// model that doesn't use it, including every pre-existing fixture, so `covariance`-only code
+    /// paths and the semantic hash are unaffected — matches `level`'s own precedent above.
+    /// Restricted to subject-level blocks; `compile()` rejects a nonempty list on an occasion-level
+    /// block explicitly (issue #186 scope).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub same: Vec<CovarianceReplicationGroup>,
+}
+
+/// A "same"-style covariance replication (issue #98, landed for #183 in issue #186): declares that
+/// one or more diagonal sub-blocks of the owning `RandomEffectBlock`'s own `covariance` are not
+/// independently fit but exactly mirror another sub-block's value, with zero covariance to
+/// everything else. Restricted to whole diagonal sub-blocks — not a generic per-scalar tie, and
+/// not #98's still-open "factor"/relational (`lt`/`le`/`gt`/`ge`) forms.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CovarianceReplicationGroup {
+    /// The free, independently-fit sub-block: an ordered list of the owning block's own `effects`
+    /// ids, naming the diagonal sub-block of `covariance` that remains a real fit target.
+    pub source: Vec<SemanticId>,
+    /// One or more id lists, each the same length as `source`, each naming a sub-block whose
+    /// within-block covariance mirrors `source` exactly (position-for-position) and whose
+    /// covariance with every other effect in the block — `source`, sibling replicas, and unrelated
+    /// effects alike — is exactly zero. `source` and every list here must be pairwise disjoint
+    /// (across all groups in the block), which makes a replica-of-a-replica chain unrepresentable
+    /// by construction.
+    pub replicas: Vec<Vec<SemanticId>>,
 }
 
 /// The level at which a random-effect block is drawn (issue #52).
@@ -1369,12 +1396,31 @@ pub struct CompiledOccasionBlock {
     pub rule: OccasionRule,
 }
 
+/// A compiled "same" covariance replication (issues #98/#186): index positions into the owning
+/// `ExecutableModelPlan.eta_ids`/`omega` of one free source sub-block and one replica sub-block
+/// that mirrors it exactly. A `CovarianceReplicationGroup` with k replicas produces k
+/// `CompiledCovarianceReplica` entries sharing the same `source_indices`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledCovarianceReplica {
+    pub source_indices: Vec<usize>,
+    pub replica_indices: Vec<usize>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExecutableModelPlan {
     pub model: ScientificModel,
     pub kernel: CompiledComponent,
     pub eta_ids: Vec<SemanticId>,
     pub omega: Vec<Vec<f64>>,
+    /// "same" covariance replication for the subject-level Omega block (issues #98/#186). Empty
+    /// for every model without it, including every pre-existing fixture — a provable bitwise
+    /// no-op for every consumer that hasn't been updated, exactly like `chart_scale: None` below.
+    /// Consumers that build the Omega log-Cholesky chart (coordinate <-> `omega` round-trip, and
+    /// anything differentiating `omega` with respect to that chart) MUST use
+    /// `omega_free_indices`/`omega_free_dimension`/`free_omega_matrix`/`omega_coordinate_dimension`/
+    /// `expand_omega_like` below instead of `eta_dimension()`/the raw `omega` matrix directly, or a
+    /// replicated model's tied coordinates will silently stay free.
+    pub omega_replicas: Vec<CompiledCovarianceReplica>,
     /// The occasion-level random-effect block, when the model declares one (issue #52 Stage 2).
     /// Execution (kernels, Laplace, information, fit) that does not yet understand occasions must
     /// check this and reject explicitly rather than silently ignoring it — see
@@ -1437,6 +1483,93 @@ fn seeded_second_order_dual(value: f64, index: usize, dimension: usize) -> Secon
 impl ExecutableModelPlan {
     pub fn eta_dimension(&self) -> usize {
         self.eta_ids.len()
+    }
+
+    /// Indices into `eta_ids`/`omega` that are not any `omega_replicas` entry's target — the
+    /// log-Cholesky chart treats exactly these as free/independently fit (issues #98/#186).
+    pub fn omega_free_indices(&self) -> Vec<usize> {
+        let replicated: BTreeSet<usize> = self
+            .omega_replicas
+            .iter()
+            .flat_map(|replica| replica.replica_indices.iter().copied())
+            .collect();
+        (0..self.eta_dimension())
+            .filter(|index| !replicated.contains(index))
+            .collect()
+    }
+
+    /// The number of free Omega log-Cholesky coordinates' underlying dimension — equals
+    /// `eta_dimension()` exactly when `omega_replicas` is empty (issues #98/#186).
+    pub fn omega_free_dimension(&self) -> usize {
+        self.omega_free_indices().len()
+    }
+
+    /// The reduced principal submatrix of `omega` restricted to `omega_free_indices()` — the
+    /// matrix the Omega log-Cholesky chart is actually built on (issues #98/#186).
+    pub fn free_omega_matrix(&self) -> Vec<Vec<f64>> {
+        let indices = self.omega_free_indices();
+        indices
+            .iter()
+            .map(|&i| indices.iter().map(|&j| self.omega[i][j]).collect())
+            .collect()
+    }
+
+    /// The number of free Omega log-Cholesky coordinates: `omega_free_dimension() *
+    /// (omega_free_dimension()+1) / 2`. Exactly equals `eta_dimension()*(eta_dimension()+1)/2`
+    /// when `omega_replicas` is empty — every consumer that switches to this method is a provable
+    /// no-op on every model without replication (issues #98/#186).
+    pub fn omega_coordinate_dimension(&self) -> usize {
+        let n = self.omega_free_dimension();
+        n * (n + 1) / 2
+    }
+
+    /// Scatters a `omega_free_dimension()`-square matrix (natural values, or one
+    /// coordinate-derivative slice of the same shape) back to the full `eta_dimension()`-square
+    /// shape: free positions copied through unchanged; each replica's own within-block cell copied
+    /// from its source's corresponding cell (same relative position); every other (cross-block)
+    /// cell set to `0.0` (issues #98/#186). Reused, unchanged, for values, first-derivative
+    /// Jacobian columns, and second-derivative Hessian slices — differentiation and this index
+    /// remap commute exactly, because the map is a fixed 0/1/copy selection independent of the
+    /// input's numeric value.
+    pub fn expand_omega_like(&self, free: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        let n = self.eta_dimension();
+        let free_indices = self.omega_free_indices();
+        // free_position[i] = position of eta index i within `free_indices`, when i is free.
+        let mut free_position = vec![None; n];
+        for (position, &index) in free_indices.iter().enumerate() {
+            free_position[index] = Some(position);
+        }
+        let mut expanded = vec![vec![0.0; n]; n];
+        for i in 0..n {
+            for j in 0..n {
+                expanded[i][j] = match (free_position[i], free_position[j]) {
+                    (Some(pi), Some(pj)) => free[pi][pj],
+                    _ => {
+                        // At least one of i, j is a replica target. Non-zero only when both i and j
+                        // belong to the same replica sub-block (mirroring source's own cell at the
+                        // matching relative position); every cross-block cell is exactly zero.
+                        self.omega_replicas
+                            .iter()
+                            .find_map(|replica| {
+                                let oi = replica.replica_indices.iter().position(|&x| x == i);
+                                let oj = replica.replica_indices.iter().position(|&x| x == j);
+                                match (oi, oj) {
+                                    (Some(oi), Some(oj)) => {
+                                        let si = free_position[replica.source_indices[oi]]
+                                            .expect("source index must be free");
+                                        let sj = free_position[replica.source_indices[oj]]
+                                            .expect("source index must be free");
+                                        Some(free[si][sj])
+                                    }
+                                    _ => None,
+                                }
+                            })
+                            .unwrap_or(0.0)
+                    }
+                };
+            }
+        }
+        expanded
     }
 
     /// The number of occasion-level random effects `r` per occasion group; `0` when the model has
@@ -7052,6 +7185,7 @@ impl ScientificModel {
             }
         }
         validate_covariance(&block.covariance, block.effects.len())?;
+        let omega_replicas = resolve_covariance_replication(block)?;
         // The occasion block's own id/effects are registered for global uniqueness here (issue
         // #52 Stage 2); `occasion_block()` already validated its rule, covariance, and likelihood
         // non-reachability, so this is the only check left to `compile()` itself.
@@ -7063,6 +7197,11 @@ impl ScientificModel {
                 if !kappa_set.insert(effect.clone()) {
                     return Err(MantraError::Validation("duplicate random effect".into()));
                 }
+            }
+            if !occasion_block.same.is_empty() {
+                return Err(MantraError::Unsupported(
+                    "covariance replication ('same') is not yet supported on occasion-level random-effect blocks — issues #98/#186".into(),
+                ));
             }
         }
         let random_set: BTreeSet<SemanticId> = eta_set
@@ -7737,6 +7876,7 @@ transit_absorption_linear component"
             kernel,
             eta_ids: block.effects.clone(),
             omega: block.covariance.clone(),
+            omega_replicas,
             occasion_block,
             residual,
             fixed_parameter_ids,
@@ -8425,6 +8565,117 @@ fn validate_covariance(matrix: &[Vec<f64>], dimension: usize) -> Result<()> {
     cholesky(matrix).map(|_| ())
 }
 
+/// Validates and compiles a `RandomEffectBlock`'s `same` declarations into index-space
+/// `CompiledCovarianceReplica` entries (issues #98/#186). Called after `validate_covariance` has
+/// already confirmed `block.covariance` is a well-formed, symmetric, positive-definite matrix.
+fn resolve_covariance_replication(
+    block: &RandomEffectBlock,
+) -> Result<Vec<CompiledCovarianceReplica>> {
+    let index_of: BTreeMap<&SemanticId, usize> = block
+        .effects
+        .iter()
+        .enumerate()
+        .map(|(index, id)| (id, index))
+        .collect();
+    let resolve = |ids: &[SemanticId], what: &str| -> Result<Vec<usize>> {
+        ids.iter()
+            .map(|id| {
+                index_of.get(id).copied().ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "same {what} {} is not one of this random-effect block's own effects",
+                        id.0
+                    ))
+                })
+            })
+            .collect()
+    };
+    let mut claimed: BTreeSet<SemanticId> = BTreeSet::new();
+    let mut compiled = Vec::new();
+    for group in &block.same {
+        if group.source.is_empty() {
+            return Err(MantraError::Validation(
+                "same source sub-block cannot be empty".into(),
+            ));
+        }
+        let mut source_seen = BTreeSet::new();
+        for id in &group.source {
+            if !source_seen.insert(id.clone()) {
+                return Err(MantraError::Validation(format!(
+                    "same source sub-block repeats effect {}",
+                    id.0
+                )));
+            }
+        }
+        if !claimed.is_disjoint(&source_seen) {
+            return Err(MantraError::Validation(
+                "same source/replica sub-blocks must be pairwise disjoint across all groups in a block".into(),
+            ));
+        }
+        claimed.extend(source_seen.iter().cloned());
+        let source_indices = resolve(&group.source, "source")?;
+        if group.replicas.is_empty() {
+            return Err(MantraError::Validation(
+                "same group must declare at least one replica".into(),
+            ));
+        }
+        for replica in &group.replicas {
+            if replica.len() != group.source.len() {
+                return Err(MantraError::Validation(format!(
+                    "same replica sub-block has {} effects but source has {}",
+                    replica.len(),
+                    group.source.len()
+                )));
+            }
+            let mut replica_seen = BTreeSet::new();
+            for id in replica {
+                if !replica_seen.insert(id.clone()) {
+                    return Err(MantraError::Validation(format!(
+                        "same replica sub-block repeats effect {}",
+                        id.0
+                    )));
+                }
+            }
+            if !claimed.is_disjoint(&replica_seen) {
+                return Err(MantraError::Validation(
+                    "same source/replica sub-blocks must be pairwise disjoint across all groups in a block".into(),
+                ));
+            }
+            claimed.extend(replica_seen.iter().cloned());
+            let replica_indices = resolve(replica, "replica")?;
+            for (oi, &ri) in replica_indices.iter().enumerate() {
+                for (oj, &rj) in replica_indices.iter().enumerate() {
+                    let si = source_indices[oi];
+                    let sj = source_indices[oj];
+                    if (block.covariance[ri][rj] - block.covariance[si][sj]).abs() > 1e-12 {
+                        return Err(MantraError::Validation(format!(
+                            "same replica effect {} does not match source's declared covariance value",
+                            replica[oi].0
+                        )));
+                    }
+                }
+                for (x, _) in block.effects.iter().enumerate() {
+                    if replica_indices.contains(&x) {
+                        continue;
+                    }
+                    if block.covariance[ri][x].abs() > 1e-12
+                        || block.covariance[x][ri].abs() > 1e-12
+                    {
+                        return Err(MantraError::Validation(format!(
+                            "same replica effect {} must have exactly zero covariance with every effect outside its own replica sub-block",
+                            replica[oi].0
+                        )));
+                    }
+                }
+            }
+            compiled.push(CompiledCovarianceReplica {
+                source_indices: source_indices.clone(),
+                replica_indices,
+            });
+        }
+    }
+    Ok(compiled)
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DataBindingProfile {
@@ -8988,6 +9239,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
                 id: SemanticId("IIV".into()),
                 effects: eta_ids,
                 covariance: parameters.omega,
+                same: Vec::new(),
             }],
             individual_parameters: individuals,
             components: vec![StructuralComponent::OneCompartmentLinear {
@@ -9678,6 +9930,7 @@ mod tests {
                 id: SemanticId("OMEGA".into()),
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
+                same: Vec::new(),
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -9819,6 +10072,7 @@ mod tests {
                 id: SemanticId("OMEGA".into()),
                 effects: vec![SemanticId("ETA_KA".into())],
                 covariance: vec![vec![0.09]],
+                same: Vec::new(),
             }],
             individual_parameters: vec![IndividualParameter {
                 id: SemanticId("KA_i".into()),
@@ -11151,6 +11405,218 @@ mod tests {
                 vec![0.0, 0.0, 0.3],
             ])
             .is_err());
+    }
+
+    /// A 4-eta subject-level block for covariance-replication tests (issues #98/#186): `ETA_V` is
+    /// an ordinary free IIV effect, and `ETA_CL_OCC1`/`ETA_CL_OCC2`/`ETA_CL_OCC3` model a K=3
+    /// IOV-lumped-into-IIV parameter where occasions 2 and 3 are declared `same` as occasion 1 —
+    /// the exact shape issue #183 needs. `same` is passed in verbatim so callers can build both
+    /// valid and deliberately-invalid declarations against the identical base model.
+    fn model_with_covariance_replication(same: Vec<CovarianceReplicationGroup>) -> ScientificModel {
+        ScientificModel {
+            id: SemanticId("M".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 4.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 20.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_PROP".into()),
+                    value: 0.1,
+                    unit: Unit::new("1").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![
+                    SemanticId("ETA_V".into()),
+                    SemanticId("ETA_CL_OCC1".into()),
+                    SemanticId("ETA_CL_OCC2".into()),
+                    SemanticId("ETA_CL_OCC3".into()),
+                ],
+                covariance: vec![
+                    vec![0.04, 0.00, 0.00, 0.00],
+                    vec![0.00, 0.02, 0.00, 0.00],
+                    vec![0.00, 0.00, 0.02, 0.00],
+                    vec![0.00, 0.00, 0.00, 0.02],
+                ],
+                level: Default::default(),
+                same,
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            fixed("CL"),
+                            Expression::Exp {
+                                arg: Box::new(Expression::Add {
+                                    args: vec![
+                                        random("ETA_CL_OCC1"),
+                                        random("ETA_CL_OCC2"),
+                                        random("ETA_CL_OCC3"),
+                                    ],
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            fixed("V"),
+                            Expression::Exp {
+                                arg: Box::new(random("ETA_V")),
+                            },
+                        ],
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: None,
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::ProportionalNormal {
+                    sigma_prop: SemanticId("SIGMA_PROP".into()),
+                },
+            }],
+        }
+    }
+
+    fn valid_replication() -> Vec<CovarianceReplicationGroup> {
+        vec![CovarianceReplicationGroup {
+            source: vec![SemanticId("ETA_CL_OCC1".into())],
+            replicas: vec![
+                vec![SemanticId("ETA_CL_OCC2".into())],
+                vec![SemanticId("ETA_CL_OCC3".into())],
+            ],
+        }]
+    }
+
+    #[test]
+    fn covariance_replication_reduces_the_free_omega_coordinate_dimension() {
+        let plan = model_with_covariance_replication(valid_replication())
+            .compile()
+            .unwrap();
+        assert_eq!(plan.eta_dimension(), 4);
+        // Free indices are ETA_V (0) and ETA_CL_OCC1 (1) only — 2 free etas, not 4, so the
+        // coordinate count must be 2*3/2 = 3, not the wrong-implementation answer 4*5/2 = 10.
+        assert_eq!(plan.omega_free_dimension(), 2);
+        assert_eq!(plan.omega_coordinate_dimension(), 3);
+    }
+
+    #[test]
+    fn covariance_replication_expand_omega_like_round_trips_free_matrix() {
+        let plan = model_with_covariance_replication(valid_replication())
+            .compile()
+            .unwrap();
+        let free = plan.free_omega_matrix();
+        let expanded = plan.expand_omega_like(&free);
+        assert_eq!(expanded, plan.omega);
+        // Cross-terms between the tied occasion etas and everything else stay exactly zero even
+        // when the free sub-matrix is perturbed away from the fitted value.
+        let perturbed_free = vec![vec![0.5, 0.0], vec![0.0, 0.3]];
+        let perturbed = plan.expand_omega_like(&perturbed_free);
+        assert_eq!(perturbed[0][0], 0.5); // ETA_V
+        assert_eq!(perturbed[1][1], 0.3); // ETA_CL_OCC1 (source)
+        assert_eq!(perturbed[2][2], 0.3); // ETA_CL_OCC2 (replica mirrors source)
+        assert_eq!(perturbed[3][3], 0.3); // ETA_CL_OCC3 (replica mirrors source)
+        for (i, j) in [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)] {
+            assert_eq!(
+                perturbed[i][j], 0.0,
+                "cross-term ({i},{j}) must stay exactly zero"
+            );
+            assert_eq!(
+                perturbed[j][i], 0.0,
+                "cross-term ({j},{i}) must stay exactly zero"
+            );
+        }
+    }
+
+    #[test]
+    fn covariance_replication_rejects_a_replica_whose_literal_value_disagrees_with_source() {
+        let mut model = model_with_covariance_replication(valid_replication());
+        model.random_effects[0].covariance[2][2] = 0.03; // ETA_CL_OCC2 no longer matches source
+        assert!(model.compile().is_err());
+    }
+
+    #[test]
+    fn covariance_replication_rejects_a_nonzero_declared_cross_term() {
+        let mut model = model_with_covariance_replication(valid_replication());
+        model.random_effects[0].covariance[1][2] = 0.005; // ETA_CL_OCC1 x ETA_CL_OCC2
+        model.random_effects[0].covariance[2][1] = 0.005;
+        assert!(model.compile().is_err());
+    }
+
+    #[test]
+    fn covariance_replication_rejects_an_id_used_in_two_groups() {
+        // ETA_CL_OCC2 named as a replica of ETA_CL_OCC1 *and* as its own group's source — the
+        // disjointness rule that makes replica-of-a-replica chains unrepresentable by construction.
+        let same = vec![
+            CovarianceReplicationGroup {
+                source: vec![SemanticId("ETA_CL_OCC1".into())],
+                replicas: vec![vec![SemanticId("ETA_CL_OCC2".into())]],
+            },
+            CovarianceReplicationGroup {
+                source: vec![SemanticId("ETA_CL_OCC2".into())],
+                replicas: vec![vec![SemanticId("ETA_CL_OCC3".into())]],
+            },
+        ];
+        let model = model_with_covariance_replication(same);
+        assert!(model.compile().is_err());
+    }
+
+    #[test]
+    fn covariance_replication_is_rejected_on_an_occasion_level_block() {
+        let mut model = model_with_covariance_replication(Vec::new());
+        model.random_effects[0].level = RandomEffectLevel::Occasion(OccasionRule {
+            trigger: OccasionTrigger::Dose {
+                every_nth: None,
+                administration_change: false,
+                tag_change: None,
+            },
+            sharing: OccasionSharing::Independent,
+            before_first_boundary: PreBoundaryPolicy::OwnOccasion,
+            missing_value: None,
+        });
+        model.random_effects[0].same = valid_replication();
+        // An occasion-level block also requires a subject-level block; add a trivial one so the
+        // failure under test is specifically the `same`-on-occasion-block rejection, not the
+        // unrelated "missing subject-level block" error.
+        model.random_effects.push(RandomEffectBlock {
+            id: SemanticId("IIV".into()),
+            effects: vec![SemanticId("ETA_BASE".into())],
+            covariance: vec![vec![0.01]],
+            level: RandomEffectLevel::Subject,
+            same: Vec::new(),
+        });
+        let error = model.compile().unwrap_err();
+        assert!(
+            matches!(error, MantraError::Unsupported(_)),
+            "expected Unsupported, got {error:?}"
+        );
     }
 
     #[test]

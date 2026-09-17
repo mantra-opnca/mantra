@@ -72,7 +72,7 @@ fn apply_uncertainty_coordinates(
 ) -> Result<ExecutableModelPlan> {
     let fixed_count = base.fixed_log_coordinates().len();
     let residual_count = base.residual_log_coordinates().len();
-    let omega_count = base.eta_dimension() * (base.eta_dimension() + 1) / 2;
+    let omega_count = base.omega_coordinate_dimension();
     if coordinates.len() != fixed_count + residual_count + omega_count {
         return Err(MantraError::Validation(format!(
             "uncertainty draw coordinate dimension mismatch: expected {}, got {}",

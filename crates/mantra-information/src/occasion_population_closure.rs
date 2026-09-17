@@ -175,7 +175,9 @@ impl OccasionPopulationClosure {
 pub fn occasion_theta_coordinates(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
     let mut theta = model.fixed_log_coordinates();
     theta.extend(model.residual_log_coordinates());
-    theta.extend(SpdPoint::new(model.omega.clone())?.coordinates()?);
+    // Issues #98/#186: the free (non-replica) Omega sub-matrix only — see `read_coordinates` in
+    // `mantra-fit` for the eta-only analogue of this same reduction.
+    theta.extend(SpdPoint::new(model.free_omega_matrix())?.coordinates()?);
     if let Some(block) = model.occasion_block.as_ref() {
         theta.extend(SpdPoint::new(block.pi.clone())?.coordinates()?);
     }
@@ -190,8 +192,7 @@ pub fn occasion_model_at_theta(
 ) -> Result<ExecutableModelPlan> {
     let p = model.fixed_parameter_ids.len();
     let s = model.residual_parameter_ids().len();
-    let q = model.eta_dimension();
-    let m = q * (q + 1) / 2;
+    let m = model.omega_coordinate_dimension();
     let r = model.kappa_dimension();
     let m_pi = r * (r + 1) / 2;
     if theta.len() != p + s + m + m_pi {
@@ -201,11 +202,12 @@ pub fn occasion_model_at_theta(
             p + s + m + m_pi
         )));
     }
-    let omega = SpdPoint::from_coordinates(q, &theta[p + s..p + s + m])?;
+    let omega_free =
+        SpdPoint::from_coordinates(model.omega_free_dimension(), &theta[p + s..p + s + m])?;
     let mut candidate = model
         .with_fixed_log_coordinates(&theta[..p])?
         .with_residual_log_coordinates(&theta[p..p + s])?
-        .with_omega(&omega.matrix)?;
+        .with_omega(&model.expand_omega_like(&omega_free.matrix))?;
     if m_pi > 0 {
         let pi = SpdPoint::from_coordinates(r, &theta[p + s + m..])?;
         candidate = candidate.with_pi(&pi.matrix)?;
@@ -510,7 +512,7 @@ pub fn population_occasion_laplace_nll_closure(
     })?;
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
-    let omega_precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+    let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
     let pi_precomputed = OmegaPrecomputedDerivatives::new(&block.pi)?;
     let rule = &block.rule;
 

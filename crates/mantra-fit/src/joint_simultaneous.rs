@@ -425,7 +425,7 @@ fn evaluate(
     logdet_curvature: LogDetCurvature,
     etas: &[Vec<f64>],
 ) -> Result<Evaluation> {
-    let precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+    let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
     let q = model.eta_dimension() as f64;
     let per_subject: Vec<Result<SubjectEvaluation>> = population
         .subjects

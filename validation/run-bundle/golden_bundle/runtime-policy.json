@@ -14,5 +14,6 @@
     "first_order": "bdf",
     "second_order": "bdf",
     "higher_order": "bdf"
-  }
+  },
+  "occasion_latent_treatment": "production"
 }

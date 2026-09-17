@@ -219,6 +219,34 @@
         }
       ]
     },
+    "CovarianceReplicationGroup": {
+      "additionalProperties": false,
+      "description": "A \"same\"-style covariance replication (issue #98, landed for #183 in issue #186): declares that\none or more diagonal sub-blocks of the owning `RandomEffectBlock`'s own `covariance` are not\nindependently fit but exactly mirror another sub-block's value, with zero covariance to\neverything else. Restricted to whole diagonal sub-blocks — not a generic per-scalar tie, and\nnot #98's still-open \"factor\"/relational (`lt`/`le`/`gt`/`ge`) forms.",
+      "properties": {
+        "replicas": {
+          "description": "One or more id lists, each the same length as `source`, each naming a sub-block whose\nwithin-block covariance mirrors `source` exactly (position-for-position) and whose\ncovariance with every other effect in the block — `source`, sibling replicas, and unrelated\neffects alike — is exactly zero. `source` and every list here must be pairwise disjoint\n(across all groups in the block), which makes a replica-of-a-replica chain unrepresentable\nby construction.",
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "source": {
+          "description": "The free, independently-fit sub-block: an ordered list of the owning block's own `effects`\nids, naming the diagonal sub-block of `covariance` that remains a real fit target.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "source",
+        "replicas"
+      ],
+      "type": "object"
+    },
     "DataBindingProfile": {
       "additionalProperties": false,
       "properties": {
@@ -1773,6 +1801,13 @@
         "level": {
           "$ref": "#/$defs/RandomEffectLevel",
           "description": "The hierarchical level whose units draw these effects. Omitted for subject-level (IIV)\nblocks, so pre-v1alpha5 packages keep their canonical form and semantic hash."
+        },
+        "same": {
+          "description": "\"same\" covariance replication groups for this block (issues #98/#186). Empty for every\nmodel that doesn't use it, including every pre-existing fixture, so `covariance`-only code\npaths and the semantic hash are unaffected — matches `level`'s own precedent above.\nRestricted to subject-level blocks; `compile()` rejects a nonempty list on an occasion-level\nblock explicitly (issue #186 scope).",
+          "items": {
+            "$ref": "#/$defs/CovarianceReplicationGroup"
+          },
+          "type": "array"
         }
       },
       "required": [

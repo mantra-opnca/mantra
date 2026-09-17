@@ -36,6 +36,26 @@ pub enum NaturalParameterKind {
     OmegaCovariance,
 }
 
+/// Whether a natural parameter is independently estimated, or derived from another declared
+/// parameter via covariance replication (issues #98/#186's "same" convenience). Always
+/// serialized — never omitted, so a tied parameter's value/uncertainty is reported as an honest,
+/// exact copy of its source's rather than silently hidden or fabricated as independent.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum ParameterDerivation {
+    /// Independently estimated — every parameter before issues #98/#186, and every parameter of a
+    /// model that declares no covariance replication.
+    Independent,
+    /// Not independently estimated: this natural-scale value and its reported uncertainty are an
+    /// exact function of `source_parameter` via a declared `same` covariance replication.
+    TiedTo { source_parameter: String },
+    /// A covariance entry a `same` declaration forces to exactly zero (a replica's cross term with
+    /// its own source, a sibling replica, or an unrelated effect) — never independently estimated,
+    /// and not "tied" to a single other parameter's value either, since it is a structural
+    /// constant rather than a copy.
+    FixedZero,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NaturalParameterDescriptor {
@@ -46,6 +66,7 @@ pub struct NaturalParameterDescriptor {
     pub lower_bound: Option<f64>,
     pub upper_bound: Option<f64>,
     pub percent_rse_meaningful: bool,
+    pub derivation: ParameterDerivation,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -193,17 +214,39 @@ impl<'a> PopulationMetricField<'a> {
     pub fn coordinates(&self) -> Result<Vec<f64>> {
         let mut values = self.model.fixed_log_coordinates();
         values.extend(self.model.residual_log_coordinates());
-        values.extend(SpdPoint::new(self.model.omega.clone())?.coordinates()?);
+        // Issues #98/#186: the free (non-replica) sub-matrix only, matching `apply_coordinates`'s
+        // own reduced dimension below.
+        values.extend(SpdPoint::new(self.model.free_omega_matrix())?.coordinates()?);
         Ok(values)
     }
 
+    /// Coordinate labels in `coordinates()`'s own order — `[log_<fixed>; log_<residual>;
+    /// omega_log_cholesky_<a>_<b>]`, at the *free* (non-replica) Omega dimension (issues
+    /// #98/#186). Built directly from the model's static structure, not by evaluating any
+    /// subject: unlike the exact `FullImplicitClosure`/`ImplicitAdjoint` Laplace closure (whose
+    /// own theta labeling genuinely needs the full, unreduced dimension, since that closure isn't
+    /// wired for covariance replication), nothing about naming this metric field's own
+    /// coordinates depends on the Hessian/gradient backend `self.kind` selects.
     pub fn parameter_names(&self) -> Result<Vec<String>> {
-        let (_, hessian) = population_laplace_nll_implicit_function_theorem_closure(
-            self.model,
-            self.population,
-            self.policy,
-        )?;
-        Ok(hessian.information.parameters)
+        let mut names: Vec<String> = self
+            .model
+            .fixed_parameter_ids
+            .iter()
+            .map(|id| format!("log_{}", id.0))
+            .collect();
+        names.extend(
+            self.model
+                .residual_parameter_ids()
+                .iter()
+                .map(|id| format!("log_{}", id.0)),
+        );
+        let free = self.model.omega_free_dimension();
+        for a in 0..free {
+            for b in 0..=a {
+                names.push(format!("omega_log_cholesky_{a}_{b}"));
+            }
+        }
+        Ok(names)
     }
 
     pub fn provenance(&self) -> ExperimentalMetricProvenance {
@@ -232,7 +275,7 @@ impl<'a> PopulationMetricField<'a> {
     pub fn apply_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
         let p = self.model.fixed_log_coordinates().len();
         let r = self.model.residual_log_coordinates().len();
-        let o = self.model.eta_dimension() * (self.model.eta_dimension() + 1) / 2;
+        let o = self.model.omega_coordinate_dimension();
         if coordinates.len() != p + r + o {
             return Err(MantraError::Validation(format!(
                 "population metric coordinate dimension mismatch: expected {}, got {}",
@@ -242,9 +285,11 @@ impl<'a> PopulationMetricField<'a> {
         }
         let with_fixed = self.model.with_fixed_log_coordinates(&coordinates[..p])?;
         let with_residual = with_fixed.with_residual_log_coordinates(&coordinates[p..p + r])?;
-        let omega =
-            SpdPoint::from_coordinates(self.model.eta_dimension(), &coordinates[p + r..p + r + o])?;
-        with_residual.with_omega(&omega.matrix)
+        let omega_free = SpdPoint::from_coordinates(
+            self.model.omega_free_dimension(),
+            &coordinates[p + r..p + r + o],
+        )?;
+        with_residual.with_omega(&self.model.expand_omega_like(&omega_free.matrix))
     }
 
     pub fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor> {
@@ -356,6 +401,7 @@ impl<'a> PopulationMetricField<'a> {
                 lower_bound,
                 upper_bound,
                 percent_rse_meaningful,
+                derivation: ParameterDerivation::Independent,
             });
         }
         for id in self.model.residual_parameter_ids() {
@@ -386,8 +432,37 @@ impl<'a> PopulationMetricField<'a> {
                     parameter.domain,
                     ParameterDomain::Positive | ParameterDomain::Nonnegative
                 ),
+                derivation: ParameterDerivation::Independent,
             });
         }
+        // Issues #98/#186: classifies each full (i, j) Omega cell against `omega_replicas` — a
+        // cell inside the same replica sub-block mirrors its source's corresponding cell exactly
+        // (`TiedTo`); any other cell touching a replica index is forced to exactly zero
+        // (`FixedZero`); everything else (including a source cell itself) is `Independent`.
+        let replica_position = |index: usize| -> Option<(usize, usize)> {
+            self.model
+                .omega_replicas
+                .iter()
+                .enumerate()
+                .find_map(|(group, replica)| {
+                    replica
+                        .replica_indices
+                        .iter()
+                        .position(|&r| r == index)
+                        .map(|offset| (group, offset))
+                })
+        };
+        let omega_natural_label = |a: usize, b: usize| -> String {
+            let (hi, lo) = if a >= b { (a, b) } else { (b, a) };
+            if hi == lo {
+                format!("omega_variance[{}]", self.model.eta_ids[hi].0)
+            } else {
+                format!(
+                    "omega_covariance[{},{}]",
+                    self.model.eta_ids[hi].0, self.model.eta_ids[lo].0
+                )
+            }
+        };
         for i in 0..self.model.eta_dimension() {
             for j in 0..=i {
                 let (parameter, kind, meaningful) = if i == j {
@@ -406,11 +481,25 @@ impl<'a> PopulationMetricField<'a> {
                         false,
                     )
                 };
+                let derivation = match (replica_position(i), replica_position(j)) {
+                    (Some((gi, oi)), Some((gj, oj))) if gi == gj => {
+                        let replica = &self.model.omega_replicas[gi];
+                        ParameterDerivation::TiedTo {
+                            source_parameter: omega_natural_label(
+                                replica.source_indices[oi],
+                                replica.source_indices[oj],
+                            ),
+                        }
+                    }
+                    (None, None) => ParameterDerivation::Independent,
+                    _ => ParameterDerivation::FixedZero,
+                };
                 descriptors.push(NaturalParameterDescriptor {
                     parameter,
                     coordinate_parameter: format!("omega_log_cholesky_{i}_{j}"),
                     kind,
                     chart: "row_major_log_cholesky_to_omega_lower_triangle".into(),
+                    derivation,
                     lower_bound: (i == j).then_some(0.0),
                     upper_bound: None,
                     percent_rse_meaningful: meaningful,
@@ -420,12 +509,27 @@ impl<'a> PopulationMetricField<'a> {
         Ok(descriptors)
     }
 
+    #[allow(clippy::needless_range_loop)] // symmetric lower-triangle reconstruction needs two indices
     pub fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint> {
         let candidate = self.apply_coordinates(coordinates)?;
         let p = candidate.fixed_parameter_ids.len();
         let r = candidate.residual_parameter_ids().len();
-        let mut natural_values = Vec::with_capacity(coordinates.len());
-        let mut jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
+        // Issues #98/#186: with covariance replication, `natural_values`/`natural_jacobian` are
+        // rectangular (`natural_count` >= `coordinates.len()`: every full Omega entry is reported,
+        // but only the free ones have their own coordinate) — never omitted, matching
+        // `natural_parameter_descriptors()`'s own full listing. `square_jacobian` is the separate,
+        // always-square sub-block (fixed/residual diagonal plus the *reduced* free-Omega chart
+        // Jacobian) that is actually locally invertible, and is what the well-posedness check
+        // below applies to; "the" determinant of the full rectangular Jacobian is not a
+        // meaningful single number once a coordinate has more than one dependent natural entry.
+        let full_q = candidate.eta_dimension();
+        let free_dim = candidate.omega_free_dimension();
+        let omega_coordinate_dim = candidate.omega_coordinate_dimension();
+        let full_omega_natural_count = full_q * (full_q + 1) / 2;
+        let natural_count = p + r + full_omega_natural_count;
+        let mut natural_values = Vec::with_capacity(natural_count);
+        let mut square_jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
+        let mut jacobian = vec![vec![0.0; coordinates.len()]; natural_count];
 
         for (index, id) in candidate.fixed_parameter_ids.iter().enumerate() {
             let parameter = candidate
@@ -435,7 +539,9 @@ impl<'a> PopulationMetricField<'a> {
                 .find(|parameter| parameter.id == *id)
                 .expect("compiled fixed parameter");
             natural_values.push(parameter.value);
-            jacobian[index][index] = parameter.domain.coordinate_derivatives(parameter.value).0;
+            let derivative = parameter.domain.coordinate_derivatives(parameter.value).0;
+            square_jacobian[index][index] = derivative;
+            jacobian[index][index] = derivative;
         }
         for (offset, id) in candidate.residual_parameter_ids().iter().enumerate() {
             let parameter = candidate
@@ -446,21 +552,56 @@ impl<'a> PopulationMetricField<'a> {
                 .expect("compiled residual parameter");
             let index = p + offset;
             natural_values.push(parameter.value);
-            jacobian[index][index] = match parameter.domain {
+            let derivative = match parameter.domain {
                 ParameterDomain::Positive | ParameterDomain::Nonnegative => parameter.value,
                 _ => parameter.domain.coordinate_derivatives(parameter.value).0,
             };
+            square_jacobian[index][index] = derivative;
+            jacobian[index][index] = derivative;
         }
-        let omega = SpdPoint::new(candidate.omega.clone())?;
-        let (omega_values, omega_jacobian) =
-            omega.natural_lower_triangle_and_coordinate_jacobian()?;
-        natural_values.extend(omega_values);
-        for (i, row) in omega_jacobian.iter().enumerate() {
-            for (j, value) in row.iter().enumerate() {
-                jacobian[p + r + i][p + r + j] = *value;
+
+        // Full natural values are read directly off the recompiled matrix (already tie-consistent
+        // by `resolve_covariance_replication`'s own invariant, rechecked on every recompile) —
+        // never independently recomputed for a replica cell.
+        for i in 0..full_q {
+            for j in 0..=i {
+                natural_values.push(candidate.omega[i][j]);
             }
         }
-        let determinant = determinant(&jacobian);
+        let free_omega = SpdPoint::new(candidate.free_omega_matrix())?;
+        let (_, free_natural_jacobian) =
+            free_omega.natural_lower_triangle_and_coordinate_jacobian()?;
+        for (i, row) in free_natural_jacobian.iter().enumerate() {
+            for (j, value) in row.iter().enumerate() {
+                square_jacobian[p + r + i][p + r + j] = *value;
+            }
+        }
+        for c in 0..omega_coordinate_dim {
+            // Reshape free coordinate c's column into a free_dim x free_dim matrix, expand it to
+            // the full eta_dimension() shape (a replica's cell becomes an exact copy of its
+            // source's — the same linear, value-independent map `expand_omega_like` uses for
+            // natural values), then flatten the expansion's lower triangle into this column of the
+            // full rectangular Jacobian.
+            let mut column_matrix = vec![vec![0.0; free_dim]; free_dim];
+            let mut row = 0;
+            for i in 0..free_dim {
+                for j in 0..=i {
+                    column_matrix[i][j] = free_natural_jacobian[row][c];
+                    column_matrix[j][i] = free_natural_jacobian[row][c];
+                    row += 1;
+                }
+            }
+            let expanded = candidate.expand_omega_like(&column_matrix);
+            let mut out_row = 0;
+            for i in 0..full_q {
+                for j in 0..=i {
+                    jacobian[p + r + out_row][p + r + c] = expanded[i][j];
+                    out_row += 1;
+                }
+            }
+        }
+
+        let determinant = determinant(&square_jacobian);
         if !determinant.is_finite() || determinant.abs() <= f64::MIN_POSITIVE {
             return Err(MantraError::Numerical(
                 "coordinate-to-natural Jacobian is singular or non-finite".into(),
@@ -479,7 +620,11 @@ impl<'a> PopulationMetricField<'a> {
         let p = self.model.fixed_parameter_ids.len();
         let residual_ids = self.model.residual_parameter_ids();
         let r = residual_ids.len();
-        let o = self.model.eta_dimension() * (self.model.eta_dimension() + 1) / 2;
+        // The FULL natural Omega entry count, matching `natural_parameter_descriptors()`'s own
+        // listing (issues #98/#186: every natural entry is always reported, replicas included —
+        // never omitted — so this input is always full-dimension, not the reduced free count).
+        let q = self.model.eta_dimension();
+        let o = q * (q + 1) / 2;
         if natural_values.len() != p + r + o {
             return Err(MantraError::Validation(format!(
                 "natural parameter dimension mismatch: expected {}, got {}",
@@ -524,16 +669,26 @@ impl<'a> PopulationMetricField<'a> {
                 _ => parameter.domain.to_coordinate(*value)?,
             });
         }
-        let mut omega = vec![vec![0.0; self.model.eta_dimension()]; self.model.eta_dimension()];
+        let mut omega = vec![vec![0.0; q]; q];
         let mut cursor = p + r;
-        for i in 0..self.model.eta_dimension() {
+        for i in 0..q {
             for j in 0..=i {
                 omega[i][j] = natural_values[cursor];
                 omega[j][i] = natural_values[cursor];
                 cursor += 1;
             }
         }
-        coordinates.extend(SpdPoint::new(omega)?.coordinates()?);
+        // Issues #98/#186: self-heal rather than trust the caller. A replica's natural value is
+        // never independently free (`resolve_covariance_replication`'s own invariant), so extract
+        // only the free sub-block's supplied values and solve for coordinates from those — any
+        // replica/cross-block entries the caller supplied (e.g. from an independently perturbed
+        // uncertainty-simulation draw) are silently corrected rather than fed through as if valid.
+        let free_indices = self.model.omega_free_indices();
+        let free_omega: Vec<Vec<f64>> = free_indices
+            .iter()
+            .map(|&i| free_indices.iter().map(|&j| omega[i][j]).collect())
+            .collect();
+        coordinates.extend(SpdPoint::new(free_omega)?.coordinates()?);
         Ok(coordinates)
     }
 }
@@ -1135,5 +1290,255 @@ mod tests {
         assert_eq!(descriptors[2].kind, NaturalParameterKind::FixedBounded);
         assert!(!descriptors[0].percent_rse_meaningful);
         assert!(!descriptors[2].percent_rse_meaningful);
+    }
+
+    /// A 4-eta model (issues #98/#186): `ETA_V` is free, and `ETA_CL_OCC1`/`ETA_CL_OCC2`/
+    /// `ETA_CL_OCC3` share one variance via `same`, matching `mantra-model`'s own
+    /// `model_with_covariance_replication` test fixture shape.
+    fn replicated_model() -> ExecutableModelPlan {
+        use mantra_model::{
+            AdministrationRoute, CovarianceReplicationGroup, Endpoint, Expression,
+            IndividualParameter, ModelPackage, ObservationLikelihood, ParameterDomain,
+            ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock,
+            ScientificModel, SemanticId, StructuralComponent, Unit, MODEL_PACKAGE_SCHEMA,
+        };
+        fn fixed(id: &str) -> Expression {
+            Expression::Fixed {
+                id: SemanticId(id.into()),
+            }
+        }
+        fn random(id: &str) -> Expression {
+            Expression::RandomEffect {
+                id: SemanticId(id.into()),
+            }
+        }
+        let model = ScientificModel {
+            id: SemanticId("M".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 4.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 20.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_PROP".into()),
+                    value: 0.1,
+                    unit: Unit::new("1").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![
+                    SemanticId("ETA_V".into()),
+                    SemanticId("ETA_CL_OCC1".into()),
+                    SemanticId("ETA_CL_OCC2".into()),
+                    SemanticId("ETA_CL_OCC3".into()),
+                ],
+                covariance: vec![
+                    vec![0.04, 0.00, 0.00, 0.00],
+                    vec![0.00, 0.02, 0.00, 0.00],
+                    vec![0.00, 0.00, 0.02, 0.00],
+                    vec![0.00, 0.00, 0.00, 0.02],
+                ],
+                level: Default::default(),
+                same: vec![CovarianceReplicationGroup {
+                    source: vec![SemanticId("ETA_CL_OCC1".into())],
+                    replicas: vec![
+                        vec![SemanticId("ETA_CL_OCC2".into())],
+                        vec![SemanticId("ETA_CL_OCC3".into())],
+                    ],
+                }],
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            fixed("CL"),
+                            Expression::Exp {
+                                arg: Box::new(Expression::Add {
+                                    args: vec![
+                                        random("ETA_CL_OCC1"),
+                                        random("ETA_CL_OCC2"),
+                                        random("ETA_CL_OCC3"),
+                                    ],
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            fixed("V"),
+                            Expression::Exp {
+                                arg: Box::new(random("ETA_V")),
+                            },
+                        ],
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: None,
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::ProportionalNormal {
+                    sigma_prop: SemanticId("SIGMA_PROP".into()),
+                },
+            }],
+        };
+        ModelPackage {
+            schema_version: MODEL_PACKAGE_SCHEMA.into(),
+            scientific_model: model,
+            data_bindings: Vec::new(),
+            capability_requirements: Vec::new(),
+            extensions: Default::default(),
+        }
+        .compile()
+        .unwrap()
+    }
+
+    #[test]
+    fn covariance_replication_descriptors_tag_tied_and_fixed_zero_cells() {
+        let model = replicated_model();
+        let events = load_event_document(include_bytes!(
+            "../../../validation/basic/fixtures/simple_population.events.json"
+        ))
+        .unwrap();
+        let population = compile_events(&events.document.records).unwrap();
+        let policy = RuntimePolicy::default();
+        let field = PopulationMetricField::new(
+            &model,
+            &population,
+            &policy,
+            ExperimentalMetricKind::ExpectedBlockProduct,
+            1e-4,
+            1e-6,
+        )
+        .unwrap();
+        let descriptors = field.natural_parameter_descriptors().unwrap();
+        let by_name = |name: &str| {
+            descriptors
+                .iter()
+                .find(|descriptor| descriptor.parameter == name)
+                .unwrap_or_else(|| panic!("missing descriptor {name}"))
+        };
+        assert_eq!(
+            by_name("omega_variance[ETA_CL_OCC1]").derivation,
+            ParameterDerivation::Independent
+        );
+        assert_eq!(
+            by_name("omega_variance[ETA_CL_OCC2]").derivation,
+            ParameterDerivation::TiedTo {
+                source_parameter: "omega_variance[ETA_CL_OCC1]".into()
+            }
+        );
+        assert_eq!(
+            by_name("omega_variance[ETA_CL_OCC3]").derivation,
+            ParameterDerivation::TiedTo {
+                source_parameter: "omega_variance[ETA_CL_OCC1]".into()
+            }
+        );
+        assert_eq!(
+            by_name("omega_covariance[ETA_CL_OCC2,ETA_V]").derivation,
+            ParameterDerivation::FixedZero
+        );
+        assert_eq!(
+            by_name("omega_covariance[ETA_CL_OCC2,ETA_CL_OCC1]").derivation,
+            ParameterDerivation::FixedZero
+        );
+    }
+
+    #[test]
+    fn covariance_replication_reports_full_rectangular_jacobian_with_copied_replica_rows() {
+        let model = replicated_model();
+        let events = load_event_document(include_bytes!(
+            "../../../validation/basic/fixtures/simple_population.events.json"
+        ))
+        .unwrap();
+        let population = compile_events(&events.document.records).unwrap();
+        let policy = RuntimePolicy::default();
+        let field = PopulationMetricField::new(
+            &model,
+            &population,
+            &policy,
+            ExperimentalMetricKind::ExpectedBlockProduct,
+            1e-4,
+            1e-6,
+        )
+        .unwrap();
+        let coordinates = field.coordinates().unwrap();
+        // 2 fixed + 1 residual + 3 free omega coordinates (ETA_V, ETA_CL_OCC1 diag = 2 free etas
+        // -> 2*3/2 = 3), not 4*5/2 = 10 for the full (wrong-implementation) eta dimension.
+        assert_eq!(coordinates.len(), 2 + 1 + 3);
+        let point = field.parameter_point_at(&coordinates).unwrap();
+        // 2 fixed + 1 residual + 10 full omega natural entries — every entry reported, never
+        // omitted, even though only 3 of the 10 have their own free coordinate.
+        assert_eq!(point.natural_values.len(), 2 + 1 + 10);
+        assert_eq!(point.natural_jacobian.len(), point.natural_values.len());
+        for row in &point.natural_jacobian {
+            assert_eq!(row.len(), coordinates.len());
+        }
+        let descriptors = field.natural_parameter_descriptors().unwrap();
+        let row_of = |name: &str| {
+            descriptors
+                .iter()
+                .position(|descriptor| descriptor.parameter == name)
+                .unwrap_or_else(|| panic!("missing descriptor {name}"))
+        };
+        let source_row = &point.natural_jacobian[row_of("omega_variance[ETA_CL_OCC1]")];
+        let replica_row = &point.natural_jacobian[row_of("omega_variance[ETA_CL_OCC2]")];
+        assert_eq!(source_row, replica_row);
+        let zero_row = &point.natural_jacobian[row_of("omega_covariance[ETA_CL_OCC2,ETA_V]")];
+        assert!(zero_row.iter().all(|value| *value == 0.0));
+
+        // Finite-difference cross-check against an independent re-evaluation at perturbed
+        // coordinates (same method the mixed-domain test above uses) — every natural row,
+        // including replica and fixed-zero rows, not just the free-coordinate diagonal.
+        let h = 1e-6;
+        for column in 0..coordinates.len() {
+            let mut plus = coordinates.clone();
+            let mut minus = coordinates.clone();
+            plus[column] += h;
+            minus[column] -= h;
+            let plus = field.parameter_point_at(&plus).unwrap();
+            let minus = field.parameter_point_at(&minus).unwrap();
+            for row in 0..point.natural_values.len() {
+                let finite_difference =
+                    (plus.natural_values[row] - minus.natural_values[row]) / (2.0 * h);
+                assert!(
+                    (finite_difference - point.natural_jacobian[row][column]).abs() < 2e-7,
+                    "Jacobian mismatch at ({row},{column})"
+                );
+            }
+        }
+
+        let recovered = field
+            .coordinates_from_natural_values(&point.natural_values)
+            .unwrap();
+        for (actual, expected) in recovered.iter().zip(&coordinates) {
+            assert!((actual - expected).abs() < 1e-9);
+        }
     }
 }

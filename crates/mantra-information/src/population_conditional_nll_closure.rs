@@ -224,6 +224,28 @@ fn matrix_multiply(a: &[Vec<f64>], b: &[Vec<f64>]) -> Vec<Vec<f64>> {
 }
 
 impl OmegaPrecomputedDerivatives {
+    /// The Omega-specific entry point every exact-closure caller should use (as opposed to
+    /// [`Self::new`], which stays a generic any-matrix chart builder also used for Pi). Issues
+    /// #98/#186's covariance replication ("same") is landed for the model grammar, the fitting
+    /// coordinate round-trip (`read_coordinates`/`apply_coordinates`), and expected-information/
+    /// uncertainty reporting, but **not yet** for this exact-closure Jacobian/Hessian machinery:
+    /// `Self::new` differentiates the log-Cholesky chart against the *full*, unreduced Omega
+    /// matrix, so a replica's "coordinate" would silently get its own free entry here even though
+    /// `read_coordinates` no longer produces one for it — a dimension mismatch at best, a silently
+    /// wrong gradient at worst. Reject explicitly until this is wired, rather than let either
+    /// happen.
+    pub fn for_omega(model: &ExecutableModelPlan) -> Result<Self> {
+        if !model.omega_replicas.is_empty() {
+            return Err(MantraError::Unsupported(
+                "covariance replication ('same', issues #98/#186) is not yet wired into the exact \
+                 Laplace closure's Omega chart derivatives — FullImplicitClosure/ImplicitAdjoint \
+                 gradient backends still differentiate against the full, unreduced Omega matrix"
+                    .into(),
+            ));
+        }
+        Self::new(&model.omega)
+    }
+
     #[allow(clippy::needless_range_loop)]
     pub fn new(omega: &[Vec<f64>]) -> Result<Self> {
         let q = omega.len();
@@ -826,7 +848,7 @@ pub fn subject_implicit_function_theorem_closure(
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
 ) -> Result<SubjectImplicitFunctionTheoremClosure> {
-    let precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+    let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
     subject_implicit_function_theorem_closure_with_precomputed(model, subject, policy, &precomputed)
 }
 
@@ -1098,7 +1120,7 @@ pub fn subject_laplace_implicit_adjoint_gradient(
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
 ) -> Result<SubjectLaplaceAdjointGradient> {
-    let precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+    let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
     subject_laplace_implicit_adjoint_gradient_with_precomputed(model, subject, policy, &precomputed)
 }
 
@@ -1386,7 +1408,7 @@ pub fn subject_laplace_implicit_function_theorem_closure(
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
 ) -> Result<SubjectLaplaceImplicitFunctionTheoremClosure> {
-    let precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+    let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
     subject_laplace_implicit_function_theorem_closure_with_precomputed(
         model,
         subject,
@@ -1413,7 +1435,7 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
     let mut hessian_subjects = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
 
-    let omega_precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+    let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
 
     let mut failed_subjects: Vec<SubjectId> = Vec::new();
     let subject_closures: Vec<(
@@ -1679,7 +1701,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
     use mantra_types::MantraError;
     use rayon::prelude::*;
 
-    let omega_precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+    let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
 
     type SubjectClosureWithRecords = (
         SubjectId,
@@ -1887,7 +1909,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached(
 ) -> Result<PopulationLaplaceAdjointGradient> {
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
-    let precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+    let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
     let evaluate_all = || {
         population
             .subjects
@@ -2600,5 +2622,120 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Issues #98/#186: the exact-closure Omega chart derivatives (`OmegaPrecomputedDerivatives`)
+    /// are not yet wired for covariance replication — a "same"-tied coordinate would otherwise
+    /// silently keep its own free entry here even though the fitting coordinate round-trip no
+    /// longer produces one for it. `for_omega` must reject explicitly rather than let that happen
+    /// or panic on a dimension mismatch.
+    #[test]
+    fn for_omega_rejects_a_model_with_covariance_replication() {
+        use mantra_model::{
+            AdministrationRoute, CovarianceReplicationGroup, Endpoint, Expression,
+            IndividualParameter, ModelPackage, ObservationLikelihood, ParameterDomain,
+            ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock,
+            ScientificModel, SemanticId, StructuralComponent, Unit, MODEL_PACKAGE_SCHEMA,
+        };
+        let model = ScientificModel {
+            id: SemanticId("M".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 4.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 20.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_PROP".into()),
+                    value: 0.1,
+                    unit: Unit::new("1").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL_1".into()), SemanticId("ETA_CL_2".into())],
+                covariance: vec![vec![0.02, 0.0], vec![0.0, 0.02]],
+                level: Default::default(),
+                same: vec![CovarianceReplicationGroup {
+                    source: vec![SemanticId("ETA_CL_1".into())],
+                    replicas: vec![vec![SemanticId("ETA_CL_2".into())]],
+                }],
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::Add {
+                                    args: vec![
+                                        Expression::RandomEffect {
+                                            id: SemanticId("ETA_CL_1".into()),
+                                        },
+                                        Expression::RandomEffect {
+                                            id: SemanticId("ETA_CL_2".into()),
+                                        },
+                                    ],
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: None,
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::ProportionalNormal {
+                    sigma_prop: SemanticId("SIGMA_PROP".into()),
+                },
+            }],
+        };
+        let package = ModelPackage {
+            schema_version: MODEL_PACKAGE_SCHEMA.into(),
+            scientific_model: model,
+            data_bindings: Vec::new(),
+            capability_requirements: Vec::new(),
+            extensions: Default::default(),
+        };
+        let plan = package.compile().unwrap();
+        assert!(
+            !plan.omega_replicas.is_empty(),
+            "control: model does declare replication"
+        );
+        let error = OmegaPrecomputedDerivatives::for_omega(&plan).unwrap_err();
+        assert!(
+            matches!(error, MantraError::Unsupported(_)),
+            "expected Unsupported, got {error:?}"
+        );
     }
 }

@@ -1,0 +1,12 @@
+{
+  "schema_version": "mantra.parameter-uncertainty-request/v1alpha1",
+  "provider": "geometry",
+  "metric_operator": "expected_block_product_information",
+  "chart": "model_declared_product",
+  "finite_difference_step": 0.0001,
+  "regularization": {
+    "initial_relative_ridge": 0.000001,
+    "multiplier": 10.0,
+    "maximum_attempts": 14
+  }
+}

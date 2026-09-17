@@ -264,7 +264,8 @@
         "first_order": "bdf",
         "second_order": "bdf",
         "higher_order": "bdf"
-      }
+      },
+      "occasion_latent_treatment": "production"
     },
     "fitted_point": {
       "coordinates": [
@@ -448,7 +449,10 @@
         "chart": "log_positive",
         "lower_bound": 0.0,
         "upper_bound": null,
-        "percent_rse_meaningful": true
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
       },
       {
         "parameter": "V",
@@ -457,7 +461,10 @@
         "chart": "log_positive",
         "lower_bound": 0.0,
         "upper_bound": null,
-        "percent_rse_meaningful": true
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
       },
       {
         "parameter": "Ka",
@@ -466,7 +473,10 @@
         "chart": "log_positive",
         "lower_bound": 0.0,
         "upper_bound": null,
-        "percent_rse_meaningful": true
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
       },
       {
         "parameter": "SIGMA_ADD",
@@ -475,7 +485,10 @@
         "chart": "log_positive",
         "lower_bound": 0.0,
         "upper_bound": null,
-        "percent_rse_meaningful": true
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
       },
       {
         "parameter": "SIGMA_PROP",
@@ -484,7 +497,10 @@
         "chart": "log_positive",
         "lower_bound": 0.0,
         "upper_bound": null,
-        "percent_rse_meaningful": true
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
       },
       {
         "parameter": "omega_variance[ETA_CL]",
@@ -493,7 +509,10 @@
         "chart": "row_major_log_cholesky_to_omega_lower_triangle",
         "lower_bound": 0.0,
         "upper_bound": null,
-        "percent_rse_meaningful": true
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
       },
       {
         "parameter": "omega_covariance[ETA_V,ETA_CL]",
@@ -502,7 +521,10 @@
         "chart": "row_major_log_cholesky_to_omega_lower_triangle",
         "lower_bound": null,
         "upper_bound": null,
-        "percent_rse_meaningful": false
+        "percent_rse_meaningful": false,
+        "derivation": {
+          "kind": "independent"
+        }
       },
       {
         "parameter": "omega_variance[ETA_V]",
@@ -511,7 +533,10 @@
         "chart": "row_major_log_cholesky_to_omega_lower_triangle",
         "lower_bound": 0.0,
         "upper_bound": null,
-        "percent_rse_meaningful": true
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
       },
       {
         "parameter": "omega_covariance[ETA_KA,ETA_CL]",
@@ -520,7 +545,10 @@
         "chart": "row_major_log_cholesky_to_omega_lower_triangle",
         "lower_bound": null,
         "upper_bound": null,
-        "percent_rse_meaningful": false
+        "percent_rse_meaningful": false,
+        "derivation": {
+          "kind": "independent"
+        }
       },
       {
         "parameter": "omega_covariance[ETA_KA,ETA_V]",
@@ -529,7 +557,10 @@
         "chart": "row_major_log_cholesky_to_omega_lower_triangle",
         "lower_bound": null,
         "upper_bound": null,
-        "percent_rse_meaningful": false
+        "percent_rse_meaningful": false,
+        "derivation": {
+          "kind": "independent"
+        }
       },
       {
         "parameter": "omega_variance[ETA_KA]",
@@ -538,7 +569,10 @@
         "chart": "row_major_log_cholesky_to_omega_lower_triangle",
         "lower_bound": 0.0,
         "upper_bound": null,
-        "percent_rse_meaningful": true
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
       }
     ],
     "metric": {
@@ -737,7 +771,10 @@
           "chart": "log_positive",
           "lower_bound": 0.0,
           "upper_bound": null,
-          "percent_rse_meaningful": true
+          "percent_rse_meaningful": true,
+          "derivation": {
+            "kind": "independent"
+          }
         },
         "coordinate": {
           "estimate": 1.392948883180837,
@@ -768,7 +805,10 @@
           "chart": "log_positive",
           "lower_bound": 0.0,
           "upper_bound": null,
-          "percent_rse_meaningful": true
+          "percent_rse_meaningful": true,
+          "derivation": {
+            "kind": "independent"
+          }
         },
         "coordinate": {
           "estimate": 2.88652856885051,
@@ -799,7 +839,10 @@
           "chart": "log_positive",
           "lower_bound": 0.0,
           "upper_bound": null,
-          "percent_rse_meaningful": true
+          "percent_rse_meaningful": true,
+          "derivation": {
+            "kind": "independent"
+          }
         },
         "coordinate": {
           "estimate": 0.049921025811709104,
@@ -830,7 +873,10 @@
           "chart": "log_positive",
           "lower_bound": 0.0,
           "upper_bound": null,
-          "percent_rse_meaningful": true
+          "percent_rse_meaningful": true,
+          "derivation": {
+            "kind": "independent"
+          }
         },
         "coordinate": {
           "estimate": -3.6589822175773716,
@@ -861,7 +907,10 @@
           "chart": "log_positive",
           "lower_bound": 0.0,
           "upper_bound": null,
-          "percent_rse_meaningful": true
+          "percent_rse_meaningful": true,
+          "derivation": {
+            "kind": "independent"
+          }
         },
         "coordinate": {
           "estimate": -2.964619712388048,
@@ -892,7 +941,10 @@
           "chart": "row_major_log_cholesky_to_omega_lower_triangle",
           "lower_bound": 0.0,
           "upper_bound": null,
-          "percent_rse_meaningful": true
+          "percent_rse_meaningful": true,
+          "derivation": {
+            "kind": "independent"
+          }
         },
         "coordinate": {
           "estimate": -2.161658478312609,
@@ -923,7 +975,10 @@
           "chart": "row_major_log_cholesky_to_omega_lower_triangle",
           "lower_bound": null,
           "upper_bound": null,
-          "percent_rse_meaningful": false
+          "percent_rse_meaningful": false,
+          "derivation": {
+            "kind": "independent"
+          }
         },
         "coordinate": {
           "estimate": 0.06720715586708549,
@@ -954,7 +1009,10 @@
           "chart": "row_major_log_cholesky_to_omega_lower_triangle",
           "lower_bound": 0.0,
           "upper_bound": null,
-          "percent_rse_meaningful": true
+          "percent_rse_meaningful": true,
+          "derivation": {
+            "kind": "independent"
+          }
         },
         "coordinate": {
           "estimate": -2.067076192947313,
@@ -985,7 +1043,10 @@
           "chart": "row_major_log_cholesky_to_omega_lower_triangle",
           "lower_bound": null,
           "upper_bound": null,
-          "percent_rse_meaningful": false
+          "percent_rse_meaningful": false,
+          "derivation": {
+            "kind": "independent"
+          }
         },
         "coordinate": {
           "estimate": 0.019405387038995966,
@@ -1016,7 +1077,10 @@
           "chart": "row_major_log_cholesky_to_omega_lower_triangle",
           "lower_bound": null,
           "upper_bound": null,
-          "percent_rse_meaningful": false
+          "percent_rse_meaningful": false,
+          "derivation": {
+            "kind": "independent"
+          }
         },
         "coordinate": {
           "estimate": -0.09231092402951653,
@@ -1047,7 +1111,10 @@
           "chart": "row_major_log_cholesky_to_omega_lower_triangle",
           "lower_bound": 0.0,
           "upper_bound": null,
-          "percent_rse_meaningful": true
+          "percent_rse_meaningful": true,
+          "derivation": {
+            "kind": "independent"
+          }
         },
         "coordinate": {
           "estimate": -1.339603364726255,
@@ -1073,17 +1140,17 @@
     ],
     "coordinate_matrix_summary": {
       "parameters": [
-        "CL",
-        "V",
-        "Ka",
-        "SIGMA_ADD",
-        "SIGMA_PROP",
-        "omega_variance[ETA_CL]",
-        "omega_covariance[ETA_V,ETA_CL]",
-        "omega_variance[ETA_V]",
-        "omega_covariance[ETA_KA,ETA_CL]",
-        "omega_covariance[ETA_KA,ETA_V]",
-        "omega_variance[ETA_KA]"
+        "log_CL",
+        "log_V",
+        "log_Ka",
+        "log_SIGMA_ADD",
+        "log_SIGMA_PROP",
+        "omega_log_cholesky_0_0",
+        "omega_log_cholesky_1_0",
+        "omega_log_cholesky_1_1",
+        "omega_log_cholesky_2_0",
+        "omega_log_cholesky_2_1",
+        "omega_log_cholesky_2_2"
       ],
       "method": "inverse selected metric in the declared coordinate chart",
       "covariance": [
@@ -3242,7 +3309,8 @@
           "literature_reference": "Prybylski (2024) Clin Pharmacokinet, doi:10.1007/s40262-023-01343-2"
         }
       }
-    ]
+    ],
+    "eta_level_diagnostics_computed": true
   },
   "population_evaluation": {
     "objective_name": "LaplaceContinuous",

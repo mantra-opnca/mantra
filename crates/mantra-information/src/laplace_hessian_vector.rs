@@ -168,7 +168,7 @@ impl SubjectLaplaceHessianVectorOperator {
         policy: &RuntimePolicy,
         cache: Option<&SubjectModeCache>,
     ) -> Result<Self> {
-        let precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+        let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
         Self::new_with_precomputed(model, subject, policy, &precomputed, cache)
     }
 
@@ -661,7 +661,7 @@ impl PopulationLaplaceHessianVectorOperator {
         cache: Option<&SubjectModeCache>,
         scope: HessianVectorScope,
     ) -> Result<Self> {
-        let precomputed = OmegaPrecomputedDerivatives::new(&model.omega)?;
+        let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
         // Built once and `Arc::clone`d per subject below, rather than each of the (up to hundreds
         // of) per-subject operators deep-cloning the full model plan independently (issue #159) —
         // `model` is the same candidate plan for every subject in this call.
@@ -1232,6 +1232,7 @@ mod tests {
                 id: sid("OMEGA"),
                 effects: vec![sid("ETA_CL")],
                 covariance: vec![vec![0.04]],
+                same: Vec::new(),
             }],
             individual_parameters: vec![IndividualParameter {
                 id: sid("CL_i"),

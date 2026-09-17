@@ -7032,6 +7032,7 @@ mod tests {
                 id: SemanticId("OMEGA".into()),
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
+                same: Vec::new(),
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -7133,6 +7134,7 @@ mod tests {
                 id: SemanticId("OMEGA".into()),
                 effects: vec![SemanticId("ETA_K".into())],
                 covariance: vec![vec![0.09]],
+                same: Vec::new(),
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -7251,6 +7253,7 @@ mod tests {
                 id: SemanticId("OMEGA".into()),
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
+                same: Vec::new(),
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -7357,6 +7360,7 @@ mod tests {
                 id: SemanticId("OMEGA".into()),
                 effects: vec![SemanticId("ETA_CL".into())],
                 covariance: vec![vec![0.09]],
+                same: Vec::new(),
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -7834,6 +7838,7 @@ mod tests {
                 id: SemanticId("OMEGA".into()),
                 effects: vec![SemanticId("ETA_VMAX".into())],
                 covariance: vec![vec![0.04]],
+                same: Vec::new(),
             }],
             individual_parameters: vec![
                 IndividualParameter {
@@ -8074,6 +8079,7 @@ mod tests {
                 id: SemanticId("OMEGA".into()),
                 effects: eta_ids,
                 covariance,
+                same: Vec::new(),
             }],
             individual_parameters: vec![IndividualParameter {
                 id: SemanticId("KE_i".into()),

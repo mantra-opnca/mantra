@@ -152,6 +152,32 @@ is present. `mantra inspect-occasions` resolves the occasion schedule; `mantra d
 `mantra fit-occasion` surface occasion-aware population evaluation, kappa shrinkage diagnostics,
 and fitting (issue #52 Stage 4) — see `validation/iov/README.md` for the full staged history.
 
+**Covariance replication ("same"; issues #98, #186).** A random-effect block may declare `"same"`:
+a list of groups, each naming a free `source` sub-block (an ordered list of this block's own
+`effects` ids) and one or more same-length `replicas` sub-blocks. A replica's within-block
+covariance is required to already equal `source`'s, position-for-position, and its covariance with
+every other effect in the block — `source`, sibling replicas, and unrelated effects alike — is
+required to be exactly `0`; either violated declaration is rejected, and so is reusing an id across
+more than one group's `source`/`replicas` (which would make a replica-of-a-replica chain
+representable). Fitting treats a replica's sub-block as derived, not independently estimated: the
+Omega log-Cholesky chart's free coordinate count drops to the non-replica dimension, and every
+expected-information/uncertainty computation reduces and re-expands through it accordingly. A
+replica's reported natural value and standard error are an exact, honest copy of its source's —
+never omitted, never fabricated as independent; a forced-zero cross term is reported as such, not
+folded into either the independent or tied case. Every replica id remains its own declared,
+individually addressable random effect (own row/column, own empirical Bayes estimate) — `same`
+changes fitting treatment only, never merges identifiers. `same` on an occasion-level block is
+rejected as unsupported; this landing covers only the subject-level Omega chart, and only the
+fitting coordinate round-trip and expected-information/uncertainty reporting paths — the exact
+Laplace closure's Omega chart derivatives (`FullImplicitClosure`/`ImplicitAdjoint` gradient
+backends) are not yet wired and reject a replicated model explicitly rather than compute a wrong
+gradient. Every `mantra fit` optimizer needs that gradient, so **a model declaring `same` cannot yet
+be fit** — it can be declared, validated, simulated, diagnosed, and reported on around an
+externally-supplied parameter point (see `validation/covariance_replication/README.md`), but not
+optimized to one. This is issue #98's "same" convenience restricted to whole diagonal sub-blocks;
+#98's "factor" and relational (`lt`/`le`/`gt`/`ge`) forms, and a general per-scalar tie, remain
+unimplemented research.
+
 A `generic_ode` component names its state vector (`compartments`, an ordered list of
 ids), one right-hand-side `derivatives[i]` expression per compartment (aligned 1:1,
 evaluated with `state` references bound to the current state vector), and a

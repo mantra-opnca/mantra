@@ -233,7 +233,7 @@ pub fn fit_rtr_intrinsic_experimental(
     clear_closure_cache();
     let mut cache = SubjectModeCache::new();
 
-    let omega_dimension = initial.eta_dimension() * (initial.eta_dimension() + 1) / 2;
+    let omega_dimension = initial.omega_coordinate_dimension();
     if population.subjects.len() < omega_dimension {
         return Err(MantraError::Validation(format!(
             "Omega has {omega_dimension} free log-Cholesky coordinates (eta dimension {}) but the \

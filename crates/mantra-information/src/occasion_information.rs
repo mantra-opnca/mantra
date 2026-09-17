@@ -252,27 +252,32 @@ pub fn occasion_expected_information_blocks_cached(
     })?;
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
-    let m_omega = q * (q + 1) / 2;
+    // Issues #98/#186: as in `expected_information_omega_log_cholesky_decomposition_cached`, the
+    // Omega chart is built on the free (non-replica) sub-matrix so a "same"-tied coordinate never
+    // gets its own free information coordinate; each free-dimension derivative slice is expanded
+    // back to the full q×q shape before entering the sandwich formula below.
+    let free_q = model.omega_free_dimension();
+    let m_omega = model.omega_coordinate_dimension();
     let m_pi = r * (r + 1) / 2;
     let residual_coordinates = model.residual_log_coordinates();
     let residual_dim = residual_coordinates.len();
     let dimension = m_omega + m_pi + residual_dim;
 
-    let omega_point = SpdPoint::new(model.omega.clone())?;
+    let omega_point = SpdPoint::new(model.free_omega_matrix())?;
     let (_, omega_natural_jacobian) =
         omega_point.natural_lower_triangle_and_coordinate_jacobian()?;
     let mut omega_derivatives_natural = Vec::with_capacity(m_omega);
     for a in 0..m_omega {
-        let mut derivative = vec![vec![0.0; q]; q];
+        let mut derivative = vec![vec![0.0; free_q]; free_q];
         let mut row = 0;
-        for i in 0..q {
+        for i in 0..free_q {
             for j in 0..=i {
                 derivative[i][j] = omega_natural_jacobian[row][a];
                 derivative[j][i] = omega_natural_jacobian[row][a];
                 row += 1;
             }
         }
-        omega_derivatives_natural.push(derivative);
+        omega_derivatives_natural.push(model.expand_omega_like(&derivative));
     }
 
     let pi_point = SpdPoint::new(block.pi.clone())?;

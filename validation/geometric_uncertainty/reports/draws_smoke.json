@@ -6713,6 +6713,9 @@
         {
           "chart": "log_positive",
           "coordinate_parameter": "coordinate_CL",
+          "derivation": {
+            "kind": "independent"
+          },
           "kind": "fixed_positive",
           "lower_bound": 0.0,
           "parameter": "CL",
@@ -6722,6 +6725,9 @@
         {
           "chart": "log_positive",
           "coordinate_parameter": "coordinate_V",
+          "derivation": {
+            "kind": "independent"
+          },
           "kind": "fixed_positive",
           "lower_bound": 0.0,
           "parameter": "V",
@@ -6731,6 +6737,9 @@
         {
           "chart": "log_positive",
           "coordinate_parameter": "coordinate_Ka",
+          "derivation": {
+            "kind": "independent"
+          },
           "kind": "fixed_positive",
           "lower_bound": 0.0,
           "parameter": "Ka",
@@ -6740,6 +6749,9 @@
         {
           "chart": "log_positive",
           "coordinate_parameter": "coordinate_SIGMA_ADD",
+          "derivation": {
+            "kind": "independent"
+          },
           "kind": "residual_scale",
           "lower_bound": 0.0,
           "parameter": "SIGMA_ADD",
@@ -6749,6 +6761,9 @@
         {
           "chart": "log_positive",
           "coordinate_parameter": "coordinate_SIGMA_PROP",
+          "derivation": {
+            "kind": "independent"
+          },
           "kind": "residual_scale",
           "lower_bound": 0.0,
           "parameter": "SIGMA_PROP",
@@ -6758,6 +6773,9 @@
         {
           "chart": "row_major_log_cholesky_to_omega_lower_triangle",
           "coordinate_parameter": "omega_log_cholesky_0_0",
+          "derivation": {
+            "kind": "independent"
+          },
           "kind": "omega_variance",
           "lower_bound": 0.0,
           "parameter": "omega_variance[ETA_CL]",
@@ -6767,6 +6785,9 @@
         {
           "chart": "row_major_log_cholesky_to_omega_lower_triangle",
           "coordinate_parameter": "omega_log_cholesky_1_0",
+          "derivation": {
+            "kind": "independent"
+          },
           "kind": "omega_covariance",
           "lower_bound": null,
           "parameter": "omega_covariance[ETA_V,ETA_CL]",
@@ -6776,6 +6797,9 @@
         {
           "chart": "row_major_log_cholesky_to_omega_lower_triangle",
           "coordinate_parameter": "omega_log_cholesky_1_1",
+          "derivation": {
+            "kind": "independent"
+          },
           "kind": "omega_variance",
           "lower_bound": 0.0,
           "parameter": "omega_variance[ETA_V]",
@@ -38091,6 +38115,9 @@
         {
           "chart": "identity_euclidean",
           "coordinate_parameter": "coordinate_LOG_CL",
+          "derivation": {
+            "kind": "independent"
+          },
           "kind": "fixed_real",
           "lower_bound": null,
           "parameter": "LOG_CL",
@@ -38100,6 +38127,9 @@
         {
           "chart": "log_positive",
           "coordinate_parameter": "coordinate_V",
+          "derivation": {
+            "kind": "independent"
+          },
           "kind": "fixed_positive",
           "lower_bound": 0.0,
           "parameter": "V",
@@ -38109,6 +38139,9 @@
         {
           "chart": "scaled_logit_bounded",
           "coordinate_parameter": "coordinate_Ka",
+          "derivation": {
+            "kind": "independent"
+          },
           "kind": "fixed_bounded",
           "lower_bound": 0.05,
           "parameter": "Ka",
@@ -38118,6 +38151,9 @@
         {
           "chart": "log_positive",
           "coordinate_parameter": "coordinate_SIGMA_ADD",
+          "derivation": {
+            "kind": "independent"
+          },
           "kind": "residual_scale",
           "lower_bound": 0.0,
           "parameter": "SIGMA_ADD",
@@ -38127,6 +38163,9 @@
         {
           "chart": "log_positive",
           "coordinate_parameter": "coordinate_SIGMA_PROP",
+          "derivation": {
+            "kind": "independent"
+          },
           "kind": "residual_scale",
           "lower_bound": 0.0,
           "parameter": "SIGMA_PROP",
@@ -38136,6 +38175,9 @@
         {
           "chart": "row_major_log_cholesky_to_omega_lower_triangle",
           "coordinate_parameter": "omega_log_cholesky_0_0",
+          "derivation": {
+            "kind": "independent"
+          },
           "kind": "omega_variance",
           "lower_bound": 0.0,
           "parameter": "omega_variance[ETA_CL]",
@@ -38145,6 +38187,9 @@
         {
           "chart": "row_major_log_cholesky_to_omega_lower_triangle",
           "coordinate_parameter": "omega_log_cholesky_1_0",
+          "derivation": {
+            "kind": "independent"
+          },
           "kind": "omega_covariance",
           "lower_bound": null,
           "parameter": "omega_covariance[ETA_V,ETA_CL]",
@@ -38154,6 +38199,9 @@
         {
           "chart": "row_major_log_cholesky_to_omega_lower_triangle",
           "coordinate_parameter": "omega_log_cholesky_1_1",
+          "derivation": {
+            "kind": "independent"
+          },
           "kind": "omega_variance",
           "lower_bound": 0.0,
           "parameter": "omega_variance[ETA_V]",

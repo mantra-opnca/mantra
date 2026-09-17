@@ -458,6 +458,9 @@
         "coordinate_parameter": {
           "type": "string"
         },
+        "derivation": {
+          "$ref": "#/$defs/ParameterDerivation"
+        },
         "kind": {
           "$ref": "#/$defs/NaturalParameterKind"
         },
@@ -487,7 +490,8 @@
         "coordinate_parameter",
         "kind",
         "chart",
-        "percent_rse_meaningful"
+        "percent_rse_meaningful",
+        "derivation"
       ],
       "type": "object"
     },
@@ -534,6 +538,54 @@
       ],
       "type": "string"
     },
+    "ParameterDerivation": {
+      "description": "Whether a natural parameter is independently estimated, or derived from another declared\nparameter via covariance replication (issues #98/#186's \"same\" convenience). Always\nserialized — never omitted, so a tied parameter's value/uncertainty is reported as an honest,\nexact copy of its source's rather than silently hidden or fabricated as independent.",
+      "oneOf": [
+        {
+          "description": "Independently estimated — every parameter before issues #98/#186, and every parameter of a\nmodel that declares no covariance replication.",
+          "properties": {
+            "kind": {
+              "const": "independent",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Not independently estimated: this natural-scale value and its reported uncertainty are an\nexact function of `source_parameter` via a declared `same` covariance replication.",
+          "properties": {
+            "kind": {
+              "const": "tied_to",
+              "type": "string"
+            },
+            "source_parameter": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "source_parameter"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A covariance entry a `same` declaration forces to exactly zero (a replica's cross term with\nits own source, a sibling replica, or an unrelated effect) — never independently estimated,\nand not \"tied\" to a single other parameter's value either, since it is a structural\nconstant rather than a copy.",
+          "properties": {
+            "kind": {
+              "const": "fixed_zero",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "ParameterPoint": {
       "additionalProperties": false,
       "properties": {
@@ -578,7 +630,15 @@
       "additionalProperties": false,
       "properties": {
         "coordinate": {
-          "$ref": "#/$defs/ScaleSummary"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScaleSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`None` for a natural parameter that isn't independently estimated (a covariance-\nreplication `TiedTo`/`FixedZero` entry, issues #98/#186) — it has no coordinate of its\nown to summarize, and none is fabricated. Always `Some` otherwise."
         },
         "descriptor": {
           "$ref": "#/$defs/NaturalParameterDescriptor"
@@ -599,7 +659,6 @@
       },
       "required": [
         "descriptor",
-        "coordinate",
         "natural",
         "relative_standard_error_status"
       ],

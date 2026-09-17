@@ -1,0 +1,5959 @@
+{
+  "optimizer": "external_evaluate_population_at_truth",
+  "metric": "n/a (not fit -- see validation/covariance_replication/README.md)",
+  "model": {
+    "id": "covariance-replication-truth",
+    "parameters": [
+      {
+        "id": "CL",
+        "value": 4.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 20.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "Ka",
+        "value": 1.2,
+        "unit": {
+          "symbol": "1/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_ADD",
+        "value": 0.05,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "SIGMA_PROP",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL",
+          "ETA_V",
+          "ETA_KA"
+        ],
+        "covariance": [
+          [
+            0.09,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.16,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.09
+          ]
+        ],
+        "same": [
+          {
+            "source": [
+              "ETA_CL"
+            ],
+            "replicas": [
+              [
+                "ETA_KA"
+              ]
+            ]
+          }
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "CL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "V"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_V"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "Ka_i",
+        "unit": {
+          "symbol": "1/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "Ka"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_KA"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "one_compartment_linear",
+        "id": "PK",
+        "administration": "extravascular_first_order",
+        "clearance": "CL_i",
+        "volume": "V_i",
+        "absorption_rate": "Ka_i"
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "PK",
+        "prediction": "central_concentration",
+        "likelihood": {
+          "kind": "combined_normal",
+          "sigma_add": "SIGMA_ADD",
+          "sigma_prop": "SIGMA_PROP"
+        }
+      }
+    ]
+  },
+  "objective": 48.80282653624633,
+  "converged": false,
+  "iterations": [],
+  "uncertainty": null,
+  "boundary_diagnostics": [],
+  "diagnostics": null,
+  "population_evaluation": {
+    "objective_name": "LaplaceContinuous",
+    "status": "unconverged",
+    "objective": 48.80282653624633,
+    "total_subjects": 60,
+    "evaluated_subjects": 60,
+    "failed_subjects": 2,
+    "subjects": [
+      {
+        "subject": "covrep-001",
+        "eta": [
+          0.18580897012427403,
+          0.1252030982218382,
+          -0.02012942643736048
+        ],
+        "conditional_nll": -7.3117897857479095,
+        "laplace_nll": -2.0578668028582574,
+        "hessian_log_determinant": 16.02147716500734,
+        "iterations": 5,
+        "converged": true,
+        "gradient_norm": 1.8233601737059393e-09,
+        "predictions": [
+          {
+            "subject": "covrep-001",
+            "time": 0.25,
+            "source_row": 1,
+            "prediction": 1.093055105805421,
+            "record_state": "observed",
+            "observation": 0.9952525619486151,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-001",
+            "time": 0.5,
+            "source_row": 2,
+            "prediction": 1.8511137994051856,
+            "record_state": "observed",
+            "observation": 1.961038503585085,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-001",
+            "time": 1.0,
+            "source_row": 3,
+            "prediction": 2.692657392842675,
+            "record_state": "observed",
+            "observation": 2.758401745815156,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-001",
+            "time": 2.0,
+            "source_row": 4,
+            "prediction": 3.0078255795665187,
+            "record_state": "observed",
+            "observation": 3.191439569837805,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-001",
+            "time": 4.0,
+            "source_row": 5,
+            "prediction": 2.2526724840584027,
+            "record_state": "observed",
+            "observation": 2.1851818783640957,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-001",
+            "time": 8.0,
+            "source_row": 6,
+            "prediction": 0.983241057282116,
+            "record_state": "observed",
+            "observation": 0.8971351009425448,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-001",
+            "time": 12.0,
+            "source_row": 7,
+            "prediction": 0.4204433452720422,
+            "record_state": "observed",
+            "observation": 0.46583151322552113,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-001",
+            "time": 24.0,
+            "source_row": 8,
+            "prediction": 0.032830798750505555,
+            "record_state": "observed",
+            "observation": 0.02485790457238027,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-002",
+        "eta": [
+          0.05945136264022949,
+          0.11186549265644334,
+          0.4284198492478782
+        ],
+        "conditional_nll": -4.239756944564123,
+        "laplace_nll": 1.0095801970699108,
+        "hessian_log_determinant": 16.012305482496103,
+        "iterations": 5,
+        "converged": true,
+        "gradient_norm": 7.046518190035477e-06,
+        "predictions": [
+          {
+            "subject": "covrep-002",
+            "time": 0.25,
+            "source_row": 10,
+            "prediction": 1.6082852743879854,
+            "record_state": "observed",
+            "observation": 1.6764124758527277,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-002",
+            "time": 0.5,
+            "source_row": 11,
+            "prediction": 2.5485876167036454,
+            "record_state": "observed",
+            "observation": 2.752107664160603,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-002",
+            "time": 1.0,
+            "source_row": 12,
+            "prediction": 3.3326120833555146,
+            "record_state": "observed",
+            "observation": 3.0527155153318906,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-002",
+            "time": 2.0,
+            "source_row": 13,
+            "prediction": 3.2848475638053096,
+            "record_state": "observed",
+            "observation": 3.404932554149293,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-002",
+            "time": 4.0,
+            "source_row": 14,
+            "prediction": 2.3298934075428748,
+            "record_state": "observed",
+            "observation": 2.0880479236453806,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-002",
+            "time": 8.0,
+            "source_row": 15,
+            "prediction": 1.0920126324259387,
+            "record_state": "observed",
+            "observation": 1.1912016363202615,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-002",
+            "time": 12.0,
+            "source_row": 16,
+            "prediction": 0.5111335472150575,
+            "record_state": "observed",
+            "observation": 0.4699603156038414,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-002",
+            "time": 24.0,
+            "source_row": 17,
+            "prediction": 0.05241458943875233,
+            "record_state": "observed",
+            "observation": 0.10645480507700768,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-003",
+        "eta": [
+          0.26719160066263864,
+          -0.11358237264266609,
+          -0.28824882944613506
+        ],
+        "conditional_nll": -4.413649524631273,
+        "laplace_nll": 0.8066205837284106,
+        "hessian_log_determinant": 15.954171415947403,
+        "iterations": 6,
+        "converged": true,
+        "gradient_norm": 1.8011891043859902e-07,
+        "predictions": [
+          {
+            "subject": "covrep-003",
+            "time": 0.25,
+            "source_row": 19,
+            "prediction": 1.086254653137258,
+            "record_state": "observed",
+            "observation": 1.2443514595256915,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-003",
+            "time": 0.5,
+            "source_row": 20,
+            "prediction": 1.8771132747541648,
+            "record_state": "observed",
+            "observation": 1.8062969379848859,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-003",
+            "time": 1.0,
+            "source_row": 21,
+            "prediction": 2.818773223127001,
+            "record_state": "observed",
+            "observation": 2.3387722257995716,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-003",
+            "time": 2.0,
+            "source_row": 22,
+            "prediction": 3.250145413625952,
+            "record_state": "observed",
+            "observation": 3.0787844844370493,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-003",
+            "time": 4.0,
+            "source_row": 23,
+            "prediction": 2.347804800325604,
+            "record_state": "observed",
+            "observation": 2.6293264442531488,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-003",
+            "time": 8.0,
+            "source_row": 24,
+            "prediction": 0.7924285002130886,
+            "record_state": "observed",
+            "observation": 0.8268136490423857,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-003",
+            "time": 12.0,
+            "source_row": 25,
+            "prediction": 0.2475232947140639,
+            "record_state": "observed",
+            "observation": 0.19400479175081897,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-003",
+            "time": 24.0,
+            "source_row": 26,
+            "prediction": 0.007388998296175709,
+            "record_state": "observed",
+            "observation": 0.01387972355671932,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-004",
+        "eta": [
+          -0.45843365375545275,
+          0.4371553581769158,
+          0.401142463236334
+        ],
+        "conditional_nll": -1.7403455420894431,
+        "laplace_nll": 3.4853867786160717,
+        "hessian_log_determinant": 15.965095840639066,
+        "iterations": 108,
+        "converged": true,
+        "gradient_norm": 9.735793266230812e-06,
+        "predictions": [
+          {
+            "subject": "covrep-004",
+            "time": 0.25,
+            "source_row": 28,
+            "prediction": 1.1535242380278192,
+            "record_state": "observed",
+            "observation": 1.0713214581315622,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-004",
+            "time": 0.5,
+            "source_row": 29,
+            "prediction": 1.8671585574875935,
+            "record_state": "observed",
+            "observation": 2.054648963681145,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-004",
+            "time": 1.0,
+            "source_row": 30,
+            "prediction": 2.5545285346161593,
+            "record_state": "observed",
+            "observation": 2.875668166699242,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-004",
+            "time": 2.0,
+            "source_row": 31,
+            "prediction": 2.7797361654801516,
+            "record_state": "observed",
+            "observation": 2.5363584859044264,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-004",
+            "time": 4.0,
+            "source_row": 32,
+            "prediction": 2.437961815832344,
+            "record_state": "observed",
+            "observation": 2.1182320644255026,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-004",
+            "time": 8.0,
+            "source_row": 33,
+            "prediction": 1.7603909257118755,
+            "record_state": "observed",
+            "observation": 1.788437324339238,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-004",
+            "time": 12.0,
+            "source_row": 34,
+            "prediction": 1.269779729672331,
+            "record_state": "observed",
+            "observation": 1.3541753398495158,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-004",
+            "time": 24.0,
+            "source_row": 35,
+            "prediction": 0.47652392753171224,
+            "record_state": "observed",
+            "observation": 0.4989952456535935,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-005",
+        "eta": [
+          -0.17540643789388466,
+          0.25821662082171304,
+          -0.24164156858430147
+        ],
+        "conditional_nll": -4.767401811582044,
+        "laplace_nll": 0.4471513604397752,
+        "hessian_log_determinant": 15.942737543271674,
+        "iterations": 44,
+        "converged": true,
+        "gradient_norm": 8.6670447280848e-06,
+        "predictions": [
+          {
+            "subject": "covrep-005",
+            "time": 0.25,
+            "source_row": 37,
+            "prediction": 0.7971775017876978,
+            "record_state": "observed",
+            "observation": 0.7985001481976463,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-005",
+            "time": 0.5,
+            "source_row": 38,
+            "prediction": 1.4016033143803677,
+            "record_state": "observed",
+            "observation": 1.4400332719836069,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-005",
+            "time": 1.0,
+            "source_row": 39,
+            "prediction": 2.1885914322294457,
+            "record_state": "observed",
+            "observation": 1.9907134584281962,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-005",
+            "time": 2.0,
+            "source_row": 40,
+            "prediction": 2.7753718126646545,
+            "record_state": "observed",
+            "observation": 2.8409938932384864,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-005",
+            "time": 4.0,
+            "source_row": 41,
+            "prediction": 2.5629954433456805,
+            "record_state": "observed",
+            "observation": 2.9702282956315,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-005",
+            "time": 8.0,
+            "source_row": 42,
+            "prediction": 1.5851070683014126,
+            "record_state": "observed",
+            "observation": 1.504755974285953,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-005",
+            "time": 12.0,
+            "source_row": 43,
+            "prediction": 0.9451325520503754,
+            "record_state": "observed",
+            "observation": 0.8331230343993248,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-005",
+            "time": 24.0,
+            "source_row": 44,
+            "prediction": 0.19949868059609185,
+            "record_state": "observed",
+            "observation": 0.26486626069675884,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-006",
+        "eta": [
+          -0.15703259517265622,
+          0.19936036135173185,
+          -0.20778548938156058
+        ],
+        "conditional_nll": -4.835830327784688,
+        "laplace_nll": 0.4707416301333631,
+        "hessian_log_determinant": 16.126775115064138,
+        "iterations": 60,
+        "converged": true,
+        "gradient_norm": 8.563710691209835e-06,
+        "predictions": [
+          {
+            "subject": "covrep-006",
+            "time": 0.25,
+            "source_row": 46,
+            "prediction": 0.870029091086007,
+            "record_state": "observed",
+            "observation": 0.7445514316079967,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-006",
+            "time": 0.5,
+            "source_row": 47,
+            "prediction": 1.521948263840487,
+            "record_state": "observed",
+            "observation": 1.4976771222255993,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-006",
+            "time": 1.0,
+            "source_row": 48,
+            "prediction": 2.3538132811387773,
+            "record_state": "observed",
+            "observation": 2.627316066059981,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-006",
+            "time": 2.0,
+            "source_row": 49,
+            "prediction": 2.9341930292281995,
+            "record_state": "observed",
+            "observation": 3.1650326939852693,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-006",
+            "time": 4.0,
+            "source_row": 50,
+            "prediction": 2.635018822434824,
+            "record_state": "observed",
+            "observation": 2.49686662752878,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-006",
+            "time": 8.0,
+            "source_row": 51,
+            "prediction": 1.5582771584703852,
+            "record_state": "observed",
+            "observation": 1.4236709432992976,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-006",
+            "time": 12.0,
+            "source_row": 52,
+            "prediction": 0.891042360106211,
+            "record_state": "observed",
+            "observation": 1.0076521914132917,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-006",
+            "time": 24.0,
+            "source_row": 53,
+            "prediction": 0.16599584536375045,
+            "record_state": "observed",
+            "observation": 0.1386983634294773,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-007",
+        "eta": [
+          0.2720897410364529,
+          0.2794607762317811,
+          -0.2018909215952572
+        ],
+        "conditional_nll": -6.138379852442464,
+        "laplace_nll": -1.1630563664988212,
+        "hessian_log_determinant": 15.464278171115321,
+        "iterations": 59,
+        "converged": true,
+        "gradient_norm": 8.352083750376641e-06,
+        "predictions": [
+          {
+            "subject": "covrep-007",
+            "time": 0.25,
+            "source_row": 55,
+            "prediction": 0.8011651031343306,
+            "record_state": "observed",
+            "observation": 0.8368609709186539,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-007",
+            "time": 0.5,
+            "source_row": 56,
+            "prediction": 1.3893499452391025,
+            "record_state": "observed",
+            "observation": 1.2572859387751438,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-007",
+            "time": 1.0,
+            "source_row": 57,
+            "prediction": 2.1089476485055716,
+            "record_state": "observed",
+            "observation": 2.1530836858353206,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-007",
+            "time": 2.0,
+            "source_row": 58,
+            "prediction": 2.5202184407198733,
+            "record_state": "observed",
+            "observation": 2.6044119930520933,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-007",
+            "time": 4.0,
+            "source_row": 59,
+            "prediction": 2.0488762887960896,
+            "record_state": "observed",
+            "observation": 2.1051617526103055,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-007",
+            "time": 8.0,
+            "source_row": 60,
+            "prediction": 0.9665952715778195,
+            "record_state": "observed",
+            "observation": 0.9736398954084124,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-007",
+            "time": 12.0,
+            "source_row": 61,
+            "prediction": 0.4376810355567422,
+            "record_state": "observed",
+            "observation": 0.38581945238544424,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-007",
+            "time": 24.0,
+            "source_row": 62,
+            "prediction": 0.04041495242091868,
+            "record_state": "observed",
+            "observation": 0.139388928305066,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-008",
+        "eta": [
+          0.5831315802933774,
+          0.06547793592942171,
+          -0.09721443919067982
+        ],
+        "conditional_nll": -6.03737575289875,
+        "laplace_nll": -0.994995225074907,
+        "hessian_log_determinant": 15.598392254875723,
+        "iterations": 79,
+        "converged": true,
+        "gradient_norm": 9.60080425917045e-06,
+        "predictions": [
+          {
+            "subject": "covrep-008",
+            "time": 0.25,
+            "source_row": 64,
+            "prediction": 1.0684333101089614,
+            "record_state": "observed",
+            "observation": 1.0807843745037355,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-008",
+            "time": 0.5,
+            "source_row": 65,
+            "prediction": 1.7962658464757217,
+            "record_state": "observed",
+            "observation": 1.8109572605286568,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-008",
+            "time": 1.0,
+            "source_row": 66,
+            "prediction": 2.5609284929265534,
+            "record_state": "observed",
+            "observation": 2.3493704639166584,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-008",
+            "time": 2.0,
+            "source_row": 67,
+            "prediction": 2.692830705543249,
+            "record_state": "observed",
+            "observation": 2.9660564667540044,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-008",
+            "time": 4.0,
+            "source_row": 68,
+            "prediction": 1.6813574674576874,
+            "record_state": "observed",
+            "observation": 1.4948862849777822,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-008",
+            "time": 8.0,
+            "source_row": 69,
+            "prediction": 0.4607562366140765,
+            "record_state": "observed",
+            "observation": 0.5034586772315167,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-008",
+            "time": 12.0,
+            "source_row": 70,
+            "prediction": 0.12062669111974035,
+            "record_state": "observed",
+            "observation": 0.07059484938521486,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-008",
+            "time": 24.0,
+            "source_row": 71,
+            "prediction": 0.0021498837492150333,
+            "record_state": "observed",
+            "observation": 1e-06,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-009",
+        "eta": [
+          0.25099714198132356,
+          -0.13746390782928208,
+          -0.46611708125956514
+        ],
+        "conditional_nll": -4.473029917162812,
+        "laplace_nll": 0.7052866382618892,
+        "hessian_log_determinant": 15.870264310077438,
+        "iterations": 140,
+        "converged": true,
+        "gradient_norm": 9.118608594436389e-06,
+        "predictions": [
+          {
+            "subject": "covrep-009",
+            "time": 0.25,
+            "source_row": 73,
+            "prediction": 0.94778771906849,
+            "record_state": "observed",
+            "observation": 0.9599180749674474,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-009",
+            "time": 0.5,
+            "source_row": 74,
+            "prediction": 1.6655866050171455,
+            "record_state": "observed",
+            "observation": 1.5978911015892967,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-009",
+            "time": 1.0,
+            "source_row": 75,
+            "prediction": 2.580283246412331,
+            "record_state": "observed",
+            "observation": 2.551188558038812,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-009",
+            "time": 2.0,
+            "source_row": 76,
+            "prediction": 3.136498958349723,
+            "record_state": "observed",
+            "observation": 2.9372723502752565,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-009",
+            "time": 4.0,
+            "source_row": 77,
+            "prediction": 2.4346204699221015,
+            "record_state": "observed",
+            "observation": 2.8348383288064363,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-009",
+            "time": 8.0,
+            "source_row": 78,
+            "prediction": 0.868085771148573,
+            "record_state": "observed",
+            "observation": 0.8357681328585501,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-009",
+            "time": 12.0,
+            "source_row": 79,
+            "prediction": 0.27270174405406444,
+            "record_state": "observed",
+            "observation": 0.2397594889809585,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-009",
+            "time": 24.0,
+            "source_row": 80,
+            "prediction": 0.007949997278869962,
+            "record_state": "observed",
+            "observation": 0.08999584206405833,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-010",
+        "eta": [
+          -0.298333225514835,
+          -0.2398109248805926,
+          -0.10569936257077354
+        ],
+        "conditional_nll": -2.471128942022728,
+        "laplace_nll": 3.0789187417918513,
+        "hessian_log_determinant": 16.613726566857196,
+        "iterations": 5,
+        "converged": true,
+        "gradient_norm": 1.2333772134048895e-06,
+        "predictions": [
+          {
+            "subject": "covrep-010",
+            "time": 0.25,
+            "source_row": 82,
+            "prediction": 1.4668394226161419,
+            "record_state": "observed",
+            "observation": 1.5565944675199312,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-010",
+            "time": 0.5,
+            "source_row": 83,
+            "prediction": 2.5191296693207845,
+            "record_state": "observed",
+            "observation": 2.191631542823295,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-010",
+            "time": 1.0,
+            "source_row": 84,
+            "prediction": 3.7606834479789,
+            "record_state": "observed",
+            "observation": 3.9209282393690867,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-010",
+            "time": 2.0,
+            "source_row": 85,
+            "prediction": 4.39176920777325,
+            "record_state": "observed",
+            "observation": 4.720230009035449,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-010",
+            "time": 4.0,
+            "source_row": 86,
+            "prediction": 3.518445378818098,
+            "record_state": "observed",
+            "observation": 3.690391151280886,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-010",
+            "time": 8.0,
+            "source_row": 87,
+            "prediction": 1.7013545573565423,
+            "record_state": "observed",
+            "observation": 1.5000551052247828,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-010",
+            "time": 12.0,
+            "source_row": 88,
+            "prediction": 0.8006582063053225,
+            "record_state": "observed",
+            "observation": 0.9053750498979432,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-010",
+            "time": 24.0,
+            "source_row": 89,
+            "prediction": 0.08325261794213225,
+            "record_state": "observed",
+            "observation": 0.0378052258028484,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-011",
+        "eta": [
+          -0.014614346422969682,
+          0.020416608180532123,
+          -0.021266535325647026
+        ],
+        "conditional_nll": -5.6896228051559365,
+        "laplace_nll": -0.3721374309974901,
+        "hessian_log_determinant": 16.14860194754493,
+        "iterations": 4,
+        "converged": true,
+        "gradient_norm": 3.285650947314732e-08,
+        "predictions": [
+          {
+            "subject": "covrep-011",
+            "time": 0.25,
+            "source_row": 91,
+            "prediction": 1.2156841553813165,
+            "record_state": "observed",
+            "observation": 1.2201290759979289,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-011",
+            "time": 0.5,
+            "source_row": 92,
+            "prediction": 2.0646907547148063,
+            "record_state": "observed",
+            "observation": 2.0038526627585846,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-011",
+            "time": 1.0,
+            "source_row": 93,
+            "prediction": 3.022174690827053,
+            "record_state": "observed",
+            "observation": 3.3809980338899015,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-011",
+            "time": 2.0,
+            "source_row": 94,
+            "prediction": 3.4249803905039964,
+            "record_state": "observed",
+            "observation": 2.900238555009037,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-011",
+            "time": 4.0,
+            "source_row": 95,
+            "prediction": 2.6544659346369004,
+            "record_state": "observed",
+            "observation": 2.8446071713760412,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-011",
+            "time": 8.0,
+            "source_row": 96,
+            "prediction": 1.250199444052442,
+            "record_state": "observed",
+            "observation": 1.2517020024550018,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-011",
+            "time": 12.0,
+            "source_row": 97,
+            "prediction": 0.5776562234916166,
+            "record_state": "observed",
+            "observation": 0.5915482391112294,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-011",
+            "time": 24.0,
+            "source_row": 98,
+            "prediction": 0.05691764038800887,
+            "record_state": "observed",
+            "observation": 0.03710652917681047,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-012",
+        "eta": [
+          -0.15332175452329008,
+          -0.1379048833596874,
+          -0.4523810289897455
+        ],
+        "conditional_nll": -3.9116151463442006,
+        "laplace_nll": 1.4835688377672676,
+        "hessian_log_determinant": 16.30399916745097,
+        "iterations": 7,
+        "converged": true,
+        "gradient_norm": 1.41981366669652e-12,
+        "predictions": [
+          {
+            "subject": "covrep-012",
+            "time": 0.25,
+            "source_row": 100,
+            "prediction": 0.9721841368371306,
+            "record_state": "observed",
+            "observation": 0.8806641163993082,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-012",
+            "time": 0.5,
+            "source_row": 101,
+            "prediction": 1.7287645278653159,
+            "record_state": "observed",
+            "observation": 1.8043399653275722,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-012",
+            "time": 1.0,
+            "source_row": 102,
+            "prediction": 2.746911899323558,
+            "record_state": "observed",
+            "observation": 2.544901565622844,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-012",
+            "time": 2.0,
+            "source_row": 103,
+            "prediction": 3.5362355545341617,
+            "record_state": "observed",
+            "observation": 3.9534040806425956,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-012",
+            "time": 4.0,
+            "source_row": 104,
+            "prediction": 3.153236286796078,
+            "record_state": "observed",
+            "observation": 3.249705682226985,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-012",
+            "time": 8.0,
+            "source_row": 105,
+            "prediction": 1.5831240020192778,
+            "record_state": "observed",
+            "observation": 1.555995588784098,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-012",
+            "time": 12.0,
+            "source_row": 106,
+            "prediction": 0.727128289409681,
+            "record_state": "observed",
+            "observation": 0.7829149462563398,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-012",
+            "time": 24.0,
+            "source_row": 107,
+            "prediction": 0.06850703665930073,
+            "record_state": "observed",
+            "observation": 1e-06,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-013",
+        "eta": [
+          -0.039868782567919245,
+          -0.2726451336169225,
+          -0.05756491297600966
+        ],
+        "conditional_nll": -4.216102367992384,
+        "laplace_nll": 1.189317776091301,
+        "hessian_log_determinant": 16.324471487395407,
+        "iterations": 5,
+        "converged": true,
+        "gradient_norm": 6.465241798797005e-08,
+        "predictions": [
+          {
+            "subject": "covrep-013",
+            "time": 0.25,
+            "source_row": 109,
+            "prediction": 1.5673741241980506,
+            "record_state": "observed",
+            "observation": 1.3898640777232076,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-013",
+            "time": 0.5,
+            "source_row": 110,
+            "prediction": 2.652311009598783,
+            "record_state": "observed",
+            "observation": 2.8323202208635347,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-013",
+            "time": 1.0,
+            "source_row": 111,
+            "prediction": 3.8431301173850514,
+            "record_state": "observed",
+            "observation": 4.153654682935014,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-013",
+            "time": 2.0,
+            "source_row": 112,
+            "prediction": 4.223696432965831,
+            "record_state": "observed",
+            "observation": 4.239197120361309,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-013",
+            "time": 4.0,
+            "source_row": 113,
+            "prediction": 2.9876528095767996,
+            "record_state": "observed",
+            "observation": 2.9322730018868053,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-013",
+            "time": 8.0,
+            "source_row": 114,
+            "prediction": 1.120669770313346,
+            "record_state": "observed",
+            "observation": 1.2042121751035133,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-013",
+            "time": 12.0,
+            "source_row": 115,
+            "prediction": 0.4086463029270993,
+            "record_state": "observed",
+            "observation": 0.3668878269309843,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-013",
+            "time": 24.0,
+            "source_row": 116,
+            "prediction": 0.019763518839712505,
+            "record_state": "observed",
+            "observation": 0.09401345138192528,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-014",
+        "eta": [
+          -0.03937599174349701,
+          -0.5928673086820837,
+          -0.11410110759384105
+        ],
+        "conditional_nll": -3.859382206839101,
+        "laplace_nll": 1.6552309559804717,
+        "hessian_log_determinant": 16.54285752486718,
+        "iterations": 7,
+        "converged": true,
+        "gradient_norm": 2.4505894268248165e-08,
+        "predictions": [
+          {
+            "subject": "covrep-014",
+            "time": 0.25,
+            "source_row": 118,
+            "prediction": 2.0305022826154726,
+            "record_state": "observed",
+            "observation": 2.040045928550229,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-014",
+            "time": 0.5,
+            "source_row": 119,
+            "prediction": 3.415068881651067,
+            "record_state": "observed",
+            "observation": 3.1966607529428988,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-014",
+            "time": 1.0,
+            "source_row": 120,
+            "prediction": 4.869368118140515,
+            "record_state": "observed",
+            "observation": 4.937518229825028,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-014",
+            "time": 2.0,
+            "source_row": 121,
+            "prediction": 5.107957213871013,
+            "record_state": "observed",
+            "observation": 5.874039332323126,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-014",
+            "time": 4.0,
+            "source_row": 122,
+            "prediction": 3.1476545244624927,
+            "record_state": "observed",
+            "observation": 3.017832222139776,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-014",
+            "time": 8.0,
+            "source_row": 123,
+            "prediction": 0.82633275294165,
+            "record_state": "observed",
+            "observation": 0.8396375929856915,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-014",
+            "time": 12.0,
+            "source_row": 124,
+            "prediction": 0.2061207182587252,
+            "record_state": "observed",
+            "observation": 0.19882418789089168,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-014",
+            "time": 24.0,
+            "source_row": 125,
+            "prediction": 0.0031717304807375685,
+            "record_state": "observed",
+            "observation": 0.030967247676500692,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-015",
+        "eta": [
+          0.015721309212620285,
+          -0.21202573681644796,
+          0.28836644531280436
+        ],
+        "conditional_nll": -5.475613535971757,
+        "laplace_nll": -0.0365804778728509,
+        "hessian_log_determinant": 16.391697315425848,
+        "iterations": 6,
+        "converged": true,
+        "gradient_norm": 9.050935658768961e-09,
+        "predictions": [
+          {
+            "subject": "covrep-015",
+            "time": 0.25,
+            "source_row": 127,
+            "prediction": 1.9720376861988023,
+            "record_state": "observed",
+            "observation": 2.073550744441861,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-015",
+            "time": 0.5,
+            "source_row": 128,
+            "prediction": 3.1735582462967584,
+            "record_state": "observed",
+            "observation": 3.068728049154539,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-015",
+            "time": 1.0,
+            "source_row": 129,
+            "prediction": 4.224231341782141,
+            "record_state": "observed",
+            "observation": 4.57792608657996,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-015",
+            "time": 2.0,
+            "source_row": 130,
+            "prediction": 4.137965867198986,
+            "record_state": "observed",
+            "observation": 3.8390207420479747,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-015",
+            "time": 4.0,
+            "source_row": 131,
+            "prediction": 2.672323086010452,
+            "record_state": "observed",
+            "observation": 2.695190619832394,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-015",
+            "time": 8.0,
+            "source_row": 132,
+            "prediction": 0.9829878830254649,
+            "record_state": "observed",
+            "observation": 1.0092113844897106,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-015",
+            "time": 12.0,
+            "source_row": 133,
+            "prediction": 0.3599636317660644,
+            "record_state": "observed",
+            "observation": 0.35714824194721384,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-015",
+            "time": 24.0,
+            "source_row": 134,
+            "prediction": 0.017675169020956026,
+            "record_state": "observed",
+            "observation": 0.03638552102820294,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-016",
+        "eta": [
+          0.04424054210331459,
+          0.5060271681824402,
+          0.031312512540012376
+        ],
+        "conditional_nll": -7.662124934571004,
+        "laplace_nll": -2.5850542233261877,
+        "hessian_log_determinant": 15.667772621717669,
+        "iterations": 49,
+        "converged": true,
+        "gradient_norm": 8.460543165452171e-06,
+        "predictions": [
+          {
+            "subject": "covrep-016",
+            "time": 0.25,
+            "source_row": 136,
+            "prediction": 0.789341868342047,
+            "record_state": "observed",
+            "observation": 0.893296179243522,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-016",
+            "time": 0.5,
+            "source_row": 137,
+            "prediction": 1.3440645268063425,
+            "record_state": "observed",
+            "observation": 1.2634250174474815,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-016",
+            "time": 1.0,
+            "source_row": 138,
+            "prediction": 1.985674928001809,
+            "record_state": "observed",
+            "observation": 1.8586449755521324,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-016",
+            "time": 2.0,
+            "source_row": 139,
+            "prediction": 2.3262214086944937,
+            "record_state": "observed",
+            "observation": 2.320229695557895,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-016",
+            "time": 4.0,
+            "source_row": 140,
+            "prediction": 2.0034497419252046,
+            "record_state": "observed",
+            "observation": 2.0019320154037734,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-016",
+            "time": 8.0,
+            "source_row": 141,
+            "prediction": 1.2243042923570628,
+            "record_state": "observed",
+            "observation": 1.2462612570305651,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-016",
+            "time": 12.0,
+            "source_row": 142,
+            "prediction": 0.7396209337611563,
+            "record_state": "observed",
+            "observation": 0.762040367797961,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-016",
+            "time": 24.0,
+            "source_row": 143,
+            "prediction": 0.16300210583293415,
+            "record_state": "observed",
+            "observation": 0.15296497962024191,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-017",
+        "eta": [
+          0.06139849429760604,
+          0.4784618376774118,
+          0.01267934368058478
+        ],
+        "conditional_nll": -6.917272518279219,
+        "laplace_nll": -1.8299021535129563,
+        "hessian_log_determinant": 15.688371928760562,
+        "iterations": 42,
+        "converged": true,
+        "gradient_norm": 7.1635813186291436e-06,
+        "predictions": [
+          {
+            "subject": "covrep-017",
+            "time": 0.25,
+            "source_row": 145,
+            "prediction": 0.7979970074613028,
+            "record_state": "observed",
+            "observation": 0.8100871612166453,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-017",
+            "time": 0.5,
+            "source_row": 146,
+            "prediction": 1.3610443202917761,
+            "record_state": "observed",
+            "observation": 1.4675455353103493,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-017",
+            "time": 1.0,
+            "source_row": 147,
+            "prediction": 2.015505730425125,
+            "record_state": "observed",
+            "observation": 1.84865039271493,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-017",
+            "time": 2.0,
+            "source_row": 148,
+            "prediction": 2.364465076580389,
+            "record_state": "observed",
+            "observation": 2.2494882558573406,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-017",
+            "time": 4.0,
+            "source_row": 149,
+            "prediction": 2.024618360228552,
+            "record_state": "observed",
+            "observation": 2.226973451578836,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-017",
+            "time": 8.0,
+            "source_row": 150,
+            "prediction": 1.210733969345394,
+            "record_state": "observed",
+            "observation": 1.0734854410108392,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-017",
+            "time": 12.0,
+            "source_row": 151,
+            "prediction": 0.7147754514352548,
+            "record_state": "observed",
+            "observation": 0.7480894063654181,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-017",
+            "time": 24.0,
+            "source_row": 152,
+            "prediction": 0.146998248366554,
+            "record_state": "observed",
+            "observation": 0.1606420777305134,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-018",
+        "eta": [
+          0.24906031140204363,
+          0.20307121800120492,
+          -0.10611499370616674
+        ],
+        "conditional_nll": -8.64759498139752,
+        "laplace_nll": -3.4761813119377556,
+        "hessian_log_determinant": 15.856458538147564,
+        "iterations": 6,
+        "converged": true,
+        "gradient_norm": 1.2306627303260894e-08,
+        "predictions": [
+          {
+            "subject": "covrep-018",
+            "time": 0.25,
+            "source_row": 154,
+            "prediction": 0.9391063257852289,
+            "record_state": "observed",
+            "observation": 0.9640565358214428,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-018",
+            "time": 0.5,
+            "source_row": 155,
+            "prediction": 1.608246469349517,
+            "record_state": "observed",
+            "observation": 1.6245104507725951,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-018",
+            "time": 1.0,
+            "source_row": 156,
+            "prediction": 2.385953646116364,
+            "record_state": "observed",
+            "observation": 2.287356059669817,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-018",
+            "time": 2.0,
+            "source_row": 157,
+            "prediction": 2.746072246680136,
+            "record_state": "observed",
+            "observation": 2.7670882849467584,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-018",
+            "time": 4.0,
+            "source_row": 158,
+            "prediction": 2.1236264209541176,
+            "record_state": "observed",
+            "observation": 2.1716174106972748,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-018",
+            "time": 8.0,
+            "source_row": 159,
+            "prediction": 0.9472846635082769,
+            "record_state": "observed",
+            "observation": 0.9355858181385436,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-018",
+            "time": 12.0,
+            "source_row": 160,
+            "prediction": 0.4102928634524782,
+            "record_state": "observed",
+            "observation": 0.41794806844385907,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-018",
+            "time": 24.0,
+            "source_row": 161,
+            "prediction": 0.033246494932913845,
+            "record_state": "observed",
+            "observation": 0.013704030899568235,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-019",
+        "eta": [
+          -0.012201581517388364,
+          -0.287506834275254,
+          -0.6542873168482943
+        ],
+        "conditional_nll": -3.084646304533674,
+        "laplace_nll": 2.1879527500045044,
+        "hessian_log_determinant": 16.058829308304393,
+        "iterations": 6,
+        "converged": true,
+        "gradient_norm": 1.0254903058142226e-10,
+        "predictions": [
+          {
+            "subject": "covrep-019",
+            "time": 0.25,
+            "source_row": 163,
+            "prediction": 0.9306496922808059,
+            "record_state": "observed",
+            "observation": 0.8286536645505256,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-019",
+            "time": 0.5,
+            "source_row": 164,
+            "prediction": 1.6676142400037712,
+            "record_state": "observed",
+            "observation": 1.6721223085373838,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-019",
+            "time": 1.0,
+            "source_row": 165,
+            "prediction": 2.682647290302042,
+            "record_state": "observed",
+            "observation": 2.656018499065495,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-019",
+            "time": 2.0,
+            "source_row": 166,
+            "prediction": 3.499144295101454,
+            "record_state": "observed",
+            "observation": 3.7091340945166427,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-019",
+            "time": 4.0,
+            "source_row": 167,
+            "prediction": 3.071251813926302,
+            "record_state": "observed",
+            "observation": 3.214793400693034,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-019",
+            "time": 8.0,
+            "source_row": 168,
+            "prediction": 1.324284719777702,
+            "record_state": "observed",
+            "observation": 1.5123921307205188,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-019",
+            "time": 12.0,
+            "source_row": 169,
+            "prediction": 0.4826745568188785,
+            "record_state": "observed",
+            "observation": 0.38998823756830747,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-019",
+            "time": 24.0,
+            "source_row": 170,
+            "prediction": 0.02073567311216191,
+            "record_state": "observed",
+            "observation": 1e-06,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-020",
+        "eta": [
+          -0.09439805401801282,
+          -0.008503712299539962,
+          -0.19466890353429733
+        ],
+        "conditional_nll": -5.796119662528052,
+        "laplace_nll": -0.5487547706904405,
+        "hessian_log_determinant": 16.00836098290326,
+        "iterations": 5,
+        "converged": true,
+        "gradient_norm": 5.917182374193702e-06,
+        "predictions": [
+          {
+            "subject": "covrep-020",
+            "time": 0.25,
+            "source_row": 172,
+            "prediction": 1.0774263319530597,
+            "record_state": "observed",
+            "observation": 1.0583378546424216,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-020",
+            "time": 0.5,
+            "source_row": 173,
+            "prediction": 1.8707848166302061,
+            "record_state": "observed",
+            "observation": 2.013536335066651,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-020",
+            "time": 1.0,
+            "source_row": 174,
+            "prediction": 2.848418351643605,
+            "record_state": "observed",
+            "observation": 2.5327628758782885,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-020",
+            "time": 2.0,
+            "source_row": 175,
+            "prediction": 3.4316083968257804,
+            "record_state": "observed",
+            "observation": 3.592779919524608,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-020",
+            "time": 4.0,
+            "source_row": 176,
+            "prediction": 2.8532264430041367,
+            "record_state": "observed",
+            "observation": 2.9488622767267283,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-020",
+            "time": 8.0,
+            "source_row": 177,
+            "prediction": 1.424184845469929,
+            "record_state": "observed",
+            "observation": 1.5312121750467291,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-020",
+            "time": 12.0,
+            "source_row": 178,
+            "prediction": 0.684538989851909,
+            "record_state": "observed",
+            "observation": 0.6217840137399776,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-020",
+            "time": 24.0,
+            "source_row": 179,
+            "prediction": 0.07566768287002273,
+            "record_state": "observed",
+            "observation": 0.11109030502607722,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-021",
+        "eta": [
+          0.3889355141468161,
+          0.8501276402303858,
+          -0.11514227192139477
+        ],
+        "conditional_nll": -4.920063472813448,
+        "laplace_nll": -0.18610384959156745,
+        "hessian_log_determinant": 14.981550445671797,
+        "iterations": 48,
+        "converged": true,
+        "gradient_norm": 8.84291393687218e-06,
+        "predictions": [
+          {
+            "subject": "covrep-021",
+            "time": 0.25,
+            "source_row": 181,
+            "prediction": 0.4931521942134082,
+            "record_state": "observed",
+            "observation": 0.3931875028780058,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-021",
+            "time": 0.5,
+            "source_row": 182,
+            "prediction": 0.8553003085727877,
+            "record_state": "observed",
+            "observation": 0.8020969758987406,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-021",
+            "time": 1.0,
+            "source_row": 183,
+            "prediction": 1.304087535109639,
+            "record_state": "observed",
+            "observation": 1.553973748483794,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-021",
+            "time": 2.0,
+            "source_row": 184,
+            "prediction": 1.597123291236217,
+            "record_state": "observed",
+            "observation": 1.5957910068195593,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-021",
+            "time": 4.0,
+            "source_row": 185,
+            "prediction": 1.4291938852700996,
+            "record_state": "observed",
+            "observation": 1.3200468326002412,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-021",
+            "time": 8.0,
+            "source_row": 186,
+            "prediction": 0.8828468541278501,
+            "record_state": "observed",
+            "observation": 0.7840459669593405,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-021",
+            "time": 12.0,
+            "source_row": 187,
+            "prediction": 0.5333843184981245,
+            "record_state": "observed",
+            "observation": 0.5643251303463214,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-021",
+            "time": 24.0,
+            "source_row": 188,
+            "prediction": 0.1174460025282072,
+            "record_state": "observed",
+            "observation": 0.12926735074292237,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-022",
+        "eta": [
+          -0.1679608091091306,
+          0.5228183738400387,
+          0.15243260907455605
+        ],
+        "conditional_nll": -2.447634251371511,
+        "laplace_nll": 2.7115881417260126,
+        "hessian_log_determinant": 15.832075985423083,
+        "iterations": 76,
+        "converged": true,
+        "gradient_norm": 9.984985394422394e-06,
+        "predictions": [
+          {
+            "subject": "covrep-022",
+            "time": 0.25,
+            "source_row": 190,
+            "prediction": 0.8626290303898893,
+            "record_state": "observed",
+            "observation": 0.8111311122287159,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-022",
+            "time": 0.5,
+            "source_row": 191,
+            "prediction": 1.4495305148930866,
+            "record_state": "observed",
+            "observation": 1.5161572437687465,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-022",
+            "time": 1.0,
+            "source_row": 192,
+            "prediction": 2.0993536532621424,
+            "record_state": "observed",
+            "observation": 2.358648265351577,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-022",
+            "time": 2.0,
+            "source_row": 193,
+            "prediction": 2.418063314634513,
+            "record_state": "observed",
+            "observation": 2.1002043679536206,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-022",
+            "time": 4.0,
+            "source_row": 194,
+            "prediction": 2.126555343134218,
+            "record_state": "observed",
+            "observation": 2.0864763904493238,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-022",
+            "time": 8.0,
+            "source_row": 195,
+            "prediction": 1.4320611797239038,
+            "record_state": "observed",
+            "observation": 1.2017783698587,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-022",
+            "time": 12.0,
+            "source_row": 196,
+            "prediction": 0.959059059828558,
+            "record_state": "observed",
+            "observation": 1.1740640265660816,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-022",
+            "time": 24.0,
+            "source_row": 197,
+            "prediction": 0.28804245049959665,
+            "record_state": "observed",
+            "observation": 0.24323679742260007,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-023",
+        "eta": [
+          0.09395169535751638,
+          -0.4130447226378821,
+          -0.20089823171064158
+        ],
+        "conditional_nll": -4.816155463582225,
+        "laplace_nll": 0.5731382513565237,
+        "hessian_log_determinant": 16.292218629105534,
+        "iterations": 6,
+        "converged": true,
+        "gradient_norm": 2.497972316926668e-09,
+        "predictions": [
+          {
+            "subject": "covrep-023",
+            "time": 0.25,
+            "source_row": 199,
+            "prediction": 1.5753906502635104,
+            "record_state": "observed",
+            "observation": 1.3738719595489166,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-023",
+            "time": 0.5,
+            "source_row": 200,
+            "prediction": 2.682464955172591,
+            "record_state": "observed",
+            "observation": 2.7763045370446,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-023",
+            "time": 1.0,
+            "source_row": 201,
+            "prediction": 3.9141433302234816,
+            "record_state": "observed",
+            "observation": 4.410525663585551,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-023",
+            "time": 2.0,
+            "source_row": 202,
+            "prediction": 4.274861981053747,
+            "record_state": "observed",
+            "observation": 4.02789056545645,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-023",
+            "time": 4.0,
+            "source_row": 203,
+            "prediction": 2.800619340574392,
+            "record_state": "observed",
+            "observation": 2.962315789222824,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-023",
+            "time": 8.0,
+            "source_row": 204,
+            "prediction": 0.7972207817576484,
+            "record_state": "observed",
+            "observation": 0.8064656871398305,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-023",
+            "time": 12.0,
+            "source_row": 205,
+            "prediction": 0.21230725663101635,
+            "record_state": "observed",
+            "observation": 0.1925135733806254,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-023",
+            "time": 24.0,
+            "source_row": 206,
+            "prediction": 0.003950072861403526,
+            "record_state": "observed",
+            "observation": 1e-06,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-024",
+        "eta": [
+          0.5881876232000268,
+          -0.12641981416022202,
+          0.42289751042767193
+        ],
+        "conditional_nll": -4.206279336657777,
+        "laplace_nll": 0.8114935687481437,
+        "hessian_log_determinant": 15.549177010039877,
+        "iterations": 103,
+        "converged": true,
+        "gradient_norm": 8.762651548835904e-06,
+        "predictions": [
+          {
+            "subject": "covrep-024",
+            "time": 0.25,
+            "source_row": 208,
+            "prediction": 1.9738948553354234,
+            "record_state": "observed",
+            "observation": 2.1302112363202665,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-024",
+            "time": 0.5,
+            "source_row": 209,
+            "prediction": 3.0308741794934115,
+            "record_state": "observed",
+            "observation": 3.111853877731667,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-024",
+            "time": 1.0,
+            "source_row": 210,
+            "prediction": 3.6836398774497683,
+            "record_state": "observed",
+            "observation": 3.310504574120434,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-024",
+            "time": 2.0,
+            "source_row": 211,
+            "prediction": 3.0378148525128776,
+            "record_state": "observed",
+            "observation": 3.0491157597904324,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-024",
+            "time": 4.0,
+            "source_row": 212,
+            "prediction": 1.4194076021056068,
+            "record_state": "observed",
+            "observation": 1.3728493825884074,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-024",
+            "time": 8.0,
+            "source_row": 213,
+            "prediction": 0.27773151338446406,
+            "record_state": "observed",
+            "observation": 0.26763165138652506,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-024",
+            "time": 12.0,
+            "source_row": 214,
+            "prediction": 0.05416087113587593,
+            "record_state": "observed",
+            "observation": 0.09419582132801801,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-024",
+            "time": 24.0,
+            "source_row": 215,
+            "prediction": 0.0004016542107111834,
+            "record_state": "observed",
+            "observation": 0.050907259664186806,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-025",
+        "eta": [
+          -0.4130143141789706,
+          -0.34831953848428693,
+          0.21029582259309218
+        ],
+        "conditional_nll": -0.009404607461616754,
+        "laplace_nll": 5.458103244778142,
+        "hessian_log_determinant": 16.448646903707555,
+        "iterations": 6,
+        "converged": true,
+        "gradient_norm": 8.6762862599468e-07,
+        "predictions": [
+          {
+            "subject": "covrep-025",
+            "time": 0.25,
+            "source_row": 217,
+            "prediction": 2.1380468422045085,
+            "record_state": "observed",
+            "observation": 2.099759384966398,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-025",
+            "time": 0.5,
+            "source_row": 218,
+            "prediction": 3.5166614348856795,
+            "record_state": "observed",
+            "observation": 3.618726151601926,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-025",
+            "time": 1.0,
+            "source_row": 219,
+            "prediction": 4.879137342569052,
+            "record_state": "observed",
+            "observation": 5.528046292644913,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-025",
+            "time": 2.0,
+            "source_row": 220,
+            "prediction": 5.154795441192237,
+            "record_state": "observed",
+            "observation": 4.309653966004844,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-025",
+            "time": 4.0,
+            "source_row": 221,
+            "prediction": 3.809704537609005,
+            "record_state": "observed",
+            "observation": 3.847034663282629,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-025",
+            "time": 8.0,
+            "source_row": 222,
+            "prediction": 1.8099829179572144,
+            "record_state": "observed",
+            "observation": 2.0712798294768695,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-025",
+            "time": 12.0,
+            "source_row": 223,
+            "prediction": 0.8551028674594952,
+            "record_state": "observed",
+            "observation": 0.7872930737001124,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-025",
+            "time": 24.0,
+            "source_row": 224,
+            "prediction": 0.0901588848931512,
+            "record_state": "observed",
+            "observation": 0.09568179312868907,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-026",
+        "eta": [
+          -0.3975152068875314,
+          0.2975006539796631,
+          -0.1394129413732314
+        ],
+        "conditional_nll": -2.289858501778211,
+        "laplace_nll": 3.052364562163238,
+        "hessian_log_determinant": 16.198077327110934,
+        "iterations": 84,
+        "converged": true,
+        "gradient_norm": 9.034840526226298e-06,
+        "predictions": [
+          {
+            "subject": "covrep-026",
+            "time": 0.25,
+            "source_row": 226,
+            "prediction": 0.8419069941836699,
+            "record_state": "observed",
+            "observation": 0.7356909430858808,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-026",
+            "time": 0.5,
+            "source_row": 227,
+            "prediction": 1.4696889909817703,
+            "record_state": "observed",
+            "observation": 1.639998985798549,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-026",
+            "time": 1.0,
+            "source_row": 228,
+            "prediction": 2.2702251231569464,
+            "record_state": "observed",
+            "observation": 1.9725606159862428,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-026",
+            "time": 2.0,
+            "source_row": 229,
+            "prediction": 2.853912487817934,
+            "record_state": "observed",
+            "observation": 3.363555718919412,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-026",
+            "time": 4.0,
+            "source_row": 230,
+            "prediction": 2.691268919896087,
+            "record_state": "observed",
+            "observation": 2.5136853383313205,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-026",
+            "time": 8.0,
+            "source_row": 231,
+            "prediction": 1.846722666838269,
+            "record_state": "observed",
+            "observation": 1.7219866062113254,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-026",
+            "time": 12.0,
+            "source_row": 232,
+            "prediction": 1.2394557324637119,
+            "record_state": "observed",
+            "observation": 1.339729284664927,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-026",
+            "time": 24.0,
+            "source_row": 233,
+            "prediction": 0.374158680298024,
+            "record_state": "observed",
+            "observation": 0.3871961109149012,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-027",
+        "eta": [
+          -0.2500410312580369,
+          -0.1307667098505149,
+          0.022948126627452204
+        ],
+        "conditional_nll": -2.0694808663288113,
+        "laplace_nll": 3.4281372549933136,
+        "hessian_log_determinant": 16.508867441872287,
+        "iterations": 5,
+        "converged": true,
+        "gradient_norm": 8.577203020573287e-08,
+        "predictions": [
+          {
+            "subject": "covrep-027",
+            "time": 0.25,
+            "source_row": 235,
+            "prediction": 1.471643996298801,
+            "record_state": "observed",
+            "observation": 1.292465447481689,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-027",
+            "time": 0.5,
+            "source_row": 236,
+            "prediction": 2.4904177329242323,
+            "record_state": "observed",
+            "observation": 2.769016314415698,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-027",
+            "time": 1.0,
+            "source_row": 237,
+            "prediction": 3.6267683542598093,
+            "record_state": "observed",
+            "observation": 3.92794806150561,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-027",
+            "time": 2.0,
+            "source_row": 238,
+            "prediction": 4.099227878320909,
+            "record_state": "observed",
+            "observation": 3.716884088809519,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-027",
+            "time": 4.0,
+            "source_row": 239,
+            "prediction": 3.225917994338676,
+            "record_state": "observed",
+            "observation": 3.263496690976582,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-027",
+            "time": 8.0,
+            "source_row": 240,
+            "prediction": 1.6096714801186003,
+            "record_state": "observed",
+            "observation": 1.5922628297719998,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-027",
+            "time": 12.0,
+            "source_row": 241,
+            "prediction": 0.7915197831825457,
+            "record_state": "observed",
+            "observation": 0.8955534542129268,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-027",
+            "time": 24.0,
+            "source_row": 242,
+            "prediction": 0.09404787272651789,
+            "record_state": "observed",
+            "observation": 0.007454389351568308,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-028",
+        "eta": [
+          0.356809614366643,
+          -0.5738129854831502,
+          0.37788889826035615
+        ],
+        "conditional_nll": -3.7494358542788673,
+        "laplace_nll": 1.4204798824793463,
+        "hessian_log_determinant": 15.853462672744463,
+        "iterations": 122,
+        "converged": true,
+        "gradient_norm": 9.282272193471721e-06,
+        "predictions": [
+          {
+            "subject": "covrep-028",
+            "time": 0.25,
+            "source_row": 244,
+            "prediction": 2.9414725837529114,
+            "record_state": "observed",
+            "observation": 3.1935426134282805,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-028",
+            "time": 0.5,
+            "source_row": 245,
+            "prediction": 4.4898240365943245,
+            "record_state": "observed",
+            "observation": 4.304668539185091,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-028",
+            "time": 1.0,
+            "source_row": 246,
+            "prediction": 5.354745728677058,
+            "record_state": "observed",
+            "observation": 5.556649933190448,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-028",
+            "time": 2.0,
+            "source_row": 247,
+            "prediction": 4.154007768080397,
+            "record_state": "observed",
+            "observation": 3.7799549943687087,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-028",
+            "time": 4.0,
+            "source_row": 248,
+            "prediction": 1.6314524963136583,
+            "record_state": "observed",
+            "observation": 1.7118510758761425,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-028",
+            "time": 8.0,
+            "source_row": 249,
+            "prediction": 0.21599140709440368,
+            "record_state": "observed",
+            "observation": 0.20512340907399362,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-028",
+            "time": 12.0,
+            "source_row": 250,
+            "prediction": 0.028400759081688022,
+            "record_state": "observed",
+            "observation": 0.011208932666107386,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-028",
+            "time": 24.0,
+            "source_row": 251,
+            "prediction": 6.455781067480373e-05,
+            "record_state": "observed",
+            "observation": 1e-06,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-029",
+        "eta": [
+          -0.1391910307932167,
+          -0.16300816867145385,
+          0.03933077233577449
+        ],
+        "conditional_nll": -4.360691814229096,
+        "laplace_nll": 1.0772207318135636,
+        "hessian_log_determinant": 16.389456291313355,
+        "iterations": 5,
+        "converged": true,
+        "gradient_norm": 3.520632098416028e-08,
+        "predictions": [
+          {
+            "subject": "covrep-029",
+            "time": 0.25,
+            "source_row": 253,
+            "prediction": 1.535747693063984,
+            "record_state": "observed",
+            "observation": 1.3835571268914288,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-029",
+            "time": 0.5,
+            "source_row": 254,
+            "prediction": 2.5831892516464503,
+            "record_state": "observed",
+            "observation": 2.87071953734361,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-029",
+            "time": 1.0,
+            "source_row": 255,
+            "prediction": 3.715709202408339,
+            "record_state": "observed",
+            "observation": 3.6166960926911154,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-029",
+            "time": 2.0,
+            "source_row": 256,
+            "prediction": 4.094088867114443,
+            "record_state": "observed",
+            "observation": 4.43959847939914,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-029",
+            "time": 4.0,
+            "source_row": 257,
+            "prediction": 3.05533565956253,
+            "record_state": "observed",
+            "observation": 3.1101059498433945,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-029",
+            "time": 8.0,
+            "source_row": 258,
+            "prediction": 1.3673731477618354,
+            "record_state": "observed",
+            "observation": 1.2236740905790042,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-029",
+            "time": 12.0,
+            "source_row": 259,
+            "prediction": 0.6028075157742859,
+            "record_state": "observed",
+            "observation": 0.647856176002797,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-029",
+            "time": 24.0,
+            "source_row": 260,
+            "prediction": 0.05161200568235978,
+            "record_state": "observed",
+            "observation": 0.08517066241455856,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-030",
+        "eta": [
+          -0.017579743592621905,
+          0.13144713755461504,
+          -0.20681777691049505
+        ],
+        "conditional_nll": -5.2379098687320695,
+        "laplace_nll": 0.009793099651461024,
+        "hessian_log_determinant": 16.009037135995097,
+        "iterations": 7,
+        "converged": true,
+        "gradient_norm": 3.4230919779157467e-12,
+        "predictions": [
+          {
+            "subject": "covrep-030",
+            "time": 0.25,
+            "source_row": 262,
+            "prediction": 0.9280840834261215,
+            "record_state": "observed",
+            "observation": 0.9756824799958865,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-030",
+            "time": 0.5,
+            "source_row": 263,
+            "prediction": 1.6161321082331694,
+            "record_state": "observed",
+            "observation": 1.5828248445024542,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-030",
+            "time": 1.0,
+            "source_row": 264,
+            "prediction": 2.4748901254320788,
+            "record_state": "observed",
+            "observation": 2.438022064019277,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-030",
+            "time": 2.0,
+            "source_row": 265,
+            "prediction": 3.0159235843858916,
+            "record_state": "observed",
+            "observation": 3.040913351471779,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-030",
+            "time": 4.0,
+            "source_row": 266,
+            "prediction": 2.5651542912958663,
+            "record_state": "observed",
+            "observation": 2.302167171693367,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-030",
+            "time": 8.0,
+            "source_row": 267,
+            "prediction": 1.3393598260969721,
+            "record_state": "observed",
+            "observation": 1.537872407066428,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-030",
+            "time": 12.0,
+            "source_row": 268,
+            "prediction": 0.673348083975087,
+            "record_state": "observed",
+            "observation": 0.6812331048835631,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-030",
+            "time": 24.0,
+            "source_row": 269,
+            "prediction": 0.08516725788199488,
+            "record_state": "observed",
+            "observation": 1e-06,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-031",
+        "eta": [
+          0.07769362210578129,
+          -0.02329412716357586,
+          0.42020178030486277
+        ],
+        "conditional_nll": -2.535137709018062,
+        "laplace_nll": 2.8342101499035244,
+        "hessian_log_determinant": 16.25232691707121,
+        "iterations": 6,
+        "converged": true,
+        "gradient_norm": 9.085272846139654e-10,
+        "predictions": [
+          {
+            "subject": "covrep-031",
+            "time": 0.25,
+            "source_row": 271,
+            "prediction": 1.8215129979694378,
+            "record_state": "observed",
+            "observation": 2.063048095227344,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-031",
+            "time": 0.5,
+            "source_row": 272,
+            "prediction": 2.8772098442180614,
+            "record_state": "observed",
+            "observation": 2.8702612189735763,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-031",
+            "time": 1.0,
+            "source_row": 273,
+            "prediction": 3.7301494024329283,
+            "record_state": "observed",
+            "observation": 3.0626685857846705,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-031",
+            "time": 2.0,
+            "source_row": 274,
+            "prediction": 3.590098613981832,
+            "record_state": "observed",
+            "observation": 3.7548331093712677,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-031",
+            "time": 4.0,
+            "source_row": 275,
+            "prediction": 2.399358847890615,
+            "record_state": "observed",
+            "observation": 2.5107470389366915,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-031",
+            "time": 8.0,
+            "source_row": 276,
+            "prediction": 0.9918487652158318,
+            "record_state": "observed",
+            "observation": 0.8631723984841004,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-031",
+            "time": 12.0,
+            "source_row": 277,
+            "prediction": 0.40934683671067706,
+            "record_state": "observed",
+            "observation": 0.47118637981771655,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-031",
+            "time": 24.0,
+            "source_row": 278,
+            "prediction": 0.028775703382718676,
+            "record_state": "observed",
+            "observation": 1e-06,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-032",
+        "eta": [
+          0.048924137200729224,
+          0.5809758049328492,
+          -0.07618714716461766
+        ],
+        "conditional_nll": -6.290156494509793,
+        "laplace_nll": -1.3262793439198552,
+        "hessian_log_determinant": 15.441385500407911,
+        "iterations": 46,
+        "converged": true,
+        "gradient_norm": 7.239192079034936e-06,
+        "predictions": [
+          {
+            "subject": "covrep-032",
+            "time": 0.25,
+            "source_row": 280,
+            "prediction": 0.6684424371341907,
+            "record_state": "observed",
+            "observation": 0.7575113854802301,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-032",
+            "time": 0.5,
+            "source_row": 281,
+            "prediction": 1.1553087867695508,
+            "record_state": "observed",
+            "observation": 0.9723248640227125,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-032",
+            "time": 1.0,
+            "source_row": 282,
+            "prediction": 1.7519781027999632,
+            "record_state": "observed",
+            "observation": 1.7942545790291708,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-032",
+            "time": 2.0,
+            "source_row": 283,
+            "prediction": 2.13402930299044,
+            "record_state": "observed",
+            "observation": 2.163799491165179,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-032",
+            "time": 4.0,
+            "source_row": 284,
+            "prediction": 1.9180328105310327,
+            "record_state": "observed",
+            "observation": 1.893754721880819,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-032",
+            "time": 8.0,
+            "source_row": 285,
+            "prediction": 1.221319413040738,
+            "record_state": "observed",
+            "observation": 1.310776698535946,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-032",
+            "time": 12.0,
+            "source_row": 286,
+            "prediction": 0.7636520429149904,
+            "record_state": "observed",
+            "observation": 0.6763040139200001,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-032",
+            "time": 24.0,
+            "source_row": 287,
+            "prediction": 0.18648712507969453,
+            "record_state": "observed",
+            "observation": 0.22128813707829686,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-033",
+        "eta": [
+          -0.05446263736295418,
+          0.3238503093824674,
+          -0.1403459704658278
+        ],
+        "conditional_nll": -6.443640667299034,
+        "laplace_nll": -1.2497930255959369,
+        "hessian_log_determinant": 15.90132648263423,
+        "iterations": 57,
+        "converged": true,
+        "gradient_norm": 7.879873892540877e-06,
+        "predictions": [
+          {
+            "subject": "covrep-033",
+            "time": 0.25,
+            "source_row": 289,
+            "prediction": 0.8153978271302194,
+            "record_state": "observed",
+            "observation": 0.766018994091965,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-033",
+            "time": 0.5,
+            "source_row": 290,
+            "prediction": 1.4162056616898169,
+            "record_state": "observed",
+            "observation": 1.3881217940086377,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-033",
+            "time": 1.0,
+            "source_row": 291,
+            "prediction": 2.1631978845805793,
+            "record_state": "observed",
+            "observation": 2.244328596375774,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-033",
+            "time": 2.0,
+            "source_row": 292,
+            "prediction": 2.6486400118487694,
+            "record_state": "observed",
+            "observation": 2.9816640708012137,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-033",
+            "time": 4.0,
+            "source_row": 293,
+            "prediction": 2.342834900122886,
+            "record_state": "observed",
+            "observation": 2.019887093271739,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-033",
+            "time": 8.0,
+            "source_row": 294,
+            "prediction": 1.3905355120421254,
+            "record_state": "observed",
+            "observation": 1.4101009922704604,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-033",
+            "time": 12.0,
+            "source_row": 295,
+            "prediction": 0.8044227494723961,
+            "record_state": "observed",
+            "observation": 0.8487680728978019,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-033",
+            "time": 24.0,
+            "source_row": 296,
+            "prediction": 0.15541598978747556,
+            "record_state": "observed",
+            "observation": 0.14567257911906895,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-034",
+        "eta": [
+          0.007464486416314329,
+          0.13754726785037272,
+          0.09659016300344603
+        ],
+        "conditional_nll": -3.675794607603296,
+        "laplace_nll": 1.641669560651279,
+        "hessian_log_determinant": 16.148559535737185,
+        "iterations": 5,
+        "converged": true,
+        "gradient_norm": 5.0858399991241786e-11,
+        "predictions": [
+          {
+            "subject": "covrep-034",
+            "time": 0.25,
+            "source_row": 298,
+            "prediction": 1.1981328334527253,
+            "record_state": "observed",
+            "observation": 1.0146673794576024,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-034",
+            "time": 0.5,
+            "source_row": 299,
+            "prediction": 2.007673451561175,
+            "record_state": "observed",
+            "observation": 2.237591336487482,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-034",
+            "time": 1.0,
+            "source_row": 300,
+            "prediction": 2.8757042653266445,
+            "record_state": "observed",
+            "observation": 3.196052253444306,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-034",
+            "time": 2.0,
+            "source_row": 301,
+            "prediction": 3.1794756334972094,
+            "record_state": "observed",
+            "observation": 2.829045990703217,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-034",
+            "time": 4.0,
+            "source_row": 302,
+            "prediction": 2.463956738786352,
+            "record_state": "observed",
+            "observation": 2.5065939112626214,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-034",
+            "time": 8.0,
+            "source_row": 303,
+            "prediction": 1.2330724230873757,
+            "record_state": "observed",
+            "observation": 1.1210798082123337,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-034",
+            "time": 12.0,
+            "source_row": 304,
+            "prediction": 0.6109097488251407,
+            "record_state": "observed",
+            "observation": 0.697953739217018,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-034",
+            "time": 24.0,
+            "source_row": 305,
+            "prediction": 0.0742691544423657,
+            "record_state": "observed",
+            "observation": 0.021493429635509688,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-035",
+        "eta": [
+          0.09398155052739184,
+          -0.709013605715229,
+          0.05024285240134515
+        ],
+        "conditional_nll": -4.034369594893602,
+        "laplace_nll": 1.391601236057935,
+        "hessian_log_determinant": 16.36557286113111,
+        "iterations": 8,
+        "converged": true,
+        "gradient_norm": 2.9080322588538237e-11,
+        "predictions": [
+          {
+            "subject": "covrep-035",
+            "time": 0.25,
+            "source_row": 307,
+            "prediction": 2.593265739785385,
+            "record_state": "observed",
+            "observation": 2.4361519520768535,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-035",
+            "time": 0.5,
+            "source_row": 308,
+            "prediction": 4.211066823220477,
+            "record_state": "observed",
+            "observation": 4.620538093205634,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-035",
+            "time": 1.0,
+            "source_row": 309,
+            "prediction": 5.609316811635848,
+            "record_state": "observed",
+            "observation": 5.497000625495352,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-035",
+            "time": 2.0,
+            "source_row": 310,
+            "prediction": 5.177595383066563,
+            "record_state": "observed",
+            "observation": 5.428835903681595,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-035",
+            "time": 4.0,
+            "source_row": 311,
+            "prediction": 2.535144379784692,
+            "record_state": "observed",
+            "observation": 2.5537533770101457,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-035",
+            "time": 8.0,
+            "source_row": 312,
+            "prediction": 0.44135298051604654,
+            "record_state": "observed",
+            "observation": 0.44845910312665593,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-035",
+            "time": 12.0,
+            "source_row": 313,
+            "prediction": 0.07410517893230913,
+            "record_state": "observed",
+            "observation": 0.04694628299058038,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-035",
+            "time": 24.0,
+            "source_row": 314,
+            "prediction": 0.0003493159361250065,
+            "record_state": "observed",
+            "observation": 0.019562605670828195,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-036",
+        "eta": [
+          0.08518593763067553,
+          0.3855530315518648,
+          -0.06259562744032289
+        ],
+        "conditional_nll": -6.42261398739089,
+        "laplace_nll": -1.2932836351067656,
+        "hessian_log_determinant": 15.772291903796285,
+        "iterations": 51,
+        "converged": true,
+        "gradient_norm": 9.192213791805151e-06,
+        "predictions": [
+          {
+            "subject": "covrep-036",
+            "time": 0.25,
+            "source_row": 316,
+            "prediction": 0.8190578210091676,
+            "record_state": "observed",
+            "observation": 0.8284387442795085,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-036",
+            "time": 0.5,
+            "source_row": 317,
+            "prediction": 1.4072041190269107,
+            "record_state": "observed",
+            "observation": 1.3146539873581127,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-036",
+            "time": 1.0,
+            "source_row": 318,
+            "prediction": 2.1076833354265374,
+            "record_state": "observed",
+            "observation": 2.334424079168684,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-036",
+            "time": 2.0,
+            "source_row": 319,
+            "prediction": 2.5003022297440487,
+            "record_state": "observed",
+            "observation": 2.4055564808264975,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-036",
+            "time": 4.0,
+            "source_row": 320,
+            "prediction": 2.121666305239163,
+            "record_state": "observed",
+            "observation": 1.8843098025190324,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-036",
+            "time": 8.0,
+            "source_row": 321,
+            "prediction": 1.1965990095251913,
+            "record_state": "observed",
+            "observation": 1.294761280268227,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-036",
+            "time": 12.0,
+            "source_row": 322,
+            "prediction": 0.6619502215797101,
+            "record_state": "observed",
+            "observation": 0.7018618054162677,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-036",
+            "time": 24.0,
+            "source_row": 323,
+            "prediction": 0.11193150111590457,
+            "record_state": "observed",
+            "observation": 0.054590684090414614,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-037",
+        "eta": [
+          -0.19282638847717212,
+          -0.0927998851715061,
+          0.22284338942767257
+        ],
+        "conditional_nll": -4.1528920249858015,
+        "laplace_nll": 1.2181887712818757,
+        "hessian_log_determinant": 16.25579279176339,
+        "iterations": 6,
+        "converged": true,
+        "gradient_norm": 1.178778536989373e-12,
+        "predictions": [
+          {
+            "subject": "covrep-037",
+            "time": 0.25,
+            "source_row": 325,
+            "prediction": 1.674589427518998,
+            "record_state": "observed",
+            "observation": 1.5848146270857348,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-037",
+            "time": 0.5,
+            "source_row": 326,
+            "prediction": 2.751574926763151,
+            "record_state": "observed",
+            "observation": 2.7862331730309036,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-037",
+            "time": 1.0,
+            "source_row": 327,
+            "prediction": 3.8135845200618617,
+            "record_state": "observed",
+            "observation": 4.415974013620061,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-037",
+            "time": 2.0,
+            "source_row": 328,
+            "prediction": 4.033617381444515,
+            "record_state": "observed",
+            "observation": 3.860262449579051,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-037",
+            "time": 4.0,
+            "source_row": 329,
+            "prediction": 3.0097491324982144,
+            "record_state": "observed",
+            "observation": 2.926383686975595,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-037",
+            "time": 8.0,
+            "source_row": 330,
+            "prediction": 1.4668455394616058,
+            "record_state": "observed",
+            "observation": 1.4535767695634267,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-037",
+            "time": 12.0,
+            "source_row": 331,
+            "prediction": 0.7112648233182248,
+            "record_state": "observed",
+            "observation": 0.7183108538115782,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-037",
+            "time": 24.0,
+            "source_row": 332,
+            "prediction": 0.08108457222760104,
+            "record_state": "observed",
+            "observation": 0.1265880935912705,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-038",
+        "eta": [
+          0.06008733336150414,
+          0.5782445365110722,
+          0.3503325935427576
+        ],
+        "conditional_nll": -2.578631724847553,
+        "laplace_nll": 2.5226245956507696,
+        "hessian_log_determinant": 15.716143840224682,
+        "iterations": 44,
+        "converged": true,
+        "gradient_norm": 8.511933261949576e-06,
+        "predictions": [
+          {
+            "subject": "covrep-038",
+            "time": 0.25,
+            "source_row": 334,
+            "prediction": 0.9572027464800843,
+            "record_state": "observed",
+            "observation": 0.8860720472607002,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-038",
+            "time": 0.5,
+            "source_row": 335,
+            "prediction": 1.5543678274086525,
+            "record_state": "observed",
+            "observation": 1.8164723824465492,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-038",
+            "time": 1.0,
+            "source_row": 336,
+            "prediction": 2.127706025601596,
+            "record_state": "observed",
+            "observation": 1.9589268983104469,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-038",
+            "time": 2.0,
+            "source_row": 337,
+            "prediction": 2.2761199695476986,
+            "record_state": "observed",
+            "observation": 2.430594283063693,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-038",
+            "time": 4.0,
+            "source_row": 338,
+            "prediction": 1.8690406801082735,
+            "record_state": "observed",
+            "observation": 1.668773636604241,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-038",
+            "time": 8.0,
+            "source_row": 339,
+            "prediction": 1.1626467635926643,
+            "record_state": "observed",
+            "observation": 0.9436273359636929,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-038",
+            "time": 12.0,
+            "source_row": 340,
+            "prediction": 0.7219557081311614,
+            "record_state": "observed",
+            "observation": 0.8415560334610507,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-038",
+            "time": 24.0,
+            "source_row": 341,
+            "prediction": 0.17286011156114475,
+            "record_state": "observed",
+            "observation": 0.16850113901673686,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-039",
+        "eta": [
+          -0.026481867793424627,
+          0.319219626095077,
+          0.21927488389975086
+        ],
+        "conditional_nll": -4.211175993843928,
+        "laplace_nll": 1.0093642465692843,
+        "hessian_log_determinant": 15.95471168005446,
+        "iterations": 6,
+        "converged": true,
+        "gradient_norm": 2.0649406941691554e-09,
+        "predictions": [
+          {
+            "subject": "covrep-039",
+            "time": 0.25,
+            "source_row": 343,
+            "prediction": 1.111612377932223,
+            "record_state": "observed",
+            "observation": 1.0452117513644854,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-039",
+            "time": 0.5,
+            "source_row": 344,
+            "prediction": 1.8380707910181846,
+            "record_state": "observed",
+            "observation": 2.0065251601817673,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-039",
+            "time": 1.0,
+            "source_row": 345,
+            "prediction": 2.583243811002015,
+            "record_state": "observed",
+            "observation": 2.5165599931764633,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-039",
+            "time": 2.0,
+            "source_row": 346,
+            "prediction": 2.8220455077659743,
+            "record_state": "observed",
+            "observation": 3.2235027910682215,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-039",
+            "time": 4.0,
+            "source_row": 347,
+            "prediction": 2.2684151958468846,
+            "record_state": "observed",
+            "observation": 1.857191250625866,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-039",
+            "time": 8.0,
+            "source_row": 348,
+            "prediction": 1.2935122926021903,
+            "record_state": "observed",
+            "observation": 1.2102919913812744,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-039",
+            "time": 12.0,
+            "source_row": 349,
+            "prediction": 0.7343291879314678,
+            "record_state": "observed",
+            "observation": 0.78703091474453,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-039",
+            "time": 24.0,
+            "source_row": 350,
+            "prediction": 0.1343462718571068,
+            "record_state": "observed",
+            "observation": 0.1580115833829908,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-040",
+        "eta": [
+          0.10561208740970024,
+          0.9373648331909981,
+          -0.23405511034950424
+        ],
+        "conditional_nll": -3.4143987436410805,
+        "laplace_nll": 1.2290155529115139,
+        "hessian_log_determinant": 14.800459792333225,
+        "iterations": 16,
+        "converged": true,
+        "gradient_norm": 5.520306580592142e-06,
+        "predictions": [
+          {
+            "subject": "covrep-040",
+            "time": 0.25,
+            "source_row": 352,
+            "prediction": 0.40918083093562685,
+            "record_state": "observed",
+            "observation": 0.40047819008891866,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-040",
+            "time": 0.5,
+            "source_row": 353,
+            "prediction": 0.7230839804907767,
+            "record_state": "observed",
+            "observation": 0.8247081058765972,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-040",
+            "time": 1.0,
+            "source_row": 354,
+            "prediction": 1.1420535139684305,
+            "record_state": "observed",
+            "observation": 0.9765511003640746,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-040",
+            "time": 2.0,
+            "source_row": 355,
+            "prediction": 1.4886981595730722,
+            "record_state": "observed",
+            "observation": 1.4685272929461184,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-040",
+            "time": 4.0,
+            "source_row": 356,
+            "prediction": 1.4736543293149311,
+            "record_state": "observed",
+            "observation": 1.1936119590338636,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-040",
+            "time": 8.0,
+            "source_row": 357,
+            "prediction": 1.0733298607981534,
+            "record_state": "observed",
+            "observation": 1.1946595662050257,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-040",
+            "time": 12.0,
+            "source_row": 358,
+            "prediction": 0.7584437884417391,
+            "record_state": "observed",
+            "observation": 0.8590360517734237,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-040",
+            "time": 24.0,
+            "source_row": 359,
+            "prediction": 0.2668308819437104,
+            "record_state": "observed",
+            "observation": 0.19822402313269682,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-041",
+        "eta": [
+          0.19919263508611035,
+          0.4695659934127677,
+          0.14759552391162065
+        ],
+        "conditional_nll": -6.269607528388786,
+        "laplace_nll": -1.3115189289609535,
+        "hessian_log_determinant": 15.4298083980837,
+        "iterations": 7,
+        "converged": true,
+        "gradient_norm": 3.184452849376739e-07,
+        "predictions": [
+          {
+            "subject": "covrep-041",
+            "time": 0.25,
+            "source_row": 361,
+            "prediction": 0.899919702511642,
+            "record_state": "observed",
+            "observation": 0.8871252110717124,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-041",
+            "time": 0.5,
+            "source_row": 362,
+            "prediction": 1.5018448635833972,
+            "record_state": "observed",
+            "observation": 1.6853309623844306,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-041",
+            "time": 1.0,
+            "source_row": 363,
+            "prediction": 2.1407163528504483,
+            "record_state": "observed",
+            "observation": 1.9268171795330837,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-041",
+            "time": 2.0,
+            "source_row": 364,
+            "prediction": 2.370457596407092,
+            "record_state": "observed",
+            "observation": 2.288716444905298,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-041",
+            "time": 4.0,
+            "source_row": 365,
+            "prediction": 1.893713257068137,
+            "record_state": "observed",
+            "observation": 1.9429454542384732,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-041",
+            "time": 8.0,
+            "source_row": 366,
+            "prediction": 1.0357251227939557,
+            "record_state": "observed",
+            "observation": 1.0702398846826104,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-041",
+            "time": 12.0,
+            "source_row": 367,
+            "prediction": 0.5625224055003384,
+            "record_state": "observed",
+            "observation": 0.498282804125748,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-041",
+            "time": 24.0,
+            "source_row": 368,
+            "prediction": 0.09010759328960385,
+            "record_state": "observed",
+            "observation": 0.1491007006675944,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-042",
+        "eta": [
+          0.28586284787045235,
+          -0.6353777906340603,
+          0.29481759965732107
+        ],
+        "conditional_nll": -3.8237134351784157,
+        "laplace_nll": 1.3967640085490864,
+        "hessian_log_determinant": 15.95458608668304,
+        "iterations": 99,
+        "converged": true,
+        "gradient_norm": 9.407970866642832e-06,
+        "predictions": [
+          {
+            "subject": "covrep-042",
+            "time": 0.25,
+            "source_row": 370,
+            "prediction": 2.928876153444172,
+            "record_state": "observed",
+            "observation": 3.021568335408576,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-042",
+            "time": 0.5,
+            "source_row": 371,
+            "prediction": 4.540790174886221,
+            "record_state": "observed",
+            "observation": 4.725986928545527,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-042",
+            "time": 1.0,
+            "source_row": 372,
+            "prediction": 5.560640007248208,
+            "record_state": "observed",
+            "observation": 5.683362308691006,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-042",
+            "time": 2.0,
+            "source_row": 373,
+            "prediction": 4.474225095189689,
+            "record_state": "observed",
+            "observation": 3.9960912267271635,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-042",
+            "time": 4.0,
+            "source_row": 374,
+            "prediction": 1.8160755492117429,
+            "record_state": "observed",
+            "observation": 1.9513381252467907,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-042",
+            "time": 8.0,
+            "source_row": 375,
+            "prediction": 0.2462343035336377,
+            "record_state": "observed",
+            "observation": 0.2280172256467859,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-042",
+            "time": 12.0,
+            "source_row": 376,
+            "prediction": 0.0329996784339989,
+            "record_state": "observed",
+            "observation": 0.01205604628290095,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-042",
+            "time": 24.0,
+            "source_row": 377,
+            "prediction": 7.9398675889008e-05,
+            "record_state": "observed",
+            "observation": 1e-06,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-043",
+        "eta": [
+          0.023142919970032892,
+          0.2871100232584031,
+          0.01241681867511856
+        ],
+        "conditional_nll": -7.954198463352197,
+        "laplace_nll": -2.7568794108436188,
+        "hessian_log_determinant": 15.908269304245193,
+        "iterations": 6,
+        "converged": true,
+        "gradient_norm": 1.0075070627614179e-07,
+        "predictions": [
+          {
+            "subject": "covrep-043",
+            "time": 0.25,
+            "source_row": 379,
+            "prediction": 0.9633194666163156,
+            "record_state": "observed",
+            "observation": 1.006583792425815,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-043",
+            "time": 0.5,
+            "source_row": 380,
+            "prediction": 1.6380039750010094,
+            "record_state": "observed",
+            "observation": 1.6944694499001796,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-043",
+            "time": 1.0,
+            "source_row": 381,
+            "prediction": 2.409156579137993,
+            "record_state": "observed",
+            "observation": 2.299218750507271,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-043",
+            "time": 2.0,
+            "source_row": 382,
+            "prediction": 2.7809551447350014,
+            "record_state": "observed",
+            "observation": 2.6322952365425882,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-043",
+            "time": 4.0,
+            "source_row": 383,
+            "prediction": 2.2902330549799936,
+            "record_state": "observed",
+            "observation": 2.372864333250467,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-043",
+            "time": 8.0,
+            "source_row": 384,
+            "prediction": 1.256688880199392,
+            "record_state": "observed",
+            "observation": 1.2784978498406845,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-043",
+            "time": 12.0,
+            "source_row": 385,
+            "prediction": 0.679963406525933,
+            "record_state": "observed",
+            "observation": 0.700276316237898,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-043",
+            "time": 24.0,
+            "source_row": 386,
+            "prediction": 0.1076456478838237,
+            "record_state": "observed",
+            "observation": 0.088230408266527,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-044",
+        "eta": [
+          0.44015818122722744,
+          0.18383194230255775,
+          0.02757022706869972
+        ],
+        "conditional_nll": -6.496335919162123,
+        "laplace_nll": -1.3692950103955766,
+        "hessian_log_determinant": 15.767713016761128,
+        "iterations": 12,
+        "converged": true,
+        "gradient_norm": 6.476375403350888e-06,
+        "predictions": [
+          {
+            "subject": "covrep-044",
+            "time": 0.25,
+            "source_row": 388,
+            "prediction": 1.067352074991653,
+            "record_state": "observed",
+            "observation": 1.1640729469960487,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-044",
+            "time": 0.5,
+            "source_row": 389,
+            "prediction": 1.7846828920277027,
+            "record_state": "observed",
+            "observation": 1.6070293029006169,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-044",
+            "time": 1.0,
+            "source_row": 390,
+            "prediction": 2.531512813853299,
+            "record_state": "observed",
+            "observation": 2.4729001049970654,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-044",
+            "time": 2.0,
+            "source_row": 391,
+            "prediction": 2.6923087090747697,
+            "record_state": "observed",
+            "observation": 2.9218478592723467,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-044",
+            "time": 4.0,
+            "source_row": 392,
+            "prediction": 1.8340435889834135,
+            "record_state": "observed",
+            "observation": 1.619095746277039,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-044",
+            "time": 8.0,
+            "source_row": 393,
+            "prediction": 0.6655209436943561,
+            "record_state": "observed",
+            "observation": 0.7094811924353188,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-044",
+            "time": 12.0,
+            "source_row": 394,
+            "prediction": 0.23680379071090846,
+            "record_state": "observed",
+            "observation": 0.21482012685165627,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-044",
+            "time": 24.0,
+            "source_row": 395,
+            "prediction": 0.01065492337131833,
+            "record_state": "observed",
+            "observation": 0.018551401817848704,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-045",
+        "eta": [
+          -0.0883443990315178,
+          -0.2742213608008806,
+          0.07779356329753602
+        ],
+        "conditional_nll": -4.853670786685365,
+        "laplace_nll": 0.6201341646589342,
+        "hessian_log_determinant": 16.461241101916634,
+        "iterations": 6,
+        "converged": true,
+        "gradient_norm": 2.2253280109815155e-11,
+        "predictions": [
+          {
+            "subject": "covrep-045",
+            "time": 0.25,
+            "source_row": 397,
+            "prediction": 1.7649843166457486,
+            "record_state": "observed",
+            "observation": 1.6643117629535926,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-045",
+            "time": 0.5,
+            "source_row": 398,
+            "prediction": 2.9380253626032804,
+            "record_state": "observed",
+            "observation": 3.3007004499951247,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-045",
+            "time": 1.0,
+            "source_row": 399,
+            "prediction": 4.140706392955121,
+            "record_state": "observed",
+            "observation": 4.105903439673215,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-045",
+            "time": 2.0,
+            "source_row": 400,
+            "prediction": 4.386186679936045,
+            "record_state": "observed",
+            "observation": 4.045596957931021,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-045",
+            "time": 4.0,
+            "source_row": 401,
+            "prediction": 3.037149606786266,
+            "record_state": "observed",
+            "observation": 3.196998110344842,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-045",
+            "time": 8.0,
+            "source_row": 402,
+            "prediction": 1.1758850101615197,
+            "record_state": "observed",
+            "observation": 1.2393145565904495,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-045",
+            "time": 12.0,
+            "source_row": 403,
+            "prediction": 0.44879576463439214,
+            "record_state": "observed",
+            "observation": 0.43197798541838867,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-045",
+            "time": 24.0,
+            "source_row": 404,
+            "prediction": 0.024936017781882817,
+            "record_state": "observed",
+            "observation": 0.002790605756453117,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-046",
+        "eta": [
+          -0.3543518385094458,
+          0.4791496031277009,
+          0.210079397350154
+        ],
+        "conditional_nll": -4.547448128106653,
+        "laplace_nll": 0.6885501579647095,
+        "hessian_log_determinant": 15.985627771370762,
+        "iterations": 73,
+        "converged": true,
+        "gradient_norm": 9.54927115062913e-06,
+        "predictions": [
+          {
+            "subject": "covrep-046",
+            "time": 0.25,
+            "source_row": 406,
+            "prediction": 0.9469756125738322,
+            "record_state": "observed",
+            "observation": 1.0589024799781892,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-046",
+            "time": 0.5,
+            "source_row": 407,
+            "prediction": 1.5806449702150454,
+            "record_state": "observed",
+            "observation": 1.426867056224195,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-046",
+            "time": 1.0,
+            "source_row": 408,
+            "prediction": 2.2673802429687817,
+            "record_state": "observed",
+            "observation": 2.2541222186422836,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-046",
+            "time": 2.0,
+            "source_row": 409,
+            "prediction": 2.594520020757879,
+            "record_state": "observed",
+            "observation": 2.810982511124711,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-046",
+            "time": 4.0,
+            "source_row": 410,
+            "prediction": 2.3148837147931185,
+            "record_state": "observed",
+            "observation": 2.283926558485593,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-046",
+            "time": 8.0,
+            "source_row": 411,
+            "prediction": 1.641360560874079,
+            "record_state": "observed",
+            "observation": 1.5191627754989205,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-046",
+            "time": 12.0,
+            "source_row": 412,
+            "prediction": 1.1594198134494327,
+            "record_state": "observed",
+            "observation": 1.1630755982415297,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-046",
+            "time": 24.0,
+            "source_row": 413,
+            "prediction": 0.4086318712943084,
+            "record_state": "observed",
+            "observation": 0.4558066517603653,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-047",
+        "eta": [
+          -0.08889238647986747,
+          0.8259311370702997,
+          -0.5323512953836961
+        ],
+        "conditional_nll": -4.354724059855307,
+        "laplace_nll": 0.4274978619423746,
+        "hessian_log_determinant": 15.0780750428234,
+        "iterations": 77,
+        "converged": true,
+        "gradient_norm": 9.195260970320406e-06,
+        "predictions": [
+          {
+            "subject": "covrep-047",
+            "time": 0.25,
+            "source_row": 415,
+            "prediction": 0.34997280834278377,
+            "record_state": "observed",
+            "observation": 0.27365869159805534,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-047",
+            "time": 0.5,
+            "source_row": 416,
+            "prediction": 0.636477353877927,
+            "record_state": "observed",
+            "observation": 0.6828537362522135,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-047",
+            "time": 1.0,
+            "source_row": 417,
+            "prediction": 1.0589573896224662,
+            "record_state": "observed",
+            "observation": 1.1402851302667876,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-047",
+            "time": 2.0,
+            "source_row": 418,
+            "prediction": 1.50084018249222,
+            "record_state": "observed",
+            "observation": 1.2377980649297269,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-047",
+            "time": 4.0,
+            "source_row": 419,
+            "prediction": 1.6452952899115272,
+            "record_state": "observed",
+            "observation": 1.6469199115152602,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-047",
+            "time": 8.0,
+            "source_row": 420,
+            "prediction": 1.2923684168749212,
+            "record_state": "observed",
+            "observation": 1.4428832511153127,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-047",
+            "time": 12.0,
+            "source_row": 421,
+            "prediction": 0.9438723567415412,
+            "record_state": "observed",
+            "observation": 0.9372686318386672,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-047",
+            "time": 24.0,
+            "source_row": 422,
+            "prediction": 0.3610936397691646,
+            "record_state": "observed",
+            "observation": 0.3531957277929886,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-048",
+        "eta": [
+          -0.17072611221565542,
+          -0.3431905401960043,
+          0.3367368389758264
+        ],
+        "conditional_nll": -3.355802852349032,
+        "laplace_nll": 2.182570052035526,
+        "hessian_log_determinant": 16.59037700799715,
+        "iterations": 7,
+        "converged": true,
+        "gradient_norm": 9.080769958839379e-12,
+        "predictions": [
+          {
+            "subject": "covrep-048",
+            "time": 0.25,
+            "source_row": 424,
+            "prediction": 2.342096151827581,
+            "record_state": "observed",
+            "observation": 2.50551657608068,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-048",
+            "time": 0.5,
+            "source_row": 425,
+            "prediction": 3.745697374019708,
+            "record_state": "observed",
+            "observation": 3.626151963632526,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-048",
+            "time": 1.0,
+            "source_row": 426,
+            "prediction": 4.942745704899144,
+            "record_state": "observed",
+            "observation": 5.289877218223251,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-048",
+            "time": 2.0,
+            "source_row": 427,
+            "prediction": 4.818054906624955,
+            "record_state": "observed",
+            "observation": 4.414694965160016,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-048",
+            "time": 4.0,
+            "source_row": 428,
+            "prediction": 3.162609740022374,
+            "record_state": "observed",
+            "observation": 3.187453749334306,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-048",
+            "time": 8.0,
+            "source_row": 429,
+            "prediction": 1.226206307010374,
+            "record_state": "observed",
+            "observation": 1.3282256124924585,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-048",
+            "time": 12.0,
+            "source_row": 430,
+            "prediction": 0.4739521733961304,
+            "record_state": "observed",
+            "observation": 0.4559242623911097,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-048",
+            "time": 24.0,
+            "source_row": 431,
+            "prediction": 0.02736748203935758,
+            "record_state": "observed",
+            "observation": 1e-06,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-049",
+        "eta": [
+          -0.011509816990555486,
+          -0.07365965031328324,
+          -0.037421587957417894
+        ],
+        "conditional_nll": -4.350222074662222,
+        "laplace_nll": 1.029242456064527,
+        "hessian_log_determinant": 16.272560260681534,
+        "iterations": 4,
+        "converged": true,
+        "gradient_norm": 2.7709289776525766e-07,
+        "predictions": [
+          {
+            "subject": "covrep-049",
+            "time": 0.25,
+            "source_row": 433,
+            "prediction": 1.313801448212168,
+            "record_state": "observed",
+            "observation": 1.3597046840704474,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-049",
+            "time": 0.5,
+            "source_row": 434,
+            "prediction": 2.229798310414538,
+            "record_state": "observed",
+            "observation": 1.940691123226827,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-049",
+            "time": 1.0,
+            "source_row": 435,
+            "prediction": 3.255716523180321,
+            "record_state": "observed",
+            "observation": 3.426475309884676,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-049",
+            "time": 2.0,
+            "source_row": 436,
+            "prediction": 3.656380224846575,
+            "record_state": "observed",
+            "observation": 4.131389791499164,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-049",
+            "time": 4.0,
+            "source_row": 437,
+            "prediction": 2.751147557256307,
+            "record_state": "observed",
+            "observation": 2.7296713978704163,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-049",
+            "time": 8.0,
+            "source_row": 438,
+            "prediction": 1.201363426246457,
+            "record_state": "observed",
+            "observation": 1.0190110388815614,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-049",
+            "time": 12.0,
+            "source_row": 439,
+            "prediction": 0.5130800074838633,
+            "record_state": "observed",
+            "observation": 0.571053100287566,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-049",
+            "time": 24.0,
+            "source_row": 440,
+            "prediction": 0.03990699804399583,
+            "record_state": "observed",
+            "observation": 0.0715787826517159,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-050",
+        "eta": [
+          0.17948760430235672,
+          0.6178540551661056,
+          -0.20413328180341164
+        ],
+        "conditional_nll": -5.7983141045255415,
+        "laplace_nll": -0.8128919443568745,
+        "hessian_log_determinant": 15.48447551956537,
+        "iterations": 200,
+        "converged": false,
+        "gradient_norm": 0.004995067125322307,
+        "predictions": [
+          {
+            "subject": "covrep-050",
+            "time": 0.25,
+            "source_row": 442,
+            "prediction": 0.5751787955504221,
+            "record_state": "observed",
+            "observation": 0.5020079548599164,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-050",
+            "time": 0.5,
+            "source_row": 443,
+            "prediction": 1.0072951296098116,
+            "record_state": "observed",
+            "observation": 1.0351526741424748,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-050",
+            "time": 1.0,
+            "source_row": 444,
+            "prediction": 1.561949037289805,
+            "record_state": "observed",
+            "observation": 1.577982785400852,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-050",
+            "time": 2.0,
+            "source_row": 445,
+            "prediction": 1.960029169484546,
+            "record_state": "observed",
+            "observation": 2.1181048188923137,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-050",
+            "time": 4.0,
+            "source_row": 446,
+            "prediction": 1.7912130463205633,
+            "record_state": "observed",
+            "observation": 1.8058113517286811,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-050",
+            "time": 8.0,
+            "source_row": 447,
+            "prediction": 1.104869041087474,
+            "record_state": "observed",
+            "observation": 0.8736838873160535,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-050",
+            "time": 12.0,
+            "source_row": 448,
+            "prediction": 0.6601670312336567,
+            "record_state": "observed",
+            "observation": 0.7492865711728594,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-050",
+            "time": 24.0,
+            "source_row": 449,
+            "prediction": 0.14037478557098473,
+            "record_state": "observed",
+            "observation": 0.13009628460475778,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-051",
+        "eta": [
+          -0.14698243275481448,
+          -0.39039162844684516,
+          0.09737736931835637
+        ],
+        "conditional_nll": -4.284903945886521,
+        "laplace_nll": 1.2578294971539195,
+        "hessian_log_determinant": 16.599098085308917,
+        "iterations": 6,
+        "converged": true,
+        "gradient_norm": 5.066665324341916e-08,
+        "predictions": [
+          {
+            "subject": "covrep-051",
+            "time": 0.25,
+            "source_row": 451,
+            "prediction": 2.0116783419705757,
+            "record_state": "observed",
+            "observation": 1.8317274181127128,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-051",
+            "time": 0.5,
+            "source_row": 452,
+            "prediction": 3.3326364514070987,
+            "record_state": "observed",
+            "observation": 3.53593594698291,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-051",
+            "time": 1.0,
+            "source_row": 453,
+            "prediction": 4.6536514191465335,
+            "record_state": "observed",
+            "observation": 5.171320523906455,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-051",
+            "time": 2.0,
+            "source_row": 454,
+            "prediction": 4.845528924682042,
+            "record_state": "observed",
+            "observation": 4.726409086930118,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-051",
+            "time": 4.0,
+            "source_row": 455,
+            "prediction": 3.252930745686747,
+            "record_state": "observed",
+            "observation": 3.20290620151194,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-051",
+            "time": 8.0,
+            "source_row": 456,
+            "prediction": 1.1888217096583873,
+            "record_state": "observed",
+            "observation": 1.2315134551049371,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-051",
+            "time": 12.0,
+            "source_row": 457,
+            "prediction": 0.4285631712391104,
+            "record_state": "observed",
+            "observation": 0.4307364767271497,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-051",
+            "time": 24.0,
+            "source_row": 458,
+            "prediction": 0.02006593739516428,
+            "record_state": "observed",
+            "observation": 0.00793690432312019,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-052",
+        "eta": [
+          -0.5706057801891269,
+          0.12101425083057507,
+          -0.3877046027214875
+        ],
+        "conditional_nll": -2.122386370637282,
+        "laplace_nll": 3.279709457581634,
+        "hessian_log_determinant": 16.317822855665867,
+        "iterations": 166,
+        "converged": true,
+        "gradient_norm": 9.389176808516512e-06,
+        "predictions": [
+          {
+            "subject": "covrep-052",
+            "time": 0.25,
+            "source_row": 460,
+            "prediction": 0.8055444895409934,
+            "record_state": "observed",
+            "observation": 0.7320743732936879,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-052",
+            "time": 0.5,
+            "source_row": 461,
+            "prediction": 1.4427901609501563,
+            "record_state": "observed",
+            "observation": 1.3479991680490273,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-052",
+            "time": 1.0,
+            "source_row": 462,
+            "prediction": 2.3325434631424127,
+            "record_state": "observed",
+            "observation": 2.5706630015404555,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-052",
+            "time": 2.0,
+            "source_row": 463,
+            "prediction": 3.143412021419812,
+            "record_state": "observed",
+            "observation": 3.384234555354012,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-052",
+            "time": 4.0,
+            "source_row": 464,
+            "prediction": 3.1895282025979013,
+            "record_state": "observed",
+            "observation": 2.9469252716587793,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-052",
+            "time": 8.0,
+            "source_row": 465,
+            "prediction": 2.2594649150609794,
+            "record_state": "observed",
+            "observation": 2.2934603956737685,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-052",
+            "time": 12.0,
+            "source_row": 466,
+            "prediction": 1.5183643843660724,
+            "record_state": "observed",
+            "observation": 1.7105437285509149,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-052",
+            "time": 24.0,
+            "source_row": 467,
+            "prediction": 0.4565711970334253,
+            "record_state": "observed",
+            "observation": 0.43648772670448377,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-053",
+        "eta": [
+          -0.3830634253407753,
+          0.09968242795024482,
+          0.0020461966748978673
+        ],
+        "conditional_nll": -3.3521638668781066,
+        "laplace_nll": 2.035466331885083,
+        "hessian_log_determinant": 16.288891596754414,
+        "iterations": 7,
+        "converged": true,
+        "gradient_norm": 1.015778043124453e-10,
+        "predictions": [
+          {
+            "subject": "covrep-053",
+            "time": 0.25,
+            "source_row": 469,
+            "prediction": 1.1561837796358472,
+            "record_state": "observed",
+            "observation": 1.141559017212614,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-053",
+            "time": 0.5,
+            "source_row": 470,
+            "prediction": 1.9770510727041402,
+            "record_state": "observed",
+            "observation": 2.024933256626932,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-053",
+            "time": 1.0,
+            "source_row": 471,
+            "prediction": 2.9424338889786634,
+            "record_state": "observed",
+            "observation": 2.8327505480562274,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-053",
+            "time": 2.0,
+            "source_row": 472,
+            "prediction": 3.484870144497162,
+            "record_state": "observed",
+            "observation": 3.939374688425397,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-053",
+            "time": 4.0,
+            "source_row": 473,
+            "prediction": 3.037214007133963,
+            "record_state": "observed",
+            "observation": 2.8903872425755677,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-053",
+            "time": 8.0,
+            "source_row": 474,
+            "prediction": 1.8786135353375917,
+            "record_state": "observed",
+            "observation": 2.028496660226419,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-053",
+            "time": 12.0,
+            "source_row": 475,
+            "prediction": 1.1468747131926933,
+            "record_state": "observed",
+            "observation": 0.9862450401928252,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-053",
+            "time": 24.0,
+            "source_row": 476,
+            "prediction": 0.2608095218164414,
+            "record_state": "observed",
+            "observation": 0.3189783153641271,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-054",
+        "eta": [
+          -0.169908407173983,
+          0.19523770622607278,
+          0.22809621032662836
+        ],
+        "conditional_nll": -4.35767953912166,
+        "laplace_nll": 0.9467279175541461,
+        "hessian_log_determinant": 16.12244611257965,
+        "iterations": 5,
+        "converged": true,
+        "gradient_norm": 4.6478022057869606e-06,
+        "predictions": [
+          {
+            "subject": "covrep-054",
+            "time": 0.25,
+            "source_row": 478,
+            "prediction": 1.267965354445411,
+            "record_state": "observed",
+            "observation": 1.3372636584929714,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-054",
+            "time": 0.5,
+            "source_row": 479,
+            "prediction": 2.0945537181318885,
+            "record_state": "observed",
+            "observation": 1.9914193184126219,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-054",
+            "time": 1.0,
+            "source_row": 480,
+            "prediction": 2.9398221994243428,
+            "record_state": "observed",
+            "observation": 3.002480228020203,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-054",
+            "time": 2.0,
+            "source_row": 481,
+            "prediction": 3.209874572797662,
+            "record_state": "observed",
+            "observation": 3.5916852183422585,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-054",
+            "time": 4.0,
+            "source_row": 482,
+            "prediction": 2.5891552476860094,
+            "record_state": "observed",
+            "observation": 2.4753489920046374,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-054",
+            "time": 8.0,
+            "source_row": 483,
+            "prediction": 1.4921812661105276,
+            "record_state": "observed",
+            "observation": 1.2663524646603692,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-054",
+            "time": 12.0,
+            "source_row": 484,
+            "prediction": 0.8563983118651374,
+            "record_state": "observed",
+            "observation": 0.9068823294972647,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-054",
+            "time": 24.0,
+            "source_row": 485,
+            "prediction": 0.16188838474879072,
+            "record_state": "observed",
+            "observation": 0.207848274861488,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-055",
+        "eta": [
+          -0.284432050716052,
+          -0.20712573242159354,
+          0.5266290768948829
+        ],
+        "conditional_nll": -1.8084616159539961,
+        "laplace_nll": 3.636323887525695,
+        "hessian_log_determinant": 16.40320220618742,
+        "iterations": 7,
+        "converged": true,
+        "gradient_norm": 7.617105818021415e-11,
+        "predictions": [
+          {
+            "subject": "covrep-055",
+            "time": 0.25,
+            "source_row": 487,
+            "prediction": 2.3892108807059063,
+            "record_state": "observed",
+            "observation": 2.706761693050408,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-055",
+            "time": 0.5,
+            "source_row": 488,
+            "prediction": 3.7187910245146276,
+            "record_state": "observed",
+            "observation": 3.6179519825178885,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-055",
+            "time": 1.0,
+            "source_row": 489,
+            "prediction": 4.736474854837671,
+            "record_state": "observed",
+            "observation": 4.458519811122921,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-055",
+            "time": 2.0,
+            "source_row": 490,
+            "prediction": 4.556939926405338,
+            "record_state": "observed",
+            "observation": 4.3947077415577,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-055",
+            "time": 4.0,
+            "source_row": 491,
+            "prediction": 3.225182804950679,
+            "record_state": "observed",
+            "observation": 3.2832467875120424,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-055",
+            "time": 8.0,
+            "source_row": 492,
+            "prediction": 1.5389859114407316,
+            "record_state": "observed",
+            "observation": 1.6750608290363262,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-055",
+            "time": 12.0,
+            "source_row": 493,
+            "prediction": 0.7339158224158088,
+            "record_state": "observed",
+            "observation": 0.7058552251136668,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-055",
+            "time": 24.0,
+            "source_row": 494,
+            "prediction": 0.07959404407103098,
+            "record_state": "observed",
+            "observation": 0.08527091921577488,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-056",
+        "eta": [
+          -0.12342130397431618,
+          0.5202106671665202,
+          0.19816163407181958
+        ],
+        "conditional_nll": -4.207601493821091,
+        "laplace_nll": 0.9119319788509181,
+        "hessian_log_determinant": 15.752698144572054,
+        "iterations": 55,
+        "converged": true,
+        "gradient_norm": 9.62186874869386e-06,
+        "predictions": [
+          {
+            "subject": "covrep-056",
+            "time": 0.25,
+            "source_row": 496,
+            "prediction": 0.8978115815101226,
+            "record_state": "observed",
+            "observation": 1.024786929178202,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-056",
+            "time": 0.5,
+            "source_row": 497,
+            "prediction": 1.4973258879563602,
+            "record_state": "observed",
+            "observation": 1.476127079600178,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-056",
+            "time": 1.0,
+            "source_row": 498,
+            "prediction": 2.1411864214115774,
+            "record_state": "observed",
+            "observation": 1.952827618305345,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-056",
+            "time": 2.0,
+            "source_row": 499,
+            "prediction": 2.423391746851888,
+            "record_state": "observed",
+            "observation": 2.1007784953434427,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-056",
+            "time": 4.0,
+            "source_row": 500,
+            "prediction": 2.0939868338289944,
+            "record_state": "observed",
+            "observation": 2.4207421640481757,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-056",
+            "time": 8.0,
+            "source_row": 501,
+            "prediction": 1.381446961061301,
+            "record_state": "observed",
+            "observation": 1.2813306919653011,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-056",
+            "time": 12.0,
+            "source_row": 502,
+            "prediction": 0.907416169022996,
+            "record_state": "observed",
+            "observation": 0.900071491171764,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-056",
+            "time": 24.0,
+            "source_row": 503,
+            "prediction": 0.25715715129351396,
+            "record_state": "observed",
+            "observation": 0.28423422616221306,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-057",
+        "eta": [
+          0.005907728834887625,
+          -0.32448396509438093,
+          0.06606975254888224
+        ],
+        "conditional_nll": 1.1527994489898905,
+        "laplace_nll": 6.627263996533509,
+        "hessian_log_determinant": 16.462560294315274,
+        "iterations": 6,
+        "converged": true,
+        "gradient_norm": 9.685749692016434e-12,
+        "predictions": [
+          {
+            "subject": "covrep-057",
+            "time": 0.25,
+            "source_row": 505,
+            "prediction": 1.8287043260192484,
+            "record_state": "observed",
+            "observation": 1.7663250186885089,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-057",
+            "time": 0.5,
+            "source_row": 506,
+            "prediction": 3.0330571849578143,
+            "record_state": "observed",
+            "observation": 3.0219951763647894,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-057",
+            "time": 1.0,
+            "source_row": 507,
+            "prediction": 4.236792378046749,
+            "record_state": "observed",
+            "observation": 4.01543226919297,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-057",
+            "time": 2.0,
+            "source_row": 508,
+            "prediction": 4.383216595269219,
+            "record_state": "observed",
+            "observation": 5.572680253834058,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-057",
+            "time": 4.0,
+            "source_row": 509,
+            "prediction": 2.849763852966635,
+            "record_state": "observed",
+            "observation": 2.235960123340459,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-057",
+            "time": 8.0,
+            "source_row": 510,
+            "prediction": 0.953052060698871,
+            "record_state": "observed",
+            "observation": 0.8258117878399102,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-057",
+            "time": 12.0,
+            "source_row": 511,
+            "prediction": 0.3131802908004066,
+            "record_state": "observed",
+            "observation": 0.397655646045046,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-057",
+            "time": 24.0,
+            "source_row": 512,
+            "prediction": 0.01110231392639941,
+            "record_state": "observed",
+            "observation": 1e-06,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-058",
+        "eta": [
+          0.19858975108205457,
+          0.5249011347719807,
+          -0.28558601992196714
+        ],
+        "conditional_nll": -7.9759333320209596,
+        "laplace_nll": -2.9971880298745126,
+        "hessian_log_determinant": 15.47112180352093,
+        "iterations": 200,
+        "converged": false,
+        "gradient_norm": 0.007849287178495264,
+        "predictions": [
+          {
+            "subject": "covrep-058",
+            "time": 0.25,
+            "source_row": 514,
+            "prediction": 0.5860773594546892,
+            "record_state": "observed",
+            "observation": 0.5726951393544985,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-058",
+            "time": 0.5,
+            "source_row": 515,
+            "prediction": 1.0330805486791785,
+            "record_state": "observed",
+            "observation": 1.1115377254895975,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-058",
+            "time": 1.0,
+            "source_row": 516,
+            "prediction": 1.6192610095043525,
+            "record_state": "observed",
+            "observation": 1.5130305897726983,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-058",
+            "time": 2.0,
+            "source_row": 517,
+            "prediction": 2.058755485988058,
+            "record_state": "observed",
+            "observation": 1.9365944041253582,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-058",
+            "time": 4.0,
+            "source_row": 518,
+            "prediction": 1.8816273899865115,
+            "record_state": "observed",
+            "observation": 1.9633805061364897,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-058",
+            "time": 8.0,
+            "source_row": 519,
+            "prediction": 1.1074322563449632,
+            "record_state": "observed",
+            "observation": 1.1117247512566775,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-058",
+            "time": 12.0,
+            "source_row": 520,
+            "prediction": 0.6231317919047036,
+            "record_state": "observed",
+            "observation": 0.6510693994806347,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-058",
+            "time": 24.0,
+            "source_row": 521,
+            "prediction": 0.11028606825447941,
+            "record_state": "observed",
+            "observation": 0.0745377325132832,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-059",
+        "eta": [
+          -0.24995001101114545,
+          -0.1557941978442442,
+          -0.037503044414345946
+        ],
+        "conditional_nll": -3.1903547469140867,
+        "laplace_nll": 2.1551385020773,
+        "hessian_log_determinant": 16.20461769721081,
+        "iterations": 5,
+        "converged": true,
+        "gradient_norm": 1.936988749871846e-06,
+        "predictions": [
+          {
+            "subject": "covrep-059",
+            "time": 0.25,
+            "source_row": 523,
+            "prediction": 1.431885777059219,
+            "record_state": "observed",
+            "observation": 1.4666543964813603,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-059",
+            "time": 0.5,
+            "source_row": 524,
+            "prediction": 2.44073085135202,
+            "record_state": "observed",
+            "observation": 2.492154293818914,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-059",
+            "time": 1.0,
+            "source_row": 525,
+            "prediction": 3.5978127061550578,
+            "record_state": "observed",
+            "observation": 3.2592035496508527,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-059",
+            "time": 2.0,
+            "source_row": 526,
+            "prediction": 4.131634782491391,
+            "record_state": "observed",
+            "observation": 4.662018485893779,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-059",
+            "time": 4.0,
+            "source_row": 527,
+            "prediction": 3.280305975843817,
+            "record_state": "observed",
+            "observation": 3.0559759681379206,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-059",
+            "time": 8.0,
+            "source_row": 528,
+            "prediction": 1.6160082251670218,
+            "record_state": "observed",
+            "observation": 1.80772393139134,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-059",
+            "time": 12.0,
+            "source_row": 529,
+            "prediction": 0.7805563472996379,
+            "record_state": "observed",
+            "observation": 0.6936435363876073,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-059",
+            "time": 24.0,
+            "source_row": 530,
+            "prediction": 0.08785406546560484,
+            "record_state": "observed",
+            "observation": 0.13294870882014964,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "covrep-060",
+        "eta": [
+          -0.24906138587445067,
+          0.40310961716430377,
+          0.08055442239225176
+        ],
+        "conditional_nll": -4.189673127676514,
+        "laplace_nll": 1.0666891066635533,
+        "hessian_log_determinant": 16.02635566790817,
+        "iterations": 69,
+        "converged": true,
+        "gradient_norm": 8.789389421155551e-06,
+        "predictions": [
+          {
+            "subject": "covrep-060",
+            "time": 0.25,
+            "source_row": 532,
+            "prediction": 0.9148722604821539,
+            "record_state": "observed",
+            "observation": 0.8689500270015174,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-060",
+            "time": 0.5,
+            "source_row": 533,
+            "prediction": 1.5522617079311496,
+            "record_state": "observed",
+            "observation": 1.6759945072441014,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-060",
+            "time": 1.0,
+            "source_row": 534,
+            "prediction": 2.283554329453795,
+            "record_state": "observed",
+            "observation": 2.104196017231682,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-060",
+            "time": 2.0,
+            "source_row": 535,
+            "prediction": 2.679548097354889,
+            "record_state": "observed",
+            "observation": 3.1292292961092785,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-060",
+            "time": 4.0,
+            "source_row": 536,
+            "prediction": 2.3743075493472845,
+            "record_state": "observed",
+            "observation": 2.0334133819607683,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-060",
+            "time": 8.0,
+            "source_row": 537,
+            "prediction": 1.5782026502606439,
+            "record_state": "observed",
+            "observation": 1.5614987459585363,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-060",
+            "time": 12.0,
+            "source_row": 538,
+            "prediction": 1.0404203398845515,
+            "record_state": "observed",
+            "observation": 1.050598666195624,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "covrep-060",
+            "time": 24.0,
+            "source_row": 539,
+            "prediction": 0.29802814288443713,
+            "record_state": "observed",
+            "observation": 0.32958778588209725,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      }
+    ]
+  }
+}

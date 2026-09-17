@@ -189,6 +189,7 @@ pub fn synthetic_chain_model_with_residual(
         id: sid("OMEGA"),
         effects: eta_ids,
         covariance,
+        same: Vec::new(),
     }];
 
     // The carrier is `KT` when the chain has a transfer step, else the terminal rate's own
