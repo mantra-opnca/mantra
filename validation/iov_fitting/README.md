@@ -157,10 +157,19 @@ now uses that merit for seeded searches only; cold starts keep the plain merit, 
 
 - **Gate A — the log-determinant backend.** The finite-difference candidate is exact enough and
   cheap on these fixtures (`2·theta_dim` warm re-solves per subject per closure, ~1–2 Newton
-  iterations each), but it is `O(theta_dim)` mode re-solves. Research Question A remains: a
-  directional third-order jet on the occasion carrier (the issue #129/#153 design) would replace
-  those re-solves with one contraction per direction. Its derivative-order budget at `K = 181`
-  is the number this decision needs; not measured here.
+  iterations each), but it is `O(theta_dim)` mode re-solves. **Research Question A's directional
+  approach was designed, built, and measured — negative.**
+  `validation/occasion_logdet_backend_spike/README.md`: generalizing issue #153's `apply_joint`
+  pattern (collapse a `[fixed_log; residual_log]` direction into one AD column) to also collapse
+  the latent sensitivity `w_x` the same way does not remove the `O(n_latent^3)` cost, because
+  `GradingPolicy::HessianVector`'s grading has no concept of "must include this one distinguished
+  eta-typed column" — it retains every degree-0-in-theta slot densely regardless, the same
+  dense-in-eta cost `apply_joint` already has, just relocated. Measured slower than the FD
+  candidate at every `K` tested, and the gap widens with `K` (3.3× at `K=2`, 55.1× at `K=60`) —
+  the opposite of what this question needed. The new primitive is correct (9.6e-8 relative
+  against an independent FD oracle) and kept as a documented negative result, not wired into
+  `LogdetGradientCandidate`. A real fix needs a new `Grading` concept (new AD infrastructure, not
+  attempted); the FD candidate remains the sole production path and this question stays open.
 - **Gate B — the production inner treatment.** On these fixtures the answer is warm start plus
   the predictor seed, with the inexact-inner direction adding nothing here; the genuinely
   simultaneous eta-only variant (`validation/joint_simultaneous_step/`) is where that direction

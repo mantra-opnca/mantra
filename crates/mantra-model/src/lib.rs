@@ -2352,6 +2352,143 @@ impl ExecutableModelPlan {
         Ok((fixed, random))
     }
 
+    /// Occasion-aware sibling of [`Self::joint_higher_order_seeds`] (issue #52 Stage 4 Gate A
+    /// spike): seeds fixed effects, eta, and one occasion group's own local kappa block at *local*
+    /// joint width `p + q + r (+1 if a direction column is requested)`, `[fixed_log; eta;
+    /// kappa_local(; w)]` — the same local order
+    /// [`Self::joint_second_order_individual_values_with_kappa`] uses, ready for a caller to
+    /// `HigherOrderDual::embed` into the subject's shared global width via
+    /// `mantra_engine::occasions::kappa_slot_map` (plus one more slot mapping the local trailing
+    /// direction column to the global one, since every group shares the same direction column).
+    ///
+    /// `seeding.fixed_direction` behaves exactly as in [`Self::joint_higher_order_seeds`].
+    /// `latent_direction` (length `q + r`, `[eta; kappa_local]` order) additionally seeds each
+    /// eta/kappa coordinate with the *same* trailing direction column: since eta and kappa have
+    /// trivial (identity) charts, this needs no `seeded_coordinate_through_order` machinery — only
+    /// `d1[p + index] = 1.0` and `d1[w] += latent_direction[index]`, exactly mirroring how
+    /// [`Self::joint_higher_order_seeds`] itself seeds plain eta. Both directions share one
+    /// trailing column, consistent with `JointJetSeeding`'s own convention that a direction column
+    /// is eta-typed (not counted against `theta_count = p`) and appended once, at the last index.
+    #[allow(clippy::type_complexity)]
+    pub fn joint_higher_order_seeds_with_kappa(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        seeding: &JointJetSeeding<'_>,
+        latent_direction: Option<&[f64]>,
+    ) -> Result<(
+        BTreeMap<SemanticId, HigherOrderDual>,
+        BTreeMap<SemanticId, HigherOrderDual>,
+    )> {
+        let p = self.fixed_parameter_ids.len();
+        let q = self.eta_ids.len();
+        let r = kappa.len();
+        if kappa.len() != self.kappa_dimension() {
+            return Err(MantraError::Validation(format!(
+                "kappa dimension {} does not match the compiled occasion-level block's dimension \
+                 {}",
+                kappa.len(),
+                self.kappa_dimension()
+            )));
+        }
+        if let Some(direction) = seeding.fixed_direction {
+            if direction.len() != p {
+                return Err(MantraError::Validation(format!(
+                    "fixed-effect direction has length {} but the model has {p} estimated fixed \
+                     effects",
+                    direction.len()
+                )));
+            }
+        }
+        if let Some(direction) = latent_direction {
+            if direction.len() != q + r {
+                return Err(MantraError::Validation(format!(
+                    "latent direction has length {} but the local latent block [eta; kappa] has \
+                     dimension {}",
+                    direction.len(),
+                    q + r
+                )));
+            }
+        }
+        let has_direction = seeding.fixed_direction.is_some() || latent_direction.is_some();
+        let dimension = p + q + r + usize::from(has_direction);
+        let w = p + q + r;
+        let fixed = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let dual = match self
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    Some(index) => {
+                        let (d1, d2, d3, d4) =
+                            parameter.domain.coordinate_derivatives(parameter.value);
+                        HigherOrderDual::seeded_coordinate_through_order(
+                            parameter.value,
+                            dimension,
+                            seeding.max_order,
+                            p,
+                            seeding.policy,
+                            index,
+                            [d1, d2, d3, d4],
+                            seeding.fixed_direction.map(|v| (w, v[index])),
+                        )
+                    }
+                    None => HigherOrderDual::constant_through_order_graded(
+                        parameter.value,
+                        dimension,
+                        seeding.max_order,
+                        p,
+                        seeding.policy,
+                    ),
+                };
+                (parameter.id.clone(), dual)
+            })
+            .collect();
+        let mut random: BTreeMap<SemanticId, HigherOrderDual> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let mut dual = HigherOrderDual::constant_through_order_graded(
+                    eta[index],
+                    dimension,
+                    seeding.max_order,
+                    p,
+                    seeding.policy,
+                );
+                dual.d1[p + index] = 1.0;
+                if let Some(direction) = latent_direction {
+                    dual.d1[w] += direction[index];
+                }
+                (id, dual)
+            })
+            .collect();
+        if let Some(occasion_block) = &self.occasion_block {
+            random.extend(occasion_block.kappa_ids.iter().cloned().enumerate().map(
+                |(index, id)| {
+                    let mut dual = HigherOrderDual::constant_through_order_graded(
+                        kappa[index],
+                        dimension,
+                        seeding.max_order,
+                        p,
+                        seeding.policy,
+                    );
+                    dual.d1[p + q + index] = 1.0;
+                    if let Some(direction) = latent_direction {
+                        dual.d1[w] += direction[q + index];
+                    }
+                    (id, dual)
+                },
+            ));
+        }
+        Ok((fixed, random))
+    }
+
     /// Exact gradient/Hessian/third-order/fourth-order tensors of each compiled individual
     /// parameter in the joint `[fixed_log; eta]` coordinate — the issue #27 extension of
     /// `joint_second_order_individual_values` to `HigherOrderDual`, via the *same* generic
@@ -2384,6 +2521,90 @@ impl ExecutableModelPlan {
         }
         let kernel = self.analytical_kernel()?;
         let (fixed, random) = self.joint_higher_order_seeds(eta, seeding)?;
+        let definitions = &self.individual_parameter_definitions;
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let clearance = evaluate_individual_forward(
+            &kernel.clearance,
+            definitions,
+            &fixed,
+            &random,
+            &state,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let volume = evaluate_individual_forward(
+            &kernel.volume,
+            definitions,
+            &fixed,
+            &random,
+            &state,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let absorption_rate = kernel
+            .absorption_rate
+            .as_ref()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    definitions,
+                    &fixed,
+                    &random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .transpose()?;
+        if !clearance.value.is_finite()
+            || clearance.value <= 0.0
+            || !volume.value.is_finite()
+            || volume.value <= 0.0
+        {
+            return Err(MantraError::Numerical(
+                "individual clearance and volume must be positive and finite".into(),
+            ));
+        }
+        if absorption_rate
+            .as_ref()
+            .is_some_and(|v| !v.value.is_finite() || v.value <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "individual absorption rate must be positive and finite".into(),
+            ));
+        }
+        Ok(JointHigherOrderIndividualValues {
+            clearance,
+            volume,
+            absorption_rate,
+        })
+    }
+
+    /// Occasion-aware sibling of [`Self::joint_higher_order_individual_values_seeded`] (issue #52
+    /// Stage 4 Gate A spike): one occasion group's own local `[fixed_log; eta; kappa_local(; w)]`
+    /// individual values, via [`Self::joint_higher_order_seeds_with_kappa`] in place of
+    /// [`Self::joint_higher_order_seeds`]. A caller embeds the result into the subject's shared
+    /// global width exactly as [`Self::joint_second_order_individual_values_with_kappa`]'s callers
+    /// already do for `SecondOrderDual`.
+    pub fn joint_higher_order_individual_values_with_kappa_seeded(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        seeding: &JointJetSeeding<'_>,
+        latent_direction: Option<&[f64]>,
+    ) -> Result<JointHigherOrderIndividualValues> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let kernel = self.analytical_kernel()?;
+        let (fixed, random) =
+            self.joint_higher_order_seeds_with_kappa(eta, kappa, seeding, latent_direction)?;
         let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();

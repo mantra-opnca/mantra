@@ -14,8 +14,8 @@
 
 use mantra_data::{DoseAdministration, EventKind, SubjectEvents};
 use mantra_model::{
-    AdministrationRoute, CompiledComponent, DualNumber, ExecutableModelPlan, ForwardValue,
-    SecondOrderDual,
+    AdministrationRoute, CompiledComponent, DualNumber, ExecutableModelPlan, ForwardValue, Grading,
+    GradingPolicy, HigherOrderDual, JointJetSeeding, SecondOrderDual,
 };
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
@@ -28,8 +28,10 @@ use crate::ode::{
     OccasionSecondOrderRecord,
 };
 use crate::{
-    propagate, record_nll_derivatives, Prediction, PredictionRecordState,
-    PredictionSecondOrderSensitivity, State, SubjectModeCarrier,
+    propagate, record_nll_derivatives, record_nll_dual,
+    seed_residual_log_positive_through_directed, widen_structural, Prediction,
+    PredictionJointHigherOrderSensitivity, PredictionRecordState, PredictionSecondOrderSensitivity,
+    State, SubjectModeCarrier,
 };
 
 fn require_supported_kernel(model: &ExecutableModelPlan) -> Result<()> {
@@ -769,6 +771,389 @@ pub fn conditional_nll_occasion_aware_joint_gradient_hessian(
         }
     }
     Ok((observation_nll_val + prior_nll, gradient, hessian))
+}
+
+/// Directed third-order occasion-aware sensitivity pass (issue #52 Stage 4 Gate A spike): one
+/// occasion group's own local `[fixed_log; eta; kappa_local; w]` `HigherOrderDual`, embedded into
+/// the subject's shared global `[fixed_log; eta; kappa_group_0; ...; w]` width
+/// (`p + n_latent + 1`) — analytical kernel only, Full derivative scope only (every switch's
+/// carried state keeps its exact derivative, as
+/// [`occasion_aware_second_order_pass_with_fixed`]'s `Full` scope does; there is no truncation
+/// machinery here at all, since this pass never runs truncated).
+///
+/// `w` is one caller-chosen combined direction: `fixed_residual_direction` (length `p`, `None`
+/// when the direction has no fixed-effect component) through each estimated fixed effect's own
+/// chart, exactly as `JointJetSeeding::fixed_direction` does for the eta-only joint carrier, plus
+/// `latent_direction` (length `n_latent`, `[eta; kappa_group_0; ...]` order) added directly to
+/// each eta/kappa coordinate's own first-order tangent — eta and kappa have trivial (identity)
+/// charts, so this needs no `seeded_coordinate_through_order` machinery (see
+/// [`mantra_model::ExecutableModelPlan::joint_higher_order_seeds_with_kappa`]'s own doc comment).
+fn occasion_aware_directed_third_order_pass(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    latent: &[f64],
+    fixed_residual_direction: Option<&[f64]>,
+    latent_direction: &[f64],
+    max_order: u8,
+) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
+    let p = model.fixed_parameter_ids.len();
+    let q = model.eta_dimension();
+    let r = model.kappa_dimension();
+    let k = schedule.group_count();
+    let n_latent = q + r * k;
+    if latent.len() != n_latent {
+        return Err(MantraError::Validation(format!(
+            "latent dimension {} does not match [eta; kappa] dimension {n_latent} (q={q}, r={r}, \
+             K={k})",
+            latent.len()
+        )));
+    }
+    if latent_direction.len() != n_latent {
+        return Err(MantraError::Validation(format!(
+            "latent direction has length {} but the subject's own latent width is {n_latent}",
+            latent_direction.len()
+        )));
+    }
+    match &model.kernel {
+        CompiledComponent::OneCompartmentLinear(kernel) => {
+            let administration = kernel.administration;
+            let lowered = lower_for_execution(subject, schedule)?;
+            if lowered.events.events.is_empty() {
+                // See the matching guard in `simulate_subject_occasion_aware`.
+                return Ok(Vec::new());
+            }
+            let eta = &latent[..q];
+            let dimension = p + n_latent + 1;
+            let w_global = p + n_latent;
+            let policy = GradingPolicy::HessianVector;
+            let zero = || {
+                HigherOrderDual::constant_through_order_graded(0.0, dimension, max_order, p, policy)
+            };
+            let constant = |value: f64| {
+                HigherOrderDual::constant_through_order_graded(
+                    value, dimension, max_order, p, policy,
+                )
+            };
+            let empty_kappa: [f64; 0] = [];
+            let group_kappa = |group: usize| -> &[f64] {
+                if r == 0 {
+                    &empty_kappa
+                } else {
+                    &latent[q + group * r..q + (group + 1) * r]
+                }
+            };
+            let group_latent_direction = |group: usize| -> Vec<f64> {
+                let mut v = latent_direction[..q].to_vec();
+                if r > 0 {
+                    v.extend_from_slice(&latent_direction[q + group * r..q + (group + 1) * r]);
+                }
+                v
+            };
+            let seed = |group: usize| -> Result<(HigherOrderDual, HigherOrderDual, Option<HigherOrderDual>)> {
+                let seeding = JointJetSeeding {
+                    policy,
+                    fixed_direction: fixed_residual_direction,
+                    max_order,
+                };
+                let group_direction = group_latent_direction(group);
+                let individual = model.joint_higher_order_individual_values_with_kappa_seeded(
+                    eta,
+                    group_kappa(group),
+                    &seeding,
+                    Some(&group_direction),
+                )?;
+                let mut slot_map = kappa_slot_map(group, p, q, r);
+                slot_map.push(w_global);
+                let embed = |value: HigherOrderDual| value.embed(&slot_map, dimension, p);
+                Ok((
+                    embed(individual.clearance),
+                    embed(individual.volume),
+                    individual.absorption_rate.map(embed),
+                ))
+            };
+            let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
+            let (mut cl, mut v, mut ka) = seed(active_group)?;
+            let mut state = State {
+                gut: zero(),
+                central: zero(),
+                infusion_rate: zero(),
+                time: 0.0,
+            };
+            let mut sensitivities = Vec::new();
+            for (record, &group) in lowered.events.events.iter().zip(&lowered.record_group) {
+                if group != active_group {
+                    propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
+                    active_group = group;
+                    (cl, v, ka) = seed(active_group)?;
+                }
+                propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
+                match &record.event {
+                    EventKind::OccasionSwitch { .. } => {}
+                    EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
+                        unreachable!("lowered before this point")
+                    }
+                    EventKind::BolusDose { amount } => {
+                        if administration == AdministrationRoute::ExtravascularFirstOrder {
+                            return Err(MantraError::Validation(
+                                "bolus event used with extravascular model".into(),
+                            ));
+                        }
+                        state.central = state.central.add(&constant(*amount));
+                    }
+                    EventKind::ExtravascularDose { amount } => {
+                        if administration != AdministrationRoute::ExtravascularFirstOrder {
+                            return Err(MantraError::Validation(
+                                "extravascular event used with non-extravascular model".into(),
+                            ));
+                        }
+                        state.gut = state.gut.add(&constant(*amount));
+                    }
+                    EventKind::InfusionStart {
+                        rate,
+                        administration: event_administration,
+                    } => {
+                        match event_administration {
+                            DoseAdministration::Iv => {
+                                if administration != AdministrationRoute::Infusion {
+                                    return Err(MantraError::Validation(
+                                        "infusion event used with non-infusion model".into(),
+                                    ));
+                                }
+                            }
+                            DoseAdministration::Extravascular => {
+                                return Err(MantraError::Validation(
+                                    "finite-duration extravascular dose is not supported for \
+one_compartment_linear (no zero-order absorption kernel); use an iv infusion or an instantaneous \
+extravascular dose"
+                                        .into(),
+                                ))
+                            }
+                        }
+                        state.infusion_rate = state.infusion_rate.add(&constant(*rate));
+                    }
+                    EventKind::InfusionStop { rate, .. } => {
+                        if state.infusion_rate.value() + 1e-12 < *rate {
+                            return Err(MantraError::Validation(
+                                "infusion stop exceeds active rate".into(),
+                            ));
+                        }
+                        state.infusion_rate =
+                            constant((state.infusion_rate.value() - rate).max(0.0));
+                    }
+                    EventKind::Observation { value } => {
+                        let ratio = state.central.divide(&v);
+                        sensitivities.push(PredictionJointHigherOrderSensitivity {
+                            prediction: Prediction {
+                                subject: subject.subject.clone(),
+                                time: record.time,
+                                source_row: record.source_row,
+                                prediction: ratio.value,
+                                record_state: PredictionRecordState::Observed,
+                                observation: Some(*value),
+                                lloq: None,
+                                exclusion_reason: None,
+                            },
+                            dual: ratio,
+                        });
+                    }
+                    EventKind::CensoredObservation { lloq } => {
+                        let ratio = state.central.divide(&v);
+                        sensitivities.push(PredictionJointHigherOrderSensitivity {
+                            prediction: Prediction {
+                                subject: subject.subject.clone(),
+                                time: record.time,
+                                source_row: record.source_row,
+                                prediction: ratio.value,
+                                record_state: PredictionRecordState::Censored,
+                                observation: None,
+                                lloq: Some(*lloq),
+                                exclusion_reason: None,
+                            },
+                            dual: ratio,
+                        });
+                    }
+                    EventKind::MissingObservation => {
+                        let ratio = state.central.divide(&v);
+                        sensitivities.push(PredictionJointHigherOrderSensitivity {
+                            prediction: Prediction {
+                                subject: subject.subject.clone(),
+                                time: record.time,
+                                source_row: record.source_row,
+                                prediction: ratio.value,
+                                record_state: PredictionRecordState::Missing,
+                                observation: None,
+                                lloq: None,
+                                exclusion_reason: None,
+                            },
+                            dual: ratio,
+                        });
+                    }
+                    EventKind::ExcludedObservation { value, reason } => {
+                        let ratio = state.central.divide(&v);
+                        sensitivities.push(PredictionJointHigherOrderSensitivity {
+                            prediction: Prediction {
+                                subject: subject.subject.clone(),
+                                time: record.time,
+                                source_row: record.source_row,
+                                prediction: ratio.value,
+                                record_state: PredictionRecordState::Excluded,
+                                observation: *value,
+                                lloq: None,
+                                exclusion_reason: Some(reason.clone()),
+                            },
+                            dual: ratio,
+                        });
+                    }
+                }
+            }
+            Ok(sensitivities)
+        }
+        CompiledComponent::GenericOde(_) => Err(MantraError::Unsupported(
+            "the occasion-aware directional third-order contraction (issue #52 Stage 4 Gate A) is \
+only implemented for the one-compartment analytical kernel; extending it to generic_ode needs \
+adjoint-style directional differentiation machinery (issue #129's still-open research questions) \
+that does not exist for the occasion carrier today"
+                .into(),
+        )),
+        _ => Err(MantraError::Unsupported(
+            "occasion-aware execution is only implemented for the one-compartment analytical and \
+generic_ode kernels (issue #52 Stage 2)"
+                .into(),
+        )),
+    }
+}
+
+/// Directional third-order contraction of the occasion-aware **data-term** Hessian
+/// `H_xx = d^2 Q_i/dx^2` (`x = [eta; kappa_group_0; ...]`) along a caller-supplied combined
+/// direction: `w_theta` over `[fixed_log; residual_log]` (length `p + s`) and `w_x` over `x`
+/// (length `n_latent`, the caller's own already-computed `d(x_hat)/d(theta_c)` column, from the
+/// population closure's implicit-function-theorem step — no new Newton work). Returns
+/// `D_w[H_xx]`, an `n_latent x n_latent` matrix, in one seeded pass, exact to oracle precision
+/// (`validation/occasion_logdet_backend_spike/README.md`'s correctness check: 9.6e-8 relative
+/// against an independent finite-difference oracle).
+///
+/// **Issue #52 Stage 4 Gate A spike, Research Question A: measured negative, not adopted.** The
+/// intent was to generalize issue #153's `apply_joint` pattern (which keeps its *eta*-typed
+/// indices dense but collapses a `[fixed_log; residual_log]` direction into one trailing AD
+/// column) to also collapse `w_x` the same way, hoping for `O(n_latent^2)` cost instead of
+/// `apply_joint`'s own `O(n_latent^3)` (dense-in-eta) or the FD candidate's `O(n_latent)` warm
+/// re-solves. **It does not deliver that.** `GradingPolicy::HessianVector`'s "at most 1
+/// theta-typed index" grading treats the trailing direction column as *eta-typed*, exactly like
+/// every other latent coordinate — so it retains every degree-0-in-theta slot `(i, j, k)` with
+/// all three indices ranging densely over the *entire* eta-typed block (`n_latent + 1` columns,
+/// including the direction column), not just the slots that touch the direction column. There is
+/// no existing `Grading` concept for "must include this one distinguished column, dense in the
+/// rest" — only "at most `K` theta-typed indices, otherwise dense" — so this primitive computes a
+/// dense third-order tensor internally regardless of the collapsed seeding, and the per-operation
+/// constant factor of full `HigherOrderDual` arithmetic makes it *slower* than the FD candidate at
+/// every measured `K`, with the gap widening: 3.3x slower at `K=2`, 12.8x at `K=6`, 36.5x at
+/// `K=24`, 55.1x at `K=60` (`occasion_logdet_backend_spike` example). **Do not wire this into
+/// [`crate`]`::occasion_population`'s log-determinant candidate or any other production path** —
+/// it is kept, correct and validated, as a documented negative result and a template for whatever
+/// primitive Research Question A's next attempt builds (which needs a genuinely new grading
+/// concept, not a reuse of `HessianVector`). See the README for the full analysis.
+///
+/// **Data term only**: the closed-form prior contribution (`Ω⁻¹ ⊕ (I_K⊗Π⁻¹)`) is exactly zero
+/// along any `w_x`-only direction (it does not depend on `x` at all) and would be the caller's job
+/// to add for an omega/pi-typed `theta_c` — mirrors how
+/// [`conditional_nll_occasion_aware_joint_gradient_hessian`] keeps the prior separate from the
+/// data term too. (Moot while this primitive is unadopted, kept for whoever picks up the next
+/// attempt.)
+///
+/// Analytical kernel only; `generic_ode` is rejected explicitly by
+/// [`occasion_aware_directed_third_order_pass`] rather than silently approximated.
+pub fn conditional_nll_occasion_aware_directional_third_order_contraction(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    latent: &[f64],
+    fixed_residual_direction: &[f64],
+    latent_direction: &[f64],
+) -> Result<Vec<Vec<f64>>> {
+    let p = model.fixed_parameter_ids.len();
+    let s = model.residual_parameter_ids().len();
+    if fixed_residual_direction.len() != p + s {
+        return Err(MantraError::Validation(format!(
+            "fixed/residual direction has length {} but the model has {p} fixed effects and {s} \
+residual parameters (p + s = {})",
+            fixed_residual_direction.len(),
+            p + s
+        )));
+    }
+    let n_latent = latent.len();
+    let sigma: Vec<f64> = model
+        .residual_parameter_values()
+        .into_iter()
+        .map(|(_, value)| value)
+        .collect();
+    let sensitivities = occasion_aware_directed_third_order_pass(
+        model,
+        subject,
+        schedule,
+        latent,
+        Some(&fixed_residual_direction[..p]),
+        latent_direction,
+        3,
+    )?;
+    let n = p + s + n_latent + 1;
+    let w = n - 1;
+    let mut total = match sensitivities.first() {
+        Some(first) => HigherOrderDual::dimension_zeros_graded(
+            n,
+            first.dual.max_order,
+            first.dual.d3.grading().with_theta_count(p + s),
+            first.dual.d4.grading().with_theta_count(p + s),
+        ),
+        None => HigherOrderDual::dimension_zeros_graded(
+            n,
+            3,
+            Grading::gradient(p + s),
+            Grading::gradient(p + s),
+        ),
+    };
+    let sigma_duals: Vec<HigherOrderDual> = sigma
+        .iter()
+        .enumerate()
+        .map(|(a, &value)| {
+            let scale = model.chart_scale.as_ref().map_or(1.0, |cs| cs[p + a]);
+            seed_residual_log_positive_through_directed(
+                n,
+                p + a,
+                value,
+                3,
+                total.d3.grading(),
+                total.d4.grading(),
+                scale,
+                Some((w, fixed_residual_direction[p + a])),
+            )
+        })
+        .collect();
+    for sensitivity in &sensitivities {
+        // Local structural width is `n_latent + 1` (latent + the trailing `w` column);
+        // `widen_structural` is generic in what "structural" means, so it applies unchanged.
+        let pred = widen_structural(&sensitivity.dual, p, s, n_latent + 1);
+        let Some(local) = record_nll_dual(
+            &sensitivity.prediction,
+            &model.residual,
+            &pred,
+            &sigma_duals,
+        )?
+        else {
+            continue;
+        };
+        total = total.add_owned(&local);
+    }
+    // D_w[H_xx][k][l] = d3[[latent_k, latent_l, w]]; latent coordinate `k` sits at full-coordinate
+    // index `p + s + k` after `widen_structural`'s insertion of the residual gap.
+    let result = (0..n_latent)
+        .map(|k| {
+            (0..n_latent)
+                .map(|l| total.d3[[p + s + k, p + s + l, w]])
+                .collect()
+        })
+        .collect();
+    Ok(result)
 }
 
 /// A kappa coordinate's relationship to the Newton search that produced a latent-treatment
