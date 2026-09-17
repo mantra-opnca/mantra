@@ -110,6 +110,12 @@ pub enum OptimizerKind {
     Lbfgs,
     Rbfgs,
     Rtr,
+    /// The simultaneous joint `(theta, eta_1..N)` Newton step (issue #21), opt-in only — `Rtr`
+    /// remains the default. On Tier-2-like regimes (correlated multi-eta Omega combined with
+    /// sparse per-subject sampling, roughly ≤3 observations/subject) this method has a measured
+    /// convergence-budget gap `Rtr` does not share; see
+    /// `validation/joint_simultaneous_step/README.md` §§8-12 before choosing it for that regime.
+    JointSimultaneous,
 }
 
 impl std::str::FromStr for OptimizerKind {
@@ -124,10 +130,33 @@ impl std::str::FromStr for OptimizerKind {
             "lbfgs" | "l-bfgs" => Ok(Self::Lbfgs),
             "rbfgs" | "riemannian-bfgs" | "riemannian_bfgs" => Ok(Self::Rbfgs),
             "rtr" | "riemannian-trust-region" | "riemannian_trust_region" => Ok(Self::Rtr),
+            "joint-simultaneous" | "joint_simultaneous" => Ok(Self::JointSimultaneous),
             _ => Err(MantraError::Validation(format!(
-                "unknown optimizer '{s}'; expected one of 'natural-gradient', 'fisher', 'euclidean', 'bfgs', 'lbfgs', 'rbfgs', 'rtr', 'riemannian-trust-region'"
+                "unknown optimizer '{s}'; expected one of 'natural-gradient', 'fisher', 'euclidean', 'bfgs', 'lbfgs', 'rbfgs', 'rtr', 'riemannian-trust-region', 'joint-simultaneous'"
             ))),
         }
+    }
+}
+
+/// The fixed `JointSimultaneousConfig` knobs `OptimizerKind::JointSimultaneous` ships with
+/// (issue #21 round 6 decision, `validation/joint_simultaneous_step/README.md` §12): round 2's
+/// established `TrustRegion`/`Secant`/`ConditionalModes`/`BlockJacobi`/`LaplaceAtCurrentEta`, plus
+/// round 5's `PerSubjectSafeguard::Enabled` (measured zero-cost on every ladder tier in
+/// `TrustRegion` mode, and the method's only mitigation for Tier 2's eta-runaway failure mode).
+/// The full knob surface (including the disqualified `LevenbergMarquardt`/`JointPenalized`
+/// choices) stays reachable only through the research harness
+/// (`crates/mantra-fit/examples/calibration_ladder.rs`), never at this production entry point.
+fn joint_simultaneous_production_config(
+    fit: FitConfig,
+) -> joint_simultaneous::JointSimultaneousConfig {
+    joint_simultaneous::JointSimultaneousConfig {
+        fit,
+        merit: joint_simultaneous::SimultaneousMerit::LaplaceAtCurrentEta,
+        eta_initialization: joint_simultaneous::EtaInitialization::ConditionalModes,
+        logdet_curvature: joint_simultaneous::LogDetCurvature::Secant,
+        step_control: joint_simultaneous::JointStepControl::TrustRegion,
+        trust_region_metric: joint_simultaneous::TrustRegionMetric::BlockJacobi,
+        per_subject_safeguard: joint_simultaneous::PerSubjectSafeguard::Enabled,
     }
 }
 
@@ -149,6 +178,19 @@ pub fn fit_with_optimizer(
         OptimizerKind::Lbfgs => fit_lbfgs(initial, population, policy, config),
         OptimizerKind::Rbfgs => fit_rbfgs(initial, population, policy, config),
         OptimizerKind::Rtr => fit_rtr(initial, population, policy, config),
+        OptimizerKind::JointSimultaneous => {
+            let joint_config = joint_simultaneous_production_config(config.clone());
+            let result = joint_simultaneous::fit_joint_simultaneous_experimental(
+                initial,
+                population,
+                policy,
+                &joint_config,
+            )?;
+            let mut fit = result.fit;
+            fit.optimizer = result.optimizer;
+            fit.metric = result.metric;
+            Ok(fit)
+        }
     };
 
     if let Some(threads) = policy.num_threads {
@@ -778,10 +820,27 @@ pub(crate) fn validate_eta_predictor_backend(policy: &RuntimePolicy) -> Result<(
 /// reduces to the shared backend check. Kept as its own named function — rather than inlining
 /// `validate_eta_predictor_backend` at each call site — so a future optimizer addition has an
 /// obvious, single place to add a deliberate restriction rather than falling through silently.
+///
+/// `JointSimultaneous` (issue #21) is exactly that future case: it carries `eta` as shared joint
+/// iteration state rather than re-profiling each subject's conditional mode independently every
+/// outer iteration, so there is no per-subject warm-start for a predictor to accelerate — a
+/// non-default `eta_predictor` would be silently ignored rather than doing anything, which
+/// CLAUDE.md's "no silent shortcuts" convention rules out.
 pub(crate) fn validate_eta_predictor_policy(
-    _optimizer: OptimizerKind,
+    optimizer: OptimizerKind,
     policy: &RuntimePolicy,
 ) -> Result<()> {
+    if optimizer == OptimizerKind::JointSimultaneous
+        && policy.eta_predictor != EtaPredictorMode::Off
+    {
+        return Err(MantraError::Validation(
+            "eta_predictor has no effect under OptimizerKind::JointSimultaneous: it carries eta \
+             as shared joint iteration state instead of re-profiling per-subject conditional \
+             modes each outer iteration, so there is no predictor warm-start to accelerate \
+             (issue #21)"
+                .into(),
+        ));
+    }
     validate_eta_predictor_backend(policy)
 }
 
@@ -1783,6 +1842,7 @@ mod tests {
             OptimizerKind::Lbfgs,
             OptimizerKind::Rbfgs,
             OptimizerKind::Rtr,
+            OptimizerKind::JointSimultaneous,
         ] {
             let error =
                 fit_with_optimizer(optimizer, &initial, &population, &policy, &config).unwrap_err();
@@ -3421,6 +3481,7 @@ mod tests {
             OptimizerKind::Lbfgs,
             OptimizerKind::Rbfgs,
             OptimizerKind::Rtr,
+            OptimizerKind::JointSimultaneous,
         ] {
             let res = fit_with_optimizer(optimizer, &initial, &population, &policy, &config);
             assert!(
@@ -3430,6 +3491,77 @@ mod tests {
                 res.err()
             );
         }
+    }
+
+    /// Issue #21 round 6: `fit_with_optimizer(OptimizerKind::JointSimultaneous, ..)` must match a
+    /// direct `fit_joint_simultaneous_experimental` call built from the same production defaults
+    /// (`joint_simultaneous_production_config`) bit-for-bit, except that the returned `FitResult`'s
+    /// `optimizer`/`metric` fields must describe the joint method itself, not
+    /// `JointSimultaneousResult.fit`'s own re-evaluation labels.
+    #[test]
+    fn fit_with_optimizer_joint_simultaneous_matches_direct_call() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy::default();
+        let config = FitConfig {
+            max_iterations: 5,
+            ..FitConfig::default()
+        };
+
+        let via_dispatch = fit_with_optimizer(
+            OptimizerKind::JointSimultaneous,
+            &initial,
+            &population,
+            &policy,
+            &config,
+        )
+        .unwrap();
+
+        let joint_config = joint_simultaneous_production_config(config);
+        let direct = joint_simultaneous::fit_joint_simultaneous_experimental(
+            &initial,
+            &population,
+            &policy,
+            &joint_config,
+        )
+        .unwrap();
+
+        assert_eq!(via_dispatch.optimizer, direct.optimizer);
+        assert_eq!(via_dispatch.metric, direct.metric);
+        assert_ne!(
+            via_dispatch.optimizer, direct.fit.optimizer,
+            "fit_with_optimizer must not leak JointSimultaneousResult.fit's own re-evaluation label"
+        );
+        assert_eq!(via_dispatch.objective, direct.fit.objective);
+        assert_eq!(via_dispatch.converged, direct.fit.converged);
+        assert_eq!(via_dispatch.iterations, direct.fit.iterations);
+    }
+
+    /// Issue #21 round 6: `JointSimultaneous` carries `eta` as shared joint state rather than
+    /// re-profiling it per outer iteration, so a non-default `eta_predictor` has nothing to
+    /// accelerate and must be rejected rather than silently ignored.
+    #[test]
+    fn joint_simultaneous_rejects_non_default_eta_predictor() {
+        let population = truth_population();
+        let initial = perturbed_initial_model();
+        let policy = RuntimePolicy {
+            eta_predictor: mantra_model::EtaPredictorMode::AcceptedStep,
+            ..RuntimePolicy::default()
+        };
+        let config = FitConfig::default();
+
+        let error = fit_with_optimizer(
+            OptimizerKind::JointSimultaneous,
+            &initial,
+            &population,
+            &policy,
+            &config,
+        )
+        .unwrap_err();
+        assert!(
+            matches!(&error, MantraError::Validation(m) if m.contains("JointSimultaneous")),
+            "{error}"
+        );
     }
 
     #[test]

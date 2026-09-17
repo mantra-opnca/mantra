@@ -839,3 +839,63 @@ decision remains exactly where §8 left it — a larger iteration cap, a better 
 accepting `Rtr` as the sole production path for Tier 2's regime — now informed by the fact that
 whichever of those is pursued, the joint method's failure mode in the meantime is bounded and safe,
 not catastrophic.
+
+## 12. Ship as opt-in `OptimizerKind::JointSimultaneous`; deciding `PerSubjectSafeguard`'s default
+
+**Motivation.** §11 left `PerSubjectSafeguard`'s production default undecided pending a
+smoke-scale `{step_control} x {per_subject_safeguard}` sweep against §8's promotion bar
+(convergence ≥19/20, or all 8 of Tier 2's coverage gates pass, at smoke scale). Asked directly
+which of the three remaining paths for issue #21's step 5 to take — ship opt-in with `Rtr`
+staying the default, keep trying to close Tier 2's gap first, or don't promote and close out
+research — **the user chose to ship opt-in**, with Tier-2-like regimes (correlated multi-eta
+Omega + sparse per-subject sampling) documented as a known caveat. This section runs the
+deferred sweep to pick the shipped default before the `OptimizerKind` wiring lands.
+
+**Method.** All 4 combinations of `{TrustRegion, LevenbergMarquardt} x {Disabled, Enabled}`, smoke
+scale (n=20/20/20/5, seed 20260910), holding `logdet_curvature=Secant` and
+`eta_initialization=ConditionalModes` fixed (§8's established best combo), against the same `Rtr`
+baseline as §6/§8 (`calibration_ladder_smoke.json`). Unlike §8, this sweep checks **every** tier,
+not just Tier 2 — round 5's own tests only exercised `PerSubjectSafeguard::Enabled` against known
+Tier 2 replicates, never against the full ladder, so a regression on Tiers 0/1/6 was still an open
+possibility.
+
+**Results.**
+
+| step control | per-subject safeguard | Tier 0 | Tier 1 | Tier 2 converged/20 | Tier 2 coverage gates/8 | Tier 6 |
+|---|---|---|---|---:|---:|---|
+| trust-region | disabled (round 2 default) | 20/20 | 20/20 | 17/20 | 7/8 (CL: 0.85) | 5/5 |
+| trust-region | enabled | 20/20 | 20/20 | 17/20 | 7/8 (CL: 0.85) | 5/5 |
+| levenberg-marquardt | disabled | 20/20 | 20/20 | 17/20\* | 7/8 (CL: 0.80) | 5/5 |
+| levenberg-marquardt | enabled | 20/20 | 20/20 | 17/20 | **8/8** | **1/5** |
+
+\*`levenberg-marquardt`/`disabled` only *completes* 18/20 Tier 2 replicates (2 `fit_error`s — the
+Hessian never positive definite up to damping 1e12, §5 item 4) and converges 17 of those 18;
+`per_subject_safeguard=enabled` on the same step control completes all 20 (the step-length cap
+also prevents the runaway that drives the Hessian non-positive-definite), converging 17.
+
+- **No combination cleanly crosses the promotion bar.** No combo reaches 19/20 Tier 2 convergence.
+  `levenberg-marquardt` + `enabled` reaches all 8 Tier 2 coverage gates — technically crossing the
+  bar's OR-clause — but at a severe, previously-unmeasured cost: **Tier 6 convergence collapses
+  from 5/5 to 1/5** (`tier6_conditional_relative_bias_SIGMA_ADD` fails at 86.4% mean absolute
+  relative bias vs. a 70% bound, driven by the 4 non-converged replicates' garbage estimates). This
+  is a new finding this sweep exists specifically to catch: a knob that looks like a win on Tier 2
+  alone is disqualifying once checked against the tiers it was never tested against.
+- **`trust-region` + `enabled` is measurably identical to `trust-region` + `disabled` on every
+  tier** (same convergence counts everywhere, same Tier 2 coverage gates, matching mean outer
+  iterations within noise — 41.1 vs 42.9 — and matching Tier 6 iteration counts exactly, 25.8 vs
+  25.8). Enabling the safeguard costs nothing measurable in `TrustRegion` mode at this scale.
+- **`levenberg-marquardt` stays disqualified from any production role regardless of the
+  safeguard**, now for two independent reasons: its own hard-failure rate (§8, 2-3/20 fit errors)
+  and, newly, its Tier 6 regression when paired with the safeguard.
+
+**Decision: ship `OptimizerKind::JointSimultaneous` with `step_control: TrustRegion`,
+`per_subject_safeguard: PerSubjectSafeguard::Enabled`** (alongside round 2's already-established
+`logdet_curvature: Secant`, `eta_initialization: ConditionalModes`, `trust_region_metric:
+BlockJacobi`, `merit: LaplaceAtCurrentEta`). `TrustRegion` was already the best-supported step
+control; `Enabled` adds round 5's numerical-safety property (bounded `eta`, no risk of propagating
+non-physical values downstream) at zero measured cost, on every tier tested, in that step-control
+mode. `Rtr` remains `OptimizerKind`'s default; `JointSimultaneous` ships opt-in with Tier-2-like
+regimes (correlated multi-eta Omega + sparse per-subject sampling, ≤~3 observations/subject)
+documented as a known limitation where `Rtr` should be preferred. `LevenbergMarquardt` stays
+reachable only through the research harness (`calibration_ladder.rs`), never exposed at the
+`mantra fit` CLI surface.

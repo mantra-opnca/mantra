@@ -219,7 +219,11 @@ enum Command {
         events: PathBuf,
         #[arg(long, default_value_t = 30)]
         max_iterations: usize,
-        #[arg(long, default_value = "rtr", value_parser = ["natural-gradient", "fisher", "euclidean", "bfgs", "lbfgs", "rbfgs", "rtr", "riemannian-trust-region"])]
+        /// `joint-simultaneous` (issue #21) is opt-in only — `rtr` remains the default. It has a
+        /// measured convergence-budget gap on Tier-2-like regimes (correlated multi-eta Omega
+        /// combined with sparse per-subject sampling, roughly <=3 observations/subject); prefer
+        /// `rtr` there. See `validation/joint_simultaneous_step/README.md` §§8-12.
+        #[arg(long, default_value = "rtr", value_parser = ["natural-gradient", "fisher", "euclidean", "bfgs", "lbfgs", "rbfgs", "rtr", "riemannian-trust-region", "joint-simultaneous"])]
         optimizer: String,
         #[arg(long, default_value = "damped-newton", value_parser = ["damped-newton", "fisher-scoring", "trust-region"])]
         eta_optimizer: String,
@@ -227,7 +231,9 @@ enum Command {
         laplace_gradient_backend: String,
         /// Issue #138 IFT predictor-corrector eta warm start (research spike, default off).
         /// Requires `laplace_gradient_backend = full-implicit-closure`; only wired for
-        /// `optimizer` in {natural-gradient, fisher, euclidean, bfgs, lbfgs}.
+        /// `optimizer` in {natural-gradient, fisher, euclidean, bfgs, lbfgs}. Rejected outright
+        /// (not silently ignored) for `optimizer = joint-simultaneous`, which has no per-subject
+        /// warm-start for a predictor to accelerate (issue #21).
         #[arg(long, default_value = "off", value_parser = ["off", "accepted-step", "accepted-step-and-line-search"])]
         eta_predictor: String,
         #[arg(long, default_value = "ignore", value_parser = ["ignore", "shrink-to-prior-mean", "strict-error"])]
