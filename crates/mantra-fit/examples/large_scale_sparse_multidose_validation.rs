@@ -273,10 +273,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // -------------------------------------------------------------------------
-    // Phase 2: Optimizer Parallel Benchmark across All 8 Optimizers
+    // Phase 2: Optimizer Parallel Benchmark across All 9 Optimizers
     // -------------------------------------------------------------------------
     println!("\n--------------------------------------------------------------------------------");
-    println!("Phase 2: All 8 Optimizers - Multi-Core vs Single-Core Step Scaling Benchmark");
+    println!("Phase 2: All 9 Optimizers - Multi-Core vs Single-Core Step Scaling Benchmark");
     println!("--------------------------------------------------------------------------------");
 
     let max_benchmark_threads = available_cpus.min(14);
@@ -336,6 +336,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         (
             OptimizerKind::Euclidean,
             "euclidean",
+            PolicyVariant::Default,
+        ),
+        (
+            OptimizerKind::JointSimultaneous,
+            "joint-simultaneous",
             PolicyVariant::Default,
         ),
     ];

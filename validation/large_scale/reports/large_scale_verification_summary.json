@@ -1,8 +1,8 @@
 {
   "status": "PASSED",
   "total_checks": 12,
-  "passed_checks": 10,
-  "failed_checks": 2,
+  "passed_checks": 12,
+  "failed_checks": 0,
   "total_subjects": 300,
   "total_records": 56401,
   "correlation_r": 0.3,
@@ -16,13 +16,13 @@
   "checks": [
     {
       "test": "evaluation_peak_rust_heap_recorded",
-      "peak_incremental_bytes": null,
-      "passed": false
+      "peak_incremental_bytes": 419624,
+      "passed": true
     },
     {
       "test": "closure_peak_rust_heap_recorded",
-      "peak_incremental_bytes": null,
-      "passed": false
+      "peak_incremental_bytes": 92693723,
+      "passed": true
     },
     {
       "test": "cohort_scale_300_subjects",
