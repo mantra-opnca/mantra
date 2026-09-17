@@ -1,6 +1,11 @@
 {
+  "eta_initialization": "ConditionalModes",
   "eta_predictor": "Off",
   "generator": "crates/mantra-fit/examples/calibration_ladder.rs",
+  "joint_step_control": "TrustRegion",
+  "logdet_curvature": "Secant",
+  "per_subject_safeguard": "Disabled",
+  "population_optimizer": "Rtr",
   "replicates_per_tier": 20,
   "schema_version": "mantra.calibration-ladder-report/v1alpha1",
   "seed": 20260910,
@@ -16,6 +21,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.0,
           "objective": 281.3134527317412,
           "per_parameter": [
@@ -48,7 +54,7 @@
             }
           ],
           "replicate": 0,
-          "runtime_ms": 241.405417,
+          "runtime_ms": 257.47912499999995,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.4371951219512196,
             "predictor_seed_attempts": 0,
@@ -65,6 +71,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 1.1368683772161603e-13,
           "objective": 284.72976933109794,
           "per_parameter": [
@@ -97,7 +104,7 @@
             }
           ],
           "replicate": 1,
-          "runtime_ms": 242.166291,
+          "runtime_ms": 240.108708,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.428658536585366,
             "predictor_seed_attempts": 0,
@@ -114,6 +121,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.0,
           "objective": 272.3671526615013,
           "per_parameter": [
@@ -146,7 +154,7 @@
             }
           ],
           "replicate": 2,
-          "runtime_ms": 223.721958,
+          "runtime_ms": 233.679375,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.451829268292683,
             "predictor_seed_attempts": 0,
@@ -163,6 +171,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 5.684341886080802e-14,
           "objective": 284.81754580416765,
           "per_parameter": [
@@ -195,7 +204,7 @@
             }
           ],
           "replicate": 3,
-          "runtime_ms": 224.94929199999999,
+          "runtime_ms": 230.46883400000002,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.4457317073170732,
             "predictor_seed_attempts": 0,
@@ -212,6 +221,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.0,
           "objective": 272.8503137824214,
           "per_parameter": [
@@ -244,7 +254,7 @@
             }
           ],
           "replicate": 4,
-          "runtime_ms": 231.20399999999998,
+          "runtime_ms": 233.87608300000002,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.4414634146341463,
             "predictor_seed_attempts": 0,
@@ -261,6 +271,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.0,
           "objective": 283.95226141078933,
           "per_parameter": [
@@ -293,7 +304,7 @@
             }
           ],
           "replicate": 5,
-          "runtime_ms": 227.72324999999998,
+          "runtime_ms": 225.995,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.4378048780487804,
             "predictor_seed_attempts": 0,
@@ -310,6 +321,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.0,
           "objective": 287.91207933124673,
           "per_parameter": [
@@ -342,7 +354,7 @@
             }
           ],
           "replicate": 6,
-          "runtime_ms": 223.73024999999998,
+          "runtime_ms": 255.327625,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.4457317073170732,
             "predictor_seed_attempts": 0,
@@ -359,6 +371,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.0,
           "objective": 269.3388465774365,
           "per_parameter": [
@@ -391,7 +404,7 @@
             }
           ],
           "replicate": 7,
-          "runtime_ms": 224.547625,
+          "runtime_ms": 227.547708,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.4451219512195121,
             "predictor_seed_attempts": 0,
@@ -408,6 +421,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 5.684341886080802e-14,
           "objective": 292.56287396360864,
           "per_parameter": [
@@ -440,7 +454,7 @@
             }
           ],
           "replicate": 8,
-          "runtime_ms": 232.640541,
+          "runtime_ms": 367.423375,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.4707317073170731,
             "predictor_seed_attempts": 0,
@@ -457,6 +471,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.0,
           "objective": 294.1698408385695,
           "per_parameter": [
@@ -489,7 +504,7 @@
             }
           ],
           "replicate": 9,
-          "runtime_ms": 225.726709,
+          "runtime_ms": 235.92125,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.4664634146341464,
             "predictor_seed_attempts": 0,
@@ -506,6 +521,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 8.810729923425242e-12,
           "objective": 281.7890464657795,
           "per_parameter": [
@@ -538,7 +554,7 @@
             }
           ],
           "replicate": 10,
-          "runtime_ms": 222.265209,
+          "runtime_ms": 229.808583,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.4439024390243902,
             "predictor_seed_attempts": 0,
@@ -555,6 +571,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 1.1368683772161603e-13,
           "objective": 282.8195169270637,
           "per_parameter": [
@@ -587,7 +604,7 @@
             }
           ],
           "replicate": 11,
-          "runtime_ms": 221.46991699999998,
+          "runtime_ms": 226.103,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.4329268292682926,
             "predictor_seed_attempts": 0,
@@ -604,6 +621,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 10,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 5.684341886080802e-14,
           "objective": 276.38663978285746,
           "per_parameter": [
@@ -636,7 +654,7 @@
             }
           ],
           "replicate": 12,
-          "runtime_ms": 241.95887499999998,
+          "runtime_ms": 249.386958,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.4361111111111111,
             "predictor_seed_attempts": 0,
@@ -653,6 +671,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 5.684341886080802e-14,
           "objective": 280.51531909085855,
           "per_parameter": [
@@ -685,7 +704,7 @@
             }
           ],
           "replicate": 13,
-          "runtime_ms": 217.28549999999998,
+          "runtime_ms": 223.76195800000002,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.4335365853658537,
             "predictor_seed_attempts": 0,
@@ -702,6 +721,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 8,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 5.684341886080802e-14,
           "objective": 282.3743351338012,
           "per_parameter": [
@@ -734,7 +754,7 @@
             }
           ],
           "replicate": 14,
-          "runtime_ms": 205.08925,
+          "runtime_ms": 208.319167,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.4256756756756757,
             "predictor_seed_attempts": 0,
@@ -751,6 +771,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.0,
           "objective": 275.88925989635027,
           "per_parameter": [
@@ -783,7 +804,7 @@
             }
           ],
           "replicate": 15,
-          "runtime_ms": 219.885167,
+          "runtime_ms": 224.8585,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.4365853658536585,
             "predictor_seed_attempts": 0,
@@ -800,6 +821,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.0,
           "objective": 274.7435323730981,
           "per_parameter": [
@@ -832,7 +854,7 @@
             }
           ],
           "replicate": 16,
-          "runtime_ms": 217.537709,
+          "runtime_ms": 224.82037499999998,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.4390243902439024,
             "predictor_seed_attempts": 0,
@@ -849,6 +871,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.0,
           "objective": 287.511297260486,
           "per_parameter": [
@@ -881,7 +904,7 @@
             }
           ],
           "replicate": 17,
-          "runtime_ms": 219.68925000000002,
+          "runtime_ms": 228.112708,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.4280487804878048,
             "predictor_seed_attempts": 0,
@@ -898,6 +921,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 5.684341886080802e-14,
           "objective": 285.9836910807269,
           "per_parameter": [
@@ -930,7 +954,7 @@
             }
           ],
           "replicate": 18,
-          "runtime_ms": 221.38774999999998,
+          "runtime_ms": 229.044833,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.4628048780487806,
             "predictor_seed_attempts": 0,
@@ -947,6 +971,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 1.1368683772161603e-13,
           "objective": 278.87876943172256,
           "per_parameter": [
@@ -979,7 +1004,7 @@
             }
           ],
           "replicate": 19,
-          "runtime_ms": 223.417834,
+          "runtime_ms": 231.22400000000002,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.4451219512195121,
             "predictor_seed_attempts": 0,
@@ -1008,6 +1033,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 11,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.08972399880860848,
           "objective": 125.52659122091589,
           "per_parameter": [
@@ -1067,7 +1093,7 @@
             }
           ],
           "replicate": 0,
-          "runtime_ms": 178.215542,
+          "runtime_ms": 189.372041,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.9981884057971016,
             "predictor_seed_attempts": 0,
@@ -1084,6 +1110,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 12,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.09532046507152359,
           "objective": 142.88900851352534,
           "per_parameter": [
@@ -1143,7 +1170,7 @@
             }
           ],
           "replicate": 1,
-          "runtime_ms": 175.99525,
+          "runtime_ms": 192.294667,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.99,
             "predictor_seed_attempts": 0,
@@ -1160,6 +1187,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 10,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.080875190963269,
           "objective": 131.2623512556606,
           "per_parameter": [
@@ -1219,7 +1247,7 @@
             }
           ],
           "replicate": 2,
-          "runtime_ms": 173.276625,
+          "runtime_ms": 186.066541,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.8981481481481481,
             "predictor_seed_attempts": 0,
@@ -1236,6 +1264,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 11,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.11457940613556161,
           "objective": 153.03307851189828,
           "per_parameter": [
@@ -1295,7 +1324,7 @@
             }
           ],
           "replicate": 3,
-          "runtime_ms": 170.148042,
+          "runtime_ms": 189.653833,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.9755434782608696,
             "predictor_seed_attempts": 0,
@@ -1312,6 +1341,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 15,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.08617986138989409,
           "objective": 136.97409631209723,
           "per_parameter": [
@@ -1371,7 +1401,7 @@
             }
           ],
           "replicate": 4,
-          "runtime_ms": 183.093959,
+          "runtime_ms": 201.745292,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 2.0063559322033897,
             "predictor_seed_attempts": 0,
@@ -1388,6 +1418,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 12,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.08526234017719503,
           "objective": 151.30079508837997,
           "per_parameter": [
@@ -1447,7 +1478,7 @@
             }
           ],
           "replicate": 5,
-          "runtime_ms": 174.411542,
+          "runtime_ms": 190.203666,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.9825,
             "predictor_seed_attempts": 0,
@@ -1464,6 +1495,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 10,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.11159911366442543,
           "objective": 156.85670045908446,
           "per_parameter": [
@@ -1523,7 +1555,7 @@
             }
           ],
           "replicate": 6,
-          "runtime_ms": 178.50429100000002,
+          "runtime_ms": 189.136417,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.9555555555555555,
             "predictor_seed_attempts": 0,
@@ -1540,6 +1572,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 10,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.07534896938480529,
           "objective": 127.86241117110346,
           "per_parameter": [
@@ -1599,7 +1632,7 @@
             }
           ],
           "replicate": 7,
-          "runtime_ms": 177.91425,
+          "runtime_ms": 188.50441600000002,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.9574074074074075,
             "predictor_seed_attempts": 0,
@@ -1616,6 +1649,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 10,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.08885923221146186,
           "objective": 130.9732456221075,
           "per_parameter": [
@@ -1675,7 +1709,7 @@
             }
           ],
           "replicate": 8,
-          "runtime_ms": 169.962666,
+          "runtime_ms": 191.116292,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.9203703703703703,
             "predictor_seed_attempts": 0,
@@ -1692,6 +1726,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 8,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.11502946745224563,
           "objective": 160.86885669691844,
           "per_parameter": [
@@ -1751,7 +1786,7 @@
             }
           ],
           "replicate": 9,
-          "runtime_ms": 168.73079199999998,
+          "runtime_ms": 177.38283299999998,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.945945945945946,
             "predictor_seed_attempts": 0,
@@ -1768,6 +1803,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 12,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.08167429700102957,
           "objective": 144.34174208416212,
           "per_parameter": [
@@ -1827,7 +1863,7 @@
             }
           ],
           "replicate": 10,
-          "runtime_ms": 174.55541699999998,
+          "runtime_ms": 188.701625,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.9716666666666667,
             "predictor_seed_attempts": 0,
@@ -1844,6 +1880,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 11,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.08270740455694181,
           "objective": 131.78463908564012,
           "per_parameter": [
@@ -1903,7 +1940,7 @@
             }
           ],
           "replicate": 11,
-          "runtime_ms": 176.974833,
+          "runtime_ms": 188.95075,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.91156462585034,
             "predictor_seed_attempts": 0,
@@ -1920,6 +1957,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 12,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.07961425691891577,
           "objective": 128.23794162483009,
           "per_parameter": [
@@ -1979,7 +2017,7 @@
             }
           ],
           "replicate": 12,
-          "runtime_ms": 174.099125,
+          "runtime_ms": 186.196375,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.9591666666666667,
             "predictor_seed_attempts": 0,
@@ -1996,6 +2034,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 10,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.08500470483141953,
           "objective": 131.01789599322035,
           "per_parameter": [
@@ -2055,7 +2094,7 @@
             }
           ],
           "replicate": 13,
-          "runtime_ms": 173.830708,
+          "runtime_ms": 187.961959,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.950925925925926,
             "predictor_seed_attempts": 0,
@@ -2072,6 +2111,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 10,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.0861037365849171,
           "objective": 123.75864803000451,
           "per_parameter": [
@@ -2131,7 +2171,7 @@
             }
           ],
           "replicate": 14,
-          "runtime_ms": 170.849583,
+          "runtime_ms": 187.12645799999999,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.923148148148148,
             "predictor_seed_attempts": 0,
@@ -2148,6 +2188,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 10,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.08691855421008654,
           "objective": 129.40419657558996,
           "per_parameter": [
@@ -2207,7 +2248,7 @@
             }
           ],
           "replicate": 15,
-          "runtime_ms": 172.553292,
+          "runtime_ms": 186.029125,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.961111111111111,
             "predictor_seed_attempts": 0,
@@ -2224,6 +2265,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 11,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.07121930710076185,
           "objective": 122.08390040495958,
           "per_parameter": [
@@ -2283,7 +2325,7 @@
             }
           ],
           "replicate": 16,
-          "runtime_ms": 186.725875,
+          "runtime_ms": 190.652583,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.9489795918367347,
             "predictor_seed_attempts": 0,
@@ -2300,6 +2342,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 9,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.10014563477119509,
           "objective": 132.91590309738925,
           "per_parameter": [
@@ -2359,7 +2402,7 @@
             }
           ],
           "replicate": 17,
-          "runtime_ms": 168.96841700000002,
+          "runtime_ms": 180.100583,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.9471544715447155,
             "predictor_seed_attempts": 0,
@@ -2376,6 +2419,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 11,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.08055005370360391,
           "objective": 130.75144181535163,
           "per_parameter": [
@@ -2435,7 +2479,7 @@
             }
           ],
           "replicate": 18,
-          "runtime_ms": 175.273916,
+          "runtime_ms": 188.578041,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.8996598639455782,
             "predictor_seed_attempts": 0,
@@ -2452,6 +2496,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 11,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.10664175147209676,
           "objective": 153.64745889968574,
           "per_parameter": [
@@ -2511,7 +2556,7 @@
             }
           ],
           "replicate": 19,
-          "runtime_ms": 174.597416,
+          "runtime_ms": 187.150667,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 2.0027173913043477,
             "predictor_seed_attempts": 0,
@@ -2543,6 +2588,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 14,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.16573506787861447,
           "objective": 81.3023680454367,
           "per_parameter": [
@@ -2620,7 +2666,7 @@
             }
           ],
           "replicate": 0,
-          "runtime_ms": 225.596,
+          "runtime_ms": 237.384875,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.9038793103448275,
             "predictor_seed_attempts": 0,
@@ -2637,6 +2683,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 13,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.25046229819685095,
           "objective": 51.7936316300052,
           "per_parameter": [
@@ -2714,7 +2761,7 @@
             }
           ],
           "replicate": 1,
-          "runtime_ms": 217.982958,
+          "runtime_ms": 225.802459,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.8800925925925926,
             "predictor_seed_attempts": 0,
@@ -2731,6 +2778,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 10,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.5325064205231769,
           "objective": 76.57974342363599,
           "per_parameter": [
@@ -2808,7 +2856,7 @@
             }
           ],
           "replicate": 2,
-          "runtime_ms": 206.849875,
+          "runtime_ms": 215.48475,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.9077777777777778,
             "predictor_seed_attempts": 0,
@@ -2825,6 +2873,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 12,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.38192251612844075,
           "objective": 66.60039670953095,
           "per_parameter": [
@@ -2902,7 +2951,7 @@
             }
           ],
           "replicate": 3,
-          "runtime_ms": 210.768583,
+          "runtime_ms": 219.937792,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.92,
             "predictor_seed_attempts": 0,
@@ -2919,6 +2968,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 12,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.4242940824030015,
           "objective": 51.82758359480058,
           "per_parameter": [
@@ -2996,7 +3046,7 @@
             }
           ],
           "replicate": 4,
-          "runtime_ms": 211.18425,
+          "runtime_ms": 222.662875,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.958,
             "predictor_seed_attempts": 0,
@@ -3013,6 +3063,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 17,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 1.1190946289303696,
           "objective": 67.31455101345247,
           "per_parameter": [
@@ -3090,7 +3141,7 @@
             }
           ],
           "replicate": 5,
-          "runtime_ms": 233.17458299999998,
+          "runtime_ms": 246.108375,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.903358208955224,
             "predictor_seed_attempts": 0,
@@ -3107,6 +3158,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 13,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.1656955868533032,
           "objective": 70.99667210309465,
           "per_parameter": [
@@ -3184,7 +3236,7 @@
             }
           ],
           "replicate": 6,
-          "runtime_ms": 227.985542,
+          "runtime_ms": 227.851917,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.9930555555555556,
             "predictor_seed_attempts": 0,
@@ -3201,6 +3253,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 12,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.01568113184929132,
           "objective": 46.0768487667365,
           "per_parameter": [
@@ -3278,7 +3331,7 @@
             }
           ],
           "replicate": 7,
-          "runtime_ms": 210.89233399999998,
+          "runtime_ms": 221.919167,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.936,
             "predictor_seed_attempts": 0,
@@ -3295,6 +3348,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 17,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.2168319071311231,
           "objective": 67.5099582478468,
           "per_parameter": [
@@ -3372,7 +3426,7 @@
             }
           ],
           "replicate": 8,
-          "runtime_ms": 230.634208,
+          "runtime_ms": 244.055208,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.9179104477611941,
             "predictor_seed_attempts": 0,
@@ -3389,6 +3443,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 10,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.40479658195368984,
           "objective": 74.79750915831615,
           "per_parameter": [
@@ -3466,7 +3521,7 @@
             }
           ],
           "replicate": 9,
-          "runtime_ms": 206.627875,
+          "runtime_ms": 216.144125,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.9327777777777777,
             "predictor_seed_attempts": 0,
@@ -3483,6 +3538,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 12,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.4129936523359703,
           "objective": 64.32802329579668,
           "per_parameter": [
@@ -3560,7 +3616,7 @@
             }
           ],
           "replicate": 10,
-          "runtime_ms": 209.00725,
+          "runtime_ms": 220.94475,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 2.154255319148936,
             "predictor_seed_attempts": 0,
@@ -3577,6 +3633,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 15,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.25181148878752424,
           "objective": 53.46786221650493,
           "per_parameter": [
@@ -3654,7 +3711,7 @@
             }
           ],
           "replicate": 11,
-          "runtime_ms": 223.28537500000002,
+          "runtime_ms": 232.812542,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.9673728813559321,
             "predictor_seed_attempts": 0,
@@ -3671,6 +3728,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 10,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.32337456759969996,
           "objective": 67.16823729717365,
           "per_parameter": [
@@ -3748,7 +3806,7 @@
             }
           ],
           "replicate": 12,
-          "runtime_ms": 205.79345800000002,
+          "runtime_ms": 215.240125,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.9394444444444445,
             "predictor_seed_attempts": 0,
@@ -3765,6 +3823,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 11,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.386972044072337,
           "objective": 64.6091243524867,
           "per_parameter": [
@@ -3842,7 +3901,7 @@
             }
           ],
           "replicate": 13,
-          "runtime_ms": 309.920541,
+          "runtime_ms": 321.242833,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.9934782608695651,
             "predictor_seed_attempts": 0,
@@ -3859,6 +3918,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 13,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.11220351878847623,
           "objective": 57.084577249355874,
           "per_parameter": [
@@ -3936,7 +3996,7 @@
             }
           ],
           "replicate": 14,
-          "runtime_ms": 221.90179099999997,
+          "runtime_ms": 230.003208,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 2.007843137254902,
             "predictor_seed_attempts": 0,
@@ -3953,6 +4013,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 10,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.27034325616731536,
           "objective": 55.55627617259558,
           "per_parameter": [
@@ -4030,7 +4091,7 @@
             }
           ],
           "replicate": 15,
-          "runtime_ms": 217.788875,
+          "runtime_ms": 218.101083,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.856111111111111,
             "predictor_seed_attempts": 0,
@@ -4047,6 +4108,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 12,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.5556922359354957,
           "objective": 52.696692892598556,
           "per_parameter": [
@@ -4124,7 +4186,7 @@
             }
           ],
           "replicate": 16,
-          "runtime_ms": 213.61112500000002,
+          "runtime_ms": 223.000375,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.8885,
             "predictor_seed_attempts": 0,
@@ -4141,6 +4203,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 13,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.22195365683023738,
           "objective": 66.71846659897331,
           "per_parameter": [
@@ -4218,7 +4281,7 @@
             }
           ],
           "replicate": 17,
-          "runtime_ms": 212.090875,
+          "runtime_ms": 222.098083,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 2.0220588235294117,
             "predictor_seed_attempts": 0,
@@ -4235,6 +4298,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 13,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.3382290004959856,
           "objective": 44.27525163800399,
           "per_parameter": [
@@ -4312,7 +4376,7 @@
             }
           ],
           "replicate": 18,
-          "runtime_ms": 213.583542,
+          "runtime_ms": 221.521209,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 2.030392156862745,
             "predictor_seed_attempts": 0,
@@ -4329,6 +4393,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 14,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.04191892517691542,
           "objective": 42.23384823188764,
           "per_parameter": [
@@ -4406,7 +4471,7 @@
             }
           ],
           "replicate": 19,
-          "runtime_ms": 215.661083,
+          "runtime_ms": 226.07874999999999,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 1.8968181818181817,
             "predictor_seed_attempts": 0,
@@ -4444,6 +4509,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 30,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.0015429540581308743,
           "objective": 8.590090397379669,
           "per_parameter": [
@@ -4503,7 +4569,7 @@
             }
           ],
           "replicate": 0,
-          "runtime_ms": 6712.416292,
+          "runtime_ms": 6938.027916,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 5.4875,
             "predictor_seed_attempts": 0,
@@ -4524,6 +4590,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 32,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.0019348661353291163,
           "objective": 10.70313939485903,
           "per_parameter": [
@@ -4583,7 +4650,7 @@
             }
           ],
           "replicate": 1,
-          "runtime_ms": 8574.422,
+          "runtime_ms": 9070.813375,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 4.973140495867769,
             "predictor_seed_attempts": 0,
@@ -4604,6 +4671,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 23,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.0012149706885100642,
           "objective": 6.31491880611013,
           "per_parameter": [
@@ -4663,7 +4731,7 @@
             }
           ],
           "replicate": 2,
-          "runtime_ms": 4870.8988340000005,
+          "runtime_ms": 5093.409584,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 4.093085106382978,
             "predictor_seed_attempts": 0,
@@ -4686,6 +4754,7 @@
           "converged": true,
           "failed_subjects": 1,
           "iterations": 50,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.0004238540591439133,
           "objective": 4.319902078423366,
           "per_parameter": [
@@ -4745,7 +4814,7 @@
             }
           ],
           "replicate": 3,
-          "runtime_ms": 8204.771665999999,
+          "runtime_ms": 8546.309708,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 5.001923076923077,
             "predictor_seed_attempts": 0,
@@ -4766,6 +4835,7 @@
           "converged": true,
           "failed_subjects": 0,
           "iterations": 27,
+          "joint_simultaneous": null,
           "laplace_vs_quadrature_abs_error": 0.002369160604954068,
           "objective": 4.380612905390438,
           "per_parameter": [
@@ -4825,7 +4895,7 @@
             }
           ],
           "replicate": 4,
-          "runtime_ms": 6395.300334,
+          "runtime_ms": 6612.289041,
           "solver_telemetry": {
             "mean_conditional_mode_iterations": 4.05607476635514,
             "predictor_seed_attempts": 0,
@@ -4847,5 +4917,6 @@
         "omega_variance[ETA_VMAX]": 0.16
       }
     }
-  ]
+  ],
+  "trust_region_metric": "BlockJacobi"
 }

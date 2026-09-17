@@ -49,8 +49,11 @@ are reported here rather than only in commit history:
    dataset re-simulated separately via `mantra simulate` (which uses the model's real semantic
    hash) at the "same" replicate index is therefore **not the same dataset** the harness actually
    fit, even at an identical seed. The harness now exports the exact datasets it fits to
-   `reports/datasets/<tier>.csv` for exactly this reason — any future comparator work should read
-   from there, never re-simulate independently and assume replicate indices line up.
+   `reports/datasets/<tier>.csv` (full-scale, the canonical path every comparator below reads) or
+   `reports/datasets/<tier>_{label}.csv` when `--dataset-label <label>` is passed (issue #21 round
+   6 — smoke-scale invocations pass `--dataset-label smoke` so they never overwrite the full-scale
+   export) for exactly this reason — any future comparator work should read from there, never
+   re-simulate independently and assume replicate indices line up.
 2. **R's `lme4` and `nlmixr2` (both already available in this environment) were used as
    independent external comparators** — fit directly on the harness's exported datasets, not on
    separately-simulated data. For Tier 0 (a linear-Gaussian random-intercept model), `lme4::lmer`
@@ -153,7 +156,10 @@ For each tier, `crates/mantra-fit/examples/calibration_ladder.rs`:
 
 1. Simulates `--replicates` independent, seeded, bitwise-reproducible keyed-ChaCha8 Monte Carlo
    replicate datasets from a known **truth** model (`mantra_engine::simulate_population_stochastic`),
-   and exports them to `reports/datasets/<tier>.csv` (see "External validation" above).
+   and exports them to `reports/datasets/<tier>.csv` (or `reports/datasets/<tier>_{label}.csv` when
+   `--dataset-label <label>` is passed — issue #21 round 6: the smoke-scale `just` recipes pass
+   `--dataset-label smoke` so a smoke-scale run's export never overwrites the full-scale run's) (see
+   "External validation" above).
 2. Refits each replicate from a deliberately displaced **initial** model via
    `fit_with_optimizer(Rtr, ...)` (all four tiers — see "Decision: `Rtr` becomes every tier's
    optimizer" below), then computes parameter uncertainty via
@@ -745,7 +751,7 @@ three issues closed:
 
 ```sh
 python3 validation/scripts/generate_calibration_ladder_events.py .
-cargo run -q --release -p mantra-fit --example calibration_ladder -- --replicates 20 --tier6-replicates 5 --seed 20260910 --output validation/calibration_ladder/reports/calibration_ladder_smoke.json
+cargo run -q --release -p mantra-fit --example calibration_ladder -- --replicates 20 --tier6-replicates 5 --seed 20260910 --dataset-label smoke --output validation/calibration_ladder/reports/calibration_ladder_smoke.json
 python3 validation/scripts/verify_calibration_ladder.py . --mode smoke
 python3 validation/scripts/plot_calibration_ladder.py . --mode smoke
 ```

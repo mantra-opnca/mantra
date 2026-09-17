@@ -444,7 +444,7 @@ optimizer-scaling:
 # loose regression-guard bounds — see verify_calibration_ladder.py's THRESHOLDS/check_* comments.
 calibration-ladder-smoke:
     python3 validation/scripts/generate_calibration_ladder_events.py .
-    cargo run -q --release -p mantra-fit --example calibration_ladder -- --replicates 20 --tier6-replicates 5 --seed 20260910 --output validation/calibration_ladder/reports/calibration_ladder_smoke.json
+    cargo run -q --release -p mantra-fit --example calibration_ladder -- --replicates 20 --tier6-replicates 5 --seed 20260910 --dataset-label smoke --output validation/calibration_ladder/reports/calibration_ladder_smoke.json
     python3 validation/scripts/verify_calibration_ladder.py . --mode smoke
     python3 validation/scripts/plot_calibration_ladder.py . --mode smoke
 
@@ -455,7 +455,7 @@ calibration-ladder-smoke:
 # `compare_calibration_ladder_arms.py`; on-demand only, like the RTR smoke target itself.
 calibration-ladder-joint-simultaneous-smoke:
     python3 validation/scripts/generate_calibration_ladder_events.py .
-    cargo run -q --release -p mantra-fit --example calibration_ladder -- --replicates 20 --tier6-replicates 5 --seed 20260910 --population-optimizer joint-simultaneous --output validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_smoke.json
+    cargo run -q --release -p mantra-fit --example calibration_ladder -- --replicates 20 --tier6-replicates 5 --seed 20260910 --population-optimizer joint-simultaneous --dataset-label smoke --output validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_smoke.json
     python3 validation/scripts/verify_calibration_ladder.py . --mode smoke --report validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_smoke.json
     python3 validation/scripts/compare_calibration_ladder_arms.py . --rtr-report validation/calibration_ladder/reports/calibration_ladder_smoke.json --joint-report validation/calibration_ladder/reports/calibration_ladder_joint_simultaneous_smoke.json --output validation/calibration_ladder/reports/joint_simultaneous_comparison_smoke.json --plot
 

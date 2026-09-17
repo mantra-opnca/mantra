@@ -62,6 +62,11 @@ use calibration_ladder_support::{
 /// Issue #21 round 2, step 5 prep sweeps these across Tier 2 to check whether any is masking or
 /// causing part of Tier 2's convergence-budget gap (§6/§8/§10).
 ///
+/// `--dataset-label` (default `""`, issue #21 round 6) suffixes the exported
+/// `reports/datasets/<tier>.csv` filename to `reports/datasets/<tier>_{label}.csv` — pass a
+/// distinct label (e.g. `smoke`) whenever running at a replicate count other than the canonical
+/// full-scale one, so this run's exported dataset never silently overwrites another run's.
+///
 /// Step control (`--joint-step-control`) defaults to `TrustRegion`, not step 3's
 /// Levenberg-Marquardt: on this ladder's own Tier 2 (smoke scale, seed 20260910),
 /// Levenberg-Marquardt failed 2/20 replicates outright (`the damped joint Hessian is not
@@ -142,6 +147,7 @@ fn parse_args() -> (
     EtaInitialization,
     TrustRegionMetric,
     PerSubjectSafeguard,
+    String,
 ) {
     let mut replicates = 20usize;
     let mut tier6_replicates = None;
@@ -155,6 +161,7 @@ fn parse_args() -> (
     let mut eta_initialization = EtaInitialization::ConditionalModes;
     let mut trust_region_metric = TrustRegionMetric::BlockJacobi;
     let mut per_subject_safeguard = PerSubjectSafeguard::Disabled;
+    let mut dataset_label = String::new();
     let args: Vec<String> = std::env::args().collect();
     let mut i = 1;
     while i < args.len() {
@@ -283,6 +290,18 @@ fn parse_args() -> (
                 };
                 i += 2;
             }
+            // A footgun found in issue #21 round 6: `reports/datasets/<tier>.csv` is a *shared*
+            // filename keyed only by tier name, written by every invocation regardless of
+            // `--replicates` — so a smoke-scale run (20 replicates) silently overwrites the
+            // full-scale run's (500 replicates) exported dataset, and vice versa, even though
+            // `audit_calibration_optimum_tier0.py` and this README hardcode that path expecting
+            // the full-scale content. Default "" reproduces the full-scale path byte-for-byte
+            // (`reports/datasets/<tier>.csv`); a non-empty label appends `_{label}` to the
+            // filename (`reports/datasets/<tier>_{label}.csv`) instead of overwriting it.
+            "--dataset-label" => {
+                dataset_label = args[i + 1].clone();
+                i += 2;
+            }
             _ => i += 1,
         }
     }
@@ -303,6 +322,7 @@ fn parse_args() -> (
         eta_initialization,
         trust_region_metric,
         per_subject_safeguard,
+        dataset_label,
     )
 }
 
@@ -337,6 +357,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         eta_initialization,
         trust_region_metric,
         per_subject_safeguard,
+        dataset_label,
     ) = parse_args();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let fixtures_dir = root.join("validation/calibration_ladder/fixtures");
@@ -378,6 +399,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             eta_initialization,
             trust_region_metric,
             per_subject_safeguard,
+            &dataset_label,
         )?;
         tier_reports.push(report);
     }
@@ -416,6 +438,7 @@ fn run_tier(
     eta_initialization: EtaInitialization,
     trust_region_metric: TrustRegionMetric,
     per_subject_safeguard: PerSubjectSafeguard,
+    dataset_label: &str,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let truth_bytes = fs::read(fixtures_dir.join(format!("{}_truth.model.json", tier.name)))?;
     let initial_bytes = fs::read(fixtures_dir.join(format!("{}_initial.model.json", tier.name)))?;
@@ -456,7 +479,11 @@ fn run_tier(
     // `simulate_population_stochastic` (here, a fixed per-tier string), which differs from what
     // `mantra simulate` would use (the model's real semantic hash) for the same seed/replicate
     // index — so a dataset re-simulated via the CLI is NOT the same dataset as this harness's,
-    // even at the same replicate index.
+    // even at the same replicate index. The filename is suffixed by `dataset_label` (default ""
+    // for the full-scale path's byte-for-byte name, `smoke` for the smoke-scale justfile recipes)
+    // so a smoke-scale run never overwrites the full-scale run's export or vice versa (issue #21
+    // round 6 found this exact collision: a smoke run had silently clobbered the committed
+    // full-scale dataset every consumer of the un-suffixed path expects).
     let datasets_dir = fixtures_dir
         .parent()
         .ok_or("fixtures_dir has no parent")?
@@ -472,7 +499,12 @@ fn run_tier(
             ));
         }
     }
-    fs::write(datasets_dir.join(format!("{}.csv", tier.name)), dataset_csv)?;
+    let dataset_filename = if dataset_label.is_empty() {
+        format!("{}.csv", tier.name)
+    } else {
+        format!("{}_{}.csv", tier.name, dataset_label)
+    };
+    fs::write(datasets_dir.join(dataset_filename), dataset_csv)?;
 
     let truth_values = truth_natural_parameter_map(&truth_pkg);
 
