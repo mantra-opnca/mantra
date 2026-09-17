@@ -259,10 +259,14 @@ def main() -> None:
         )
 
     if plot:
-        plot_comparison(summary, root)
+        plot_comparison(summary, root, output_path.stem)
 
 
-def plot_comparison(summary: dict, root: pathlib.Path) -> None:
+def plot_comparison(summary: dict, root: pathlib.Path, label: str) -> None:
+    """`label` (the `--output` JSON's own file stem, e.g. `joint_simultaneous_comparison_smoke`)
+    suffixes both PNG filenames so two comparisons run against different reports never overwrite
+    each other's plots — a real collision hit in issue #21 round 6, where a 4-combo sweep's
+    `--plot` calls all shared these two fixed filenames and clobbered each other in turn."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -300,7 +304,7 @@ def plot_comparison(summary: dict, root: pathlib.Path) -> None:
         ax.grid(alpha=0.25)
         ax.legend()
     fig.tight_layout()
-    fig.savefig(assets / "calibration_ladder_comparison_cost.png", dpi=150, facecolor=bg)
+    fig.savefig(assets / f"{label}_cost.png", dpi=150, facecolor=bg)
     plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(12, 5), facecolor=bg)
@@ -336,7 +340,7 @@ def plot_comparison(summary: dict, root: pathlib.Path) -> None:
     ax.grid(alpha=0.25)
     ax.legend()
     fig.tight_layout()
-    fig.savefig(assets / "calibration_ladder_comparison_bias.png", dpi=150, facecolor=bg)
+    fig.savefig(assets / f"{label}_bias.png", dpi=150, facecolor=bg)
     plt.close(fig)
     print(f"wrote plots to {assets}")
 
