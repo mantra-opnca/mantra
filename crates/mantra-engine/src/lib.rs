@@ -357,7 +357,9 @@ pub fn simulate_subject(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<Prediction>> {
     reject_occasion_level_random_effects(model, "simulate_subject")?;
-    reject_iov_lumped(model, "simulate_subject")?;
+    if !model.iov_lumped.is_empty() {
+        return iov_lumped::simulate_subject_with_iov_lumped(model, subject, eta);
+    }
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
             let individual = model.individual_values(eta)?;
@@ -495,6 +497,7 @@ pub fn simulate_subject_with_sensitivities(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionSensitivity>> {
     reject_occasion_level_random_effects(model, "simulate_subject_with_sensitivities")?;
+    reject_iov_lumped(model, "simulate_subject_with_sensitivities")?;
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
             let individual = model.differentiated_individual_values(eta)?;
@@ -700,6 +703,7 @@ pub fn simulate_subject_with_directional_sensitivities(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionDirectionalSensitivity>> {
     reject_occasion_level_random_effects(model, "simulate_subject_with_directional_sensitivities")?;
+    reject_iov_lumped(model, "simulate_subject_with_directional_sensitivities")?;
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {
             let (fixed, random) = ode::seed_fixed_and_random_directional(model, eta, directions);
@@ -761,6 +765,7 @@ pub fn conditional_nll_directional_derivative(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<f64>> {
     reject_occasion_level_random_effects(model, "conditional_nll_directional_derivative")?;
+    reject_iov_lumped(model, "conditional_nll_directional_derivative")?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let sigma: Vec<f64> = model
@@ -841,6 +846,7 @@ pub fn conditional_nll_adjoint_gradient(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<f64>> {
     reject_occasion_level_random_effects(model, "conditional_nll_adjoint_gradient")?;
+    reject_iov_lumped(model, "conditional_nll_adjoint_gradient")?;
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {}
         CompiledComponent::OneCompartmentLinear(_)
@@ -932,6 +938,10 @@ pub fn simulate_subject_with_conditional_mode_directional_sensitivities(
         model,
         "simulate_subject_with_conditional_mode_directional_sensitivities",
     )?;
+    reject_iov_lumped(
+        model,
+        "simulate_subject_with_conditional_mode_directional_sensitivities",
+    )?;
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {}
         CompiledComponent::OneCompartmentLinear(_)
@@ -1001,6 +1011,7 @@ pub fn conditional_nll_eta_theta_fixed_cross_directional(
         model,
         "conditional_nll_eta_theta_fixed_cross_directional",
     )?;
+    reject_iov_lumped(model, "conditional_nll_eta_theta_fixed_cross_directional")?;
     let q = eta.len();
     let sensitivities = simulate_subject_with_conditional_mode_directional_sensitivities(
         model,
@@ -1044,6 +1055,10 @@ pub fn conditional_mode_eta_theta_directional_sensitivity_with_precomputed_chole
         model,
         "conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky",
     )?;
+    reject_iov_lumped(
+        model,
+        "conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky",
+    )?;
     let cross = conditional_nll_eta_theta_fixed_cross_directional(
         model,
         subject,
@@ -1070,6 +1085,7 @@ pub fn conditional_mode_eta_theta_directional_sensitivity(
         model,
         "conditional_mode_eta_theta_directional_sensitivity",
     )?;
+    reject_iov_lumped(model, "conditional_mode_eta_theta_directional_sensitivity")?;
     let (_, _, hessian) =
         conditional_nll_gradient_hessian(model, subject, eta, generic_ode_solver)?;
     let lower = cholesky(&hessian)?;
@@ -1108,6 +1124,11 @@ pub fn simulate_subject_with_second_order_sensitivities(
         model,
         "simulate_subject_with_second_order_sensitivities",
     )?;
+    if !model.iov_lumped.is_empty() {
+        return iov_lumped::simulate_subject_with_iov_lumped_second_order_sensitivities(
+            model, subject, eta,
+        );
+    }
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
             let individual = model.second_order_individual_values(eta)?;
@@ -1291,6 +1312,11 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
         model,
         "simulate_subject_with_joint_second_order_sensitivities",
     )?;
+    if !model.iov_lumped.is_empty() {
+        return iov_lumped::simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
+            model, subject, eta,
+        );
+    }
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
             let individual = model.joint_second_order_individual_values(eta)?;
@@ -1571,6 +1597,16 @@ fn simulate_subject_with_joint_derivatives_through_order_directed(
     // actually built) — passing the historical implicit `4` here regardless of the caller's real
     // `max_order` silently mixed a dense `d4` with a degree-capped `d3` and panicked the first
     // time a non-`GenericOde`/`MatrixExponential` kernel was exercised under `Gradient` grading.
+    if !model.iov_lumped.is_empty() {
+        return iov_lumped::simulate_subject_with_iov_lumped_joint_derivatives_through_order(
+            model,
+            subject,
+            eta,
+            max_order,
+            policy,
+            fixed_direction,
+        );
+    }
     let seeding = mantra_model::JointJetSeeding {
         policy,
         fixed_direction,
@@ -2893,6 +2929,7 @@ pub fn conditional_nll_gradient(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>)> {
     reject_occasion_level_random_effects(model, "conditional_nll_gradient")?;
+    reject_iov_lumped(model, "conditional_nll_gradient")?;
     let q = eta.len();
     let sensitivities =
         simulate_subject_with_sensitivities(model, subject, eta, generic_ode_solver)?;
@@ -2936,6 +2973,7 @@ pub fn subject_data_fisher_information(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<Vec<f64>>> {
     reject_occasion_level_random_effects(model, "subject_data_fisher_information")?;
+    reject_iov_lumped(model, "subject_data_fisher_information")?;
     let q = eta.len();
     let sensitivities =
         simulate_subject_with_sensitivities(model, subject, eta, generic_ode_solver)?;
@@ -4630,6 +4668,223 @@ mod tests {
         (model, population)
     }
 
+    /// Issue #183: a small `iov_lumped`-declared model (one eta per occasion group for `CL_i`,
+    /// three occasion groups) plus a matching one-subject population, built the same way
+    /// `iov_lumped::tests::test_model`/`subject_three_occasions` are, so
+    /// `eta_only_entry_points_reject_iov_lumped` can exercise every entry point without depending
+    /// on that module's private test helpers.
+    fn iov_lumped_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        use mantra_data::DoseAdministration;
+        use mantra_model::{
+            AdministrationRoute, Endpoint, Expression, IndividualParameter, IovLumpedDeclaration,
+            ObservationLikelihood, OccasionRule, OccasionSharing, OccasionTrigger, ParameterDomain,
+            ParameterRole, PopulationParameter, PreBoundaryPolicy, PredictionSource,
+            RandomEffectBlock, ScientificModel, SemanticId,
+        };
+        use mantra_types::Unit;
+
+        let fixed = |id: &str| Expression::Fixed {
+            id: SemanticId(id.into()),
+        };
+        let random = |id: &str| Expression::RandomEffect {
+            id: SemanticId(id.into()),
+        };
+        let model = ScientificModel {
+            iov_lumped: vec![IovLumpedDeclaration {
+                id: SemanticId("CL_IOV".into()),
+                parameter: SemanticId("CL_i".into()),
+                rule: OccasionRule {
+                    trigger: OccasionTrigger::Dose {
+                        every_nth: None,
+                        administration_change: false,
+                        tag_change: None,
+                    },
+                    sharing: OccasionSharing::Independent,
+                    before_first_boundary: PreBoundaryPolicy::OwnOccasion,
+                    missing_value: None,
+                },
+                max_groups: 3,
+                group_etas: vec![
+                    SemanticId("ETA_CL_OCC1".into()),
+                    SemanticId("ETA_CL_OCC2".into()),
+                    SemanticId("ETA_CL_OCC3".into()),
+                ],
+            }],
+            id: SemanticId("iov_lumped_reject_test".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 5.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 50.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("sigma_add".into()),
+                    value: 0.5,
+                    unit: Unit::new("mg/L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![
+                    SemanticId("ETA_V".into()),
+                    SemanticId("ETA_CL_OCC1".into()),
+                    SemanticId("ETA_CL_OCC2".into()),
+                    SemanticId("ETA_CL_OCC3".into()),
+                ],
+                covariance: vec![
+                    vec![0.04, 0.00, 0.00, 0.00],
+                    vec![0.00, 0.02, 0.00, 0.00],
+                    vec![0.00, 0.00, 0.02, 0.00],
+                    vec![0.00, 0.00, 0.00, 0.02],
+                ],
+                level: Default::default(),
+                same: Vec::new(),
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            fixed("CL"),
+                            Expression::Exp {
+                                arg: Box::new(Expression::Add {
+                                    args: vec![
+                                        random("ETA_CL_OCC1"),
+                                        random("ETA_CL_OCC2"),
+                                        random("ETA_CL_OCC3"),
+                                    ],
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            fixed("V"),
+                            Expression::Exp {
+                                arg: Box::new(random("ETA_V")),
+                            },
+                        ],
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: None,
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("sigma_add".into()),
+                },
+            }],
+        }
+        .compile()
+        .unwrap();
+
+        let subject = SubjectId("s1".into());
+        let records = vec![
+            EventRecord {
+                subject: subject.clone(),
+                time: 0.0,
+                order: None,
+                source_row: 0,
+                event: mantra_data::EventKind::Dose {
+                    administration: DoseAdministration::Iv,
+                    amount: Some(100.0),
+                    rate: None,
+                    duration: None,
+                    lag: None,
+                    bioavailability: None,
+                    tags: Default::default(),
+                },
+            },
+            EventRecord {
+                subject: subject.clone(),
+                time: 5.0,
+                order: None,
+                source_row: 1,
+                event: mantra_data::EventKind::Observation { value: 0.0 },
+            },
+            EventRecord {
+                subject: subject.clone(),
+                time: 10.0,
+                order: None,
+                source_row: 2,
+                event: mantra_data::EventKind::Dose {
+                    administration: DoseAdministration::Iv,
+                    amount: Some(100.0),
+                    rate: None,
+                    duration: None,
+                    lag: None,
+                    bioavailability: None,
+                    tags: Default::default(),
+                },
+            },
+            EventRecord {
+                subject: subject.clone(),
+                time: 15.0,
+                order: None,
+                source_row: 3,
+                event: mantra_data::EventKind::Observation { value: 0.0 },
+            },
+            EventRecord {
+                subject: subject.clone(),
+                time: 20.0,
+                order: None,
+                source_row: 4,
+                event: mantra_data::EventKind::Dose {
+                    administration: DoseAdministration::Iv,
+                    amount: Some(100.0),
+                    rate: None,
+                    duration: None,
+                    lag: None,
+                    bioavailability: None,
+                    tags: Default::default(),
+                },
+            },
+            EventRecord {
+                subject: subject.clone(),
+                time: 25.0,
+                order: None,
+                source_row: 5,
+                event: mantra_data::EventKind::Observation { value: 0.0 },
+            },
+        ];
+        let population = compile_events(&records).unwrap();
+        (model, population)
+    }
+
+    fn assert_iov_lumped_rejection<T: std::fmt::Debug>(result: Result<T>, entry_point: &str) {
+        match result {
+            Err(MantraError::Unsupported(message)) => {
+                assert!(message.starts_with(entry_point), "{message}");
+                assert!(message.contains("issue #183"), "{message}");
+            }
+            other => panic!("{entry_point} must reject an iov_lumped model, got {other:?}"),
+        }
+    }
+
     fn assert_occasion_rejection<T: std::fmt::Debug>(result: Result<T>, entry_point: &str) {
         match result {
             Err(MantraError::Unsupported(message)) => {
@@ -4697,6 +4952,141 @@ mod tests {
             simulate::simulate_population_stochastic(&model, &population, &config, &policy, "h"),
             "simulate_population_stochastic",
         );
+    }
+
+    /// Issue #183 round 2: every entry point that would otherwise silently sum an `iov_lumped`
+    /// model's raw, unmasked eta vector into its individual-parameter expression (reproducing the
+    /// exact unsound pattern `reject_iov_lumped`'s own docstring flags) must reject explicitly
+    /// instead. After round 2's three phases wired masked-eta sensitivities into the three shared
+    /// dispatch points (`simulate_subject_with_second_order_sensitivities`,
+    /// `simulate_subject_with_joint_second_order_sensitivities`,
+    /// `simulate_subject_with_joint_derivatives_through_order_directed`), the entries left here
+    /// are exactly the ones round 2 deliberately did **not** build masked-eta support for —
+    /// first-order-only entry points (`simulate_subject_with_sensitivities`,
+    /// `conditional_nll_gradient`, `subject_data_fisher_information`), matching the kappa/Pi
+    /// occasion path's own first-order-only limits rather than falling short of them. Everything
+    /// that does reach an `iov_lumped` model now lives in
+    /// `eta_only_entry_points_reach_iov_lumped_via_masked_eta_sensitivities`.
+    #[test]
+    fn eta_only_entry_points_reject_iov_lumped() {
+        let (model, population) = iov_lumped_fixture();
+        assert!(!model.iov_lumped.is_empty());
+        assert!(model.occasion_block.is_none());
+        let subject = &population.subjects[0];
+        let eta = vec![0.0; model.eta_dimension()];
+        let solver = GenericOdeSolverPolicy::default();
+
+        assert_iov_lumped_rejection(
+            simulate_subject_with_sensitivities(&model, subject, &eta, solver),
+            "simulate_subject_with_sensitivities",
+        );
+        assert_iov_lumped_rejection(
+            conditional_nll_gradient(&model, subject, &eta, solver),
+            "conditional_nll_gradient",
+        );
+        assert_iov_lumped_rejection(
+            subject_data_fisher_information(&model, subject, &eta, solver),
+            "subject_data_fisher_information",
+        );
+    }
+
+    /// Issue #183 round 2, Phase 1: once `simulate_subject_with_second_order_sensitivities`
+    /// gained a masked-eta dispatch branch, every entry point that funnels through it — the
+    /// Newton conditional-mode search (`conditional_nll_gradient_hessian` and everything built on
+    /// `evaluate_subject_detailed_inner`) — reaches an `iov_lumped` model instead of rejecting it.
+    /// This is the sibling `eta_only_entry_points_reject_iov_lumped`'s own doc comment promised:
+    /// entries move here, rather than silently disappearing, as each phase's dispatch branch
+    /// lands.
+    #[test]
+    fn eta_only_entry_points_reach_iov_lumped_via_masked_eta_sensitivities() {
+        let (model, population) = iov_lumped_fixture();
+        assert!(!model.iov_lumped.is_empty());
+        let subject = &population.subjects[0];
+        let eta = vec![0.0; model.eta_dimension()];
+        let solver = GenericOdeSolverPolicy::default();
+        let policy = RuntimePolicy::default();
+
+        // Plain (order-0) value evaluation: simulate_subject dispatches to
+        // iov_lumped::simulate_subject_with_iov_lumped, and conditional_nll (which the Newton
+        // search's own line-search objective calls directly) builds on it.
+        let predictions = simulate_subject(&model, subject, &eta, solver).unwrap();
+        assert!(!predictions.is_empty());
+        assert!(conditional_nll(&model, subject, &eta, solver)
+            .unwrap()
+            .is_finite());
+
+        let (nll, gradient, hessian) =
+            conditional_nll_gradient_hessian(&model, subject, &eta, solver).unwrap();
+        assert!(nll.is_finite());
+        assert!(gradient.iter().all(|g| g.is_finite()));
+        assert!(hessian.iter().flatten().all(|h| h.is_finite()));
+
+        // Phase 2: the joint [fixed_log; residual_log; eta] gradient/Hessian also reaches an
+        // iov_lumped model, and its eta-eta block must be algebraically identical to the plain
+        // second-order result above (same identity `joint_hessian_eta_eta_block_matches_conditional_nll_gradient_hessian`
+        // checks for the non-iov_lumped path).
+        let (joint_nll, joint_gradient, joint_hessian) =
+            conditional_nll_joint_gradient_hessian(&model, subject, &eta, solver).unwrap();
+        assert!((joint_nll - nll).abs() < 1e-9);
+        let p = model.fixed_parameter_ids.len();
+        let r = model.residual_parameter_ids().len();
+        let q = model.eta_dimension();
+        for i in 0..q {
+            assert!((joint_gradient[p + r + i] - gradient[i]).abs() < 1e-9);
+            for j in 0..q {
+                assert!((joint_hessian[p + r + i][p + r + j] - hessian[i][j]).abs() < 1e-9);
+            }
+        }
+
+        // Phase 3: joint higher-order/third-order derivatives and the Hessian-vector-product jet
+        // also reach an iov_lumped model (the rigorous data-term cross-order identity check lives
+        // in iov_lumped.rs's own dedicated Phase 3 tests, mirroring
+        // `conditional_nll_joint_higher_order_derivatives_data_term_matches_joint_gradient_hessian_after_removing_eta_prior`'s
+        // precedent).
+        let higher = conditional_nll_joint_higher_order_derivatives(
+            &model,
+            subject,
+            &eta,
+            GradingPolicy::Dense,
+            solver,
+        )
+        .unwrap();
+        assert!(higher.value.is_finite());
+        assert!(higher.d1.iter().all(|v| v.is_finite()));
+
+        let third = conditional_nll_joint_third_order_derivatives(
+            &model,
+            subject,
+            &eta,
+            GradingPolicy::Dense,
+            solver,
+        )
+        .unwrap();
+        assert!(third.value.is_finite());
+
+        let direction = vec![0.1; p + r];
+        let hvp =
+            conditional_nll_joint_hessian_vector_jet(&model, subject, &eta, &direction, solver)
+                .unwrap();
+        assert!(hvp.value.is_finite());
+
+        let evaluation = evaluate_subject(&model, subject, &policy).unwrap();
+        assert!(evaluation.eta.iter().all(|e| e.is_finite()));
+
+        let population_evaluation = evaluate_population(&model, &population, &policy).unwrap();
+        assert_eq!(
+            population_evaluation.subjects.len(),
+            population.subjects.len()
+        );
+
+        // Stochastic simulation reaches an iov_lumped model too, transitively via simulate_subject.
+        let config = simulate::SimulationConfig::default();
+        let records = simulate::simulate_subject_stochastic(&model, subject, 0, &config).unwrap();
+        assert!(!records.is_empty());
+        let report =
+            simulate::simulate_population_stochastic(&model, &population, &config, &policy, "h")
+                .unwrap();
+        assert!(!report.records.is_empty());
     }
 
     #[test]

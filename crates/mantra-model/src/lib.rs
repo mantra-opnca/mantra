@@ -2120,6 +2120,44 @@ impl ExecutableModelPlan {
         self.second_order_individual_values_from_random(&random, dimension)
     }
 
+    /// As `second_order_individual_values`, but every eta index in `masked_indices` is seeded as
+    /// a `SecondOrderDual` *constant* at value 0.0 — never given a coordinate tangent — rather
+    /// than as a genuine coordinate (issue #183 round 2's masking contract for `iov_lumped`'s
+    /// inactive occasion-group etas). This matters because a masked eta's *unmasked* partial
+    /// derivative can be nonzero even at `eta = 0` (e.g. in a summed occasion expression like
+    /// `CL * exp(eta_1 + eta_2 + eta_3)`), so evaluating at zero is not enough — the derivative
+    /// itself must be zero, which seeding as a constant guarantees automatically through every
+    /// product/composition rule, at every order, with no per-order special-casing.
+    pub fn second_order_individual_values_masked(
+        &self,
+        eta: &[f64],
+        masked_indices: &[usize],
+    ) -> Result<SecondOrderIndividualValues> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let dimension = self.eta_ids.len();
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let dual = if masked_indices.contains(&index) {
+                    SecondOrderDual::constant(0.0, dimension)
+                } else {
+                    seeded_second_order_dual(eta[index], index, dimension)
+                };
+                (id, dual)
+            })
+            .collect();
+        self.second_order_individual_values_from_random(&random, dimension)
+    }
+
     /// Occasion-aware sibling of `second_order_individual_values` (issue #52 Stage 2): exact
     /// gradient and Hessian of each compiled individual parameter in the *local*
     /// `[eta; kappa_local]` coordinate (dimension `q + r`) — one occasion group's own kappa
@@ -2286,6 +2324,44 @@ impl ExecutableModelPlan {
                     id,
                     seeded_second_order_dual(eta[index], p + index, dimension),
                 )
+            })
+            .collect();
+        self.joint_second_order_individual_values_from_maps(&fixed, &random)
+    }
+
+    /// As [`Self::joint_second_order_individual_values`], but every eta index in
+    /// `masked_indices` is seeded as a `SecondOrderDual` *constant* at value 0.0 rather than as a
+    /// genuine coordinate (issue #183 round 2's masking contract for `iov_lumped`'s inactive
+    /// occasion-group etas — see [`Self::second_order_individual_values_masked`]'s doc for why a
+    /// constant, not merely a zero value, is required). Fixed-effect seeding is unaffected:
+    /// masking only ever applies to eta indices.
+    pub fn joint_second_order_individual_values_masked(
+        &self,
+        eta: &[f64],
+        masked_indices: &[usize],
+    ) -> Result<JointSecondOrderIndividualValues> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let p = self.fixed_parameter_ids.len();
+        let dimension = p + self.eta_ids.len();
+        let fixed = self.joint_second_order_fixed_seeds(dimension);
+        let random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let dual = if masked_indices.contains(&index) {
+                    SecondOrderDual::constant(0.0, dimension)
+                } else {
+                    seeded_second_order_dual(eta[index], p + index, dimension)
+                };
+                (id, dual)
             })
             .collect();
         self.joint_second_order_individual_values_from_maps(&fixed, &random)
@@ -2535,6 +2611,92 @@ impl ExecutableModelPlan {
         Ok((fixed, random))
     }
 
+    /// As [`Self::joint_higher_order_seeds`], but every eta index in `masked_indices` is seeded
+    /// as a pure `HigherOrderDual` constant — the `dual.d1[p + index] = 1.0` coordinate-tangent
+    /// mutation is skipped entirely, and the seed value is `0.0` rather than `eta[index]` — so it
+    /// contributes zero derivative at every order through every composition rule (issue #183
+    /// round 2's masking contract). `seeding.fixed_direction` is unaffected: masking only ever
+    /// applies to the eta block, never the trailing direction column.
+    #[allow(clippy::type_complexity)]
+    pub fn joint_higher_order_seeds_masked(
+        &self,
+        eta: &[f64],
+        seeding: &JointJetSeeding<'_>,
+        masked_indices: &[usize],
+    ) -> Result<(
+        BTreeMap<SemanticId, HigherOrderDual>,
+        BTreeMap<SemanticId, HigherOrderDual>,
+    )> {
+        let p = self.fixed_parameter_ids.len();
+        let q = self.eta_ids.len();
+        if let Some(direction) = seeding.fixed_direction {
+            if direction.len() != p {
+                return Err(MantraError::Validation(format!(
+                    "fixed-effect direction has length {} but the model has {p} estimated fixed \
+                     effects",
+                    direction.len()
+                )));
+            }
+        }
+        let dimension = p + q + usize::from(seeding.fixed_direction.is_some());
+        let fixed = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let dual = match self
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == parameter.id)
+                {
+                    Some(index) => {
+                        let (d1, d2, d3, d4) =
+                            parameter.domain.coordinate_derivatives(parameter.value);
+                        HigherOrderDual::seeded_coordinate_through_order(
+                            parameter.value,
+                            dimension,
+                            seeding.max_order,
+                            p,
+                            seeding.policy,
+                            index,
+                            [d1, d2, d3, d4],
+                            seeding.fixed_direction.map(|v| (p + q, v[index])),
+                        )
+                    }
+                    None => HigherOrderDual::constant_through_order_graded(
+                        parameter.value,
+                        dimension,
+                        seeding.max_order,
+                        p,
+                        seeding.policy,
+                    ),
+                };
+                (parameter.id.clone(), dual)
+            })
+            .collect();
+        let random = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let masked = masked_indices.contains(&index);
+                let mut dual = HigherOrderDual::constant_through_order_graded(
+                    if masked { 0.0 } else { eta[index] },
+                    dimension,
+                    seeding.max_order,
+                    p,
+                    seeding.policy,
+                );
+                if !masked {
+                    dual.d1[p + index] = 1.0;
+                }
+                (id, dual)
+            })
+            .collect();
+        Ok((fixed, random))
+    }
+
     /// Occasion-aware sibling of [`Self::joint_higher_order_seeds`] (issue #52 Stage 4 Gate A
     /// spike): seeds fixed effects, eta, and one occasion group's own local kappa block at *local*
     /// joint width `p + q + r (+1 if a direction column is requested)`, `[fixed_log; eta;
@@ -2702,8 +2864,41 @@ impl ExecutableModelPlan {
                 self.eta_ids.len()
             )));
         }
-        let kernel = self.analytical_kernel()?;
         let (fixed, random) = self.joint_higher_order_seeds(eta, seeding)?;
+        self.joint_higher_order_individual_values_from_maps(&fixed, &random)
+    }
+
+    /// As [`Self::joint_higher_order_individual_values_seeded`], but every eta index in
+    /// `masked_indices` is seeded as a `HigherOrderDual` *constant* — never given a `d1`
+    /// coordinate tangent — rather than as a genuine coordinate (issue #183 round 2's masking
+    /// contract for `iov_lumped`'s inactive occasion-group etas; see
+    /// [`Self::second_order_individual_values_masked`]'s doc for why a constant, not merely a
+    /// zero value, is required). `seeding.fixed_direction` passes through unchanged, since
+    /// masking only ever touches the eta block, never the trailing direction column — this one
+    /// function transparently covers the Hessian-vector-product case too.
+    pub fn joint_higher_order_individual_values_seeded_masked(
+        &self,
+        eta: &[f64],
+        seeding: &JointJetSeeding<'_>,
+        masked_indices: &[usize],
+    ) -> Result<JointHigherOrderIndividualValues> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        let (fixed, random) = self.joint_higher_order_seeds_masked(eta, seeding, masked_indices)?;
+        self.joint_higher_order_individual_values_from_maps(&fixed, &random)
+    }
+
+    fn joint_higher_order_individual_values_from_maps(
+        &self,
+        fixed: &BTreeMap<SemanticId, HigherOrderDual>,
+        random: &BTreeMap<SemanticId, HigherOrderDual>,
+    ) -> Result<JointHigherOrderIndividualValues> {
+        let kernel = self.analytical_kernel()?;
         let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
@@ -2711,8 +2906,8 @@ impl ExecutableModelPlan {
         let clearance = evaluate_individual_forward(
             &kernel.clearance,
             definitions,
-            &fixed,
-            &random,
+            fixed,
+            random,
             &state,
             &mut cache,
             &mut visiting,
@@ -2720,8 +2915,8 @@ impl ExecutableModelPlan {
         let volume = evaluate_individual_forward(
             &kernel.volume,
             definitions,
-            &fixed,
-            &random,
+            fixed,
+            random,
             &state,
             &mut cache,
             &mut visiting,
@@ -2733,8 +2928,8 @@ impl ExecutableModelPlan {
                 evaluate_individual_forward(
                     id,
                     definitions,
-                    &fixed,
-                    &random,
+                    fixed,
+                    random,
                     &state,
                     &mut cache,
                     &mut visiting,

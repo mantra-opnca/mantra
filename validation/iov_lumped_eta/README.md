@@ -1,11 +1,12 @@
-# Lumped-eta IOV toggle, round 1 — issue #183
+# Lumped-eta IOV toggle, rounds 1-2 — issue #183
 
 This is a research spike, not a scientific-invariant gate: it is not wired into `just
 validation`, and it does not close #183 — it lands the substrate and the correctness evidence a
 production decision needs, per this project's usual staged pattern (substrate → research
 questions + evidence → decision gate → production), matching how the original kappa/Pi IOV work
 (`validation/iov/README.md`) and the "same" covariance-replication primitive (issue #186) were
-staged before it.
+staged before it. Round 2's own sections start at "Round 2: guard completion, full sensitivity
+parity, and RQ-a" below; everything above that is round 1's unmodified historical record.
 
 ## Motivation
 
@@ -115,51 +116,216 @@ include two independent correctness checks, not just "doesn't panic":
   lumped`'s output to `1e-9` at every observation. This pins the masking + state-carry logic
   against real arithmetic, not just a differential property.
 
-## Open items for the decision gate
+## Round 1 open items (superseded below where round 2 closed them)
 
-None of the following were attempted this round — flagged explicitly rather than assumed "mostly
-done":
+None of the following were attempted in round 1 — flagged explicitly rather than assumed "mostly
+done": RQ-a (statistical/identifiability equivalence, no population-level simulate-and-fit
+comparison existed yet); RQ-b (fixed-max-K design assumption, exercised only in isolation); RQ-c
+(usability — whether `fit`/`information`/`geometry` reach a lumped-eta model once sensitivities
+are wired, and `reject_iov_lumped` not yet wired into most entry points); RQ-d (diagnostics
+kappa-shaped reroute, blocked on RQ-c). Round 2 below closes RQ-c and RQ-a; RQ-b remains open;
+RQ-d remains explicitly deferred (not attempted this round either — see below).
 
-- **RQ-a (statistical/identifiability equivalence).** No population-level simulate-and-fit
-  comparison between the lumped-eta representation and the kappa/Pi representation on a shared
-  truth design exists yet (the kind of worked example `validation/covariance_replication/`
-  delivered for "same" itself). This needs a `generate_fixture.py`-style pipeline and is the
-  single largest remaining piece of evidence before recommending production promotion.
-- **RQ-b (fixed-max-K design assumption).** The hard-overflow-rejection mechanism is unit-tested
-  in isolation (`resolve_iov_lumped_schedule_rejects_more_occasions_than_declared_max_groups`),
-  but not yet exercised against a realistic multi-subject population with heterogeneous occasion
-  counts (some subjects realizing fewer than `max_groups`, which leaves an eta with no data behind
-  it — expected to fall back to its IIV prior, not checked end to end).
-  Also open: masking `iov_lumped` is entirely orthogonal to `RandomEffectLevel::Occasion`'s
-  kappa/Pi path by construction (a compiled plan never has both a nonempty `iov_lumped` and a
-  `Some(occasion_block)` at once, since `iov_lumped` group etas must resolve against the
-  subject-level block only) — this was designed in, not separately re-verified with a test.
-- **RQ-c (usability — the "for free" claim).** Round 1's own architecture finding (indicator
-  covariates don't fit) already shows this needs real new engine code, not zero engineering cost.
-  What's still unmeasured: whether `mantra fit`'s optimizers, `geometry`, and `information`
-  actually reach a lumped-eta model once sensitivities are wired (they are not, in round 1 — only
-  plain forward values), and how much additional engine work that takes.
-  `reject_iov_lumped` is also not yet wired into those entry points, `fit`, or the other six
-  `simulate_subject*` variants — until it is, an `iov_lumped` model reaching them today would
-  silently misbehave rather than error.
-- **RQ-d (diagnostics-tagging shape).** `CompiledIovLumped` already carries the `(parameter,
-  occasion_group_ordinal, eta_id)` tag the diagnostics rerouting decision needs, and `reject_
-  iov_lumped` now stops `compute_population_diagnostics` from silently misreporting a lumped
-  model as plain IIV — but the actual kappa-shaped reroute was **not** built. It depends on
-  having real per-subject fitted eta estimates for a masked-eta model, which in turn depends on
-  RQ-c's sensitivities work. Building it now would mean fabricating numbers without a real fit
-  behind them, which this project's testing philosophy treats as a real defect (test coverage
-  must fail under the plausible wrong implementation it targets, and a hand-waved shrinkage
-  number has no such target to fail against).
+## Round 2: guard completion, full sensitivity parity, and RQ-a
+
+Round 2 closed the live correctness gap RQ-c's own framing flagged (an `iov_lumped` model handed
+to `mantra fit`/`information`/`geometry` did not error — it silently reached the Newton
+conditional-mode search's `simulate_subject_with_second_order_sensitivities` call with the raw,
+unmasked eta vector, reproducing the exact "sum every occasion group's eta" pattern this feature
+exists to prevent), then built masked-eta sensitivities through every derivative order the
+kappa/Pi occasion path itself supports, then ran the population-level equivalence study (RQ-a)
+round 1 flagged as the single largest remaining piece of evidence.
+
+### Guard completion
+
+`reject_iov_lumped` is now called at every entry point `reject_occasion_level_random_effects`
+already guards (`crates/mantra-engine/src/lib.rs`, `crates/mantra-engine/src/simulate.rs`), mirrored
+by a new test (`eta_only_entry_points_reject_iov_lumped`) analogous to the existing
+`eta_only_entry_points_reject_occasion_level_random_effects`. As masked-eta sensitivities landed,
+entries that now succeed moved to a sibling test,
+`eta_only_entry_points_reach_iov_lumped_via_masked_eta_sensitivities`. The final state: everything
+built on second-order, joint second-order, or joint higher/third-order sensitivities now reaches an
+`iov_lumped` model (`simulate_subject`, `conditional_nll`, `conditional_nll_gradient_hessian`,
+`conditional_nll_joint_gradient_hessian`, `conditional_nll_joint_higher_order_derivatives`,
+`conditional_nll_joint_third_order_derivatives`, `conditional_nll_joint_hessian_vector_jet`,
+`evaluate_subject`, `evaluate_population`, `simulate_subject_stochastic`,
+`simulate_population_stochastic`); only the genuinely first-order-only entry points
+(`simulate_subject_with_sensitivities`, `conditional_nll_gradient`,
+`subject_data_fisher_information`) stay permanently guarded — **matching the kappa/Pi occasion
+path's own limits**, not falling short of them (occasion-block models hard-reject those same three
+functions today too, so this is parity, not a shortfall). `reject_iov_lumped` stays in place at
+`compute_population_diagnostics` — RQ-d is still not attempted (see below).
+
+### The masked-eta derivative contract
+
+An inactive occasion group's eta must contribute **zero derivative**, not merely evaluate at zero
+— a summed expression like `CL*exp(eta1+eta2+eta3)` has nonzero partial derivative at `eta2=0`.
+The fix, applied identically at every order: seed a masked eta's dual as a pure **constant**
+(`SecondOrderDual::constant(0.0, dim)` / `HigherOrderDual::constant_through_order_graded(0.0,
+...)` without the coordinate-tangent mutation) instead of a genuine coordinate. A constant
+contributes zero derivative through every product/composition rule automatically, at every order,
+with no per-order special-casing — this needed no packed-tensor index surgery in
+`HigherOrderDual`'s `Tensor3`/`Tensor4`. Landed as masked-seeding sibling functions in
+`mantra-model` (`second_order_individual_values_masked`,
+`joint_second_order_individual_values_masked`, `joint_higher_order_seeds_masked` +
+`joint_higher_order_individual_values_seeded_masked`), mirroring the existing `_with_kappa`
+sibling convention exactly (same evaluator, alternate seed).
+
+A genuinely useful correctness distinction round 2 discovered while testing (not obvious from the
+design alone): a group that is currently masked but was **previously active** legitimately keeps a
+nonzero derivative at a later record, through carried-over ODE state — masking only zeroes a
+group's *own local* segment contribution, not its causal history. Only a group that has **never
+yet been active** (strictly future, relative to the record's own occasion) can be asserted exactly
+zero. The test suite's `..._zero_future_group_gradient_and_hessian` tests (not
+`..._zero_masked_...`) encode this precisely, after an initial wrong first draft asserted the
+broader (incorrect) "every currently-masked index is zero" claim and failed against real carried
+derivatives.
+
+### Engine implementation
+
+`crates/mantra-engine/src/iov_lumped.rs`'s `simulate_subject_with_iov_lumped` was refactored into
+a generic `iov_lumped_forward<T: DualNumber>` core (mirroring `crate::simulate_subject_forward`'s
+own "generic core, typed wrapper" split), parameterized by a per-segment `seed(active_group)`
+closure — this refactor is bit-identical, re-verified against round 1's own closed-form-oracle and
+causal-invariance tests unchanged. Three new masked-eta sensitivity functions share this core:
+`simulate_subject_with_iov_lumped_second_order_sensitivities`,
+`..._joint_second_order_sensitivities`, and
+`..._joint_derivatives_through_order` (higher/third-order + the Hessian-vector-product direction
+column, since `fixed_direction` passes through masking unchanged). Three dispatch branches in
+`crates/mantra-engine/src/lib.rs` — one per shared entry point
+(`simulate_subject_with_second_order_sensitivities`,
+`simulate_subject_with_joint_second_order_sensitivities`,
+`simulate_subject_with_joint_derivatives_through_order_directed`) — route every downstream caller
+(`mantra-fit`, `mantra-information`, `mantra-geometry`) to the masked-eta path with **zero changes
+in those crates**, because `iov_lumped`'s group etas are ordinary members of the existing global
+eta vector rather than a separate widened latent block the way kappa/Pi occasion random effects
+are (no `embed`/`kappa_slot_map`/`CarryOverTracker` needed anywhere in this work, unlike
+`occasion_execution.rs`'s ~3800-line kappa/Pi sensitivity machinery).
+
+**A briefing correction found only by testing, not static analysis**: `simulate_subject` itself
+(order 0) also needed a masked-eta dispatch branch, not just the second-order function — the
+Newton conditional-mode search's own line-search objective calls plain `conditional_nll` directly
+(which calls `simulate_subject`), so leaving `simulate_subject` permanently guarded would have
+silently defeated Phase 1's whole point. Fixed by routing `simulate_subject` to
+`iov_lumped::simulate_subject_with_iov_lumped` too — which, as a side effect, also let stochastic
+simulation (`simulate_subject_stochastic`/`simulate_population_stochastic`) reach `iov_lumped`
+models for free, since both already called plain `simulate_subject` internally.
+
+### Correctness evidence
+
+22 new tests in `crates/mantra-engine/src/iov_lumped.rs` plus 2 in `crates/mantra-engine/src/lib.rs`,
+all passing under `just check`. Per order (second-order, joint second-order, joint
+higher/third-order + HVP), the same five-part pattern: (1) value consistency against round 1's
+already-oracle-validated plain output; (2) the never-yet-active-group zero check described above;
+(3) a closed-form oracle — round 1's hand-derived piecewise-constant-rate superposition formula,
+differentiated fully by hand for the tractable first-occasion case (`pred1 = 2*exp(-5*k0 - eta_v)`,
+`k0 = 0.1*exp(eta_1-eta_v)`), matched to `1e-9`; (4) an independent central-finite-difference
+cross-check covering the algebraically-tedious later occasions, explicitly framed as necessary but
+not sufficient; (5) causal invariance carried to the derivative level (round 1's own value-level
+test, extended). Plus cross-order identities unique to each phase: the joint second-order Hessian's
+eta-eta block exactly equals the plain second-order Hessian; the joint higher-order dual's
+`d1`/`d2` slices at the same offset exactly equal the joint second-order result; `max_order=3`'s
+output exactly equals `max_order=4`'s own `.truncate_to_third_order()`; and the HVP direction
+column's every mixed partial equals the contraction of the dense jet's same mixed partial against
+the fixed-effect direction (mirroring the existing plain-path precedent tests these all name
+directly in their own doc comments).
+
+### RQ-a: population equivalence study
+
+`validation/iov_lumped_eta/fixtures/` + `validation/iov_lumped_eta/generate_fixture.py` (this
+feature's own locally-scoped fixtures, matching `covariance_replication`'s convention rather than
+round 1's top-level `fixtures/` placement, which was purely illustrative and consumed by no test
+or schema sweep). Design: one-compartment IV bolus, K = 3 occasion groups ("every dose" trigger,
+independent sharing), 50 subjects, 5 samples/occasion. `truth.model.json` is the **`iov_lumped`
+representation** (one eta per occasion group, "same"-tied to one shared variance) at known
+CL=5.0, V=50.0, SIGMA_ADD=0.3, Omega_V=0.04, shared occasion-group variance=0.05 — **not** the
+occasion-level (kappa/Pi) representation, because `mantra simulate --with-variability`'s
+stochastic path cannot reach an occasion-level model at all (`simulate_population_stochastic`
+rejects `occasion_block.is_some()` outright — a pre-existing limitation, not something round 2
+introduced), whereas an `iov_lumped` truth model reaches it transitively via `simulate_subject`'s
+own masked-eta dispatch, landed above. Two initial models are then fit against the one shared
+simulated population: `initial_occasion.model.json` (the occasion-level representation of the
+identical generative structure) via `mantra fit-occasion`, and `initial_iov_lumped.model.json`
+(the `iov_lumped` representation) via `mantra fit`.
+
+**A second briefing correction found only by running the real CLI, not static analysis**: `mantra
+fit`'s *default* optimizer, `rtr`, does **not** reach an `iov_lumped` model, even after all of the
+above. `OptimizerKind::Rtr`'s trust-region metric assembly (`crates/mantra-fit/src/rbfgs.rs`'s
+`assemble_metric`) calls `mantra_information::expected_fim_eta_zero`, which calls
+`simulate_subject_with_sensitivities` — the first-order-only function round 2 deliberately left
+permanently guarded (parity with the occasion path's own limits). This is genuine parity, not a
+regression: an occasion-level model cannot use `OptimizerKind::Rtr` either — it has its own
+entirely separate `mantra fit-occasion` fitter with its own metric assembly that never touches
+`expected_fim_eta_zero`. `OptimizerKind::JointSimultaneous` (opt-in; issue #21) has no such
+dependency and **does** reach an `iov_lumped` model successfully — RQ-a's lumped arm uses it
+(`mantra fit --optimizer joint-simultaneous`). Extending `assemble_metric` with a masked-eta
+first-order primitive (so `rtr` reaches `iov_lumped` models too) is a concrete, scoped round-3
+candidate, not attempted this round.
+
+**Results** (`validation/iov_lumped_eta/reports/fit_occasion.json`,
+`fit_iov_lumped.json`, `uncertainty_iov_lumped.json`; truth in parens):
+
+| Parameter | Occasion arm (`fit-occasion`) | `iov_lumped` arm (`fit --optimizer joint-simultaneous`) |
+|---|---|---|
+| CL (5.0) | 4.9633 (SE 0.0730) | 4.9611 (SE 0.1279) |
+| V (50.0) | 49.550 (SE 0.680) | 49.568 (SE 1.416) |
+| SIGMA_ADD (0.3) | 0.2790 (SE 0.00836) | 0.2787 (SE 0.00850) |
+| Omega_V (0.04) | 0.02971 (SE 0.00779) | 0.03077 (SE 0.00830) |
+| Shared occasion variance (0.05) | Pi = 0.06226 (SE 0.01246) | tied Omega = 0.06369 (SE 0.01334) |
+
+Both representations converge and recover essentially the same population structure from the
+identical simulated data — every point estimate from one arm falls well within the other arm's own
+standard error. The `iov_lumped` arm's `mantra uncertainty --request full_observed_laplace_hessian`
+report (the metric operator built on the joint higher-order/HVP path round 2 landed; the
+first-order-only `expected_block_product_information` metric operator does **not** reach
+`iov_lumped` models, for the identical `expected_fim_eta_zero` reason as `rtr` above) correctly
+reports `omega_variance[ETA_CL_OCC2]` and `[ETA_CL_OCC3]` as bit-identical
+`derivation: tied_to(omega_variance[ETA_CL_OCC1])` entries, exactly mirroring
+`validation/covariance_replication/README.md`'s own reporting precedent for "same"-tied parameters
+— genuine end-to-end evidence that `mantra-information`/`mantra-geometry`'s exact joint
+higher-order machinery, not just `mantra fit`'s inner loop, reaches an `iov_lumped` model. The
+occasion arm's own uncertainty (`fit-occasion`'s built-in occasion-aware expected-information
+metric) is a genuinely different report shape from the lumped arm's generic Laplace-Hessian
+metric — the noticeably larger `iov_lumped`-arm standard errors for CL/V likely reflect this
+methodological difference rather than a representational deficiency, and are not adjusted for or
+explained away here; a closer apples-to-apples uncertainty comparison (e.g. building a masked-eta
+`ExpectedBlockProductInformation` or matching `fit-occasion`'s own metric family) is left open.
+
+Reproduction (no `just` recipe — continuing round 1's own manual-commands convention, since this
+feature hasn't earned CLI-subcommand status yet):
+
+```sh
+python3 validation/iov_lumped_eta/generate_fixture.py .
+cargo run -q --release -p mantra-cli -- fit-occasion validation/iov_lumped_eta/fixtures/initial_occasion.model.json validation/iov_lumped_eta/fixtures/population.events.json --max-iterations 60 --output validation/iov_lumped_eta/reports/fit_occasion.json
+cargo run -q --release -p mantra-cli -- fit validation/iov_lumped_eta/fixtures/initial_iov_lumped.model.json validation/iov_lumped_eta/fixtures/population.events.json --optimizer joint-simultaneous --max-iterations 100 --no-uncertainty --output validation/iov_lumped_eta/reports/fit_iov_lumped.json
+cargo run -q --release -p mantra-cli -- uncertainty validation/iov_lumped_eta/fixtures/initial_iov_lumped.model.json validation/iov_lumped_eta/fixtures/population.events.json --fit-result validation/iov_lumped_eta/reports/fit_iov_lumped.json --request validation/iov_lumped_eta/fixtures/full_observed_laplace_hessian.uncertainty-request.json --output validation/iov_lumped_eta/reports/uncertainty_iov_lumped.json
+```
+
+### Open items after round 2
+
+- **RQ-b** (fixed-max-K design against a heterogeneous-occasion-count population, and a direct
+  test that `iov_lumped` and `occasion_block` are mutually exclusive on a compiled plan) remains
+  unattempted, unchanged from round 1.
+- **`rtr`/first-order parity gap** (new this round): `mantra fit`'s default optimizer and the
+  `expected_block_product_information` uncertainty metric don't reach `iov_lumped` models, both for
+  the same `expected_fim_eta_zero`/`simulate_subject_with_sensitivities` reason. Concrete, scoped,
+  and small in principle (one more masked-seeding sibling, mirroring this round's own pattern) —
+  a strong round-3 candidate if the production decision favors it.
+- **RQ-d** (diagnostics kappa-shaped reroute) remains explicitly deferred. `reject_iov_lumped`
+  stays at `compute_population_diagnostics` until it lands.
 
 ## Recommendation
 
-Round 1 delivered exactly what a substrate phase should: a working, independently-verified
-masking primitive, and — just as valuable — a corrected understanding of what this feature
-actually costs (real new `mantra-engine` execution code, not a grammar-only convenience). It is
-not yet evidence that the lumped-eta representation is statistically equivalent to the kappa/Pi
-one at population scale, nor that it reaches `fit`/`geometry`/`information` in practice. Before
-committing to a CLI/schema-surfaced production toggle, the next round should prioritize RQ-a (the
-population-level equivalence study) and RQ-c's sensitivity wiring together, since RQ-c's answer
-determines whether RQ-a can even be run through `mantra fit` or needs a bespoke NLL-only
-comparison.
+Round 2 closed RQ-c's live correctness gap and delivered full sensitivity-order parity with the
+kappa/Pi occasion path (matching its limits exactly, not falling short — first-order-only entry
+points included), and RQ-a's population-level evidence: `mantra fit --optimizer joint-simultaneous`
+and `mantra fit-occasion` recover statistically consistent population structure from one shared
+simulated truth, and `mantra uncertainty`'s joint-higher-order-based metric correctly reports the
+`iov_lumped` representation's tied-variance parameter with the same `tied_to(...)` derivation
+`covariance_replication` established for "same" generally. The one open capability gap discovered
+this round — `mantra fit`'s *default* `rtr` optimizer specifically not reaching `iov_lumped` models
+— is small, named, and scoped, not a fundamental blocker. Before a CLI/schema-surfaced production
+toggle, a round 3 should prioritize: closing the `rtr`/first-order gap (small, concrete engine
+work); RQ-b's heterogeneous-occasion-count exercise; and only then RQ-d's diagnostics reroute,
+which needs real per-subject fitted eta estimates from a masked-eta model — now available, unlike
+at round 1's own writing.

@@ -39,10 +39,13 @@ declaration with a separate occasion-level block is rejected too (`OccasionMetri
 approaches are alternatives, not intended to compose.
 See `docs/model-ir.md`'s "Covariance replication" section for the full grammar/reporting contract.
 #183's own toggle/lumping logic — the `ScientificModel.iov_lumped` grammar, masked-eta segment
-execution, and the round-1 correctness evidence and open items — is tracked separately in
+execution, and correctness evidence and open items across both rounds — is tracked separately in
 [`validation/iov_lumped_eta/README.md`](../iov_lumped_eta/README.md); `fixtures/
 one_compartment_oral_iov_lumped.model.json` is the corrected (identifiability-sound) sibling of
-the illustration fixture named above.
+the illustration fixture named above. Round 2 landed masked-eta sensitivities through every order
+the kappa/Pi path here supports and a population-level equivalence study (`mantra fit
+--optimizer joint-simultaneous` vs. `mantra fit-occasion` on one shared simulated truth); it
+remains a research spike, not a production toggle.
 
 Occasion-level packages already load, validate, and hash. Execution is implemented for exactly two
 kernels — the analytical one-compartment kernel and `generic_ode` — under all five Stage 2

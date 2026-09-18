@@ -8,22 +8,30 @@
 //! `occasion_execution`'s heavier machinery (Pi, marginalization, the composed latent-treatment
 //! policy) either.
 //!
-//! Scope (research spike, issue #183): plain forward simulation only, for the one-compartment
-//! analytical kernel only. Sensitivity/second-order/higher-order variants, and `generic_ode`
-//! support, are deferred pending the decision-gate evidence this spike gathers (see
-//! `validation/iov_lumped_eta/README.md`). Not part of the production optimizer/simulation
-//! surface — unreachable from `mantra simulate`/`mantra fit`/`OptimizerKind` until that gate is
-//! decided, same experimental status as `mantra-fit::occasion_fit`.
+//! Scope (issue #183): the one-compartment analytical kernel only (`generic_ode` support remains
+//! deferred). Round 1 landed plain forward simulation (`simulate_subject_with_iov_lumped`); round
+//! 2 added masked-eta second-order sensitivities
+//! (`simulate_subject_with_iov_lumped_second_order_sensitivities`), reusing the same
+//! [`iov_lumped_forward`] generic per-segment core for both, and wired both into
+//! `crate::simulate_subject`/`crate::simulate_subject_with_second_order_sensitivities`'s own
+//! dispatch so `mantra fit`'s Newton conditional-mode search reaches an `iov_lumped` model. Joint
+//! second-order/higher-order/third-order masked-eta sensitivities (needed for
+//! `mantra-information`/`mantra-geometry` parity) remain open (see
+//! `validation/iov_lumped_eta/README.md`).
 
 use mantra_data::SubjectEvents;
 use mantra_model::{
     AdministrationRoute, CompiledComponent, CompiledIovLumped, DualNumber, ExecutableModelPlan,
-    ForwardValue,
+    ForwardValue, GradingPolicy, HigherOrderDual, JointJetSeeding, SecondOrderDual,
 };
 use mantra_types::{MantraError, Result};
 
 use crate::occasions::{build_subject_schedule, lower_for_execution, SubjectOccasionSchedule};
-use crate::{propagate, Prediction, PredictionRecordState, State};
+use crate::{
+    propagate, Prediction, PredictionJointHigherOrderSensitivity,
+    PredictionJointSecondOrderSensitivity, PredictionRecordState, PredictionSecondOrderSensitivity,
+    State,
+};
 
 /// Resolves `decl`'s occasion schedule for `subject`, purely for boundary detection (reusing
 /// `crate::occasions::build_subject_schedule`, issue #52's own boundary-detection machinery).
@@ -68,22 +76,45 @@ pub fn masked_eta_for_segment(
     masked
 }
 
-/// Plain forward simulation for a model with one or more `iov_lumped` declarations (issue #183).
-/// Requires the one-compartment analytical kernel (the only kernel this spike targets). Every
-/// declaration must share one identical `rule` (`mantra_model`'s own `compile()`-time
-/// restriction), so they resolve to the same occasion schedule and this needs only one
-/// `lower_for_execution` pass; `model.iov_lumped[0]`'s schedule is used for boundary detection
-/// and every other declaration's masking is applied at each segment using that same schedule's
-/// active group.
-pub fn simulate_subject_with_iov_lumped(
+/// Every declared group's eta index other than `active_group`'s own, across every `iov_lumped`
+/// declaration on `model` — the flat masked-index list `second_order_individual_values_masked`
+/// and its higher-order siblings need, since they mask by eta index directly rather than by
+/// rebuilding a full masked eta vector the way the plain forward path's own seed closure does.
+fn masked_eta_indices_for_group(
+    declarations: &[CompiledIovLumped],
+    active_group: usize,
+) -> Vec<usize> {
+    declarations
+        .iter()
+        .flat_map(|decl| {
+            decl.eta_indices
+                .iter()
+                .enumerate()
+                .filter(move |&(group, _)| group != active_group)
+                .map(|(_, &index)| index)
+        })
+        .collect()
+}
+
+/// Generic per-segment forward pass shared by every `iov_lumped` derivative order (issue #183
+/// round 2): walks the occasion-lowered record stream exactly as round 1's
+/// `simulate_subject_with_iov_lumped` did, but generic over `T: DualNumber` and parameterized by
+/// a `seed(active_group)` closure the caller builds — mirroring `crate::simulate_subject_forward`'s
+/// own "one seed, one generic propagation loop" split. Requires the one-compartment analytical
+/// kernel (the only kernel this feature targets). Every declaration on `model` must share one
+/// identical `rule` (`mantra_model`'s own `compile()`-time restriction), so they resolve to the
+/// same occasion schedule and this needs only one `lower_for_execution` pass;
+/// `model.iov_lumped[0]`'s schedule is used for boundary detection and every other declaration's
+/// masking is the caller's own responsibility inside `seed`.
+fn iov_lumped_forward<T: DualNumber>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
-    eta: &[f64],
-) -> Result<Vec<Prediction>> {
+    mut seed: impl FnMut(usize) -> Result<(T, T, Option<T>)>,
+) -> Result<Vec<(Prediction, T)>> {
     if model.iov_lumped.is_empty() {
         return Err(MantraError::Validation(
-            "simulate_subject_with_iov_lumped requires at least one iov_lumped declaration; use \
-crate::simulate_subject for a model without one"
+            "iov_lumped_forward requires at least one iov_lumped declaration; use \
+crate::simulate_subject_forward for a model without one"
                 .into(),
         ));
     }
@@ -91,44 +122,24 @@ crate::simulate_subject for a model without one"
         CompiledComponent::OneCompartmentLinear(kernel) => kernel.administration,
         _ => {
             return Err(MantraError::Unsupported(
-                "simulate_subject_with_iov_lumped is only implemented for the \
-one_compartment_linear kernel (issue #183 research spike)"
+                "iov_lumped models are only implemented for the one_compartment_linear kernel \
+(issue #183 research spike)"
                     .into(),
             ))
         }
     };
-    if eta.len() != model.eta_dimension() {
-        return Err(MantraError::Validation(format!(
-            "eta dimension {} does not match model dimension {}",
-            eta.len(),
-            model.eta_dimension()
-        )));
-    }
     let schedule = resolve_iov_lumped_schedule(&model.iov_lumped[0], subject)?;
     let lowered = lower_for_execution(subject, &schedule)?;
     if lowered.events.events.is_empty() {
         return Ok(Vec::new());
     }
-    let seed = |group: usize| -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
-        let mut masked = eta.to_vec();
-        for decl in &model.iov_lumped {
-            masked = masked_eta_for_segment(&masked, decl, group);
-        }
-        let individual = model.individual_values(&masked)?;
-        Ok((
-            ForwardValue::constant(individual.clearance, 0),
-            ForwardValue::constant(individual.volume, 0),
-            individual
-                .absorption_rate
-                .map(|value| ForwardValue::constant(value, 0)),
-        ))
-    };
     let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
     let (mut cl, mut v, mut ka) = seed(active_group)?;
+    let dimension = cl.dimension();
     let mut state = State {
-        gut: ForwardValue::constant(0.0, 0),
-        central: ForwardValue::constant(0.0, 0),
-        infusion_rate: ForwardValue::constant(0.0, 0),
+        gut: T::constant(0.0, dimension),
+        central: T::constant(0.0, dimension),
+        infusion_rate: T::constant(0.0, dimension),
         time: 0.0,
     };
     let mut predictions = Vec::new();
@@ -155,7 +166,7 @@ one_compartment_linear kernel (issue #183 research spike)"
                         "bolus event used with extravascular model".into(),
                     ));
                 }
-                state.central = state.central.add(&ForwardValue::constant(*amount, 0));
+                state.central = state.central.add(&T::constant(*amount, dimension));
             }
             mantra_data::EventKind::ExtravascularDose { amount } => {
                 if administration != AdministrationRoute::ExtravascularFirstOrder {
@@ -163,7 +174,7 @@ one_compartment_linear kernel (issue #183 research spike)"
                         "extravascular event used with non-extravascular model".into(),
                     ));
                 }
-                state.gut = state.gut.add(&ForwardValue::constant(*amount, 0));
+                state.gut = state.gut.add(&T::constant(*amount, dimension));
             }
             mantra_data::EventKind::InfusionStart {
                 rate,
@@ -186,7 +197,7 @@ extravascular dose"
                         ))
                     }
                 }
-                state.infusion_rate = state.infusion_rate.add(&ForwardValue::constant(*rate, 0));
+                state.infusion_rate = state.infusion_rate.add(&T::constant(*rate, dimension));
             }
             mantra_data::EventKind::InfusionStop { rate, .. } => {
                 if state.infusion_rate.value() + 1e-12 < *rate {
@@ -195,59 +206,247 @@ extravascular dose"
                     ));
                 }
                 state.infusion_rate =
-                    ForwardValue::constant((state.infusion_rate.value() - rate).max(0.0), 0);
+                    T::constant((state.infusion_rate.value() - rate).max(0.0), dimension);
             }
             mantra_data::EventKind::Observation { value } => {
-                predictions.push(Prediction {
-                    subject: subject.subject.clone(),
-                    time: record.time,
-                    source_row: record.source_row,
-                    prediction: state.central.divide(&v).value(),
-                    record_state: PredictionRecordState::Observed,
-                    observation: Some(*value),
-                    lloq: None,
-                    exclusion_reason: None,
-                });
+                let ratio = state.central.divide(&v);
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: ratio.value(),
+                        record_state: PredictionRecordState::Observed,
+                        observation: Some(*value),
+                        lloq: None,
+                        exclusion_reason: None,
+                    },
+                    ratio,
+                ));
             }
             mantra_data::EventKind::CensoredObservation { lloq } => {
-                predictions.push(Prediction {
-                    subject: subject.subject.clone(),
-                    time: record.time,
-                    source_row: record.source_row,
-                    prediction: state.central.divide(&v).value(),
-                    record_state: PredictionRecordState::Censored,
-                    observation: None,
-                    lloq: Some(*lloq),
-                    exclusion_reason: None,
-                });
+                let ratio = state.central.divide(&v);
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: ratio.value(),
+                        record_state: PredictionRecordState::Censored,
+                        observation: None,
+                        lloq: Some(*lloq),
+                        exclusion_reason: None,
+                    },
+                    ratio,
+                ));
             }
             mantra_data::EventKind::MissingObservation => {
-                predictions.push(Prediction {
-                    subject: subject.subject.clone(),
-                    time: record.time,
-                    source_row: record.source_row,
-                    prediction: state.central.divide(&v).value(),
-                    record_state: PredictionRecordState::Missing,
-                    observation: None,
-                    lloq: None,
-                    exclusion_reason: None,
-                });
+                let ratio = state.central.divide(&v);
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: ratio.value(),
+                        record_state: PredictionRecordState::Missing,
+                        observation: None,
+                        lloq: None,
+                        exclusion_reason: None,
+                    },
+                    ratio,
+                ));
             }
             mantra_data::EventKind::ExcludedObservation { value, reason } => {
-                predictions.push(Prediction {
-                    subject: subject.subject.clone(),
-                    time: record.time,
-                    source_row: record.source_row,
-                    prediction: state.central.divide(&v).value(),
-                    record_state: PredictionRecordState::Excluded,
-                    observation: *value,
-                    lloq: None,
-                    exclusion_reason: Some(reason.clone()),
-                });
+                let ratio = state.central.divide(&v);
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        prediction: ratio.value(),
+                        record_state: PredictionRecordState::Excluded,
+                        observation: *value,
+                        lloq: None,
+                        exclusion_reason: Some(reason.clone()),
+                    },
+                    ratio,
+                ));
             }
         }
     }
     Ok(predictions)
+}
+
+/// Plain forward simulation for a model with one or more `iov_lumped` declarations (issue #183).
+/// Thin wrapper over [`iov_lumped_forward`], seeded at `ForwardValue`'s zero-derivative-width
+/// (issue #183 round 1 scope: plain values only).
+pub fn simulate_subject_with_iov_lumped(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<Vec<Prediction>> {
+    if eta.len() != model.eta_dimension() {
+        return Err(MantraError::Validation(format!(
+            "eta dimension {} does not match model dimension {}",
+            eta.len(),
+            model.eta_dimension()
+        )));
+    }
+    Ok(iov_lumped_forward(model, subject, |group| {
+        let mut masked = eta.to_vec();
+        for decl in &model.iov_lumped {
+            masked = masked_eta_for_segment(&masked, decl, group);
+        }
+        let individual = model.individual_values(&masked)?;
+        Ok((
+            ForwardValue::constant(individual.clearance, 0),
+            ForwardValue::constant(individual.volume, 0),
+            individual
+                .absorption_rate
+                .map(|value| ForwardValue::constant(value, 0)),
+        ))
+    })?
+    .into_iter()
+    .map(|(prediction, _)| prediction)
+    .collect())
+}
+
+/// Exact eta-gradient/eta-Hessian sensitivities for a model with one or more `iov_lumped`
+/// declarations (issue #183 round 2): the masked-eta analogue of
+/// `crate::simulate_subject_with_second_order_sensitivities`, sharing [`iov_lumped_forward`]'s
+/// generic per-segment core with [`simulate_subject_with_iov_lumped`]. At each segment, every
+/// *inactive* group's eta is seeded as a `SecondOrderDual` *constant* — never given a coordinate
+/// tangent — via `ExecutableModelPlan::second_order_individual_values_masked`, so it contributes
+/// exactly zero to that segment's own gradient/Hessian, while a *previously* active group's
+/// carried-over state sensitivity is preserved unchanged across the switch (the derivative-level
+/// analogue of the plain path's own value carry-over).
+pub fn simulate_subject_with_iov_lumped_second_order_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<Vec<PredictionSecondOrderSensitivity>> {
+    if eta.len() != model.eta_dimension() {
+        return Err(MantraError::Validation(format!(
+            "eta dimension {} does not match model dimension {}",
+            eta.len(),
+            model.eta_dimension()
+        )));
+    }
+    let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
+        value: value.value,
+        gradient: value.eta_gradient,
+        hessian: value.eta_hessian,
+    };
+    Ok(iov_lumped_forward(model, subject, |group| {
+        let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+        let individual = model.second_order_individual_values_masked(eta, &masked)?;
+        Ok((
+            join(individual.clearance),
+            join(individual.volume),
+            individual.absorption_rate.map(join),
+        ))
+    })?
+    .into_iter()
+    .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+        prediction,
+        eta_gradient: value.gradient,
+        eta_hessian: value.hessian,
+    })
+    .collect())
+}
+
+/// Exact gradient/Hessian in the *joint* `[fixed_log; eta]` coordinate for a model with one or
+/// more `iov_lumped` declarations (issue #183 round 2): the masked-eta analogue of
+/// `crate::simulate_subject_with_joint_second_order_sensitivities`, sharing
+/// [`iov_lumped_forward`]'s generic per-segment core. Fixed-effect seeding is unaffected by
+/// masking (see `ExecutableModelPlan::joint_second_order_individual_values_masked`'s doc); only
+/// the eta block of each segment's dual is masked, exactly as
+/// [`simulate_subject_with_iov_lumped_second_order_sensitivities`] does.
+pub fn simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+    if eta.len() != model.eta_dimension() {
+        return Err(MantraError::Validation(format!(
+            "eta dimension {} does not match model dimension {}",
+            eta.len(),
+            model.eta_dimension()
+        )));
+    }
+    let join = |value: mantra_model::JointSecondOrderIndividualValue| SecondOrderDual {
+        value: value.value,
+        gradient: value.gradient,
+        hessian: value.hessian,
+    };
+    Ok(iov_lumped_forward(model, subject, |group| {
+        let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+        let individual = model.joint_second_order_individual_values_masked(eta, &masked)?;
+        Ok((
+            join(individual.clearance),
+            join(individual.volume),
+            individual.absorption_rate.map(join),
+        ))
+    })?
+    .into_iter()
+    .map(
+        |(prediction, value)| PredictionJointSecondOrderSensitivity {
+            prediction,
+            gradient: value.gradient,
+            hessian: value.hessian,
+        },
+    )
+    .collect())
+}
+
+/// Exact `HigherOrderDual` (through `max_order`, honoring `policy`'s slot grading and an optional
+/// trailing `fixed_direction` column) of every prediction for a model with one or more
+/// `iov_lumped` declarations (issue #183 round 2): the masked-eta analogue of
+/// `crate::simulate_subject_with_joint_derivatives_through_order_directed`, sharing
+/// [`iov_lumped_forward`]'s generic per-segment core. `fixed_direction` passes through unchanged
+/// (masking only ever touches the eta block), so this one function transparently covers the
+/// Hessian-vector-product case too — mirroring exactly how the plain (non-`iov_lumped`) path's
+/// `conditional_nll_joint_hessian_vector_jet` reuses its own `_directed` sibling.
+pub fn simulate_subject_with_iov_lumped_joint_derivatives_through_order(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    max_order: u8,
+    policy: GradingPolicy,
+    fixed_direction: Option<&[f64]>,
+) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
+    if eta.len() != model.eta_dimension() {
+        return Err(MantraError::Validation(format!(
+            "eta dimension {} does not match model dimension {}",
+            eta.len(),
+            model.eta_dimension()
+        )));
+    }
+    let seeding = JointJetSeeding {
+        policy,
+        fixed_direction,
+        max_order,
+    };
+    Ok(iov_lumped_forward(model, subject, |group| {
+        let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+        let individual =
+            model.joint_higher_order_individual_values_seeded_masked(eta, &seeding, &masked)?;
+        let truncate = |dual: HigherOrderDual| {
+            if max_order == 3 {
+                dual.truncate_to_third_order()
+            } else {
+                dual
+            }
+        };
+        Ok((
+            truncate(individual.clearance),
+            truncate(individual.volume),
+            individual.absorption_rate.map(truncate),
+        ))
+    })?
+    .into_iter()
+    .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
+    .collect())
 }
 
 #[cfg(test)]
@@ -464,19 +663,26 @@ mod tests {
         );
     }
 
+    /// Issue #183 round 2, Phase 1: `crate::simulate_subject` now dispatches `iov_lumped` models
+    /// to `simulate_subject_with_iov_lumped` (round 1 had it reject instead, since it was never
+    /// wired into any production entry point) — this is what unblocks plain `conditional_nll`'s
+    /// own value-only line-search evaluation, which the Newton conditional-mode search behind
+    /// `mantra fit`/`evaluate_subject`/`evaluate_population` calls directly. Bit-identical to
+    /// `simulate_subject_with_iov_lumped`'s own output, since it's the exact same masking logic.
     #[test]
-    fn plain_simulate_subject_rejects_an_iov_lumped_model_rather_than_silently_summing() {
+    fn plain_simulate_subject_dispatches_an_iov_lumped_model_via_masked_evaluation() {
         let plan = test_model();
         let subject = subject_three_occasions();
         let eta = [0.0, 0.3, -0.4, 0.1];
-        let error = crate::simulate_subject(
+        let direct = simulate_subject_with_iov_lumped(&plan, &subject, &eta).unwrap();
+        let via_simulate_subject = crate::simulate_subject(
             &plan,
             &subject,
             &eta,
             mantra_model::GenericOdeSolverPolicy::default(),
         )
-        .unwrap_err();
-        assert!(matches!(error, mantra_types::MantraError::Unsupported(_)));
+        .unwrap();
+        assert_eq!(direct, via_simulate_subject);
     }
 
     #[test]
@@ -566,6 +772,539 @@ mod tests {
                 prediction.prediction,
                 expected
             );
+        }
+    }
+
+    /// Issue #183 round 2, Phase 1, correctness check 1: the sensitivity function's own values
+    /// must exactly match `simulate_subject_with_iov_lumped`'s already-oracle-validated plain
+    /// output — catches "forgot to seed the derivative path" bugs that a gradient/Hessian check
+    /// alone would not.
+    #[test]
+    fn iov_lumped_second_order_sensitivities_value_matches_plain_forward_simulation() {
+        let plan = test_model();
+        let subject = subject_three_occasions();
+        let eta = [0.0, 0.3, -0.4, 0.1];
+        let plain = simulate_subject_with_iov_lumped(&plan, &subject, &eta).unwrap();
+        let sensitivities =
+            simulate_subject_with_iov_lumped_second_order_sensitivities(&plan, &subject, &eta)
+                .unwrap();
+        assert_eq!(plain.len(), sensitivities.len());
+        for (p, s) in plain.iter().zip(&sensitivities) {
+            assert_eq!(p.prediction, s.prediction.prediction);
+        }
+    }
+
+    /// Issue #183 round 2, Phase 1, correctness check 2: at every record, every occasion group
+    /// that has **never yet been active** (a strictly future group relative to the record's own
+    /// occasion) must have exactly zero gradient and zero Hessian row/column. This is narrower
+    /// than "every currently-masked index is zero": a *past* active group's eta legitimately
+    /// keeps a nonzero derivative at a later record through carried-over state (exactly the
+    /// causal carry-over `iov_lumped_second_order_sensitivities_causal_invariance` checks), so
+    /// only a group that has contributed nothing so far can be asserted exactly zero — the direct
+    /// guard against the plausible wrong implementation (masking the *value* fed in but not the
+    /// *derivative*, which a summed expression like `CL*exp(eta1+eta2+eta3)` would still show as
+    /// nonzero even when evaluated at eta=0).
+    #[test]
+    fn iov_lumped_second_order_sensitivities_zero_future_group_gradient_and_hessian() {
+        let plan = test_model();
+        let subject = subject_three_occasions();
+        let eta = [0.05, 0.3, -0.4, 0.1];
+        let sensitivities =
+            simulate_subject_with_iov_lumped_second_order_sensitivities(&plan, &subject, &eta)
+                .unwrap();
+        // Occasion groups active at record 0/1/2 are 0/1/2 (ETA_CL_OCC1/2/3 at indices 1/2/3).
+        // The strictly-future groups relative to each record are the ones with a higher index
+        // than the record's own active group.
+        let future_indices_by_record = [vec![2, 3], vec![3], vec![]];
+        for (sensitivity, future) in sensitivities.iter().zip(future_indices_by_record) {
+            for &index in &future {
+                assert_eq!(
+                    sensitivity.eta_gradient[index], 0.0,
+                    "never-yet-active index {index} must have zero gradient"
+                );
+                for other in 0..4 {
+                    assert_eq!(
+                        sensitivity.eta_hessian[index][other], 0.0,
+                        "never-yet-active index {index} must have zero Hessian row (col {other})"
+                    );
+                    assert_eq!(
+                        sensitivity.eta_hessian[other][index], 0.0,
+                        "never-yet-active index {index} must have zero Hessian column (row {other})"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Issue #183 round 2, Phase 1, correctness check 3: closed-form oracle for the *first*
+    /// occasion's prediction (t=5), hand-differentiated from the same independent superposition
+    /// formula `simulate_subject_with_iov_lumped_matches_a_closed_form_multi_occasion_superposition_oracle`
+    /// uses. `pred1 = 2*exp(u)` with `u = -5*k0 - eta_v` and `k0 = 0.1*exp(eta_1 - eta_v)`
+    /// (`eta_v = eta[0]`, `eta_1 = eta[1]`) is tractable to differentiate fully by hand — the real
+    /// bar this project's testing philosophy asks for, not just a finite-difference sweep.
+    /// Occasion 1's prediction has zero dependence on `eta_2`/`eta_3` by construction (causal
+    /// invariance), so this also pins the masked-zero property analytically, not just structurally.
+    #[test]
+    fn iov_lumped_second_order_sensitivities_first_occasion_matches_hand_derived_closed_form() {
+        let plan = test_model();
+        let subject = subject_three_occasions();
+        let eta = [0.05, 0.3, -0.4, 0.1];
+        let sensitivities =
+            simulate_subject_with_iov_lumped_second_order_sensitivities(&plan, &subject, &eta)
+                .unwrap();
+        let first = &sensitivities[0];
+
+        let eta_v = eta[0];
+        let eta_1 = eta[1];
+        let k0 = 0.1 * (eta_1 - eta_v).exp();
+        let pred1 = 2.0 * (-5.0 * k0 - eta_v).exp();
+        assert!((first.prediction.prediction - pred1).abs() < 1e-9);
+
+        let d_pred_d_eta1 = pred1 * (-5.0 * k0);
+        let d_pred_d_etav = pred1 * (5.0 * k0 - 1.0);
+        let d2_pred_d_eta1_eta1 = pred1 * k0 * (25.0 * k0 - 5.0);
+        let d2_pred_d_etav_etav = pred1 * ((5.0 * k0 - 1.0).powi(2) - 5.0 * k0);
+        let d2_pred_d_eta1_etav = pred1 * k0 * (10.0 - 25.0 * k0);
+
+        let tol = 1e-9;
+        assert!((first.eta_gradient[0] - d_pred_d_etav).abs() < tol);
+        assert!((first.eta_gradient[1] - d_pred_d_eta1).abs() < tol);
+        assert_eq!(first.eta_gradient[2], 0.0);
+        assert_eq!(first.eta_gradient[3], 0.0);
+
+        assert!((first.eta_hessian[0][0] - d2_pred_d_etav_etav).abs() < tol);
+        assert!((first.eta_hessian[1][1] - d2_pred_d_eta1_eta1).abs() < tol);
+        assert!((first.eta_hessian[0][1] - d2_pred_d_eta1_etav).abs() < tol);
+        assert!((first.eta_hessian[1][0] - d2_pred_d_eta1_etav).abs() < tol);
+    }
+
+    /// Issue #183 round 2, Phase 1, correctness check 4: an independent central-finite-difference
+    /// cross-check of every prediction's full gradient and Hessian against
+    /// `simulate_subject_with_iov_lumped`'s plain value output (not the sensitivity code itself,
+    /// keeping the reference independent). Necessary but not sufficient on its own — the
+    /// hand-derived closed form above is the real bar — but this covers occasions 2 and 3, which
+    /// are too algebraically tedious to differentiate fully by hand.
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn iov_lumped_second_order_sensitivities_match_independent_finite_differences() {
+        let plan = test_model();
+        let subject = subject_three_occasions();
+        let eta = [0.05, 0.3, -0.4, 0.1];
+        let h = 1e-5;
+
+        let value_at = |eta: &[f64], record: usize| -> f64 {
+            simulate_subject_with_iov_lumped(&plan, &subject, eta).unwrap()[record].prediction
+        };
+
+        let sensitivities =
+            simulate_subject_with_iov_lumped_second_order_sensitivities(&plan, &subject, &eta)
+                .unwrap();
+
+        for record in 0..sensitivities.len() {
+            let mut fd_gradient = [0.0; 4];
+            for i in 0..4 {
+                let mut up = eta;
+                up[i] += h;
+                let mut down = eta;
+                down[i] -= h;
+                fd_gradient[i] = (value_at(&up, record) - value_at(&down, record)) / (2.0 * h);
+            }
+            for i in 0..4 {
+                assert!(
+                    (sensitivities[record].eta_gradient[i] - fd_gradient[i]).abs() < 1e-4,
+                    "record {record} gradient[{i}]: analytic {} vs fd {}",
+                    sensitivities[record].eta_gradient[i],
+                    fd_gradient[i]
+                );
+            }
+
+            let mut fd_hessian = [[0.0; 4]; 4];
+            for i in 0..4 {
+                for j in 0..4 {
+                    if i == j {
+                        let mut up = eta;
+                        up[i] += h;
+                        let mut down = eta;
+                        down[i] -= h;
+                        let base = value_at(&eta, record);
+                        fd_hessian[i][j] = (value_at(&up, record) - 2.0 * base
+                            + value_at(&down, record))
+                            / (h * h);
+                    } else {
+                        let mut pp = eta;
+                        pp[i] += h;
+                        pp[j] += h;
+                        let mut pm = eta;
+                        pm[i] += h;
+                        pm[j] -= h;
+                        let mut mp = eta;
+                        mp[i] -= h;
+                        mp[j] += h;
+                        let mut mm = eta;
+                        mm[i] -= h;
+                        mm[j] -= h;
+                        fd_hessian[i][j] =
+                            (value_at(&pp, record) - value_at(&pm, record) - value_at(&mp, record)
+                                + value_at(&mm, record))
+                                / (4.0 * h * h);
+                    }
+                }
+            }
+            for i in 0..4 {
+                for j in 0..4 {
+                    assert!(
+                        (sensitivities[record].eta_hessian[i][j] - fd_hessian[i][j]).abs() < 1e-2,
+                        "record {record} hessian[{i}][{j}]: analytic {} vs fd {}",
+                        sensitivities[record].eta_hessian[i][j],
+                        fd_hessian[i][j]
+                    );
+                }
+            }
+        }
+    }
+
+    /// Issue #183 round 2, Phase 1, correctness check 5: causal invariance carried to the
+    /// derivative level (round 1's own value-level causal-invariance test, extended). Perturbing
+    /// occasion 2's eta must leave occasion 1's gradient/Hessian row untouched for the
+    /// pre-occasion-2 record, not just its value.
+    #[test]
+    fn iov_lumped_second_order_sensitivities_causal_invariance() {
+        let plan = test_model();
+        let subject = subject_three_occasions();
+        let baseline = [0.0, 0.0, 0.0, 0.0];
+        let mut perturbed = baseline;
+        perturbed[2] = 0.8; // ETA_CL_OCC2 only
+
+        let baseline_sensitivities =
+            simulate_subject_with_iov_lumped_second_order_sensitivities(&plan, &subject, &baseline)
+                .unwrap();
+        let perturbed_sensitivities = simulate_subject_with_iov_lumped_second_order_sensitivities(
+            &plan, &subject, &perturbed,
+        )
+        .unwrap();
+
+        assert_eq!(
+            baseline_sensitivities[0].eta_gradient, perturbed_sensitivities[0].eta_gradient,
+            "occasion 1's gradient must be invariant to occasion 2's eta"
+        );
+        assert_eq!(
+            baseline_sensitivities[0].eta_hessian, perturbed_sensitivities[0].eta_hessian,
+            "occasion 1's Hessian must be invariant to occasion 2's eta"
+        );
+        assert_ne!(
+            baseline_sensitivities[1].eta_gradient, perturbed_sensitivities[1].eta_gradient,
+            "occasion 2's gradient must reflect occasion 2's own eta"
+        );
+    }
+
+    /// Issue #183 round 2, Phase 2, correctness check 1: the joint sensitivity function's own
+    /// values must exactly match `simulate_subject_with_iov_lumped`'s plain output — the joint
+    /// analogue of Phase 1's own value-consistency check.
+    #[test]
+    fn iov_lumped_joint_second_order_sensitivities_value_matches_plain_forward_simulation() {
+        let plan = test_model();
+        let subject = subject_three_occasions();
+        let eta = [0.0, 0.3, -0.4, 0.1];
+        let plain = simulate_subject_with_iov_lumped(&plan, &subject, &eta).unwrap();
+        let joint = simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
+            &plan, &subject, &eta,
+        )
+        .unwrap();
+        assert_eq!(plain.len(), joint.len());
+        for (p, j) in plain.iter().zip(&joint) {
+            assert_eq!(p.prediction, j.prediction.prediction);
+        }
+    }
+
+    /// Issue #183 round 2, Phase 2, correctness check 2 (the key cross-order identity): the
+    /// eta-eta block of the joint `[fixed_log; eta]` Hessian (and the eta slice of the joint
+    /// gradient) must be algebraically identical to
+    /// `simulate_subject_with_iov_lumped_second_order_sensitivities`'s own eta-only result — the
+    /// masked-eta analogue of the plain path's own
+    /// `joint_hessian_eta_eta_block_matches_conditional_nll_gradient_hessian` invariant.
+    #[test]
+    fn iov_lumped_joint_second_order_sensitivities_eta_block_matches_plain_second_order_sensitivities(
+    ) {
+        let plan = test_model();
+        let subject = subject_three_occasions();
+        let eta = [0.05, 0.3, -0.4, 0.1];
+        let p = plan.fixed_parameter_ids.len();
+        let q = plan.eta_dimension();
+
+        let plain_sensitivities =
+            simulate_subject_with_iov_lumped_second_order_sensitivities(&plan, &subject, &eta)
+                .unwrap();
+        let joint_sensitivities =
+            simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
+                &plan, &subject, &eta,
+            )
+            .unwrap();
+
+        for (plain, joint) in plain_sensitivities.iter().zip(&joint_sensitivities) {
+            for i in 0..q {
+                assert!((plain.eta_gradient[i] - joint.gradient[p + i]).abs() < 1e-9);
+                for j in 0..q {
+                    assert!(
+                        (plain.eta_hessian[i][j] - joint.hessian[p + i][p + j]).abs() < 1e-9,
+                        "eta-eta block [{i}][{j}]: plain {} vs joint {}",
+                        plain.eta_hessian[i][j],
+                        joint.hessian[p + i][p + j]
+                    );
+                }
+            }
+        }
+    }
+
+    /// Issue #183 round 2, Phase 2, correctness check 3: the joint analogue of Phase 1's
+    /// never-yet-active-group zero check, now over the eta slice of the joint gradient/Hessian.
+    #[test]
+    fn iov_lumped_joint_second_order_sensitivities_zero_future_group_gradient_and_hessian() {
+        let plan = test_model();
+        let subject = subject_three_occasions();
+        let eta = [0.05, 0.3, -0.4, 0.1];
+        let p = plan.fixed_parameter_ids.len();
+        let n = p + plan.eta_dimension();
+        let sensitivities = simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
+            &plan, &subject, &eta,
+        )
+        .unwrap();
+        let future_indices_by_record = [vec![2, 3], vec![3], vec![]];
+        for (sensitivity, future) in sensitivities.iter().zip(future_indices_by_record) {
+            for local_index in future {
+                let index = p + local_index;
+                assert_eq!(sensitivity.gradient[index], 0.0);
+                for other in 0..n {
+                    assert_eq!(sensitivity.hessian[index][other], 0.0);
+                    assert_eq!(sensitivity.hessian[other][index], 0.0);
+                }
+            }
+        }
+    }
+
+    /// Issue #183 round 2, Phase 2, correctness check 4: causal invariance carried to the joint
+    /// sensitivity function, mirroring Phase 1's own check.
+    #[test]
+    fn iov_lumped_joint_second_order_sensitivities_causal_invariance() {
+        let plan = test_model();
+        let subject = subject_three_occasions();
+        let baseline = [0.0, 0.0, 0.0, 0.0];
+        let mut perturbed = baseline;
+        perturbed[2] = 0.8; // ETA_CL_OCC2 only
+
+        let baseline_sensitivities =
+            simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
+                &plan, &subject, &baseline,
+            )
+            .unwrap();
+        let perturbed_sensitivities =
+            simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
+                &plan, &subject, &perturbed,
+            )
+            .unwrap();
+
+        assert_eq!(
+            baseline_sensitivities[0].gradient, perturbed_sensitivities[0].gradient,
+            "occasion 1's joint gradient must be invariant to occasion 2's eta"
+        );
+        assert_eq!(
+            baseline_sensitivities[0].hessian, perturbed_sensitivities[0].hessian,
+            "occasion 1's joint Hessian must be invariant to occasion 2's eta"
+        );
+        assert_ne!(
+            baseline_sensitivities[1].gradient, perturbed_sensitivities[1].gradient,
+            "occasion 2's joint gradient must reflect occasion 2's own eta"
+        );
+    }
+
+    /// Issue #183 round 2, Phase 3, correctness check 1: value consistency, the joint
+    /// higher-order analogue of Phase 1/2's own checks.
+    #[test]
+    fn iov_lumped_joint_higher_order_sensitivities_value_matches_plain_forward_simulation() {
+        let plan = test_model();
+        let subject = subject_three_occasions();
+        let eta = [0.0, 0.3, -0.4, 0.1];
+        let plain = simulate_subject_with_iov_lumped(&plan, &subject, &eta).unwrap();
+        let higher = simulate_subject_with_iov_lumped_joint_derivatives_through_order(
+            &plan,
+            &subject,
+            &eta,
+            4,
+            GradingPolicy::Dense,
+            None,
+        )
+        .unwrap();
+        assert_eq!(plain.len(), higher.len());
+        for (p, h) in plain.iter().zip(&higher) {
+            assert_eq!(p.prediction, h.prediction.prediction);
+        }
+    }
+
+    /// Issue #183 round 2, Phase 3, correctness check 2 (cross-order identity): the eta-eta block
+    /// of the joint higher-order dual's `d1`/`d2` (offset by `p` fixed effects) must be
+    /// algebraically identical to
+    /// `simulate_subject_with_iov_lumped_joint_second_order_sensitivities`'s own gradient/Hessian
+    /// — the masked-eta analogue of the plain path's own
+    /// `conditional_nll_joint_higher_order_derivatives_data_term_matches_joint_gradient_hessian_after_removing_eta_prior`
+    /// precedent (here compared at the raw per-prediction dual level, before any eta-prior is
+    /// ever added, so no prior-removal step is needed).
+    #[test]
+    fn iov_lumped_joint_higher_order_sensitivities_d1_d2_match_joint_second_order_sensitivities() {
+        let plan = test_model();
+        let subject = subject_three_occasions();
+        let eta = [0.05, 0.3, -0.4, 0.1];
+        let p = plan.fixed_parameter_ids.len();
+        let q = plan.eta_dimension();
+
+        let joint_second_order = simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
+            &plan, &subject, &eta,
+        )
+        .unwrap();
+        let higher = simulate_subject_with_iov_lumped_joint_derivatives_through_order(
+            &plan,
+            &subject,
+            &eta,
+            4,
+            GradingPolicy::Dense,
+            None,
+        )
+        .unwrap();
+
+        for (second_order, higher) in joint_second_order.iter().zip(&higher) {
+            assert!((higher.dual.value - second_order.prediction.prediction).abs() < 1e-9);
+            for i in 0..q {
+                assert!((higher.dual.d1[p + i] - second_order.gradient[p + i]).abs() < 1e-9);
+                for j in 0..q {
+                    assert!(
+                        (higher.dual.d2[p + i][p + j] - second_order.hessian[p + i][p + j]).abs()
+                            < 1e-9
+                    );
+                }
+            }
+        }
+    }
+
+    /// Issue #183 round 2, Phase 3, correctness check 3 (cross-order identity): `max_order = 3`'s
+    /// output must equal `max_order = 4`'s own `.truncate_to_third_order()` — the masked-eta
+    /// analogue of the plain path's own invariant (`simulate_subject_with_joint_third_order_sensitivities`
+    /// vs. `..._joint_higher_order_sensitivities` truncated).
+    #[test]
+    fn iov_lumped_joint_higher_order_sensitivities_third_order_matches_fourth_order_truncated() {
+        let plan = test_model();
+        let subject = subject_three_occasions();
+        let eta = [0.05, 0.3, -0.4, 0.1];
+
+        let third = simulate_subject_with_iov_lumped_joint_derivatives_through_order(
+            &plan,
+            &subject,
+            &eta,
+            3,
+            GradingPolicy::Dense,
+            None,
+        )
+        .unwrap();
+        let fourth = simulate_subject_with_iov_lumped_joint_derivatives_through_order(
+            &plan,
+            &subject,
+            &eta,
+            4,
+            GradingPolicy::Dense,
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(third.len(), fourth.len());
+        for (t, f) in third.iter().zip(&fourth) {
+            assert_eq!(t.dual, f.dual.clone().truncate_to_third_order());
+        }
+    }
+
+    /// Issue #183 round 2, Phase 3, correctness check 4: the joint higher-order analogue of
+    /// Phase 1/2's never-yet-active-group zero check.
+    #[test]
+    fn iov_lumped_joint_higher_order_sensitivities_zero_future_group() {
+        let plan = test_model();
+        let subject = subject_three_occasions();
+        let eta = [0.05, 0.3, -0.4, 0.1];
+        let p = plan.fixed_parameter_ids.len();
+        let n = p + plan.eta_dimension();
+
+        let higher = simulate_subject_with_iov_lumped_joint_derivatives_through_order(
+            &plan,
+            &subject,
+            &eta,
+            4,
+            GradingPolicy::Dense,
+            None,
+        )
+        .unwrap();
+        let future_indices_by_record = [vec![2, 3], vec![3], vec![]];
+        for (sensitivity, future) in higher.iter().zip(future_indices_by_record) {
+            for local_index in future {
+                let index = p + local_index;
+                assert_eq!(sensitivity.dual.d1[index], 0.0);
+                for other in 0..n {
+                    assert_eq!(sensitivity.dual.d2[index][other], 0.0);
+                    assert_eq!(sensitivity.dual.d2[other][index], 0.0);
+                }
+            }
+        }
+    }
+
+    /// Issue #183 round 2, Phase 3, correctness check 5: the Hessian-vector-product direction
+    /// column. Every mixed partial along the trailing direction column must equal the contraction
+    /// of the same mixed partial of the ordinary (undirected, dense) joint jet against the
+    /// fixed-effect direction — mirroring
+    /// `conditional_nll_joint_hessian_vector_jet_direction_column_matches_dense_jet_contraction`'s
+    /// precedent, at the raw `iov_lumped` primitive's own `[fixed_log; eta(; direction)]` width
+    /// (no residual slot, since that's a post-hoc concern of `conditional_nll_joint_hessian_vector_jet`
+    /// itself, which already reaches an `iov_lumped` model transitively through this dispatch).
+    #[test]
+    fn iov_lumped_joint_higher_order_sensitivities_hvp_direction_column_matches_dense_jet_contraction(
+    ) {
+        let plan = test_model();
+        let subject = subject_three_occasions();
+        let eta = [0.05, 0.3, -0.4, 0.1];
+        let p = plan.fixed_parameter_ids.len();
+        let q = plan.eta_dimension();
+        let n = p + q;
+        let direction: Vec<f64> = (0..p).map(|i| 0.4 - 0.35 * i as f64).collect();
+
+        let dense = simulate_subject_with_iov_lumped_joint_derivatives_through_order(
+            &plan,
+            &subject,
+            &eta,
+            4,
+            GradingPolicy::Dense,
+            None,
+        )
+        .unwrap();
+        let hvp = simulate_subject_with_iov_lumped_joint_derivatives_through_order(
+            &plan,
+            &subject,
+            &eta,
+            4,
+            GradingPolicy::HessianVector,
+            Some(&direction),
+        )
+        .unwrap();
+
+        for (dense, hvp) in dense.iter().zip(&hvp) {
+            assert_eq!(hvp.dual.dimension(), n + 1);
+            let t = n;
+            let d1_dt: f64 = (0..p).map(|j| direction[j] * dense.dual.d1[j]).sum();
+            assert!(
+                (hvp.dual.d1[t] - d1_dt).abs() < 1e-9 * d1_dt.abs().max(1.0),
+                "d1[t]={} vs contraction {d1_dt}",
+                hvp.dual.d1[t]
+            );
+            for i in 0..n {
+                let d2_dt: f64 = (0..p).map(|j| direction[j] * dense.dual.d2[i][j]).sum();
+                assert!(
+                    (hvp.dual.d2[i][t] - d2_dt).abs() < 1e-9 * d2_dt.abs().max(1.0),
+                    "d2[{i}][t]={} vs contraction {d2_dt}",
+                    hvp.dual.d2[i][t]
+                );
+            }
         }
     }
 }
