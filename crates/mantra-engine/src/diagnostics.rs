@@ -174,6 +174,21 @@ pub struct SubjectIndividualParameter {
     pub value: f64,
 }
 
+/// One declared random-effect transform's raw/transformed pair for one subject (issue #110).
+/// `raw_z` duplicates `SubjectDiagnostic.eta[effect_index]` — `eta` already carries the raw,
+/// still-Gaussian pre-transform latent unchanged by this feature (see
+/// `mantra_model::ExecutableModelPlan::random_effect_transforms`'s own doc comment) — but is
+/// repeated here so a reader doesn't have to cross-reference `effect_index` to interpret
+/// `transformed_value`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectTransformedEta {
+    pub declaration: String,
+    pub effect: String,
+    pub raw_z: f64,
+    pub transformed_value: f64,
+}
+
 /// Subject-level empirical Bayes estimates and geometry diagnostics.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -185,6 +200,11 @@ pub struct SubjectDiagnostic {
     pub individual_shrinkage_percent: Vec<f64>,
     pub information_distance: f64,
     pub mean_leverage: Option<f64>,
+    /// One entry per declared `random_effect_transforms` declaration (issue #110). Empty for
+    /// every model that doesn't declare one, including every pre-existing fixture — same
+    /// zero-cost-when-unused precedent as `iov_lumped_groups` below.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub transformed_etas: Vec<SubjectTransformedEta>,
 }
 
 /// Complete population diagnostics report.
@@ -570,6 +590,14 @@ pub fn compute_population_diagnostics(
     }
 
     let zero_eta = vec![0.0; q];
+    // Issue #110: shape-parameter values for `model.random_effect_transforms` reporting, built
+    // once rather than per subject.
+    let fixed_values: std::collections::BTreeMap<mantra_types::SemanticId, f64> = model
+        .model
+        .parameters
+        .iter()
+        .map(|parameter| (parameter.id.clone(), parameter.value))
+        .collect();
     let mut subject_diagnostics = Vec::with_capacity(ordered_subjects.len());
     let mut all_residuals = Vec::new();
     let mut all_iwres_observed = Vec::new();
@@ -722,11 +750,31 @@ pub fn compute_population_diagnostics(
             None
         };
 
+        let transformed_etas = model
+            .random_effect_transforms
+            .iter()
+            .map(|declaration| {
+                let raw_z = eta_hat[declaration.effect_index];
+                let transformed_value = mantra_model::evaluate_random_effect_transform_value(
+                    &declaration.transform,
+                    &fixed_values,
+                    raw_z,
+                )?;
+                Ok(SubjectTransformedEta {
+                    declaration: declaration.id.0.clone(),
+                    effect: declaration.effect.0.clone(),
+                    raw_z,
+                    transformed_value,
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+
         subject_diagnostics.push(SubjectDiagnostic {
             subject: subject_events.subject.clone(),
             eta: eta_hat.clone(),
             eta_standard_errors: eta_se,
             individual_parameters,
+            transformed_etas,
             individual_shrinkage_percent: indiv_shrinkage_pct,
             information_distance,
             mean_leverage,

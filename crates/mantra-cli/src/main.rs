@@ -763,7 +763,7 @@ fn run(cli: Cli) -> Result<()> {
             let loaded = model::load_model_package(&bytes).map_err(anyhow::Error::msg)?;
             let migration = loaded.migration;
             let package = loaded.package;
-            let report = json!({"schema_version":package.schema_version,"scientific_model":package.scientific_model.id,"semantic_hash":package.semantic_hash().map_err(anyhow::Error::msg)?,"capability_requirements":package.capability_requirements,"migration":migration});
+            let report = json!({"schema_version":package.schema_version,"scientific_model":package.scientific_model.id,"semantic_hash":package.semantic_hash().map_err(anyhow::Error::msg)?,"capability_requirements":package.capability_requirements,"migration":migration,"random_effect_transforms":package.scientific_model.random_effect_transforms});
             write_json(&report, output.as_deref())?;
         }
         Command::InspectOccasions {

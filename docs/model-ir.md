@@ -227,9 +227,10 @@ actually multiplies/adds into a structural parameter — is a distinct, *transfo
 what `eta_ids`/`Omega` describe.
 
 Five transform kinds are implemented, all cross-checked against their primary sources (Petersson
-et al. 2009, `refs/petersson2009.pdf`; Wang et al. 2021, `refs/Wang_2021_TukeyGH.pdf`) and each
-covered by a closed-form unit test that computes the expected value independently of the
-production desugaring code:
+et al. 2009, `refs/petersson2009.pdf`; Wang et al. 2021, `refs/Wang_2021_TukeyGH.pdf`; Abramowitz
+& Stegun 1964/1975 identity 26.7.5, confirmed via Shaw, Luu & Brickman 2009 Eq. 36,
+`refs/Shaw_Luu_Brickman_2009_QuantileMechanicsII.pdf`) and each covered by a closed-form unit test
+that computes the expected value independently of the production desugaring code:
 
 - **`shash`** (Jones & Pewsey 2009 sinh-arcsinh): `eta = mu + sigma * sinh((asinh(z) + epsilon) /
   delta)`, where `z` is the raw random effect. `epsilon`/`delta` are required; `mu`/`sigma` are
@@ -263,20 +264,27 @@ production desugaring code:
   primitive numerically floors `|z|` away from exactly `0` (`HEAVY_TAIL_FLOOR = 1e-6`) inside its
   own internal `log`/`exp` composition only — the *value* at true `z=0` stays exactly `0`
   regardless (forced by the outer `z * ...` multiplication), only nearby derivatives are affected.
-- **`heavy_tail_t_dist`**: an alternative heavy-tail construction, also attributable to Petersson
-  et al. (2009) and matching Pharmpy's `transform_etas_tdist` (Pharmpy is built by the same
-  Uppsala pharmacometrics group): a finite Cornish-Fisher-type polynomial approximating the
-  normal-to-Student's-t quantile map,
+- **`heavy_tail_t_dist`**: an alternative heavy-tail construction — **not** from Petersson et al.
+  (2009), which describes exactly three transformations (logit, box-cox, heavy-tailed/`heavy_tail`
+  above) and mentions no t-distribution or Cornish-Fisher construction anywhere
+  (`refs/petersson2009.pdf`). This is the classical Cornish-Fisher expansion of the Student's-t
+  quantile in terms of a standard normal quantile: **Abramowitz & Stegun (1964/1975), _Handbook of
+  Mathematical Functions_, identity 26.7.5**, truncated to the `1/df^3` term. Independently
+  confirmed spelled out in full, citing the same A&S identity by number, in Shaw, Luu & Brickman
+  (2009), "Quantile Mechanics II" (arXiv:0901.0638), Eq. (36) —
+  `refs/Shaw_Luu_Brickman_2009_QuantileMechanicsII.pdf`. Also matches Pharmpy's
+  `transform_etas_tdist` bit-for-bit, which implements the identical truncated expansion but
+  carries no citation of its own:
   `eta = z * (1 + (z^2+1)/(4*df) + (5*z^4+16*z^2+3)/(96*df^2) + (3*z^6+19*z^4+17*z^2-15)/(384*df^3))`.
-  `df` (degrees of freedom; larger is closer to Gaussian, smaller is heavier-tailed) must
-  reference a `Positive`-domain, `Structural`-role parameter — the literature's practical fitting
-  range is `df` roughly in `[3, 100]`, a recommendation, not a structural restriction. A plain
-  polynomial with no singularity or unbounded derivative anywhere for `df > 0`, so — unlike
-  `heavy_tail` — this composes entirely from existing arithmetic primitives, no new grammar
-  operator. This polynomial is itself Petersson's own asymptotic approximation to a normal-to-t
-  transform, accurate for large-ish `df` and degrading for small `df`; MANTRA's composition of it
-  is exact (every derivative of the stated polynomial is exact), but the polynomial being composed
-  is, by the source method's own design, an approximation.
+  `df` (degrees of freedom; larger is closer to Gaussian, smaller is heavier-tailed) must reference
+  a `Positive`-domain, `Structural`-role parameter — Pharmpy's own practical fitting range is `df`
+  roughly in `[3, 100]`, a recommendation, not a structural restriction. A plain polynomial with no
+  singularity or unbounded derivative anywhere for `df > 0`, so — unlike `heavy_tail` — this
+  composes entirely from existing arithmetic primitives, no new grammar operator. This polynomial
+  is itself a truncated asymptotic approximation to the true normal-to-t transform, accurate for
+  large-ish `df` and degrading for small `df`; MANTRA's composition of it is exact (every
+  derivative of the stated polynomial is exact), but the polynomial being composed is, by
+  construction, an approximation.
 - **`tukey_gh`** (Tukey's g-and-h family; Wang et al. 2021 describe fevipiprant clearance
   between-subject variability with it, citing Yan & Genton 2019 and Xu & Genton 2017 for the
   general family): `eta = s * ((exp(g*z) - 1) / g) * exp(h*z^2 / 2)`. `g` (skewness) and `h`

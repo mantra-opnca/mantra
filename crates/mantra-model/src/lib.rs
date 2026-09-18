@@ -1103,10 +1103,20 @@ pub enum RandomEffectTransform {
     /// transform has for practically-relevant `nu`, and the deliberate floor this crate's
     /// evaluators use there.
     HeavyTail { nu: SemanticId },
-    /// An alternative heavy-tail construction also attributable to Petersson et al. (2009): a
-    /// finite Cornish-Fisher-type polynomial approximating the normal-to-Student's-t quantile map
-    /// (matches Pharmpy's `transform_etas_tdist`, from the same research group as Petersson et
-    /// al.),
+    /// An alternative heavy-tail construction, **not** from Petersson et al. (2009) — that paper
+    /// (`refs/petersson2009.pdf`) describes exactly three transformations (logit, box-cox,
+    /// heavy-tailed/`HeavyTail` above) and mentions no t-distribution or Cornish-Fisher
+    /// construction anywhere. This is the classical Cornish-Fisher expansion of the Student's-t
+    /// quantile in terms of a standard normal quantile: **Abramowitz & Stegun (1964/1975),
+    /// _Handbook of Mathematical Functions_, identity 26.7.5**, truncated to the `1/df^3` term
+    /// (A&S carries one further `1/df^4` term). Independently confirmed spelled out in full,
+    /// citing the same A&S identity by number, in Shaw, Luu & Brickman (2009), "Quantile
+    /// Mechanics II: Changes of Variables in Monte Carlo methods and GPU-Optimized Normal
+    /// Quantiles" (arXiv:0901.0638), Eq. (36) — `refs/Shaw_Luu_Brickman_2009_QuantileMechanicsII.pdf`.
+    /// Also matches Pharmpy's `transform_etas_tdist` bit-for-bit
+    /// (`src/pharmpy/modeling/parameter_variability.py`, `EtaTransformation.tdist`), which
+    /// implements the identical truncated expansion but (like this crate, until now) carries no
+    /// citation of its own:
     /// ```text
     /// eta = z * (1 + (z^2+1)/(4*df) + (5*z^4+16*z^2+3)/(96*df^2)
     ///             + (3*z^6+19*z^4+17*z^2-15)/(384*df^3))
@@ -1114,14 +1124,14 @@ pub enum RandomEffectTransform {
     /// `df` must reference a `Positive`-domain parameter — a plain polynomial in `z` and `1/df`,
     /// with no singularity or unbounded derivative anywhere for `df > 0`, so this composes
     /// entirely from existing arithmetic primitives exactly like `ShaSh`, with none of
-    /// `HeavyTail`'s `z=0` derivative caveat. `df` is Petersson's degrees-of-freedom shape
-    /// parameter (larger `df` closer to Gaussian, smaller `df` heavier tails); the literature's
-    /// practical fitting range is `df` roughly in `[3, 100]` (`docs/model-ir.md` documents this
-    /// as a recommendation, not a structural restriction). Note this polynomial is itself
-    /// Petersson's own *asymptotic approximation* to a normal-to-t transform, accurate for
-    /// large-ish `df` and degrading for small `df` — MANTRA's composition of it is exact (every
-    /// derivative of the stated polynomial is exact), but the polynomial being composed is, by
-    /// the source method's own design, an approximation.
+    /// `HeavyTail`'s `z=0` derivative caveat. `df` is the degrees-of-freedom shape parameter
+    /// (larger `df` closer to Gaussian, smaller `df` heavier tails); Pharmpy's own practical
+    /// fitting range is `df` roughly in `[3, 100]` (`docs/model-ir.md` documents this as a
+    /// recommendation, not a structural restriction). This polynomial is itself a truncated
+    /// asymptotic approximation to the true normal-to-t transform, accurate for large-ish `df`
+    /// and degrading for small `df` — MANTRA's composition of it is exact (every derivative of
+    /// the stated polynomial is exact), but the polynomial being composed is, by construction, an
+    /// approximation.
     HeavyTailTDist { df: SemanticId },
     /// Tukey's g-and-h transform (Wang et al. 2021, used to describe over-dispersed/skewed
     /// between-subject variability for fevipiprant clearance; the family itself is due to Tukey,
@@ -6555,6 +6565,58 @@ fn heavy_tail_value_f64(nu: f64, arg: f64) -> Result<f64> {
     Ok(arg * floored.powf(nu))
 }
 
+/// Evaluates one declared `RandomEffectTransform`'s forward map at a raw latent value `z`,
+/// looking up shape-parameter values from `fixed` (issue #110). For reporting only — e.g.
+/// `mantra_engine::diagnostics`'s per-subject `transformed_etas` — never consulted by any
+/// production likelihood/derivative path, which differentiates through the desugared
+/// `Expression` graph directly instead. Reuses `box_cox_value_f64`/`heavy_tail_value_f64`
+/// exactly (same formulas, same stability handling) rather than re-deriving them; `shash`/
+/// `heavy_tail_t_dist`/`tukey_gh` have no stability concerns of their own, so their plain-`f64`
+/// forms are written directly here, matching the `Expression`-graph desugaring formula-for-formula
+/// (cross-checked by this module's own closed-form tests).
+pub fn evaluate_random_effect_transform_value(
+    transform: &RandomEffectTransform,
+    fixed: &BTreeMap<SemanticId, f64>,
+    z: f64,
+) -> Result<f64> {
+    let value = |id: &SemanticId| -> Result<f64> {
+        fixed
+            .get(id)
+            .copied()
+            .ok_or_else(|| MantraError::Validation(format!("unresolved fixed parameter {}", id.0)))
+    };
+    match transform {
+        RandomEffectTransform::Shash {
+            epsilon,
+            delta,
+            mu,
+            sigma,
+        } => {
+            let epsilon = value(epsilon)?;
+            let delta = value(delta)?;
+            let mu = mu.as_ref().map(&value).transpose()?.unwrap_or(0.0);
+            let sigma = sigma.as_ref().map(&value).transpose()?.unwrap_or(1.0);
+            Ok(mu + sigma * ((z.asinh() + epsilon) / delta).sinh())
+        }
+        RandomEffectTransform::BoxCox { lambda } => Ok(box_cox_value_f64(value(lambda)?, z)),
+        RandomEffectTransform::HeavyTail { nu } => heavy_tail_value_f64(value(nu)?, z),
+        RandomEffectTransform::HeavyTailTDist { df } => {
+            let df = value(df)?;
+            Ok(z * (1.0
+                + (z.powi(2) + 1.0) / (4.0 * df)
+                + (5.0 * z.powi(4) + 16.0 * z.powi(2) + 3.0) / (96.0 * df.powi(2))
+                + (3.0 * z.powi(6) + 19.0 * z.powi(4) + 17.0 * z.powi(2) - 15.0)
+                    / (384.0 * df.powi(3))))
+        }
+        RandomEffectTransform::TukeyGH { g, h, s } => {
+            let g = value(g)?;
+            let h = value(h)?;
+            let s = s.as_ref().map(&value).transpose()?.unwrap_or(1.0);
+            Ok(s * box_cox_value_f64(g, z) * (h * z * z / 2.0).exp())
+        }
+    }
+}
+
 /// Issue #136: a single instruction in a `GenericOdeTape`, in dependency-first (topological)
 /// order. Every arithmetic/elementary/special-function `Expression` variant lowers to exactly one
 /// `TapeOp` (see `lower_tape_expression`); operands are integer indices into the same tape's
@@ -9199,10 +9261,11 @@ fn shash_substitute(
 
 /// Builds the alternative Cornish-Fisher-type heavy-tail forward-map substitute for one declared
 /// transform (issue #110) — see `RandomEffectTransform::HeavyTailTDist`'s doc comment for the
-/// exact polynomial and its provenance (matches Pharmpy's `transform_etas_tdist`). A plain
-/// polynomial in `z` and `1/df`, composed entirely from pre-existing `Expression` primitives —
-/// no new grammar operator, no new derivative code. Integer powers of `z` are built by repeated
-/// `multiply` rather than `pow`, since `z` may be negative and `Pow`'s `base` must be positive.
+/// exact polynomial and its provenance (Abramowitz & Stegun identity 26.7.5, not Petersson et
+/// al. 2009). A plain polynomial in `z` and `1/df`, composed entirely from pre-existing
+/// `Expression` primitives — no new grammar operator, no new derivative code. Integer powers of
+/// `z` are built by repeated `multiply` rather than `pow`, since `z` may be negative and `Pow`'s
+/// `base` must be positive.
 fn heavy_tail_tdist_substitute(effect: &SemanticId, df: &SemanticId) -> Expression {
     fn mul(args: Vec<Expression>) -> Expression {
         Expression::Multiply { args }
@@ -13803,7 +13866,7 @@ exactly zero",
                     / (384.0 * df.powi(3)));
         assert!(
             (transformed_v_ratio(&model, z).ln() - expected).abs() < 1e-10,
-            "heavy_tail_t_dist must match Petersson's Cornish-Fisher polynomial exactly"
+            "heavy_tail_t_dist must match Pharmpy's Cornish-Fisher polynomial exactly"
         );
     }
 
@@ -13845,6 +13908,68 @@ exactly zero",
             (transformed_v_ratio(&model, z).ln() - expected).abs() < 1e-10,
             "omitted s must behave exactly as s=1, not appear as a literal multiply-by-1 node"
         );
+    }
+
+    #[test]
+    fn evaluate_random_effect_transform_value_matches_the_expression_graph_desugaring() {
+        // `evaluate_random_effect_transform_value` (used for diagnostics reporting) is a
+        // separate, independently-written implementation of the same five formulas the
+        // Expression-graph desugaring uses for fitting — this cross-checks the two agree, for
+        // every transform kind, rather than trusting the reporting path by inspection alone.
+        let z = 0.37_f64;
+        let cases: Vec<(RandomEffectTransform, Vec<PopulationParameter>)> = vec![
+            (
+                RandomEffectTransform::Shash {
+                    epsilon: SemanticId("P0".into()),
+                    delta: SemanticId("P1".into()),
+                    mu: None,
+                    sigma: None,
+                },
+                vec![real_param("P0", 0.3), positive_param("P1", 1.2)],
+            ),
+            (
+                RandomEffectTransform::BoxCox {
+                    lambda: SemanticId("P0".into()),
+                },
+                vec![real_param("P0", 0.4)],
+            ),
+            (
+                RandomEffectTransform::HeavyTail {
+                    nu: SemanticId("P0".into()),
+                },
+                vec![real_param("P0", 0.5)],
+            ),
+            (
+                RandomEffectTransform::HeavyTailTDist {
+                    df: SemanticId("P0".into()),
+                },
+                vec![positive_param("P0", 50.0)],
+            ),
+            (
+                RandomEffectTransform::TukeyGH {
+                    g: SemanticId("P0".into()),
+                    h: SemanticId("P1".into()),
+                    s: Some(SemanticId("P2".into())),
+                },
+                vec![
+                    real_param("P0", 0.3),
+                    real_param("P1", 0.2),
+                    positive_param("P2", 1.5),
+                ],
+            ),
+        ];
+        for (transform, params) in cases {
+            let fixed: BTreeMap<SemanticId, f64> =
+                params.iter().map(|p| (p.id.clone(), p.value)).collect();
+            let model = model_with_transform_on_eta_v(transform.clone(), params);
+            let from_graph = transformed_v_ratio(&model, z).ln();
+            let from_direct =
+                evaluate_random_effect_transform_value(&transform, &fixed, z).unwrap();
+            assert!(
+                (from_graph - from_direct).abs() < 1e-10,
+                "{transform:?}: graph={from_graph}, direct={from_direct}"
+            );
+        }
     }
 
     #[test]

@@ -1457,6 +1457,13 @@
         },
         "subject": {
           "type": "string"
+        },
+        "transformed_etas": {
+          "description": "One entry per declared `random_effect_transforms` declaration (issue #110). Empty for\nevery model that doesn't declare one, including every pre-existing fixture — same\nzero-cost-when-unused precedent as `iov_lumped_groups` below.",
+          "items": {
+            "$ref": "#/$defs/SubjectTransformedEta"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -1484,6 +1491,33 @@
       "required": [
         "name",
         "value"
+      ],
+      "type": "object"
+    },
+    "SubjectTransformedEta": {
+      "additionalProperties": false,
+      "description": "One declared random-effect transform's raw/transformed pair for one subject (issue #110).\n`raw_z` duplicates `SubjectDiagnostic.eta[effect_index]` — `eta` already carries the raw,\nstill-Gaussian pre-transform latent unchanged by this feature (see\n`mantra_model::ExecutableModelPlan::random_effect_transforms`'s own doc comment) — but is\nrepeated here so a reader doesn't have to cross-reference `effect_index` to interpret\n`transformed_value`.",
+      "properties": {
+        "declaration": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "raw_z": {
+          "format": "double",
+          "type": "number"
+        },
+        "transformed_value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "declaration",
+        "effect",
+        "raw_z",
+        "transformed_value"
       ],
       "type": "object"
     },
