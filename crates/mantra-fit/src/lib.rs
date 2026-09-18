@@ -85,9 +85,11 @@ pub struct FitConfig {
     /// preconditioned direction.
     pub plateau_gradient_multiplier: f64,
     /// Which operator supplies the fixed-effect block of the Fisher-type metric
-    /// (`NaturalGradient`, `Fisher`, `Rbfgs`, `Rtr` only; issue #190). Opt-in research knob:
-    /// the default `EtaZeroExpected` is every prior release's behavior, bit for bit. Rejected
-    /// (not silently ignored) for any optimizer without that metric block.
+    /// (`NaturalGradient`, `Fisher`, `Rbfgs`, `Rtr` only; issue #190). The default `Auto` is every
+    /// prior release's eta=0 behavior, bit for bit, on any model whose eta=0 fixed block has full
+    /// numerical rank (`validation/random_effect_transforms/metric_degeneracy/README.md` §3.5), and
+    /// switches to conditional Gauss-Newton only where it does not. A non-default value is
+    /// rejected (not silently ignored) for any optimizer without that metric block.
     #[serde(default, skip_serializing_if = "FixedEffectMetric::is_default")]
     pub fixed_effect_metric: FixedEffectMetric,
 }
@@ -120,8 +122,8 @@ impl Default for FitConfig {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum FixedEffectMetric {
-    /// `individual_expected_fim_at_eta_zero` — the historical default.
-    #[default]
+    /// `individual_expected_fim_at_eta_zero` for every iteration — every release before issue
+    /// #190's gate decision, unconditionally.
     EtaZeroExpected,
     /// Conditional (FOCE-style) Gauss–Newton `Jᵀ W J` at each subject's conditional mode at the
     /// accepted iterate (`conditional_gauss_newton_at_modes_decomposition`), for every iteration.
@@ -129,8 +131,10 @@ pub enum FixedEffectMetric {
     /// `EtaZeroExpected`, except at an iterate where that block is numerically rank-deficient
     /// ([`fixed_effect_metric_is_degenerate`]), where the whole block is replaced by
     /// `ConditionalGaussNewton` — never a per-coordinate mix of the two sources. Identical to the
-    /// default bit for bit wherever the eta=0 block has full numerical rank; every switch is
-    /// counted and reported in `FitResult::boundary_diagnostics`.
+    /// historical eta=0 metric bit for bit wherever the eta=0 block has full numerical rank;
+    /// every switch is counted and reported in `FitResult::boundary_diagnostics`. The default
+    /// since issue #190's decision gate.
+    #[default]
     Auto,
 }
 
@@ -1613,8 +1617,14 @@ pub(crate) fn finalize_result(
             ));
         }
     }
-    // The historical metric description is kept byte-for-byte under the default fixed block.
-    let metric = if config.fixed_effect_metric.is_default() {
+    // The historical metric description is kept byte-for-byte whenever the eta=0 fixed block was
+    // the one actually used throughout (`EtaZeroExpected`, or `Auto` without a switch).
+    let used_eta_zero_throughout = match config.fixed_effect_metric {
+        FixedEffectMetric::EtaZeroExpected => true,
+        FixedEffectMetric::ConditionalGaussNewton => false,
+        FixedEffectMetric::Auto => auto_fixed_metric_assemblies().1 == 0,
+    };
+    let metric = if used_eta_zero_throughout {
         method.1.to_string()
     } else {
         format!(
@@ -4550,10 +4560,11 @@ mod tests {
         ]));
     }
 
-    /// `Auto` must reproduce the default fit bit for bit on a model whose eta=0 fixed block has
-    /// full rank (no switch, no extra diagnostic); only the declared metric string differs.
+    /// The default `Auto` must reproduce the historical eta=0 fit bit for bit on a model whose
+    /// eta=0 fixed block has full rank — same objective, model, trace, diagnostics, and metric
+    /// description (no switch happened, so nothing to declare).
     #[test]
-    fn auto_fixed_effect_metric_is_bitwise_identical_to_default_on_a_full_rank_model() {
+    fn auto_fixed_effect_metric_is_bitwise_identical_to_eta_zero_on_a_full_rank_model() {
         let etas = [
             (0.1, -0.05),
             (-0.08, 0.12),
@@ -4574,14 +4585,15 @@ mod tests {
                 };
                 fit_with_optimizer(optimizer, &initial, &population, &policy, &config).unwrap()
             };
-            let default = run(FixedEffectMetric::EtaZeroExpected);
+            assert_eq!(FixedEffectMetric::default(), FixedEffectMetric::Auto);
+            let eta_zero = run(FixedEffectMetric::EtaZeroExpected);
             let auto = run(FixedEffectMetric::Auto);
-            assert_eq!(default.objective.to_bits(), auto.objective.to_bits());
-            assert_eq!(default.model, auto.model);
-            assert_eq!(default.iterations, auto.iterations);
-            assert_eq!(default.boundary_diagnostics, auto.boundary_diagnostics);
-            assert!(auto.metric.contains("fixed-effect metric block overridden"));
-            assert!(!default.metric.contains("overridden"));
+            assert_eq!(eta_zero.objective.to_bits(), auto.objective.to_bits());
+            assert_eq!(eta_zero.model, auto.model);
+            assert_eq!(eta_zero.iterations, auto.iterations);
+            assert_eq!(eta_zero.boundary_diagnostics, auto.boundary_diagnostics);
+            assert_eq!(eta_zero.metric, auto.metric);
+            assert!(!auto.metric.contains("overridden"));
         }
     }
 

@@ -45,7 +45,12 @@ fn fit_declares_a_non_default_fixed_effect_metric() {
 /// Fails under: `bfgs` silently ignoring a fixed-effect metric it has no block for.
 #[test]
 fn fit_rejects_a_fixed_effect_metric_for_an_optimizer_without_one() {
-    let output = run_fit(&["--optimizer", "bfgs", "--fixed-effect-metric", "auto"]);
+    let output = run_fit(&[
+        "--optimizer",
+        "bfgs",
+        "--fixed-effect-metric",
+        "conditional-gauss-newton",
+    ]);
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("issue #190"));
 }

@@ -213,8 +213,9 @@ pub fn fit_rtr_intrinsic_experimental(
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_rtr_intrinsic_experimental")?;
     // Differentiating the metric (`numerical_metric_jacobian`) at perturbed points has no
-    // conditional modes to linearize a Gauss-Newton block at (issue #190), so this research
-    // comparator keeps the default eta=0 block only.
+    // conditional modes to linearize a Gauss-Newton block at (issue #190): only the default `Auto`
+    // is accepted, and it errors explicitly rather than guessing modes if the eta=0 block is ever
+    // rank-deficient here.
     crate::validate_fixed_effect_metric("fit_rtr_intrinsic_experimental", config)?;
     validate_eta_predictor_policy(OptimizerKind::Rtr, policy)?;
     if policy.eta_predictor != EtaPredictorMode::Off {

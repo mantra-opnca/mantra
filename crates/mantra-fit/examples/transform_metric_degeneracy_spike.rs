@@ -475,9 +475,17 @@ fn main() {
     ];
     if !args.skip_grid {
         for fixture in fixtures.iter().filter(|f| f.group != "regression") {
+            // Optimizers without a Fisher-type fixed block run at the config default (a non-default
+            // fixed-effect metric is rejected for them) and are keyed `no-fixed-block`.
             let mut runs: Vec<(OptimizerKind, FixedEffectMetric)> = Vec::new();
             if fixture.group == "declared_transform" {
-                runs.extend(all.iter().map(|&o| (o, FixedEffectMetric::EtaZeroExpected)));
+                runs.extend(all.iter().map(|&o| {
+                    if fisher_group.contains(&o) {
+                        (o, FixedEffectMetric::EtaZeroExpected)
+                    } else {
+                        (o, FixedEffectMetric::default())
+                    }
+                }));
                 for metric in [
                     FixedEffectMetric::ConditionalGaussNewton,
                     FixedEffectMetric::Auto,
@@ -486,11 +494,16 @@ fn main() {
                 }
             } else {
                 runs.push((OptimizerKind::Rtr, FixedEffectMetric::EtaZeroExpected));
-                runs.push((OptimizerKind::Lbfgs, FixedEffectMetric::EtaZeroExpected));
+                runs.push((OptimizerKind::Lbfgs, FixedEffectMetric::default()));
                 runs.push((OptimizerKind::Rtr, FixedEffectMetric::Auto));
             }
             for (optimizer, metric) in runs {
-                let key = format!("{}/{}", optimizer_name(optimizer), metric_name(metric));
+                let block = if fisher_group.contains(&optimizer) {
+                    metric_name(metric)
+                } else {
+                    "no-fixed-block"
+                };
+                let key = format!("{}/{block}", optimizer_name(optimizer));
                 eprintln!("[fit] {} {key}", fixture.name);
                 let (result, wall) = run_fit(fixture, optimizer, metric, args.max_iterations);
                 let summary = fit_summary(fixture, &result, wall);

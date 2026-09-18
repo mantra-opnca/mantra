@@ -12,27 +12,13 @@ manually, or via `just validation-random-effect-transforms`:
     python3 validation/scripts/verify_random_effect_transforms_truth_recovery.py .
 
 Every declared fit below starts its shape parameter(s) away from the exact Gaussian identity and
-uses `--optimizer lbfgs`, and every fit passes `--capture-failures` (see below). Both are
-consequences of **issue #190**, filed while building this study: the default `rtr` optimizer was
-found to stall on **every one of the five** declared-fit kinds tested here, not just `shash` --
-each ran the full iteration budget without converging, each with `used_curvature_fallback: true`
-throughout, and each with `CL` essentially frozen at its initial value while shape parameters
-drifted, in several cases to implausible values (e.g. `heavy_tail`'s `nu` to `3.02`,
-`heavy_tail_t_dist`'s `df` to `0.28`, well outside its practically meaningful `[3,100]` range).
-`lbfgs` (tried opportunistically as a structurally different, Euclidean-quasi-Newton-vs.-
-Riemannian-trust-region optimizer, after `rtr` first stalled on `shash` -- not verified as
-uniquely well-suited; `bfgs`/`natural-gradient`/`fisher-scoring` were not tried) reaches
-materially different, generally more plausible points for every kind, sometimes at a
-substantially *better* objective (`heavy_tail`: `rtr` `+316.50` vs. `lbfgs` `-218.99`;
-`heavy_tail_t_dist`: `rtr` `+129.60`, both worse than a plain Gaussian fit) -- for `shash`
-specifically the gap is small (`rtr` `-627.97` vs. `lbfgs` `-628.19`, the classic near-flat-ridge
-signature this repo has documented before for identifiability issues, #113/#115/#133/#178), but
-for `heavy_tail`/`heavy_tail_t_dist` the gap is large enough that "a different point on the same
-ridge" undersells it -- `rtr` looks to be failing to make effective progress on this whole class
-of model, for reasons issue #190 raises as an open question (a Euclidean-vs-Riemannian-curvature
-hypothesis connected to `heavy_tail`'s already-documented Hessian-conditioning concern near
-`z=0`, though that alone doesn't explain the `shash`/`box_cox`/`tukey_g_h` cases) rather than
-settles. `--capture-failures` is needed on both `fit` and `diagnostics` calls below because
+uses the default optimizer (`rtr`) with the default fixed-effect metric (`auto`), and every fit
+passes `--capture-failures` (see below). An earlier version of this study used `--optimizer lbfgs`
+because `rtr` stalled on every declared kind; **issue #190** diagnosed that stall -- the eta=0
+expected-FIM fixed-effect metric block is structurally blind to transform shape parameters -- and
+its decision gate made `--fixed-effect-metric auto` the default, under which `rtr` reaches the
+same optimum as `lbfgs` (see `validation/random_effect_transforms/metric_degeneracy/README.md`).
+`--capture-failures` is needed on both `fit` and `diagnostics` calls below because
 `heavy_tail`'s near-`z=0` conditioning concern can trip a transient not-positive-definite Hessian
 for one subject at essentially any point that re-runs the Laplace conditional-mode solve at a
 `heavy_tail`-declared model's current parameters -- during an intermediate `fit` optimizer step,
@@ -215,7 +201,7 @@ for scenario_name, declared_kinds in [
         declared_fit = fit(
             perturbed_path,
             events,
-            ["--max-iterations", "150", "--optimizer", "lbfgs", "--capture-failures"],
+            ["--max-iterations", "150", "--capture-failures"],
             REPORTS / f"{scenario_name}.declared_{kind}.fit_result.json",
         )
         declared_fitted_path = REPORTS / f"{scenario_name}.declared_{kind}.fitted.model.json"

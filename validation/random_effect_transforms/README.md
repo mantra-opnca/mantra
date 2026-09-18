@@ -119,46 +119,43 @@ shape parameter (`delta`) recover well throughout (not tabulated here — see
 `reports/truth_recovery_summary.json` for the full per-scenario parameter dump). `CL` itself is a
 different story:
 
-| Scenario / kind | `CL` fitted | Relative error |
-|---|---|---|
-| `skew_and_kurtosis` / `shash` | 2.78 | −30.6% |
-| `skew_and_kurtosis` / `shash`, **median CL** (`CL*exp(sinh(epsilon/delta))`) | 6.94 (truth 7.31) | **−5.1%** |
-| `skew_and_kurtosis` / `tukey_g_h` | 6.84 | +70.9% |
-| `kurtosis_only` / `heavy_tail` | 5.02 | +25.4% |
-| `kurtosis_only` / `heavy_tail_t_dist` | 3.76 | −5.9% |
-| `skew_only` / `box_cox` | 6.85 | +71.1% |
+| Scenario / kind | `CL` fitted | Relative error vs `CL = 4` | Relative error vs generator median CL |
+|---|---|---|---|
+| `skew_and_kurtosis` / `shash` | 2.78 | −30.6% | — |
+| `skew_and_kurtosis` / `shash`, **median CL** (`CL*exp(sinh(epsilon/delta))`) | 6.94 | — | **−5.1%** (truth 7.31) |
+| `skew_and_kurtosis` / `tukey_g_h` | 6.84 | +70.9% | **−6.5%** (truth 7.31) |
+| `kurtosis_only` / `heavy_tail` | 4.73 | +18.3% | +18.3% (truth 4.00) |
+| `kurtosis_only` / `heavy_tail_t_dist` | 3.76 | −5.9% | −5.9% (truth 4.00) |
+| `skew_only` / `box_cox` | 6.85 | +71.1% | **+1.6%** (truth 6.74) |
 
-Only `shash` has a known closed-form identifiable combination derived and checked here
-(`sinh(epsilon/delta)` is SHASH's median shift, nonzero whenever `epsilon != 0`, so
-`CL*exp(sinh(epsilon/delta))` — the population's actual median exposure — is far better identified
-than `CL` and `epsilon` individually, and recovers to within 5%). `tukey_g_h`, `heavy_tail`, and
-`box_cox` show comparably large `CL` errors without an equivalent correction having been derived —
-left as a disclosed gap rather than papered over with an unverified formula. This is the same
-weak-identifiability signature (a near-flat likelihood ridge between `CL` and a shape parameter)
-already documented for `shash` specifically and, per **issue #190** (filed while building this
-study), for every one of the five declared-fit kinds more broadly: the default `rtr` optimizer
-stalls on all five (non-converged, `used_curvature_fallback: true` throughout, `CL` essentially
-frozen at its initial value while shape parameters drift, in some cases to implausible values —
-`heavy_tail`'s `nu` to `3.02`, `heavy_tail_t_dist`'s `df` to `0.28`); `lbfgs` (used for every
-declared fit above, picked opportunistically as a structurally different, Euclidean-quasi-Newton
-optimizer once `rtr` first stalled — not verified as uniquely well-suited, `bfgs`/`natural-gradient`
-/`fisher-scoring` were not tried) reaches materially different, generally more plausible points,
-sometimes at a substantially *better* objective (`heavy_tail`: `rtr` `+316.50` vs. `lbfgs`
-`-218.99`).
+Every generator here is `shash`, whose median shift is `sinh(epsilon/delta)`, so the population's
+median CL is `4·exp(sinh(epsilon/delta))` (7.31, 4.00, 6.74 for the three scenarios), not `CL = 4`.
+A fitted `shash` model reports that median through `CL*exp(sinh(epsilon/delta))` (its identifiable
+combination; `CL` and `epsilon` individually trade off along a ridge, hence `CL`'s `−30.6%`). The
+other four kinds satisfy `T(0) = 0` and are monotone at their fitted shapes, so the median of
+`CL_i = CL·exp(T(z))` is `CL` itself: their fitted `CL` *is* their median-CL estimate and should be
+compared with the generator's median, not with `4`. Read that way (last column), the large
+`tukey_g_h`/`box_cox` "errors" are the cross-family fit correctly placing the median where the
+skewed generator put it (`−6.5%`, `+1.6%`); `heavy_tail` (`+18.3%`) is the outlier, consistent with
+its separate inner-problem difficulty (§3.3). This comparison was derived while resolving issue
+#190 and is computed here from `reports/truth_recovery_summary.json`; the verify script asserts the
+`shash` median-CL check only.
 
-**Update (issue #190, diagnosed): the `rtr` stall was the metric, not the likelihood.** Every
-Fisher-metric optimizer (`rtr`, `rbfgs`, `natural-gradient`, `fisher`) builds its fixed-effect
-metric block from the expected FIM at eta = 0, where every declared transform's shape parameters
-are invisible (an exactly zero row for `box_cox`/`heavy_tail`/`heavy_tail_t_dist`/`tukey_gh`,
-exact collinearity with `CL` for `shash`). With the opt-in `--fixed-effect-metric auto` (or
-`conditional-gauss-newton`), `rtr` reaches the same optimum as `lbfgs` — same objective to ~1e-6,
-same parameters, converged — on `shash`, `tukey_g_h`, `heavy_tail_t_dist`, and `box_cox`, so the
-`shash` `-627.97`/`-628.19` gap was `rtr` stalling, not a likelihood ridge between two optima (the
-`CL` truth-recovery errors in the table above are about the data and are unaffected).
-`heavy_tail` keeps a second, separate difficulty (its inner Laplace problem, §3.3). Full evidence,
-cross-optimizer grid, and the open decisions:
-[`metric_degeneracy/README.md`](metric_degeneracy/README.md). This study still fits with `lbfgs`
-until the default fixed-effect metric is decided there.
+**Issue #190 (resolved for this study): the default `rtr` stall was the metric, not the
+likelihood.** An earlier version of this study fit every declared model with `--optimizer lbfgs`,
+because `rtr` stalled on all five kinds (CL frozen, shape parameters drifting to implausible
+values — `heavy_tail`'s `nu` to `3.02`, `heavy_tail_t_dist`'s `df` to `0.28`). The cause: every
+Fisher-metric optimizer (`rtr`, `rbfgs`, `natural-gradient`, `fisher`) built its fixed-effect metric
+block from the expected FIM at eta = 0, where every declared transform's shape parameters are
+invisible (an exactly zero row for `box_cox`/`heavy_tail`/`heavy_tail_t_dist`/`tukey_gh`, exact
+collinearity with `CL` for `shash`). Issue #190's decision gate made `--fixed-effect-metric auto`
+the default (identical to the eta=0 block on every model whose eta=0 block has full rank); the
+fits above now use the default `rtr`, which converges on four kinds to the same optimum `lbfgs`
+reached (same objective to ~1e-6, same parameters) — so `shash`'s old `-627.97`/`-628.19` gap
+was `rtr` stalling, not two optima on a ridge. `heavy_tail` (not converged within 150 iterations,
+objective `-224.37` vs `lbfgs`'s `-219.00`) keeps a second, separate difficulty (§3.3). Full
+evidence and the remaining open questions:
+[`metric_degeneracy/README.md`](metric_degeneracy/README.md).
 
 **Open question, deliberately not resolved here**: whether these ridges are driven by the
 population size (`N=150`) or by the within-subject sampling richness (a single dose, 8
@@ -190,14 +187,14 @@ threads a `RuntimePolicy` through to `evaluate_population`. Fixed directly in
 
 With the flag added, `heavy_tail`'s `kurtosis_only` fitted model still cannot produce a diagnostics
 report: a **fresh** per-subject Laplace solve (as `diagnostics` performs, independent of `fit`'s
-own warm-started conditional modes) fails to reach a positive-definite Hessian for **10 of 150**
-subjects at that fitted point — not the single transient subject seen mid-optimization during
+own warm-started conditional modes) fails to reach a positive-definite Hessian for **9 of 150**
+subjects at that fitted point (10 of 150 at the earlier `lbfgs` fitted point) — not the single transient subject seen mid-optimization during
 `fit` (which used `--capture-failures` there too and completed with `failed_subjects: 0` in its own
 population evaluation). `compute_population_diagnostics` correctly refuses to produce a report
 with those subjects silently missing — a subject with no valid Laplace solve has no eta/shrinkage
 to report, and dropping it silently would violate this project's "failures stay in denominators and
 reports, never silently filtered out" convention. The truth-recovery script (§3.1's table) discloses
-this as `diagnostics_unavailable: {failed_subject_count: 10, ...}` rather than skipping it silently
+this as `diagnostics_unavailable: {failed_subject_count: 9, ...}` rather than skipping it silently
 or crashing the whole study, and skips only the one #80 cross-check assertion that specific
 kind/scenario cannot support. This is further, independent evidence for the near-`z=0`
 Hessian-conditioning concern `heavy_tail` already carries (`docs/model-ir.md`,

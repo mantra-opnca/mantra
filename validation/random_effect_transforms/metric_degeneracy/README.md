@@ -163,35 +163,43 @@ not converge in 150 iterations (40 of 102 steps accepted). The metric fix remove
 
 `rtr` default vs `rtr` + `Auto` (8 iterations) on `tier1_1cmt_add`, `simple_population`, and
 `mixed_domain_chart`: identical objectives (to the bit), models, and iteration traces, no switch.
-The three identity-control `rtr` fits in §3.2 are likewise identical. Unit-test coverage:
-`auto_fixed_effect_metric_is_bitwise_identical_to_default_on_a_full_rank_model`.
+The three identity-control `rtr` fits in §3.2 are likewise identical, and the
+`validation/large_scale` 300-subject cohort's eta=0 fixed block has minimum correlation pivot
+`0.124` (checked when `Auto` became the default), so its benchmark rows are unaffected too. Unit-test coverage:
+`auto_fixed_effect_metric_is_bitwise_identical_to_eta_zero_on_a_full_rank_model`.
 
-## 4. What shipped (opt-in only; no default changed)
+## 4. What shipped
 
-- `FitConfig::fixed_effect_metric: FixedEffectMetric { EtaZeroExpected (default), ConditionalGaussNewton, Auto }`
-  for `rtr`/`rbfgs`/`natural-gradient`/`fisher`; rejected, not ignored, by every other optimizer.
-  CLI: `mantra fit --fixed-effect-metric eta-zero|conditional-gauss-newton|auto`.
+- `FitConfig::fixed_effect_metric: FixedEffectMetric { Auto (default), EtaZeroExpected, ConditionalGaussNewton }`
+  for `rtr`/`rbfgs`/`natural-gradient`/`fisher`; a non-default value is rejected, not ignored, by
+  every other optimizer. CLI: `mantra fit --fixed-effect-metric auto|eta-zero|conditional-gauss-newton`.
+  `Auto` was first shipped opt-in and made the default by the §5 decision gate (RQ1).
 - `mantra_information::conditional_gauss_newton_at_modes_decomposition` — conditional GN at
   caller-supplied modes (the optimizer's accepted-iterate modes), never substituting eta=0 for a
   missing one.
-- `FitResult.metric` names a non-default block; an `Auto` switch is counted in
+- `FitResult.metric` names the block whenever a non-eta-zero block was actually used (the
+  historical string is unchanged otherwise); an `Auto` switch is counted in
   `boundary_diagnostics`.
+- The opt-in `expected_block_product` uncertainty metric (`PopulationMetricField`) resolves its
+  fixed block the same way, once at construction so its finite-difference metric jet never mixes
+  sources, and states which block it used in its provenance (RQ2).
 - `validation/parallel` / `validation/large_scale` gained an `rtr-conditional-gauss-newton` row
   (single- vs multi-thread bitwise agreement and speedup; see `validation/parallel/README.md`).
+- `../README.md`'s truth-recovery study fits every declared model with the default `rtr` again
+  (it had fallen back to `--optimizer lbfgs` because of this issue).
 
-## 5. Open research questions (decision gate — no default changes until decided)
+## 5. Decision gate (2026-09-18)
 
-- **RQ1 — default fixed block.** Keep `eta-zero`; make `auto` the default (bitwise-invariant on
-  every non-degenerate fixture measured, and it rescues all five transform kinds); or switch to
-  conditional GN universally (changes every trajectory, requires re-baselining optimizer
-  validation).
-- **RQ2 — uncertainty.** `mantra fit`'s default uncertainty uses the full observed Laplace
-  Hessian, which is not blind. The opt-in `expected_block_product` uncertainty metric
-  (`geometric_uncertainty.rs`) still uses the eta=0 fixed block and would report degenerate
-  shape-parameter SEs on these models.
-- **RQ3 — heavy_tail's inner problem** (§3.4): domain restriction on `nu` (e.g. `nu >= 1`, where
-  the transform is C²), a different near-zero treatment, or a disclosed limitation.
-- **RQ4 — shape-parameter domains.** Shape parameters are declared `real`; `df` reached `0.28`
-  (default `rtr`) and `4.9e34` (`natural-gradient` + conditional GN), and `tukey_g_h`'s `h` went
-  negative. Whether `df`/`delta`/`h` should carry positive (or bounded) domains is a grammar
-  question for the #110 transform declarations.
+- **RQ1 — default fixed block: decided, `auto` is the default.** Bitwise-invariant on every
+  non-degenerate fixture measured (§3.5), and it rescues every transform kind except heavy_tail's
+  separate problem (§3.4). Conditional GN everywhere was not chosen (it would change every
+  trajectory and require re-baselining optimizer validation).
+- **RQ2 — uncertainty: done** (§4). `mantra fit`'s default uncertainty uses the full observed
+  Laplace Hessian, which was never blind; only the opt-in `expected_block_product` metric was.
+- **RQ3 — heavy_tail's inner problem** (§3.4): **open, research inside #190 first** —
+  characterize the unconverged/non-PD subject counts across `nu` and candidate near-zero
+  treatments before any grammar change (e.g. restricting `nu >= 1`, where the transform is C²).
+- **RQ4 — shape-parameter domains: open.** Shape parameters are declared `real`; `df` reached
+  `0.28` (default-metric `rtr`) and `4.9e34` (`natural-gradient` + conditional GN), and
+  `tukey_g_h`'s `h` went negative. Whether `df`/`delta`/`h` should carry positive (or bounded)
+  domains is a grammar question for the #110 transform declarations.

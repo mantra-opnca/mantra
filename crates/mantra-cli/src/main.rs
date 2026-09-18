@@ -231,14 +231,15 @@ enum Command {
         eta_optimizer: String,
         #[arg(long, default_value = "full-implicit-closure", value_parser = ["full-implicit-closure", "implicit-adjoint"])]
         laplace_gradient_backend: String,
-        /// Issue #190 research option (default `eta-zero`, every prior release's behavior): which
-        /// operator supplies the fixed-effect block of the Fisher-type metric. Only meaningful
-        /// for `optimizer` in {natural-gradient, fisher, rbfgs, rtr}; rejected, not silently
-        /// ignored, for the others. `auto` keeps `eta-zero` unless that block is numerically
-        /// rank-deficient (e.g. a `random_effect_transforms` shape parameter, which the eta=0
-        /// linearization carries no information on). See
+        /// Issue #190: which operator supplies the fixed-effect block of the Fisher-type metric.
+        /// Only meaningful for `optimizer` in {natural-gradient, fisher, rbfgs, rtr}; a
+        /// non-default value is rejected, not silently ignored, for the others. The default
+        /// `auto` is the historical `eta-zero` block, bit for bit, unless that block is
+        /// numerically rank-deficient (e.g. a `random_effect_transforms` shape parameter, which
+        /// the eta=0 linearization carries no information on), where it switches to
+        /// `conditional-gauss-newton` and reports the switch. See
         /// `validation/random_effect_transforms/metric_degeneracy/README.md`.
-        #[arg(long, default_value = "eta-zero", value_parser = ["eta-zero", "conditional-gauss-newton", "auto"])]
+        #[arg(long, default_value = "auto", value_parser = ["auto", "eta-zero", "conditional-gauss-newton"])]
         fixed_effect_metric: String,
         /// Issue #138 IFT predictor-corrector eta warm start (research spike, default off).
         /// Requires `laplace_gradient_backend = full-implicit-closure`; only wired for

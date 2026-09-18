@@ -28,10 +28,10 @@
   "auto_pivot_floor": 1e-10,
   "issue": 190,
   "max_iterations": 150,
-  "metric_ridge": 1e-6,
+  "metric_ridge": 1e-06,
   "optimizer_grid": {
     "shash_kurtosis_only.declared_heavy_tail": {
-      "bfgs/eta-zero": {
+      "bfgs/no-fixed-block": {
         "accepted_steps": 33,
         "auto_switch_diagnostics": [],
         "converged": false,
@@ -48,7 +48,7 @@
         },
         "wall_seconds": 6.848396125
       },
-      "euclidean/eta-zero": {
+      "euclidean/no-fixed-block": {
         "accepted_steps": 20,
         "auto_switch_diagnostics": [],
         "converged": false,
@@ -118,7 +118,7 @@
         },
         "wall_seconds": 0.355220875
       },
-      "joint-simultaneous/eta-zero": {
+      "joint-simultaneous/no-fixed-block": {
         "accepted_steps": 94,
         "auto_switch_diagnostics": [],
         "converged": false,
@@ -135,7 +135,7 @@
         },
         "wall_seconds": 1.589094708
       },
-      "lbfgs/eta-zero": {
+      "lbfgs/no-fixed-block": {
         "accepted_steps": 60,
         "auto_switch_diagnostics": [],
         "converged": false,
@@ -313,7 +313,7 @@
       }
     },
     "shash_kurtosis_only.declared_heavy_tail_t_dist": {
-      "bfgs/eta-zero": {
+      "bfgs/no-fixed-block": {
         "accepted_steps": 56,
         "auto_switch_diagnostics": [],
         "converged": false,
@@ -330,7 +330,7 @@
         },
         "wall_seconds": 10.315426334
       },
-      "euclidean/eta-zero": {
+      "euclidean/no-fixed-block": {
         "accepted_steps": 150,
         "auto_switch_diagnostics": [],
         "converged": false,
@@ -400,7 +400,7 @@
         },
         "wall_seconds": 0.328719292
       },
-      "joint-simultaneous/eta-zero": {
+      "joint-simultaneous/no-fixed-block": {
         "accepted_steps": 97,
         "auto_switch_diagnostics": [],
         "converged": false,
@@ -417,7 +417,7 @@
         },
         "wall_seconds": 1.7763
       },
-      "lbfgs/eta-zero": {
+      "lbfgs/no-fixed-block": {
         "accepted_steps": 99,
         "auto_switch_diagnostics": [],
         "converged": false,
@@ -595,7 +595,7 @@
       }
     },
     "shash_kurtosis_only.identity": {
-      "lbfgs/eta-zero": {
+      "lbfgs/no-fixed-block": {
         "accepted_steps": 40,
         "auto_switch_diagnostics": [],
         "converged": false,
@@ -645,7 +645,7 @@
       }
     },
     "shash_skew_and_kurtosis.declared_shash": {
-      "bfgs/eta-zero": {
+      "bfgs/no-fixed-block": {
         "accepted_steps": 67,
         "auto_switch_diagnostics": [],
         "converged": false,
@@ -663,7 +663,7 @@
         },
         "wall_seconds": 13.141534792
       },
-      "euclidean/eta-zero": {
+      "euclidean/no-fixed-block": {
         "accepted_steps": 150,
         "auto_switch_diagnostics": [],
         "converged": false,
@@ -737,7 +737,7 @@
         },
         "wall_seconds": 44.067358125
       },
-      "joint-simultaneous/eta-zero": {
+      "joint-simultaneous/no-fixed-block": {
         "accepted_steps": 37,
         "auto_switch_diagnostics": [],
         "converged": false,
@@ -755,7 +755,7 @@
         },
         "wall_seconds": 1.212479292
       },
-      "lbfgs/eta-zero": {
+      "lbfgs/no-fixed-block": {
         "accepted_steps": 99,
         "auto_switch_diagnostics": [],
         "converged": true,
@@ -943,7 +943,7 @@
       }
     },
     "shash_skew_and_kurtosis.declared_tukey_g_h": {
-      "bfgs/eta-zero": {
+      "bfgs/no-fixed-block": {
         "accepted_steps": 48,
         "auto_switch_diagnostics": [],
         "converged": true,
@@ -961,7 +961,7 @@
         },
         "wall_seconds": 12.360090584
       },
-      "euclidean/eta-zero": {
+      "euclidean/no-fixed-block": {
         "accepted_steps": 150,
         "auto_switch_diagnostics": [],
         "converged": false,
@@ -1035,7 +1035,7 @@
         },
         "wall_seconds": 1.143266625
       },
-      "joint-simultaneous/eta-zero": {
+      "joint-simultaneous/no-fixed-block": {
         "accepted_steps": 36,
         "auto_switch_diagnostics": [],
         "converged": false,
@@ -1053,7 +1053,7 @@
         },
         "wall_seconds": 1.12059175
       },
-      "lbfgs/eta-zero": {
+      "lbfgs/no-fixed-block": {
         "accepted_steps": 46,
         "auto_switch_diagnostics": [],
         "converged": false,
@@ -1241,7 +1241,7 @@
       }
     },
     "shash_skew_and_kurtosis.identity": {
-      "lbfgs/eta-zero": {
+      "lbfgs/no-fixed-block": {
         "accepted_steps": 42,
         "auto_switch_diagnostics": [],
         "converged": false,
@@ -1291,7 +1291,7 @@
       }
     },
     "shash_skew_only.declared_box_cox": {
-      "bfgs/eta-zero": {
+      "bfgs/no-fixed-block": {
         "accepted_steps": 27,
         "auto_switch_diagnostics": [],
         "converged": true,
@@ -1308,7 +1308,7 @@
         },
         "wall_seconds": 5.241798208
       },
-      "euclidean/eta-zero": {
+      "euclidean/no-fixed-block": {
         "accepted_steps": 150,
         "auto_switch_diagnostics": [],
         "converged": false,
@@ -1378,7 +1378,7 @@
         },
         "wall_seconds": 0.974716125
       },
-      "joint-simultaneous/eta-zero": {
+      "joint-simultaneous/no-fixed-block": {
         "accepted_steps": 63,
         "auto_switch_diagnostics": [],
         "converged": true,
@@ -1395,7 +1395,7 @@
         },
         "wall_seconds": 0.874678125
       },
-      "lbfgs/eta-zero": {
+      "lbfgs/no-fixed-block": {
         "accepted_steps": 49,
         "auto_switch_diagnostics": [],
         "converged": true,
@@ -1573,7 +1573,7 @@
       }
     },
     "shash_skew_only.identity": {
-      "lbfgs/eta-zero": {
+      "lbfgs/no-fixed-block": {
         "accepted_steps": 38,
         "auto_switch_diagnostics": [],
         "converged": false,
