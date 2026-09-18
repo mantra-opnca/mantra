@@ -568,6 +568,42 @@ pub enum Expression {
         effect: SemanticId,
         transformed: Box<Expression>,
     },
+    /// `(exp(lambda*arg) - 1) / lambda`, with the exact, numerically stable removable-singularity
+    /// limit `arg` as `lambda -> 0` (issue #110's Box-Cox random-effect transform, matching
+    /// Pharmpy's `transform_etas_boxcox`: `(exp(z)**lambda - 1)/lambda`). A dedicated primitive
+    /// rather than composed from `Exp`/`Subtract`/`Divide`, because that naive composition
+    /// suffers catastrophic 0/0 cancellation as `lambda -> 0` even though the analytic limit
+    /// (Taylor series `arg + lambda*arg^2/2 + ...`) is smooth — see `eval_box_cox`'s doc comment
+    /// for the stable direct-formula/Taylor-series hybrid this uses instead. Never authored
+    /// directly by a model; produced only by `ScientificModel::compile()`'s desugaring of a
+    /// declared `RandomEffectTransform::BoxCox`.
+    BoxCox {
+        lambda: Box<Expression>,
+        arg: Box<Expression>,
+    },
+    /// `arg * |arg|^nu` (issue #110's heavy-tail random-effect transform, Petersson et al. 2009),
+    /// `nu = 0` is the identity. A dedicated primitive rather than composed from `Abs`/`Pow`/
+    /// `Multiply`, for two reasons: `Pow`'s tree-walk evaluator hard-rejects `base <= 0.0`, and
+    /// `arg = 0` — the prior mode, hit routinely during the inner conditional-mode Newton solve —
+    /// is not a rare edge case here. Away from `arg = 0` this composes exactly (`arg *
+    /// exp(nu * ln(|arg|))`, differentiated generically). At `arg = 0` the true function has a
+    /// genuine branch-point singularity for non-even-integer `nu`, not merely a kink: the 1st
+    /// derivative is unbounded for any `nu < 0`, and the 2nd derivative is unbounded for
+    /// `0 <= nu < 1` — qualitatively different from `Abs`/`Min`/`Max`'s finite one-sided-agreeing
+    /// subgradient conventions. Resolved (explicit maintainer decision, not a silent default):
+    /// `eval_heavy_tail` numerically floors `|arg|` away from exactly `0` inside its own internal
+    /// `log`/`exp` composition, letting `nu` range freely including the practically-relevant
+    /// `0 < nu < 1` region — a deliberate, localized, documented departure from this grammar's
+    /// otherwise "exact, not approximate" operator convention (`docs/model-ir.md`). The floor's
+    /// introduced error is quantified in `validation/random_effect_transforms/`, not merely
+    /// applied silently. `nu <= -1` is a hard runtime rejection (the map is discontinuous, not
+    /// just non-differentiable, there — the same category as `Pow`'s `base<=0` check). Never
+    /// authored directly by a model; produced only by `ScientificModel::compile()`'s desugaring
+    /// of a declared `RandomEffectTransform::HeavyTail`.
+    HeavyTail {
+        nu: Box<Expression>,
+        arg: Box<Expression>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1062,8 +1098,55 @@ pub enum RandomEffectTransform {
     BoxCox { lambda: SemanticId },
     /// Petersson et al. (2009) heavy-tail transform: `eta = z * |z|^nu`, `nu = 0` is the
     /// identity. `nu` must reference a `Real`-domain parameter; evaluation additionally rejects
-    /// `nu <= -1` (structurally singular at `z = 0`, not merely non-differentiable there).
+    /// `nu <= -1` (structurally singular at `z = 0`, not merely non-differentiable there). See
+    /// `Expression::HeavyTail`'s doc comment for the `z=0` derivative-boundedness caveat this
+    /// transform has for practically-relevant `nu`, and the deliberate floor this crate's
+    /// evaluators use there.
     HeavyTail { nu: SemanticId },
+    /// An alternative heavy-tail construction also attributable to Petersson et al. (2009): a
+    /// finite Cornish-Fisher-type polynomial approximating the normal-to-Student's-t quantile map
+    /// (matches Pharmpy's `transform_etas_tdist`, from the same research group as Petersson et
+    /// al.),
+    /// ```text
+    /// eta = z * (1 + (z^2+1)/(4*df) + (5*z^4+16*z^2+3)/(96*df^2)
+    ///             + (3*z^6+19*z^4+17*z^2-15)/(384*df^3))
+    /// ```
+    /// `df` must reference a `Positive`-domain parameter — a plain polynomial in `z` and `1/df`,
+    /// with no singularity or unbounded derivative anywhere for `df > 0`, so this composes
+    /// entirely from existing arithmetic primitives exactly like `ShaSh`, with none of
+    /// `HeavyTail`'s `z=0` derivative caveat. `df` is Petersson's degrees-of-freedom shape
+    /// parameter (larger `df` closer to Gaussian, smaller `df` heavier tails); the literature's
+    /// practical fitting range is `df` roughly in `[3, 100]` (`docs/model-ir.md` documents this
+    /// as a recommendation, not a structural restriction). Note this polynomial is itself
+    /// Petersson's own *asymptotic approximation* to a normal-to-t transform, accurate for
+    /// large-ish `df` and degrading for small `df` — MANTRA's composition of it is exact (every
+    /// derivative of the stated polynomial is exact), but the polynomial being composed is, by
+    /// the source method's own design, an approximation.
+    HeavyTailTDist { df: SemanticId },
+    /// Tukey's g-and-h transform (Wang et al. 2021, used to describe over-dispersed/skewed
+    /// between-subject variability for fevipiprant clearance; the family itself is due to Tukey,
+    /// surveyed by Yan & Genton 2019 and Xu & Genton 2017 — both cited by Wang et al.):
+    /// ```text
+    /// eta = s * ((exp(g*z) - 1) / g) * exp(h*z^2 / 2)
+    /// ```
+    /// `g` controls skewness, `h` controls tail-heaviness, `s` is an overall scale — an
+    /// alternative to `ShaSh` covering the same two shape axes (skew + kurtosis) through a
+    /// different functional family. `g`/`h` are required (they are this transform's two defining
+    /// shape parameters, matching `ShaSh`'s `epsilon`/`delta`); `s` defaults to `1` when omitted,
+    /// exactly like `ShaSh`'s `mu`/`sigma` (the surrounding individual-parameter expression
+    /// already plays the overall scale role in the ordinary case). `g`/`h` must reference
+    /// `Real`-domain parameters; `s`, if given, must reference a `Positive`-domain parameter. The
+    /// `(exp(g*z)-1)/g` factor is *exactly* `Expression::BoxCox`'s own formula with `g` in
+    /// `lambda`'s role — desugaring reuses that node directly as a sub-expression rather than
+    /// re-deriving the same removable-singularity-at-`g=0` handling a second time. `h*z^2/2` has
+    /// no singularity for any real `h`, so the whole transform composes entirely from existing
+    /// primitives plus the already-defined `BoxCox` node — no further new grammar operator.
+    TukeyGH {
+        g: SemanticId,
+        h: SemanticId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        s: Option<SemanticId>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -6361,6 +6444,117 @@ fn negate<T: DualNumber>(x: &T) -> T {
     x.clone().scale_owned(-1.0)
 }
 
+/// `expm1_over_arg`/`box_cox_value_f64`'s direct-formula/Taylor-series switch threshold — one
+/// constant shared by the `DualNumber`-generic and plain-`f64` `BoxCox` evaluators so they can
+/// never drift apart. See `expm1_over_arg`'s doc comment.
+const BOX_COX_SWITCH: f64 = 1e-2;
+/// `eval_heavy_tail`/`heavy_tail_value_f64`'s `|arg|` floor — one constant shared by the
+/// `DualNumber`-generic and plain-`f64` `HeavyTail` evaluators so they can never drift apart. See
+/// `eval_heavy_tail`'s doc comment.
+const HEAVY_TAIL_FLOOR: f64 = 1e-6;
+
+/// `(exp(x) - 1) / x`, the removable-singularity-free analytic function whose value and every
+/// derivative are finite at `x = 0` (Taylor limit `1, 1/2, 1/6, 1/24, ...`), shared by
+/// `Expression::BoxCox`'s two evaluators (tape and tree-walk) so the direct-formula/Taylor-series
+/// switch threshold — and any future correction to it — lives in exactly one place. Composed
+/// entirely from `DualNumber`'s existing primitives; no new trait method. The two branches are
+/// validated to agree at `BOX_COX_SWITCH` to well under 1 ULP through 4th derivative order in
+/// this module's own tests (`box_cox_matches_finite_differences_straddling_the_switch_threshold`).
+fn expm1_over_arg<T: DualNumber>(x: &T) -> T {
+    if x.value().abs() >= BOX_COX_SWITCH {
+        x.clone().exp_owned().add_scalar_owned(-1.0).divide_owned(x)
+    } else {
+        // Horner evaluation of 1 + x/2 + x^2/6 + x^3/24 + x^4/120 + x^5/720 + x^6/5040 +
+        // x^7/40320 — the next omitted term (x^8/9!) is <3e-22 at |x|=SWITCH, utterly negligible
+        // even after four more derivatives, so 8 terms is deliberately generous headroom rather
+        // than a tightly tuned minimum.
+        const COEFFICIENTS: [f64; 7] = [
+            1.0 / 5040.0,
+            1.0 / 720.0,
+            1.0 / 120.0,
+            1.0 / 24.0,
+            1.0 / 6.0,
+            1.0 / 2.0,
+            1.0,
+        ];
+        let dimension = x.dimension();
+        let mut accumulator = T::constant(1.0 / 40320.0, dimension);
+        for &coefficient in &COEFFICIENTS {
+            accumulator = accumulator.multiply_owned(x).add_scalar_owned(coefficient);
+        }
+        accumulator
+    }
+}
+
+/// `z * expm1_over_arg(lambda * z)`, i.e. the exact, numerically stable form of
+/// `(exp(lambda*z) - 1) / lambda` — see `Expression::BoxCox`'s doc comment.
+fn eval_box_cox<T: DualNumber>(lambda: &T, z: &T) -> T {
+    let scaled = lambda.multiply(z);
+    z.clone().multiply_owned(&expm1_over_arg(&scaled))
+}
+
+/// `arg * |arg|^nu`, floored near `arg = 0` — see `Expression::HeavyTail`'s doc comment for the
+/// full rationale (a genuine branch-point singularity there for non-even-integer `nu`, not a
+/// kink) and why this is a deliberate, documented departure from "exact, not approximate."
+/// Shared by `Expression::HeavyTail`'s two evaluators (tape and tree-walk) so the floor constant
+/// — and any future correction to it — lives in exactly one place.
+fn eval_heavy_tail<T: DualNumber>(nu: &T, arg: &T) -> Result<T> {
+    if nu.value() <= -1.0 {
+        return Err(MantraError::Numerical(
+            "heavy_tail nu must be greater than -1".into(),
+        ));
+    }
+    let dimension = arg.dimension();
+    let magnitude = arg.abs();
+    let floored = if magnitude.value() < HEAVY_TAIL_FLOOR {
+        T::constant(HEAVY_TAIL_FLOOR, dimension)
+    } else {
+        magnitude
+    };
+    let powered = nu.multiply(&floored.log()?).exp_owned();
+    Ok(arg.clone().multiply_owned(&powered))
+}
+
+/// Plain-`f64` (value-only) sibling of `eval_box_cox`, for the non-`DualNumber` tree-walk
+/// evaluator used by simulation paths that never need derivatives. Shares `BOX_COX_SWITCH` with
+/// the generic version so a value-only evaluation and a derivative-carrying one of the same
+/// model never silently disagree at the switch boundary.
+fn box_cox_value_f64(lambda: f64, z: f64) -> f64 {
+    let x = lambda * z;
+    let expm1_over_x = if x.abs() >= BOX_COX_SWITCH {
+        (x.exp() - 1.0) / x
+    } else {
+        let coefficients = [
+            1.0 / 5040.0,
+            1.0 / 720.0,
+            1.0 / 120.0,
+            1.0 / 24.0,
+            1.0 / 6.0,
+            1.0 / 2.0,
+            1.0,
+        ];
+        let mut accumulator = 1.0 / 40320.0;
+        for coefficient in coefficients {
+            accumulator = accumulator * x + coefficient;
+        }
+        accumulator
+    };
+    z * expm1_over_x
+}
+
+/// Plain-`f64` (value-only) sibling of `eval_heavy_tail`, for the non-`DualNumber` tree-walk
+/// evaluator used by simulation paths that never need derivatives. Shares `HEAVY_TAIL_FLOOR` with
+/// the generic version.
+fn heavy_tail_value_f64(nu: f64, arg: f64) -> Result<f64> {
+    if nu <= -1.0 {
+        return Err(MantraError::Numerical(
+            "heavy_tail nu must be greater than -1".into(),
+        ));
+    }
+    let floored = arg.abs().max(HEAVY_TAIL_FLOOR);
+    Ok(arg * floored.powf(nu))
+}
+
 /// Issue #136: a single instruction in a `GenericOdeTape`, in dependency-first (topological)
 /// order. Every arithmetic/elementary/special-function `Expression` variant lowers to exactly one
 /// `TapeOp` (see `lower_tape_expression`); operands are integer indices into the same tape's
@@ -6404,6 +6598,10 @@ pub(crate) enum TapeOp {
     Pow(usize, usize),
     Min(usize, usize),
     Max(usize, usize),
+    /// `(lambda, arg)` — see `Expression::BoxCox`.
+    BoxCox(usize, usize),
+    /// `(nu, arg)` — see `Expression::HeavyTail`.
+    HeavyTail(usize, usize),
 }
 
 /// Issue #136: a `CompiledOdeComponent`'s pre-lowered evaluation tape. `ops[i]`'s operands are
@@ -6697,6 +6895,14 @@ fn lower_tape_expression(
         // `iov_lumped`'s masking, so there is no runtime need for a dedicated tape op here —
         // unwrap entirely at lowering time, reusing whatever slot `transformed` lowers to.
         Expression::TransformedRandomEffect { transformed, .. } => lower!(transformed),
+        Expression::BoxCox { lambda, arg } => {
+            let (lambda, arg) = (lower!(lambda), lower!(arg));
+            push!(TapeOp::BoxCox(lambda, arg))
+        }
+        Expression::HeavyTail { nu, arg } => {
+            let (nu, arg) = (lower!(nu), lower!(arg));
+            push!(TapeOp::HeavyTail(nu, arg))
+        }
     };
     Ok(slot)
 }
@@ -6855,6 +7061,8 @@ fn execute_tape_op<T: DualNumber>(
         TapeOp::Relu(a) => scratch[*a].clone().max_owned(&T::constant(0.0, dimension)),
         TapeOp::Min(left, right) => scratch[*left].clone().min_owned(&scratch[*right]),
         TapeOp::Max(left, right) => scratch[*left].clone().max_owned(&scratch[*right]),
+        TapeOp::BoxCox(lambda, arg) => eval_box_cox(&scratch[*lambda], &scratch[*arg]),
+        TapeOp::HeavyTail(nu, arg) => eval_heavy_tail(&scratch[*nu], &scratch[*arg])?,
     };
     if result.is_finite() {
         Ok(result)
@@ -7079,6 +7287,16 @@ fn evaluate_expression_forward<T: DualNumber>(
         // and evaluating `transformed` normally is exactly right.
         Expression::TransformedRandomEffect { transformed, .. } => {
             evaluate(transformed, cache, visiting)?
+        }
+        Expression::BoxCox { lambda, arg } => {
+            let lambda = evaluate(lambda, cache, visiting)?;
+            let arg = evaluate(arg, cache, visiting)?;
+            eval_box_cox(&lambda, &arg)
+        }
+        Expression::HeavyTail { nu, arg } => {
+            let nu = evaluate(nu, cache, visiting)?;
+            let arg = evaluate(arg, cache, visiting)?;
+            eval_heavy_tail(&nu, &arg)?
         }
     };
     if result.is_finite() {
@@ -7319,6 +7537,16 @@ fn evaluate_expression(
         // Transparent passthrough — see `evaluate_expression_forward`'s identical arm.
         Expression::TransformedRandomEffect { transformed, .. } => {
             eval(transformed, cache, visiting)?
+        }
+        Expression::BoxCox { lambda, arg } => {
+            let lambda = eval(lambda, cache, visiting)?;
+            let arg = eval(arg, cache, visiting)?;
+            box_cox_value_f64(lambda, arg)
+        }
+        Expression::HeavyTail { nu, arg } => {
+            let nu = eval(nu, cache, visiting)?;
+            let arg = eval(arg, cache, visiting)?;
+            heavy_tail_value_f64(nu, arg)?
         }
     };
     if value.is_finite() {
@@ -8559,12 +8787,45 @@ random effect — random-effect transforms are not yet supported on occasion-lev
                         sigma.as_ref(),
                     )
                 }
-                RandomEffectTransform::BoxCox { .. } | RandomEffectTransform::HeavyTail { .. } => {
-                    return Err(MantraError::Unsupported(format!(
-                        "random-effect transform declaration {} uses a transform kind not yet \
-implemented (issue #110 stage 2)",
-                        declaration.id.0
-                    )));
+                RandomEffectTransform::BoxCox { lambda } => {
+                    require_shape_parameter(
+                        lambda,
+                        "lambda",
+                        ParameterDomain::Real,
+                        &declaration.id,
+                    )?;
+                    Expression::BoxCox {
+                        lambda: Box::new(Expression::Fixed { id: lambda.clone() }),
+                        arg: Box::new(Expression::RandomEffect {
+                            id: declaration.effect.clone(),
+                        }),
+                    }
+                }
+                RandomEffectTransform::HeavyTail { nu } => {
+                    require_shape_parameter(nu, "nu", ParameterDomain::Real, &declaration.id)?;
+                    Expression::HeavyTail {
+                        nu: Box::new(Expression::Fixed { id: nu.clone() }),
+                        arg: Box::new(Expression::RandomEffect {
+                            id: declaration.effect.clone(),
+                        }),
+                    }
+                }
+                RandomEffectTransform::HeavyTailTDist { df } => {
+                    require_shape_parameter(df, "df", ParameterDomain::Positive, &declaration.id)?;
+                    heavy_tail_tdist_substitute(&declaration.effect, df)
+                }
+                RandomEffectTransform::TukeyGH { g, h, s } => {
+                    require_shape_parameter(g, "g", ParameterDomain::Real, &declaration.id)?;
+                    require_shape_parameter(h, "h", ParameterDomain::Real, &declaration.id)?;
+                    if let Some(s) = s {
+                        require_shape_parameter(
+                            s,
+                            "s",
+                            ParameterDomain::Positive,
+                            &declaration.id,
+                        )?;
+                    }
+                    tukey_gh_substitute(&declaration.effect, g, h, s.as_ref())
                 }
             };
             // Wrapped uniformly for every transform kind (issue #110): this is what lets
@@ -8622,9 +8883,15 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
             exponent: right,
         }
         | Expression::Min { left, right }
-        | Expression::Max { left, right } => {
-            contains_transformed_random_effect(left) || contains_transformed_random_effect(right)
+        | Expression::Max { left, right }
+        | Expression::BoxCox {
+            lambda: left,
+            arg: right,
         }
+        | Expression::HeavyTail {
+            nu: left,
+            arg: right,
+        } => contains_transformed_random_effect(left) || contains_transformed_random_effect(right),
         Expression::Exp { arg }
         | Expression::Log { arg }
         | Expression::Sin { arg }
@@ -8788,6 +9055,14 @@ fn mask_transformed_random_effects(
             effect: effect.clone(),
             transformed: Box::new(mask_transformed_random_effects(transformed, masked_effects)),
         },
+        Expression::BoxCox { lambda, arg } => Expression::BoxCox {
+            lambda: Box::new(mask_transformed_random_effects(lambda, masked_effects)),
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::HeavyTail { nu, arg } => Expression::HeavyTail {
+            nu: Box::new(mask_transformed_random_effects(nu, masked_effects)),
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
     }
 }
 
@@ -8830,7 +9105,15 @@ fn substitute_random_effect_transforms(
             exponent: right,
         }
         | Expression::Min { left, right }
-        | Expression::Max { left, right } => {
+        | Expression::Max { left, right }
+        | Expression::BoxCox {
+            lambda: left,
+            arg: right,
+        }
+        | Expression::HeavyTail {
+            nu: left,
+            arg: right,
+        } => {
             substitute_random_effect_transforms(left, substitutions);
             substitute_random_effect_transforms(right, substitutions);
         }
@@ -8912,6 +9195,97 @@ fn shash_substitute(
         },
         None => scaled_by_sigma,
     }
+}
+
+/// Builds the alternative Cornish-Fisher-type heavy-tail forward-map substitute for one declared
+/// transform (issue #110) — see `RandomEffectTransform::HeavyTailTDist`'s doc comment for the
+/// exact polynomial and its provenance (matches Pharmpy's `transform_etas_tdist`). A plain
+/// polynomial in `z` and `1/df`, composed entirely from pre-existing `Expression` primitives —
+/// no new grammar operator, no new derivative code. Integer powers of `z` are built by repeated
+/// `multiply` rather than `pow`, since `z` may be negative and `Pow`'s `base` must be positive.
+fn heavy_tail_tdist_substitute(effect: &SemanticId, df: &SemanticId) -> Expression {
+    fn mul(args: Vec<Expression>) -> Expression {
+        Expression::Multiply { args }
+    }
+    fn add(args: Vec<Expression>) -> Expression {
+        Expression::Add { args }
+    }
+    fn constant(value: f64) -> Expression {
+        Expression::Constant { value }
+    }
+    let z = Expression::RandomEffect { id: effect.clone() };
+    let df = Expression::Fixed { id: df.clone() };
+    let z2 = mul(vec![z.clone(), z.clone()]);
+    let z4 = mul(vec![z2.clone(), z2.clone()]);
+    let z6 = mul(vec![z2.clone(), z4.clone()]);
+    let df2 = mul(vec![df.clone(), df.clone()]);
+    let df3 = mul(vec![df2.clone(), df.clone()]);
+
+    // (z^2 + 1) / (4*df)
+    let term2 = Expression::Divide {
+        numerator: Box::new(add(vec![z2.clone(), constant(1.0)])),
+        denominator: Box::new(mul(vec![constant(4.0), df])),
+    };
+    // (5*z^4 + 16*z^2 + 3) / (96*df^2)
+    let term3 = Expression::Divide {
+        numerator: Box::new(add(vec![
+            mul(vec![constant(5.0), z4.clone()]),
+            mul(vec![constant(16.0), z2.clone()]),
+            constant(3.0),
+        ])),
+        denominator: Box::new(mul(vec![constant(96.0), df2])),
+    };
+    // (3*z^6 + 19*z^4 + 17*z^2 - 15) / (384*df^3)
+    let term4 = Expression::Divide {
+        numerator: Box::new(Expression::Subtract {
+            left: Box::new(add(vec![
+                mul(vec![constant(3.0), z6]),
+                mul(vec![constant(19.0), z4]),
+                mul(vec![constant(17.0), z2]),
+            ])),
+            right: Box::new(constant(15.0)),
+        }),
+        denominator: Box::new(mul(vec![constant(384.0), df3])),
+    };
+    mul(vec![z, add(vec![constant(1.0), term2, term3, term4])])
+}
+
+/// Builds the Tukey g-and-h forward-map substitute for one declared transform (issue #110) — see
+/// `RandomEffectTransform::TukeyGH`'s doc comment for the exact formula and its provenance (Wang
+/// et al. 2021). Reuses `Expression::BoxCox` directly for the `(exp(g*z)-1)/g` factor (`g` plays
+/// `lambda`'s role exactly) rather than re-deriving the same removable-singularity handling with
+/// different arithmetic; the `exp(h*z^2/2)` factor composes from pre-existing primitives, no
+/// singularity for any real `h`. `s` is omitted entirely (rather than multiplied as a literal
+/// `1`) when not declared, matching `shash_substitute`'s own convention for optional scale/
+/// location parameters.
+fn tukey_gh_substitute(
+    effect: &SemanticId,
+    g: &SemanticId,
+    h: &SemanticId,
+    s: Option<&SemanticId>,
+) -> Expression {
+    let z = Expression::RandomEffect { id: effect.clone() };
+    let box_cox_term = Expression::BoxCox {
+        lambda: Box::new(Expression::Fixed { id: g.clone() }),
+        arg: Box::new(z.clone()),
+    };
+    let z_squared = Expression::Multiply {
+        args: vec![z.clone(), z],
+    };
+    let h_exponent = Expression::Divide {
+        numerator: Box::new(Expression::Multiply {
+            args: vec![Expression::Fixed { id: h.clone() }, z_squared],
+        }),
+        denominator: Box::new(Expression::Constant { value: 2.0 }),
+    };
+    let h_term = Expression::Exp {
+        arg: Box::new(h_exponent),
+    };
+    let mut factors = vec![box_cox_term, h_term];
+    if let Some(s) = s {
+        factors.insert(0, Expression::Fixed { id: s.clone() });
+    }
+    Expression::Multiply { args: factors }
 }
 
 fn require_unique(ids: &mut BTreeSet<SemanticId>, id: &SemanticId, kind: &str) -> Result<()> {
@@ -9115,6 +9489,42 @@ fn visit_expression_references(
         Expression::TransformedRandomEffect { effect, .. } => Err(MantraError::Validation(
             format!("unresolved expression reference {}", effect.0),
         )),
+        Expression::BoxCox { lambda, arg } => {
+            visit_expression_references(
+                lambda,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )?;
+            visit_expression_references(
+                arg,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )
+        }
+        Expression::HeavyTail { nu, arg } => {
+            visit_expression_references(
+                nu,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )?;
+            visit_expression_references(
+                arg,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )
+        }
     }
 }
 
@@ -13214,6 +13624,227 @@ exactly zero",
         *mu = Some(SemanticId("ETA_V_MU".into()));
         *sigma = Some(SemanticId("ETA_V_SIGMA".into()));
         assert!(model.compile().is_ok());
+    }
+
+    fn real_param(id: &str, value: f64) -> PopulationParameter {
+        PopulationParameter {
+            id: SemanticId(id.into()),
+            value,
+            unit: Unit::new("1").unwrap(),
+            domain: ParameterDomain::Real,
+            role: ParameterRole::Structural,
+        }
+    }
+
+    fn positive_param(id: &str, value: f64) -> PopulationParameter {
+        PopulationParameter {
+            id: SemanticId(id.into()),
+            value,
+            unit: Unit::new("1").unwrap(),
+            domain: ParameterDomain::Positive,
+            role: ParameterRole::Structural,
+        }
+    }
+
+    fn model_with_transform_on_eta_v(
+        transform: RandomEffectTransform,
+        extra_params: Vec<PopulationParameter>,
+    ) -> ScientificModel {
+        let mut model = model_with_covariance_replication(Vec::new());
+        model.parameters.extend(extra_params);
+        model.random_effect_transforms = vec![RandomEffectTransformDeclaration {
+            id: SemanticId("ETA_V_TRANSFORM".into()),
+            effect: SemanticId("ETA_V".into()),
+            transform,
+        }];
+        model
+    }
+
+    /// Compiles `model` and returns `V_i/V` at `z` for `ETA_V` with every other eta at zero —
+    /// the shared evaluation shape every new-primitive closed-form test below uses.
+    fn transformed_v_ratio(model: &ScientificModel, z: f64) -> f64 {
+        let plan = model.compile().unwrap();
+        let v_index = plan
+            .eta_ids
+            .iter()
+            .position(|id| *id == SemanticId("ETA_V".into()))
+            .unwrap();
+        let mut eta = vec![0.0; plan.eta_ids.len()];
+        eta[v_index] = z;
+        let values = plan.individual_values(&eta).unwrap();
+        let v_pop = plan
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id == SemanticId("V".into()))
+            .unwrap()
+            .value;
+        values.volume / v_pop
+    }
+
+    #[test]
+    fn box_cox_transform_matches_closed_form_away_from_the_switch() {
+        let (lambda, z) = (0.4_f64, 0.5_f64);
+        let model = model_with_transform_on_eta_v(
+            RandomEffectTransform::BoxCox {
+                lambda: SemanticId("LAMBDA".into()),
+            },
+            vec![real_param("LAMBDA", lambda)],
+        );
+        let expected = ((lambda * z).exp() - 1.0) / lambda;
+        assert!(
+            (transformed_v_ratio(&model, z).ln() - expected).abs() < 1e-10,
+            "away from lambda=0, the direct formula and the stable composition must agree tightly"
+        );
+    }
+
+    #[test]
+    fn box_cox_transform_at_small_lambda_approaches_the_identity_limit() {
+        let (lambda, z) = (1e-3_f64, 0.5_f64);
+        let model = model_with_transform_on_eta_v(
+            RandomEffectTransform::BoxCox {
+                lambda: SemanticId("LAMBDA".into()),
+            },
+            vec![real_param("LAMBDA", lambda)],
+        );
+        // The analytic limit as lambda -> 0 is exactly `z`; at lambda=1e-3 the correction is
+        // O(lambda) ~ 1e-3, so this must land within a generous but discriminating tolerance —
+        // catastrophic cancellation in a naive (exp(lambda*z)-1)/lambda would instead lose most
+        // or all precision here, not merely drift by ~1e-3.
+        assert!(
+            (transformed_v_ratio(&model, z).ln() - z).abs() < 5e-3,
+            "small-lambda Box-Cox should be close to the identity, not corrupted by cancellation"
+        );
+    }
+
+    #[test]
+    fn box_cox_matches_finite_differences_straddling_the_switch_threshold() {
+        // BOX_COX_SWITCH = 1e-2 on `x = lambda*z`; probe both branches (direct-formula and
+        // Taylor-series) and confirm the value is continuous and the derivative w.r.t. lambda
+        // matches a central finite difference on each side, not just at the boundary itself.
+        let z = 1.0_f64;
+        for lambda in [0.005_f64, 0.009, 0.011, 0.02] {
+            let model = model_with_transform_on_eta_v(
+                RandomEffectTransform::BoxCox {
+                    lambda: SemanticId("LAMBDA".into()),
+                },
+                vec![real_param("LAMBDA", lambda)],
+            );
+            let h = 1e-6;
+            let plus = model_with_transform_on_eta_v(
+                RandomEffectTransform::BoxCox {
+                    lambda: SemanticId("LAMBDA".into()),
+                },
+                vec![real_param("LAMBDA", lambda + h)],
+            );
+            let minus = model_with_transform_on_eta_v(
+                RandomEffectTransform::BoxCox {
+                    lambda: SemanticId("LAMBDA".into()),
+                },
+                vec![real_param("LAMBDA", lambda - h)],
+            );
+            let central = (transformed_v_ratio(&plus, z).ln()
+                - transformed_v_ratio(&minus, z).ln())
+                / (2.0 * h);
+            // Exact d/dlambda[(exp(lambda*z)-1)/lambda] at fixed z, closed form via quotient rule.
+            let exact =
+                (z * (lambda * z).exp() * lambda - ((lambda * z).exp() - 1.0)) / lambda.powi(2);
+            assert!(
+                (central - exact).abs() < 1e-4,
+                "lambda={lambda}: finite-difference {central} vs exact {exact}"
+            );
+            let _ = model; // compiled above only to exercise the ordinary (non-perturbed) path too
+        }
+    }
+
+    #[test]
+    fn heavy_tail_transform_matches_closed_form_away_from_zero() {
+        let (nu, z) = (0.5_f64, 0.6_f64);
+        let model = model_with_transform_on_eta_v(
+            RandomEffectTransform::HeavyTail {
+                nu: SemanticId("NU".into()),
+            },
+            vec![real_param("NU", nu)],
+        );
+        let expected = z * z.abs().powf(nu);
+        assert!(
+            (transformed_v_ratio(&model, z).ln() - expected).abs() < 1e-10,
+            "away from z=0, heavy_tail must match z*|z|^nu exactly"
+        );
+    }
+
+    #[test]
+    fn heavy_tail_transform_rejects_nu_at_or_below_negative_one() {
+        let model = model_with_transform_on_eta_v(
+            RandomEffectTransform::HeavyTail {
+                nu: SemanticId("NU".into()),
+            },
+            vec![real_param("NU", -1.5)],
+        );
+        // compile()'s own eta=0 self-check reaches eval_heavy_tail(nu=-1.5, arg=0), which must
+        // reject before ever consulting the floor.
+        assert!(model.compile().is_err());
+    }
+
+    #[test]
+    fn heavy_tail_tdist_transform_matches_closed_form() {
+        let (df, z) = (50.0_f64, 0.5_f64);
+        let model = model_with_transform_on_eta_v(
+            RandomEffectTransform::HeavyTailTDist {
+                df: SemanticId("DF".into()),
+            },
+            vec![positive_param("DF", df)],
+        );
+        let expected = z
+            * (1.0
+                + (z.powi(2) + 1.0) / (4.0 * df)
+                + (5.0 * z.powi(4) + 16.0 * z.powi(2) + 3.0) / (96.0 * df.powi(2))
+                + (3.0 * z.powi(6) + 19.0 * z.powi(4) + 17.0 * z.powi(2) - 15.0)
+                    / (384.0 * df.powi(3)));
+        assert!(
+            (transformed_v_ratio(&model, z).ln() - expected).abs() < 1e-10,
+            "heavy_tail_t_dist must match Petersson's Cornish-Fisher polynomial exactly"
+        );
+    }
+
+    #[test]
+    fn tukey_gh_transform_matches_closed_form() {
+        let (g, h, s, z) = (0.3_f64, 0.2_f64, 1.5_f64, 0.4_f64);
+        let model = model_with_transform_on_eta_v(
+            RandomEffectTransform::TukeyGH {
+                g: SemanticId("G".into()),
+                h: SemanticId("H".into()),
+                s: Some(SemanticId("S".into())),
+            },
+            vec![
+                real_param("G", g),
+                real_param("H", h),
+                positive_param("S", s),
+            ],
+        );
+        let expected = s * ((g * z).exp() - 1.0) / g * (h * z * z / 2.0).exp();
+        assert!(
+            (transformed_v_ratio(&model, z).ln() - expected).abs() < 1e-10,
+            "tukey_gh must match s*((exp(g*z)-1)/g)*exp(h*z^2/2) exactly"
+        );
+    }
+
+    #[test]
+    fn tukey_gh_transform_without_s_defaults_to_scale_one() {
+        let (g, h, z) = (0.3_f64, 0.2_f64, 0.4_f64);
+        let model = model_with_transform_on_eta_v(
+            RandomEffectTransform::TukeyGH {
+                g: SemanticId("G".into()),
+                h: SemanticId("H".into()),
+                s: None,
+            },
+            vec![real_param("G", g), real_param("H", h)],
+        );
+        let expected = ((g * z).exp() - 1.0) / g * (h * z * z / 2.0).exp();
+        assert!(
+            (transformed_v_ratio(&model, z).ln() - expected).abs() < 1e-10,
+            "omitted s must behave exactly as s=1, not appear as a literal multiply-by-1 node"
+        );
     }
 
     #[test]

@@ -1084,6 +1084,50 @@
             "transformed"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`(exp(lambda*arg) - 1) / lambda`, with the exact, numerically stable removable-singularity\nlimit `arg` as `lambda -> 0` (issue #110's Box-Cox random-effect transform, matching\nPharmpy's `transform_etas_boxcox`: `(exp(z)**lambda - 1)/lambda`). A dedicated primitive\nrather than composed from `Exp`/`Subtract`/`Divide`, because that naive composition\nsuffers catastrophic 0/0 cancellation as `lambda -> 0` even though the analytic limit\n(Taylor series `arg + lambda*arg^2/2 + ...`) is smooth — see `eval_box_cox`'s doc comment\nfor the stable direct-formula/Taylor-series hybrid this uses instead. Never authored\ndirectly by a model; produced only by `ScientificModel::compile()`'s desugaring of a\ndeclared `RandomEffectTransform::BoxCox`.",
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "lambda": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "box_cox",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "lambda",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`arg * |arg|^nu` (issue #110's heavy-tail random-effect transform, Petersson et al. 2009),\n`nu = 0` is the identity. A dedicated primitive rather than composed from `Abs`/`Pow`/\n`Multiply`, for two reasons: `Pow`'s tree-walk evaluator hard-rejects `base <= 0.0`, and\n`arg = 0` — the prior mode, hit routinely during the inner conditional-mode Newton solve —\nis not a rare edge case here. Away from `arg = 0` this composes exactly (`arg *\nexp(nu * ln(|arg|))`, differentiated generically). At `arg = 0` the true function has a\ngenuine branch-point singularity for non-even-integer `nu`, not merely a kink: the 1st\nderivative is unbounded for any `nu < 0`, and the 2nd derivative is unbounded for\n`0 <= nu < 1` — qualitatively different from `Abs`/`Min`/`Max`'s finite one-sided-agreeing\nsubgradient conventions. Resolved (explicit maintainer decision, not a silent default):\n`eval_heavy_tail` numerically floors `|arg|` away from exactly `0` inside its own internal\n`log`/`exp` composition, letting `nu` range freely including the practically-relevant\n`0 < nu < 1` region — a deliberate, localized, documented departure from this grammar's\notherwise \"exact, not approximate\" operator convention (`docs/model-ir.md`). The floor's\nintroduced error is quantified in `validation/random_effect_transforms/`, not merely\napplied silently. `nu <= -1` is a hard runtime rejection (the map is discontinuous, not\njust non-differentiable, there — the same category as `Pow`'s `base<=0` check). Never\nauthored directly by a model; produced only by `ScientificModel::compile()`'s desugaring\nof a declared `RandomEffectTransform::HeavyTail`.",
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "nu": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "heavy_tail",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "nu",
+            "arg"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1957,7 +2001,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Petersson et al. (2009) heavy-tail transform: `eta = z * |z|^nu`, `nu = 0` is the\nidentity. `nu` must reference a `Real`-domain parameter; evaluation additionally rejects\n`nu <= -1` (structurally singular at `z = 0`, not merely non-differentiable there).",
+          "description": "Petersson et al. (2009) heavy-tail transform: `eta = z * |z|^nu`, `nu = 0` is the\nidentity. `nu` must reference a `Real`-domain parameter; evaluation additionally rejects\n`nu <= -1` (structurally singular at `z = 0`, not merely non-differentiable there). See\n`Expression::HeavyTail`'s doc comment for the `z=0` derivative-boundedness caveat this\ntransform has for practically-relevant `nu`, and the deliberate floor this crate's\nevaluators use there.",
           "properties": {
             "kind": {
               "const": "heavy_tail",
@@ -1970,6 +2014,52 @@
           "required": [
             "kind",
             "nu"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An alternative heavy-tail construction also attributable to Petersson et al. (2009): a\nfinite Cornish-Fisher-type polynomial approximating the normal-to-Student's-t quantile map\n(matches Pharmpy's `transform_etas_tdist`, from the same research group as Petersson et\nal.),\n```text\neta = z * (1 + (z^2+1)/(4*df) + (5*z^4+16*z^2+3)/(96*df^2)\n            + (3*z^6+19*z^4+17*z^2-15)/(384*df^3))\n```\n`df` must reference a `Positive`-domain parameter — a plain polynomial in `z` and `1/df`,\nwith no singularity or unbounded derivative anywhere for `df > 0`, so this composes\nentirely from existing arithmetic primitives exactly like `ShaSh`, with none of\n`HeavyTail`'s `z=0` derivative caveat. `df` is Petersson's degrees-of-freedom shape\nparameter (larger `df` closer to Gaussian, smaller `df` heavier tails); the literature's\npractical fitting range is `df` roughly in `[3, 100]` (`docs/model-ir.md` documents this\nas a recommendation, not a structural restriction). Note this polynomial is itself\nPetersson's own *asymptotic approximation* to a normal-to-t transform, accurate for\nlarge-ish `df` and degrading for small `df` — MANTRA's composition of it is exact (every\nderivative of the stated polynomial is exact), but the polynomial being composed is, by\nthe source method's own design, an approximation.",
+          "properties": {
+            "df": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "heavy_tail_t_dist",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "df"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Tukey's g-and-h transform (Wang et al. 2021, used to describe over-dispersed/skewed\nbetween-subject variability for fevipiprant clearance; the family itself is due to Tukey,\nsurveyed by Yan & Genton 2019 and Xu & Genton 2017 — both cited by Wang et al.):\n```text\neta = s * ((exp(g*z) - 1) / g) * exp(h*z^2 / 2)\n```\n`g` controls skewness, `h` controls tail-heaviness, `s` is an overall scale — an\nalternative to `ShaSh` covering the same two shape axes (skew + kurtosis) through a\ndifferent functional family. `g`/`h` are required (they are this transform's two defining\nshape parameters, matching `ShaSh`'s `epsilon`/`delta`); `s` defaults to `1` when omitted,\nexactly like `ShaSh`'s `mu`/`sigma` (the surrounding individual-parameter expression\nalready plays the overall scale role in the ordinary case). `g`/`h` must reference\n`Real`-domain parameters; `s`, if given, must reference a `Positive`-domain parameter. The\n`(exp(g*z)-1)/g` factor is *exactly* `Expression::BoxCox`'s own formula with `g` in\n`lambda`'s role — desugaring reuses that node directly as a sub-expression rather than\nre-deriving the same removable-singularity-at-`g=0` handling a second time. `h*z^2/2` has\nno singularity for any real `h`, so the whole transform composes entirely from existing\nprimitives plus the already-defined `BoxCox` node — no further new grammar operator.",
+          "properties": {
+            "g": {
+              "type": "string"
+            },
+            "h": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "tukey_g_h",
+              "type": "string"
+            },
+            "s": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "g",
+            "h"
           ],
           "type": "object"
         }

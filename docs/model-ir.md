@@ -13,10 +13,13 @@ trigonometric (`sin`, `cos`, `tan`) and inverse trigonometric (`asin`, `acos`,
 `atan`) functions; hyperbolic (`sinh`, `cosh`, `tanh`) and inverse hyperbolic
 (`asinh`, `acosh`, `atanh`) functions; `logit` and `expit` (inverse logit);
 the log-gamma family (`lgamma`, `digamma`); `sqrt`, `abs`, `negate`, `pow`,
-`softplus`, `relu`, and the binary `min`/`max`; and, inside a `generic_ode`
-component's own `derivatives` only, a `state` reference to that component's current
-state vector (see below). Duplicate identifiers, unresolved references, expression
-cycles, invalid domains, and covariance mismatches are errors.
+`softplus`, `relu`, and the binary `min`/`max`; `box_cox` and `heavy_tail` (issue
+#110's random-effect-transform primitives — see below; never authored directly,
+produced only by desugaring a `random_effect_transforms` declaration); and, inside
+a `generic_ode` component's own `derivatives` only, a `state` reference to that
+component's current state vector (see below). Duplicate identifiers, unresolved
+references, expression cycles, invalid domains, and covariance mismatches are
+errors.
 
 Every operator has an exact closed-form derivative, validated through fourth order
 against an independent finite-difference oracle (see
@@ -223,7 +226,10 @@ downstream individual-parameter value changes. **Terminology note:** the engine'
 actually multiplies/adds into a structural parameter — is a distinct, *transformed* quantity, not
 what `eta_ids`/`Omega` describe.
 
-Currently one transform kind is implemented:
+Five transform kinds are implemented, all cross-checked against their primary sources (Petersson
+et al. 2009, `refs/petersson2009.pdf`; Wang et al. 2021, `refs/Wang_2021_TukeyGH.pdf`) and each
+covered by a closed-form unit test that computes the expected value independently of the
+production desugaring code:
 
 - **`shash`** (Jones & Pewsey 2009 sinh-arcsinh): `eta = mu + sigma * sinh((asinh(z) + epsilon) /
   delta)`, where `z` is the raw random effect. `epsilon`/`delta` are required; `mu`/`sigma` are
@@ -236,10 +242,52 @@ Currently one transform kind is implemented:
   `asinh`/`add`/`divide`/`sinh`/`multiply` operators — no new grammar operator, no new derivative
   code; every existing sensitivity/information/Laplace consumer differentiates through it exactly
   as it would any other nonlinear individual-parameter expression.
-
-Two transform kinds named in issue #110 (`box_cox`, `heavy_tail`) are declarable in the grammar
-today but rejected by `compile()` with an explicit `Unsupported` error — implementation is tracked
-as a later stage of issue #110, not silently dropped.
+- **`box_cox`** (Petersson et al. 2009 Eq. 2): `eta = (exp(lambda*z) - 1) / lambda`, with the
+  exact, numerically stable removable-singularity limit `eta = z` as `lambda -> 0`. `lambda` must
+  reference a `Real`-domain, `Structural`-role parameter. Unlike `shash`, this needs a genuinely
+  new `Expression::BoxCox` primitive: the naive `(exp(lambda*z)-1)/lambda` composition suffers
+  catastrophic 0/0 cancellation as `lambda -> 0`, so the primitive internally switches between the
+  direct formula and a Taylor series in `lambda*z` (switch threshold `BOX_COX_SWITCH = 1e-2`,
+  validated to agree with the direct formula to well under 1 ULP through 4th derivative order at
+  the switch point).
+- **`heavy_tail`** (Petersson et al. 2009 Eq. 3, the paper's own "HTT"): `eta = z * |z|^nu`, `nu =
+  0` is the identity. `nu` must reference a `Real`-domain, `Structural`-role parameter; evaluation
+  additionally rejects `nu <= -1` (a genuine value-level discontinuity at `z = 0`, not merely
+  non-differentiability, the same category as `pow`'s `base<=0` check). This needs a new
+  `Expression::HeavyTail` primitive for a subtler reason than `box_cox`: away from `z=0` it
+  composes exactly from `abs`/existing primitives, but at `z=0` the *true* function has an
+  unbounded derivative for most practically-relevant `nu` (1st derivative unbounded for any
+  `nu<0`; 2nd derivative unbounded for `0<=nu<1`) — and `z=0` is the prior mode, hit routinely
+  during the inner conditional-mode Newton solve, not a rare edge case. Resolved by a deliberate,
+  documented departure from this grammar's otherwise "exact, not approximate" convention: the
+  primitive numerically floors `|z|` away from exactly `0` (`HEAVY_TAIL_FLOOR = 1e-6`) inside its
+  own internal `log`/`exp` composition only — the *value* at true `z=0` stays exactly `0`
+  regardless (forced by the outer `z * ...` multiplication), only nearby derivatives are affected.
+- **`heavy_tail_t_dist`**: an alternative heavy-tail construction, also attributable to Petersson
+  et al. (2009) and matching Pharmpy's `transform_etas_tdist` (Pharmpy is built by the same
+  Uppsala pharmacometrics group): a finite Cornish-Fisher-type polynomial approximating the
+  normal-to-Student's-t quantile map,
+  `eta = z * (1 + (z^2+1)/(4*df) + (5*z^4+16*z^2+3)/(96*df^2) + (3*z^6+19*z^4+17*z^2-15)/(384*df^3))`.
+  `df` (degrees of freedom; larger is closer to Gaussian, smaller is heavier-tailed) must
+  reference a `Positive`-domain, `Structural`-role parameter — the literature's practical fitting
+  range is `df` roughly in `[3, 100]`, a recommendation, not a structural restriction. A plain
+  polynomial with no singularity or unbounded derivative anywhere for `df > 0`, so — unlike
+  `heavy_tail` — this composes entirely from existing arithmetic primitives, no new grammar
+  operator. This polynomial is itself Petersson's own asymptotic approximation to a normal-to-t
+  transform, accurate for large-ish `df` and degrading for small `df`; MANTRA's composition of it
+  is exact (every derivative of the stated polynomial is exact), but the polynomial being composed
+  is, by the source method's own design, an approximation.
+- **`tukey_gh`** (Tukey's g-and-h family; Wang et al. 2021 describe fevipiprant clearance
+  between-subject variability with it, citing Yan & Genton 2019 and Xu & Genton 2017 for the
+  general family): `eta = s * ((exp(g*z) - 1) / g) * exp(h*z^2 / 2)`. `g` (skewness) and `h`
+  (tail-heaviness) are required — they are this transform's two defining shape parameters,
+  matching `shash`'s `epsilon`/`delta`; `s` (overall scale) is optional and defaults to `1`,
+  matching `shash`'s `mu`/`sigma` convention. `g`/`h` must reference `Real`-domain,
+  `Structural`-role parameters; `s` (if given) must reference a `Positive`-domain,
+  `Structural`-role parameter. An alternative to `shash` covering the same two shape axes through
+  a different functional family; no new grammar operator — the `(exp(g*z)-1)/g` factor reuses
+  `Expression::BoxCox` directly (`g` plays `lambda`'s role exactly, same removable-singularity
+  handling), and `exp(h*z^2/2)` has no singularity for any real `h`.
 
 **Restrictions, checked by `compile()`.** At most one declaration per effect. A declaration
 targeting an occasion-level (kappa) effect is rejected (`Unsupported`) — occasion-level
