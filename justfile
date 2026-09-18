@@ -388,6 +388,12 @@ intrinsic-hessian-ablation:
 transform-metric-spike:
     cargo run -q --release -p mantra-fit --example transform_metric_degeneracy_spike
 
+# Issue #190 RQ3 research spike (on-demand): heavy_tail's non-C2 inner problem across nu and
+# candidate near-zero treatments; see validation/random_effect_transforms/heavy_tail_inner/.
+heavy-tail-inner-spike:
+    python3 validation/scripts/generate_heavy_tail_inner_fixtures.py .
+    cargo run -q --release -p mantra-fit --example heavy_tail_inner_problem_spike
+
 # Full 1000-sample/(200,400)-resample SIR schedule and 128-draw geometric uncertainty study
 # (issue #39). `just validation` runs a reduced --mode smoke slice inline instead (issue #168) —
 # same two-iteration SIR structure and resample ratios, ~4x less raw Monte Carlo volume — this is
