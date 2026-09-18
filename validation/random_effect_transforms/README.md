@@ -1,0 +1,235 @@
+# Random-effect transforms: SHASH, Box-Cox, heavy-tail, and Tukey g-and-h
+
+This directory documents the validation evidence for **GitHub Issue #110**: declaring a
+skew/kurtosis-shaping transform on a random effect (`ScientificModel.random_effect_transforms`)
+and fitting it jointly with the rest of the model, rather than diagnosing shape only post-hoc
+(issue #80).
+
+---
+
+## 1. Executive summary
+
+Five transform kinds are implemented (`docs/model-ir.md` has the full grammar reference):
+
+| `kind` | Formula (`z` = raw latent, still `N(0, Omega)`) | Primary source |
+|---|---|---|
+| `shash` | `mu + sigma*sinh((asinh(z)+epsilon)/delta)` | Jones & Pewsey (2009) |
+| `box_cox` | `(exp(lambda*z)-1)/lambda` | Petersson et al. (2009) Eq. 2, `refs/petersson2009.pdf` |
+| `heavy_tail` | `z*abs(z)^nu` | Petersson et al. (2009) Eq. 3 ("HTT"), `refs/petersson2009.pdf` |
+| `heavy_tail_t_dist` | Cornish-Fisher polynomial, `z*(1 + (z^2+1)/(4*df) + ...)` | Abramowitz & Stegun (1964/1975) identity 26.7.5, confirmed via Shaw, Luu & Brickman (2009) Eq. 36 |
+| `tukey_gh` | `s*((exp(g*z)-1)/g)*exp(h*z^2/2)` | Tukey g-and-h family; Wang et al. (2021), `refs/Wang_2021_TukeyGH.pdf` |
+
+`shash` and `heavy_tail` desugar into pure composition of pre-existing grammar primitives (no new
+derivative code); `box_cox` and `heavy_tail` needed new `Expression` primitives for numerical
+stability reasons documented in `docs/model-ir.md` and in the doc comments on
+`Expression::BoxCox`/`Expression::HeavyTail`. `heavy_tail_t_dist` and `tukey_gh` compose entirely
+from existing primitives (the latter reusing `Expression::BoxCox` directly as a sub-expression).
+
+**Two attribution corrections happened while building this evidence, both worth recording
+explicitly rather than only fixing silently:** an early draft attributed `heavy_tail_t_dist` to
+Petersson et al. (2009) by inference from Pharmpy's implementation sharing that paper's
+institutional lineage; the primary paper (read directly, not just cited from memory) describes
+exactly three transformations and none of them is this polynomial. A second draft then
+misremembered Petersson's own heavy-tail formula itself as a different (Cornish-Fisher-based)
+construction before the primary paper was re-checked. Both were caught and corrected; see the
+commit history and the doc comments on `RandomEffectTransform::HeavyTail`/`HeavyTailTDist` for the
+corrected, verified attributions.
+
+---
+
+## 2. Independent oracle verification (numeric, all five transforms)
+
+`cargo run --example random_effect_transforms_grid -p mantra-model` evaluates the production
+`evaluate_random_effect_transform_value` across a grid of `(transform, shape parameters, z)` —
+260 rows, chosen to include points straddling `box_cox`'s stable-switch boundary
+(`BOX_COX_SWITCH = 1e-2` on `lambda*z`) and `heavy_tail`'s floor boundary
+(`HEAVY_TAIL_FLOOR = 1e-6` on `|z|`) from both signs.
+`validation/scripts/verify_random_effect_transforms_oracle.py` independently re-derives all five
+formulas in plain Python (not a translation of the Rust code) and cross-checks:
+
+| Transform | Max \|oracle − production\| |
+|---|---|
+| `shash` | `0.0` |
+| `box_cox` | `1.1e-12` |
+| `heavy_tail` | `0.0` |
+| `heavy_tail_t_dist` | `0.0` |
+| `tukey_gh` | `1.8e-15` |
+
+All five are at or below double-precision noise. The script also verifies four identity checks
+(`shash` at `epsilon=0,delta=1`; `box_cox` at `lambda=0`; `heavy_tail` at `nu=0`; `tukey_gh` at
+`g=0,h=0` all reduce to `z` exactly) and confirms `box_cox`'s derivative is continuous across its
+switch boundary (central-difference probe, max adjacent difference `1.0e-2` over a `10x` span in
+`lambda`, i.e. smooth, not a discontinuity) and that `heavy_tail`'s floored derivative near `z=0`
+stays finite rather than exploding (the one place this documents a deliberate approximation, per
+`docs/model-ir.md`).
+
+Panel 1 of the dashboard below plots one representative parameter setting per transform's forward
+map across `z in [-3, 3]`; panel 2 plots this oracle comparison.
+
+---
+
+## 3. Truth-recovery study, three scenarios (numeric + visual)
+
+Deliberately **not** part of `just validation` (~5-6 minute budget) — the `mantra fit` calls
+dominate this study's ~1-minute runtime and are inherently more variable than the deterministic
+grid/oracle checks above. Run manually:
+
+```sh
+python3 validation/scripts/generate_random_effect_transforms_truth_recovery.py .
+python3 validation/scripts/verify_random_effect_transforms_truth_recovery.py .
+just validation-random-effect-transforms   # equivalent, one command
+```
+
+**Design**: 150 simulated subjects, one-compartment oral PK, single dose + 8 observations each,
+three scenarios — all generated through `shash` (Jones & Pewsey 2009) alone, isolating one shape
+axis at a time by choice of `(epsilon, delta)` rather than switching generating families per
+scenario:
+
+| Scenario | Generator | Axis isolated | Declared-fit kinds tried (cross-family unless noted) |
+|---|---|---|---|
+| `shash_skew_and_kurtosis` | `epsilon=0.4, delta=0.7` | both — the exact issue #80/#110 motivating case | `shash` (matching family), `tukey_g_h` |
+| `shash_kurtosis_only` | `epsilon=0.0, delta=0.2` | tail-weight only, no skew | `heavy_tail`, `heavy_tail_t_dist` |
+| `shash_skew_only` | `epsilon=0.5, delta=1.0` | skew only, no tail-weight change | `box_cox` |
+
+Each declared-fit model starts its shape parameter(s) away from the exact Gaussian identity and is
+compared against an identity variant (no transform declared) fit on the *same* simulated data —
+the "what issue #80 diagnoses" baseline.
+
+### 3.1 The core claim: does the declared transform actually absorb the shape?
+
+| Scenario | Identity: rejects Gaussianity? | Declared kind(s): rejects Gaussianity? |
+|---|---|---|
+| `shash_skew_and_kurtosis` | **yes**, `p = 1.02e-5` | `shash`: **no**, `p = 0.62` · `tukey_g_h`: **no**, `p = 0.93` |
+| `shash_kurtosis_only` | **yes**, `p = 2.48e-3` | `heavy_tail`: *diagnostics unavailable, see §3.3* · `heavy_tail_t_dist`: **no**, `p = 0.37` |
+| `shash_skew_only` | **yes**, `p = 1.34e-2` | `box_cox`: **no**, `p = 0.54` |
+
+This is the decisive result, holding across every scenario and every one of the five declared-fit
+kinds that produced a report: fitting the identity model reproduces the exact motivating problem
+(skewed/heavy-tailed EBEs that fail the Gaussian assumption); fitting a declared-transform model on
+the *same* data leaves raw EBEs that look ordinary-Gaussian, because the shape was captured by the
+fitted shape parameter(s) instead of leaking into the reported etas — including *cross-family*
+(`tukey_g_h`, `box_cox`, `heavy_tail_t_dist` fit against a `shash`-generated dataset), not just when
+the declared kind matches the generator. Panel 3 of the dashboard plots every row of this table
+against the `p=0.05` rejection threshold.
+
+### 3.2 CL recovery, and the identifiability caveat that generalizes across all five kinds
+
+Every scenario shares the same true `CL=4.0`, `V=20.0`, `Ka=1.2`; `V`/`Ka`/the tail-weight-only
+shape parameter (`delta`) recover well throughout (not tabulated here — see
+`reports/truth_recovery_summary.json` for the full per-scenario parameter dump). `CL` itself is a
+different story:
+
+| Scenario / kind | `CL` fitted | Relative error |
+|---|---|---|
+| `skew_and_kurtosis` / `shash` | 2.78 | −30.6% |
+| `skew_and_kurtosis` / `shash`, **median CL** (`CL*exp(sinh(epsilon/delta))`) | 6.94 (truth 7.31) | **−5.1%** |
+| `skew_and_kurtosis` / `tukey_g_h` | 6.84 | +70.9% |
+| `kurtosis_only` / `heavy_tail` | 5.02 | +25.4% |
+| `kurtosis_only` / `heavy_tail_t_dist` | 3.76 | −5.9% |
+| `skew_only` / `box_cox` | 6.85 | +71.1% |
+
+Only `shash` has a known closed-form identifiable combination derived and checked here
+(`sinh(epsilon/delta)` is SHASH's median shift, nonzero whenever `epsilon != 0`, so
+`CL*exp(sinh(epsilon/delta))` — the population's actual median exposure — is far better identified
+than `CL` and `epsilon` individually, and recovers to within 5%). `tukey_g_h`, `heavy_tail`, and
+`box_cox` show comparably large `CL` errors without an equivalent correction having been derived —
+left as a disclosed gap rather than papered over with an unverified formula. This is the same
+weak-identifiability signature (a near-flat likelihood ridge between `CL` and a shape parameter)
+already documented for `shash` specifically and, per **issue #190** (filed while building this
+study), for every one of the five declared-fit kinds more broadly: the default `rtr` optimizer
+stalls on all five (non-converged, `used_curvature_fallback: true` throughout, `CL` essentially
+frozen at its initial value while shape parameters drift, in some cases to implausible values —
+`heavy_tail`'s `nu` to `3.02`, `heavy_tail_t_dist`'s `df` to `0.28`); `lbfgs` (used for every
+declared fit above, picked opportunistically as a structurally different, Euclidean-quasi-Newton
+optimizer once `rtr` first stalled — not verified as uniquely well-suited, `bfgs`/`natural-gradient`
+/`fisher-scoring` were not tried) reaches materially different, generally more plausible points,
+sometimes at a substantially *better* objective (`heavy_tail`: `rtr` `+316.50` vs. `lbfgs`
+`-218.99`) — issue #190 raises, but does not settle, a Euclidean-vs-Riemannian-curvature hypothesis
+tied to `heavy_tail`'s already-documented Hessian-conditioning concern near `z=0` (see §3.3),
+though that alone doesn't explain the `shash`/`box_cox`/`tukey_g_h` cases.
+
+**Open question, deliberately not resolved here**: whether these ridges are driven by the
+population size (`N=150`) or by the within-subject sampling richness (a single dose, 8
+timepoints/subject) is not disentangled by this study — that needs a proper design/power
+investigation (independently varying `N` and per-subject richness) beyond what this validation
+pass attempted. A first, partial check *was* run for the `skew_and_kurtosis` scenario: as a sanity
+precondition, the post-hoc issue #80 diagnostic fit directly against the identity model's EBEs
+*also* recovers `epsilon≈0.41, delta≈0.82` — close to truth — confirming the shape signal is
+clearly detectable in the data before the harder question of joint-fit recovery is worth
+investigating further. A larger population (`N=400`) was attempted during this work but the
+`mantra fit` runtime did not scale as expected and the attempt was abandoned rather than left to
+run indefinitely; itself worth further investigation but out of this study's scope. The
+`kurtosis_only` scenario's generating `delta=0.2` was also tuned empirically (`delta=0.6` and
+`delta=0.3` were tried first and found too mild a pure-kurtosis shift to reliably trip the #80
+diagnostic at `N=150`) — a real, disclosed finding that excess kurtosis is inherently harder to
+detect than skewness at a given sample size, not a bug in either the generator or the diagnostic.
+
+Panel 4 of the dashboard plots the `CL`/median-CL rows above as relative error (comparable across
+every scenario since the true `CL` is identical throughout), not raw truth-vs-fitted values.
+
+### 3.3 A second, separate finding: `mantra diagnostics` needed `--capture-failures` too
+
+Building this study surfaced a gap distinct from the optimizer question above: `mantra diagnostics`
+had no `--capture-failures` flag at all, unlike `fit`/`simulate`/`evaluate-population`, even though
+the underlying `RuntimePolicy.capture_subject_failures` already existed and `diagnostics` already
+threads a `RuntimePolicy` through to `evaluate_population`. Fixed directly in
+`crates/mantra-cli/src/main.rs` (occasion-level diagnostics explicitly rejects the flag for now — no
+`OccasionPopulationSettings` equivalent exists yet — rather than silently ignoring it).
+
+With the flag added, `heavy_tail`'s `kurtosis_only` fitted model still cannot produce a diagnostics
+report: a **fresh** per-subject Laplace solve (as `diagnostics` performs, independent of `fit`'s
+own warm-started conditional modes) fails to reach a positive-definite Hessian for **10 of 150**
+subjects at that fitted point — not the single transient subject seen mid-optimization during
+`fit` (which used `--capture-failures` there too and completed with `failed_subjects: 0` in its own
+population evaluation). `compute_population_diagnostics` correctly refuses to produce a report
+with those subjects silently missing — a subject with no valid Laplace solve has no eta/shrinkage
+to report, and dropping it silently would violate this project's "failures stay in denominators and
+reports, never silently filtered out" convention. The truth-recovery script (§3.1's table) discloses
+this as `diagnostics_unavailable: {failed_subject_count: 10, ...}` rather than skipping it silently
+or crashing the whole study, and skips only the one #80 cross-check assertion that specific
+kind/scenario cannot support. This is further, independent evidence for the near-`z=0`
+Hessian-conditioning concern `heavy_tail` already carries (`docs/model-ir.md`,
+`HEAVY_TAIL_FLOOR = 1e-6`) and for issue #190's open question — it means `heavy_tail`'s fitted point
+here is not merely awkward for one optimizer step but is close enough to a genuine
+positive-definiteness boundary that a large fraction of the population sits near it even after
+convergence.
+
+---
+
+## 4. Dashboard
+
+![Random-Effect Transforms Dashboard](assets/random-effect-transforms-dashboard.png)
+
+Regenerate with `python3 validation/scripts/plot_random_effect_transforms.py .` (part of `just
+validation`; panels 3-4 render a placeholder until `just validation-random-effect-transforms` has
+been run at least once to produce `reports/truth_recovery_summary.json`). Panels 3-4 span all
+three scenarios and every declared-fit kind that produced a report (§3.1-3.2); `heavy_tail`'s
+`kurtosis_only` fit is the one omission, per §3.3.
+
+---
+
+## 5. Execution status
+
+- **Grammar substrate, desugaring, masking generalization** (`shash`, transform-masked-to-zero
+  for `iov_lumped`): landed, `crates/mantra-model/src/lib.rs`, 156 unit tests.
+- **`box_cox`/`heavy_tail` primitives, `heavy_tail_t_dist`/`tukey_gh` composition**: landed, same
+  file, 8 additional closed-form unit tests plus the cross-check test comparing the
+  `Expression`-graph desugaring against the independent `evaluate_random_effect_transform_value`
+  reporting path.
+- **Diagnostics/CLI surfacing** (`SubjectDiagnostic.transformed_etas`, `mantra inspect-model`):
+  landed, `crates/mantra-engine/src/diagnostics.rs`, `crates/mantra-cli/src/main.rs`.
+- **Independent oracle verification** (this document, §2): landed, part of `just validation`.
+- **Truth-recovery study, all three scenarios / five declared-fit kinds** (this document, §3):
+  landed as a separate, on-demand `just validation-random-effect-transforms` (not part of `just
+  validation`'s time budget).
+- **`mantra diagnostics --capture-failures`** (this document, §3.3): landed,
+  `crates/mantra-cli/src/main.rs` — a gap found and closed while building the truth-recovery study,
+  independent of issue #110's grammar/compiler scope but needed to complete this evidence.
+- **Not yet done**: a `mantra-reference` clean-room Rust oracle (the plan's original design
+  called for one; given `evaluate_random_effect_transform_value` is already an independent
+  implementation cross-checked against the `Expression`-graph desugaring in Rust, and the Python
+  oracle above is a second, cross-language independent implementation, a third Rust
+  reimplementation was judged not to add proportionate evidence for this issue's scope — revisit
+  if a future defect suggests otherwise). An identifiable-combination correction analogous to
+  `shash`'s median-CL check (§3.2) for `tukey_g_h`/`heavy_tail`/`box_cox` has not been derived.
+  `--capture-failures` support for occasion-level diagnostics (§3.3) remains unimplemented.

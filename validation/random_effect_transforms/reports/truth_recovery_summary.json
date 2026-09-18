@@ -1,0 +1,143 @@
+{
+  "schema_version": "mantra.validation.random-effect-transforms-truth-recovery/v1alpha2",
+  "subject_count": 150,
+  "scenarios": {
+    "shash_skew_and_kurtosis": {
+      "truth_generator": {
+        "kind": "shash",
+        "epsilon": 0.4,
+        "delta": 0.7
+      },
+      "identity_model": {
+        "converged": true,
+        "objective": -618.4215008277288,
+        "shash_diagnostic": {
+          "score_rejects_gaussian": true,
+          "score_p_value": 1.0200606462665439e-05,
+          "diagnostic_classification": "Significant positive skewness (epsilon=0.41) - consider asymmetric link or covariate omission"
+        }
+      },
+      "declared_fits": {
+        "shash": {
+          "converged": true,
+          "objective": -628.190868925109,
+          "shape_recovery": {
+            "epsilon": 0.6002645511219276,
+            "delta": 0.7316254310722937
+          },
+          "cl_fitted": 2.7777460528593076,
+          "shash_diagnostic": {
+            "score_rejects_gaussian": false,
+            "score_p_value": 0.6229410926466818,
+            "diagnostic_classification": "Gaussian consistent (no significant latent skewness or tail departure)"
+          },
+          "median_cl": {
+            "truth": 7.31065429308062,
+            "fitted": 6.939908158089629,
+            "relative_error": 0.050713126367074125
+          }
+        },
+        "tukey_g_h": {
+          "converged": false,
+          "objective": -628.0678034808774,
+          "shape_recovery": {
+            "g": 0.5543426667161206,
+            "h": 0.07512748533474946
+          },
+          "cl_fitted": 6.836509147705114,
+          "shash_diagnostic": {
+            "score_rejects_gaussian": false,
+            "score_p_value": 0.9346023599537119,
+            "diagnostic_classification": "Gaussian consistent (no significant latent skewness or tail departure)"
+          }
+        }
+      }
+    },
+    "shash_kurtosis_only": {
+      "truth_generator": {
+        "kind": "shash",
+        "epsilon": 0.0,
+        "delta": 0.2
+      },
+      "identity_model": {
+        "converged": true,
+        "objective": -208.2418084544785,
+        "shash_diagnostic": {
+          "score_rejects_gaussian": true,
+          "score_p_value": 0.002477365150616983,
+          "diagnostic_classification": "Significant heavy tails / outlier concentration (delta=0.70, deviance=8.3)"
+        }
+      },
+      "declared_fits": {
+        "heavy_tail": {
+          "converged": false,
+          "objective": -218.9978090523602,
+          "shape_recovery": {
+            "nu": 0.38391164787059384
+          },
+          "cl_fitted": 5.015601869093891,
+          "diagnostics_unavailable": {
+            "failed_subject_count": 10,
+            "failed_subjects": [
+              "ret-shash_kurtosis_only-020",
+              "ret-shash_kurtosis_only-033",
+              "ret-shash_kurtosis_only-081",
+              "ret-shash_kurtosis_only-083",
+              "ret-shash_kurtosis_only-088",
+              "ret-shash_kurtosis_only-100",
+              "ret-shash_kurtosis_only-112",
+              "ret-shash_kurtosis_only-116",
+              "ret-shash_kurtosis_only-127",
+              "ret-shash_kurtosis_only-142"
+            ]
+          }
+        },
+        "heavy_tail_t_dist": {
+          "converged": false,
+          "objective": -218.5537398793245,
+          "shape_recovery": {
+            "df": 4.12955489832713
+          },
+          "cl_fitted": 3.7624373862442435,
+          "shash_diagnostic": {
+            "score_rejects_gaussian": false,
+            "score_p_value": 0.36699321765445786,
+            "diagnostic_classification": "Gaussian consistent (no significant latent skewness or tail departure)"
+          }
+        }
+      }
+    },
+    "shash_skew_only": {
+      "truth_generator": {
+        "kind": "shash",
+        "epsilon": 0.5,
+        "delta": 1.0
+      },
+      "identity_model": {
+        "converged": true,
+        "objective": -692.784636028311,
+        "shash_diagnostic": {
+          "score_rejects_gaussian": true,
+          "score_p_value": 0.013397410672596023,
+          "diagnostic_classification": "Gaussian consistent (no significant latent skewness or tail departure)"
+        }
+      },
+      "declared_fits": {
+        "box_cox": {
+          "converged": true,
+          "objective": -695.4200864594884,
+          "shape_recovery": {
+            "lambda": 0.4176160053884179
+          },
+          "cl_fitted": 6.845065485875102,
+          "shash_diagnostic": {
+            "score_rejects_gaussian": false,
+            "score_p_value": 0.5369073059208914,
+            "diagnostic_classification": "Gaussian consistent (no significant latent skewness or tail departure)"
+          }
+        }
+      }
+    }
+  },
+  "status": "PASSED"
+}

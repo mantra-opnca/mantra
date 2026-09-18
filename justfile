@@ -123,6 +123,9 @@ validation:
     cargo run -q --release -p mantra-engine --example bounded_variability_validation
     python3 validation/scripts/verify_bounded_variability_oracle.py .
     python3 validation/scripts/plot_bounded_variability.py .
+    cargo run -q --release -p mantra-model --example random_effect_transforms_grid
+    python3 validation/scripts/verify_random_effect_transforms_oracle.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_random_effect_transforms.py .
     cargo run -q --release -p mantra-cli -- evaluate-population validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/mixed_population.events.json --capture-failures --output validation/error-handling/reports/evaluation_partial_success.json
     cargo run -q --release -p mantra-cli -- evaluate-population validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/all_adversarial_population.events.json --capture-failures --output validation/error-handling/reports/evaluation_total_failure.json
     cargo run -q --release -p mantra-cli -- simulate validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/mixed_population.events.json --with-variability --capture-failures --output validation/error-handling/reports/simulation_partial_success.json
@@ -147,6 +150,17 @@ validation-large-scale:
     python3 validation/scripts/verify_parallel_scaling.py .
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_verify_parallel_scaling.py
     python3 validation/scripts/verify_large_scale_fit.py .
+
+# Issue #110's truth-recovery study: three shash-generated scenarios (skew+kurtosis, kurtosis-only,
+# skew-only), each fitting a plain identity model plus one or two declared-transform variants
+# (shash/box_cox/heavy_tail/heavy_tail_t_dist/tukey_g_h) via real `mantra fit` runs, cross-checked
+# against `mantra diagnostics --enable-shash`. Deliberately not part of `validation` (~5-6 minute
+# budget): the `mantra fit` calls dominate this recipe's runtime and are inherently more variable
+# than the deterministic grid/oracle checks that are part of `validation`. See
+# validation/random_effect_transforms/README.md.
+validation-random-effect-transforms:
+    python3 validation/scripts/generate_random_effect_transforms_truth_recovery.py .
+    python3 validation/scripts/verify_random_effect_transforms_truth_recovery.py .
 
 adapter-check:
     uv run --project adapters/pharmpy pytest -v
