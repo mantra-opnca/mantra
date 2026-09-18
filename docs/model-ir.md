@@ -210,6 +210,56 @@ model, as does `mantra diagnostics`, which reports a presentational
 apples-to-apples uncertainty-metric comparison against the occasion path's own occasion-aware
 metric.
 
+**Random-effect transforms (issue #110).** A model may declare `ScientificModel.
+random_effect_transforms`, a list of `RandomEffectTransformDeclaration`s: each names one raw
+random effect (`effect`, currently restricted to a subject-level `RandomEffectBlock`'s own
+effects — see below) and a `RandomEffectTransform` reparametrizing it before it reaches any
+individual-parameter or `generic_ode` expression. `compile()` expands each declaration entirely
+into ordinary expression composition wrapping the effect's own `random_effect` leaf — `Omega` and
+every Laplace/Fisher-information consumer therefore keep meaning exactly what they mean without
+this feature: the covariance of, and information about, the raw pre-transform latent. Only the
+downstream individual-parameter value changes. **Terminology note:** the engine's own internal
+"eta"/`eta_ids` name this raw pre-transform latent; the value a transform produces — the one that
+actually multiplies/adds into a structural parameter — is a distinct, *transformed* quantity, not
+what `eta_ids`/`Omega` describe.
+
+Currently one transform kind is implemented:
+
+- **`shash`** (Jones & Pewsey 2009 sinh-arcsinh): `eta = mu + sigma * sinh((asinh(z) + epsilon) /
+  delta)`, where `z` is the raw random effect. `epsilon`/`delta` are required; `mu`/`sigma` are
+  optional and default to `0`/`1` (omitted from the desugared expression entirely, rather than
+  literally added/multiplied, when not declared — the surrounding individual-parameter expression
+  already plays the location/scale role in the ordinary case). `delta` must reference a
+  `Positive`-domain, `Structural`-role parameter; `epsilon`/`mu` (if given) must reference
+  `Real`-domain, `Structural`-role parameters; `sigma` (if given) must reference a
+  `Positive`-domain, `Structural`-role parameter. Composes entirely from the pre-existing
+  `asinh`/`add`/`divide`/`sinh`/`multiply` operators — no new grammar operator, no new derivative
+  code; every existing sensitivity/information/Laplace consumer differentiates through it exactly
+  as it would any other nonlinear individual-parameter expression.
+
+Two transform kinds named in issue #110 (`box_cox`, `heavy_tail`) are declarable in the grammar
+today but rejected by `compile()` with an explicit `Unsupported` error — implementation is tracked
+as a later stage of issue #110, not silently dropped.
+
+**Restrictions, checked by `compile()`.** At most one declaration per effect. A declaration
+targeting an occasion-level (kappa) effect is rejected (`Unsupported`) — occasion-level
+marginalization hasn't been explored against a nonlinear reparametrization.
+
+**Interaction with `iov_lumped` (issue #183): transform-masked-to-zero.** A declared transform is
+legal on an `iov_lumped` group eta. `iov_lumped` masks every occasion group's eta except the
+active one to zero, so downstream composition sees no contribution from the inactive groups — but
+a transform's zero-point need not itself be zero (e.g. SHASH's `sinh((asinh(0)+epsilon)/delta)` is
+`sinh(epsilon/delta)`, nonzero whenever the fitted `epsilon != 0`), so merely zeroing the raw
+pre-transform latent and letting it flow through the transform would leak a spurious constant into
+every occasion segment. `compile()` desugars every declared transform inside a
+`TransformedRandomEffect { effect, transformed }` marker node specifically so
+`ExecutableModelPlan::with_transform_masked_definitions` can hard-zero the *whole transformed
+node* — not merely `effect`'s own raw leaf — for a masked occasion group, exactly the
+"transform-masked-to-zero" semantics `iov_lumped`'s own masking convention already establishes for
+plain (untransformed) etas. Every `iov_lumped` execution entry point in
+`mantra_engine::iov_lumped` applies this automatically; no additional declaration or flag is
+needed.
+
 A `generic_ode` component names its state vector (`compartments`, an ordered list of
 ids), one right-hand-side `derivatives[i]` expression per compartment (aligned 1:1,
 evaluated with `state` references bound to the current state vector), and a

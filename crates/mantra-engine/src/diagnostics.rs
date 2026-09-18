@@ -1394,6 +1394,7 @@ mod tests {
                     SemanticId("ETA_CL_OCC3".into()),
                 ],
             }],
+            random_effect_transforms: Vec::new(),
             id: SemanticId("iov_lumped_diagnostics_test".into()),
             parameters: vec![
                 PopulationParameter {

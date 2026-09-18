@@ -582,6 +582,7 @@ mod tests {
     fn test_model() -> ExecutableModelPlan {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
             id: SemanticId("one_cpt".into()),
             parameters: vec![
                 PopulationParameter {

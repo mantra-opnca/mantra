@@ -3010,6 +3010,7 @@ mod tests {
 
         let model = ScientificModel {
             iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -3123,6 +3124,7 @@ mod tests {
 
         let model = ScientificModel {
             iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {

@@ -299,7 +299,12 @@ pub fn simulate_subject_with_iov_lumped(
         for decl in &model.iov_lumped {
             masked = masked_eta_for_segment(&masked, decl, group);
         }
-        let individual = model.individual_values(&masked)?;
+        // Transform-masked-to-zero (issue #110): a declared transform's own output, not merely
+        // its raw input, must be hard-zeroed for an inactive occasion group — see
+        // `ExecutableModelPlan::with_transform_masked_definitions`'s doc comment.
+        let masked_indices = masked_eta_indices_for_group(&model.iov_lumped, group);
+        let plan = model.with_transform_masked_definitions(&masked_indices);
+        let individual = plan.individual_values(&masked)?;
         Ok((
             ForwardValue::constant(individual.clearance, 0),
             ForwardValue::constant(individual.volume, 0),
@@ -488,7 +493,8 @@ mod tests {
         AdministrationRoute, Endpoint, Expression, IndividualParameter, IovLumpedDeclaration,
         ObservationLikelihood, OccasionSharing, OccasionTrigger, ParameterDomain, ParameterRole,
         PopulationParameter, PreBoundaryPolicy, PredictionSource, RandomEffectBlock,
-        ScientificModel, SemanticId, StructuralComponent,
+        RandomEffectTransform, RandomEffectTransformDeclaration, ScientificModel, SemanticId,
+        StructuralComponent,
     };
     use mantra_types::{SubjectId, Unit};
 
@@ -533,6 +539,7 @@ mod tests {
                     SemanticId("ETA_CL_OCC3".into()),
                 ],
             }],
+            random_effect_transforms: Vec::new(),
             id: SemanticId("iov_lumped_test".into()),
             parameters: vec![
                 PopulationParameter {
@@ -668,6 +675,80 @@ mod tests {
                 observation(25.0, 5),
             ],
         }
+    }
+
+    /// As `test_model`, but `ETA_CL_OCC1` carries a declared SHASH transform with a nonzero
+    /// `epsilon` (issue #110): `sinh(epsilon/delta) = sinh(0.3/1.2) != 0`, so this model is only a
+    /// meaningful test of "transform-masked-to-zero" if predictions for occasion segments where
+    /// OCC1 is *inactive* come out bit-identical to `test_model`'s own — any leak of that nonzero
+    /// constant into another segment would show up as a discrepancy.
+    fn test_model_with_shash_on_occ1() -> ExecutableModelPlan {
+        let mut model = test_model().model;
+        model.parameters.push(PopulationParameter {
+            id: SemanticId("ETA_CL_OCC1_EPSILON".into()),
+            value: 0.3,
+            unit: Unit::new("1").unwrap(),
+            domain: ParameterDomain::Real,
+            role: ParameterRole::Structural,
+        });
+        model.parameters.push(PopulationParameter {
+            id: SemanticId("ETA_CL_OCC1_DELTA".into()),
+            value: 1.2,
+            unit: Unit::new("1").unwrap(),
+            domain: ParameterDomain::Positive,
+            role: ParameterRole::Structural,
+        });
+        model.random_effect_transforms = vec![RandomEffectTransformDeclaration {
+            id: SemanticId("ETA_CL_OCC1_SHASH".into()),
+            effect: SemanticId("ETA_CL_OCC1".into()),
+            transform: RandomEffectTransform::Shash {
+                epsilon: SemanticId("ETA_CL_OCC1_EPSILON".into()),
+                delta: SemanticId("ETA_CL_OCC1_DELTA".into()),
+                mu: None,
+                sigma: None,
+            },
+        }];
+        model.compile().unwrap()
+    }
+
+    /// Issue #110: `simulate_subject_with_iov_lumped`'s own per-segment closure computes
+    /// `masked_eta_indices_for_group` and feeds it to `with_transform_masked_definitions` before
+    /// evaluating `individual_values` — this exercises that exact wiring directly (not full
+    /// multi-occasion trajectory predictions, which are a poor comparison here: occasion 1's own
+    /// clearance genuinely differs between `test_model` and `test_model_with_shash_on_occ1`
+    /// because OCC1 *is* active there, so the drug amount carried into later occasions'
+    /// compartment state legitimately differs too — a full-trajectory prediction diff would
+    /// reflect that correct occasion-1 difference, not a masking bug, and couldn't distinguish
+    /// the two). Isolating the masked `CL_i` computation for occasion 2 (OCC1 inactive) sidesteps
+    /// that confound entirely: with a nonzero `epsilon=0.3` (`sinh(0.3/1.2) != 0`), a masking bug
+    /// that merely zeroes the raw leaf and lets it flow through the transform would show up
+    /// directly as `CL_i` differing from the plain (untransformed) model's, even though both
+    /// models share the identical *active* eta for OCC2.
+    #[test]
+    fn simulate_subject_with_iov_lumped_masks_a_nonzero_at_origin_transform_to_exactly_zero() {
+        let plain = test_model();
+        let transformed = test_model_with_shash_on_occ1();
+        let eta = [0.0, 0.3, -0.4, 0.1];
+        let active_group = 1; // OCC2 active, OCC1/OCC3 masked.
+        let masked_eta = {
+            let mut masked = eta.to_vec();
+            for decl in &transformed.iov_lumped {
+                masked = masked_eta_for_segment(&masked, decl, active_group);
+            }
+            masked
+        };
+        let masked_indices = masked_eta_indices_for_group(&transformed.iov_lumped, active_group);
+        let plain_clearance = plain.individual_values(&masked_eta).unwrap().clearance;
+        let transformed_clearance = transformed
+            .with_transform_masked_definitions(&masked_indices)
+            .individual_values(&masked_eta)
+            .unwrap()
+            .clearance;
+        assert_eq!(
+            plain_clearance, transformed_clearance,
+            "OCC1's declared transform (nonzero epsilon) must contribute exactly zero to CL_i \
+when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
+        );
     }
 
     #[test]

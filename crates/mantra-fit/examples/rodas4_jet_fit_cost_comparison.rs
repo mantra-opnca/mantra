@@ -87,6 +87,7 @@ fn wide_carrier_model() -> ScientificModel {
     }
     ScientificModel {
         iov_lumped: Vec::new(),
+        random_effect_transforms: Vec::new(),
         id: SemanticId("wide_carrier".into()),
         parameters,
         random_effects: vec![RandomEffectBlock {

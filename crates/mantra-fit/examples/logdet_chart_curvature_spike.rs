@@ -127,6 +127,7 @@ fn wide_carrier_fixture() -> (ExecutableModelPlan, SubjectEvents) {
     }
     let model = ScientificModel {
         iov_lumped: Vec::new(),
+        random_effect_transforms: Vec::new(),
         id: SemanticId("wide_carrier".into()),
         parameters,
         random_effects: vec![RandomEffectBlock {

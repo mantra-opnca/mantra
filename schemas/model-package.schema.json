@@ -1062,6 +1062,28 @@
             "right"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Marks the output boundary of one declared random-effect transform (issue #110): behaves as\na pure passthrough to `transformed` in every ordinary evaluator (tree-walk, plain-f64, and\n`generic_ode` tape lowering, which unwraps this node entirely at lowering time rather than\ncarrying a runtime tape op for it). The one caller that treats it specially is\n`ExecutableModelPlan::with_transform_masked_definitions`, used by `iov_lumped`'s masking\npath: when `effect` is one of the etas masked to an inactive occasion group, the *whole*\nnode is replaced by an exact `Constant { value: 0.0 }` before evaluation, rather than\nmerely zeroing `effect`'s own raw leaf value inside `transformed`\n(\"transform-masked-to-zero\", not \"raw-input-masked-to-zero\") — necessary because a\ntransform's zero-point need not be zero itself (e.g. SHASH's `sinh(epsilon/delta)` at\n`z=0` is nonzero whenever `epsilon != 0`, and `epsilon` is a free fitted parameter that\nmasking cannot assume away). Never authored directly by a model; produced only by\n`ScientificModel::compile()`'s desugaring of a `random_effect_transforms` declaration.",
+          "properties": {
+            "effect": {
+              "type": "string"
+            },
+            "op": {
+              "const": "transformed_random_effect",
+              "type": "string"
+            },
+            "transformed": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "effect",
+            "transformed"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1878,6 +1900,103 @@
         }
       ]
     },
+    "RandomEffectTransform": {
+      "description": "The transform family and its shape-hyperparameter references (issue #110). Every shape\nhyperparameter names an existing `Fixed` `PopulationParameter` id — it is fit jointly with\neverything else via the ordinary `[fixed_log; ...]` coordinate block, exactly like a\nstructural fixed effect. `compile()` checks each referenced parameter's declared\n`ParameterDomain` against the requirement noted per field.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Jones & Pewsey (2009) sinh-arcsinh: `eta = mu + sigma * sinh((asinh(z) + epsilon) /\ndelta)`. `mu`/`sigma` default to `0`/`1` when omitted (the surrounding individual-parameter\nexpression already plays the location/scale role in the ordinary case). Composes entirely\nfrom existing `Asinh`/`Add`/`Divide`/`Sinh`/`Multiply` primitives — no new grammar\noperator. `delta` must reference a `Positive`-domain parameter; `epsilon`/`mu` must\nreference `Real`-domain parameters; `sigma`, if given, must reference a `Positive`-domain\nparameter.",
+          "properties": {
+            "delta": {
+              "type": "string"
+            },
+            "epsilon": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "shash",
+              "type": "string"
+            },
+            "mu": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sigma": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "epsilon",
+            "delta"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`eta = (exp(lambda*z) - 1) / lambda`, with the removable-singularity limit `eta = z` as\n`lambda -> 0`. `lambda` must reference a `Real`-domain parameter.",
+          "properties": {
+            "kind": {
+              "const": "box_cox",
+              "type": "string"
+            },
+            "lambda": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "lambda"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Petersson et al. (2009) heavy-tail transform: `eta = z * |z|^nu`, `nu = 0` is the\nidentity. `nu` must reference a `Real`-domain parameter; evaluation additionally rejects\n`nu <= -1` (structurally singular at `z = 0`, not merely non-differentiable there).",
+          "properties": {
+            "kind": {
+              "const": "heavy_tail",
+              "type": "string"
+            },
+            "nu": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "nu"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RandomEffectTransformDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared reparametrization of one random effect's raw (still-Gaussian) latent before it\nenters any individual-parameter/ODE expression (issue #110). `effect` must be one of a\nsubject-level `RandomEffectBlock`'s own `effects` — occasion-level (kappa) effects are\nrejected by `compile()` in this initial version (no explored precedent for how a nonlinear\nreparametrization interacts with occasion-level marginalization). Desugars entirely into\nordinary `Expression` composition wrapping the existing `RandomEffect { id }` leaf.",
+      "properties": {
+        "effect": {
+          "description": "The raw random effect this declaration reparametrizes. At most one declaration per effect.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "transform": {
+          "$ref": "#/$defs/RandomEffectTransform"
+        }
+      },
+      "required": [
+        "id",
+        "effect",
+        "transform"
+      ],
+      "type": "object"
+    },
     "ScientificModel": {
       "additionalProperties": false,
       "properties": {
@@ -1912,6 +2031,13 @@
         "parameters": {
           "items": {
             "$ref": "#/$defs/PopulationParameter"
+          },
+          "type": "array"
+        },
+        "random_effect_transforms": {
+          "description": "Declared reparametrizations of raw (still-Gaussian) random effects (issue #110): empty for\nevery model that doesn't use it, including every pre-existing fixture, so\n`random_effects`-only code paths and the semantic hash are unaffected — same\nzero-cost-when-unused precedent as `iov_lumped`/`RandomEffectBlock.same`. `compile()`\nexpands each declaration into ordinary `Expression` composition wrapping the declared\neffect's own `RandomEffect { id }` leaf, so `Omega`/`eta_ids` keep meaning exactly what\nthey mean today: the covariance of the raw pre-transform latent.",
+          "items": {
+            "$ref": "#/$defs/RandomEffectTransformDeclaration"
           },
           "type": "array"
         },

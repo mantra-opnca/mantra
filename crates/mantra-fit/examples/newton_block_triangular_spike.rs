@@ -155,6 +155,7 @@ fn one_subject(model: ScientificModel, dose: f64, times: &[f64], eta: Vec<f64>) 
 fn linear_twin_fixture() -> Fixture {
     let model = ScientificModel {
         iov_lumped: Vec::new(),
+        random_effect_transforms: Vec::new(),
         id: SemanticId("linear_twin".into()),
         parameters: vec![
             PopulationParameter {
@@ -233,6 +234,7 @@ fn linear_twin_fixture() -> Fixture {
 fn mm_stiff_fixture() -> Fixture {
     let model = ScientificModel {
         iov_lumped: Vec::new(),
+        random_effect_transforms: Vec::new(),
         id: SemanticId("mm_stiff".into()),
         parameters: vec![
             PopulationParameter {
@@ -374,6 +376,7 @@ fn wide_carrier_fixture() -> Fixture {
     }
     let model = ScientificModel {
         iov_lumped: Vec::new(),
+        random_effect_transforms: Vec::new(),
         id: SemanticId("wide_carrier".into()),
         parameters,
         random_effects: vec![RandomEffectBlock {
@@ -522,6 +525,7 @@ fn mammillary_carrier_fixture() -> Fixture {
 
     let model = ScientificModel {
         iov_lumped: Vec::new(),
+        random_effect_transforms: Vec::new(),
         id: SemanticId("mammillary_carrier".into()),
         parameters,
         random_effects: vec![RandomEffectBlock {

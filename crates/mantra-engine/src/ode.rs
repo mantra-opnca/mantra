@@ -6997,6 +6997,7 @@ mod tests {
     fn one_compartment_generic_ode_model(cl: f64, v: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -7107,6 +7108,7 @@ mod tests {
     fn stiff_linear_generic_ode_model(k_ab: f64, k_b_elim: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
             id: SemanticId("stiff_linear".into()),
             parameters: vec![
                 PopulationParameter {
@@ -7227,6 +7229,7 @@ mod tests {
     fn one_compartment_generic_ode_model_real_cl(cl: f64, v: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -7328,6 +7331,7 @@ mod tests {
     fn one_compartment_analytical_model(cl: f64, v: f64) -> ExecutableModelPlan {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -7814,6 +7818,7 @@ mod tests {
     fn mm_stiff_model() -> ExecutableModelPlan {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
             id: SemanticId("mm_stiff".into()),
             parameters: vec![
                 PopulationParameter {
@@ -8063,6 +8068,7 @@ mod tests {
         }
         let model = ScientificModel {
             iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
             id: SemanticId("exchangeable_decoys".into()),
             parameters: vec![
                 PopulationParameter {

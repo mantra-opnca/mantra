@@ -2706,6 +2706,7 @@ mod tests {
         };
         let model = ScientificModel {
             iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -3443,6 +3444,7 @@ mod tests {
                     SemanticId("ETA_CL_OCC3".into()),
                 ],
             }],
+            random_effect_transforms: Vec::new(),
             id: SemanticId("iov_lumped_info_test".into()),
             parameters: vec![
                 PopulationParameter {

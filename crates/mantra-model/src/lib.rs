@@ -14,6 +14,7 @@ pub use mantra_types::{MantraError, Result, SemanticId, Unit};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const MODEL_PACKAGE_SCHEMA: &str = "mantra.model-package/v1alpha5";
@@ -550,6 +551,23 @@ pub enum Expression {
         left: Box<Expression>,
         right: Box<Expression>,
     },
+    /// Marks the output boundary of one declared random-effect transform (issue #110): behaves as
+    /// a pure passthrough to `transformed` in every ordinary evaluator (tree-walk, plain-f64, and
+    /// `generic_ode` tape lowering, which unwraps this node entirely at lowering time rather than
+    /// carrying a runtime tape op for it). The one caller that treats it specially is
+    /// `ExecutableModelPlan::with_transform_masked_definitions`, used by `iov_lumped`'s masking
+    /// path: when `effect` is one of the etas masked to an inactive occasion group, the *whole*
+    /// node is replaced by an exact `Constant { value: 0.0 }` before evaluation, rather than
+    /// merely zeroing `effect`'s own raw leaf value inside `transformed`
+    /// ("transform-masked-to-zero", not "raw-input-masked-to-zero") — necessary because a
+    /// transform's zero-point need not be zero itself (e.g. SHASH's `sinh(epsilon/delta)` at
+    /// `z=0` is nonzero whenever `epsilon != 0`, and `epsilon` is a free fitted parameter that
+    /// masking cannot assume away). Never authored directly by a model; produced only by
+    /// `ScientificModel::compile()`'s desugaring of a `random_effect_transforms` declaration.
+    TransformedRandomEffect {
+        effect: SemanticId,
+        transformed: Box<Expression>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -990,6 +1008,62 @@ pub struct ScientificModel {
     /// `RandomEffectBlock.same`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub iov_lumped: Vec<IovLumpedDeclaration>,
+    /// Declared reparametrizations of raw (still-Gaussian) random effects (issue #110): empty for
+    /// every model that doesn't use it, including every pre-existing fixture, so
+    /// `random_effects`-only code paths and the semantic hash are unaffected — same
+    /// zero-cost-when-unused precedent as `iov_lumped`/`RandomEffectBlock.same`. `compile()`
+    /// expands each declaration into ordinary `Expression` composition wrapping the declared
+    /// effect's own `RandomEffect { id }` leaf, so `Omega`/`eta_ids` keep meaning exactly what
+    /// they mean today: the covariance of the raw pre-transform latent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub random_effect_transforms: Vec<RandomEffectTransformDeclaration>,
+}
+
+/// A declared reparametrization of one random effect's raw (still-Gaussian) latent before it
+/// enters any individual-parameter/ODE expression (issue #110). `effect` must be one of a
+/// subject-level `RandomEffectBlock`'s own `effects` — occasion-level (kappa) effects are
+/// rejected by `compile()` in this initial version (no explored precedent for how a nonlinear
+/// reparametrization interacts with occasion-level marginalization). Desugars entirely into
+/// ordinary `Expression` composition wrapping the existing `RandomEffect { id }` leaf.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RandomEffectTransformDeclaration {
+    pub id: SemanticId,
+    /// The raw random effect this declaration reparametrizes. At most one declaration per effect.
+    pub effect: SemanticId,
+    pub transform: RandomEffectTransform,
+}
+
+/// The transform family and its shape-hyperparameter references (issue #110). Every shape
+/// hyperparameter names an existing `Fixed` `PopulationParameter` id — it is fit jointly with
+/// everything else via the ordinary `[fixed_log; ...]` coordinate block, exactly like a
+/// structural fixed effect. `compile()` checks each referenced parameter's declared
+/// `ParameterDomain` against the requirement noted per field.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum RandomEffectTransform {
+    /// Jones & Pewsey (2009) sinh-arcsinh: `eta = mu + sigma * sinh((asinh(z) + epsilon) /
+    /// delta)`. `mu`/`sigma` default to `0`/`1` when omitted (the surrounding individual-parameter
+    /// expression already plays the location/scale role in the ordinary case). Composes entirely
+    /// from existing `Asinh`/`Add`/`Divide`/`Sinh`/`Multiply` primitives — no new grammar
+    /// operator. `delta` must reference a `Positive`-domain parameter; `epsilon`/`mu` must
+    /// reference `Real`-domain parameters; `sigma`, if given, must reference a `Positive`-domain
+    /// parameter.
+    Shash {
+        epsilon: SemanticId,
+        delta: SemanticId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        mu: Option<SemanticId>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sigma: Option<SemanticId>,
+    },
+    /// `eta = (exp(lambda*z) - 1) / lambda`, with the removable-singularity limit `eta = z` as
+    /// `lambda -> 0`. `lambda` must reference a `Real`-domain parameter.
+    BoxCox { lambda: SemanticId },
+    /// Petersson et al. (2009) heavy-tail transform: `eta = z * |z|^nu`, `nu = 0` is the
+    /// identity. `nu` must reference a `Real`-domain parameter; evaluation additionally rejects
+    /// `nu <= -1` (structurally singular at `z = 0`, not merely non-differentiable there).
+    HeavyTail { nu: SemanticId },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1451,6 +1525,21 @@ pub struct CompiledIovLumped {
     pub eta_indices: Vec<usize>,
 }
 
+/// A resolved `RandomEffectTransformDeclaration` (issue #110): `effect_index` is this
+/// declaration's position in the owning subject-level block's `eta_ids`/`omega`. Not consulted
+/// by any evaluator — the AST substitution performed by `compile()` already bakes the
+/// transform's semantics into `individual_parameter_definitions`/the compiled ODE tape, so every
+/// existing Laplace/Omega/Fisher-information consumer needs zero changes. This exists purely for
+/// introspection (`mantra inspect-model`) and diagnostics cross-referencing, exactly like
+/// `CompiledIovLumped`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledRandomEffectTransform {
+    pub id: SemanticId,
+    pub effect: SemanticId,
+    pub effect_index: usize,
+    pub transform: RandomEffectTransform,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExecutableModelPlan {
     pub model: ScientificModel,
@@ -1471,6 +1560,10 @@ pub struct ExecutableModelPlan {
     /// `mantra_engine::iov_lumped`) must check this; every other consumer treats the tagged etas
     /// as ordinary Omega/eta, which they structurally still are.
     pub iov_lumped: Vec<CompiledIovLumped>,
+    /// Resolved `random_effect_transforms` declarations (issue #110). Purely presentational —
+    /// see `CompiledRandomEffectTransform`'s own doc comment for why no evaluator needs to
+    /// consult it.
+    pub random_effect_transforms: Vec<CompiledRandomEffectTransform>,
     /// The occasion-level random-effect block, when the model declares one (issue #52 Stage 2).
     /// Execution (kernels, Laplace, information, fit) that does not yet understand occasions must
     /// check this and reject explicitly rather than silently ignoring it — see
@@ -2120,6 +2213,49 @@ impl ExecutableModelPlan {
         self.second_order_individual_values_from_random(&random, dimension)
     }
 
+    /// "Transform-masked-to-zero" (issue #110): returns a plan whose
+    /// `individual_parameter_definitions` have every `TransformedRandomEffect` wrapper belonging
+    /// to one of `masked_indices` replaced by an exact `Constant { value: 0.0 }`, for every
+    /// `iov_lumped`-masking entry point below to evaluate against instead of `self` directly.
+    ///
+    /// This exists *in addition to*, not instead of, those functions' own existing per-leaf
+    /// `SecondOrderDual`/`HigherOrderDual` *constant* seeding for a masked eta's raw
+    /// `RandomEffect` leaf (see `second_order_individual_values_masked`'s own doc for why a
+    /// constant, not merely a zero value, is required there). That seeding alone is exactly
+    /// correct for a masked eta with **no** declared transform: zeroing the raw leaf's dual
+    /// value/derivative is algebraically equivalent to the eta contributing nothing, because
+    /// every existing composition (e.g. a summed occasion expression `eta_1 + eta_2 + eta_3`) is
+    /// zero-preserving at its own origin. It is **not** sufficient for a masked eta *with* a
+    /// declared transform whose zero-point isn't itself zero — e.g. SHASH's
+    /// `sinh((asinh(0)+epsilon)/delta)` is `sinh(epsilon/delta)`, nonzero whenever the fitted
+    /// `epsilon != 0` — so seeding the raw leaf to zero and letting it flow through the transform
+    /// leaks a spurious constant contribution into every occasion segment, not just the eta's
+    /// own. Rewriting the *transform's own output* to a hard zero, ahead of evaluation, fixes
+    /// this for any transform kind uniformly, with no per-transform masking logic.
+    ///
+    /// Returns `self` unchanged (`Cow::Borrowed`, zero allocation) when none of `masked_indices`
+    /// has a declared transform — the overwhelmingly common case (no `random_effect_transforms`
+    /// declared at all, or a masked index that isn't one of them).
+    pub fn with_transform_masked_definitions(&self, masked_indices: &[usize]) -> Cow<'_, Self> {
+        if self.random_effect_transforms.is_empty() {
+            return Cow::Borrowed(self);
+        }
+        let masked_effects: BTreeSet<SemanticId> = self
+            .random_effect_transforms
+            .iter()
+            .filter(|declaration| masked_indices.contains(&declaration.effect_index))
+            .map(|declaration| declaration.effect.clone())
+            .collect();
+        if masked_effects.is_empty() {
+            return Cow::Borrowed(self);
+        }
+        let mut plan = self.clone();
+        for expression in plan.individual_parameter_definitions.values_mut() {
+            *expression = mask_transformed_random_effects(expression, &masked_effects);
+        }
+        Cow::Owned(plan)
+    }
+
     /// As `second_order_individual_values`, but every eta index in `masked_indices` is seeded as
     /// a `SecondOrderDual` *constant* at value 0.0 — never given a coordinate tangent — rather
     /// than as a genuine coordinate (issue #183 round 2's masking contract for `iov_lumped`'s
@@ -2128,6 +2264,10 @@ impl ExecutableModelPlan {
     /// `CL * exp(eta_1 + eta_2 + eta_3)`), so evaluating at zero is not enough — the derivative
     /// itself must be zero, which seeding as a constant guarantees automatically through every
     /// product/composition rule, at every order, with no per-order special-casing.
+    ///
+    /// Combined with `with_transform_masked_definitions` (issue #110) when any masked index has a
+    /// declared transform, so a transform's nonzero-at-origin output (e.g. SHASH with a nonzero
+    /// fitted `epsilon`) is hard-zeroed rather than merely fed a zero raw input.
     pub fn second_order_individual_values_masked(
         &self,
         eta: &[f64],
@@ -2155,7 +2295,8 @@ impl ExecutableModelPlan {
                 (id, dual)
             })
             .collect();
-        self.second_order_individual_values_from_random(&random, dimension)
+        self.with_transform_masked_definitions(masked_indices)
+            .second_order_individual_values_from_random(&random, dimension)
     }
 
     /// Occasion-aware sibling of `second_order_individual_values` (issue #52 Stage 2): exact
@@ -2364,7 +2505,8 @@ impl ExecutableModelPlan {
                 (id, dual)
             })
             .collect();
-        self.joint_second_order_individual_values_from_maps(&fixed, &random)
+        self.with_transform_masked_definitions(masked_indices)
+            .joint_second_order_individual_values_from_maps(&fixed, &random)
     }
 
     /// Occasion-aware sibling of [`Self::joint_second_order_individual_values`] (issue #52 Stage 4):
@@ -2890,7 +3032,8 @@ impl ExecutableModelPlan {
             )));
         }
         let (fixed, random) = self.joint_higher_order_seeds_masked(eta, seeding, masked_indices)?;
-        self.joint_higher_order_individual_values_from_maps(&fixed, &random)
+        self.with_transform_masked_definitions(masked_indices)
+            .joint_higher_order_individual_values_from_maps(&fixed, &random)
     }
 
     fn joint_higher_order_individual_values_from_maps(
@@ -6550,6 +6693,10 @@ fn lower_tape_expression(
             let (left, right) = (lower!(left), lower!(right));
             push!(TapeOp::Max(left, right))
         }
+        // Transparent passthrough (issue #110): the `generic_ode` tape path never reaches
+        // `iov_lumped`'s masking, so there is no runtime need for a dedicated tape op here —
+        // unwrap entirely at lowering time, reusing whatever slot `transformed` lowers to.
+        Expression::TransformedRandomEffect { transformed, .. } => lower!(transformed),
     };
     Ok(slot)
 }
@@ -6925,6 +7072,14 @@ fn evaluate_expression_forward<T: DualNumber>(
         Expression::Max { left, right } => {
             evaluate(left, cache, visiting)?.max_owned(&evaluate(right, cache, visiting)?)
         }
+        // Transparent passthrough (issue #110): `effect` only matters to
+        // `ExecutableModelPlan::with_transform_masked_definitions`, which replaces this whole
+        // node with `Constant { value: 0.0 }` *before* evaluation for a masked effect — by the
+        // time evaluation reaches here, either this node was replaced, or `effect` isn't masked
+        // and evaluating `transformed` normally is exactly right.
+        Expression::TransformedRandomEffect { transformed, .. } => {
+            evaluate(transformed, cache, visiting)?
+        }
     };
     if result.is_finite() {
         Ok(result)
@@ -7161,6 +7316,10 @@ fn evaluate_expression(
             let r = eval(right, cache, visiting)?;
             l.max(r)
         }
+        // Transparent passthrough — see `evaluate_expression_forward`'s identical arm.
+        Expression::TransformedRandomEffect { transformed, .. } => {
+            eval(transformed, cache, visiting)?
+        }
     };
     if value.is_finite() {
         Ok(value)
@@ -7381,6 +7540,22 @@ impl ScientificModel {
     }
 
     pub fn compile(&self) -> Result<ExecutableModelPlan> {
+        let desugared = self.desugar_random_effect_transforms()?;
+        let mut plan = desugared.compile_desugared()?;
+        // Restore the ORIGINAL, undesugared model on the plan (matches every other declarative
+        // sugar's precedent — e.g. `iov_lumped`/`same` are likewise stored un-expanded) and
+        // resolve reporting indices against it (issue #110).
+        plan.model = self.clone();
+        plan.random_effect_transforms =
+            resolve_random_effect_transform_reporting(self, &plan.eta_ids)?;
+        Ok(plan)
+    }
+
+    /// Compiles an already-desugared model (issue #110): every declared `random_effect_
+    /// transforms` reparametrization has already been expanded into ordinary `Expression`
+    /// composition by `desugar_random_effect_transforms`, so this body — otherwise identical to
+    /// `compile()` prior to issue #110 — never needs to know the feature exists.
+    fn compile_desugared(&self) -> Result<ExecutableModelPlan> {
         // `occasion_block()` fully validates an occasion-level block (rule consistency, empty/
         // duplicate effects, covariance, and that no likelihood expression reaches it); this is
         // the single source of truth compile() also relies on below (issue #52 Stage 2).
@@ -7470,6 +7645,13 @@ awareness and would silently sum every declared group's eta across every occasio
 masking to the active one; pick one IOV representation"
                     .into(),
             ));
+        }
+        // `desugar_random_effect_transforms` (called by the outer `compile()` wrapper before this
+        // body runs) already validated every declaration semantically; this only registers each
+        // declaration's own id in the model-wide uniqueness check every other compiled construct
+        // participates in (issue #110).
+        for declaration in &self.random_effect_transforms {
+            require_unique(&mut identifiers, &declaration.id, "random-effect transform")?;
         }
         if self.components.len() != 1 {
             return Err(MantraError::Unsupported(
@@ -8134,6 +8316,9 @@ transit_absorption_linear component"
             omega: block.covariance.clone(),
             omega_replicas,
             iov_lumped,
+            // Resolved by the outer `compile()` wrapper against the ORIGINAL (undesugared)
+            // model, once this desugared plan's `eta_ids` are known (issue #110).
+            random_effect_transforms: Vec::new(),
             occasion_block,
             residual,
             fixed_parameter_ids,
@@ -8227,6 +8412,505 @@ transit_absorption_linear component"
             }
         }
         Ok(plan)
+    }
+
+    /// Validates and expands `random_effect_transforms` declarations (issue #110) into ordinary
+    /// `Expression` composition wrapping each declared effect's own `RandomEffect { id }` leaf,
+    /// returning a rewritten model for `compile_desugared` to compile exactly as if the user had
+    /// hand-authored the composed expressions. `Omega`/`eta_ids` are therefore untouched by this
+    /// pass — they keep meaning exactly what they mean today, the covariance of the raw
+    /// pre-transform latent. A no-op clone when there are no declarations.
+    fn desugar_random_effect_transforms(&self) -> Result<ScientificModel> {
+        for parameter in &self.individual_parameters {
+            if contains_transformed_random_effect(&parameter.expression) {
+                return Err(MantraError::Validation(format!(
+                    "individual parameter {} contains a transformed_random_effect expression — \
+that operator is an internal compiled representation produced only by desugaring a declared \
+random_effect_transforms entry, never authored directly",
+                    parameter.id.0
+                )));
+            }
+        }
+        for component in &self.components {
+            if let StructuralComponent::GenericOde {
+                derivatives, id, ..
+            } = component
+            {
+                if derivatives.iter().any(contains_transformed_random_effect) {
+                    return Err(MantraError::Validation(format!(
+                        "generic_ode component {} contains a transformed_random_effect expression \
+— that operator is an internal compiled representation produced only by desugaring a declared \
+random_effect_transforms entry, never authored directly",
+                        id.0
+                    )));
+                }
+            }
+        }
+        if self.random_effect_transforms.is_empty() {
+            return Ok(self.clone());
+        }
+        let subject_blocks: Vec<&RandomEffectBlock> = self
+            .random_effects
+            .iter()
+            .filter(|block| block.level.is_subject())
+            .collect();
+        // Let `compile_desugared`'s own existing check produce the canonical error when the model
+        // doesn't have exactly one subject-level block; desugaring is a no-op pass-through here.
+        let Some(block) = (subject_blocks.len() == 1).then(|| subject_blocks[0]) else {
+            return Ok(self.clone());
+        };
+        let occasion_effects: BTreeSet<SemanticId> = self
+            .occasion_block()?
+            .map(|occasion| occasion.effects.iter().cloned().collect())
+            .unwrap_or_default();
+        let require_shape_parameter = |id: &SemanticId,
+                                       name: &str,
+                                       required: ParameterDomain,
+                                       declaration_id: &SemanticId|
+         -> Result<()> {
+            let parameter = self
+                .parameters
+                .iter()
+                .find(|p| p.id == *id)
+                .ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "random-effect transform declaration {} references unresolved {name} \
+parameter {}",
+                        declaration_id.0, id.0
+                    ))
+                })?;
+            if parameter.role != ParameterRole::Structural {
+                return Err(MantraError::Validation(format!(
+                    "random-effect transform declaration {}'s {name} parameter {} must have \
+role 'structural' — a 'residual' parameter is not part of the fitted [fixed_log; ...] coordinate \
+block the same way",
+                    declaration_id.0, id.0
+                )));
+            }
+            if parameter.domain != required {
+                return Err(MantraError::Validation(format!(
+                    "random-effect transform declaration {}'s {name} parameter {} must \
+declare domain {required:?}, found {:?}",
+                    declaration_id.0, id.0, parameter.domain
+                )));
+            }
+            Ok(())
+        };
+        let mut claimed_effects: BTreeSet<SemanticId> = BTreeSet::new();
+        let mut substitutions: BTreeMap<SemanticId, Expression> = BTreeMap::new();
+        for declaration in &self.random_effect_transforms {
+            if !claimed_effects.insert(declaration.effect.clone()) {
+                return Err(MantraError::Validation(format!(
+                    "random-effect transform declaration {} claims effect {}, already claimed by \
+another declaration — each random effect has at most one declared transform",
+                    declaration.id.0, declaration.effect.0
+                )));
+            }
+            if !block.effects.contains(&declaration.effect) {
+                if occasion_effects.contains(&declaration.effect) {
+                    return Err(MantraError::Unsupported(format!(
+                        "random-effect transform declaration {} targets {}, an occasion-level \
+random effect — random-effect transforms are not yet supported on occasion-level blocks (issue \
+#110 v1 restricted to subject-level effects)",
+                        declaration.id.0, declaration.effect.0
+                    )));
+                }
+                return Err(MantraError::Validation(format!(
+                    "random-effect transform declaration {} references unresolved random effect \
+{}",
+                    declaration.id.0, declaration.effect.0
+                )));
+            }
+            let substitute = match &declaration.transform {
+                RandomEffectTransform::Shash {
+                    epsilon,
+                    delta,
+                    mu,
+                    sigma,
+                } => {
+                    require_shape_parameter(
+                        epsilon,
+                        "epsilon",
+                        ParameterDomain::Real,
+                        &declaration.id,
+                    )?;
+                    require_shape_parameter(
+                        delta,
+                        "delta",
+                        ParameterDomain::Positive,
+                        &declaration.id,
+                    )?;
+                    if let Some(mu) = mu {
+                        require_shape_parameter(mu, "mu", ParameterDomain::Real, &declaration.id)?;
+                    }
+                    if let Some(sigma) = sigma {
+                        require_shape_parameter(
+                            sigma,
+                            "sigma",
+                            ParameterDomain::Positive,
+                            &declaration.id,
+                        )?;
+                    }
+                    shash_substitute(
+                        &declaration.effect,
+                        epsilon,
+                        delta,
+                        mu.as_ref(),
+                        sigma.as_ref(),
+                    )
+                }
+                RandomEffectTransform::BoxCox { .. } | RandomEffectTransform::HeavyTail { .. } => {
+                    return Err(MantraError::Unsupported(format!(
+                        "random-effect transform declaration {} uses a transform kind not yet \
+implemented (issue #110 stage 2)",
+                        declaration.id.0
+                    )));
+                }
+            };
+            // Wrapped uniformly for every transform kind (issue #110): this is what lets
+            // `iov_lumped`'s masking short-circuit a masked effect's *entire* transformed output
+            // to zero via `with_transform_masked_definitions`, rather than only zeroing the raw
+            // leaf `substitute` still contains — see `Expression::TransformedRandomEffect`'s own
+            // doc comment for why the distinction matters.
+            substitutions.insert(
+                declaration.effect.clone(),
+                Expression::TransformedRandomEffect {
+                    effect: declaration.effect.clone(),
+                    transformed: Box::new(substitute),
+                },
+            );
+        }
+        let mut desugared = self.clone();
+        for parameter in &mut desugared.individual_parameters {
+            substitute_random_effect_transforms(&mut parameter.expression, &substitutions);
+        }
+        for component in &mut desugared.components {
+            if let StructuralComponent::GenericOde { derivatives, .. } = component {
+                for derivative in derivatives {
+                    substitute_random_effect_transforms(derivative, &substitutions);
+                }
+            }
+        }
+        Ok(desugared)
+    }
+}
+
+/// True if `expression` contains a `TransformedRandomEffect` node anywhere in its tree (issue
+/// #110) — used only to reject a model that hand-authors this internal, compiler-produced-only
+/// operator directly, before `desugar_random_effect_transforms` does anything else.
+fn contains_transformed_random_effect(expression: &Expression) -> bool {
+    match expression {
+        Expression::TransformedRandomEffect { .. } => true,
+        Expression::Constant { .. }
+        | Expression::Fixed { .. }
+        | Expression::RandomEffect { .. }
+        | Expression::Individual { .. }
+        | Expression::State { .. }
+        | Expression::Prediction
+        | Expression::Observation
+        | Expression::Lloq => false,
+        Expression::Add { args } | Expression::Multiply { args } => {
+            args.iter().any(contains_transformed_random_effect)
+        }
+        Expression::Subtract { left, right }
+        | Expression::Divide {
+            numerator: left,
+            denominator: right,
+        }
+        | Expression::Pow {
+            base: left,
+            exponent: right,
+        }
+        | Expression::Min { left, right }
+        | Expression::Max { left, right } => {
+            contains_transformed_random_effect(left) || contains_transformed_random_effect(right)
+        }
+        Expression::Exp { arg }
+        | Expression::Log { arg }
+        | Expression::Sin { arg }
+        | Expression::Cos { arg }
+        | Expression::Tan { arg }
+        | Expression::Asin { arg }
+        | Expression::Acos { arg }
+        | Expression::Atan { arg }
+        | Expression::Sinh { arg }
+        | Expression::Cosh { arg }
+        | Expression::Tanh { arg }
+        | Expression::Asinh { arg }
+        | Expression::Acosh { arg }
+        | Expression::Atanh { arg }
+        | Expression::Logit { arg }
+        | Expression::Expit { arg }
+        | Expression::Lgamma { arg }
+        | Expression::Digamma { arg }
+        | Expression::Sqrt { arg }
+        | Expression::Abs { arg }
+        | Expression::Negate { arg }
+        | Expression::Softplus { arg }
+        | Expression::Relu { arg } => contains_transformed_random_effect(arg),
+    }
+}
+
+/// "Transform-masked-to-zero" (issue #110): returns a rewritten copy of `expression` with every
+/// `TransformedRandomEffect { effect, .. }` node whose `effect` is in `masked_effects` replaced,
+/// *whole node*, by `Constant { value: 0.0 }` — see `ExecutableModelPlan::
+/// with_transform_masked_definitions`'s doc comment for why this must hard-zero the transform's
+/// output rather than merely its raw input. Every other node is walked and rebuilt unchanged
+/// (including recursing into an *unmasked* `TransformedRandomEffect`'s own `transformed` field,
+/// in case a masked effect's transform composition somehow referenced another effect — not
+/// possible for any transform kind implemented so far, but correct in general).
+fn mask_transformed_random_effects(
+    expression: &Expression,
+    masked_effects: &BTreeSet<SemanticId>,
+) -> Expression {
+    if let Expression::TransformedRandomEffect { effect, .. } = expression {
+        if masked_effects.contains(effect) {
+            return Expression::Constant { value: 0.0 };
+        }
+    }
+    match expression {
+        Expression::Constant { .. }
+        | Expression::Fixed { .. }
+        | Expression::RandomEffect { .. }
+        | Expression::Individual { .. }
+        | Expression::State { .. }
+        | Expression::Prediction
+        | Expression::Observation
+        | Expression::Lloq => expression.clone(),
+        Expression::Add { args } => Expression::Add {
+            args: args
+                .iter()
+                .map(|arg| mask_transformed_random_effects(arg, masked_effects))
+                .collect(),
+        },
+        Expression::Multiply { args } => Expression::Multiply {
+            args: args
+                .iter()
+                .map(|arg| mask_transformed_random_effects(arg, masked_effects))
+                .collect(),
+        },
+        Expression::Subtract { left, right } => Expression::Subtract {
+            left: Box::new(mask_transformed_random_effects(left, masked_effects)),
+            right: Box::new(mask_transformed_random_effects(right, masked_effects)),
+        },
+        Expression::Divide {
+            numerator,
+            denominator,
+        } => Expression::Divide {
+            numerator: Box::new(mask_transformed_random_effects(numerator, masked_effects)),
+            denominator: Box::new(mask_transformed_random_effects(denominator, masked_effects)),
+        },
+        Expression::Pow { base, exponent } => Expression::Pow {
+            base: Box::new(mask_transformed_random_effects(base, masked_effects)),
+            exponent: Box::new(mask_transformed_random_effects(exponent, masked_effects)),
+        },
+        Expression::Min { left, right } => Expression::Min {
+            left: Box::new(mask_transformed_random_effects(left, masked_effects)),
+            right: Box::new(mask_transformed_random_effects(right, masked_effects)),
+        },
+        Expression::Max { left, right } => Expression::Max {
+            left: Box::new(mask_transformed_random_effects(left, masked_effects)),
+            right: Box::new(mask_transformed_random_effects(right, masked_effects)),
+        },
+        Expression::Exp { arg } => Expression::Exp {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Log { arg } => Expression::Log {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Sin { arg } => Expression::Sin {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Cos { arg } => Expression::Cos {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Tan { arg } => Expression::Tan {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Asin { arg } => Expression::Asin {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Acos { arg } => Expression::Acos {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Atan { arg } => Expression::Atan {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Sinh { arg } => Expression::Sinh {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Cosh { arg } => Expression::Cosh {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Tanh { arg } => Expression::Tanh {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Asinh { arg } => Expression::Asinh {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Acosh { arg } => Expression::Acosh {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Atanh { arg } => Expression::Atanh {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Logit { arg } => Expression::Logit {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Expit { arg } => Expression::Expit {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Lgamma { arg } => Expression::Lgamma {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Digamma { arg } => Expression::Digamma {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Sqrt { arg } => Expression::Sqrt {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Abs { arg } => Expression::Abs {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Negate { arg } => Expression::Negate {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Softplus { arg } => Expression::Softplus {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Relu { arg } => Expression::Relu {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::TransformedRandomEffect {
+            effect,
+            transformed,
+        } => Expression::TransformedRandomEffect {
+            effect: effect.clone(),
+            transformed: Box::new(mask_transformed_random_effects(transformed, masked_effects)),
+        },
+    }
+}
+
+/// Recursively rewrites every `Expression::RandomEffect { id }` leaf for an `id` present in
+/// `substitutions` into its declared transform's composed replacement (issue #110). Every other
+/// node is walked and rebuilt unchanged. `substitutions`' own replacement expressions still
+/// bottom out in the original `RandomEffect { id }` leaf, so this is not applied recursively to
+/// its own output — a single top-level substitution per matching leaf is exactly right.
+fn substitute_random_effect_transforms(
+    expression: &mut Expression,
+    substitutions: &BTreeMap<SemanticId, Expression>,
+) {
+    if let Expression::RandomEffect { id } = expression {
+        if let Some(replacement) = substitutions.get(id) {
+            *expression = replacement.clone();
+            return;
+        }
+    }
+    match expression {
+        Expression::Constant { .. }
+        | Expression::Fixed { .. }
+        | Expression::RandomEffect { .. }
+        | Expression::Individual { .. }
+        | Expression::State { .. }
+        | Expression::Prediction
+        | Expression::Observation
+        | Expression::Lloq => {}
+        Expression::Add { args } | Expression::Multiply { args } => {
+            for arg in args {
+                substitute_random_effect_transforms(arg, substitutions);
+            }
+        }
+        Expression::Subtract { left, right }
+        | Expression::Divide {
+            numerator: left,
+            denominator: right,
+        }
+        | Expression::Pow {
+            base: left,
+            exponent: right,
+        }
+        | Expression::Min { left, right }
+        | Expression::Max { left, right } => {
+            substitute_random_effect_transforms(left, substitutions);
+            substitute_random_effect_transforms(right, substitutions);
+        }
+        Expression::Exp { arg }
+        | Expression::Log { arg }
+        | Expression::Sin { arg }
+        | Expression::Cos { arg }
+        | Expression::Tan { arg }
+        | Expression::Asin { arg }
+        | Expression::Acos { arg }
+        | Expression::Atan { arg }
+        | Expression::Sinh { arg }
+        | Expression::Cosh { arg }
+        | Expression::Tanh { arg }
+        | Expression::Asinh { arg }
+        | Expression::Acosh { arg }
+        | Expression::Atanh { arg }
+        | Expression::Logit { arg }
+        | Expression::Expit { arg }
+        | Expression::Lgamma { arg }
+        | Expression::Digamma { arg }
+        | Expression::Sqrt { arg }
+        | Expression::Abs { arg }
+        | Expression::Negate { arg }
+        | Expression::Softplus { arg }
+        | Expression::Relu { arg } => {
+            substitute_random_effect_transforms(arg, substitutions);
+        }
+        // Not produced by this pass's own first substitution (each `RandomEffect` leaf is
+        // replaced at most once, top-down, and a fresh substitution never re-enters this
+        // function), but harmless and correct to recurse into if this function is ever reused
+        // on an already-desugared graph.
+        Expression::TransformedRandomEffect { transformed, .. } => {
+            substitute_random_effect_transforms(transformed, substitutions);
+        }
+    }
+}
+
+/// Builds the SHASH (Jones & Pewsey 2009) forward-map substitute for one declared transform
+/// (issue #110): `mu + sigma * sinh((asinh(RandomEffect{effect}) + epsilon) / delta)`, `mu`/
+/// `sigma` omitted entirely (rather than multiplied/added as literal `0`/`1`) when not declared,
+/// so the desugared expression is exactly what a model author would hand-write for the common
+/// `mu=0, sigma=1` case. Composed entirely from pre-existing `Expression` primitives — no new
+/// grammar operator, no new derivative code.
+fn shash_substitute(
+    effect: &SemanticId,
+    epsilon: &SemanticId,
+    delta: &SemanticId,
+    mu: Option<&SemanticId>,
+    sigma: Option<&SemanticId>,
+) -> Expression {
+    let asinh_z = Expression::Asinh {
+        arg: Box::new(Expression::RandomEffect { id: effect.clone() }),
+    };
+    let shifted = Expression::Add {
+        args: vec![
+            asinh_z,
+            Expression::Fixed {
+                id: epsilon.clone(),
+            },
+        ],
+    };
+    let scaled = Expression::Divide {
+        numerator: Box::new(shifted),
+        denominator: Box::new(Expression::Fixed { id: delta.clone() }),
+    };
+    let sinh = Expression::Sinh {
+        arg: Box::new(scaled),
+    };
+    let scaled_by_sigma = match sigma {
+        Some(sigma) => Expression::Multiply {
+            args: vec![Expression::Fixed { id: sigma.clone() }, sinh],
+        },
+        None => sinh,
+    };
+    match mu {
+        Some(mu) => Expression::Add {
+            args: vec![Expression::Fixed { id: mu.clone() }, scaled_by_sigma],
+        },
+        None => scaled_by_sigma,
     }
 }
 
@@ -8417,6 +9101,20 @@ fn visit_expression_references(
                 allow_likelihood_leaves,
             )
         }
+        Expression::TransformedRandomEffect {
+            effect,
+            transformed,
+        } if random.contains(effect) => visit_expression_references(
+            transformed,
+            definitions,
+            fixed,
+            random,
+            compartments,
+            allow_likelihood_leaves,
+        ),
+        Expression::TransformedRandomEffect { effect, .. } => Err(MantraError::Validation(
+            format!("unresolved expression reference {}", effect.0),
+        )),
     }
 }
 
@@ -8820,6 +9518,40 @@ fn validate_covariance(matrix: &[Vec<f64>], dimension: usize) -> Result<()> {
         }
     }
     cholesky(matrix).map(|_| ())
+}
+
+/// Resolves `random_effect_transforms` declarations against a compiled plan's `eta_ids` for
+/// presentational reporting only (issue #110) — see `CompiledRandomEffectTransform`'s doc
+/// comment for why no evaluator consults this. `desugar_random_effect_transforms` already
+/// validated every declaration's effect against the same subject-level block `eta_ids` comes
+/// from, so the position lookup here cannot fail in practice; it returns `Result` rather than
+/// panicking only to stay consistent with the rest of this module's error-handling convention.
+fn resolve_random_effect_transform_reporting(
+    model: &ScientificModel,
+    eta_ids: &[SemanticId],
+) -> Result<Vec<CompiledRandomEffectTransform>> {
+    model
+        .random_effect_transforms
+        .iter()
+        .map(|declaration| {
+            let effect_index = eta_ids
+                .iter()
+                .position(|id| *id == declaration.effect)
+                .ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "random-effect transform declaration {} references effect {} not found \
+in the compiled plan's eta_ids",
+                        declaration.id.0, declaration.effect.0
+                    ))
+                })?;
+            Ok(CompiledRandomEffectTransform {
+                id: declaration.id.clone(),
+                effect: declaration.effect.clone(),
+                effect_index,
+                transform: declaration.transform.clone(),
+            })
+        })
+        .collect()
 }
 
 /// Validates and compiles `ScientificModel.iov_lumped` declarations into index-space
@@ -9613,6 +10345,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
         schema_version: MODEL_PACKAGE_SCHEMA.into(),
         scientific_model: ScientificModel {
             iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
             id,
             parameters: population_parameters,
             random_effects: vec![RandomEffectBlock {
@@ -10276,6 +11009,7 @@ mod tests {
     ) -> ExecutableModelPlan {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -10442,6 +11176,7 @@ mod tests {
         let ka = 1.5;
         let model = ScientificModel {
             iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![PopulationParameter {
                 id: SemanticId("KA".into()),
@@ -11798,6 +12533,7 @@ mod tests {
     fn model_with_covariance_replication(same: Vec<CovarianceReplicationGroup>) -> ScientificModel {
         ScientificModel {
             iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -12197,6 +12933,287 @@ mod tests {
             matches!(error, MantraError::Unsupported(_)),
             "expected Unsupported, got {error:?}"
         );
+    }
+
+    fn model_with_shash_on_eta_v(epsilon_value: f64, delta_value: f64) -> ScientificModel {
+        let mut model = model_with_covariance_replication(Vec::new());
+        model.parameters.push(PopulationParameter {
+            id: SemanticId("ETA_V_EPSILON".into()),
+            value: epsilon_value,
+            unit: Unit::new("1").unwrap(),
+            domain: ParameterDomain::Real,
+            role: ParameterRole::Structural,
+        });
+        model.parameters.push(PopulationParameter {
+            id: SemanticId("ETA_V_DELTA".into()),
+            value: delta_value,
+            unit: Unit::new("1").unwrap(),
+            domain: ParameterDomain::Positive,
+            role: ParameterRole::Structural,
+        });
+        model.random_effect_transforms = vec![RandomEffectTransformDeclaration {
+            id: SemanticId("ETA_V_SHASH".into()),
+            effect: SemanticId("ETA_V".into()),
+            transform: RandomEffectTransform::Shash {
+                epsilon: SemanticId("ETA_V_EPSILON".into()),
+                delta: SemanticId("ETA_V_DELTA".into()),
+                mu: None,
+                sigma: None,
+            },
+        }];
+        model
+    }
+
+    #[test]
+    fn shash_transform_compiles_and_preserves_omega_and_eta_ids() {
+        let untransformed = model_with_covariance_replication(Vec::new())
+            .compile()
+            .unwrap();
+        let plan = model_with_shash_on_eta_v(0.3, 1.2).compile().unwrap();
+        // Omega/eta_ids are untouched by the transform — same subject-level block, same raw
+        // pre-transform latent, exactly as issue #110's design requires.
+        assert_eq!(plan.eta_ids, untransformed.eta_ids);
+        assert_eq!(plan.omega, untransformed.omega);
+        // The ORIGINAL, undesugared model (with the declaration intact) is what's stored on the
+        // plan, not the desugared expansion — same precedent as `iov_lumped`/`same`.
+        assert_eq!(plan.model.random_effect_transforms.len(), 1);
+        assert_eq!(
+            plan.model.individual_parameters[1].expression,
+            model_with_covariance_replication(Vec::new()).individual_parameters[1].expression
+        );
+        // The compiled reporting side-table resolves the effect to its index in `eta_ids`.
+        assert_eq!(plan.random_effect_transforms.len(), 1);
+        assert_eq!(
+            plan.random_effect_transforms[0].effect,
+            SemanticId("ETA_V".into())
+        );
+        let expected_index = plan
+            .eta_ids
+            .iter()
+            .position(|id| *id == SemanticId("ETA_V".into()))
+            .unwrap();
+        assert_eq!(
+            plan.random_effect_transforms[0].effect_index,
+            expected_index
+        );
+    }
+
+    #[test]
+    fn shash_transform_at_zero_eta_matches_the_closed_form_forward_map() {
+        // V_i = V * exp(eta_transformed), eta_transformed = sinh((asinh(z)+epsilon)/delta). At
+        // z=0 (mu=0, sigma=1 defaults): eta_transformed = sinh(epsilon/delta) — a direct
+        // closed-form check that desugaring produced the correct composition, not merely
+        // "compiles."
+        let epsilon = 0.3_f64;
+        let delta = 1.2_f64;
+        let v_pop = 20.0_f64; // `model_with_covariance_replication`'s declared V value.
+        let plan = model_with_shash_on_eta_v(epsilon, delta).compile().unwrap();
+        let eta = vec![0.0; plan.eta_ids.len()]; // z=0 for every random effect.
+        let values = plan.individual_values(&eta).unwrap();
+        let expected_transformed_eta = (epsilon / delta).sinh();
+        assert!(
+            (values.volume / v_pop - expected_transformed_eta.exp()).abs() < 1e-10,
+            "V_i/V = {}, expected exp({expected_transformed_eta})",
+            values.volume / v_pop
+        );
+    }
+
+    #[test]
+    fn shash_transform_rejects_unresolved_effect() {
+        let mut model = model_with_shash_on_eta_v(0.3, 1.2);
+        model.random_effect_transforms[0].effect = SemanticId("NOT_AN_EFFECT".into());
+        assert!(model.compile().is_err());
+    }
+
+    #[test]
+    fn hand_authored_transformed_random_effect_is_rejected() {
+        // `TransformedRandomEffect` is an internal, compiler-produced-only representation (issue
+        // #110) — a model that hand-authors it directly (bypassing `random_effect_transforms`)
+        // must be rejected, not silently accepted as an inert passthrough.
+        let mut model = model_with_covariance_replication(Vec::new());
+        model.individual_parameters[1].expression = Expression::TransformedRandomEffect {
+            effect: SemanticId("ETA_V".into()),
+            transformed: Box::new(random("ETA_V")),
+        };
+        assert!(model.compile().is_err());
+    }
+
+    #[test]
+    fn shash_transform_rejects_unresolved_shape_parameter() {
+        let mut model = model_with_shash_on_eta_v(0.3, 1.2);
+        let RandomEffectTransform::Shash { epsilon, .. } =
+            &mut model.random_effect_transforms[0].transform
+        else {
+            unreachable!()
+        };
+        *epsilon = SemanticId("NOT_A_PARAMETER".into());
+        assert!(model.compile().is_err());
+    }
+
+    #[test]
+    fn shash_transform_rejects_non_positive_domain_for_delta() {
+        let mut model = model_with_shash_on_eta_v(0.3, 1.2);
+        model
+            .parameters
+            .iter_mut()
+            .find(|p| p.id == SemanticId("ETA_V_DELTA".into()))
+            .unwrap()
+            .domain = ParameterDomain::Real;
+        assert!(model.compile().is_err());
+    }
+
+    #[test]
+    fn shash_transform_rejects_residual_role_shape_parameter() {
+        let mut model = model_with_shash_on_eta_v(0.3, 1.2);
+        model
+            .parameters
+            .iter_mut()
+            .find(|p| p.id == SemanticId("ETA_V_DELTA".into()))
+            .unwrap()
+            .role = ParameterRole::Residual;
+        assert!(model.compile().is_err());
+    }
+
+    #[test]
+    fn shash_transform_rejects_a_second_declaration_on_an_already_claimed_effect() {
+        let mut model = model_with_shash_on_eta_v(0.3, 1.2);
+        let mut second = model.random_effect_transforms[0].clone();
+        second.id = SemanticId("ETA_V_SHASH_2".into());
+        model.random_effect_transforms.push(second);
+        assert!(model.compile().is_err());
+    }
+
+    #[test]
+    fn shash_transform_rejects_declaration_on_an_occasion_level_effect() {
+        let mut model = model_with_shash_on_eta_v(0.3, 1.2);
+        model.random_effects.push(RandomEffectBlock {
+            id: SemanticId("KAPPA".into()),
+            effects: vec![SemanticId("KAPPA_V".into())],
+            covariance: vec![vec![0.01]],
+            level: RandomEffectLevel::Occasion(every_dose_rule()),
+            same: Vec::new(),
+        });
+        model.random_effect_transforms[0].effect = SemanticId("KAPPA_V".into());
+        let error = model.compile().unwrap_err();
+        assert!(
+            matches!(error, MantraError::Unsupported(_)),
+            "expected Unsupported, got {error:?}"
+        );
+    }
+
+    fn model_with_shash_on_an_iov_lumped_group_eta(
+        epsilon_value: f64,
+        delta_value: f64,
+    ) -> ScientificModel {
+        let mut model = model_with_iov_lumped(valid_iov_lumped(), Vec::new());
+        model.parameters.push(PopulationParameter {
+            id: SemanticId("ETA_CL_OCC1_EPSILON".into()),
+            value: epsilon_value,
+            unit: Unit::new("1").unwrap(),
+            domain: ParameterDomain::Real,
+            role: ParameterRole::Structural,
+        });
+        model.parameters.push(PopulationParameter {
+            id: SemanticId("ETA_CL_OCC1_DELTA".into()),
+            value: delta_value,
+            unit: Unit::new("1").unwrap(),
+            domain: ParameterDomain::Positive,
+            role: ParameterRole::Structural,
+        });
+        model.random_effect_transforms = vec![RandomEffectTransformDeclaration {
+            id: SemanticId("ETA_CL_OCC1_SHASH".into()),
+            effect: SemanticId("ETA_CL_OCC1".into()),
+            transform: RandomEffectTransform::Shash {
+                epsilon: SemanticId("ETA_CL_OCC1_EPSILON".into()),
+                delta: SemanticId("ETA_CL_OCC1_DELTA".into()),
+                mu: None,
+                sigma: None,
+            },
+        }];
+        model
+    }
+
+    #[test]
+    fn shash_transform_on_an_iov_lumped_group_eta_compiles() {
+        // A declared transform on an iov_lumped group eta is legal (issue #110): masking is
+        // handled by `with_transform_masked_definitions`, not by rejecting the combination.
+        assert!(model_with_shash_on_an_iov_lumped_group_eta(0.3, 1.2)
+            .compile()
+            .is_ok());
+    }
+
+    #[test]
+    fn transform_masked_definitions_hard_zero_a_nonzero_at_origin_transform() {
+        // ETA_CL_OCC1 has a SHASH transform with epsilon=0.3 != 0, so sinh(epsilon/delta) != 0:
+        // naively seeding the raw leaf to zero and letting it flow through the transform (the
+        // *old* masking convention, still correct for a plain untransformed eta) would leak that
+        // nonzero constant into CL_i whenever OCC1 is the *inactive* group. With
+        // `with_transform_masked_definitions`, it must contribute exactly zero instead.
+        let epsilon = 0.3_f64;
+        let delta = 1.2_f64;
+        assert!(
+            (epsilon / delta).sinh().abs() > 1e-6,
+            "test is only meaningful if sinh(epsilon/delta) is nonzero"
+        );
+        let plan = model_with_shash_on_an_iov_lumped_group_eta(epsilon, delta)
+            .compile()
+            .unwrap();
+        let occ1_index = plan
+            .eta_ids
+            .iter()
+            .position(|id| *id == SemanticId("ETA_CL_OCC1".into()))
+            .unwrap();
+        let occ2_index = plan
+            .eta_ids
+            .iter()
+            .position(|id| *id == SemanticId("ETA_CL_OCC2".into()))
+            .unwrap();
+        let mut eta = vec![0.0; plan.eta_ids.len()];
+        eta[occ2_index] = 0.1; // OCC2 is the "active" group for this check.
+        let masked_plan = plan.with_transform_masked_definitions(&[occ1_index]);
+        let values = masked_plan.individual_values(&eta).unwrap();
+        let cl_pop = plan
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id == SemanticId("CL".into()))
+            .unwrap()
+            .value;
+        // CL_i = CL * exp(OCC1_masked_to_zero + OCC2 + OCC3_zero) = CL * exp(0.1) exactly — no
+        // leaked sinh(epsilon/delta) contribution from the masked OCC1.
+        assert!(
+            (values.clearance / cl_pop - 0.1_f64.exp()).abs() < 1e-10,
+            "CL_i/CL = {}, expected exp(0.1) with the masked SHASH-transformed OCC1 contributing \
+exactly zero",
+            values.clearance / cl_pop
+        );
+    }
+
+    #[test]
+    fn shash_transform_with_mu_and_sigma_composes_correctly() {
+        let mut model = model_with_shash_on_eta_v(0.3, 1.2);
+        model.parameters.push(PopulationParameter {
+            id: SemanticId("ETA_V_MU".into()),
+            value: 0.05,
+            unit: Unit::new("1").unwrap(),
+            domain: ParameterDomain::Real,
+            role: ParameterRole::Structural,
+        });
+        model.parameters.push(PopulationParameter {
+            id: SemanticId("ETA_V_SIGMA".into()),
+            value: 0.8,
+            unit: Unit::new("1").unwrap(),
+            domain: ParameterDomain::Positive,
+            role: ParameterRole::Structural,
+        });
+        let RandomEffectTransform::Shash { mu, sigma, .. } =
+            &mut model.random_effect_transforms[0].transform
+        else {
+            unreachable!()
+        };
+        *mu = Some(SemanticId("ETA_V_MU".into()));
+        *sigma = Some(SemanticId("ETA_V_SIGMA".into()));
+        assert!(model.compile().is_ok());
     }
 
     #[test]
